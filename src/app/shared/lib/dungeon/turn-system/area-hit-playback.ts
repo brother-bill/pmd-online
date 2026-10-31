@@ -44,6 +44,8 @@ export interface AreaHitOutput {
 
 interface HeldHit {
     readonly index: number;
+    /** How long before its hit frame this hit was applied (`beginHit`'s `leadMs`). */
+    readonly leadMs: number;
     /** Every body's vitals as this hit began: the screen's until it lands. */
     readonly before: ReadonlyMap<string, ShownVitals>;
     readonly lines: LogLine[];
@@ -63,9 +65,13 @@ export class AreaHitPlayback {
         private readonly output: AreaHitOutput,
     ) {}
 
-    /** A strike starts resolving. Anything of an earlier one still waiting lands now. */
-    beginStrike(): void {
-        this.landAll();
+    /**
+     * A strike starts resolving. Anything of an earlier one still waiting
+     * lands now, unless `landWaiting` is false: the next swing of one
+     * replicated strike, whose hits land after the waiting ones anyway.
+     */
+    beginStrike(landWaiting = true): void {
+        if (landWaiting) this.landAll();
         this.resolving = [];
         this.current = null;
     }
@@ -73,21 +79,27 @@ export class AreaHitPlayback {
     /**
      * Target `index` of the resolving strike is about to be hit. `bodies` is
      * every body on the floor, read for what the screen shows meanwhile.
+     *
+     * `leadMs` is for a hit applied BEFORE its hit frame: one the floor host
+     * resolved, which lands on its copy on arrival while the attacker's swing
+     * on this screen has that long to go (doc 55 §4.5). Such a hit is held
+     * even as hit 0, and everything about it waits the lead too.
      */
-    beginHit(index: number, bodies: readonly DungeonEntity[]): void {
+    beginHit(index: number, bodies: readonly DungeonEntity[], leadMs = 0): void {
         if (!this.resolving) return;
-        if (!(index > 0)) {
+        const lead = leadMs > 0 ? leadMs : 0;
+        if (!(index > 0) && lead === 0) {
             this.current = null;
             return;
         }
         const before = new Map(bodies.map(body => [body.id, vitalsOf(body)] as const));
-        this.current = { index, before, lines: [], cues: [] };
+        this.current = { index, leadMs: lead, before, lines: [], cues: [] };
         this.resolving.push(this.current);
     }
 
     /** How much later than a first hit's the resolving hit shows (0 for hit 0 and outside a strike). */
     staggerMs(): number {
-        return this.current ? aoeHitStaggerMs(this.current.index) : 0;
+        return this.current ? this.current.leadMs + aoeHitStaggerMs(this.current.index) : 0;
     }
 
     /** Hold a log line for the resolving hit. False: not holding, print it now. */
@@ -125,7 +137,7 @@ export class AreaHitPlayback {
         let landsAt = flight.get(0) ?? 0;
         let last: Promise<void> = Promise.resolve();
         for (const hit of hits) {
-            landsAt = Math.max(landsAt, (flight.get(hit.index) ?? 0) + aoeHitStaggerMs(hit.index));
+            landsAt = Math.max(landsAt, hit.leadMs + (flight.get(hit.index) ?? 0) + aoeHitStaggerMs(hit.index));
             last = new Promise<void>(resolve =>
                 this.clock.after(landsAt, () => {
                     this.landThrough(hit);

@@ -183,7 +183,7 @@ function screen(
         ),
         ghostSprites: new Map(selfId === THROWER ? [] : [[THROWER, ghost]]),
         faintingEnemies: new Map(),
-        strikeFaints: new Set<string>(),
+        strikeFaints: new Map<string, number>(),
         ownThrows: new Map(),
         lastEnemyHpSync: new Map<string, number>(),
         turnEngine,

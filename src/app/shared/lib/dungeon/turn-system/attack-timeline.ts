@@ -156,6 +156,17 @@ export class AttackTimeline {
         return Math.max(0, strike.hitAt + strikeImpactMs(strike.vfx, at) - this.clock.now());
     }
 
+    /**
+     * How long until `attackerId`'s latest strike reaches its hit frame on
+     * this screen, before any flight: what a body that plays its own flight
+     * (the leader taking a teammate's hit, `TurnEngine.applyPeerAttackOnSelf`)
+     * waits first. Zero when no swing of theirs is in progress.
+     */
+    hitInMs(attackerId: string | undefined): number {
+        const strike = attackerId === undefined ? undefined : this.latest.get(attackerId);
+        return strike ? Math.max(0, strike.hitAt - this.clock.now()) : 0;
+    }
+
     private at(time: number, run: () => void): void {
         const delay = time - this.clock.now();
         if (delay <= 0) run();

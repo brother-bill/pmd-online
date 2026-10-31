@@ -144,7 +144,7 @@ function client(net: FakeNet, id: string, partner: string, spawns: { peerId: str
         time: { get now() { return clock.now; }, delayedCall: clock.delayedCall },
         attackTimeline: new AttackTimeline({ now: () => clock.now, after: (ms, run) => clock.delayedCall(ms, run) }, 2000),
         ghostSprites: new Map([[partner, ghost]]),
-        strikeFaints: new Set<string>(),
+        strikeFaints: new Map<string, number>(),
         ownThrows: new Map(),
         dropsInFlight: new Map(),
         lastEnemyHpSync: new Map<string, number>(),

@@ -17,6 +17,7 @@ import { DANGER_RANGE_TILES } from '../../../shared/lib/multiplayer/floor-state'
 import { partyStrikeSeed } from '../../../shared/lib/dungeon/turn-system/party-strike-resolver';
 import { combatSheetOf } from '../../../shared/lib/dungeon/turn-system/combat-sheet';
 import { applyCombatSheet } from '../../../shared/lib/dungeon/turn-system/remote-peer-entity';
+import { hitLogGroups } from '../../../shared/lib/dungeon/turn-system/replicated-hits';
 import {
     buildSealedFighter,
     sealCombatSheet,
@@ -209,7 +210,11 @@ import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { emitMoveVfx, emitStrikeSfx } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
-import { AttackTimeline, type ScheduledStrike } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
+import {
+    AttackTimeline,
+    aoeHitStaggerMs,
+    type ScheduledStrike,
+} from '../../../shared/lib/dungeon/turn-system/attack-timeline';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import {
@@ -607,8 +612,11 @@ export class DungeonScene extends BaseScene {
     private pendingRevives = new Map<string, string>();
     /** Sprite-less teammate grid mirrors (doc 10 §2), keyed by peer id. */
     private peerMirrors = new Map<string, RemotePeerEntity>();
-    /** Enemies a `strikeResolved` already logged as fainted (`landStrikeHit`). */
-    private strikeFaints = new Set<string>();
+    /**
+     * Enemies a `strikeResolved` already logged as fainted (`landStrikeHit`),
+     * and when (scene time) that hit lands: the faint waits for it.
+     */
+    private strikeFaints = new Map<string, number>();
     /**
      * Our strikes the floor host has not answered yet (doc 55 §4.4), by seq:
      * the swing we predicted for each, and how to finish its turn.
@@ -8279,12 +8287,20 @@ export class DungeonScene extends BaseScene {
      * (`own`, §4.4). Each swing runs on the attacker's timeline
      * (`renderPeerAttack`): swing, particles and sound at its hit, and at the
      * hit (+ flight) the number, which is the HIT's damage on every screen
-     * (§5.5), never what was left of the target, and the target's blink. The
-     * log lands with the last swing's hit.
+     * (§5.5), never what was left of the target, and the target's blink.
+     *
+     * An area move's hits land one at a time, in the host's order (#3268):
+     * hit `j` of a swing shows `aoeHitStaggerMs(j)` after the swing's first,
+     * and never before the hit ahead of it (`landings`). Each hit's own log
+     * lines (`ReplicatedHit.logTo`) print as it lands, and the rest of the
+     * log, the tail, with the last; an event without the field (an older
+     * host) prints its log as one block with the last swing's hit.
      *
      * Off the host this also applies the outcome to our copies: each hit's
      * HP after, its statuses and stages, quietly — the lines are the event's
      * own log, printed once. The host's engine already did all of that.
+     * All of it lands on arrival; only what is drawn and printed waits, so
+     * the state the floor hash reads never does.
      * A hit on OUR leader is ours to take (owner authority), wherever we are.
      *
      * On the attacker's own screen the first swing is the one it predicted:
@@ -8292,8 +8308,8 @@ export class DungeonScene extends BaseScene {
      * and outcome are left to land — at `max(hit frame, arrival)`. Swings
      * 2…n (a multi-hit's, a chain's, Extra Striker's) and a confused
      * leader's every swing play on the leader from the event. The self
-     * effects land with the log. Returns, for the attacker, when the last
-     * of it is drawn; for anybody else, the hits on us still to apply.
+     * effects land with the log's tail. Returns, for the attacker, when the
+     * last of it is drawn; for anybody else, the hits on us still to apply.
      */
     private renderResolvedStrike(
         strike: ResolvedStrikeEvent,
@@ -8308,6 +8324,9 @@ export class DungeonScene extends BaseScene {
         };
         const onUs: Promise<void>[] = [];
         let lastSwing = own?.swing;
+        // When each hit lands on this screen, in wire order.
+        const landings: number[] = [];
+        let landsInMs = 0;
         for (const [index, swing] of strike.strikes.entries()) {
             if (!own) {
                 this.renderPeerAttack({
@@ -8326,28 +8345,59 @@ export class DungeonScene extends BaseScene {
             } else {
                 lastSwing = this.swingLeader(strike, swing);
             }
-            for (const hit of swing.hits) {
+            for (const [place, hit] of swing.hits.entries()) {
+                const stagger = aoeHitStaggerMs(place);
+                landsInMs = Math.max(
+                    landsInMs,
+                    this.attackTimeline.outcomeDelayMs(strike.peerId, this.hitTargetTile(hit)) + stagger,
+                );
+                landings.push(landsInMs);
                 if (hit.targetEnemyId !== undefined) {
-                    this.landStrikeHit(strike.peerId, hit.targetEnemyId, hit, hosting);
+                    this.landStrikeHit(strike.peerId, hit.targetEnemyId, hit, hosting, landsInMs);
                 } else if (hit.targetEscortId !== undefined && hit.hpAfter !== undefined) {
                     this.lastEnemyHpSync.set(hit.targetEscortId, hit.hpAfter);
-                    if (!hosting) engine.setReplicatedEscortHp(hit.targetEscortId, hit.hpAfter);
+                    if (!hosting) engine.setReplicatedEscortHp(hit.targetEscortId, hit.hpAfter, landsInMs);
                 } else if (hit.targetPeerId === this.session.selfId && !hit.miss) {
-                    onUs.push(engine.applyPeerAttackOnSelf(strike.peerId, hit, strike.moveName));
+                    // Our body plays its own flight: it waits for the hit frame.
+                    onUs.push(engine.applyPeerAttackOnSelf(strike.peerId, hit, strike.moveName, {
+                        index: place,
+                        leadMs: this.attackTimeline.hitInMs(strike.peerId) + stagger,
+                    }));
                 }
             }
         }
         const logInMs = this.attackTimeline.outcomeDelayMs(strike.peerId);
-        this.afterMs(logInMs, () => {
-            for (const line of strike.log) this.dungeonTurnStore.addMessage(line);
+        const groups = hitLogGroups(strike.strikes.flatMap(swing => swing.hits), strike.log);
+        const print = (lines: readonly LogLine[]) => {
+            for (const line of lines) this.dungeonTurnStore.addMessage(line);
+        };
+        groups?.perHit.forEach((lines, at) => {
+            if (lines.length > 0) this.afterMs(landings[at] ?? logInMs, () => print(lines));
+        });
+        const tailInMs = groups ? Math.max(logInMs, landings[landings.length - 1] ?? 0) : logInMs;
+        this.afterMs(tailInMs, () => {
+            print(groups ? groups.tail : strike.log);
             if (own) this.takeOwnStrikeSelf(strike);
         });
         if (own) {
-            const doneInMs = Math.max(logInMs, (lastSwing?.endAt ?? 0) - this.time.now);
+            const doneInMs = Math.max(tailInMs, (lastSwing?.endAt ?? 0) - this.time.now);
             return new Promise<void>(resolve => this.afterMs(doneInMs, resolve));
         }
         if (onUs.length === 0) return;
         return Promise.all(onUs).then(() => undefined);
+    }
+
+    /**
+     * The tile a host-resolved hit lands on, on this screen, for its flight:
+     * an enemy's or an escort's body, or our leader. Undefined for anybody
+     * else, whose hit then waits the strike's slowest flight.
+     */
+    private hitTargetTile(hit: ReplicatedHit): GridPosition | undefined {
+        if (hit.targetEnemyId !== undefined) return this.turnEngine?.findEnemyBody(hit.targetEnemyId)?.position;
+        if (hit.targetEscortId !== undefined) {
+            return this.entityGrid?.getAllAllies().find(ally => ally.id === hit.targetEscortId)?.position;
+        }
+        return hit.targetPeerId === this.session.selfId ? this.playerAdapter?.position : undefined;
     }
 
     /** Run `fn` in `ms` on the scene clock, or now. */
@@ -8406,17 +8456,25 @@ export class DungeonScene extends BaseScene {
     /**
      * One hit of a host-resolved strike or thrown item on an enemy
      * (`renderResolvedStrike`, `renderThrownItem`): the number and the blink
-     * at the hit (+ flight) on this screen. Off the host, our copy takes the
-     * hit's outcome now — a cure and a level first (a level up moves the max
-     * HP the HP clamp reads), then the HP, then what it inflicted — and the
-     * status row a cure changed is redrawn when the hit lands.
+     * at the hit (+ flight) on this screen, or at `landsInMs` when the
+     * caller places it (an area move's later hit). Off the host, our copy
+     * takes the hit's outcome now — a cure and a level first (a level up
+     * moves the max HP the HP clamp reads), then the HP, then what it
+     * inflicted — and the status row a cure changed is redrawn when the hit
+     * lands.
      */
-    private landStrikeHit(peerId: string, enemyId: string, hit: ReplicatedHit, hosting: boolean): void {
+    private landStrikeHit(
+        peerId: string,
+        enemyId: string,
+        hit: ReplicatedHit,
+        hosting: boolean,
+        landsInMs?: number,
+    ): void {
         const engine = this.turnEngine!;
         const enemy = engine.findEnemyBody(enemyId);
-        const inMs = this.attackTimeline.outcomeDelayMs(peerId, enemy?.position);
+        const inMs = landsInMs ?? this.attackTimeline.outcomeDelayMs(peerId, enemy?.position);
         // The strike's log says it fainted; the defeat that follows need not.
-        if (hit.fainted) this.strikeFaints.add(enemyId);
+        if (hit.fainted) this.strikeFaints.set(enemyId, this.time.now + inMs);
         if (hit.hpAfter !== undefined) this.lastEnemyHpSync.set(enemyId, hit.hpAfter);
         const damage = hit.miss ? 0 : hit.damage;
         if (enemy && damage > 0) this.afterMs(inMs, () => void enemy.playDamageFlash?.());
@@ -8775,7 +8833,12 @@ export class DungeonScene extends BaseScene {
         // the host's own strikes and on a teammate's alike (doc 55 §1.3)
         const enemy = engine?.findEnemyBody(enemyId);
         if (!engine || !enemy) return;
-        const faintInMs = this.attackTimeline.outcomeDelayMs(byPeerId, enemy.position);
+        // An area move's later target faints after its own hit, not its swing's first.
+        const hitLandsAt = this.strikeFaints.get(enemyId);
+        const faintInMs = Math.max(
+            this.attackTimeline.outcomeDelayMs(byPeerId, enemy.position),
+            hitLandsAt === undefined ? 0 : hitLandsAt - this.time.now,
+        );
         enemy.stats.hp = 0;
         engine.removeEntity(enemy, { keepBody: true });
         this.enemies = engine.getAllEnemies() as EnemyEntity[];

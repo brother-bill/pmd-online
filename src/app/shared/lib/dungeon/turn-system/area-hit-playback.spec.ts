@@ -15,7 +15,8 @@ import type { DungeonEntity, EntityAction, EntityStatus, GridPosition } from './
 import type { LogLine } from './log-line';
 import type { PPTracker } from './pp-tracker';
 import { STATUS_META } from './status-engine';
-import { TurnEngine } from './turn-engine';
+import { hitLogGroups } from './replicated-hits';
+import { TurnEngine, type PlayerStrike } from './turn-engine';
 
 /**
  * An area move's hits, played one target at a time (doc 07 §3.5, #3268):
@@ -89,7 +90,10 @@ function harness(foeTiles: GridPosition[]) {
     const tiles = { getTileAt: () => ({ type: 1, roomIndex: 0 }) };
     const engine = new TurnEngine(store as never, grid, tiles as never, player as never, {} as never);
     engine.setEnemies(foes);
+    engine.localPeerId = () => 'self';
     const internal = engine as unknown as {
+        attackMirror: { action: EntityAction; sent: boolean } | null;
+        snapshotEntities(): { id: string; stats: { hp: number } }[];
         ppTracker: PPTracker;
         executeAttackStrike(action: EntityAction, deductPp: boolean): Promise<void>;
         defeatEntity(target: DungeonEntity): Promise<void>;
@@ -204,6 +208,103 @@ describe('area moves: playback one target at a time', () => {
     });
 });
 
+/**
+ * The same area move on the wire (doc 55 §4.2, #3268): the strike this
+ * engine resolved says where each target's lines end, and the hits the host
+ * resolved land here one at a time, the state at once.
+ */
+describe('area moves in a party: each hit with its own lines', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setGameplayRng(() => 0.01);
+    });
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+        vi.clearAllTimers();
+        vi.useRealTimers();
+    });
+
+    const names = (lines: readonly LogLine[]) =>
+        new Set(lines.flatMap(line => Object.values(line.params ?? {}).filter(v => typeof v === 'string')));
+
+    it("a mirrored strike's hits carry logTo, and each group is that target's lines", async () => {
+        const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }, { x: 8, y: 8 }]);
+        const strikes: PlayerStrike[] = [];
+        h.engine.onPlayerStrikeHit = strike => void strikes.push(strike);
+        h.internal.attackMirror = { action: { type: 'attack', moveName: 'Powder Snow' }, sent: false };
+        const pending = h.strike();
+        await vi.runAllTimersAsync();
+        await pending;
+
+        expect(strikes).toHaveLength(1);
+        const [{ hits, log }] = strikes as [PlayerStrike];
+        expect(hits.map(hit => hit.targetEnemyId)).toEqual(['foe0', 'foe1', 'foe2']);
+        const ends = hits.map(hit => hit.logTo);
+        expect(ends.every(end => typeof end === 'number')).toBe(true);
+        expect(ends).toEqual([...ends].sort((a, b) => a! - b!));
+        const groups = hitLogGroups(hits, log)!;
+        for (const [i, foe] of h.foes.entries()) {
+            expect(groups.perHit[i]!.length, foe.id).toBeGreaterThan(0);
+            expect([...names(groups.perHit[i]!)].filter(name => name !== 'Snorunt' && name !== 'Powder Snow'), foe.id)
+                .toEqual([foe.speciesName]);
+        }
+        expect(groups.perHit.flat().concat(groups.tail)).toEqual(log);
+    });
+
+    it("an enemy's replicated area move lands each hit at its stagger, on our body too", async () => {
+        const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }, { x: 8, y: 8 }]);
+        const attacker = h.foes[0]!;
+        const pending = h.engine.applyReplicatedEnemyAttack(attacker.id, 'left', 'Powder Snow', [
+            { targetEnemyId: 'foe1', damage: 3 },
+            { targetPeerId: 'self', damage: 7 },
+            { targetEnemyId: 'foe2', damage: 5 },
+        ]);
+        await vi.advanceTimersByTimeAsync(HIT_FRAME_MS);
+        // Our body took it at the hit frame; its number, flash, lines and the
+        // HUD's HP wait.
+        expect(h.player.stats.hp).toBe(493);
+        const hud = () => h.internal.snapshotEntities().find(snap => snap.id === 'player')?.stats.hp;
+        expect(hud()).toBe(500);
+        await vi.advanceTimersByTimeAsync(STAGGER);
+        expect(hud()).toBe(493);
+        await vi.runAllTimersAsync();
+        await pending;
+        const times = (what: string) => h.seen.filter(s => s.what === what).map(s => s.at);
+        expect(times('flash:foe1')).toEqual([HIT_FRAME_MS]);
+        expect(times('flash:player')).toEqual([HIT_FRAME_MS + STAGGER]);
+        expect(times('flash:foe2')).toEqual([HIT_FRAME_MS + 2 * STAGGER]);
+        expect(h.numbers).toEqual([{ at: HIT_FRAME_MS + STAGGER, what: 'number:player' }]);
+        expect(logTimes(h.log, 'Snorunt')).toEqual([HIT_FRAME_MS + STAGGER]);
+        expect(logTimes(h.log, 'Spearow')).toEqual([HIT_FRAME_MS + 2 * STAGGER]);
+    });
+
+    it("a host-resolved hit on our body lands now, and shows at the swing's hit frame here plus its stagger", async () => {
+        const h = harness([{ x: 6, y: 5 }]);
+        const LEAD_MS = 100;
+        const pending = h.engine.applyPeerAttackOnSelf('peer-x', { targetPeerId: 'self', damage: 7 }, 'Tackle', {
+            index: 1,
+            leadMs: LEAD_MS,
+        });
+        expect(h.player.stats.hp).toBe(493);
+        expect(h.log).toEqual([]);
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(h.seen.filter(s => s.what === 'flash:player').map(s => s.at)).toEqual([LEAD_MS + STAGGER]);
+        expect(h.numbers).toEqual([{ at: LEAD_MS + STAGGER, what: 'number:player' }]);
+        expect(logTimes(h.log, 'Snorunt')).toEqual([LEAD_MS + STAGGER]);
+    });
+
+    it('without timing (a teammate’s own report) it shows at once, as it always has', async () => {
+        const h = harness([{ x: 6, y: 5 }]);
+        const pending = h.engine.applyPeerAttackOnSelf('peer-x', { targetPeerId: 'self', damage: 7 }, 'Tackle');
+        expect(logTimes(h.log, 'Snorunt')).toEqual([0]);
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(h.numbers).toEqual([{ at: 0, what: 'number:player' }]);
+    });
+});
+
 describe('AreaHitPlayback', () => {
     function playback() {
         const timers: { at: number; run: () => void }[] = [];
@@ -234,6 +335,45 @@ describe('AreaHitPlayback', () => {
         expect(flights[1]).toBeGreaterThan(flights[2]! + STAGGER);
         const one = flights[1]! + STAGGER;
         expect(timers.map(t => t.at)).toEqual([one, Math.max(one, flights[2]! + 2 * STAGGER)]);
+    });
+
+    it('holds a hit 0 applied ahead of its hit frame, and lands it after its lead + flight', () => {
+        const { play, timers, out } = playback();
+        play.beginStrike();
+        play.beginHit(0, [foe('me', 30)], 250);
+        expect(play.staggerMs()).toBe(250);
+        expect(play.holdLine({ key: 'hit on me' })).toBe(true);
+        expect(play.shown('me')).toEqual({ hp: 30, statuses: [] });
+        const results = [result(0, 3)];
+        void play.endStrike(results);
+        expect(timers.map(t => t.at)).toEqual([250 + resultImpactDelayMs(results[0]!)]);
+        timers[0]!.run();
+        expect(out.lines).toEqual(['hit on me']);
+        expect(play.shown('me')).toBeUndefined();
+    });
+
+    it('the next swing of one replicated strike can begin without landing the last one early', () => {
+        const { play, timers, out } = playback();
+        play.beginStrike();
+        play.beginHit(0, [], 100);
+        play.holdLine({ key: 'swing 1' });
+        void play.endStrike([result(0, 1)]);
+        play.beginStrike(false);
+        expect(out.lines).toEqual([]);
+        play.beginHit(0, [], 400);
+        play.holdLine({ key: 'swing 2' });
+        void play.endStrike([result(0, 1)]);
+        timers[0]!.run();
+        expect(out.lines).toEqual(['swing 1']);
+        timers[1]!.run();
+        expect(out.lines).toEqual(['swing 1', 'swing 2']);
+        // A strike that begins the usual way still lands whatever waits.
+        play.beginStrike();
+        play.beginHit(1, []);
+        play.holdLine({ key: 'later' });
+        void play.endStrike([result(1, 1)]);
+        play.beginStrike();
+        expect(out.lines).toEqual(['swing 1', 'swing 2', 'later']);
     });
 
     it('holds nothing for hit 0 or outside a strike, and lands what a thrown strike held at once', () => {

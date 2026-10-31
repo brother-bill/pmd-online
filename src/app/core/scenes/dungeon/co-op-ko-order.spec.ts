@@ -129,7 +129,7 @@ function harness(options: { hosting: boolean }) {
         lastEnemyHpSync: new Map<string, number>(),
         creditedDefeats: new Set<string>(),
         faintingEnemies: new Map(),
-        strikeFaints: new Set<string>(),
+        strikeFaints: new Map<string, number>(),
         dungeonTurnStore: { addMessage: (key: string) => void log.push(key) },
         // adoptSharedFloor's other chores — not what this file is about
         reconcileReplicatedEscorts: () => Promise.resolve(),
