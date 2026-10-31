@@ -14,8 +14,8 @@ import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
 
 /**
  * The v2 army (doc 64 v2 §1.2–§1.6, §7; the v2.1 rules, owner 2026-10-29):
- * the player's team, grown over a run from ONE random starter by one
- * Pokémon after every bout, up to `teamCap` (6). One body per species: no
+ * the player's team, grown over a run from ONE starter (picked from
+ * `starterOffers`, 3) by one Pokémon after every bout, up to `teamCap` (6). One body per species: no
  * squads, no copies, no reinforcements. Pure data and pure maths: the
  * receipt stores the members, and everything a bout needs (levels, moves,
  * the fighter list, the pit) is DERIVED from them, so it is never stored to
@@ -26,8 +26,9 @@ import type { ColosseumFighterSpec, ColosseumMatchup } from './colosseum-types';
  *   receipt and `getDefaultMoveset` is async. Until recalibration ships the
  *   bank's `movesets` table, `armyMoves` reads them off the shipped rows
  *   (§1.6), and the pools are narrowed to species the bank fields.
- * - The starter and every offer are drawn from the run seed on a stream of
- *   their own, never the gameplay stream, so a reload shows the same ones.
+ * - The starter offers and every recruit offer are drawn from the run seed
+ *   on a stream of their own, never the gameplay stream, so a reload shows
+ *   the same ones.
  * - No species is ever on both sides of a bout: the starter and the offers
  *   leave out every species the card's opponents field, and a foe just
  *   beaten is offered only when the card never fields it again (§7 V2).
@@ -170,18 +171,37 @@ function shuffled<T>(items: readonly T[], rng: () => number): T[] {
     return out;
 }
 
+function primaryType(species: string): string {
+    return pmdGenerations.get(9).species.get(species)?.types[0] ?? '';
+}
+
 /**
- * The run's one random starter (§1.2 R1, owner 2026-10-29): a species from
- * the starter pool (`COLOSSEUM_DRAFT_POOL`), never one on the card
- * (`exclude`), never a legend, always one the bank holds moves for.
- * Deterministic in the run seed, so a reload shows the same one. Null when
- * the pool has nothing left.
+ * The run's starter offers (§1.2 R1; owner 2026-10-30, "give an option of 3
+ * pokemon to choose from to start so it doesn't feel so random"):
+ * `starterOffers` distinct species from the starter pool
+ * (`COLOSSEUM_DRAFT_POOL`), never one on the card (`exclude`), never a
+ * legend, always one the bank holds moves for. Each has a different primary
+ * type where the pool allows, so the pick is a choice rather than three of a
+ * kind. Deterministic in the run seed, so a reload shows the same ones.
+ * Fewer when the pool runs short; none when it is empty.
  */
-export function starterFor(bank: ColosseumBank, runSeed: number, exclude: ReadonlySet<string>): ArmyMember | null {
-    const pool = COLOSSEUM_DRAFT_POOL.filter(s => !exclude.has(s) && !isLegend(s) && bankFields(bank, s));
-    if (!pool.length) return null;
-    const species = pool[Math.floor(mulberry32(mixSeed(runSeed, STARTER_SALT))() * pool.length)]!;
-    return { species, from: 'starter' };
+export function starterOffers(bank: ColosseumBank, runSeed: number, exclude: ReadonlySet<string>): ArmyOffer[] {
+    const pool = shuffled(
+        COLOSSEUM_DRAFT_POOL.filter(s => !exclude.has(s) && !isLegend(s) && bankFields(bank, s)),
+        mulberry32(mixSeed(runSeed, STARTER_SALT)),
+    );
+    const picked = new Set<number>();
+    const types = new Set<string>();
+    // First one species of each primary type, in the shuffle's order...
+    for (let i = 0; i < pool.length && picked.size < C.starterOffers; i++) {
+        const t = primaryType(pool[i]!);
+        if (types.has(t)) continue;
+        types.add(t);
+        picked.add(i);
+    }
+    // ...then, if the pool has too few types, the rest in the same order.
+    for (let i = 0; i < pool.length && picked.size < C.starterOffers; i++) picked.add(i);
+    return [...picked].sort((a, b) => a - b).map(i => ({ species: pool[i]!, from: 'starter' as const }));
 }
 
 /** The recruit tier for a recruit joining for bout `bout`. */

@@ -1,9 +1,13 @@
+import { onTestFinished } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { LibGamepadService } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { makeElementsVisible } from '../../../../../testing/fakes/offset-parent';
 import { enTranslation } from '../../../../../testing/fakes/translation';
 import { ColosseumHudStore, type ColosseumHudActions } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
@@ -21,10 +25,12 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
 /**
  * The HUD on the v2.1 run (doc 64 v2), against the real run service over
  * the shipped bank: the start panel names the entry fee (and holds the door
- * shut on a player who cannot pay it), the run goes straight to bout 1 with
- * its one random starter, the next bout's panel scouts both sides and offers
- * To the sand or Cash out, and after a bout the army picker takes the new
- * Pokémon (and hides the column), with no skip. The scene's part (the
+ * shut on a player who cannot pay it), the army picker offers the starters
+ * (1 of 3, each card's species, types, level and moves, the first opponent
+ * beside them) and is walked by the arrow keys and the pad, the next bout's
+ * panel scouts both sides and offers To the sand or Cash out, and after a
+ * bout the army picker takes the new Pokémon (and hides the column), with no
+ * skip. The scene's part (the
  * sand, the placement) is stubbed: `toSand` only records.
  */
 
@@ -43,6 +49,8 @@ const portraits = {
 
 interface Mounted {
     fixture: ComponentFixture<ColosseumHudComponent>;
+    /** The pad's button events, as `LibGamepadService` emits them. */
+    pad: Subject<{ type: 'down' | 'up'; action: string }>;
     root: HTMLElement;
     run: ColosseumRunService;
     store: ColosseumHudStore;
@@ -54,20 +62,26 @@ let profile: PmdProfile;
 
 const FEE = BALANCE.colosseum.entryFee;
 
-async function mount(money = 777): Promise<Mounted> {
+async function mount(money = 777, keep = false): Promise<Mounted> {
     const bank = readFileSync(join(process.cwd(), 'public/colosseum', bankFileName(colosseumSimVersion())), 'utf8');
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(bank, { status: 200 })));
     vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
         if (array instanceof Int32Array) array.fill(20261029);
         return array;
     });
-    profile = { money, settings: {} } as unknown as PmdProfile;
+    // `keep`: a reload, a new HUD and service over the same save.
+    if (!keep) profile = { money, settings: {} } as unknown as PmdProfile;
+    const pad = new Subject<{ type: 'down' | 'up'; action: string }>();
     TestBed.configureTestingModule({
         imports: [ColosseumHudComponent, TranslateModule.forRoot()],
         providers: [
             { provide: TranslationService, useValue: enTranslation() },
             { provide: InputDeviceService, useValue: { device: signal('keyboard').asReadonly() } },
             { provide: PortraitLoaderService, useValue: portraits },
+            {
+                provide: LibGamepadService,
+                useValue: { registerAction: () => undefined, unregisterAction: () => undefined, buttonEvents: () => pad.asObservable() },
+            },
             {
                 provide: SaveService,
                 useValue: {
@@ -91,6 +105,7 @@ async function mount(money = 777): Promise<Mounted> {
     const sand: number[] = [];
     store.bind({
         start: () => run.start(),
+        starter: index => run.chooseStarter(index),
         recruit: choice => run.recruit(choice),
         spoils: (pick, replace) => run.spoils(pick, replace),
         buyStall: (pick, replace) => run.buyStall(pick, replace),
@@ -111,16 +126,44 @@ async function mount(money = 777): Promise<Mounted> {
             fixture.detectChanges();
         }
     };
-    return { fixture, root: fixture.nativeElement as HTMLElement, run, store, sand, settle };
+    return { fixture, pad, root: fixture.nativeElement as HTMLElement, run, store, sand, settle };
 }
 
 const q = <T extends HTMLElement = HTMLElement>(root: HTMLElement, id: string) => root.querySelector<T>(`[data-testid="${id}"]`);
 const panelPhase = (root: HTMLElement) => q(root, 'colosseum-panel')?.getAttribute('data-phase') ?? null;
 
-/** Start a run from the start panel. */
-async function start(m: Mounted): Promise<void> {
+/** Start a run from the start panel (it then waits on the starter pick). */
+async function enter(m: Mounted): Promise<void> {
     q<HTMLButtonElement>(m.root, 'colosseum-start')!.click();
     await m.settle();
+}
+
+/** Pick starter offer `index` on the picker and confirm it. */
+async function pickStarter(m: Mounted, index = 0): Promise<void> {
+    q<HTMLButtonElement>(m.root, `army-picker-offer-o${index}`)!.click();
+    m.fixture.detectChanges();
+    q<HTMLButtonElement>(m.root, 'army-picker-confirm')!.click();
+    await m.settle();
+}
+
+/** Start a run and take its first starter: on to bout 1's panel. */
+async function start(m: Mounted): Promise<void> {
+    await enter(m);
+    await pickStarter(m);
+}
+
+const active = () => document.activeElement as HTMLElement | null;
+/** A key pressed where the browser sends it: on the focused element. */
+const press = (key: string) => (active() ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+/** Walk focus with `step` until `done`, at most `max` steps; the steps it took. */
+async function walkTo(m: Mounted, step: () => void, done: () => boolean, max = 40): Promise<number> {
+    for (let n = 0; n < max; n++) {
+        if (done()) return n;
+        step();
+        await m.settle();
+    }
+    throw new Error(`not reached in ${max} steps; focus on ${active()?.outerHTML.slice(0, 120)}`);
 }
 
 /** Play the next bout off-screen: seal and settle on the service's own replay. */
@@ -138,20 +181,47 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         vi.restoreAllMocks();
     });
 
-    it('starts for the entry fee, then scouts bout 1 with the one random starter', async () => {
+    it('starts for the entry fee, offers three starters with their types, level and moves, and the first opponent', async () => {
         const m = await mount();
         expect(panelPhase(m.root)).toBe('start');
         expect(q(m.root, 'colosseum-panel')!.textContent).toContain(`Entry costs ${FEE} P`);
+        expect(q(m.root, 'colosseum-panel')!.textContent).toContain('Marowak offers you three Pokémon and you pick one to start');
         expect(q(m.root, 'colosseum-start')!.textContent!.trim()).toBe(`Pay ${FEE} P and enter`);
         expect(q(m.root, 'colosseum-start-short')).toBeNull();
-        await start(m);
+        await enter(m);
         expect(m.run.money()).toBe(777 - FEE);
 
-        // No draft: the run goes straight to the next bout's panel.
+        // The starter pick takes the column's place.
+        const picker = q(m.root, 'colosseum-picker')!;
+        expect(picker.getAttribute('data-phase')).toBe('starter');
+        expect(q(m.root, 'colosseum-panel')).toBeNull();
+        expect(picker.querySelector('.picker-title')!.textContent!.trim()).toBe('Pick your starter');
+        expect(picker.querySelector('[data-column="army"]')!.textContent).toContain('No fighters yet.');
+        const offers = m.run.starterOffer();
+        expect(offers).toHaveLength(BALANCE.colosseum.starterOffers);
+        const cards = [...picker.querySelectorAll<HTMLButtonElement>('[data-testid^="army-picker-offer-"]')];
+        expect(cards.map(c => c.getAttribute('data-testid'))).toEqual(['army-picker-offer-o0', 'army-picker-offer-o1', 'army-picker-offer-o2']);
+        offers.forEach((offer, i) => {
+            const card = cards[i]!.closest('li')!;
+            expect(cards[i]!.classList).toContain('lib-game-btn');
+            expect(card.querySelector('.species')!.textContent).toBe(offer.species);
+            expect(card.querySelector('[data-testid="army-picker-source"]')!.textContent!.trim()).toBe('Starter');
+            expect(card.querySelector('[data-testid="army-picker-types"]')!.getAttribute('aria-label')).toMatch(/^Type: /);
+            expect(card.querySelector('[data-testid="army-picker-level"]')!.textContent!.trim()).toBe(`Lv ${BALANCE.colosseum.armyLevel[0]}`);
+            const moves = [...card.querySelectorAll('button.move')].map(b => b.getAttribute('data-move'));
+            expect(moves).toEqual(m.run.armyFighter(offer.species, 0).moves);
+            expect(moves.length).toBeGreaterThan(0);
+        });
+        // The first opponent is scouted beside the offers.
+        expect(picker.querySelector('[data-column="opponent"]')).not.toBeNull();
+        expect(m.run.nextOpponent()!.bout).toBe(0);
+        expect(active()?.getAttribute('data-testid')).toBe('army-picker-offer-o0');
+
+        await pickStarter(m, 1);
         expect(q(m.root, 'colosseum-picker')).toBeNull();
         expect(panelPhase(m.root)).toBe('place');
         const army = m.run.receipt()!.run.army;
-        expect(army).toHaveLength(1);
+        expect(army).toEqual([{ species: offers[1]!.species, from: 'starter' }]);
         expect(q(m.root, 'colosseum-scout-blue')).not.toBeNull();
         const red = q(m.root, 'colosseum-scout-red')!.textContent!;
         expect(red).toContain('Your army');
@@ -200,6 +270,59 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         q(m.root, 'colosseum-prize')!.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }));
         await m.settle();
         expect(shown()).toBeNull();
+    });
+
+    it('the starter pick is walked by the arrow keys and by the pad (d-pad, then A), with no pointer', async () => {
+        // jsdom lays nothing out, and the roving walk skips what has no offsetParent.
+        onTestFinished(makeElementsVisible());
+        const m = await mount();
+        await enter(m);
+        const offers = m.run.starterOffer();
+        const isCard = (i: number) => () => active()?.getAttribute('data-testid') === `army-picker-offer-o${i}`;
+        expect(isCard(0)()).toBe(true);
+        // Keyboard: the arrows walk from the first card to the third (past
+        // each card's moves), and nothing is picked by walking.
+        expect(await walkTo(m, () => press('ArrowDown'), isCard(2))).toBeGreaterThan(1);
+        expect(q(m.root, 'army-picker-offer-o2')!.getAttribute('aria-pressed')).toBe('false');
+        // ...and back up to the second.
+        await walkTo(m, () => press('ArrowUp'), isCard(1));
+        // The pad: A picks the focused card, the d-pad walks on to Confirm, and A confirms.
+        m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        await m.settle();
+        expect(q(m.root, 'army-picker-offer-o1')!.getAttribute('aria-pressed')).toBe('true');
+        expect(m.run.phase()).toBe('starter');
+        const onConfirm = () => active()?.getAttribute('data-testid') === 'army-picker-confirm';
+        await walkTo(m, () => m.pad.next({ type: 'down', action: 'pmdDialogDown' }), onConfirm);
+        m.pad.next({ type: 'down', action: 'pmdDialogConfirm' });
+        await m.settle();
+        expect(m.run.receipt()!.run.army).toEqual([{ species: offers[1]!.species, from: 'starter' }]);
+        expect(q(m.root, 'colosseum-picker')).toBeNull();
+        expect(panelPhase(m.root)).toBe('place');
+        // Focus lands on the next step's primary control.
+        expect(active()?.getAttribute('data-testid')).toBe('colosseum-to-sand');
+    });
+
+    it('shows the same three starters after a reload, and the pick made after it stays made', async () => {
+        const m = await mount();
+        await enter(m);
+        const species = () => [...m.root.querySelectorAll('[data-column="offers"] .species')].map(e => e.textContent);
+        const before = species();
+        expect(before).toHaveLength(3);
+        // A reload: a new service and HUD over the same save.
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        const again = await mount(777, true);
+        expect(again.run.phase()).toBe('starter');
+        expect(again.run.money()).toBe(777 - FEE);
+        Object.assign(m, again);
+        expect(species()).toEqual(before);
+        await pickStarter(again, 2);
+        TestBed.resetTestingModule();
+        document.body.innerHTML = '';
+        const third = await mount(777, true);
+        expect(third.run.receipt()!.run.army).toEqual([{ species: before[2], from: 'starter' }]);
+        expect(q(third.root, 'colosseum-picker')).toBeNull();
+        expect(panelPhase(third.root)).toBe('place');
     });
 
     it('keeps the door shut, and says why, when carried Poké cannot cover the fee', async () => {

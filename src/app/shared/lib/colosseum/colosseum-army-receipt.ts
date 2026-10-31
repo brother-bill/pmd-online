@@ -9,7 +9,7 @@ import {
     armyMatchup,
     defeatedOffers,
     recruitOffers,
-    starterFor,
+    starterOffers,
     validArmy,
     type ArmyMember,
     type ArmyOffer,
@@ -82,9 +82,9 @@ import { KIT_RARITIES, type ColosseumSide, type ConsumableUse, type KitPiece, ty
  * payout, `paid` and the day's counter always commit together.
  *
  * - It stores what cannot be derived: the run seed, the card's row ids, the
- *   army's members, the kit, the pending pick and the open bout. The
- *   starter and every OFFER (recruit, Spoils, stall) are re-derived from the
- *   run seed, so a reload shows the same ones and cannot reroll them.
+ *   army's members, the kit, the pending pick and the open bout. Every
+ *   OFFER (the starters, recruit, Spoils, stall) is re-derived from the run
+ *   seed, so a reload shows the same ones and cannot reroll them.
  * - The open bout (`boutRecord`) carries the sealed seed, drawn with
  *   `crypto.getRandomValues` when Start is pressed, the formation (kept,
  *   unpriced), the hop-in orders, the seeds and orbs used, the watermark of
@@ -132,10 +132,13 @@ const STALL_SALT = 0x57a2;
 const SPOILS_POUCH_SALT = 0x5b03;
 const STALL_STACK_SALT = 0x57a3;
 
-/** The pick the run waits on between bouts, in the order they come (§1.3). */
-export type ArmyPick = 'recruit' | 'spoils' | 'stall';
+/**
+ * The pick the run waits on: the starter, once, before bout 1 (§1.2 R1),
+ * then between bouts in the order they come (§1.3).
+ */
+export type ArmyPick = 'starter' | 'recruit' | 'spoils' | 'stall';
 
-export const ARMY_PICKS: readonly ArmyPick[] = ['recruit', 'spoils', 'stall'];
+export const ARMY_PICKS: readonly ArmyPick[] = ['starter', 'recruit', 'spoils', 'stall'];
 
 /** The Final bet, sealed with the Final's seed (§6.2): the whole purse. */
 export interface ArmyFinalBet {
@@ -231,6 +234,12 @@ export function armyCard(r: ArmyReceipt, bank: ColosseumBank): ArmyOpponent[] | 
 /** The next bout's opponent (the scouting card beside every pick, §1.2 R2). */
 export function armyNextOpponent(r: ArmyReceipt, bank: ColosseumBank): ArmyOpponent | null {
     return r.run.over ? null : (armyCard(r, bank)?.[r.run.bout] ?? null);
+}
+
+/** The starter offers (§1.2 R1): `starterOffers` species, none on the card. */
+export function armyStarterOffer(r: ArmyReceipt, bank: ColosseumBank): ArmyOffer[] {
+    const card = armyCard(r, bank);
+    return card && !r.run.over ? starterOffers(bank, r.runSeed, cardSpecies(card)) : [];
 }
 
 /**
@@ -330,8 +339,10 @@ function isRun(v: unknown): v is ArmyRun {
     if (v['items'] !== undefined && !isPouch(v['items'])) return false;
     // No more hearts lost than bouts played, and no more Poké than the prizes they could have paid.
     if (C.hearts - hearts > bout || purse + spent > purseCeiling(bout)) return false;
-    // A starter, then at most one more Pokémon per bout played.
-    if (!validArmy(v['army'] as ArmyMember[], bout) || (v['army'] as ArmyMember[]).length > bout + 1) return false;
+    // A starter, then at most one more Pokémon per bout played; no army only
+    // before bout 1 (the starter pick, or a run ended during it).
+    const army = v['army'] as ArmyMember[];
+    if (army.length === 0 ? bout !== 0 : !validArmy(army, bout) || army.length > bout + 1) return false;
     if (!over) return hearts > 0 && bout < C.bouts && v['endReason'] === undefined && v['payout'] === undefined;
     if (!ARMY_END_REASONS.includes(v['endReason'] as ArmyEndReason) || !isNat(v['payout'])) return false;
     return payoutMatches(v as unknown as ArmyRun);
@@ -420,6 +431,8 @@ function isReceipt(v: unknown): v is ArmyReceipt {
     if (!isRun(run) || !isCard(v['card']) || typeof v['paid'] !== 'boolean' || (v['paid'] && !run.over)) return false;
     const pick = v['pick'];
     if (pick !== null && (!ARMY_PICKS.includes(pick as ArmyPick) || run.over)) return false;
+    // The starter pick opens a run, and only it has no army.
+    if ((pick === 'starter') !== (run.army.length === 0 && !run.over)) return false;
     const bought = v['stallBought'];
     const stallOffers = C.stallPieces + C.stallTokens;
     if (!Array.isArray(bought) || !bought.every(i => isNat(i) && i < stallOffers) || new Set(bought).size !== bought.length) return false;
@@ -430,6 +443,7 @@ function isReceipt(v: unknown): v is ArmyReceipt {
     if (record !== null && (pick !== null || !isBoutRecord(record, run, hopIns))) return false;
     const last = v['last'];
     if (last !== null && (!isSettled(last) || last.bout >= run.bout)) return false;
+    if (pick === 'starter' && last !== null) return false;
     // A pick between bouts follows a settled bout, and the Spoils only a won one.
     if ((pick === 'recruit' || pick === 'spoils') && last === null) return false;
     return pick !== 'spoils' || (last as ArmySettled).outcome === 'win';
@@ -552,10 +566,11 @@ function afterSettle(r: ArmyReceipt, bank: ColosseumBank): ArmyPick | null {
 
 /**
  * Start a run: the entry fee leaves carried Poké (`money`) in the same save
- * that writes the receipt, and the run seed deals the card and the one
- * random starter. Refused while the last run is unpaid, once today's net
- * winnings reach the cap, when the player cannot pay the fee, or when the
- * bank cannot deal a whole card.
+ * that writes the receipt, and the run seed deals the card and the starter
+ * offers. The run then waits on the starter pick (`chooseArmyStarter`).
+ * Refused while the last run is unpaid, once today's net winnings reach the
+ * cap, when the player cannot pay the fee, or when the bank cannot deal a
+ * whole card or a starter.
  */
 export function startArmyRunReceipt(
     previous: ArmyReceipt | null,
@@ -572,22 +587,37 @@ export function startArmyRunReceipt(
     const card = drawOpponents(bank, runSeed | 0);
     const opponents = card && resolveOpponents(bank, card);
     if (!card || !opponents) return refuse('card');
-    const starter = starterFor(bank, runSeed | 0, cardSpecies(opponents));
-    if (!starter) return refuse('card');
+    if (!starterOffers(bank, runSeed | 0, cardSpecies(opponents)).length) return refuse('card');
     const receipt: ArmyReceipt = {
         id: (previous?.id ?? 0) + 1,
         rev: 0,
         runSeed: runSeed | 0,
         simVersion: bank.simVersion,
-        run: startArmyRun(starter, fee),
+        run: startArmyRun(null, fee),
         card,
-        pick: null,
+        pick: 'starter',
         stallBought: [],
         boutRecord: null,
         last: null,
         paid: false,
     };
     return { ok: true, step: { receipt, moneyDelta: -fee, day: { ...day, net: day.net - fee } } };
+}
+
+/** Take starter offer `index` (§1.2 R1): the army's first Pokémon, and on to bout 1's screen. */
+export function chooseArmyStarter(
+    r: ArmyReceipt,
+    expect: ArmyExpect,
+    index: number,
+    bank: ColosseumBank,
+    day: ColosseumDay,
+): ArmyStepResult {
+    if (!fresh(r, expect)) return refuse('stale');
+    if (armyPhase(r) !== 'starter') return refuse('phase');
+    const offer = Number.isInteger(index) ? armyStarterOffer(r, bank)[index] : undefined;
+    const army = offer && addMember(r.run.army, offer, r.run.bout);
+    if (!army) return refuse('pick');
+    return stay(bump(r, { run: { ...r.run, army }, pick: null }), day);
 }
 
 /** What the player recruits after a bout: an offer, or (after a win) a species just beaten. */

@@ -46,6 +46,8 @@ describe('the v2.1 run (doc 64 v2 §1.4, §5; owner 2026-10-29)', () => {
         expect(startArmyRun(STARTER, 500).fee).toBe(500);
         // The run keeps its own copy of the starter.
         expect(fresh().army[0]).not.toBe(STARTER);
+        // No starter yet: the run waits on the player's pick of one (§1.2 R1).
+        expect(startArmyRun(null).army).toEqual([]);
     });
 
     it('pays each won bout its prize into the purse, back-loaded', () => {

@@ -39,7 +39,7 @@ import { MovePreviewComponent } from '../../move-details/move-preview.component'
 import type { ArmyPickerCard, ArmyPickerView } from './army-picker/colosseum-army-picker.model';
 import { colosseumT, momentum, tugShare } from './colosseum-hud.model';
 
-/** The picker's card id for a recruit offer, and a defeated foe. */
+/** The picker's card id for a starter or recruit offer, and a defeated foe. */
 const OFFER_ID = 'o';
 const DEFEATED_ID = 'f:';
 
@@ -60,9 +60,10 @@ const DEFEATED_ID = 'f:';
  *   the kit or the log when opened. The camera keeps the fight left of it
  *   (`ColosseumScene.view`).
  * - **The army picker** (`ColosseumArmyPickerComponent`), centred in the
- *   column's place, for the new Pokémon after every bout: your army, the
- *   offers (and after a win the foes just beaten), and the next opponent
- *   (§1.3). The pick is not skippable: the army grows by one a bout.
+ *   column's place, for the starter before bout 1 (1 of the starter offers,
+ *   §1.2 R1) and the new Pokémon after every bout: your army, the offers
+ *   (and after a win the foes just beaten), and the next opponent (§1.3).
+ *   Neither pick is skippable: the army grows by one a bout.
  * - **Scoreboard** (bottom, while a bout plays): per side, fighters standing
  *   of the total, a total-HP bar with its percentage, and the knock-outs it
  *   has scored; between them the turn, a tug-of-war of the two sides' HP
@@ -403,7 +404,7 @@ const DEFEATED_ID = 'f:';
                 margin-right: 6px;
                 letter-spacing: 2px;
             }
-            /* The draft and the recruit: centred under the top bar, in the
+            /* The starter and the recruit: centred under the top bar, in the
                column's place (the picker draws its own panel). */
             .picker-wrap {
                 position: absolute;
@@ -748,15 +749,20 @@ export class ColosseumHudComponent {
     protected readonly kitMatchup = computed(() => this.run.nextMatchup());
     protected readonly kitSide = computed<ColosseumSide | null>(() => (this.kitMatchup() ? 'red' : null));
 
-    // ─── The army picker (the new Pokémon after each bout) ────────────────
+    // ─── The army picker (the starter, and the new Pokémon after each bout) ─
 
-    /** The picker's screen and its cards, while the run waits on a recruit. */
+    /** The picker's screen and its cards, while the run waits on its starter or a recruit. */
     protected readonly picker = computed<{ view: ArmyPickerView; picks: number } | null>(() => {
         if (this.store.stage() !== 'ready' || this.run.book() !== 'open' || this.run.refusal() === 'corrupt') return null;
         const r = this.receipt();
-        if (!r || this.run.phase() !== 'recruit') return null;
+        const phase = this.run.phase();
+        if (!r || (phase !== 'starter' && phase !== 'recruit')) return null;
         const bout = r.run.bout;
         const opponent = this.opponentCards();
+        if (phase === 'starter') {
+            const cards = this.run.starterOffer().map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout));
+            return { view: { mode: 'starter', offers: cards, ...(opponent ? { opponent } : {}) }, picks: 1 };
+        }
         const { offers, defeated } = this.run.recruitOffer();
         const cards = [
             ...offers.map((o, i) => this.offerCard(`${OFFER_ID}${i}`, o, bout)),
@@ -800,7 +806,12 @@ export class ColosseumHudComponent {
 
     protected async choose(cards: readonly ArmyPickerCard[]): Promise<void> {
         const card = cards[0];
-        if (!this.picker() || !card) return;
+        const mode = this.picker()?.view.mode;
+        if (!mode || !card) return;
+        if (mode === 'starter') {
+            await this.store.run(a => a.starter(Number(card.id.slice(OFFER_ID.length))));
+            return;
+        }
         const choice: ArmyRecruitChoice = card.id.startsWith(DEFEATED_ID)
             ? { kind: 'defeated', species: card.id.slice(DEFEATED_ID.length) }
             : { kind: 'offer', index: Number(card.id.slice(OFFER_ID.length)) };
@@ -983,7 +994,7 @@ export class ColosseumHudComponent {
             }
         });
 
-        // A new recruit puts focus on its first offer (keyboard and pad
+        // A new starter pick or recruit puts focus on its first offer (keyboard and pad
         // players land on what the picker is asking for).
         let lastPick = '';
         afterRenderEffect(() => {

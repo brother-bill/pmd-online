@@ -15,7 +15,10 @@ asked, plus a fourth decision the owner added (Owner decisions, below).
 starter, one more Pokémon a bout, 6v6, 6 bouts, an entry fee, the Final's
 bet only), applied to run core, the picker and the scene before the manual
 (#3136), the recalibration (#3137) and the e2e lane (#3138). Where the two
-disagree, the v2.1 section wins, and the text it replaces is struck. The v1 sections
+disagree, the v2.1 section wins, and the text it replaces is struck.
+**Revised on 2026-10-31 for the owner's starter pick** (2026-10-30: pick 1
+of 3 starters instead of one random one; [Owner decisions](#the-starter-pick-2026-10-30),
+§1.2, §10.3b). The v1 sections
 that still stand (the sim, the presenter, scale, hop-in as built, the arena)
 are kept here in shorter form. The betting loop is summarised in
 [Appendix A](#appendix-a--v1-superseded), and its full text is in git history
@@ -30,6 +33,33 @@ Zosma), [doc 50](50-zosma-world-server.md) (the world relay) and
 ---
 
 ## Owner decisions
+
+### The starter pick (2026-10-30)
+
+**Owner**, verbatim: *"when starting the first bout, maybe give an option of
+3 pokemon to choose from to start so it doesn't feel so random."*
+
+This replaces v2.1 rule 1's "1 random Pokémon". The three are drawn from the
+same pool, by the same rules, from the run seed, so a reload shows the same
+three (§1.2). The same feedback asked for AOE moves to hit one target at a
+time, in the Colosseum and in dungeons; that is a ticket of its own, not
+this change.
+
+**Behaviour (decided by this run, 2026-10-31),** each in §1.2:
+
+- **Three different primary types where the pool allows.** The owner's
+  complaint is randomness, and three of one type is barely a choice; the
+  old draft (`draftMinTypes`) had the same rule. Where the pool (after the
+  card's species are left out) has fewer types, the rest are filled in seed
+  order.
+- **The screen is the army picker** in a `starter` mode: the three cards
+  (portrait, species, types, level, moves, each move previewable), the empty
+  army column, and bout 1's opponent beside them, as every recruit shows the
+  next opponent (R2). One pick, then Confirm; no skip.
+- **The fee is taken at Start, before the pick**, as before. A run left
+  during the pick waits on it, as any run does; it can be cashed out (for the
+  empty purse) only through the same rules as any other step, and the HUD
+  offers no Cash out on the picker, as it offers none on a recruit.
 
 ### v2.1 rules (2026-10-29)
 
@@ -107,7 +137,8 @@ answers of 2026-10-28 (the next section), and more by the v2.1 rules
 
 - ~~the entry fee is paid from carried Poké~~: ~~**no entry fee** (c)~~:
   **an entry fee** again (v2.1, 5);
-- ~~draft 3 of 6~~: **1 random starter** (v2.1, 1);
+- ~~draft 3 of 6~~: ~~**1 random starter** (v2.1, 1)~~: **pick 1 of 3
+  starters** (owner, 2026-10-30);
 - ~~9 bouts on the existing ladder~~: ~~**8 bouts, the Final included**
   (d)~~: **6 bouts** (v2.1, 4);
 - after a win, recruit 1 of 3 offers, or one species you just beat (v2.1:
@@ -174,8 +205,9 @@ What follows from them, decided by this run (each is in its section):
 ## §0 In one screen
 
 - **The pitch.** *"One Pokémon in. Six bouts. Build the team that beats the
-  Final."* Entry costs a **fee** (300 Poké, §9.4). Marowak hands you
-  **one random Pokémon**, and you fight a card of **6 bouts**, from a 1v1 in
+  Final."* Entry costs a **fee** (300 Poké, §9.4). ~~Marowak hands you
+  **one random Pokémon**~~ Marowak offers you **three Pokémon and you pick
+  one** (owner, 2026-10-30), and you fight a card of **6 bouts**, from a 1v1 in
   a 12 × 8 pit to a **6v6 Final** in a 16 × 10 one. Your army is the Red
   side and always stands west. The opponent is an AI side cut from the
   bank, N v N. The bout is the same `ColosseumSim` battle on our own combat
@@ -255,17 +287,28 @@ army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
 
 ### §1.2 The starter
 
-**Owner (v2.1, 1): start out as 1 random Pokémon.** ~~R1 — draft 3 of 6~~.
+**Owner (2026-10-30): pick 1 of 3 starters** ("so it doesn't feel so
+random"). ~~**Owner (v2.1, 1): start out as 1 random Pokémon.**~~ ~~R1 —
+draft 3 of 6~~.
 
-- The starter is drawn from the starter pool (`COLOSSEUM_DRAFT_POOL`:
-  `COLOSSEUM_SMALL` plus the base stage of each `COLOSSEUM_LINES` pair),
-  leaving out every species the card's opponents field (§7), legends, and
-  any species the bank has no moves for (`starterFor`).
-- It is drawn from the run seed (`mixSeed(runSeed, STARTER_SALT)`), so a
-  reload, and the same seed, show the same one.
-- It joins at bout 1's army level with its frozen moves (§1.6), and the run
-  goes straight to bout 1's panel, where both sides are scouted. There is no
-  screen to pick on.
+- The offers (`starterOffers`, `BALANCE.colosseum.starterOffers` = 3) are
+  drawn from the starter pool (`COLOSSEUM_DRAFT_POOL`: `COLOSSEUM_SMALL`
+  plus the base stage of each `COLOSSEUM_LINES` pair), leaving out every
+  species the card's opponents field (§7), legends, and any species the bank
+  has no moves for: the pool and the rules the one random starter was drawn
+  by.
+- They are three distinct species, each of a different primary type where
+  the pool allows, the rest in seed order when it does not. Fewer only when
+  the pool runs short; none refuses the start (`card`).
+- They are drawn from the run seed (`mixSeed(runSeed, STARTER_SALT)`), so a
+  reload, and the same seed, show the same three. The receipt stores none of
+  them: it stores the pick (`starter`) and, once made, the member.
+- Start takes the fee and leaves the run on the `starter` pick, with an
+  empty army. The army picker shows the three in its `starter` mode: each
+  card's portrait, species, types, level (bout 1's army level) and frozen
+  moves (§1.6), and bout 1's opponent beside them (R2). Confirm takes the one
+  picked (`chooseArmyStarter`, by index, keyed by `id`/`rev`), and the run
+  goes on to bout 1's panel, where both sides are scouted.
 
 **R2 — Can you see the whole card?** *Recommend:* **only the next bout.**
 The card is drawn at the start (so it is fixed and replayable), but each
@@ -375,10 +418,12 @@ bump**, and v1's and v2's receipts are discarded (§9.3). It holds:
 - `army`: members `{ species, shiny?, from: 'starter' | 'recruit' | 'defeated' }`,
   one body each, at most one more than the bouts played. Moves and levels
   are never stored, because they are derived (§1.6). The starter is stored
-  too, and also re-derivable from `runSeed`;
+  once picked; its offers are re-derived from `runSeed`. The army is empty
+  only before bout 1: on the `starter` pick, or a run ended during it;
 - `kit` (pieces, as v1 stores them) and `items` (the consumable pouch);
-- the pending pick (`recruit` | `spoils` | `stall`), whose offers are
-  re-derived from `runSeed` and the bout. A reload therefore shows the same
+- the pending pick (`starter` | `recruit` | `spoils` | `stall`), whose
+  offers are re-derived from `runSeed` and the bout. `starter` is the pick
+  a run opens on, and the only one with no army. A reload therefore shows the same
   offers, as v1's Spoils did;
 - `boutRecord`, the open bout: `{ seed, formation, hop, uses, finalBet? }`.
   `seed` is crypto-drawn when Start is pressed. `formation` is v1's sealed
@@ -1336,8 +1381,8 @@ The answers, once for all children (the v2.1 rules of 2026-10-29 bind
 - ~~**(d)** 8 bouts~~ **v2.1:** 6 bouts, the Final included: ladder rows 1,
   3, 4, 6, 7 and 9, through `cardRows` until recalibration makes the
   ladder 6 rows (§1.1, §3.2);
-- **v2.1:** one random starter, one more Pokémon after every bout, 6v6 at
-  most, N v N (§1.1–§1.3).
+- **v2.1:** ~~one random starter~~ (1 of 3 since 2026-10-30, §1.2), one
+  more Pokémon after every bout, 6v6 at most, N v N (§1.1–§1.3).
 
 | # | Child | Sections | Depends on | Size |
 |---|---|---|---|---|
@@ -1492,7 +1537,8 @@ untouched.
 - **`colosseum-army-receipt.ts`**: `colosseum.run.v3`, dropping v1's and
   v2's keys on the first write. `startArmyRunReceipt(..., money)` takes the
   fee (`moneyDelta` −fee, the day's `net` −fee, refusal `fee`) and seats the
-  starter, so the run opens on bout 1's placement. The picks are `recruit`,
+  starter, so the run opens on bout 1's placement (since 2026-10-31 it
+  opens on the `starter` pick, §10.3b). The picks are `recruit`,
   `spoils` and `stall`; the recruit has no skip and no release, and the
   settle (which now takes the bank) skips it only when nothing is on offer.
   The parser holds the army to 1 to `armyCap` members, one more than bouts
@@ -1520,6 +1566,59 @@ untouched.
   (the stall before bouts 3 and 5, the Spoils after wins, a 6-fighter cap),
   and a saved orb's tile is checked against the bout's own pit
   (`armyPitFor`), no longer its ladder row's.
+
+### §10.3b The starter pick, as built (2026-10-31)
+
+The owner's 2026-10-30 starter pick (Owner decisions) on the v2.1 run:
+
+- **`balance.config.ts`**: `starterOffers: 3`.
+- **`colosseum-army.ts`**: `starterOffers(bank, runSeed, exclude)` replaces
+  `starterFor`: the same pool, exclusions and stream, three distinct species
+  of distinct primary types where the pool allows.
+- **`colosseum-army-run.ts`**: `startArmyRun(starter | null, fee)`; null is a
+  run waiting on its pick, with an empty army.
+- **`colosseum-army-receipt.ts`**: the pick `starter`, first in
+  `ARMY_PICKS`. `startArmyRunReceipt` takes the fee and opens the run on it
+  (refused with `card` when no starter can be offered); `armyStarterOffer`
+  re-derives the three; `chooseArmyStarter(r, expect, index, bank, day)`
+  seats the one picked and moves on to placement. The parser allows an empty
+  army only at bout 0, and only with the `starter` pick (or on a run that
+  ended during it), and a `starter` pick only with an empty army and no
+  settled bout.
+- **Service, store, HUD, scene**: `ColosseumRunService.starterOffer` and
+  `chooseStarter(index)`; the HUD action `starter(index)`; the army picker's
+  `starter` mode (`picker.offers.starter`, "Pick your starter"), whose first
+  card takes focus as a recruit's does. The HUD's input claim walks it with
+  the arrows and the d-pad, and A or Enter picks and confirms.
+- **i18n** (en, es, ja): `picker.offers.starter` added; `start.lede`
+  reworded. The manual's "The run" topic says the same.
+- **Harness**: every bot picks its starter by its own recruit rule
+  (`speciesChoice`: random, strongest, type synergy against bout 1, or the
+  oracle's private sims), so the bots' runs now start on a chosen starter.
+  The tuning of §9.5 (`opponentLevelGap`) was measured with a random one.
+  Measured 2026-10-31 (`pnpm sim:colosseum runs`, `steady` and `typer`, 400
+  runs each, the same seeds, the random baseline being the first offer
+  taken): `steady` wins bout 1 79.0% of the time with its pick against
+  67.3% with a random starter (bout 2 73.5 against 66.5%, the Final 44.8
+  against 48.7%), is champion in 22.5% of runs against 19.3%, and nets 876
+  ± 168 Poké a run against 710 ± 162; `typer` is champion in 31.5% against
+  27.8%. The opener got easier, as the owner asked ("so it doesn't feel so
+  random"), and the economy moved within its error. Not retuned here: re-run
+  `pnpm sim:colosseum curve` before the next retune if the opener should go
+  back to ~70%.
+- **Not changed**: the sim, the fingerprint, the bank, the receipt key
+  (`colosseum.run.v3`: a live v2.1 receipt, army of one and no pick, still
+  reads, and `playerOpen` is still off).
+- **Specs**: `colosseum-army.spec` (the offers), `colosseum-army-receipt.spec`
+  (start, pick, refusals, reload, forgeries), `colosseum-run.service.spec`
+  (the same three after a reload, the pick kept after the next),
+  `colosseum-hud-run.component.spec` (the cards, the keyboard's and the pad's
+  walk, a remount), `colosseum-army-picker.component.spec` (the mode).
+  e2e: `colosseum-solo` picks by pointer; `colosseum-reload` picks with one
+  Enter on the focused first card and checks the starter after its mid-bout
+  reload. It first walked the cards with the arrows, a page round trip a
+  step (about twenty), and ran out its 90s on a loaded CI runner (run
+  41155499683), so the walk stays the HUD spec's (keyboard and pad).
 
 ### §10.4 Consumables sim
 
@@ -1614,8 +1713,8 @@ English-only data like every section). It is opened in game with
 
 Topics (each with the `{ title, paragraphs, note?, difference? }` shape):
 
-1. The run (v2.1): the entry fee, the one random starter, the 6 bouts, 3
-   hearts, the Final and its optional double-or-nothing bet.
+1. The run (v2.1): the entry fee, ~~the one random starter~~ the pick of
+   1 of 3 starters (2026-10-30), the 6 bouts, 3 hearts, the Final and its optional double-or-nothing bet.
 2. Building your team: one new Pokémon after every bout (a defeated foe
    after a win, 1 of 3 offers either way), one of each species, 6 at most,
    levels and moves.
@@ -1695,8 +1794,9 @@ the HUD button calls `openJournal('colosseum')`.
 `colosseum-solo.spec.ts` stays the **@smoke** journey:
 
 - the gate;
-- start the run (v2.1: carried Poké drops by exactly the entry fee, and the
-  run opens on bout 1 with its one starter);
+- start the run (v2.1: carried Poké drops by exactly the entry fee; since
+  2026-10-31 the run opens on the starter pick, and the card clicked is the
+  army);
 - Start a bout at 3×;
 - win or lose to the result;
 - the new Pokémon (no skip);
@@ -2140,6 +2240,7 @@ opponentLevelGap: [-3, 0, 4, 1, 11, 5],     // 2026-10-30: the curve's knob, on 
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
+starterOffers: 3,                      // owner 2026-10-30: pick 1 of 3 starters (§1.2)
 recruitOffers: 3,
 stallPrices: { common: 150, uncommon: 300, rare: 600, seeds: 80, orbs: 150 },
 stallPieces: 2, stallTokens: 3,
