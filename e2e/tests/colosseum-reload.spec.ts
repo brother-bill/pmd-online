@@ -6,7 +6,16 @@ import { waitForPlayerControl } from '../helpers/walk';
 /**
  * A reload mid-bout settles the SAME bout, once, with the seed used in it
  * (doc 64 v2 §1.5 R11, the sealed seed; §4.3 S5, a use saved before its
- * turn).
+ * turn), and the starter picked before it is still the army (§1.2 R1).
+ *
+ * The starter is picked with one key: the picker opens with focus on its
+ * first card, Enter picks it, and Confirm takes it. The arrows' and the
+ * pad's walk across the cards is `colosseum-hud-run.component.spec`'s: a
+ * walk here cost a page round trip a step, about twenty of them, and put
+ * this test past its 90s on a loaded CI runner (run 41155499683). That the
+ * same three are offered after a reload is `colosseum-run.service.spec`'s
+ * and the HUD spec's too; a page load spent here on it would prove nothing
+ * those do not.
  *
  * Start seals a seed into the run's receipt (`colosseum.run.v3`'s bout
  * record) before the first frame plays, and the settle is the run service's
@@ -38,6 +47,7 @@ interface ColosseumView {
     money: number;
     phase: string | null;
     run: {
+        army: { species: string; from: string }[];
         id: number;
         rev: number;
         bout: number;
@@ -94,12 +104,23 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await enterArena(page);
         const panel = page.getByTestId('colosseum-panel');
         await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
-        // The entry fee and one random starter: straight to bout 1.
+        // The entry fee, then the starter pick: focus opens on the first
+        // card, one Enter picks it, and Confirm takes it.
         await page.getByTestId('colosseum-start').click();
+        const picker = page.getByTestId('colosseum-picker');
+        const first = page.getByTestId('army-picker-offer-o0');
+        await expect(first).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(first).toHaveAttribute('aria-pressed', 'true');
+        const starter = await picker.locator('[data-card="o0"] .species').textContent();
+        await page.getByTestId('army-picker-confirm').click();
         await expect(panel).toHaveAttribute('data-phase', 'place');
         // A seed in the pouch, as the Spoils would leave one (between bouts only).
         expect(await page.evaluate((item: string) => (window as any).__pmdTestApi.colosseumGrantItems(item, 1), SEED)).toBe(true);
-        expect((await colosseum(page))!.run!.items).toEqual([{ item: SEED, count: 1 }]);
+        expect((await colosseum(page))!.run).toMatchObject({
+            army: [{ species: starter, from: 'starter' }],
+            items: [{ item: SEED, count: 1 }],
+        });
         await page.getByTestId('colosseum-to-sand').click();
         // Placement: the default line-up, and the seed at the bell.
         const placement = page.getByTestId('colosseum-placement');
@@ -151,6 +172,8 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
         const replay = (await colosseum(page))!;
         expect(replay.run).toMatchObject({ id, rev, items: [], sealed: { seed, uses } });
+        // The starter picked before the reload is still the army.
+        expect(replay.run!.army).toEqual([{ species: starter, from: 'starter' }]);
         expect(replay.sealedWinner).toBe(before.sealedWinner);
         await page.getByTestId('colosseum-speed-3').click();
         // The use is replayed, never asked for again: the bout plays through

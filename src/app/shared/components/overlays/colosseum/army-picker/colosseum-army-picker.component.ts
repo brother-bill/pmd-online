@@ -32,9 +32,11 @@ import {
 let nextPickerId = 0;
 
 /**
- * The army picker (doc 64 v2 §1.3): the new Pokémon after every bout, 1 of
- * the offers or (after a win) a defeated foe, with your army in the left
- * column, the offers in the middle and the next opponent on the right.
+ * The army picker (doc 64 v2 §1.2, §1.3): the starter before bout 1, 1 of
+ * the starter offers, and the new Pokémon after every bout, 1 of the offers
+ * or (after a win) a defeated foe, with your army in the left column (empty
+ * before the starter), the offers in the middle and the next opponent on
+ * the right.
  *
  * Presentational: it takes the cards, the army, the picks allowed and a busy
  * flag, and emits the cards chosen. It calls no service but the portrait

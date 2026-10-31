@@ -9,7 +9,7 @@ import { BALANCE } from '@pmd-app/shared/config/balance.config';
  * player takes through it, door to door.
  *
  * The run is unit specs: `colosseum-army-receipt.spec` plays whole runs
- * (the entry fee, the one random starter, the sealed seed, a reload that
+ * (the entry fee, the starter pick, the sealed seed, a reload that
  * settles once, the one new Pokémon a bout, Spoils and the stall, hearts,
  * the Final and its bet, the daily cap), `colosseum-run.service.spec` the
  * save seam around it, `colosseum-hud-run.component.spec` the picker and
@@ -22,7 +22,9 @@ import { BALANCE } from '@pmd-app/shared/config/balance.config';
  *   scene transition into the arena (the dojo's Gate open, Marowak's line
  *   read);
  * - the run starts for its entry fee (carried Poké drops by exactly that),
- *   with one random starter and no draft;
+ *   and the picker offers three starters; the one clicked is the army
+ *   (the pick by Enter and surviving a reload are `colosseum-reload`'s,
+ *   the arrows' and the pad's walk `colosseum-hud-run.component.spec`'s);
  * - To the sand opens the placement, and its Start seals a bout the arena
  *   plays out at 3×;
  * - the settle is the sealed winner, once: a win's prize into the purse, a
@@ -129,7 +131,7 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         });
         await waitForScene(page, 'ColosseumScene');
 
-        // ── start the run: the fee, and one random starter ──
+        // ── start the run: the fee, then 1 of 3 starters ──
         const panel = page.getByTestId('colosseum-panel');
         await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
 
@@ -141,14 +143,17 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         await expect(page.getByTestId('colosseum-3d-canvas')).toBeHidden();
         await expect(view).toHaveAttribute('aria-pressed', 'false');
         await page.getByTestId('colosseum-start').click();
-        await expect(panel).toHaveAttribute('data-phase', 'place');
         const picker = page.getByTestId('colosseum-picker');
-        await expect(picker).toHaveCount(0);
+        const starters = picker.locator('[data-testid^="army-picker-offer-"]');
+        await expect(starters).toHaveCount(BALANCE.colosseum.starterOffers);
+        const chosen = await picker.locator('[data-column="offers"] .species').last().textContent();
+        await starters.last().click();
+        await picker.getByTestId('army-picker-confirm').click();
+        await expect(panel).toHaveAttribute('data-phase', 'place');
         const started = (await colosseum(page))!;
         expect(started.money).toBe(carriedBefore - ENTRY_FEE);
         expect(started.run).toMatchObject({ bout: 0, hearts: HEARTS, purse: 0, paid: false, sealed: null });
-        expect(started.run!.army).toHaveLength(1);
-        expect(started.run!.army[0]!.from).toBe('starter');
+        expect(started.run!.army).toEqual([{ species: chosen, from: 'starter' }]);
 
         // ── the kit panel, on its key ──
         await page.keyboard.press('k');

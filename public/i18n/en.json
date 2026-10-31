@@ -8480,6 +8480,9 @@
                 "status": "{{who}} used {{move}} on {{target}}.",
                 "used": "{{who}} used {{move}}.",
                 "healed": "{{who}} regained {{n}} HP.",
+                "hurtBy": "{{who}} was hurt by {{target}}'s {{ability}}: {{dmg}} damage.",
+                "statusBy": "{{who}} was affected by {{target}}'s {{ability}}.",
+                "recoil": "{{who}} took {{dmg}} damage in return.",
                 "tick": "{{who}} took {{dmg}} damage from its condition.",
                 "regen": "{{who}} healed {{n}} HP from your kit.",
                 "faint": "{{who}} fainted.",
@@ -8724,6 +8727,7 @@
                 "armyEmpty": "No fighters yet.",
                 "opponent": "Next opponent",
                 "offers": {
+                    "starter": "Pick your starter",
                     "recruit": "Pick your next Pokémon"
                 },
                 "pickCount": "Pick {{count}}",
@@ -8745,7 +8749,7 @@
             "cashoutAmount": "Cash out {{amount}} P",
             "start": {
                 "title": "The army run",
-                "lede": "Entry costs {{fee}} P from your carried Poké. Marowak hands you one random Pokémon to start, and after every bout you take one more, up to {{cap}}. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
+                "lede": "Entry costs {{fee}} P from your carried Poké. Marowak offers you three Pokémon and you pick one to start, and after every bout you take one more, up to {{cap}}. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
                 "go": "Pay {{fee}} P and enter",
                 "short": "You need {{fee}} P carried to enter.",
                 "last": "Last run:"

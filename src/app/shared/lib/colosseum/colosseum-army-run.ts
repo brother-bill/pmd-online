@@ -69,9 +69,13 @@ export interface ArmyRun {
     stallSpent: number;
 }
 
-/** A new run: its starter, and the fee it was entered for. */
-export function startArmyRun(starter: ArmyMember, fee: number = C.entryFee): ArmyRun {
-    return { bout: 0, hearts: C.hearts, purse: 0, fee, army: [{ ...starter }], kit: [], over: false, stallSpent: 0 };
+/**
+ * A new run: its starter, and the fee it was entered for. A null starter is
+ * a run waiting on the player's pick of one (the receipt's `starter` pick):
+ * its army is empty until then.
+ */
+export function startArmyRun(starter: ArmyMember | null, fee: number = C.entryFee): ArmyRun {
+    return { bout: 0, hearts: C.hearts, purse: 0, fee, army: starter ? [{ ...starter }] : [], kit: [], over: false, stallSpent: 0 };
 }
 
 export function isFinalBout(bout: number): boolean {

@@ -7595,6 +7595,9 @@
                 "status": "{{who}} usó {{move}} contra {{target}}.",
                 "used": "{{who}} usó {{move}}.",
                 "healed": "{{who}} recuperó {{n}} PS.",
+                "hurtBy": "{{who}} sufrió daño por {{ability}} de {{target}}: {{dmg}} de daño.",
+                "statusBy": "{{who}} se vio afectado por {{ability}} de {{target}}.",
+                "recoil": "{{who}} recibió {{dmg}} de daño de rebote.",
                 "tick": "{{who}} recibió {{dmg}} de daño por su estado.",
                 "regen": "{{who}} recuperó {{n}} PS gracias a tu equipo.",
                 "faint": "{{who}} se debilitó.",
@@ -7839,6 +7842,7 @@
                 "armyEmpty": "Aún no hay luchadores.",
                 "opponent": "Próximo rival",
                 "offers": {
+                    "starter": "Elige tu Pokémon inicial",
                     "recruit": "Elige tu próximo Pokémon"
                 },
                 "pickCount": "Elige {{count}}",
@@ -7860,7 +7864,7 @@
             "cashoutAmount": "Cobrar {{amount}} P",
             "start": {
                 "title": "La campaña del ejército",
-                "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te da un Pokémon al azar para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
+                "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
                 "go": "Pagar {{fee}} P y entrar",
                 "short": "Necesitas llevar {{fee}} P para entrar.",
                 "last": "Última campaña:"

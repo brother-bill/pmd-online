@@ -223,6 +223,23 @@ describe('ColosseumArmyPickerComponent', () => {
         expect(geodude.querySelector('[data-testid="army-picker-source"]')!.textContent!.trim()).toBe('Starter');
     });
 
+    it('the starter screen: its own heading, an empty army, one pick from three, the opponent beside them', async () => {
+        const starters = OFFERS.slice(0, 3).map(c => ({ ...c, source: 'starter' as const }));
+        const { el, offer, confirm, click, chosen } = await setup({ mode: 'starter', offers: starters, opponent: OPPONENT }, { picks: 1 });
+        expect(el.querySelector('[data-testid="colosseum-army-picker"]')!.getAttribute('data-mode')).toBe('starter');
+        expect(el.querySelector('.picker-title')!.textContent!.trim()).toBe('Pick your starter');
+        expect(el.querySelector('[data-column="army"]')!.textContent).toContain('No fighters yet.');
+        expect(el.querySelector('[data-column="opponent"]')).not.toBeNull();
+        expect([...el.querySelectorAll('[data-column="offers"] [data-testid="army-picker-source"]')].map(t => t.textContent!.trim())).toEqual([
+            'Starter',
+            'Starter',
+            'Starter',
+        ]);
+        click(offer('o2'));
+        click(confirm());
+        expect(chosen.map(cards => cards.map(c => c.id))).toEqual([['o2']]);
+    });
+
     describe('picks are bounded by the input', () => {
         it('with three picks allowed, a fourth is refused until one is unpicked', async () => {
             const { offer, click, confirm, chosen, el } = await setup();

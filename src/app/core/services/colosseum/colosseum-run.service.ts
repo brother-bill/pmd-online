@@ -27,11 +27,13 @@ import {
     armySpoilsPouch,
     armyStallOffer,
     armyStallStacks,
+    armyStarterOffer,
     armyUsePossible,
     buyArmyStallPiece,
     buyArmyStallStack,
     callOffArmyRun,
     cashOutArmyRun,
+    chooseArmyStarter,
     closeArmyStall,
     grantArmyItems,
     markArmyTurnSeen,
@@ -197,7 +199,8 @@ export function openBout(
                 if (id && action) sim.order(id, action);
             }
             const before = new Map(sim.entities.map(e => [e.id, Math.max(0, e.stats.hp)] as const));
-            return annotateTurn(sim.step(), before, sim.entities);
+            const events = sim.step();
+            return annotateTurn(events, before, sim.entities, sim.reactions);
         },
     };
 }
@@ -254,6 +257,13 @@ export class ColosseumRunService {
         const bank = this._bank();
         const opponent = this.nextOpponent();
         return r && bank && opponent && r.run.army.length > 0 ? armyMatchup(bank, r.run.army, opponent) : null;
+    });
+
+    /** The starters on offer while the run waits on its pick (§1.2 R1): the same ones after a reload. */
+    readonly starterOffer = computed<ArmyOffer[]>(() => {
+        const r = this._receipt();
+        const bank = this._bank();
+        return r && bank && this.phase() === 'starter' ? armyStarterOffer(r, bank) : [];
     });
 
     readonly recruitOffer = computed<ColosseumRecruitOffer>(() => {
@@ -486,13 +496,19 @@ export class ColosseumRunService {
 
     /**
      * Start a run: the entry fee leaves carried Poké in the same save as the
-     * receipt. Its seed deals the card, the one random starter and every offer.
+     * receipt. Its seed deals the card, the starter offers and every later
+     * offer; the run then waits on the starter pick.
      */
     async start(): Promise<boolean> {
         const bank = this._bank();
         if (!bank) return this.refuse('card');
         const runSeed = sealedSeed();
         return this.step((profile, day) => startArmyRunReceipt(readArmyReceipt(profile.settings), day, runSeed, bank, profile.money));
+    }
+
+    /** Take starter offer `index`: the army's first Pokémon. */
+    async chooseStarter(index: number): Promise<boolean> {
+        return this.bankStep((r, expect, day, bank) => chooseArmyStarter(r, expect, index, bank, day));
     }
 
     /** Take the bout's new Pokémon: an offer, or a foe just beaten. */

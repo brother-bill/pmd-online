@@ -1,6 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import { COLOSSEUM_DRAFT_POOL, COLOSSEUM_LEGENDS, COLOSSEUM_RECRUIT_POOLS } from '../../config/colosseum.config';
 import { shippedBank } from '../../../../testing/colosseum/shipped-bank';
+import { pmdGenerations } from '../pokemon-data';
 import {
     addMember,
     armyCapFor,
@@ -12,9 +13,10 @@ import {
     armyPitFor,
     bankFields,
     defeatedOffers,
+    isLegend,
     recruitOffers,
     recruitTier,
-    starterFor,
+    starterOffers,
     validArmy,
     type ArmyMember,
 } from './colosseum-army';
@@ -67,25 +69,51 @@ describe('the army card (doc 64 v2.1 §1.1)', () => {
     });
 });
 
-describe('the starter (§1.2 R1: one random Pokémon)', () => {
-    it('is deterministic per seed, varies across seeds, and is never on the card or a legend', () => {
+describe('the starter offers (§1.2 R1: pick 1 of 3)', () => {
+    const primary = (species: string) => pmdGenerations.get(9).species.get(species)!.types[0];
+
+    it('are deterministic per seed, distinct, off the card, never a legend, always fielded by the bank', () => {
         const species = new Set<string>();
         for (let seed = 0; seed < 300; seed++) {
             const card = cardSpecies(opponentsFor(seed));
-            const starter = starterFor(bank, seed, card)!;
-            expect(starter).toEqual(starterFor(bank, seed, card));
-            expect(starter.from).toBe('starter');
-            expect(card.has(starter.species), `${starter.species} is on the card`).toBe(false);
-            expect(COLOSSEUM_DRAFT_POOL).toContain(starter.species);
-            expect((COLOSSEUM_LEGENDS as readonly string[]).includes(starter.species)).toBe(false);
-            expect(armyMoves(bank, starter.species, 0)).not.toBeNull();
-            species.add(starter.species);
+            const offers = starterOffers(bank, seed, card);
+            expect(offers).toEqual(starterOffers(bank, seed, card));
+            expect(offers).toHaveLength(C.starterOffers);
+            expect(new Set(offers.map(o => o.species)).size).toBe(C.starterOffers);
+            for (const o of offers) {
+                expect(o).toEqual({ species: o.species, from: 'starter' });
+                expect(card.has(o.species), `${o.species} is on the card`).toBe(false);
+                expect(COLOSSEUM_DRAFT_POOL).toContain(o.species);
+                expect((COLOSSEUM_LEGENDS as readonly string[]).includes(o.species)).toBe(false);
+                expect(armyMoves(bank, o.species, 0)).not.toBeNull();
+                species.add(o.species);
+            }
         }
         expect(species.size).toBeGreaterThan(30);
+        expect(starterOffers(bank, 1, new Set())).not.toEqual(starterOffers(bank, 2, new Set()));
     });
 
-    it('is null only when the whole pool is on the card', () => {
-        expect(starterFor(bank, 1, new Set(COLOSSEUM_DRAFT_POOL))).toBeNull();
+    it('each have a different primary type when the pool has that many', () => {
+        for (let seed = 0; seed < 100; seed++) {
+            const offers = starterOffers(bank, seed, cardSpecies(opponentsFor(seed)));
+            expect(new Set(offers.map(o => primary(o.species))).size).toBe(C.starterOffers);
+        }
+    });
+
+    it('fall back to repeats of a type when the pool runs short of types', () => {
+        const pool = COLOSSEUM_DRAFT_POOL.filter(s => bankFields(bank, s) && !isLegend(s));
+        const water = pool.filter(s => primary(s) === 'Water');
+        const keep = new Set([...water.slice(0, 4), pool.find(s => primary(s) === 'Fire')!]);
+        const offers = starterOffers(bank, 5, new Set(pool.filter(s => !keep.has(s))));
+        expect(offers).toHaveLength(C.starterOffers);
+        expect(offers.some(o => primary(o.species) === 'Fire')).toBe(true);
+        expect(offers.filter(o => primary(o.species) === 'Water')).toHaveLength(C.starterOffers - 1);
+    });
+
+    it('are fewer when the pool runs short, and none when the whole pool is on the card', () => {
+        const pool = COLOSSEUM_DRAFT_POOL.filter(s => bankFields(bank, s) && !isLegend(s));
+        expect(starterOffers(bank, 1, new Set(pool.slice(1)))).toEqual([{ species: pool[0], from: 'starter' }]);
+        expect(starterOffers(bank, 1, new Set(COLOSSEUM_DRAFT_POOL))).toEqual([]);
     });
 });
 
@@ -93,7 +121,7 @@ describe('recruit offers (§1.3 R3)', () => {
     it('are deterministic per (seed, bout), distinct, off the card and new to the army', () => {
         const seed = 77;
         const card = cardSpecies(opponentsFor(seed));
-        const army = [starterFor(bank, seed, card)!];
+        const army = [starterOffers(bank, seed, card)[0]!];
         for (let bout = 1; bout < C.bouts; bout++) {
             const offers = recruitOffers(bank, seed, bout, army, card);
             expect(offers).toEqual(recruitOffers(bank, seed, bout, army, card));

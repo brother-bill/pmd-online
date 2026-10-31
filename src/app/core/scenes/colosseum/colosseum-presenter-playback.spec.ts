@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { impactDelayMs } from '../../../shared/lib/dungeon/turn-system/combat-resolver';
+import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { LogWriter, logRoster, type ColosseumLogLine } from '../../../shared/components/overlays/colosseum/colosseum-log.model';
 import { LogPacer } from '../../../shared/components/overlays/colosseum/colosseum-log-pacer';
@@ -194,13 +195,26 @@ interface Landed {
     at: number;
 }
 
+/** A piece of a turn the presenter reported on screen (`PlayHooks.onShown`), and when. */
+interface Shown {
+    event: ShownEvent;
+    hit?: number;
+    at: number;
+}
+
+interface Frame {
+    presenter: ColosseumPresenter;
+    t: number;
+    landed: Landed[];
+}
+
 /**
  * Stage the bout and play it to its end, frame by frame, with the scene's
  * own wiring (`ColosseumScene.playBout`): a LogPacer fed by the presenter's
  * turn and per-hit hooks. `onFrame` may pause; paused frames are not
  * counted in `at`.
  */
-async function playBout(speed: ColosseumSpeed, onFrame?: (ctx: { presenter: ColosseumPresenter; t: number; landed: Landed[] }) => void) {
+async function playBout(speed: ColosseumSpeed, onFrame?: (ctx: Frame) => void, bout: { staging: BoutStaging; turns: ShownEvent[][] } = { staging: STAGING, turns: TURNS }) {
     const { scene, time, step } = fakeScene();
     const loader = { loadPokemon: () => Promise.reject(new Error('no sheets in a spec')) } as unknown as PokemonLoaderService;
     const presenter = new ColosseumPresenter(scene as unknown as Phaser.Scene, { pokemonLoader: loader, isActive: () => true }, {
@@ -209,21 +223,25 @@ async function playBout(speed: ColosseumSpeed, onFrame?: (ctx: { presenter: Colo
         reducedMotion: true,
         gates: { westX: 0, eastX: 7, midY: 2 },
     });
-    const staged = presenter.stage(STAGING);
+    const staged = presenter.stage(bout.staging);
     while (await Promise.race([staged.then(() => true), settle().then(() => false)]) === false) step();
 
     const landed: Landed[] = [];
+    const shown: Shown[] = [];
     const turnsPlayed: number[] = [];
     let pausedMs = 0;
     const start = time.now;
     const playback = () => time.now - start - pausedMs;
-    const writer = new LogWriter(logRoster(STAGING.opening, STAGING.sides));
+    const writer = new LogWriter(logRoster(bout.staging.opening, bout.staging.sides));
     const pacer = new LogPacer(lines => landed.push(...lines.map(l => ({ kind: l.kind, at: playback() }))));
     let done = false;
     const played = presenter
-        .play(planSource({ turns: TURNS }), {
+        .play(planSource({ turns: bout.turns }), {
             onTurn: (n, events) => pacer.begin(events, writer.turnCued(events, n)),
-            onShown: (event, hit) => pacer.shown(event, hit),
+            onShown: (event, hit) => {
+                shown.push({ event, hit, at: playback() });
+                pacer.shown(event, hit);
+            },
             onTurnPlayed: () => {
                 turnsPlayed.push(playback());
                 pacer.end();
@@ -242,7 +260,7 @@ async function playBout(speed: ColosseumSpeed, onFrame?: (ctx: { presenter: Colo
         if (pausedFrame) pausedMs += FRAME_MS;
     }
     const end = await played;
-    return { landed, turnsPlayed, end, presenter, scene };
+    return { landed, shown, turnsPlayed, end, presenter, scene };
 }
 
 const near = (actual: number, expected: number) => expect(Math.abs(actual - expected)).toBeLessThanOrEqual(2 * FRAME_MS);
@@ -278,6 +296,116 @@ describe('the battle log keeps pace with the field', () => {
     });
 });
 
+describe('an area move plays its targets one at a time (doc 64 §11.3, §11.4)', () => {
+    /** Snorunt in the west; three Pikachu (Static) at different ranges to the east. */
+    const at = (id: string, species: string, x: number, y: number, direction: 'left' | 'right') => ({ ...fighter(id, species, x, direction, 30), position: { x, y } });
+    const SNOW_STAGING: BoutStaging = {
+        opening: [at('r0', 'Snorunt', 1, 2, 'right'), at('b0', 'Pikachu', 4, 2, 'left'), at('b1', 'Pikachu', 5, 1, 'left'), at('b2', 'Pikachu', 6, 3, 'left')] as unknown as BoutStaging['opening'],
+        sides: new Map([
+            ['r0', 'red'],
+            ['b0', 'blue'],
+            ['b1', 'blue'],
+            ['b2', 'blue'],
+        ]),
+        backed: 'red',
+    };
+    const TARGETS = ['b0', 'b1', 'b2'] as const;
+    const flight = (id: string) => {
+        const t = SNOW_STAGING.opening.find(e => e.id === id)!.position;
+        return impactDelayMs(getPMDMove('Powder Snow').animationType, { x: 1, y: 2 }, t);
+    };
+
+    /** Powder Snow on all three; the second Pikachu's Static paralyses Snorunt. */
+    const PARALYSED: ShownEvent[][] = [
+        [
+            { k: 'turn', n: 1, hash: 0, hp: { r0: 30, b0: 24, b1: 24, b2: 24 }, st: { r0: ['paralysis'] } },
+            {
+                k: 'strike',
+                id: 'r0',
+                move: 'Powder Snow',
+                dir: 'right',
+                hits: [
+                    { id: 'b0', dmg: 6, hp: 24 },
+                    { id: 'b1', dmg: 6, hp: 24, order: 1, selfStatus: ['paralysis'], selfAbility: 'Static' },
+                    { id: 'b2', dmg: 6, hp: 24, order: 2 },
+                ],
+            },
+        ],
+    ];
+
+    /** The same, into Rough Skin with Snorunt on 1 HP: the first hit knocks it out, and the sim hit no one after. */
+    const ROUGH: ShownEvent[][] = [
+        [
+            { k: 'turn', n: 1, hash: 0, hp: { b0: 24, b1: 30, b2: 30 } },
+            { k: 'strike', id: 'r0', move: 'Powder Snow', dir: 'right', hits: [{ id: 'b0', dmg: 6, hp: 24, selfHp: 0, selfDmg: 1, selfAbility: 'Rough Skin' }] },
+            { k: 'faint', id: 'r0' },
+            { k: 'end', winner: 'blue', reason: 'ko' },
+        ],
+    ];
+
+    const fighters = (p: ColosseumPresenter) => (p as unknown as { fighters: Map<string, { statuses?: string[] }> }).fighters;
+
+    for (const speed of [1, 3] as const) {
+        it(`at ${speed}x, lands the hits in the sim's order, each its stagger after the last`, async () => {
+            const beats = BALANCE.colosseumPresenter.speeds[speed];
+            const { shown, landed } = await playBout(speed, undefined, { staging: SNOW_STAGING, turns: PARALYSED });
+            const hits = shown.filter(s => s.event.k === 'strike' && s.hit !== undefined);
+            expect(hits.map(s => s.hit)).toEqual([0, 1, 2]);
+            const swing = shown.find(s => s.event.k === 'strike' && s.hit === undefined)!;
+            // No sheet: the hit frame is 35% of the wave's beat.
+            near(swing.at, beats.waveMs * 0.35);
+            const stagger = BALANCE.aoeHitStaggerMs / beats.animScale;
+            hits.forEach((s, j) => near(s.at - swing.at - flight(TARGETS[j]!), j * stagger));
+            // Faster at 3x: 80 ms apart at 1x, 40 at 3x.
+            expect(Math.round(stagger)).toBe(speed === 1 ? 80 : 40);
+            // Each hit's line with its own blow.
+            const hitLines = landed.filter(l => l.kind === 'hit');
+            hitLines.forEach((l, j) => near(l.at, hits[j]!.at));
+            const statusBy = landed.find(l => l.kind === 'statusBy')!;
+            near(statusBy.at, hits[1]!.at);
+        });
+    }
+
+    it('shows the attacker\'s paralysis badge at the hit that laid it, not before and not at the turn\'s end', async () => {
+        const seen: { t: number; st: readonly string[] }[] = [];
+        const { shown, turnsPlayed } = await playBout(1, ({ presenter, t }) => seen.push({ t, st: [...(fighters(presenter).get('r0')?.statuses ?? [])] }), {
+            staging: SNOW_STAGING,
+            turns: PARALYSED,
+        });
+        const hits = shown.filter(s => s.event.k === 'strike' && s.hit !== undefined);
+        const first = seen.find(s => s.st.includes('paralysis'))!;
+        expect(first).toBeDefined();
+        expect(first.t).toBeGreaterThan(hits[0]!.at);
+        near(first.t, hits[1]!.at);
+        expect(first.t).toBeLessThan(hits[2]!.at);
+        expect(first.t).toBeLessThan(turnsPlayed[0]!);
+    });
+
+    it('drops an attacker Rough Skin knocked out at that hit, and leaves the later targets untouched', async () => {
+        const hp: Record<string, number | undefined>[] = [];
+        const { shown, end, presenter } = await playBout(
+            1,
+            ({ presenter: p }) => hp.push(Object.fromEntries(['r0', 'b1', 'b2'].map(id => [id, p.fighterView(id)?.hp]))),
+            { staging: SNOW_STAGING, turns: ROUGH },
+        );
+        expect(end?.winner).toBe('blue');
+        const hit = shown.find(s => s.event.k === 'strike' && s.hit === 0)!;
+        const fall = shown.find(s => s.event.k === 'faint' && s.event.id === 'r0')!;
+        // One hit, then the attacker falls after its own flash, in the strike, not at the wave's sweep.
+        expect(shown.filter(s => s.event.k === 'strike' && s.hit !== undefined)).toHaveLength(1);
+        expect(fall.at).toBeGreaterThan(hit.at);
+        expect(presenter.fighterView('r0')?.alive).toBe(false);
+        // Its own number: reduced motion plays the medium tier, whose numbers
+        // are the backed side's (Red's: Snorunt's) and crits, so Pikachu's
+        // chip is not drawn and this one is the attacker's.
+        expect(presenter.frameStats().numbersPeak).toBe(1);
+        // Its bar took the Rough Skin at the hit, and the targets after it never moved.
+        expect(hp.every(h => h['b1'] === 30 && h['b2'] === 30)).toBe(true);
+        expect(presenter.fighterView('b1')).toMatchObject({ hp: 30, alive: true });
+        expect(presenter.fighterView('b2')).toMatchObject({ hp: 30, alive: true });
+    });
+});
+
 describe('a paused bout', () => {
     const PAUSE_MS = 4000;
 
@@ -289,7 +417,7 @@ describe('a paused bout', () => {
         const seen: { landed: number; hp: number | undefined }[] = [];
         return {
             seen,
-            onFrame: (ctx: { presenter: ColosseumPresenter; t: number; landed: Landed[] }) => {
+            onFrame: (ctx: Frame) => {
                 const p = ctx.presenter;
                 if (!used && when(ctx)) {
                     used = true;

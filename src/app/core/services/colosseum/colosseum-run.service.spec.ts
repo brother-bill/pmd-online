@@ -95,6 +95,8 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     async function started(): Promise<ColosseumRunService> {
         const service = await opened();
         expect(await service.start()).toBe(true);
+        expect(service.phase()).toBe('starter');
+        expect(await service.chooseStarter(0)).toBe(true);
         expect(service.phase()).toBe('place');
         return service;
     }
@@ -103,33 +105,56 @@ describe('ColosseumRunService (doc 64 v2)', () => {
     async function toPlacement(service: ColosseumRunService): Promise<void> {
         for (let guard = 0; guard < 6 && service.phase() !== 'place'; guard++) {
             const phase = service.phase();
-            if (phase === 'recruit') expect(await service.recruit({ kind: 'offer', index: 0 })).toBe(true);
+            if (phase === 'starter') expect(await service.chooseStarter(0)).toBe(true);
+            else if (phase === 'recruit') expect(await service.recruit({ kind: 'offer', index: 0 })).toBe(true);
             else if (phase === 'spoils') expect(await service.spoils(-1)).toBe(true);
             else if (phase === 'stall') expect(await service.leaveStall()).toBe(true);
             else break;
         }
     }
 
-    it('starts a run for its fee in one save, drops the replaced receipts, and stages bout 1 with the starter', async () => {
+    it('starts a run for its fee in one save, drops the replaced receipts, and offers the starters', async () => {
         const service = await opened();
         expect(service.phase()).toBeNull();
         expect(service.gateOpen()).toBe(true);
+        expect(service.starterOffer()).toEqual([]);
         expect(await service.start()).toBe(true);
         expect(service.money()).toBe(AFTER_FEE);
         expect(profile.money).toBe(AFTER_FEE);
         for (const key of COLOSSEUM_DISCARDED_RUN_KEYS) expect(profile.settings?.[key]).toBeUndefined();
         expect(readArmyReceipt(profile.settings)).toEqual(service.receipt());
         expect(JSON.parse(profile.settings!['colosseum.day.v1'] as string)).toEqual({ dayKey: '2026-10-29', net: -FEE });
-        expect(service.phase()).toBe('place');
-        expect(service.receipt()!.run.army).toHaveLength(1);
+        expect(service.phase()).toBe('starter');
+        expect(service.receipt()!.run.army).toEqual([]);
+        expect(service.starterOffer()).toHaveLength(BALANCE.colosseum.starterOffers);
+        // The first opponent is scouted beside the offers; there is no matchup without an army.
         expect(service.nextOpponent()?.bout).toBe(0);
-        expect(service.nextMatchup()!.red).toHaveLength(1);
+        expect(service.nextMatchup()).toBeNull();
         expect(writes).toBe(1);
         expect(dirty).toBe(1);
         // A second start is refused while the run is live, and writes nothing.
         expect(await service.start()).toBe(false);
         expect(service.refusal()).toBe('liveRun');
         expect(writes).toBe(1);
+    });
+
+    it('shows the same starters after a reload, and keeps the one picked across the next', async () => {
+        const service = await opened();
+        expect(await service.start()).toBe(true);
+        const offers = service.starterOffer();
+        const again = await reloaded();
+        expect(again.phase()).toBe('starter');
+        expect(again.starterOffer()).toEqual(offers);
+        expect(await again.chooseStarter(2)).toBe(true);
+        expect(again.phase()).toBe('place');
+        expect(again.starterOffer()).toEqual([]);
+        expect(again.money()).toBe(AFTER_FEE);
+        const third = await reloaded();
+        expect(third.receipt()!.run.army).toEqual([{ species: offers[2]!.species, from: 'starter' }]);
+        expect(third.nextMatchup()!.red.map(f => f.species)).toEqual([offers[2]!.species]);
+        // The pick is made once.
+        expect(await third.chooseStarter(0)).toBe(false);
+        expect(third.refusal()).toBe('phase');
     });
 
     it('refuses to start without the fee, and moves no Poké', async () => {

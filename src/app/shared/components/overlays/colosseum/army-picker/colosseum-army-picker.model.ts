@@ -20,13 +20,13 @@ export interface ArmyPickerCard {
     source: ArmyPickerSource;
 }
 
-/** Which screen the picker is: the recruit after a bout (the run's only pick of a Pokémon). */
-export type ArmyPickerMode = 'recruit';
+/** Which screen the picker is: the starter before bout 1, or the recruit after a bout. */
+export type ArmyPickerMode = 'starter' | 'recruit';
 
 /** What the picker shows. The HUD builds it from the run; the picker only draws it. */
 export interface ArmyPickerView {
     mode: ArmyPickerMode;
-    /** The cards a pick is made from (a recruit's offers, and after a win the defeated foes). */
+    /** The cards a pick is made from (the starters; a recruit's offers, and after a win the defeated foes). */
     offers: readonly ArmyPickerCard[];
     /** The next bout's opponent, shown beside the offers (doc 64 §1.2 R2); omit when not revealed. */
     opponent?: readonly ArmyPickerCard[];
@@ -93,5 +93,6 @@ export const ARMY_PICKER_SOURCE_KEYS: Readonly<Record<ArmyPickerSource, string>>
 
 /** The offers column's heading for each screen. */
 export const ARMY_PICKER_OFFERS_KEYS: Readonly<Record<ArmyPickerMode, string>> = {
+    starter: 'story.colosseum.picker.offers.starter',
     recruit: 'story.colosseum.picker.offers.recruit',
 };
