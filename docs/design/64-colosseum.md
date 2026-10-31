@@ -1593,8 +1593,17 @@ The owner's 2026-10-30 starter pick (Owner decisions) on the v2.1 run:
 - **Harness**: every bot picks its starter by its own recruit rule
   (`speciesChoice`: random, strongest, type synergy against bout 1, or the
   oracle's private sims), so the bots' runs now start on a chosen starter.
-  The tuning of §9.5 (`opponentLevelGap`) was measured with a random one;
-  re-run `pnpm sim:colosseum curve` before the next retune.
+  The tuning of §9.5 (`opponentLevelGap`) was measured with a random one.
+  Measured 2026-10-31 (`pnpm sim:colosseum runs`, `steady` and `typer`, 400
+  runs each, the same seeds, the random baseline being the first offer
+  taken): `steady` wins bout 1 79.0% of the time with its pick against
+  67.3% with a random starter (bout 2 73.5 against 66.5%, the Final 44.8
+  against 48.7%), is champion in 22.5% of runs against 19.3%, and nets 876
+  ± 168 Poké a run against 710 ± 162; `typer` is champion in 31.5% against
+  27.8%. The opener got easier, as the owner asked ("so it doesn't feel so
+  random"), and the economy moved within its error. Not retuned here: re-run
+  `pnpm sim:colosseum curve` before the next retune if the opener should go
+  back to ~70%.
 - **Not changed**: the sim, the fingerprint, the bank, the receipt key
   (`colosseum.run.v3`: a live v2.1 receipt, army of one and no pick, still
   reads, and `playerOpen` is still off).
