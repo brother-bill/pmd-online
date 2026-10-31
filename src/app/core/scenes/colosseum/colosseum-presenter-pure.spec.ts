@@ -72,6 +72,27 @@ describe('presenter wave grouping', () => {
         expect(turnDurationMs(turn, beats) - turnDurationMs({ ...turn, items: undefined }, beats)).toBe(200);
     });
 
+    it('counts an area move\'s stagger in the ETA, shorter as the bout speeds up', () => {
+        const snow: ColosseumEvent = {
+            k: 'strike',
+            id: 'r0',
+            move: 'Powder Snow',
+            dir: 'right',
+            hits: [{ id: 'b0', dmg: 3 }, { id: 'b1', dmg: 3, order: 1 }, { id: 'b2', dmg: 3, order: 2 }],
+        };
+        const turn = groupTurn([snow, strike('r1', 'b3')]);
+        const single = groupTurn([strike('r0', 'b0'), strike('r1', 'b3')]);
+        for (const speed of [1, 2, 3] as const) {
+            const beats = BALANCE.colosseumPresenter.speeds[speed];
+            // The wave waits for its last hit: two staggers after the first.
+            const extra = turnDurationMs(turn, beats) - turnDurationMs(single, beats);
+            expect(extra).toBe(Math.round((2 * BALANCE.aoeHitStaggerMs) / beats.animScale));
+        }
+        expect(turnDurationMs(turn, BALANCE.colosseumPresenter.speeds[3]) - turnDurationMs(single, BALANCE.colosseumPresenter.speeds[3])).toBeLessThan(
+            turnDurationMs(turn, BALANCE.colosseumPresenter.speeds[1]) - turnDurationMs(single, BALANCE.colosseumPresenter.speeds[1]),
+        );
+    });
+
     it('carries the turn marker\'s status snapshot (the detail log) for the presenter to reconcile', () => {
         const turn = groupTurn([strike('r0', 'b0'), { k: 'turn', n: 3, hash: 1, st: { b0: ['Poisoned'] } }]);
         expect(turn.statuses).toEqual({ b0: ['Poisoned'] });

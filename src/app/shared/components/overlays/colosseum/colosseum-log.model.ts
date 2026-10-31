@@ -1,4 +1,5 @@
-import type { ColosseumEvent, ColosseumSide } from '../../../lib/colosseum/colosseum-types';
+import type { ColosseumSide } from '../../../lib/colosseum/colosseum-types';
+import type { ShownEvent as ColosseumEvent, ShownHit } from '../../../../core/services/colosseum/colosseum-shown';
 
 /**
  * The Colosseum's battle log (owner 2026-10-26: "who used what on whom, the
@@ -17,6 +18,9 @@ export const LOG_KINDS = [
     'status',
     'used',
     'healed',
+    'hurtBy',
+    'statusBy',
+    'recoil',
     'tick',
     'regen',
     'faint',
@@ -127,6 +131,26 @@ export class LogWriter {
         return { seq: this.seq++, turn, kind, params, ...(side ? { side } : {}), ...(tags?.length ? { tags } : {}) };
     }
 
+    /**
+     * What one hit did back to its attacker (doc 64 §11.4): hurt or
+     * statused by the target's ability, recoil, a drain. A stage change has
+     * no line of its own.
+     */
+    private reaction(n: number, who: string, side: ColosseumSide | undefined, target: string, h: ShownHit): ColosseumLogLine[] {
+        const out: ColosseumLogLine[] = [];
+        const ability = h.selfAbility;
+        if (h.selfDmg) {
+            out.push(
+                ability
+                    ? this.line(n, 'hurtBy', { who, target, ability, dmg: h.selfDmg }, side)
+                    : this.line(n, 'recoil', { who, dmg: h.selfDmg }, side),
+            );
+        }
+        if (h.selfStatus?.length && ability) out.push(this.line(n, 'statusBy', { who, target, ability }, side));
+        if (h.selfHealed) out.push(this.line(n, 'healed', { who, n: h.selfHealed }, side));
+        return out;
+    }
+
     /** One turn's lines (`turnCued` without the moments). */
     turn(events: readonly ColosseumEvent[], turnNumber?: number): ColosseumLogLine[] {
         return this.turnCued(events, turnNumber).map(c => c.line);
@@ -135,7 +159,9 @@ export class LogWriter {
     /**
      * One turn's lines, each with the moment it lands on the field (`LogCue`).
      * Strikes read "who used what on whom: damage", one line per target; a
-     * strike that touches no foe ("used") still says what was used. Kit
+     * strike that touches no foe ("used") still says what was used. What a
+     * hit did back to the attacker (Rough Skin, Static, recoil) follows
+     * that hit's line, on the same moment. Kit
      * regen and condition damage are their own lines; a knock-out names who
      * did it when the sim knows.
      */
@@ -178,6 +204,7 @@ export class LogWriter {
                         if (h.eff !== undefined && h.eff < 1) tags.push('weak');
                         push(this.line(n, 'hit', { who, move: e.move, target, dmg: h.dmg }, side, tags), cue);
                         if (h.healed) push(this.line(n, 'healed', { who: target, n: h.healed }, this.sideOf(h.id)));
+                        for (const line of this.reaction(n, who, side, target, h)) push(line);
                     }
                     break;
                 }

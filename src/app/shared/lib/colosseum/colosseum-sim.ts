@@ -8,6 +8,7 @@ import { rollConfusedDirection } from '../dungeon/turn-system/confusion-roll';
 import { EnemyAI } from '../dungeon/turn-system/enemy-ai';
 import { EntityGrid } from '../dungeon/turn-system/entity-grid';
 import { createEntityStats } from '../dungeon/turn-system/entity-stats-factory';
+import type { LogLine, LogParams } from '../dungeon/turn-system/log-line';
 import type {
     DungeonEntity,
     EntityAction,
@@ -46,6 +47,8 @@ import type {
     ColosseumItemEffect,
     ColosseumKits,
     ColosseumMatchup,
+    ColosseumReaction,
+    ColosseumReactions,
     ColosseumResult,
     ColosseumSide,
     ConsumableId,
@@ -287,6 +290,28 @@ interface SashWatch {
     held: Map<CombatResult, { id: string; lost: number }>;
 }
 
+/**
+ * A recorded strike's attacker, watched hit by hit (`ColosseumReaction`):
+ * what it stood on as the current target's hit began, the ability a
+ * reaction line named during it, and what each hit did, by its result.
+ */
+interface ReactionWatch {
+    attacker: DungeonEntity;
+    before: { hp: number; statuses: string[]; stages: Record<string, number> } | null;
+    ability?: string;
+    byResult: Map<CombatResult, ColosseumReaction>;
+}
+
+/** The resolver's lines for a defender's ability landing on the attacker. */
+const REACTION_LINES = new Set([
+    'dungeon.log.ability.hurt',
+    'dungeon.log.ability.affected',
+    'dungeon.log.ability.immobilized',
+    'dungeon.log.ability.liquid-ooze',
+]);
+
+const stagesOf = (entity: DungeonEntity): Record<string, number> => ({ ...(entity.stats.statStages as unknown as Record<string, number>) });
+
 /** A use accepted for a later turn, and the side that made it. */
 interface QueuedUse {
     side: ColosseumSide;
@@ -310,6 +335,10 @@ export class ColosseumSim {
     private turnNumber = 0;
     private strikeCount = 0;
     private log: ColosseumEvent[] = [];
+    /** The turn's attacker reactions, beside `log` (never in it: the fingerprint hashes the log). */
+    private reactionLog = new Map<number, Map<number, ColosseumReaction>>();
+    /** The recorded strike being resolved, its attacker watched hit by hit. */
+    private watch: ReactionWatch | null = null;
     private outcome: ColosseumResult | null = null;
     /** Hop-in orders for the next `step()` only (doc 64 §3.6), by fighter id. */
     private readonly orders = new Map<string, EntityAction>();
@@ -411,6 +440,15 @@ export class ColosseumSim {
         return this.outcome;
     }
 
+    /**
+     * What each hit of the last `step()`'s strikes did to its attacker
+     * (empty unless `record`): read beside the events it returned, for the
+     * presenter (`annotateTurn`). Not part of the log, so not of `simVersion`.
+     */
+    get reactions(): ColosseumReactions {
+        return this.reactionLog;
+    }
+
     /** Every fighter, fainted included, for the presenter and the specs. */
     get entities(): readonly DungeonEntity[] {
         return this.fighters.map(f => f.entity);
@@ -424,6 +462,7 @@ export class ColosseumSim {
     step(): ColosseumEvent[] {
         if (this.outcome) return [];
         this.log = this.turnNumber === 0 ? [...this.bellEvents] : [];
+        this.reactionLog = new Map();
         try {
             withGameplayRng(this.stream, () => this.playTurn());
         } finally {
@@ -623,6 +662,7 @@ export class ColosseumSim {
         const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
         let results: CombatResult[];
         const sashes = this.anySash ? (this.sashes = { before: this.hpBefore(), held: new Map() }) : null;
+        const watch = this.record ? (this.watch = { attacker: entity, before: null, byResult: new Map() }) : null;
         try {
             if (!action.chargedRelease && this.mustStruggle(entity)) {
                 results = this.struggle(entity);
@@ -635,6 +675,7 @@ export class ColosseumSim {
             }
         } finally {
             this.sashes = null;
+            this.watch = null;
         }
         this.strikeCount++;
         // A hit outside an area move's per-target loop (Struggle, the moves
@@ -643,8 +684,11 @@ export class ColosseumSim {
         const held = sashes?.held.size ? sashes.held : null;
         if (this.record) {
             const hits: ColosseumHit[] = [];
+            const reactions = new Map<number, ColosseumReaction>();
             for (const r of results) {
                 if (!r.targetId) continue;
+                const reaction = watch?.byResult.get(r);
+                if (reaction) reactions.set(hits.length, reaction);
                 // A sash held: that hit took the body to 1 HP, so the bars read true.
                 const hit: ColosseumHit = { id: r.targetId, dmg: held?.get(r)?.lost ?? r.damage };
                 if (!r.hit) hit.miss = true;
@@ -654,6 +698,7 @@ export class ColosseumSim {
                 if (r.healed) hit.healed = r.healed;
                 hits.push(hit);
             }
+            if (reactions.size > 0) this.reactionLog.set(this.log.length, reactions);
             this.log.push({ k: 'strike', id: entity.id, move: moveName, dir: entity.direction, hits });
             if (held) for (const { id } of held.values()) this.log.push({ k: 'kit', id, effect: 'sash' });
         }
@@ -693,6 +738,44 @@ export class ColosseumSim {
             this.pp.removeEntity(entity.id);
             if (this.record) this.log.push({ k: 'faint', id: entity.id, ...(by && by !== entity.id ? { by } : {}) });
         }
+    }
+
+    /** A recorded strike's next hit begins: what its attacker stands on now (a hit on itself is the hit's own). */
+    private watchHit(watch: ReactionWatch, target: DungeonEntity): void {
+        const a = watch.attacker;
+        watch.ability = undefined;
+        watch.before =
+            target.id === a.id ? null : { hp: Math.max(0, a.stats.hp), statuses: (a.statuses ?? []).map(s => s.type), stages: stagesOf(a) };
+    }
+
+    /** That hit is settled: what it did to the attacker, if anything. Reads only. */
+    private settleHit(watch: ReactionWatch, result: CombatResult): void {
+        const was = watch.before;
+        watch.before = null;
+        if (!was) return;
+        const a = watch.attacker;
+        const reaction: ColosseumReaction = {};
+        const hp = Math.max(0, a.stats.hp);
+        if (hp !== was.hp) reaction.hp = hp;
+        const caught = (a.statuses ?? []).map(s => s.type).filter(t => !was.statuses.includes(t));
+        if (caught.length > 0) reaction.status = [...new Set(caught)];
+        const stages: Record<string, number> = {};
+        for (const [stat, stage] of Object.entries(stagesOf(a))) {
+            const d = stage - (was.stages[stat] ?? 0);
+            if (d !== 0) stages[stat] = d;
+        }
+        if (Object.keys(stages).length > 0) reaction.stages = stages;
+        if (Object.keys(reaction).length === 0) return;
+        if (watch.ability) reaction.ability = watch.ability;
+        watch.byResult.set(result, reaction);
+    }
+
+    /** A resolver line: silent, but one naming a defender's ability inside a watched hit is noted. */
+    private heard(key: string | LogLine, params?: LogParams): void {
+        if (!this.watch?.before) return;
+        const line = typeof key === 'string' ? { key, params } : key;
+        const ability = line.params?.['ability'];
+        if (REACTION_LINES.has(line.key) && typeof ability === 'string' && ability) this.watch.ability = ability;
     }
 
     /** HP of every standing sash holder, before a strike. */
@@ -1007,16 +1090,21 @@ export class ColosseumSim {
             isWalkable: pos => this.inPit(pos),
             getTurnNumber: () => this.turnNumber,
             getPhase: () => 'enemy',
-            addMessage: NO_MESSAGE,
+            // Silent, except that a recorded strike hears which ability a
+            // reaction came from (`ColosseumReaction.ability`).
+            addMessage: (key, params) => this.heard(key, params),
             removeEntity: () => undefined,
             canEntityUseMove: (id, moveName) => this.canUseMove(id, moveName),
             getEntitiesById: id => this.byId.get(id)?.entity,
-            // Focus Sash is settled hit by hit (`holdSash`).
+            // Focus Sash is settled hit by hit (`holdSash`), and a recorded
+            // strike's attacker is read around each hit (`ReactionWatch`).
             beginTargetHit: (_index, target) => {
                 if (this.sashes && this.byId.get(target.id)?.sash) this.sashes.before.set(target.id, target.stats.hp);
+                if (this.watch) this.watchHit(this.watch, target);
             },
             endTargetHit: (_index, target, result) => {
                 if (this.sashes) this.holdSash(this.sashes, target.id, result);
+                if (this.watch) this.settleHit(this.watch, result);
             },
             getRoomIndex: pos => (this.inPit(pos) ? 0 : 0xff),
             getDungeonLevel: () => C.dungeonLevel,
