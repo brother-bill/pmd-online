@@ -1967,7 +1967,7 @@ that a bank ships for it.
   area move resolves its targets one at a time, in a fixed order (doc 07
   §3.5), and the Focus Sash is checked per hit (§11.2). The bank was
   regenerated in the same PR with `pnpm sim:colosseum bank --shards 3`
-  (BANK_SUMMARY).
+  ("simVersion c756b77b: 109 rows, 79456 sims, 323 candidates", 1,501 s on three shards; the old bank had 111 rows).
 - Any combat change that moves it fails that spec, and the fix is
   `pnpm sim:colosseum bank` in the same PR.
 - v2 adds one probe case with two item uses (§4.3 S7). That lands in
