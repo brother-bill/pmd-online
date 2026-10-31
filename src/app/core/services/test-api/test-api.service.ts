@@ -91,6 +91,7 @@ import { Home3dOverlayService } from '../home/home-3d-overlay.service';
 import { Home3dWalkService } from '../home/home-3d-walk.service';
 import { HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
+import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../../shared/config/colosseum-3d.config';
 import { RhythmService } from '../rhythm/rhythm.service';
 import type { RhythmLane } from '../../../shared/config/rhythm.config';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -105,6 +106,7 @@ import { WorldConfigService } from '../world/world-config.service';
 import { SquarePaintingService } from '../square-painting/square-painting.service';
 import { ColosseumGateService } from '../colosseum/colosseum-gate.service';
 import { ColosseumRunService } from '../colosseum/colosseum-run.service';
+import { Colosseum3dViewService } from '../colosseum/colosseum-3d-view.service';
 import { isConsumableId } from '../../../shared/lib/colosseum/colosseum-consumables';
 import type { SquareTestChoice } from '../square-painting/square-painting.service';
 import { RegistryService } from '../registry/registry.service';
@@ -361,6 +363,7 @@ export class TestApiService {
     private readonly squarePainting = inject(SquarePaintingService);
     private readonly colosseumGate = inject(ColosseumGateService);
     private readonly colosseumRun = inject(ColosseumRunService);
+    private readonly colosseumView = inject(Colosseum3dViewService);
     private readonly registry = inject(RegistryService);
     private readonly dojo = inject(DojoSessionService);
     /**
@@ -1807,6 +1810,17 @@ export class TestApiService {
                 close: () => this.pond.close(),
                 isOpen: () => this.pond.isOpen(),
             },
+            /**
+             * The Colosseum's 2D/3D choice, the same way: `resetGame` stores
+             * 2D, and only the test of the default view clears it.
+             */
+            colosseumRendererPreference: {
+                clear: () => this.colosseumView.clearChoice(),
+                state: () => ({
+                    choice: this.colosseumView.choice(),
+                    stored: localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY),
+                }),
+            },
             /** Fresh-device coverage only; ordinary resetGame still chooses 2D. */
             homeRendererPreference: {
                 clear: () => this.homeRenderer.clearChoice(),
@@ -2231,6 +2245,12 @@ export class TestApiService {
                     // A test that opened the Colosseum's gate does not open it
                     // for the next one.
                     this.colosseumGate.useTestGate(false);
+                    // …and the arena plays in 2D, as the home does: the 3D view
+                    // mirrors the whole display list every frame, and on a
+                    // loaded CI runner that put colosseum-reload past its 90s
+                    // (the reload alone took twice as long under 3D). The one
+                    // test of the default clears it (`colosseumRendererPreference`).
+                    this.colosseumView.setChoice('2d');
                     // A map-browser preview left up by a test would keep the
                     // NEXT test's story quiet (`MapPreviewStateService`).
                     this.mapPreview.end();
@@ -2249,6 +2269,7 @@ export class TestApiService {
                     this.fishing.autoReelForTest(false);
                     await this.home3dOverlay.close();
                     this.home3dOverlay.setForced(false);
+                    await this.colosseumView.close();
                     // Walk mode is a separate full-view owner from the editor.
                     // Its disposal restores Phaser's render callback; wake()
                     // alone only restarts the frame clock, not that callback.

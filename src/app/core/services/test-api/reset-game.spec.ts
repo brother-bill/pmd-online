@@ -87,6 +87,7 @@ function setup() {
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,
         colosseumGate: { useTestGate: vi.fn() },
+        colosseumView: { setChoice: vi.fn(), close: vi.fn(async () => {}) },
         mapPreview: { end: vi.fn() },
         storyDev: { clearBackup: vi.fn() },
         progress: { reset: vi.fn(async () => {}) },
@@ -320,6 +321,23 @@ describe('installed resetGame lifecycle', () => {
         await drain(); await reset;
         expect(h.order.indexOf('old-view-write')).toBeLessThan(h.order.indexOf('wipe'));
         expect(h.hub.debugLifecyclePending).toBe(false);
+    });
+
+    it('chooses 2D for the Colosseum and awaits its 3D view going before parking the loop', async () => {
+        const h = setup();
+        const view = Object.assign(new FullViewHost(), { setChoice: vi.fn() });
+        const detach = view.attach();
+        void view.open();
+        Object.assign(h.service, { colosseumView: view });
+        const reset = h.reset();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(view.setChoice).toHaveBeenCalledExactlyOnceWith('2d');
+        expect(view.isOpen()).toBe(false);
+        expect(h.order).not.toContain('sleep');
+        h.order.push('colosseum view gone');
+        detach();
+        await drain(); await reset;
+        expect(h.order.indexOf('colosseum view gone')).toBeLessThan(h.order.indexOf('sleep'));
     });
 
     it('awaits the separate walk-view disposal before settling scene work or parking the loop', async () => {
