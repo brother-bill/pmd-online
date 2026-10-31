@@ -448,11 +448,13 @@ move's targets in order (doc 07 §3.5) and the attacker's screen plays them
   its target + `aoeHitStaggerMs(j)`, and never before the hit ahead of it
   in the event (`renderResolvedStrike`'s `landings`). Its number, its blink,
   a cure's redrawn row and its faint (`strikeFaints` keeps the time) wait
-  for it. That covers an enemy (`landStrikeHit`), an escort
+  for it, and so do an enemy's status beam and icons, its stat arrows and
+  its badge row's stages (`applyReplicatedEnemyEffect`'s `showInMs`, one
+  held `AreaHitPlayback` hit). That covers an enemy (`landStrikeHit`), an escort
   (`setReplicatedEscortHp`'s `visualDelayMs`) and our own leader
   (`applyPeerAttackOnSelf`'s `timing`: the swing's hit frame here,
   `AttackTimeline.hitInMs`, plus the stagger; the engine adds its own
-  flight and holds the hit's status beam, icons and HUD HP through
+  flight and holds the hit's status beam, icons, stat arrows and HUD HP through
   `AreaHitPlayback`, as for a local area move). Our leader's hit prints
   none of its own lines there: they are the event's `log`, printed below,
   and printing them again from `applyReplicatedHit` doubled every line of

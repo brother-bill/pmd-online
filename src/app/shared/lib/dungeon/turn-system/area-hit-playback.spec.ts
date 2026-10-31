@@ -11,7 +11,7 @@ import { AreaHitPlayback } from './area-hit-playback';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
-import type { DungeonEntity, EntityAction, EntityStatus, GridPosition } from './entity-types';
+import type { DungeonEntity, EntityAction, EntityStatus, GridPosition, ShownStatStages } from './entity-types';
 import type { LogLine } from './log-line';
 import type { PPTracker } from './pp-tracker';
 import { STATUS_META } from './status-engine';
@@ -23,7 +23,9 @@ import { TurnEngine, type PlayerStrike } from './turn-engine';
  * a 3-target Powder Snow from the leader, on a fake clock. Target i's flash,
  * number, status icon, status beam, log lines and HUD HP all show at the hit
  * frame + `aoeHitStaggerMs(i)` (Powder Snow is a `special`: no flight), the
- * swing ends after the last of them, and a single target is unchanged.
+ * swing ends after the last of them, and a single target is unchanged. A
+ * 3-target Growl does the same with each foe's stat arrows, and a scene's
+ * line for a faint follows the hit that caused it.
  */
 
 const HIT_FRAME_MS = 20;
@@ -41,14 +43,21 @@ interface Seen {
     what: string;
 }
 
-function body(id: string, species: string, position: GridPosition, isPlayer: boolean, seen: Seen[]): DungeonEntity {
+function body(
+    id: string,
+    species: string,
+    position: GridPosition,
+    isPlayer: boolean,
+    seen: Seen[],
+    move = 'Powder Snow',
+): DungeonEntity {
     const started = Date.now();
     return {
         id, isPlayer, isAlly: false, speciesName: species, pokemonId: '0019',
         position: { ...position },
         direction: 'right',
         stats: { ...createEntityStats(species, 20), hp: 500, maxHp: 500 },
-        moves: ['Powder Snow'],
+        moves: [move],
         statuses: [],
         waitForAction: async () => ({ type: 'wait' }),
         executeAction: vi.fn(() => new Promise<void>(resolve => setTimeout(resolve, ANIM_MS))),
@@ -60,16 +69,29 @@ function body(id: string, species: string, position: GridPosition, isPlayer: boo
         updateStatusIndicator: vi.fn((statuses: EntityStatus[]) => {
             seen.push({ at: Date.now() - started, what: `icon:${id}:${statuses.map(s => s.type).join('+')}` });
         }),
+        showStatStageChange: vi.fn((changes: Record<string, number>) => {
+            seen.push({ at: Date.now() - started, what: `arrows:${id}:${Object.keys(changes).join('+')}` });
+        }),
+        // What the badge row's persistent arrows read: a held Attack stage, or `live`.
+        showStatStages: vi.fn((reading: ShownStatStages | null) => {
+            seen.push({ at: Date.now() - started, what: `stages:${id}:${reading?.statStages.atk ?? 'live'}` });
+        }),
         destroy: vi.fn(),
     };
 }
 
-/** The leader at (5,5) facing right; one foe per tile, nearest first. */
-function harness(foeTiles: GridPosition[]) {
+/**
+ * The leader at (5,5) facing right; one foe per tile, nearest first.
+ * `onDefeated` stands in for the scene's own `ENTITY_DEFEATED` handler.
+ */
+function harness(
+    foeTiles: GridPosition[],
+    { move = 'Powder Snow', onDefeated }: { move?: string; onDefeated?: (engine: TurnEngine, id: string) => void } = {},
+) {
     const seen: Seen[] = [];
     const started = Date.now();
     const at = () => Date.now() - started;
-    const player = body('player', 'Snorunt', { x: 5, y: 5 }, true, seen);
+    const player = body('player', 'Snorunt', { x: 5, y: 5 }, true, seen, move);
     const species = ['Rattata', 'Pidgey', 'Spearow'];
     const foes = foeTiles.map((tile, i) => body(`foe${i}`, species[i]!, tile, false, seen));
     const grid = new EntityGrid();
@@ -111,10 +133,11 @@ function harness(foeTiles: GridPosition[]) {
             const hit = foes.find(f => f.position.x === tile.x && f.position.y === tile.y);
             seen.push({ at: at(), what: `beam:${hit?.id ?? '?'}` });
         }
+        if (event === AppEvents.ENTITY_DEFEATED) onDefeated?.(engine, data['entityId'] as string);
         return true;
     }) as never);
 
-    const strike = () => internal.executeAttackStrike({ type: 'attack', moveName: 'Powder Snow', direction: 'right' }, true);
+    const strike = () => internal.executeAttackStrike({ type: 'attack', moveName: move, direction: 'right' }, true);
     return { engine, internal, player, foes, seen, numbers, log, hud, strike, at };
 }
 
@@ -191,6 +214,54 @@ describe('area moves: playback one target at a time', () => {
         await pending;
         expect(faints).toEqual([{ at: HIT_FRAME_MS + 2 * STAGGER + FLASH_MS, what: 'foe1' }]);
         expect(logTimes(h.log, 'Pidgey')).toEqual([HIT_FRAME_MS + STAGGER]);
+    });
+
+    it("a scene's own line for a faint (an outlaw's, an escort's) prints with the hit that caused it", async () => {
+        const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }, { x: 8, y: 8 }], {
+            onDefeated: (engine, id) => engine.addLocalMessage('dungeon.log.mission.outlaw-defeated', { id }),
+        });
+        h.foes[1]!.stats.hp = 1;
+        vi.spyOn(h.internal, 'defeatEntity').mockResolvedValue();
+        const pending = h.strike();
+        await vi.runAllTimersAsync();
+        await pending;
+        const outlaw = h.log.filter(e => e.line.key === 'dungeon.log.mission.outlaw-defeated');
+        expect(outlaw.map(e => [e.at, e.line.params?.['id']])).toEqual([[HIT_FRAME_MS + STAGGER, 'foe1']]);
+        // Right after the faint it follows, never above that hit's own lines.
+        const keys = h.log.map(e => e.line.key);
+        expect(keys[keys.indexOf('dungeon.log.mission.outlaw-defeated') - 1]).toBe('dungeon.log.combat.fainted');
+    });
+
+    it('a 3-target Growl pops each foe\'s stat arrows, and moves its persistent ones, as its own hit lands', async () => {
+        const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }, { x: 8, y: 8 }], { move: 'Growl' });
+        const neutral = h.foes[0]!.stats.statStages.atk;
+        const pending = h.strike();
+        await vi.runAllTimersAsync();
+        await pending;
+
+        const landsAt = [0, 1, 2].map(i => HIT_FRAME_MS + i * STAGGER);
+        for (const [i, foe] of h.foes.entries()) {
+            expect(foe.stats.statStages.atk, foe.id).toBeLessThan(neutral);
+            expect(h.seen.filter(s => s.what === `arrows:${foe.id}:atk`).map(s => s.at), `arrows ${foe.id}`)
+                .toEqual([landsAt[i]]);
+            expect(logTimes(h.log, foe.speciesName), `log ${foe.id}`).toEqual([landsAt[i]]);
+        }
+
+        // The badge row reads `showStatStages`' reading when one is held, the
+        // live stats otherwise: a later foe keeps its neutral Attack until
+        // its own hit lands, and every row reads live again after the last.
+        const readsAt = (foe: DungeonEntity, t: number): number => {
+            const held = h.seen.filter(s => s.at <= t && s.what.startsWith(`stages:${foe.id}:`)).pop();
+            const value = held?.what.split(':')[2];
+            return value === undefined || value === 'live' ? foe.stats.statStages.atk : Number(value);
+        };
+        expect(h.foes[0]!.showStatStages).not.toHaveBeenCalled();
+        for (const i of [1, 2]) {
+            const foe = h.foes[i]!;
+            expect(readsAt(foe, landsAt[i]! - 1), `before ${foe.id}`).toBe(neutral);
+            expect(readsAt(foe, landsAt[i]!), `at ${foe.id}`).toBe(foe.stats.statStages.atk);
+            expect(vi.mocked(foe.showStatStages!).mock.lastCall, `released ${foe.id}`).toEqual([null]);
+        }
     });
 
     it('a single target is unchanged: everything at the hit frame, and the swing ends the strike', async () => {
@@ -326,6 +397,39 @@ describe('area moves in a party: each hit with its own lines', () => {
         expect(h.log.map(e => e.line.key)).toEqual(['dungeon.log.item.revived']);
     });
 
+    it("a replicated hit's stat drop on our body pops its arrows with that hit", async () => {
+        const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }]);
+        const pending = h.engine.applyReplicatedEnemyAttack(h.foes[0]!.id, 'left', 'Growl', [
+            { targetEnemyId: 'foe1', damage: 0 },
+            { targetPeerId: 'self', damage: 0, boosts: { atk: -2 } },
+        ]);
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(h.seen.filter(s => s.what === 'arrows:player:atk').map(s => s.at)).toEqual([HIT_FRAME_MS + STAGGER]);
+        // Its badge row kept the neutral stage until then, and reads live after.
+        const stages = h.seen.filter(s => s.what.startsWith('stages:player:'));
+        expect(stages.map(s => s.at)).toEqual([HIT_FRAME_MS, HIT_FRAME_MS + STAGGER]);
+        expect(stages[1]!.what).toBe('stages:player:live');
+    });
+
+    it("an observer's copy takes a host hit's effect now, and shows its icon and arrows when the hit lands", async () => {
+        const h = harness([{ x: 6, y: 5 }]);
+        const [foe] = h.foes as [DungeonEntity];
+        const neutral = foe.stats.statStages.atk;
+        const LANDS_MS = 150;
+        h.engine.applyReplicatedEnemyEffect(foe.id, ['sleep'], { atk: -2 }, { quiet: true, showInMs: LANDS_MS });
+        expect(foe.stats.statStages.atk).toBeLessThan(neutral);
+        expect(foe.statuses?.map(st => st.type)).toContain('sleep');
+        await vi.runAllTimersAsync();
+        const times = (what: string) => h.seen.filter(s => s.what === what).map(s => s.at);
+        expect(times('arrows:foe0:atk')).toEqual([LANDS_MS]);
+        expect(times('icon:foe0:sleep')).toEqual([LANDS_MS]);
+        expect(h.seen.filter(s => s.what.startsWith('stages:foe0:')).map(s => [s.at, s.what])).toEqual([
+            [0, `stages:foe0:${neutral}`],
+            [LANDS_MS, 'stages:foe0:live'],
+        ]);
+    });
+
     it('without timing (a teammate’s own report) it shows at once, as it always has', async () => {
         const h = harness([{ x: 6, y: 5 }]);
         const pending = h.engine.applyPeerAttackOnSelf('peer-x', { targetPeerId: 'self', damage: 7 }, 'Tackle');
@@ -374,7 +478,7 @@ describe('AreaHitPlayback', () => {
         play.beginHit(0, [foe('me', 30)], 250);
         expect(play.staggerMs()).toBe(250);
         expect(play.holdLine({ key: 'hit on me' })).toBe(true);
-        expect(play.shown('me')).toEqual({ hp: 30, statuses: [] });
+        expect(play.shown('me')).toMatchObject({ hp: 30, statuses: [] });
         const results = [result(0, 3)];
         void play.endStrike(results);
         expect(timers.map(t => t.at)).toEqual([250 + resultImpactDelayMs(results[0]!)]);
@@ -417,7 +521,7 @@ describe('AreaHitPlayback', () => {
         play.beginHit(1, [foe('a', 5), foe('b', 7)]);
         expect(play.staggerMs()).toBe(STAGGER);
         expect(play.holdLine({ key: 'second' })).toBe(true);
-        expect(play.shown('b')).toEqual({ hp: 7, statuses: [] });
+        expect(play.shown('b')).toMatchObject({ hp: 7, statuses: [] });
         play.abortStrike();
         expect(out.lines).toEqual(['second']);
         expect(out.syncs).toBe(1);

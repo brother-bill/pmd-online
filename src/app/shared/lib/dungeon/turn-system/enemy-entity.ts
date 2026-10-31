@@ -17,6 +17,7 @@ import type {
     EntityStats,
     EntityStatus,
     GridPosition,
+    ShownStatStages,
     TurnEngineContext,
 } from './entity-types';
 import { hasStatus, showsSleepPose } from './status-engine';
@@ -64,6 +65,8 @@ export class EnemyEntity implements DungeonEntity {
     private pendingIdleListener?: () => void;
     /** Status badges, stat arrows and aggro markers (doc 30 §3.1, A2). */
     private badges?: StatusBadgeRig;
+    /** What the badge row's stage arrows read instead of `stats`; see `showStatStages`. */
+    private shownStages: ShownStatStages | null = null;
     /** True while the confusion marker for THIS bout of confusion is spent. */
     private markedConfused = false;
     /** Mid Monster-House fall — see `playSpawnDropIn` / `finishDropIn`. */
@@ -480,10 +483,15 @@ export class EnemyEntity implements DungeonEntity {
         this.rig()?.showStatStageChange(changes);
     }
 
+    /** Hold the persistent stage arrows at `reading` until an area hit lands; null: live again. */
+    showStatStages(reading: ShownStatStages | null): void {
+        this.shownStages = reading;
+    }
+
     /** Built on first use: most enemies never take a status or a stage hit. */
     private rig(): StatusBadgeRig | null {
         if (!this.sprite?.scene) return null;
-        this.badges ??= new StatusBadgeRig(this.scene, this.sprite, { stats: () => this.stats });
+        this.badges ??= new StatusBadgeRig(this.scene, this.sprite, { stats: () => this.shownStages ?? this.stats });
         return this.badges;
     }
 

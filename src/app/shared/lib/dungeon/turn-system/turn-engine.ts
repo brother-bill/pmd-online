@@ -337,20 +337,25 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * An area move's later targets, shown one at a time (doc 07 §3.5): the
-     * log lines, status beams and icons, and the HUD's HP of a hit held
-     * until it lands. The strikes this engine resolves itself play through
-     * it (`playCombatStrikes`), and so do the hits the floor host resolved
-     * that land on this engine's bodies: an enemy's replicated attack
-     * (`replayEnemyAttack`) and a teammate's hit on our leader
+     * log lines, status beams and icons, stat-stage arrows, and the HUD's HP
+     * of a hit held until it lands. The strikes this engine resolves itself
+     * play through it (`playCombatStrikes`), and so do the hits the floor
+     * host resolved that land on this engine's bodies: an enemy's replicated
+     * attack (`replayEnemyAttack`) and a teammate's hit on our leader
      * (`applyPeerAttackOnSelf`, doc 55 §4.5).
      */
     private readonly areaHits = new AreaHitPlayback(
         { after: (delayMs, run) => void setTimeout(run, delayMs) },
         {
             log: line => this.store.addMessage(line),
-            sync: () => this.store.syncEntities(this.snapshotEntities()),
+            sync: () => {
+                this.syncHeldStages();
+                this.store.syncEntities(this.snapshotEntities());
+            },
         },
     );
+    /** Bodies whose persistent stage arrows read a held reading (`showStatStageChange`). */
+    private readonly heldStages = new Set<DungeonEntity>();
 
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;
@@ -666,6 +671,8 @@ export class TurnEngine implements TurnEngineContext {
     private strikeLog: LogLine[] | null = null;
     /** …and where each of its targets' lines end (`endTargetHit`, doc 55 §4.2). */
     private strikeLogEnds: Map<CombatResult, number> | null = null;
+    /** The scene's lines about the target being hit now (`addLocalMessage`); null between hits. */
+    private targetHitLines: LogLine[] | null = null;
 
     /** Wakes a loop parked on the closed turn gate (`waitForTurnGate`). */
     private wakeTurnGate: (() => void) | null = null;
@@ -3343,6 +3350,7 @@ export class TurnEngine implements TurnEngineContext {
                     return resolved;
                 });
             } catch (error) {
+                this.flushTargetHitLines();
                 this.areaHits.abortStrike();
                 throw error;
             }
@@ -3488,7 +3496,34 @@ export class TurnEngine implements TurnEngineContext {
      * target keeps what it had until its hit lands (doc 07 §3.5).
      */
     private shownVitals(entity: DungeonEntity): ShownVitals {
-        return this.areaHits.shown(entity.id) ?? { hp: entity.stats.hp, statuses: entity.statuses ?? [] };
+        return (
+            this.areaHits.shown(entity.id) ?? { hp: entity.stats.hp, statuses: entity.statuses ?? [], stages: entity.stats }
+        );
+    }
+
+    /**
+     * A stage change the resolver applied: its arrows pop now, or, on an area
+     * move's later target, when that hit lands (doc 07 §3.5). The body's
+     * persistent arrows wait with them, reading its stages as the screen
+     * shows them until then.
+     */
+    showStatStageChange(target: DungeonEntity, changes: Record<string, number>): void {
+        const arrows = { ...changes };
+        if (!this.areaHits.hold(() => target.showStatStageChange?.(arrows))) {
+            target.showStatStageChange?.(changes);
+            return;
+        }
+        this.heldStages.add(target);
+        target.showStatStages?.(this.areaHits.shown(target.id)?.stages ?? null);
+    }
+
+    /** A hit landed: each held body's arrows read the next one's stages, or the live ones once none is left. */
+    private syncHeldStages(): void {
+        for (const body of this.heldStages) {
+            const shown = this.areaHits.shown(body.id);
+            body.showStatStages?.(shown?.stages ?? null);
+            if (!shown) this.heldStages.delete(body);
+        }
     }
 
     private snapshotEntities(): DungeonEntitySnapshot[] {
@@ -3774,14 +3809,44 @@ export class TurnEngine implements TurnEngineContext {
         this.store.addMessage(key, params);
     }
 
-    /** An area move's target `index` is about to be hit: from the second on, hold what it shows. */
-    beginTargetHit(index: number): void {
-        this.areaHits.beginHit(index, this.everyoneOnFloor());
+    /**
+     * A line the scene prints for something a hit did (an escort or an
+     * outlaw falling). It lands with that hit (doc 07 §3.5): after the
+     * hit's own lines, so it never reads above the faint it follows, and
+     * held with an area move's later target like them. Never on the
+     * strike's wire copy: the scene's own lines never were, and the other
+     * screens print theirs.
+     */
+    addLocalMessage(key: string, params?: LogParams): void {
+        const line = logLine(key, params);
+        if (this.targetHitLines) this.targetHitLines.push(line);
+        else this.printLocalLine(line);
     }
 
-    /** Target `index` resolved: inside a mirrored strike, its log lines end here. */
+    private printLocalLine(line: LogLine): void {
+        if (!this.areaHits.holdLine(line)) this.store.addMessage(line);
+    }
+
+    /** An area move's target `index` is about to be hit: from the second on, hold what it shows. */
+    beginTargetHit(index: number): void {
+        this.flushTargetHitLines();
+        this.areaHits.beginHit(index, this.everyoneOnFloor());
+        this.targetHitLines = [];
+    }
+
+    /**
+     * Target `index` resolved: inside a mirrored strike, its log lines end
+     * here, and the scene's lines about it follow the hit's own.
+     */
     endTargetHit(_index: number, _target: DungeonEntity, result: CombatResult): void {
         if (this.strikeLog && this.strikeLogEnds) this.strikeLogEnds.set(result, this.strikeLog.length);
+        this.flushTargetHitLines();
+    }
+
+    private flushTargetHitLines(): void {
+        const lines = this.targetHitLines ?? [];
+        this.targetHitLines = null;
+        for (const line of lines) this.printLocalLine(line);
     }
 
     hitStaggerMs(): number {
@@ -5799,27 +5864,48 @@ export class TurnEngine implements TurnEngineContext {
      * `quiet` is a host-resolved strike's (doc 55 §4.5): its lines are in the
      * event's own log, which every screen prints with the hit, so applying
      * the effect here prints nothing — the host's screen printed each once.
+     *
+     * `showInMs` is when that hit lands on this screen (`landStrikeHit`: the
+     * attacker's hit frame, the flight and an area move's stagger). The
+     * effect applies now; its status beam and icons, its stat arrows and
+     * the badge row's stages wait until then, held like an area hit's
+     * (`AreaHitPlayback`, doc 55 §4.5).
      */
     applyReplicatedEnemyEffect(
         enemyId: string,
         status: string[],
         boosts: Record<string, number>,
-        opts: { quiet?: boolean } = {},
+        opts: { quiet?: boolean; showInMs?: number } = {},
     ): void {
         const enemy = this.enemies.find(e => e.id === enemyId);
         if (!enemy || enemy.stats.hp <= 0) return;
-        for (const statusName of status) {
-            if (!opts.quiet) {
-                this.applyStatusToEntity(enemy, statusName as StatusType);
-            } else if (this.statusEngine.apply(enemy, statusName as StatusType)) {
-                emitStatusBeam(statusBeamKey(statusName as StatusType), enemy.position);
+        const showInMs = opts.showInMs ?? 0;
+        if (showInMs > 0) {
+            // One hit of its own, after whatever is still waiting.
+            this.areaHits.beginStrike(false);
+            this.areaHits.beginHit(0, this.everyoneOnFloor(), showInMs);
+        }
+        try {
+            for (const statusName of status) {
+                if (!opts.quiet) {
+                    this.applyStatusToEntity(enemy, statusName as StatusType);
+                } else if (this.statusEngine.apply(enemy, statusName as StatusType)) {
+                    const at = { ...enemy.position };
+                    if (!this.areaHits.hold(() => emitStatusBeam(statusBeamKey(statusName as StatusType), at))) {
+                        emitStatusBeam(statusBeamKey(statusName as StatusType), at);
+                    }
+                }
             }
+            if (Object.keys(boosts).length > 0) {
+                const messages: LogLine[] = [];
+                CombatResolver.applyStatStageDeltas(enemy, boosts, messages, this);
+                if (!opts.quiet) for (const msg of messages) this.addMessage(msg);
+            }
+        } catch (error) {
+            if (showInMs > 0) this.areaHits.abortStrike();
+            throw error;
         }
-        if (Object.keys(boosts).length > 0) {
-            const messages: LogLine[] = [];
-            CombatResolver.applyStatStageDeltas(enemy, boosts, messages);
-            if (!opts.quiet) for (const msg of messages) this.addMessage(msg);
-        }
+        if (showInMs > 0) void this.areaHits.endStrike([]);
         this.store.syncEntities(this.snapshotEntities());
     }
 
