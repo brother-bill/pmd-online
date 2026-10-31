@@ -1039,11 +1039,22 @@ function mergeRuns(): void {
     const checks: Check[] = [];
     const st = s('steady');
     if (st) {
-        // Revised 2026-10-30 (doc 64 v2 §9.4): with 3 hearts over five bouts,
-        // reaching the Final in 40–60% of runs needs every bout near a coin
-        // flip, which is not fun first. The Final stays the event instead.
-        checks.push({ name: 'steady reaches the Final', target: '65–85%', value: pct(st.reachFinal), pass: st.reachFinal >= 0.65 && st.reachFinal <= 0.85 });
-        checks.push({ name: 'steady wins the Final', target: '20–35%', value: pct(st.champion), pass: st.champion >= 0.2 && st.champion <= 0.35 });
+        // Revised again 2026-10-30 for 2 hearts and an opener that is a real
+        // fight (owner; doc 64 v2 §9.4): the second loss ends the run, so with
+        // bouts won about two times in three the Final is reached in about
+        // two runs of five. It was 65–85% and 20–35% with 3 hearts.
+        checks.push({ name: 'steady reaches the Final', target: '35–55%', value: pct(st.reachFinal), pass: st.reachFinal >= 0.35 && st.reachFinal <= 0.55 });
+        checks.push({ name: 'steady wins the Final', target: '15–30%', value: pct(st.champion), pass: st.champion >= 0.15 && st.champion <= 0.3 });
+        // Owner, 2026-10-30: the first bouts felt "too easy compared to later
+        // rounds". So the opener is no walk-over, and no bout is easier than
+        // the one before it (2pp of slack for the sampling).
+        const shares = Array.from({ length: C.bouts }, (_, b) => {
+            const xs = of('steady').flatMap(o => o.bouts.filter(x => x.bout === b));
+            return xs.filter(x => x.outcome === 'win').length / Math.max(1, xs.length);
+        });
+        checks.push({ name: 'steady wins the opener', target: '60–75%', value: pct(shares[0]!), pass: shares[0]! >= 0.6 && shares[0]! <= 0.75 });
+        const rise = Math.max(...shares.slice(1).map((x, b) => x - shares[b]!));
+        checks.push({ name: 'steady\'s win share never rises bout to bout', target: '≤ +2pp', value: `${rise >= 0 ? '+' : ''}${(rise * 100).toFixed(1)}pp`, pass: rise <= 0.02 });
         checks.push({ name: 'steady mean net per run', target: '> 0', value: st.meanNet.toFixed(0), pass: st.meanNet > 0 });
         const rnd = s('random');
         if (rnd) checks.push({ name: 'random mean net below steady\'s', target: `< ${st.meanNet.toFixed(0)}`, value: rnd.meanNet.toFixed(0), pass: rnd.meanNet < st.meanNet });
@@ -1191,23 +1202,31 @@ function mergeItems(): void {
 
 // ─── curve: the army level each bout wants ─────────────────────────────────
 
-/** Level offsets from `armyLevel` the curve measures the reference army at. */
+/**
+ * Level offsets from `armyLevel` the curve measures the reference army at,
+ * the opponent held where `opponentLevelGap` puts it: an army `o` levels up
+ * is the opponent's gap `o` levels down.
+ */
 const CURVE_OFFSETS = [-6, -4, -2, 0, 2, 4, 6, 8];
 /** Reference cards per bout, and sims per (matchup, offset), for `curve`. */
 const CURVE_CARDS = Number(process.env['COLOSSEUM_CURVE_CARDS'] ?? 32);
 const CURVE_SIMS = Number(process.env['COLOSSEUM_CURVE_SIMS'] ?? 60);
 /**
  * The reference army's win share each bout is first tuned toward, with no
- * kit (`COLOSSEUM_CURVE_TARGET` overrides): an opener it usually wins,
- * then harder to a Final it usually loses. A run's Spoils kit lifts the
- * later bouts, so `runs` has the last word (doc 64 v2 §9.4).
+ * kit (`COLOSSEUM_CURVE_TARGET` overrides). These are the shares the
+ * shipped gaps measure (doc 64 v2 §9.5), so `curve` suggests the gaps it
+ * runs on. They fall steeply because a run's Spoils kit and its giants
+ * lift the later bouts (bout 5 by 35pp): `runs` has the last word, and
+ * there steady wins 70% of the opener falling to 46% of the Final.
  */
-const CURVE_TARGET = (process.env['COLOSSEUM_CURVE_TARGET'] ?? '0.75,0.75,0.66,0.58,0.5,0.4').split(',').map(Number);
+const CURVE_TARGET = (process.env['COLOSSEUM_CURVE_TARGET'] ?? '0.6,0.6,0.48,0.45,0.23,0.17').split(',').map(Number);
 
 interface CurveRecord {
     bout: number;
     offset: number;
     share: number;
+    /** The opponent's mean level in the bout, as it fights (the army's is `armyLevel` + `offset`). */
+    foeLevel: number;
 }
 
 function curve(): void {
@@ -1218,9 +1237,10 @@ function curve(): void {
         for (const { bout, m } of referenceBouts(bankData, i)) {
             if (!mine(job++)) continue;
             const seed = mixSeed(0xc2e, job);
+            const foeLevel = mean(m.blue.map(f => f.level));
             for (const offset of CURVE_OFFSETS) {
                 const shifted = { ...m, red: m.red.map(f => ({ ...f, level: Math.max(1, f.level + offset) })) };
-                records.push({ bout, offset, share: shareOf(shifted, [], CURVE_SIMS, seed) });
+                records.push({ bout, offset, share: shareOf(shifted, [], CURVE_SIMS, seed), foeLevel });
             }
         }
     }
@@ -1231,7 +1251,7 @@ function mergeCurve(): void {
     const records = (shardFiles('curve') as CurveRecord[][]).flat();
     const lines: string[] = [];
     lines.push(`The reference army's win share (steady's line-up on a card it wins, no kit, draws ½) by army level, ${CURVE_CARDS} cards, ${CURVE_SIMS} sims each`);
-    lines.push('bout  level  ' + CURVE_OFFSETS.map(o => (o > 0 ? `+${o}` : String(o)).padStart(7)).join('') + '   target  → level');
+    lines.push('bout  level    foe  ' + CURVE_OFFSETS.map(o => (o > 0 ? `+${o}` : String(o)).padStart(7)).join('') + '   target  → gap');
     const suggested: number[] = [];
     for (let b = 0; b < C.bouts; b++) {
         const shares = CURVE_OFFSETS.map(o => mean(records.filter(r => r.bout === b && r.offset === o).map(r => r.share)));
@@ -1246,11 +1266,12 @@ function mergeCurve(): void {
                 break;
             }
         }
-        const level = Math.round(C.armyLevel[b]! + pick);
-        suggested.push(level);
-        lines.push(`${b === FINAL_BOUT ? 'F' : String(b + 1)}     ${String(C.armyLevel[b]).padStart(5)}  ${shares.map(x => pct(x).padStart(7)).join('')}   ${pct(target).padStart(6)}  ${level}`);
+        const gap = Math.round(C.opponentLevelGap[b]! - pick);
+        suggested.push(gap);
+        const foe = mean(records.filter(r => r.bout === b && r.offset === 0).map(r => r.foeLevel));
+        lines.push(`${b === FINAL_BOUT ? 'F' : String(b + 1)}     ${String(C.armyLevel[b]).padStart(5)}  ${foe.toFixed(1).padStart(5)}  ${shares.map(x => pct(x).padStart(7)).join('')}   ${pct(target).padStart(6)}  ${gap > 0 ? '+' : ''}${gap}`);
     }
-    lines.push(`suggested armyLevel: [${suggested.join(', ')}]`);
+    lines.push(`suggested opponentLevelGap: [${suggested.join(', ')}]`);
     writeFileSync(join(OUT, 'curve.txt'), lines.join('\n') + '\n');
 }
 

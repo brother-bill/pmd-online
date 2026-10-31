@@ -2493,9 +2493,12 @@ export const BALANCE = {
         /**
          * Poké a run costs to start, from carried Poké (owner, 2026-10-29:
          * "entrance fee"). Measured by the army bots (doc 64 v2 §9.4): at 300
-         * the reference player's run turns a profit 57% of the time, while
-         * cashing out after bout 1 or 2 and starting again still loses Poké.
-         * At 500 a reference run was a coin flip on profit, a tax.
+         * the reference player's run turned a profit 57% of the time with 3
+         * hearts, while cashing out after bout 1 or 2 and starting again
+         * still loses Poké. With 2 hearts and the 2026-10-30 curve (§9.5) it
+         * nets 747 a run on average and profits 45% of the time: a run must
+         * win three bouts to beat the fee, and any fee from 150 to 300 draws
+         * that line in the same place.
          */
         entryFee: 300,
         /**
@@ -2516,8 +2519,11 @@ export const BALANCE = {
         finalBetMultiple: 2,
         /** Share of the purse kept when the last heart goes without a bet, rounded down (§1.4 R9a). */
         bustKeepShare: 0.5,
-        /** Hearts a run starts with; a lost bout costs one, a draw none (owner (b)). */
-        hearts: 3,
+        /**
+         * Hearts a run starts with; a lost bout costs one, a draw none
+         * (owner, 2026-10-30: "3 hearts is too much. 2 hearts is enough").
+         */
+        hearts: 2,
         /**
          * The most Pokémon on either side of a v2 bout (owner, 2026-10-29:
          * "keep things maxed out at 6v6"): the army's cap in the Final, the
@@ -2537,19 +2543,27 @@ export const BALANCE = {
         opponentCap: [1, 2, 3, 4, 5, 6],
         /**
          * The level the whole army fights at, per bout. It climbs every bout,
-         * so the player sees the team grow; how hard each bout is comes from
-         * `opponentLevelShift` beside it (doc 64 v2 §9.4).
+         * so the player sees the team grow, and the opponent's level is read
+         * off it (`opponentLevelGap`), so the two stay side by side on the
+         * screen. Near each card row's level band, so the moves the bank
+         * froze at those levels still fit (doc 64 v2 §9.5).
          */
-        armyLevel: [16, 19, 22, 27, 31, 36],
+        armyLevel: [12, 16, 20, 25, 30, 36],
         /**
-         * Levels added to every opponent fighter per bout, on top of the
-         * bank's (1 to 100): the curve's knob. Tuned with `pnpm sim:colosseum
-         * curve` and `runs` so the reference army wins about 75% of the 1v1
-         * opener, falling to about 40% of the Final (doc 64 v2 §9.4). Uneven
-         * because the bank's ladder rows are: a row's sides were sized for
-         * thirty a side, not cut to six.
+         * Levels the opponent fights at above the army, per bout: its cut
+         * side is moved as one so its mean level is `armyLevel` plus this,
+         * keeping the side's own spread. The curve's knob. The bank's own
+         * levels used to stand, moved by a per-bout shift, and bout 1 put a
+         * Lv 16 starter against a Lv 9 opener (owner, 2026-10-30: "my army
+         * is much higher levels in the beginning … it feels too easy").
+         * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
+         * army's win share falls smoothly from the opener to the Final: 70,
+         * 69, 66, 63, 58 and 46% of the bouts `steady` plays (doc 64 v2
+         * §9.5). Uneven because the bank's rows are: bout 1's opponents are
+         * middle evolutions against a basic starter, bout 5's hordes of
+         * basic forms against an army with its giants.
          */
-        opponentLevelShift: [-2, -1, 4, -1, 9, 6],
+        opponentLevelGap: [-3, 0, 4, 1, 11, 5],
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).

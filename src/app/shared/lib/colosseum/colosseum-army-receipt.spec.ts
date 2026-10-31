@@ -206,7 +206,7 @@ describe('starting a v2.1 run (doc 64 v2 §1.2, §1.5, §5)', () => {
 describe('the army grows by one a bout (§1.3)', () => {
     it('fields 1, 2, 3, 4, 5 and 6 Pokémon over the six bouts, win or lose', () => {
         expect(playRun(W(6)).sizes).toEqual([1, 2, 3, 4, 5, 6]);
-        const mixed = playRun(['red', 'blue', null, 'red', 'blue', 'red']);
+        const mixed = playRun(['red', 'blue', null, 'red', 'red', 'red']);
         expect(mixed.sizes).toEqual([1, 2, 3, 4, 5, 6]);
         expect(mixed.r.run.army).toHaveLength(C.teamCap);
         expect(new Set(mixed.r.run.army.map(m => m.species)).size).toBe(C.teamCap);
@@ -333,14 +333,14 @@ describe('hearts, cash out and the Final through the receipt', () => {
     });
 
     it('ends when the hearts run out, keeping half the purse', () => {
-        const { r, steps } = playRun(['red', 'blue', 'red', 'blue', 'blue']);
-        expect(steps).toHaveLength(5);
+        const { r, steps } = playRun(['red', 'blue', 'red', 'blue']);
+        expect(steps).toHaveLength(C.hearts + 2);
         expect(r.run).toMatchObject({ over: true, endReason: 'hearts', hearts: 0, purse: 450, payout: 225 });
         expect(steps.at(-1)!.moneyDelta).toBe(225);
     });
 
     it('takes the whole purse on a lost Final bet, whatever the hearts, and pushes it on a draw', () => {
-        expect(playRun([...W(5), 'blue'], true).r.run).toMatchObject({ endReason: 'betLost', payout: 0, hearts: 2 });
+        expect(playRun([...W(5), 'blue'], true).r.run).toMatchObject({ endReason: 'betLost', payout: 0, hearts: C.hearts - 1 });
         expect(playRun([...W(5), null], true).r.run).toMatchObject({ endReason: 'finalDrawn', payout: 2_000 });
         expect(playRun([...W(5), 'blue'], false).r.run).toMatchObject({ endReason: 'finalLost', payout: 2_000 });
     });
@@ -538,8 +538,8 @@ describe('parsing the receipt (fail closed)', () => {
         const forged: [string, ArmyReceipt][] = [
             ['a purse no prizes could pay', { ...won, run: { ...won.run, purse: 101 } }],
             ['a purse at the Final above every prize', { ...final, run: { ...final.run, purse: 2_001 } }],
-            ['a fourth heart', { ...won, run: { ...won.run, hearts: 4 } }],
-            ['more hearts lost than bouts played', { ...won, run: { ...won.run, hearts: 1 } }],
+            ['a heart past the start', { ...won, run: { ...won.run, hearts: C.hearts + 1 } }],
+            ['more hearts lost than bouts played', { ...fresh, run: { ...fresh.run, hearts: C.hearts - 1 } }],
             ['a live run with no hearts', { ...won, run: { ...won.run, hearts: 0 } }],
             ['no army at all', { ...fresh, run: { ...fresh.run, army: [] } }],
             ['a second Pokémon before any bout', { ...fresh, run: { ...fresh.run, army: [...fresh.run.army, { species: 'Onix', from: 'recruit' }] } }],

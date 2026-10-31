@@ -41,7 +41,7 @@ import { PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-over
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../../shared/lib/colosseum/colosseum-consumables';
 import { KIT_TEMPLATES } from '../../shared/lib/colosseum/colosseum-kit';
-import { FINAL_BOUT, ladderRowFor, opponentLevelShiftFor } from '../../shared/lib/colosseum/colosseum-opponents';
+import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../../shared/lib/colosseum/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../../shared/lib/colosseum/colosseum-types';
 import { countsByStack } from '../../shared/lib/items/storage-pools';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
@@ -969,10 +969,9 @@ export const COLOSSEUM_BREAK_EVEN = ((): number | null => {
 export const COLOSSEUM_RUN_CEILING = COLOSSEUM_PURSE_MAX * COLOSSEUM.finalBetMultiple + COLOSSEUM.finalPrize;
 
 export const COLOSSEUM_CARD_TABLE: WikiTable = {
-    caption: 'The card, bout by bout (read from the game data). Your whole army fights at its bout’s level; the opponent keeps its own.',
-    headings: ['Bout', 'Your army', 'Opponent', 'Your level', 'Opponent levels', 'Pit (tiles)', 'Hop-in bell', 'A win pays'],
+    caption: 'The card, bout by bout (read from the game data). Your whole army fights at its bout’s level; the opponent averages the level shown, its own Pokémon a little either side.',
+    headings: ['Bout', 'Your army', 'Opponent', 'Your level', 'Opponent level', 'Pit (tiles)', 'Hop-in bell', 'A win pays'],
     rows: COLOSSEUM_BOUTS.map(bout => {
-        const [lo, hi] = COLOSSEUM.ladder[ladderRowFor(bout)]!.levels.map(l => Math.max(1, Math.min(100, l + opponentLevelShiftFor(bout))));
         const [w, h] = COLOSSEUM.pits[bout]!;
         const chance = colosseumHopChance(bout);
         return [
@@ -980,7 +979,7 @@ export const COLOSSEUM_CARD_TABLE: WikiTable = {
             String(Math.min(COLOSSEUM.teamCap, COLOSSEUM.armyCap[bout]!)),
             String(Math.min(COLOSSEUM.teamCap, COLOSSEUM.opponentCap[bout]!)),
             String(COLOSSEUM.armyLevel[bout]),
-            `${lo}–${hi}`,
+            `about ${opponentLevelFor(bout)}`,
             `${w} × ${h}`,
             chance <= 0 ? 'never' : chance >= 1 ? 'always' : `about ${percent(chance)}`,
             bout === FINAL_BOUT
@@ -1956,7 +1955,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'Your own team stays at home. The army is the run’s alone: it levels with the card rather than by experience, never evolves (except through a Link Cable), and nothing in it ever joins your roster.',
             ...(COLOSSEUM.playerOpen ? {} : { note: 'The arena has not opened to players yet: its gate stays shut while its looks and numbers are finished. The entry fee and the prizes on this page are still being tuned.' }) },
             { title: 'The card', paragraphs: [
-                'Every bout is matched head for head: the opponent fields as many Pokémon as your army may. Your whole army fights at the bout’s level; the opponent keeps its own levels. Your army is Red, on the left.',
+                'Every bout is matched head for head: the opponent fields as many Pokémon as your army may. Your whole army fights at the bout’s level, and the opponent at a level set against it: a little below yours in the opener, above it later on. Your army is Red, on the left.',
                 `You see one opponent at a time, on the screen before its bout, and no species is ever on both sides of a bout. The bout plays itself out: a side wins when the other has nobody standing. A bout still going after ${COLOSSEUM_TURN_LIMIT} turns goes to the side with the larger share of its HP left, and is a draw only if those are level.`,
             ], table: COLOSSEUM_CARD_TABLE },
             { title: 'Building your army', paragraphs: [

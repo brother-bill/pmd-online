@@ -12,7 +12,7 @@
  *   runs       the army bots over whole runs through the receipt, every bout really simulated;
  *              --check fails when a §13.2 target is missed
  *   curve      the reference army's win share per bout at army levels around `armyLevel`, and the
- *              level each bout's target share wants (the tuning aid for `armyLevel`)
+ *              opponent gap each bout's target share wants (the tuning aid for `opponentLevelGap`)
  *   roster     species per side, and repeats per run over real cards (one process)
  *   all        bank, calibrate, items, runs, bench in order
  *

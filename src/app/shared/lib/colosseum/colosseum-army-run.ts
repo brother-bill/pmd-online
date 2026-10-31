@@ -14,7 +14,7 @@ import type { KitPiece, KitRarity } from './colosseum-types';
  *   start, and the run remembers what it took, `fee`). The purse starts at
  *   0, so a run that wins too little loses Poké.
  * - A won bout adds its prize to the purse; the Final pays `finalPrize`.
- * - 3 hearts (owner (b)): a lost bout costs one, a draw none. The run ends
+ * - `hearts` (2, owner 2026-10-30; it was 3): a lost bout costs one, a draw none. The run ends
  *   at 0 hearts or after the Final, which is played once whatever the
  *   hearts.
  * - One optional bet, on the Final only: the whole purse, double or
