@@ -5,7 +5,7 @@ import { chatBubbleAnchor, drawnBoxAboutCentre, drawnFrameBoxes } from '../../..
 import { layoutBars, type BarBox, type BarRequest, type BarSpot } from './colosseum-bar-layout';
 import type { ColosseumBoutPlan } from '../../services/colosseum/colosseum-run.service';
 import type { ColosseumSide } from '../../../shared/lib/colosseum/colosseum-types';
-import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colosseum-shown';
+import type { ShownEvent as ColosseumEvent, ShownHit } from '../../services/colosseum/colosseum-shown';
 import { PMDAnimationDriver, type Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -19,7 +19,7 @@ import { playHitBlink } from '../../../shared/lib/dungeon/hit-flash';
 import { createDamageNumber, floatDamageNumber, styleDamageNumber } from '../../../shared/lib/dungeon/damage-number';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { DIRECTION_OFFSETS } from '../../../shared/lib/dungeon/grid-util';
-import { groupTurn, type FaintEvent, type ItemEvent, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
+import { groupTurn, hitStaggerMs, type FaintEvent, type ItemEvent, type PresenterTurn, type PresenterWave, type StrikeEvent } from './colosseum-waves';
 import { COLOSSEUM_CONSUMABLES } from '../../../shared/lib/colosseum/colosseum-consumables';
 import { AppEvents, EventBus } from '../../../shared/events';
 import { PlaybackGate } from './colosseum-pause';
@@ -734,11 +734,10 @@ export class ColosseumPresenter {
 
     /** A hit applied statuses: the dungeon's arrival flash, and the row. */
     private statusApplied(f: Fighter, types: readonly string[]): void {
-        const rig = this.badgeRig(f);
-        if (!rig) return;
         const now = new Set([...(f.statuses ?? []), ...types]);
         f.statuses = [...now];
-        rig.setStatuses(f.statuses.map(type => ({ type }) as EntityStatus));
+        // The row follows (a fighter with no sheet yet has none to draw on).
+        this.badgeRig(f)?.setStatuses(f.statuses.map(type => ({ type }) as EntityStatus));
     }
 
     private reconcileStatuses(standing: Readonly<Record<string, readonly string[]>>): void {
@@ -801,6 +800,13 @@ export class ColosseumPresenter {
      *   target's HP (the sim's own value after the hit), its status badges,
      *   its damage number and its hit flash, and a body the blow knocked out
      *   falls right after its flash (`handleDefeatedEntities`' order);
+     * - an area move's targets one at a time, in the sim's order: hit j
+     *   lands `aoeHitStaggerMs(j)` after the first, shortened with the
+     *   bout's speed (`hitStaggerMs`), and what it did back to the attacker
+     *   (Rough Skin, Static, Liquid Ooze: `ShownHit.self*`) shows on the
+     *   attacker with it; a reaction that knocks the attacker out drops it
+     *   there, and the sim never hit the targets after it (doc 64 §11.3,
+     *   §11.4);
      * - at the animation's end, back to idle.
      *
      * So a bar, a badge and the scoreboard change exactly when the blow
@@ -856,10 +862,16 @@ export class ColosseumPresenter {
                         this.hooks.onShown?.(strike);
                         this.emitVfx(vfx, strike.dir, move);
                         if (withSound) emitStrikeSfx(this.strikeSfx(strike, move), strike.move);
-                        if (strike.self !== undefined) this.setHp(f, strike.self);
+                        // What no hit accounts for lands with the swing, or,
+                        // when the hits carry the attacker's own changes,
+                        // after the last of them (it is the later value).
+                        const self = strike.self;
+                        const perHit = strike.hits.some(h => h.selfHp !== undefined);
+                        if (self !== undefined && !perHit) this.setHp(f, self);
                         // Called here, at the hit frame, so the flights are
                         // read while this strike is still the attacker's latest.
-                        hitDone(this.landHits(strike, koIds, falls));
+                        const landed = this.landHits(strike, koIds, falls, scale);
+                        hitDone(perHit && self !== undefined ? landed.then(() => void (f.alive && this.setHp(f, self))) : landed);
                     },
                     idle: () => {
                         if (f.alive) {
@@ -885,32 +897,60 @@ export class ColosseumPresenter {
     /**
      * A strike's hits at their own impact: each waits out its projectile's
      * flight from the hit frame (the timeline's `outcomeDelayMs`, asked at
-     * the hit frame, so it is the flight alone).
+     * the hit frame, so it is the flight alone), plus its place in an area
+     * move's order (`hitStaggerMs`; `animScale` is the bout's speed). The
+     * attacker's reaction to a hit lands with that hit.
      */
-    private async landHits(strike: StrikeEvent, koIds: ReadonlySet<string>, falls: ReadonlyMap<string, FaintEvent>): Promise<void> {
+    private async landHits(strike: StrikeEvent, koIds: ReadonlySet<string>, falls: ReadonlyMap<string, FaintEvent>, animScale: number): Promise<void> {
+        const attacker = this.fighters.get(strike.id);
         const outcomes: Promise<void>[] = [];
         strike.hits.forEach((hit, j) => {
             const f = this.fighters.get(hit.id);
             if (!f) return;
-            const inMs = this.timeline.outcomeDelayMs(strike.id, { x: f.tx + this.opts.offset.x, y: f.ty + this.opts.offset.y });
+            const flightMs = this.timeline.outcomeDelayMs(strike.id, { x: f.tx + this.opts.offset.x, y: f.ty + this.opts.offset.y });
             outcomes.push(
-                this.wait(inMs).then(async () => {
+                this.wait(flightMs + hitStaggerMs(hit, animScale)).then(async () => {
                     this.hooks.onShown?.(strike, j);
                     if (hit.miss) return;
-                    this.setHp(f, hit.hp ?? f.hp - hit.dmg + (hit.healed ?? 0));
-                    if (hit.status?.length) this.statusApplied(f, hit.status);
-                    if (hit.dmg > 0 && f.alive) {
-                        this.showNumber(f.id, hit.dmg, !!hit.crit, koIds.has(f.id));
-                        const kind = hit.crit ? 'crit' : (hit.eff ?? 1) > 1 ? 'super' : 'hit';
-                        this.hooks.onMoment?.({ kind, x: f.sprite?.x ?? f.ring.x, side: f.side });
-                        await this.flash(f);
-                    }
-                    const fall = falls.get(f.id);
-                    if (fall) this.faint([fall]);
+                    const back = attacker && attacker !== f ? this.react(attacker, hit, koIds, falls) : undefined;
+                    await Promise.all([this.landHit(f, hit, koIds, falls), back]);
                 }),
             );
         });
         await Promise.all(outcomes);
+    }
+
+    /** One hit on its target: HP, badges, number and flash, then the fall a knock-out earns. */
+    private async landHit(f: Fighter, hit: ShownHit, koIds: ReadonlySet<string>, falls: ReadonlyMap<string, FaintEvent>): Promise<void> {
+        this.setHp(f, hit.hp ?? f.hp - hit.dmg + (hit.healed ?? 0));
+        if (hit.status?.length) this.statusApplied(f, hit.status);
+        if (hit.dmg > 0 && f.alive) {
+            this.showNumber(f.id, hit.dmg, !!hit.crit, koIds.has(f.id));
+            const kind = hit.crit ? 'crit' : (hit.eff ?? 1) > 1 ? 'super' : 'hit';
+            this.hooks.onMoment?.({ kind, x: f.sprite?.x ?? f.ring.x, side: f.side });
+            await this.flash(f);
+        }
+        const fall = falls.get(f.id);
+        if (fall) this.faint([fall]);
+    }
+
+    /**
+     * What one hit did back to its attacker, as that hit lands (doc 64
+     * §11.4): its bar, the badge it caught, its own number and flash for
+     * the HP it lost, and the fall when that knocked it out.
+     */
+    private async react(a: Fighter, hit: ShownHit, koIds: ReadonlySet<string>, falls: ReadonlyMap<string, FaintEvent>): Promise<void> {
+        if (!a.alive || (hit.selfHp === undefined && !hit.selfStatus?.length)) return;
+        if (hit.selfHp !== undefined) this.setHp(a, hit.selfHp);
+        if (hit.selfStatus?.length) this.statusApplied(a, hit.selfStatus);
+        const down = hit.selfHp === 0;
+        if (hit.selfDmg) {
+            this.showNumber(a.id, hit.selfDmg, false, down && koIds.has(a.id));
+            this.hooks.onMoment?.({ kind: 'hit', x: a.sprite?.x ?? a.ring.x, side: a.side });
+            await this.flash(a);
+        }
+        const fall = down ? falls.get(a.id) : undefined;
+        if (fall) this.faint([fall]);
     }
 
     /** Set a fighter's shown HP, and tell the scene (the scoreboard follows the bar). */

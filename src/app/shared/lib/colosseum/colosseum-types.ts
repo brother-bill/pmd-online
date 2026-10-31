@@ -193,6 +193,30 @@ export interface ColosseumHit {
     healed?: number;
 }
 
+/**
+ * What one hit of a strike did back to its ATTACKER (doc 64 §11.4): Rough
+ * Skin's recoil, Liquid Ooze, a drain, Static's or Flame Body's status, a
+ * stage change, settled before the strike's next target was touched. A SIDE
+ * record beside the event log (`ColosseumSim.reactions`), never in it: the
+ * log is what `simVersion` hashes, and this is only what the screen shows.
+ */
+export interface ColosseumReaction {
+    /** The attacker's HP once the hit settled, when the hit moved it. */
+    hp?: number;
+    /** Statuses the attacker caught at this hit. */
+    status?: string[];
+    /** Its stage changes at this hit, keyed like `statStages`. */
+    stages?: Record<string, number>;
+    /** The defender's ability behind it (Rough Skin, Static, Liquid Ooze), when one fired. */
+    ability?: string;
+}
+
+/**
+ * One turn's reactions: by the strike's index in the turn's log, then by
+ * the hit's index in that strike's `hits`. A hit with none is absent.
+ */
+export type ColosseumReactions = ReadonlyMap<number, ReadonlyMap<number, ColosseumReaction>>;
+
 export type ColosseumEvent =
     | { k: 'turn'; n: number; hash: number }
     | { k: 'step'; id: string; to: GridPosition; dir: Direction8 }

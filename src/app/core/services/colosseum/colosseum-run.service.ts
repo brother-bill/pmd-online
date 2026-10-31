@@ -199,7 +199,8 @@ export function openBout(
                 if (id && action) sim.order(id, action);
             }
             const before = new Map(sim.entities.map(e => [e.id, Math.max(0, e.stats.hp)] as const));
-            return annotateTurn(sim.step(), before, sim.entities);
+            const events = sim.step();
+            return annotateTurn(events, before, sim.entities, sim.reactions);
         },
     };
 }

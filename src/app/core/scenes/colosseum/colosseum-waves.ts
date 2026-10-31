@@ -1,4 +1,5 @@
-import type { ShownEvent as ColosseumEvent } from '../../services/colosseum/colosseum-shown';
+import { aoeHitStaggerMs } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
+import type { ShownEvent as ColosseumEvent, ShownHit } from '../../services/colosseum/colosseum-shown';
 
 /**
  * How the presenter plays a turn (doc 64 §3.7): one MOVEMENT BEAT in which
@@ -117,10 +118,29 @@ export function groupTurn(events: readonly ColosseumEvent[], maxPerWave = 8): Pr
     return turn;
 }
 
-/** How long a grouped turn takes at a speed (ms per beat), for the HUD's ETA. */
-export function turnDurationMs(turn: PresenterTurn, beats: { moveMs: number; waveMs: number }): number {
+/**
+ * How long after an area move's first hit this one lands (doc 64 §11.3):
+ * the dungeon's `aoeHitStaggerMs` for its place in the order, shortened as
+ * the bout speeds up. `animScale` is the speed's own
+ * (`BALANCE.colosseumPresenter.speeds`), the factor the swing is sped up
+ * by, so the stagger shrinks by it too.
+ */
+export function hitStaggerMs(hit: Pick<ShownHit, 'order'>, animScale: number): number {
+    return aoeHitStaggerMs(hit.order ?? 0, animScale > 0 ? 1 / animScale : 1);
+}
+
+/** The latest a wave's area hits land after its first (0 with none). */
+function waveStaggerMs(wave: PresenterWave, animScale: number): number {
+    let most = 0;
+    for (const strike of wave.strikes) for (const hit of strike.hits) most = Math.max(most, hitStaggerMs(hit, animScale));
+    return most;
+}
+
+/** How long a grouped turn takes at a speed (ms per beat), for the HUD's ETA. Area moves' staggers included. */
+export function turnDurationMs(turn: PresenterTurn, beats: { moveMs: number; waveMs: number; animScale?: number }): number {
     const move = turn.steps.length > 0 ? beats.moveMs : 0;
     const ticks = turn.ticks.length > 0 || turn.tickFaints.length > 0 ? beats.waveMs / 2 : 0;
     const items = (turn.items?.length ?? 0) * beats.waveMs;
-    return items + move + turn.waves.length * beats.waveMs + ticks;
+    const stagger = turn.waves.reduce((sum, wave) => sum + waveStaggerMs(wave, beats.animScale ?? 1), 0);
+    return items + move + turn.waves.length * beats.waveMs + stagger + ticks;
 }

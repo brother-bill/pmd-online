@@ -1922,6 +1922,29 @@ The log is recorded only when asked (`record: true`). The resolver's own
 events are swallowed through `captureCombatEvent`, so nothing reaches the
 `EventBus` during a step. A 30v30 bout logs about 1,300 events.
 
+**Hit order.** An area move's `hits` are in the resolver's target order
+(nearest first, ties clockwise from the facing, doc 07 §3.5; #3268), and
+a target after the one whose reaction knocked the attacker out is not in
+them, because it was never hit. A multi-hit's repeat on a target keeps
+that target's place.
+
+**Reactions, beside the log (#3268).** What each hit did back to its
+attacker is a side record, `ColosseumSim.reactions`, read with the
+`step()` that returned the events: by the strike's index in the turn's
+log, then the hit's index in its `hits`, a `ColosseumReaction` with the
+attacker's HP once the hit settled (when it moved), the statuses it
+caught, its stage changes, and the defender's ability when one fired
+(Rough Skin, Liquid Ooze, Static, Flame Body, Effect Spore and the other
+on-hit abilities of `resolveDefenderOnHit`). The sim reads the attacker
+around each target through the resolver's per-target hooks
+(`beginTargetHit` / `endTargetHit`) and hears the ability from the
+resolver's own `dungeon.log.ability.*` line, so it changes no combat and
+no draw. It is NOT in `ColosseumEvent`: the fingerprint (§11.6) hashes the
+log alone, so recording it moved neither `simVersion` nor the bank. A
+change no hit accounts for (a cost after the last target, Explosion, a
+strike outside the per-target loop such as Struggle) is still the
+strike's leftover, `strike.self`.
+
 ### §11.4 Presentation and scale
 
 *Since the v2.1 rules a run is 6v6 at most; the 30v30 numbers below are the
@@ -1935,6 +1958,27 @@ log that is fully simulated before its first frame:
   the hit frame (`emitMoveVfx`, `emitStrikeSfx`).
 - Each outcome lands at `outcomeDelayMs`, and HP is the sim's own value
   (`annotateTurn`).
+- **An area move plays its targets one at a time** (#3268), in the hit
+  order above: hit j lands at `outcomeDelayMs` (its own flight) plus
+  `aoeHitStaggerMs(j)`, scaled by `1 / animScale`, so 80, 53 and 40 ms
+  apart at 1×, 2× and 3× (`hitStaggerMs`, `colosseum-waves.ts`). Its
+  number, flash, status badges, HP bar and the faint after the flash
+  follow it, and so does its log line (the per-hit cue,
+  `onShown(strike, j)`). The ETA (`turnDurationMs`) adds each wave's
+  longest stagger. The 3D view draws from the presenter's shown state, so
+  it follows with nothing of its own.
+- **The attacker's reactions land with the hit that caused them**
+  (`ShownHit.selfHp` / `selfDmg` / `selfHealed` / `selfStatus` /
+  `selfStages` / `selfAbility`, from the side record): its bar, its own
+  number and flash, the badge it caught, and its fall right there when a
+  Rough Skin or Liquid Ooze knocked it out. The log writes them after that
+  hit's line, on its moment: `hurtBy` ("hurt by Carvanha's Rough Skin: 2
+  damage"), `statusBy` ("affected by Pikachu's Static"), `recoil` (HP
+  lost with no ability named), and `healed` for a drain. `strike.self`,
+  the leftover, lands at the hit frame as before, or after the last hit
+  when the hits carry the attacker's own changes (it is the later value).
+  The turn's end still reconciles every bar and badge row with the sim
+  (`turn.hp`, `turn.st`).
 - Numbers, `playHitBlink`, status badges (`StatusBadgeRig`) and faints play
   as in a dungeon.
 - The scoreboard redraws when a hit lands, at most every 80 ms.
