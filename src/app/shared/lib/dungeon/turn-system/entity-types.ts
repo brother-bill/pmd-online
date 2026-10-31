@@ -621,6 +621,13 @@ export interface TurnEngineContext {
      * hit would have knocked out stands at 1 HP for the next hit.
      */
     endTargetHit?(index: number, target: DungeonEntity, result: CombatResult): void;
+    /**
+     * How much later than a first target's the hit resolving now shows
+     * (doc 07 §3.5): `aoeHitStaggerMs(index)` while the engine plays an
+     * area move's later target, 0 or absent otherwise. The resolver adds it
+     * to every `ENTITY_DAMAGED.visualDelayMs` it raises. Presentation only.
+     */
+    hitStaggerMs?(): number;
     /** Observe a hit BEFORE changing HP; never changes combat or RNG. */
     recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     removeEntity(entity: DungeonEntity): void;

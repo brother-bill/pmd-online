@@ -170,8 +170,29 @@ the next target is hit.
     move still reads as one move) and the pure `aoeHitStaggerMs(index,
     scale = 1)` in `attack-timeline.ts`.
 
-  The dungeon's playback does not use them yet. Its strike playback still
-  shows a strike's hits together.
+  The dungeon's local playback uses them (next bullet). Replicated and peer
+  playback (a strike resolved on another client) still shows a strike's
+  hits together.
+- **The playback (2026-10-31).** Every strike this client resolves (its
+  own, its allies', and the enemies' on a solo floor or on the floor host)
+  shows target `i` at hit frame + flight + `aoeHitStaggerMs(i)`.
+  `AreaHitPlayback` (`area-hit-playback.ts`) holds a later target's output
+  from its `beginTargetHit` until it lands: its log lines, status beams and
+  status icons, and the HP and statuses the HUD reads, which stay as they
+  stood when that hit began. The attacker's reaction to the hit (a recoil
+  number, a Static icon) lands with it, and the epilogue lands with the
+  last target. The damage number and the flash are not held but delayed:
+  the resolver adds `hitStaggerMs()` to `ENTITY_DAMAGED.visualDelayMs`, and
+  `playDamageFlashes` waits the same. The turn awaits the last target, so
+  an n-target move costs at most (n-1) × 80 ms more, and its faints still
+  play after every hit, in `handleDefeatedEntities` order. Target 0 shows
+  exactly as a single-target strike, which is unchanged to the
+  millisecond, and a multi-hit move keeps one swing per strike. The sim
+  is untouched: state is applied when it resolves, there are no new RNG
+  draws, and the wire (`resolveMirrored`'s bracket, its log included)
+  carries everything at the hit frame as before. The dungeon has no battle
+  speed setting, so the stagger is always `BALANCE.aoeHitStaggerMs`.
+  `area-hit-playback.spec.ts` pins it with a 3-target Powder Snow.
 - **Specs.** `aoe-sequential.spec.ts` pins the order (around-1, around-2,
   room and front-area from all eight facings), the per-target unit, both
   faint rules, the log's shape and Magnitude's single roll.

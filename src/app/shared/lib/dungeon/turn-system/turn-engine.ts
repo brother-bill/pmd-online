@@ -143,6 +143,8 @@ import { hitsAllySide, strikesOnCast, WEATHER_SETTING_MOVES } from './move-suppo
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RangeResolver } from './range-resolver';
+import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
+import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
 import { raiseTimedTravelSpeedTo, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
@@ -332,6 +334,20 @@ export class TurnEngine implements TurnEngineContext {
         return resolvePartyThrow(this.itemHandler, this, mirror, itemKey, { floorSeed, seq });
     }
     readonly statusEngine = new StatusEngine();
+
+    /**
+     * An area move's later targets, shown one at a time (doc 07 §3.5): the
+     * log lines, status beams and icons, and the HUD's HP of a hit held
+     * until it lands. Only the strikes this engine resolves itself play
+     * through it (`playCombatStrikes`); a replicated or peer hit never does.
+     */
+    private readonly areaHits = new AreaHitPlayback(
+        { after: (delayMs, run) => void setTimeout(run, delayMs) },
+        {
+            log: line => this.store.addMessage(line),
+            sync: () => this.store.syncEntities(this.snapshotEntities()),
+        },
+    );
 
     private lastBellyWarning: number | null = null;
     private bellyTurnCounter = 0;
@@ -1059,6 +1075,13 @@ export class TurnEngine implements TurnEngineContext {
         this.trapHandler = new TrapEffectHandler(store, this.statusEngine, this.ppTracker);
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
         this.statusEngine.onRemoved = (entity, type) => this.noteEnemyStatusEnded(entity, type);
+        this.statusEngine.showIndicator = (entity, statuses) => {
+            // Held, it draws the row as it is now, not as it is when it lands.
+            const row = statuses.map(status => ({ ...status }));
+            if (!this.areaHits.hold(() => entity.updateStatusIndicator?.(row))) {
+                entity.updateStatusIndicator?.(statuses);
+            }
+        };
         // A throw announced as it starts is on the wire already: the turn's
         // commit must not mirror it a second time.
         this.itemHandler.announceThrow = cue => {
@@ -3303,17 +3326,28 @@ export class TurnEngine implements TurnEngineContext {
                 const hitDelay = attacker.getAttackHitDelayMs?.() ?? 0;
                 if (hitDelay > 0) await this.delayMs(hitDelay);
             }
-            const results = this.resolveMirrored(attacker, action, () => {
-                const resolved = resolve();
-                onResolved?.(resolved);
-                return resolved;
-            });
+            // An area move's targets land one at a time (doc 07 §3.5): what
+            // target i did is held and shown `aoeHitStaggerMs(i)` after the
+            // first, and the strike's faints wait for the last of them.
+            this.areaHits.beginStrike();
+            let results: CombatResult[];
+            try {
+                results = this.resolveMirrored(attacker, action, () => {
+                    const resolved = resolve();
+                    onResolved?.(resolved);
+                    return resolved;
+                });
+            } catch (error) {
+                this.areaHits.abortStrike();
+                throw error;
+            }
+            const landed = this.areaHits.endStrike(results);
             this.emitParticleForCombat(
                 results,
                 action.moveName ?? REGULAR_ATTACK_MOVE,
                 action.direction ?? attacker.direction,
             );
-            await this.tracked('damage-flash', this.playDamageFlashes(results));
+            await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
             // `action.moveName` and not the REGULAR_ATTACK_MOVE fallback used
             // for the particles above: spacebar is not a move and has no PP
             // slot, so a Grudge must not name Tackle and drain it.
@@ -3438,17 +3472,26 @@ export class TurnEngine implements TurnEngineContext {
         });
     }
 
+    /**
+     * A body's HP and statuses as the HUD shows them: an area move's later
+     * target keeps what it had until its hit lands (doc 07 §3.5).
+     */
+    private shownVitals(entity: DungeonEntity): ShownVitals {
+        return this.areaHits.shown(entity.id) ?? { hp: entity.stats.hp, statuses: entity.statuses ?? [] };
+    }
+
     private snapshotEntities(): DungeonEntitySnapshot[] {
         const snapshots: DungeonEntitySnapshot[] = [];
 
         // Player
+        const player = this.shownVitals(this.playerAdapter);
         snapshots.push({
             id: this.playerAdapter.id,
             speciesName: this.playerAdapter.speciesName,
             pokemonId: this.playerAdapter.pokemonId,
             position: { ...this.playerAdapter.position },
             direction: this.playerAdapter.direction,
-            stats: { ...this.playerAdapter.stats },
+            stats: { ...this.playerAdapter.stats, hp: player.hp },
             moves: [...this.playerAdapter.moves],
             moveSlots: this.annotateFriendlyFire(
                 this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id),
@@ -3456,27 +3499,28 @@ export class TurnEngine implements TurnEngineContext {
             isPlayer: true,
             isAlly: false,
             megaForme: this.playerAdapter.megaForme,
-            statuses: (this.playerAdapter.statuses ?? []).map(s => ({ ...s })),
+            statuses: player.statuses.map(s => ({ ...s })),
             heldItem: this.playerAdapter.heldItem ?? null,
             heldItemSticky: this.playerAdapter.heldItemSticky === true,
         });
 
         // Enemies
         for (const enemy of this.enemies) {
-            if (enemy.stats.hp <= 0) continue;
+            const shown = this.shownVitals(enemy);
+            if (shown.hp <= 0) continue;
             snapshots.push({
                 id: enemy.id,
                 speciesName: enemy.speciesName,
                 pokemonId: enemy.pokemonId,
                 position: { ...enemy.position },
                 direction: enemy.direction,
-                stats: { ...enemy.stats },
+                stats: { ...enemy.stats, hp: shown.hp },
                 moves: [...enemy.moves],
                 moveSlots: this.ppTracker.getMoveSlotsForEntity(enemy.id),
                 isPlayer: false,
                 isAlly: enemy.isAlly,
                 isShiny: enemy.isShiny === true,
-                statuses: (enemy.statuses ?? []).map(s => ({ ...s })),
+                statuses: shown.statuses.map(s => ({ ...s })),
             });
         }
 
@@ -3486,21 +3530,22 @@ export class TurnEngine implements TurnEngineContext {
         // and live in the presence sidebar, not the ally HUD.
         const snapshotted = new Set(snapshots.map(s => s.id));
         for (const ally of this.entityGrid.getAllAllies()) {
-            if (snapshotted.has(ally.id) || ally.stats.hp <= 0 || ally.isRemotePeer) continue;
+            const shown = this.shownVitals(ally);
+            if (snapshotted.has(ally.id) || shown.hp <= 0 || ally.isRemotePeer) continue;
             snapshots.push({
                 id: ally.id,
                 speciesName: ally.speciesName,
                 pokemonId: ally.pokemonId,
                 position: { ...ally.position },
                 direction: ally.direction,
-                stats: { ...ally.stats },
+                stats: { ...ally.stats, hp: shown.hp },
                 moves: [...ally.moves],
                 moveSlots: this.ppTracker.getMoveSlotsForEntity(ally.id),
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
                 megaForme: ally.megaForme,
-                statuses: (ally.statuses ?? []).map(s => ({ ...s })),
+                statuses: shown.statuses.map(s => ({ ...s })),
                 heldItem: ally.heldItem ?? null,
                 heldItemSticky: ally.heldItemSticky === true,
             });
@@ -3710,8 +3755,21 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     addMessage(key: string | LogLine, params?: LogParams): void {
-        this.strikeLog?.push(typeof key === 'string' ? logLine(key, params) : key);
+        const line = typeof key === 'string' ? logLine(key, params) : key;
+        // The wire's copy goes now; the log's waits for an area move's
+        // later target to land (doc 07 §3.5).
+        this.strikeLog?.push(line);
+        if (this.areaHits.holdLine(line)) return;
         this.store.addMessage(key, params);
+    }
+
+    /** An area move's target `index` is about to be hit: from the second on, hold what it shows. */
+    beginTargetHit(index: number): void {
+        this.areaHits.beginHit(index, this.everyoneOnFloor());
+    }
+
+    hitStaggerMs(): number {
+        return this.areaHits.staggerMs();
     }
 
     isWalkable(pos: GridPosition): boolean {
@@ -4656,8 +4714,12 @@ export class TurnEngine implements TurnEngineContext {
         if (applied) {
             // Paralysis lands with the GBA bolt on it (doc 30 §3.3, A5).
             // Here rather than inside StatusEngine because that module has
-            // to stay Phaser-free — see `StatusMeta.beam`.
-            emitStatusBeam(statusBeamKey(status), target.position);
+            // to stay Phaser-free — see `StatusMeta.beam`. An area move's
+            // later target gets it when that hit lands.
+            const at = { ...target.position };
+            if (!this.areaHits.hold(() => emitStatusBeam(statusBeamKey(status), at))) {
+                emitStatusBeam(statusBeamKey(status), at);
+            }
             this.applySynchronize(target, status);
             this.store.syncEntities(this.snapshotEntities());
         }
@@ -4688,7 +4750,10 @@ export class TurnEngine implements TurnEngineContext {
             if (!foe || foe.stats.hp <= 0 || foe.isRemotePeer) continue;
             if ((foe.isPlayer || foe.isAlly) === sourceIsTeam) continue; // same side
             if (this.statusEngine.apply(foe, status, (key, params) => this.addMessage(key, params))) {
-                emitStatusBeam(statusBeamKey(status), foe.position);
+                const at = { ...foe.position };
+                if (!this.areaHits.hold(() => emitStatusBeam(statusBeamKey(status), at))) {
+                    emitStatusBeam(statusBeamKey(status), at);
+                }
             }
         }
     }
@@ -6502,8 +6567,13 @@ export class TurnEngine implements TurnEngineContext {
         emitMoveVfx(vfxHitsFromResults(results), attackerDir);
     }
 
-    private async playDamageFlashes(results: CombatResult[]): Promise<void> {
-        const flashPromises: Promise<void>[] = [];
+    /**
+     * `areaHitsLanded` is set for a strike this engine resolved whose area
+     * hits are held (`AreaHitPlayback.endStrike`): each later target's flash
+     * then waits its stagger too, and the strike waits for the last hit.
+     */
+    private async playDamageFlashes(results: CombatResult[], areaHitsLanded?: Promise<void>): Promise<void> {
+        const flashPromises: Promise<void>[] = areaHitsLanded ? [areaHitsLanded] : [];
         for (const result of results) {
             if (!result.hit || result.damage <= 0 || !result.targetId) continue;
             const target = this.getEntitiesById(result.targetId);
@@ -6513,7 +6583,8 @@ export class TurnEngine implements TurnEngineContext {
             // hitFrame). Projectile: wait out the travel time so the flash
             // lands with the particle (shared impactDelayMs — the same
             // clock delays damage numbers and the hit sfx).
-            const delayMs = resultImpactDelayMs(result);
+            const delayMs =
+                resultImpactDelayMs(result) + (areaHitsLanded ? aoeHitStaggerMs(result.hitIndex ?? 0) : 0);
 
             const entity = target;
             flashPromises.push(
