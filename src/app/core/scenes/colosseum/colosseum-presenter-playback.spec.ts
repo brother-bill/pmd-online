@@ -386,9 +386,18 @@ describe('an area move plays its targets one at a time (doc 64 §11.3, §11.4)',
 
     it('drops an attacker Rough Skin knocked out at that hit, and leaves the later targets untouched', async () => {
         const hp: Record<string, number | undefined>[] = [];
+        /** Per frame: each body's live numbers. */
+        const numbers: Map<string, number[]>[] = [];
         const { shown, end, presenter } = await playBout(
             1,
-            ({ presenter: p }) => hp.push(Object.fromEntries(['r0', 'b1', 'b2'].map(id => [id, p.fighterView(id)?.hp]))),
+            ({ presenter: p }) => {
+                hp.push(Object.fromEntries(['r0', 'b1', 'b2'].map(id => [id, p.fighterView(id)?.hp])));
+                const frame = new Map<string, number[]>();
+                for (const l of (p as unknown as { pool: { busy: boolean; owner?: string; value: number }[] }).pool) {
+                    if (l.busy && l.owner) frame.set(l.owner, [...(frame.get(l.owner) ?? []), l.value]);
+                }
+                numbers.push(frame);
+            },
             { staging: SNOW_STAGING, turns: ROUGH },
         );
         expect(end?.winner).toBe('blue');
@@ -398,10 +407,13 @@ describe('an area move plays its targets one at a time (doc 64 §11.3, §11.4)',
         expect(shown.filter(s => s.event.k === 'strike' && s.hit !== undefined)).toHaveLength(1);
         expect(fall.at).toBeGreaterThan(hit.at);
         expect(presenter.fighterView('r0')?.alive).toBe(false);
-        // Its own number: reduced motion plays the medium tier, whose numbers
-        // are the backed side's (Red's: Snorunt's) and crits, so Pikachu's
-        // chip is not drawn and this one is the attacker's.
-        expect(presenter.frameStats().numbersPeak).toBe(1);
+        // Its own number, over its own body, beside the chip it dealt: the
+        // medium tier reduced motion plays keeps every number (#1214), so
+        // Pikachu's 6 floats too, and the Rough Skin's 1 is a second label on
+        // a different body, never merged into the first.
+        expect(numbers.some(f => f.get('b0')?.join() === '6' && f.get('r0')?.join() === '1')).toBe(true);
+        expect(numbers.every(f => [...f.keys()].every(id => id === 'b0' || id === 'r0'))).toBe(true);
+        expect(presenter.frameStats()).toMatchObject({ numbersPeak: 2, numbersShown: 2 });
         // Its bar took the Rough Skin at the hit, and the targets after it never moved.
         expect(hp.every(h => h['b1'] === 30 && h['b2'] === 30)).toBe(true);
         expect(presenter.fighterView('b1')).toMatchObject({ hp: 30, alive: true });
