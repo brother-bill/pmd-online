@@ -1222,6 +1222,18 @@ export class StatusEngine {
     onRemoved?: (entity: DungeonEntity, type: StatusType) => void;
 
     /**
+     * Draws a body's status icons in its place. Unset, the body draws them
+     * at once; the turn engine sets it so an area move's later target shows
+     * its icon when that hit lands, not when it resolved (doc 07 §3.5).
+     */
+    showIndicator?: (entity: DungeonEntity, statuses: EntityStatus[]) => void;
+
+    private redrawIndicator(entity: DungeonEntity, statuses: EntityStatus[]): void {
+        if (this.showIndicator) this.showIndicator(entity, statuses);
+        else entity.updateStatusIndicator?.(statuses);
+    }
+
+    /**
      * Try to apply a status. Returns true when it stuck.
      * Checks, in order: type immunity, boss block (petrify), held-item
      * immunity, duplicate, one-major-at-a-time. Bosses take timed statuses
@@ -1330,7 +1342,7 @@ export class StatusEngine {
         const stored = { ...data, ...(source ? { sourceId: source.id } : {}) };
         entity.statuses.push({ type, turnsLeft, data: stored });
         addMessage?.(meta.applyMsg(entity.speciesName, stored));
-        entity.updateStatusIndicator?.(entity.statuses);
+        this.redrawIndicator(entity, entity.statuses);
 
         // Steadfast: a cringe that lands on the holder leaves it faster than
         // it found it. Applied on the way IN rather than when the cringe is
@@ -1396,7 +1408,7 @@ export class StatusEngine {
             const washed = statuses.filter(s => !STATUS_META[s.type].beneficial);
             if (washed.length > 0) {
                 for (const s of washed) this.remove(entity, s.type);
-                entity.updateStatusIndicator?.(entity.statuses ?? []);
+                this.redrawIndicator(entity, entity.statuses ?? []);
                 addMessage?.('dungeon.log.ability.hydration', {
                     name: entity.speciesName,
                     ability: entity.stats.ability ?? '',
@@ -1411,7 +1423,7 @@ export class StatusEngine {
         const cureChance = abilityEndTurnCureChance(entity);
         if (cureChance > 0 && this.rng() < cureChance) {
             for (const s of [...statuses]) this.remove(entity, s.type);
-            entity.updateStatusIndicator?.(entity.statuses ?? []);
+            this.redrawIndicator(entity, entity.statuses ?? []);
             addMessage?.('dungeon.log.ability.shed-status', {
                 name: entity.speciesName,
                 ability: entity.stats.ability ?? '',
@@ -1520,7 +1532,7 @@ export class StatusEngine {
         }
 
         if (expired.length > 0) {
-            entity.updateStatusIndicator?.(entity.statuses ?? []);
+            this.redrawIndicator(entity, entity.statuses ?? []);
         }
 
         return { damage };
@@ -1708,7 +1720,7 @@ export class StatusEngine {
                 if (this.rng() >= turn.skipChance()) continue;
             } else if (turn === 'lostOnce') {
                 this.remove(entity, type);
-                entity.updateStatusIndicator?.(entity.statuses ?? []);
+                this.redrawIndicator(entity, entity.statuses ?? []);
             }
             if (rule.refusedKey) addMessage?.(rule.refusedKey, { name: entity.speciesName });
             return false;
@@ -1758,7 +1770,7 @@ export class StatusEngine {
             changed = true;
         }
         if (changed) {
-            entity.updateStatusIndicator?.(entity.statuses ?? []);
+            this.redrawIndicator(entity, entity.statuses ?? []);
         }
     }
 
@@ -1772,7 +1784,7 @@ export class StatusEngine {
         this.remove(entity, type);
         const msg = STATUS_META[type].expireMsg(entity.speciesName);
         if (msg) addMessage?.(msg);
-        if (redraw) entity.updateStatusIndicator?.(entity.statuses ?? []);
+        if (redraw) this.redrawIndicator(entity, entity.statuses ?? []);
         return true;
     }
 
@@ -1799,7 +1811,7 @@ export class StatusEngine {
             const msg = STATUS_META[type].expireMsg(entity.speciesName);
             if (msg) addMessage?.(msg);
         }
-        entity.updateStatusIndicator?.(entity.statuses ?? []);
+        this.redrawIndicator(entity, entity.statuses ?? []);
         return cured;
     }
 
@@ -1808,7 +1820,7 @@ export class StatusEngine {
         const cleared = entity.statuses ?? [];
         if (cleared.length) {
             entity.statuses = [];
-            entity.updateStatusIndicator?.([]);
+            this.redrawIndicator(entity, []);
             for (const status of cleared) this.onRemoved?.(entity, status.type);
         }
     }
