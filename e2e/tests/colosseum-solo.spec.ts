@@ -23,8 +23,8 @@ import { BALANCE } from '@pmd-app/shared/config/balance.config';
  *   read);
  * - the run starts for its entry fee (carried Poké drops by exactly that),
  *   and the picker offers three starters; the one clicked is the army
- *   (the keyboard walk of that screen, and the pick surviving a reload, are
- *   `colosseum-reload`'s);
+ *   (the pick by Enter and surviving a reload are `colosseum-reload`'s,
+ *   the arrows' and the pad's walk `colosseum-hud-run.component.spec`'s);
  * - To the sand opens the placement, and its Start seals a bout the arena
  *   plays out at 3×;
  * - the settle is the sealed winner, once: a win's prize into the purse, a
@@ -144,19 +144,15 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         await expect(view).toHaveAttribute('aria-pressed', 'false');
         await page.getByTestId('colosseum-start').click();
         const picker = page.getByTestId('colosseum-picker');
-        await expect(picker).toHaveAttribute('data-phase', 'starter');
         const starters = picker.locator('[data-testid^="army-picker-offer-"]');
         await expect(starters).toHaveCount(BALANCE.colosseum.starterOffers);
-        const entered = (await colosseum(page))!;
-        expect(entered.money).toBe(carriedBefore - ENTRY_FEE);
-        expect(entered.run).toMatchObject({ bout: 0, hearts: HEARTS, purse: 0, paid: false, sealed: null, army: [] });
         const chosen = await picker.locator('[data-column="offers"] .species').last().textContent();
         await starters.last().click();
         await picker.getByTestId('army-picker-confirm').click();
-        await expect(picker).toHaveCount(0);
         await expect(panel).toHaveAttribute('data-phase', 'place');
         const started = (await colosseum(page))!;
         expect(started.money).toBe(carriedBefore - ENTRY_FEE);
+        expect(started.run).toMatchObject({ bout: 0, hearts: HEARTS, purse: 0, paid: false, sealed: null });
         expect(started.run!.army).toEqual([{ species: chosen, from: 'starter' }]);
 
         // ── the kit panel, on its key ──

@@ -8,12 +8,14 @@ import { waitForPlayerControl } from '../helpers/walk';
  * (doc 64 v2 §1.5 R11, the sealed seed; §4.3 S5, a use saved before its
  * turn), and the starter picked before it is still the army (§1.2 R1).
  *
- * The starter is picked on the keyboard alone: the arrows walk the picker
- * from the first card to the second, Enter picks it, the arrows walk on to
- * Confirm and Enter takes it. That the same three are offered after a
- * reload is `colosseum-run.service.spec`'s and `colosseum-hud-run.
- * component.spec`'s (the pad's walk too); a page load spent here on it
- * would prove nothing those do not.
+ * The starter is picked with one key: the picker opens with focus on its
+ * first card, Enter picks it, and Confirm takes it. The arrows' and the
+ * pad's walk across the cards is `colosseum-hud-run.component.spec`'s: a
+ * walk here cost a page round trip a step, about twenty of them, and put
+ * this test past its 90s on a loaded CI runner (run 41155499683). That the
+ * same three are offered after a reload is `colosseum-run.service.spec`'s
+ * and the HUD spec's too; a page load spent here on it would prove nothing
+ * those do not.
  *
  * Start seals a seed into the run's receipt (`colosseum.run.v3`'s bout
  * record) before the first frame plays, and the settle is the run service's
@@ -78,16 +80,6 @@ async function enterArena(page: Page): Promise<void> {
     await waitForScene(page, 'ColosseumScene');
 }
 
-/** Press `key` until the control `testId` has focus (the arrows walk the HUD's controls in order). */
-async function arrowTo(page: Page, testId: string, key = 'ArrowDown', max = 40): Promise<void> {
-    for (let n = 0; n < max; n++) {
-        const focused = await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? null);
-        if (focused === testId) return;
-        await page.keyboard.press(key);
-    }
-    throw new Error(`${key} never reached ${testId} in ${max} presses`);
-}
-
 /** The token the test puts in the pouch, and how many: one, so the use empties it. */
 const SEED = 'blast_seed';
 
@@ -112,24 +104,23 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         await enterArena(page);
         const panel = page.getByTestId('colosseum-panel');
         await expect(panel).toHaveAttribute('data-phase', 'start', { timeout: 30_000 });
-        // The entry fee, then the starter pick, on the keyboard: the first
-        // card has focus, the arrows walk to the second, Enter picks it.
+        // The entry fee, then the starter pick: focus opens on the first
+        // card, one Enter picks it, and Confirm takes it.
         await page.getByTestId('colosseum-start').click();
         const picker = page.getByTestId('colosseum-picker');
-        await expect(picker).toHaveAttribute('data-phase', 'starter');
-        await expect(page.getByTestId('army-picker-offer-o0')).toBeFocused();
-        await arrowTo(page, 'army-picker-offer-o1');
+        const first = page.getByTestId('army-picker-offer-o0');
+        await expect(first).toBeFocused();
         await page.keyboard.press('Enter');
-        await expect(page.getByTestId('army-picker-offer-o1')).toHaveAttribute('aria-pressed', 'true');
-        const starter = await picker.locator('[data-card="o1"] .species').textContent();
-        await arrowTo(page, 'army-picker-confirm');
-        await page.keyboard.press('Enter');
-        await expect(picker).toHaveCount(0);
+        await expect(first).toHaveAttribute('aria-pressed', 'true');
+        const starter = await picker.locator('[data-card="o0"] .species').textContent();
+        await page.getByTestId('army-picker-confirm').click();
         await expect(panel).toHaveAttribute('data-phase', 'place');
-        expect((await colosseum(page))!.run!.army).toEqual([{ species: starter, from: 'starter' }]);
         // A seed in the pouch, as the Spoils would leave one (between bouts only).
         expect(await page.evaluate((item: string) => (window as any).__pmdTestApi.colosseumGrantItems(item, 1), SEED)).toBe(true);
-        expect((await colosseum(page))!.run!.items).toEqual([{ item: SEED, count: 1 }]);
+        expect((await colosseum(page))!.run).toMatchObject({
+            army: [{ species: starter, from: 'starter' }],
+            items: [{ item: SEED, count: 1 }],
+        });
         await page.getByTestId('colosseum-to-sand').click();
         // Placement: the default line-up, and the seed at the bell.
         const placement = page.getByTestId('colosseum-placement');

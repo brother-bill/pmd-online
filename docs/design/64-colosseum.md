@@ -1612,9 +1612,11 @@ The owner's 2026-10-30 starter pick (Owner decisions) on the v2.1 run:
   (the same three after a reload, the pick kept after the next),
   `colosseum-hud-run.component.spec` (the cards, the keyboard's and the pad's
   walk, a remount), `colosseum-army-picker.component.spec` (the mode).
-  e2e: `colosseum-solo` picks by pointer; `colosseum-reload` picks on the
-  keyboard alone and checks the starter after its mid-bout reload. Not run
-  here (a fleet job cannot run Playwright).
+  e2e: `colosseum-solo` picks by pointer; `colosseum-reload` picks with one
+  Enter on the focused first card and checks the starter after its mid-bout
+  reload. It first walked the cards with the arrows, a page round trip a
+  step (about twenty), and ran out its 90s on a loaded CI runner (run
+  41155499683), so the walk stays the HUD spec's (keyboard and pad).
 
 ### §10.4 Consumables sim
 
