@@ -15,8 +15,13 @@ export interface TierBudget {
     vfxCap: number;
     /** Move sheets at all (Low plays type bursts only). */
     moveSheets: boolean;
-    /** Damage numbers: every hit, the backed side + crits, or KOs + crits. */
-    numbers: 'all' | 'backedAndCrits' | 'koAndCrits';
+    /**
+     * Damage numbers: every hit, or the backed side's (the player's army) +
+     * crits + KOs. Never fewer: a number is one pooled label, and the
+     * player's own team taking hits with no number was the complaint
+     * (owner 2026-10-30) that retired Low's KOs-and-crits-only rule.
+     */
+    numbers: 'all' | 'backedAndCrits';
     particleScale: number;
 }
 
@@ -27,15 +32,9 @@ export function tierBudget(tier: DegradeTier): TierBudget {
         case 'high':
             return { vfxCap: P.vfxMaxConcurrent, moveSheets: true, numbers: 'all', particleScale: 1 };
         case 'medium':
-            return {
-                vfxCap: P.vfxMediumConcurrent,
-                moveSheets: true,
-                numbers: 'backedAndCrits',
-               
-                particleScale: 0.5,
-            };
+            return { vfxCap: P.vfxMediumConcurrent, moveSheets: true, numbers: 'all', particleScale: 0.5 };
         case 'low':
-            return { vfxCap: P.vfxMediumConcurrent, moveSheets: false, numbers: 'koAndCrits', particleScale: 0.5 };
+            return { vfxCap: P.vfxMediumConcurrent, moveSheets: false, numbers: 'backedAndCrits', particleScale: 0.5 };
     }
 }
 

@@ -19,6 +19,13 @@ export interface SimulableGame {
 }
 
 /**
+ * Every `simulate` hold on one loop, across every park: the game's own frame
+ * step, saved by the first hold, and how many holds are still out. Keyed on
+ * the loop, so it describes that loop and no other game's.
+ */
+const simulateHolds = new WeakMap<SteppableLoop, { own: LoopStep; holds: number }>();
+
+/**
  * Own a temporary hold on Phaser's drawing or its entire frame loop.
  * A 3D view either sleeps the game loop while its own renderer runs
  * (`park`), or keeps the scenes updating with Phaser's renderer skipped
@@ -27,11 +34,20 @@ export interface SimulableGame {
  * on exactly the game it was done to, when the view closes or loses its
  * context — never whatever game is current by then.
  *
- * One hold at a time: while a loop is parked or simulating, a second
- * `park` or `simulate` does nothing, so the callback `wake` restores is
- * always the game's own and never `headlessStep`. Waking twice, or without
- * a hold, does nothing. Resets use the same ownership while settling scenes;
- * this helper has no dependency on a renderer or the lazy 3D chunk.
+ * One hold at a time per park: while it is parked or simulating, a second
+ * `park` or `simulate` on it does nothing. Waking twice, or without a hold,
+ * does nothing. Resets use the same ownership while settling scenes; this
+ * helper has no dependency on a renderer or the lazy 3D chunk.
+ *
+ * `simulate` holds from DIFFERENT parks may overlap on one loop, and they
+ * are counted (`simulateHolds`): the first saves the game's own step, the
+ * last to wake puts it back, in whatever order they wake. Each used to save
+ * whatever callback it found, so a reset taken while the Colosseum's 3D
+ * view was up saved `headlessStep`; the view woke first as its scene shut
+ * down, the reset woke last and put `headlessStep` back, and Phaser never
+ * drew again on that page (2026-10-31: the Guild Grounds' prompt kept its
+ * zoom-3 raster at zoom 1, because a label follows the live zoom on
+ * `prerender` and nothing rendered).
  */
 export class PhaserLoopPark {
     private release: (() => void) | null = null;
@@ -51,10 +67,18 @@ export class PhaserLoopPark {
     simulate(game: SimulableGame | null | undefined): void {
         const loop = game?.loop;
         if (!game || !loop || this.release) return;
-        const replaced = loop.callback;
-        loop.callback = game.headlessStep.bind(game);
+        let held = simulateHolds.get(loop);
+        if (!held) {
+            held = { own: loop.callback, holds: 0 };
+            simulateHolds.set(loop, held);
+            loop.callback = game.headlessStep.bind(game);
+        }
+        held.holds++;
+        const hold = held;
         this.release = () => {
-            loop.callback = replaced;
+            if (--hold.holds > 0) return;
+            simulateHolds.delete(loop);
+            loop.callback = hold.own;
         };
     }
 

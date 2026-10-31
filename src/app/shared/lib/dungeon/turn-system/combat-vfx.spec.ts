@@ -120,6 +120,41 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
         ]);
     });
 
+    it('an area special casts ONCE at the attacker and plays on every body it reached', () => {
+        // Powder Snow across the room (owner 2026-10-30: the whole team was
+        // hit with nothing drawn on any of them; the cast stacked one copy per
+        // target on the attacker's tile instead).
+        const attacker = { x: 5, y: 5 };
+        const snow = (target?: { x: number; y: number }) => ({
+            particleKey: 'Icy_Wind',
+            fallbackKey: 'Ice_Pieces.None',
+            animationType: 'special',
+            attacker,
+            target,
+        });
+        const events = captured(() =>
+            emitMoveVfx([snow({ x: 1, y: 5 }), snow({ x: 9, y: 2 }), snow({ x: 6, y: 6 }), snow(attacker), snow()]),
+        ) as { key: string; fallbackKey: string; mode: string; worldX: number; worldY: number }[];
+        expect(events.map(e => [e.key, e.mode, e.worldX, e.worldY])).toEqual([
+            ['Icy_Wind', 'once', tileToWorld(5), tileToWorld(5)],
+            ['Icy_Wind', 'once', tileToWorld(1), tileToWorld(5)],
+            ['Icy_Wind', 'once', tileToWorld(9), tileToWorld(2)],
+            ['Icy_Wind', 'once', tileToWorld(6), tileToWorld(6)],
+        ]);
+        expect(events.every(e => e.fallbackKey === 'Ice_Pieces.None')).toBe(true);
+    });
+
+    it('two area casts from different attackers in one call each play once', () => {
+        const events = captured(() =>
+            emitMoveVfx([
+                { particleKey: 'Earthquake', animationType: 'special', attacker: { x: 0, y: 0 } },
+                { particleKey: 'Earthquake', animationType: 'special', attacker: { x: 0, y: 0 } },
+                { particleKey: 'Earthquake', animationType: 'special', attacker: { x: 3, y: 0 } },
+            ]),
+        ) as { worldX: number }[];
+        expect(events.map(e => e.worldX)).toEqual([tileToWorld(0), tileToWorld(3)]);
+    });
+
     it('a melee whiff bursts on the tile that was swung at', () => {
         const events = captured(() =>
             emitMoveVfx(

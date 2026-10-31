@@ -90,6 +90,41 @@ describe('PhaserLoopPark', () => {
             expect(second.loop.callback).toBe(second.step);
         });
 
+        it('two parks simulating one loop: the outer waking LAST still restores the game step', () => {
+            // The Colosseum's 3D view holds the loop, a reset takes a second
+            // hold, the view wakes as its scene shuts down, and the reset
+            // wakes last. It used to put back the `headlessStep` it found,
+            // and Phaser never drew again on that page.
+            const { game, loop, step } = fakeGame();
+            const view = new PhaserLoopPark();
+            const reset = new PhaserLoopPark();
+            view.simulate(game);
+            reset.simulate(game);
+            view.wake();
+            // The reset still holds it: nothing draws yet.
+            expect(loop.callback).not.toBe(step);
+            loop.callback(1000, 16);
+            expect(game.headlessStep).toHaveBeenCalledOnce();
+            reset.wake();
+            expect(loop.callback).toBe(step);
+        });
+
+        it('two parks simulating one loop: waking in the order taken restores it too', () => {
+            const { game, loop, step } = fakeGame();
+            const first = new PhaserLoopPark();
+            const second = new PhaserLoopPark();
+            first.simulate(game);
+            second.simulate(game);
+            second.wake();
+            expect(loop.callback).not.toBe(step);
+            first.wake();
+            expect(loop.callback).toBe(step);
+            // And a fresh hold afterwards saves the real step again.
+            first.simulate(game);
+            first.wake();
+            expect(loop.callback).toBe(step);
+        });
+
         it('wake without a prior park or simulate leaves the loop alone', () => {
             const { loop, step } = fakeGame();
             new PhaserLoopPark().wake();

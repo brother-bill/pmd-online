@@ -36,8 +36,10 @@ import { TILE } from './colosseum-layout';
  *   `HitFrame`, `getAttackHitDelayMs`, as the dungeon times it), plus a
  *   projectile's flight, and the hit body plays the dungeon's hit flash and
  *   Hurt pose (`hit-flash.ts`) while the turn waits on it;
- * - the damage number is the dungeon's (`damage-number.ts`), from a pool of
- *   `damageNumberPool` labels built once and re-styled;
+ * - the damage number is the dungeon's (`damage-number.ts`), one per hit
+ *   as the hit lands, from a pool of `damageNumberPool` labels built once
+ *   and re-styled; a body hit again while its number is still popping
+ *   adds to that number (`numberMergeMs`);
  * - the strike's sounds are the dungeon's (`emitStrikeSfx`), a few a wave;
  * - at most `vfxMaxConcurrent` move emitters live at once, then type bursts,
  *   then nothing but the hit flash;
@@ -151,6 +153,10 @@ interface NumberLabel {
     value: number;
     busy: boolean;
     tween?: Phaser.Tweens.Tween;
+    /** The fighter it floats over, and when it popped (`playClock`), while busy. */
+    owner?: string;
+    bornAt?: number;
+    crit?: boolean;
 }
 
 /** A mark over a fighter while the hop-in asks something of the player. */
@@ -195,6 +201,8 @@ export interface PresenterFrameStats {
     tier: DegradeTier;
     vfxPeak: number;
     numbersPeak: number;
+    /** Damage numbers popped (a merge into a live one counts again). */
+    numbersShown: number;
 }
 
 /** Hooks the scene listens on while a bout plays. */
@@ -268,11 +276,12 @@ export class ColosseumPresenter {
     /** The bout is over: the survivors stand without bars until the next staging. */
     private over = false;
     private budget: TierBudget;
-    private bodies = 0;
     private backed: ColosseumSide | undefined;
     private vfxLive: number[] = [];
     private vfxPeak = 0;
     private numbersPeak = 0;
+    /** Numbers popped this bout, merges included (the frame report's `numbersShown`). */
+    private numbersShown = 0;
     private frameTimes: number[] = [];
     private destroyed = false;
     private stopRequested = false;
@@ -456,7 +465,6 @@ export class ColosseumPresenter {
         this.live = false;
         this.over = false;
         this.clearFighters();
-        this.bodies = plan.opening.length;
         this.backed = plan.backed;
         // Each bout starts at full budget and measures afresh: a 2v1's
         // frames say nothing about a 30v30's.
@@ -1050,23 +1058,46 @@ export class ColosseumPresenter {
 
     // ─── Numbers ───────────────────────────────────────────────────────────
 
+    /**
+     * A number over fighter `id`, one per hit, landing with that hit (an AOE
+     * move lands one per target). A second hit on the same body while its
+     * last number is still popping (`numberMergeMs`) adds to that number and
+     * pops it again rather than drawing a second one on top (the doc's
+     * "small numbers merge", which used to DROP a big bout's chips instead).
+     * Anything older stacks above the numbers still floating there.
+     */
     private showNumber(id: string, dmg: number, crit: boolean, ko: boolean): void {
         const f = this.fighters.get(id);
         if (!f || dmg <= 0) return;
         const policy = this.budget.numbers;
-        if (policy === 'koAndCrits' && !crit && !ko) return;
         if (policy === 'backedAndCrits' && !crit && !ko && f.side !== this.backed) return;
-        // Big bouts: a chip under 5% of max HP is noise (doc 64 §3.7).
-        if (this.bodies >= P.bigBoutBodies && !crit && !ko && dmg < f.maxHp * P.mergeNumbersBelowShare) return;
-        const label = this.acquireLabel(dmg);
+        const now = this.playClock();
+        const over = this.pool.filter(l => l.busy && l.owner === id);
+        const fresh = over.find(l => now - (l.bornAt ?? -Infinity) <= P.numberMergeMs);
+        const label = fresh ?? this.acquireLabel(dmg);
+        const value = fresh ? fresh.value + dmg : dmg;
+        const stacked = fresh ? over.filter(l => l !== fresh && (l.bornAt ?? 0) < (fresh.bornAt ?? 0)).length : over.length;
+        label.value = value;
+        label.owner = id;
+        label.bornAt = now;
+        label.crit = crit || (fresh?.crit ?? false);
         // The dungeon's colours: red when the side you backed is hurt.
-        styleDamageNumber(label.text, dmg, this.backed !== undefined && f.side === this.backed);
+        styleDamageNumber(label.text, value, this.backed !== undefined && f.side === this.backed);
         label.text.setX(Math.round(f.sprite?.x ?? f.ring.x));
         label.tween?.stop();
-        label.tween = floatDamageNumber(this.scene, label.text, this.barTop(f) - 1, 0, () => {
-            label.busy = false;
-            label.text.setVisible(false);
-        });
+        label.tween = floatDamageNumber(
+            this.scene,
+            label.text,
+            this.barTop(f) - 1,
+            stacked,
+            () => {
+                label.busy = false;
+                label.owner = undefined;
+                label.text.setVisible(false);
+            },
+            { crit: label.crit, reducedMotion: this.opts.reducedMotion },
+        );
+        this.numbersShown++;
         this.numbersPeak = Math.max(this.numbersPeak, this.pool.filter(l => l.busy).length);
     }
 
@@ -1543,6 +1574,7 @@ export class ColosseumPresenter {
             tier: this.monitor.tier,
             vfxPeak: this.vfxPeak,
             numbersPeak: this.numbersPeak,
+            numbersShown: this.numbersShown,
         };
     }
 
@@ -1550,6 +1582,7 @@ export class ColosseumPresenter {
         this.frameTimes = [];
         this.vfxPeak = 0;
         this.numbersPeak = 0;
+        this.numbersShown = 0;
     }
 
     private clearFighters(): void {
