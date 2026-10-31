@@ -354,8 +354,12 @@ function watchHp(stats: EntityStats): { damage: number; heal: number; restore():
  *
  * `overrides` receives `host`, the same context without the overrides, for
  * the hooks that wrap rather than replace (a status still lands for real).
+ *
+ * The owner uses it too, to take a host-resolved hit on its leader without
+ * printing the lines the event's log already carries
+ * (`TurnEngine.applyPeerAttackOnSelf`).
  */
-function capturingContext(
+export function capturingContext(
     ctx: TurnEngineContext,
     overrides: (host: TurnEngineContext) => Partial<TurnEngineContext>,
 ): TurnEngineContext {
