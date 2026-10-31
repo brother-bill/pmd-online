@@ -1948,10 +1948,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The run', paragraphs: [
                 'The Colosseum is the arena on the Guild Grounds. Hitmonchan keeps the gate and Marowak hosts, so the dojo has to be open to you first.',
-                `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you are carrying (never from the bank). Marowak hands you one random Pokémon to start, and you fight a card of ${COLOSSEUM.bouts} bouts, the last of them the Final. After every bout one more Pokémon joins you, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
+                `Entry costs ${commas(COLOSSEUM.entryFee)} Poké from the money you are carrying (never from the bank). Marowak offers you ${COLOSSEUM.starterOffers} Pokémon, each with a different main type where the pool allows, and you pick one to start; the screen shows each one’s types, level and moves, and the first opponent beside them. Then you fight a card of ${COLOSSEUM.bouts} bouts, the last of them the Final. After every bout one more Pokémon joins you, so your army grows from 1 to ${COLOSSEUM.teamCap}.`,
                 `You have ${COLOSSEUM.hearts} hearts. A lost bout costs one; a draw costs none. The run ends when the last heart goes, or after the Final, which is played once whatever your hearts.`,
                 `Every bout you win adds a prize to the run’s purse, and winning the Final pays a bonus on top. On the screen before any bout you may cash out and walk away with the purse. Leaving the arena between bouts does not end a run: it waits for you.`,
-                'The starter, the card and every offer are drawn from the run’s own seed, and a bout is sealed when it starts, so reloading shows the same Pokémon and replays the same bout rather than undoing it.',
+                'The starter offers, the card and every later offer are drawn from the run’s own seed, and a bout is sealed when it starts, so reloading shows the same Pokémon and replays the same bout rather than undoing it.',
             ], difference: 'Your own team stays at home. The army is the run’s alone: it levels with the card rather than by experience, never evolves (except through a Link Cable), and nothing in it ever joins your roster.',
             ...(COLOSSEUM.playerOpen ? {} : { note: 'The arena has not opened to players yet: its gate stays shut while its looks and numbers are finished. The entry fee and the prizes on this page are still being tuned.' }) },
             { title: 'The card', paragraphs: [

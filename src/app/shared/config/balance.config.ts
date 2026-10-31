@@ -2531,10 +2531,16 @@ export const BALANCE = {
          */
         teamCap: 6,
         /**
-         * The army's size per bout: one random starter, and one more Pokémon
+         * The army's size per bout: one starter, and one more Pokémon
          * after every bout (§1.3), one body per species, up to `teamCap`.
          */
         armyCap: [1, 2, 3, 4, 5, 6],
+        /**
+         * Starters offered at the top of a run, of which the player picks one
+         * (§1.2 R1; owner 2026-10-30: "give an option of 3 pokemon to choose
+         * from to start so it doesn't feel so random").
+         */
+        starterOffers: 3,
         /**
          * The most fighters an opponent fields per bout: N v N, so a bout is
          * decided by levels, species and the kit, not by head count (owner,

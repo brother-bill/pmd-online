@@ -288,6 +288,7 @@ export class ColosseumScene extends BaseScene {
         this.cameras.main.setBackgroundColor(DARK_HEX);
         this.unbindHud = this.hud.bind({
             start: () => this.act(() => this.runService.start()),
+            starter: index => this.act(() => this.runService.chooseStarter(index)),
             recruit: choice => this.act(() => this.runService.recruit(choice)),
             spoils: (pick, replace) => this.act(() => this.runService.spoils(pick, replace)),
             buyStall: (pick, replace) => this.act(() => this.runService.buyStall(pick, replace)),

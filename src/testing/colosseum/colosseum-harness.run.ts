@@ -18,9 +18,11 @@ import {
     armySpoilsOffer,
     armyStallOffer,
     armyStallStacks,
+    armyStarterOffer,
     buyArmyStallPiece,
     buyArmyStallStack,
     cashOutArmyRun,
+    chooseArmyStarter,
     closeArmyStall,
     recruitArmy,
     sealArmyBout,
@@ -550,14 +552,14 @@ type BotId = 'random' | 'steady' | 'typer' | 'spender' | 'oracle' | 'quitter' | 
  * simulated, so what they measure is what players get.
  *
  * - `random`: every pick uniform, the Final bet a coin flip.
- * - `steady` (the reference, greedy): recruits the strongest body at the
- *   bout's level, takes the rarest Spoils piece, never buys, never uses an
+ * - `steady` (the reference, greedy): picks the strongest starter and
+ *   recruits the strongest body at the bout's level, takes the rarest Spoils piece, never buys, never uses an
  *   item, the Final bet a coin flip.
- * - `typer`: recruits for type synergy against the next opponent, else as
- *   steady.
+ * - `typer`: picks its starter and recruits for type synergy against the
+ *   next opponent, else as steady.
  * - `spender`: as steady, but takes every Spoils pouch, buys every stack it
  *   can afford at the stall and uses two items every bout (`planUse`).
- * - `oracle` (the upper bound): every recruit, Spoils piece and stall piece
+ * - `oracle` (the upper bound): every starter, recruit, Spoils piece and stall piece
  *   tried in private sims against the next opponent, the best of a few
  *   placements, items as the spender, and the Final bet when its sims say
  *   the army is the favourite.
@@ -639,12 +641,21 @@ interface BotContext {
 
 const outcomeOf = (w: 'red' | 'blue' | null): BoutOutcome => (w === null ? 'draw' : w === 'red' ? 'win' : 'lose');
 
+/** The starter a bot picks (by offer index): its recruit rule, on the starter offers. */
+function starterChoice(r: ArmyReceipt, ctx: BotContext): number {
+    return speciesChoice(r, ctx, armyStarterOffer(r, ctx.bank).map((o, index) => ({ choice: index, species: o.species })));
+}
+
 function recruitChoice(r: ArmyReceipt, ctx: BotContext): ArmyRecruitChoice {
     const { offers, defeated } = armyRecruitOffer(r, ctx.bank);
-    const options: { choice: ArmyRecruitChoice; species: string }[] = [
+    return speciesChoice<ArmyRecruitChoice>(r, ctx, [
         ...offers.map((o, index) => ({ choice: { kind: 'offer' as const, index }, species: o.species })),
         ...defeated.map(o => ({ choice: { kind: 'defeated' as const, species: o.species }, species: o.species })),
-    ];
+    ]);
+}
+
+/** The option a bot takes of the species on offer, by its rule (the starter's and each recruit's). */
+function speciesChoice<T>(r: ArmyReceipt, ctx: BotContext, options: readonly { choice: T; species: string }[]): T {
     const bout = r.run.bout;
     const best = (score: (species: string) => number) =>
         options.reduce((a, b) => (score(b.species) > score(a.species) ? b : a)).choice;
@@ -788,7 +799,9 @@ function playRun(bot: BotId, bankData: ColosseumBank, runSeed: number): RunOutco
     let payout = 0;
     while (!r.run.over) {
         const phase = armyPhase(r);
-        if (phase === 'recruit') {
+        if (phase === 'starter') {
+            r = ok(chooseArmyStarter(r, expect(r), starterChoice(r, ctx), bankData, day));
+        } else if (phase === 'recruit') {
             r = ok(recruitArmy(r, expect(r), recruitChoice(r, ctx), bankData, day));
         } else if (phase === 'spoils') {
             const before = r.run.kit;
@@ -1101,7 +1114,8 @@ function referenceBouts(bankData: ColosseumBank, i: number): { bout: number; m: 
     const out: { bout: number; m: ColosseumMatchup }[] = [];
     while (!r.run.over) {
         const phase = armyPhase(r);
-        if (phase === 'recruit') r = ok(recruitArmy(r, expect(r), recruitChoice(r, ctx), bankData, day));
+        if (phase === 'starter') r = ok(chooseArmyStarter(r, expect(r), starterChoice(r, ctx), bankData, day));
+        else if (phase === 'recruit') r = ok(recruitArmy(r, expect(r), recruitChoice(r, ctx), bankData, day));
         else if (phase === 'spoils') r = ok(takeArmySpoils(r, expect(r), -1, undefined, day));
         else if (phase === 'stall') r = ok(closeArmyStall(r, expect(r), day));
         else if (phase === 'place') {
