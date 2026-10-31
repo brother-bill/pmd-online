@@ -324,9 +324,19 @@ its parse drops the field.
   print and cuts the log to its bound, so it moves each `logTo` to the
   number of lines that survived before it: the hit still ends at the same
   line.
-- **Producers and consumers** (`resolveMirrored`, the party strike resolver,
-  `floor-host.ts`, `renderResolvedStrike`) are mp-aoe-playback's: this ticket
-  is the contract alone.
+- **Producers.** Each one marks a target's end at the resolver's
+  `endTargetHit` (doc 07 §3.5), as the log's length then (`HitLogEnds`), and
+  `replicatedHitsFromResults` writes it onto that target's hit:
+  `TurnEngine.resolveMirrored` (the host's own strike, one event per swing,
+  so the count starts at its `strikeLog`) and `resolvePartyStrike` (a
+  teammate's, one event for every swing, so the count runs across them).
+  A result the hook never closes (Struggle, a move the resolver branches by
+  name) carries none. `FloorHost.resolvedStrike` only appends to the log
+  (the outlaw, the shop) and `settleTeammateKos` only appends (Aftermath),
+  so those lines are the tail; a hit `submitHostStrike` leaves off (one on a
+  teammate) gives its lines to the next hit. `party-strike.golden` pins the
+  combat and leaves `logTo` out.
+- **Consumers** are §4.5's observer rule.
 
 ### §4.3 How the host resolves (tickets 5 and 6)
 
@@ -428,6 +438,36 @@ never an HP delta**), the blink, status puffs and stat arrows, and the log
 lines at the hit (+ flight); the faint after. HP applies on arrival, as now.
 `setReplicatedEnemyHp`'s delta label stays only for the round-end back-stop
 (DoT, regen), which has no strike.
+
+**An area move, one hit at a time (#3268).** The host resolves an area
+move's targets in order (doc 07 §3.5) and the attacker's screen plays them
+`aoeHitStaggerMs` apart; every other screen keeps the same order:
+
+- **When a hit lands.** Hit `j` of a swing (its place in that swing's
+  `hits`, the host's target order) lands at the swing's hit + the flight to
+  its target + `aoeHitStaggerMs(j)`, and never before the hit ahead of it
+  in the event (`renderResolvedStrike`'s `landings`). Its number, its blink,
+  a cure's redrawn row and its faint (`strikeFaints` keeps the time) wait
+  for it. That covers an enemy (`landStrikeHit`), an escort
+  (`setReplicatedEscortHp`'s `visualDelayMs`) and our own leader
+  (`applyPeerAttackOnSelf`'s `timing`: the swing's hit frame here,
+  `AttackTimeline.hitInMs`, plus the stagger; the engine adds its own
+  flight and holds the hit's lines, status beam, icons and HUD HP through
+  `AreaHitPlayback`, as for a local area move). A replicated enemy attack
+  (`enemyActed`, no log) staggers hit `j` the same way in
+  `TurnEngine.replayEnemyAttack`, its locally built lines with it.
+- **The log.** With `logTo` on any hit, each hit's own lines
+  (`hitLogGroups`) print when that hit lands, and the tail (past the last
+  `logTo`) with the last hit, or at the last swing's hit if that is later;
+  the attacker's own `self` lands with the tail. Without it (an older host)
+  the whole log prints at the last swing's hit, as before, while the hits
+  still stagger.
+- **Only the drawing waits.** Every hit's `hpAfter`, status, stages and
+  level land on our copies on arrival, and the reducer applies the event
+  when it is ordered. Nothing the floor hash reads depends on playback
+  time, so host and peer cannot drift over it (`floor-sim.spec`'s Rough
+  Skin case: the hit order, the skipped targets and the hash are the same
+  on both).
 
 ### §4.6 Reliability: what exists and what is left
 

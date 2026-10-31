@@ -21,10 +21,12 @@ import {
     type PartyStrikeResolution,
 } from './party-strike-resolver';
 import { StatusEngine } from './status-engine';
+import { hitLogGroups } from './replicated-hits';
 import {
     FLOOR_SEED,
     PEER_ID,
     SHEET,
+    makeEnemy,
     partyStrikeWorld,
 } from '../../../../../testing/party-strike.harness';
 import type { CombatSheet } from '../../multiplayer/protocol';
@@ -136,6 +138,70 @@ describe('resolvePartyStrike: a confused attacker', () => {
             expect(outcome.direction).toBe('right');
             expect(outcome.confused).toBe(false);
         }
+    });
+});
+
+describe('resolvePartyStrike: each hit says which lines are its own (doc 55 §4.2, #3268)', () => {
+    it("an area move's hits end where their targets' lines do, in the resolver's order", () => {
+        const world = partyStrikeWorld();
+        world.enemies.push(makeEnemy('enemy-2', 'Geodude', { x: 2, y: 3 }), makeEnemy('enemy-3', 'Zubat', { x: 2, y: 1 }));
+        const outcome = resolvePartyStrike(world.ctx, world.mirror, { moveName: 'Bulldoze', direction: 'right' }, {
+            floorSeed: FLOOR_SEED,
+            seq: 2,
+        });
+        const hits = outcome.strikes.flatMap(strike => strike.hits);
+        expect(hits.map(hit => hit.targetEnemyId)).toEqual(['enemy-0', 'enemy-2', 'enemy-3']);
+        const groups = hitLogGroups(hits, outcome.log)!;
+        const targets = ['Rattata', 'Geodude', 'Zubat'];
+        for (const [i, lines] of groups.perHit.entries()) {
+            // Each group opens with its own target's announce, and names nobody else's target.
+            expect(lines[0]).toMatchObject({ key: 'dungeon.log.combat.used-move-on', params: { target: targets[i] } });
+            const named = lines.flatMap(line => [line.params?.['name'], line.params?.['target']]);
+            expect(named.filter(name => targets.includes(name as string) && name !== targets[i])).toEqual([]);
+        }
+        expect(groups.perHit.flat().concat(groups.tail)).toEqual(outcome.log);
+    });
+
+    it('counts across the swings of a chain, never resetting at the second move', () => {
+        const outcome = resolve({ moveName: 'Thunder Shock', direction: 'right' }, 3);
+        expect(outcome.strikes).toHaveLength(2);
+        const ends = outcome.strikes.flatMap(strike => strike.hits).map(hit => hit.logTo);
+        expect(ends).toHaveLength(2);
+        expect(ends[0]).toBeGreaterThan(0);
+        expect(ends[1]).toBeGreaterThan(ends[0]!);
+        expect(ends[1]).toBeLessThanOrEqual(outcome.log.length);
+        // The chain's own line comes before the first hit, so it is the first hit's.
+        const groups = hitLogGroups(outcome.strikes.flatMap(strike => strike.hits), outcome.log)!;
+        expect(groups.perHit[0]!.map(line => line.key)).toContain('dungeon.log.move.linked-chain');
+    });
+});
+
+describe('hitLogGroups: reading logTo (doc 55 §4.2)', () => {
+    const line = (n: number) => ({ key: 'dungeon.log.attack.used', params: { n } });
+    const LOG = [line(0), line(1), line(2), line(3), line(4)];
+    const hit = (logTo?: number) => ({ targetEnemyId: 'enemy-0', damage: 1, ...(logTo === undefined ? {} : { logTo }) });
+
+    it('is null when no hit carries the field, so the log prints as one block', () => {
+        expect(hitLogGroups([hit(), hit()], LOG)).toBeNull();
+        expect(hitLogGroups([], LOG)).toBeNull();
+    });
+
+    it('gives each hit the lines since the last end, and the rest to the tail', () => {
+        expect(hitLogGroups([hit(2), hit(3)], LOG)).toEqual({ perHit: [[line(0), line(1)], [line(2)]], tail: [line(3), line(4)] });
+    });
+
+    it("gives a hit without the field nothing: its lines go with the next one's", () => {
+        expect(hitLogGroups([hit(1), hit(), hit(4)], LOG)).toEqual({
+            perHit: [[line(0)], [], [line(1), line(2), line(3)]],
+            tail: [line(4)],
+        });
+    });
+
+    it('ignores an end past the log or below an earlier one, on an event nobody parsed', () => {
+        expect(hitLogGroups([hit(3), hit(1), hit(9)], LOG)).toEqual({
+            perHit: [[line(0), line(1), line(2)], [], [line(3), line(4)]],
+            tail: [],
+        });
     });
 });
 

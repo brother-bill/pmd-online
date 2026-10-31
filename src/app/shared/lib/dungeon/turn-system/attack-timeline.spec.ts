@@ -97,6 +97,18 @@ describe('AttackTimeline — one attack timeline on every screen (doc 51 §2)', 
         expect(timeline.outcomeDelayMs('A')).toBe(0);
     });
 
+    it('hitInMs: the hit frame alone, before any flight, and zero once it has passed', () => {
+        const { clock, timeline, cues } = setup();
+        expect(timeline.hitInMs('A')).toBe(0);
+        timeline.strike('A', { hitDelayMs: 250, animMs: 600 }, cues('A'), { vfx: shot });
+        clock.advanceTo(50);
+        expect(timeline.hitInMs('A')).toBe(200);
+        expect(timeline.outcomeDelayMs('A', { x: 4, y: 1 })).toBe(200 + impactDelayMs('projectile', { x: 1, y: 1 }, { x: 4, y: 1 }));
+        clock.advanceTo(300);
+        expect(timeline.hitInMs('A')).toBe(0);
+        expect(timeline.hitInMs(undefined)).toBe(0);
+    });
+
     it('a KO: the number, then the faint, both at the hit — not on arrival', () => {
         const { clock, timeline, beats, cues, outcome } = setup();
         timeline.strike('A', { hitDelayMs: 300, animMs: 700 }, cues('A'), { vfx: melee });

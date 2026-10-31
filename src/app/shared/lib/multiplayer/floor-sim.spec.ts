@@ -1,3 +1,12 @@
+import { vi } from 'vitest';
+
+// The area-move case resolves a real strike, and the resolver's EventBus
+// wraps a Phaser emitter: the package comes from the one shared factory
+// (see `src/testing/phaser.mock.ts`).
+vi.mock('phaser', async () =>
+    (await import('../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+
 import { FloorHost } from './floor-host';
 import type { HostStrikeOutcome } from './floor-host';
 import { electHost } from './host-election';
@@ -35,6 +44,9 @@ import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../config/balance.config';
 import { KECLEON_SHOPKEEPER_ID } from '../../config/kecleon-shop.config';
+import { resolvePartyStrike } from '../dungeon/turn-system/party-strike-resolver';
+import { hitLogGroups } from '../dungeon/turn-system/replicated-hits';
+import { FLOOR_SEED, SHEET, makeEnemy, partyStrikeWorld } from '../../../../testing/party-strike.harness';
 
 const HOST = 'aaa-host';
 const PEER = 'bbb-peer';
@@ -2880,5 +2892,108 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
         expect(body.hitDelayMs).toBe(5000);
         expect(body.animMs).toBe(0);
         expect(fitStrikeOutcome({ log: body.log, strikes: body.strikes })).toEqual({ log: body.log, strikes: body.strikes });
+    });
+});
+
+/**
+ * #3268: an area move the floor host resolved, on the host and on a peer.
+ * The host resolves the targets one at a time and puts each hit's own lines
+ * on the wire (`logTo`); the peer staggers what it draws and prints, and
+ * that is ALL it delays — the reducer takes every hit on arrival, so the
+ * floor hash cannot drift between them.
+ */
+describe('a host-resolved area move on host and peer (#3268)', () => {
+    const SEQ = 3;
+
+    /**
+     * The host's engine: the teammate's mirror at (2,2) facing right, at
+     * 1 HP, with a Bulldoze (around-1) on three foes: a Rough Skin Rattata
+     * on its right, first in the order (ties go clockwise from the facing),
+     * then a Geodude below and a Zubat above. The Pidgey two tiles out is
+     * out of range.
+     */
+    function resolveOnHost() {
+        const world = partyStrikeWorld({ ...SHEET, hp: 1 });
+        world.enemies[0]!.stats.ability = 'Rough Skin';
+        world.enemies.push(makeEnemy('enemy-2', 'Geodude', { x: 2, y: 3 }), makeEnemy('enemy-3', 'Zubat', { x: 2, y: 1 }));
+        const resolution = resolvePartyStrike(
+            world.ctx,
+            world.mirror,
+            { moveName: 'Bulldoze', direction: 'right' },
+            { floorSeed: FLOOR_SEED, seq: SEQ },
+        );
+        const outcome: HostStrikeOutcome = {
+            moveName: 'Bulldoze',
+            direction: resolution.direction,
+            at: { x: 2, y: 2 },
+            strikes: resolution.strikes,
+            self: resolution.self,
+            log: resolution.log,
+            defeats: resolution.defeats,
+            hitDelayMs: 300,
+            animMs: 700,
+        };
+        return { world, resolution, outcome };
+    }
+
+    function floor(): FloorSimState {
+        return seedEnemies(seedState(), [
+            { enemyId: 'enemy-0', pos: { x: 3, y: 2 }, dir: 'left', species: 'Rattata', level: 10, shiny: false },
+            { enemyId: 'enemy-1', pos: { x: 4, y: 2 }, dir: 'left', species: 'Pidgey', level: 10, shiny: false },
+            { enemyId: 'enemy-2', pos: { x: 2, y: 3 }, dir: 'left', species: 'Geodude', level: 10, shiny: false },
+            { enemyId: 'enemy-3', pos: { x: 2, y: 1 }, dir: 'left', species: 'Zubat', level: 10, shiny: false },
+        ]);
+    }
+
+    const hitsOf = (event: FloorEvent) =>
+        event.body.kind === 'strikeResolved' ? event.body.strikes.flatMap(strike => strike.hits) : [];
+    const logOf = (event: FloorEvent) => (event.body.kind === 'strikeResolved' ? event.body.log : []);
+
+    it('Rough Skin knocking out the attacker after target 1: equal hashes, the same hit order and skips on both', () => {
+        const { world, resolution, outcome } = resolveOnHost();
+        // Target 1 was hit, and its Rough Skin knocked the attacker out, so
+        // the move stopped there: targets 2 and 3 were never touched.
+        expect(world.mirror.stats.hp).toBe(0);
+        expect(resolution.self.damage).toBe(1);
+        expect(resolution.strikes).toHaveLength(1);
+        expect(resolution.strikes[0]!.hits.map(hit => hit.targetEnemyId)).toEqual(['enemy-0']);
+        expect(resolution.strikes[0]!.hits[0]!.miss).toBe(false);
+        for (const id of ['enemy-2', 'enemy-3']) {
+            const body = world.enemies.find(enemy => enemy.id === id)!;
+            expect(body.stats.hp, id).toBe(body.stats.maxHp);
+        }
+        expect(resolution.log.filter(line => line.key === 'dungeon.log.combat.used-move-on')).toHaveLength(1);
+
+        // The host orders it; the peer receives it over the wire and parses it.
+        const base = floor();
+        const events = new FloorHost(2).resolvedStrike(base, PEER, SEQ, outcome);
+        const received = events.map(event => parseFloorEvent(JSON.parse(JSON.stringify(event))));
+        expect(received.every(event => event !== null)).toBe(true);
+        const host = replay(events, base);
+        const peer = replay(received as FloorEvent[], base);
+        expect(floorStateHash(peer)).toBe(floorStateHash(host));
+        expect(peer).toEqual(host);
+        expect(floorStateHash(host)).not.toBe(floorStateHash(base));
+
+        // The hit order, and who was skipped, are identical on both: one hit,
+        // on the Rough Skin Rattata, at the HP the host's engine left it.
+        const [sent] = events;
+        const [got] = received as FloorEvent[];
+        expect(hitsOf(got!)).toEqual(hitsOf(sent!));
+        expect(hitsOf(got!).map(hit => hit.targetEnemyId)).toEqual(['enemy-0']);
+        expect(host.enemies?.['enemy-0']?.hp).toBe(world.enemies[0]!.stats.hp);
+        for (const id of ['enemy-1', 'enemy-2', 'enemy-3']) {
+            expect(host.enemies?.[id], id).toEqual(base.enemies?.[id]);
+            expect(peer.enemies?.[id], id).toEqual(base.enemies?.[id]);
+        }
+
+        // Each hit's lines are the same lines on both, and the Rough Skin
+        // line is target 1's own: it prints with that hit, not after it.
+        const sentGroups = hitLogGroups(hitsOf(sent!), logOf(sent!));
+        expect(sentGroups).not.toBeNull();
+        expect(hitLogGroups(hitsOf(got!), logOf(got!))).toEqual(sentGroups);
+        expect(sentGroups!.perHit[0]).toContainEqual(
+            expect.objectContaining({ key: 'dungeon.log.ability.hurt', params: expect.objectContaining({ ability: 'Rough Skin' }) }),
+        );
     });
 });

@@ -170,9 +170,10 @@ the next target is hit.
     move still reads as one move) and the pure `aoeHitStaggerMs(index,
     scale = 1)` in `attack-timeline.ts`.
 
-  The dungeon's local playback uses them (next bullet). Replicated and peer
-  playback (a strike resolved on another client) still shows a strike's
-  hits together.
+  The dungeon's local playback uses them (next bullet), and so does every
+  other screen of a party floor: a strike the floor host resolved lands its
+  hits in the same order and stagger there, each with its own log lines
+  (doc 55 §4.2 `logTo`, §4.5).
 - **The playback (2026-10-31).** Every strike this client resolves (its
   own, its allies', and the enemies' on a solo floor or on the floor host)
   shows target `i` at hit frame + flight + `aoeHitStaggerMs(i)`.

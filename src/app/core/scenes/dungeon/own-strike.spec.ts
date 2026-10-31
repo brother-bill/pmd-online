@@ -123,7 +123,7 @@ function screen(opts: { strikesViaHost?: boolean; catchingUp?: boolean; confused
         ),
         ghostSprites: new Map(),
         faintingEnemies: new Map(),
-        strikeFaints: new Set<string>(),
+        strikeFaints: new Map<string, number>(),
         ownStrikes: new Map(),
         lastEnemyHpSync: new Map<string, number>(),
         creditedDefeats: new Set<string>(),

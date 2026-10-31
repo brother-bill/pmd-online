@@ -6,7 +6,7 @@ import { BALANCE } from '../../../config/balance.config';
 import type { PeerSelfEffect, ResolvedStrike } from '../../multiplayer/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
 import { abilityDoubleStrikes } from './ability-engine';
-import { CombatResolver } from './combat-resolver';
+import { CombatResolver, type CombatResult } from './combat-resolver';
 import { strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
 import type { EntityAction, EntityStats, TurnEngineContext } from './entity-types';
@@ -113,9 +113,15 @@ function resolveOnStream(
     const speedBefore = mirror.stats.travelSpeed ?? 1;
     const stocksBefore = mirror.stats.stockpile ?? 0;
     const hp = watchHp(mirror.stats);
+    // Where each target's lines end in `log`, for its hit's `logTo` (doc 55 §4.2).
+    const logEnds = new Map<CombatResult, number>();
 
     const context = capturingContext(ctx, host => ({
         addMessage: (key, params) => log.push(typeof key === 'string' ? logLine(key, params) : key),
+        endTargetHit: (index, target, result) => {
+            logEnds.set(result, log.length);
+            host.endTargetHit?.(index, target, result);
+        },
         // Dropped on purpose: the hit's number, the faint and the flash are
         // all in the outcome, and the timeline plays them (doc 55 §4.5).
         captureCombatEvent: () => undefined,
@@ -146,7 +152,7 @@ function resolveOnStream(
                 // A result on the attacker itself (Swords Dance, Rest) is
                 // `self`'s to report, once: its owner applies `self`, and the
                 // same boost as a hit naming its own peer id would land twice.
-                hits: replicatedHitsFromResults(results, lookup, true).filter(
+                hits: replicatedHitsFromResults(results, lookup, true, logEnds).filter(
                     hit => hit.targetPeerId !== mirror.peerId,
                 ),
             });

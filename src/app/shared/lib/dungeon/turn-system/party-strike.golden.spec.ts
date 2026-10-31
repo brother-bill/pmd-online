@@ -97,7 +97,12 @@ describe('party strike golden (doc 55 §4.3)', () => {
     });
 
     it('pins the golden outcome (regenerate via pnpm test:goldens:update)', () => {
-        const entries = JSON.parse(JSON.stringify(runScript())) as unknown[];
+        // `logTo` (doc 55 §4.2) only says which of the log's lines are each
+        // hit's, for the observer's playback; it is no part of the combat
+        // this pins, so it is left out of the fixture.
+        const entries = JSON.parse(
+            JSON.stringify(runScript(), (key, value: unknown) => (key === 'logTo' ? undefined : value)),
+        ) as unknown[];
         if (UPDATE_GOLDENS) {
             writeFileSync(GOLDEN_PATH, JSON.stringify(entries, null, 2) + '\n');
             return;

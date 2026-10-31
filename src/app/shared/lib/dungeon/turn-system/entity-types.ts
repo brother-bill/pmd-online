@@ -618,7 +618,9 @@ export interface TurnEngineContext {
     /**
      * After target `index` is resolved, before the next one: what that hit
      * did is settled. The Colosseum holds its Focus Sash here, so a body the
-     * hit would have knocked out stands at 1 HP for the next hit.
+     * hit would have knocked out stands at 1 HP for the next hit. A floor
+     * host marks where that target's log lines end (`HitLogEnds`, doc 55
+     * §4.2), so every other screen prints them when the hit lands.
      */
     endTargetHit?(index: number, target: DungeonEntity, result: CombatResult): void;
     /**

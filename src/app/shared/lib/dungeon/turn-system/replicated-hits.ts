@@ -1,6 +1,16 @@
 import type { ReplicatedHit } from '../../multiplayer/protocol';
 import type { CombatResult } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
+import type { LogLine } from './log-line';
+
+/**
+ * Where each target's log lines end (doc 55 §4.2, `ReplicatedHit.logTo`):
+ * the length of the strike's log as the resolver's `endTargetHit` closed
+ * that target, keyed by its result. Lines logged after a target's end and
+ * before the next one's belong to the next; past the last, they are the
+ * strike's tail.
+ */
+export type HitLogEnds = ReadonlyMap<CombatResult, number>;
 
 /** How a hit's target is named on the wire, from this client's grid. */
 export interface ReplicatedHitLookup {
@@ -19,11 +29,17 @@ export interface ReplicatedHitLookup {
  * `withOutcome` adds each hit's `hpAfter` and `fainted` (doc 55 §4.2): a
  * host-resolved strike carries the target's HP once it landed, read when
  * this is called, so call it right after the swing it describes.
+ *
+ * `logEnds` adds each hit's `logTo`, from where its target's lines ended
+ * (`HitLogEnds`): observers print each hit's own lines when that hit lands.
+ * A result the hook never closed (Struggle, a move the resolver branches by
+ * name) carries none, and its lines go with the next hit that has one.
  */
 export function replicatedHitsFromResults(
     results: CombatResult[],
     lookup: ReplicatedHitLookup,
     withOutcome = false,
+    logEnds?: HitLogEnds,
 ): ReplicatedHit[] {
     const hits: ReplicatedHit[] = [];
     for (const result of results) {
@@ -61,7 +77,41 @@ export function replicatedHitsFromResults(
             if (target) hit.hpAfter = Math.max(0, target.stats.hp);
             if (result.targetDefeated) hit.fainted = true;
         }
+        const logTo = logEnds?.get(result);
+        if (logTo !== undefined) hit.logTo = logTo;
         if (hit.targetPeerId || hit.targetEnemyId || hit.targetEscortId) hits.push(hit);
     }
     return hits;
+}
+
+/** An event's `log`, split by its hits' `logTo` (`hitLogGroups`). */
+export interface HitLogGroups {
+    /** Each hit's own lines, in wire order; empty for a hit without `logTo`. */
+    perHit: LogLine[][];
+    /** The lines past the last hit's end (recoil, a level-up, a KO's aftermath). */
+    tail: LogLine[];
+}
+
+/**
+ * The reading of `ReplicatedHit.logTo` (doc 55 §4.2): a hit's own lines are
+ * `log.slice(previous hit's logTo ?? 0, logTo)`, counted across `hits` in
+ * wire order (every swing's, one after another), so the lines before the
+ * first group go with the first hit. A hit without the field has none of
+ * its own: its lines go with the next hit that has one. Null when no hit
+ * carries it (an older host), and the log prints as one block.
+ *
+ * The parse has already refused a `logTo` past the log or below an earlier
+ * one; this checks again, for an event the host renders without parsing it.
+ */
+export function hitLogGroups(hits: readonly ReplicatedHit[], log: readonly LogLine[]): HitLogGroups | null {
+    if (!hits.some(hit => hit.logTo !== undefined)) return null;
+    let from = 0;
+    const perHit = hits.map(hit => {
+        if (hit.logTo === undefined || hit.logTo < from) return [];
+        const to = Math.min(hit.logTo, log.length);
+        const lines = log.slice(from, to);
+        from = to;
+        return lines;
+    });
+    return { perHit, tail: log.slice(from) };
 }

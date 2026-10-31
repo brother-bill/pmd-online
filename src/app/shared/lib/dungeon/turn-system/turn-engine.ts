@@ -338,8 +338,11 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * An area move's later targets, shown one at a time (doc 07 §3.5): the
      * log lines, status beams and icons, and the HUD's HP of a hit held
-     * until it lands. Only the strikes this engine resolves itself play
-     * through it (`playCombatStrikes`); a replicated or peer hit never does.
+     * until it lands. The strikes this engine resolves itself play through
+     * it (`playCombatStrikes`), and so do the hits the floor host resolved
+     * that land on this engine's bodies: an enemy's replicated attack
+     * (`replayEnemyAttack`) and a teammate's hit on our leader
+     * (`applyPeerAttackOnSelf`, doc 55 §4.5).
      */
     private readonly areaHits = new AreaHitPlayback(
         { after: (delayMs, run) => void setTimeout(run, delayMs) },
@@ -661,6 +664,8 @@ export class TurnEngine implements TurnEngineContext {
     private attackMirror: { action: EntityAction; sent: boolean } | null = null;
     /** Lines `addMessage` printed while one mirrored strike resolved (`resolveMirrored`). */
     private strikeLog: LogLine[] | null = null;
+    /** …and where each of its targets' lines end (`endTargetHit`, doc 55 §4.2). */
+    private strikeLogEnds: Map<CombatResult, number> | null = null;
 
     /** Wakes a loop parked on the closed turn gate (`waitForTurnGate`). */
     private wakeTurnGate: (() => void) | null = null;
@@ -3379,12 +3384,15 @@ export class TurnEngine implements TurnEngineContext {
         this.onPlayerStrikeResolving?.();
         let results: CombatResult[] = [];
         this.strikeLog = [];
+        const logEnds = new Map<CombatResult, number>();
+        this.strikeLogEnds = logEnds;
         try {
             results = resolve();
             return results;
         } finally {
             const log = this.strikeLog;
             this.strikeLog = null;
+            this.strikeLogEnds = null;
             const followUp = mirror.sent;
             mirror.sent = true;
             this.onPlayerStrikeHit({
@@ -3395,10 +3403,13 @@ export class TurnEngine implements TurnEngineContext {
                 animMs: Math.round(attacker.getAttackAnimMs?.() ?? 0),
                 followUp,
                 // Read now, before the KO'd bodies leave the grid.
+                // Each hit says where its own lines end, so every other
+                // screen prints them as that hit lands (doc 55 §4.2).
                 hits: replicatedHitsFromResults(
                     results,
                     { entityById: id => this.getEntitiesById(id), localPeerId: this.localPeerId?.() },
                     true,
+                    logEnds,
                 ),
                 log,
             });
@@ -3766,6 +3777,11 @@ export class TurnEngine implements TurnEngineContext {
     /** An area move's target `index` is about to be hit: from the second on, hold what it shows. */
     beginTargetHit(index: number): void {
         this.areaHits.beginHit(index, this.everyoneOnFloor());
+    }
+
+    /** Target `index` resolved: inside a mirrored strike, its log lines end here. */
+    endTargetHit(_index: number, _target: DungeonEntity, result: CombatResult): void {
+        if (this.strikeLog && this.strikeLogEnds) this.strikeLogEnds.set(result, this.strikeLog.length);
     }
 
     hitStaggerMs(): number {
@@ -5201,8 +5217,12 @@ export class TurnEngine implements TurnEngineContext {
         );
     }
 
-    /** Clamp a shared escort replica to the host's live HP. */
-    setReplicatedEscortHp(escortId: string, hp: number): void {
+    /**
+     * Clamp a shared escort replica to the host's live HP. The HP is applied
+     * now; its number waits `visualDelayMs`, for the strike that caused it
+     * to land on this screen (doc 55 §4.5).
+     */
+    setReplicatedEscortHp(escortId: string, hp: number, visualDelayMs = 0): void {
         const escort = this.entityGrid.getAllAllies().find(a => a.id === escortId);
         if (!escort || !escortId.startsWith('escort-')) return;
         const nextHp = Math.max(0, Math.min(escort.stats.maxHp, Math.floor(hp)));
@@ -5213,7 +5233,7 @@ export class TurnEngine implements TurnEngineContext {
                 entityId: escortId,
                 damage,
                 remainingHp: nextHp,
-                visualDelayMs: 0,
+                visualDelayMs: Math.max(0, visualDelayMs),
                 replicated: true,
             });
         }
@@ -5317,14 +5337,27 @@ export class TurnEngine implements TurnEngineContext {
         const hitDelay = enemy.getAttackHitDelayMs?.() ?? 0;
         if (hitDelay > 0) await this.delayMs(hitDelay);
         const resolvedMove = moveName ?? enemy.moves[0] ?? 'Tackle';
-        const results =
-            hits !== undefined
-                ? this.applyReplicatedHits(enemy, resolvedMove, hits)
-                : // Legacy host without hit payloads (mid-rollout mixed
-                  // versions): fall back to the old local re-resolution
-                  CombatResolver.resolve(enemy, action, this);
+        let results: CombatResult[];
+        let landed: Promise<void> | undefined;
+        if (hits !== undefined) {
+            // The host resolved an area move's targets in this order, so they
+            // land one at a time here as on its screen (doc 55 §4.5): the
+            // state now, what each later hit shows at its stagger.
+            this.areaHits.beginStrike();
+            try {
+                results = this.applyReplicatedHits(enemy, resolvedMove, hits);
+            } catch (error) {
+                this.areaHits.abortStrike();
+                throw error;
+            }
+            landed = this.areaHits.endStrike(results);
+        } else {
+            // Legacy host without hit payloads (mid-rollout mixed
+            // versions): fall back to the old local re-resolution
+            results = CombatResolver.resolve(enemy, action, this);
+        }
         this.emitParticleForCombat(results, resolvedMove, direction);
-        await this.tracked('damage-flash', this.playDamageFlashes(results));
+        await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
         await this.tracked('defeat', this.handleDefeatedEntities(results, enemy, moveName));
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)
@@ -5337,7 +5370,11 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
     }
 
-    /** Map wire hits to local entities and apply them (puppet side). */
+    /**
+     * Map wire hits to local entities and apply them (puppet side). Hit `j`
+     * is the host's `j`th target, and is held for its stagger like a local
+     * area move's (`AreaHitPlayback`, inside the caller's bracket).
+     */
     private applyReplicatedHits(
         enemy: DungeonEntity,
         moveName: string,
@@ -5345,7 +5382,7 @@ export class TurnEngine implements TurnEngineContext {
     ): CombatResult[] {
         const selfPeerId = this.localPeerId?.();
         const results: CombatResult[] = [];
-        for (const hit of hits) {
+        for (const [hitIndex, hit] of hits.entries()) {
             let target: DungeonEntity | undefined;
             let real = false;
             if (hit.targetPeerId && hit.targetPeerId === selfPeerId) {
@@ -5366,9 +5403,10 @@ export class TurnEngine implements TurnEngineContext {
                     .getAllAllies()
                     .find(a => a.id === hit.targetEscortId && a.id.startsWith('escort-'));
             }
-            results.push(
-                CombatResolver.applyReplicatedHit(enemy, target, moveName, hit, real, this),
-            );
+            this.areaHits.beginHit(hitIndex, this.everyoneOnFloor());
+            const result = CombatResolver.applyReplicatedHit(enemy, target, moveName, hit, real, this);
+            result.hitIndex = hitIndex;
+            results.push(result);
         }
         if (results.length === 0) {
             // Whiff: still render the swing/projectile fizzle
@@ -5491,25 +5529,45 @@ export class TurnEngine implements TurnEngineContext {
      * move). They resolved it on their client and reported the numbers — we
      * apply them verbatim, never re-rolling targeting or damage, exactly
      * like a host-replicated enemy hit.
+     *
+     * `timing` is for a hit the floor host resolved (`strikeResolved`, doc 55
+     * §4.5): our body takes it now, and what it shows (the number, the
+     * blink, its lines, its status, the HUD's HP) waits `leadMs`, the
+     * attacker's hit frame on this screen, then its flight and the stagger
+     * of its place `index` among the swing's hits, like any area hit.
      */
     async applyPeerAttackOnSelf(
         byPeerId: string,
         hit: ReplicatedHit,
         moveName?: string,
+        timing?: { index: number; leadMs: number },
     ): Promise<void> {
         if (this.playerAdapter.stats.hp <= 0) return;
         const attacker = this.getEntitiesById(`peer-${byPeerId}`) ?? this.playerAdapter;
-        const results = [
-            CombatResolver.applyReplicatedHit(
+        const index = timing?.index ?? 0;
+        const leadMs = timing?.leadMs ?? 0;
+        // One swing's hit on us never lands the swing before's early: it
+        // lands after it anyway.
+        this.areaHits.beginStrike(false);
+        let result: CombatResult;
+        try {
+            this.areaHits.beginHit(index, this.everyoneOnFloor(), leadMs);
+            result = CombatResolver.applyReplicatedHit(
                 attacker,
                 this.playerAdapter,
                 moveName ?? 'Tackle',
                 hit,
                 true,
                 this,
-            ),
-        ];
-        await this.tracked('damage-flash', this.playDamageFlashes(results));
+            );
+            result.hitIndex = index;
+        } catch (error) {
+            this.areaHits.abortStrike();
+            throw error;
+        }
+        const results = [result];
+        const landed = this.areaHits.endStrike(results);
+        await this.tracked('damage-flash', this.playDamageFlashes(results, landed, leadMs));
         if (this.playerAdapter.stats.hp <= 0) {
             await this.handlePlayerDown();
         }
@@ -6568,11 +6626,16 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * `areaHitsLanded` is set for a strike this engine resolved whose area
-     * hits are held (`AreaHitPlayback.endStrike`): each later target's flash
-     * then waits its stagger too, and the strike waits for the last hit.
+     * `areaHitsLanded` is set for a strike whose hits are held
+     * (`AreaHitPlayback.endStrike`): each later target's flash then waits
+     * its stagger too, after `leadMs` (`AreaHitPlayback.beginHit`'s), and the
+     * strike waits for the last hit.
      */
-    private async playDamageFlashes(results: CombatResult[], areaHitsLanded?: Promise<void>): Promise<void> {
+    private async playDamageFlashes(
+        results: CombatResult[],
+        areaHitsLanded?: Promise<void>,
+        leadMs = 0,
+    ): Promise<void> {
         const flashPromises: Promise<void>[] = areaHitsLanded ? [areaHitsLanded] : [];
         for (const result of results) {
             if (!result.hit || result.damage <= 0 || !result.targetId) continue;
@@ -6584,7 +6647,8 @@ export class TurnEngine implements TurnEngineContext {
             // lands with the particle (shared impactDelayMs — the same
             // clock delays damage numbers and the hit sfx).
             const delayMs =
-                resultImpactDelayMs(result) + (areaHitsLanded ? aoeHitStaggerMs(result.hitIndex ?? 0) : 0);
+                resultImpactDelayMs(result) +
+                (areaHitsLanded ? leadMs + aoeHitStaggerMs(result.hitIndex ?? 0) : 0);
 
             const entity = target;
             flashPromises.push(

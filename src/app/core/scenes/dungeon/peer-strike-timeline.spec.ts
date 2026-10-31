@@ -4,6 +4,7 @@ import { DungeonScene } from './dungeon.scene';
 import { AttackTimeline } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
 import { AppEvents, EventBus } from '../../../shared/events';
 import { GhostStepQueue, ghostStepMs } from '../../../shared/lib/dungeon/ghost-step-queue';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
  * Doc 51 §2 (ticket 7), at the scene seam: a teammate's strike reaches us at
@@ -86,7 +87,7 @@ function harness() {
         ),
         ghostSprites: new Map([['peer-a', ghost]]),
         faintingEnemies: new Map(),
-        strikeFaints: new Set<string>(),
+        strikeFaints: new Map<string, number>(),
         enemies: live,
         turnEngine,
         dungeonTurnStore: { addMessage: () => undefined },
@@ -258,7 +259,161 @@ describe('a host-resolved strike on every other screen (doc 55 ticket 6)', () =>
         const { scene, turnEngine, event } = resolvedHarness();
         const hit = { targetPeerId: 'me', damage: 4, hpAfter: 11 };
         const done = call(scene, 'renderResolvedStrike', event([hit]), false);
-        expect(turnEngine.applyPeerAttackOnSelf).toHaveBeenCalledWith('peer-a', hit, 'Tackle');
+        // Taken now; drawn once the swing reaches its hit frame here.
+        expect(turnEngine.applyPeerAttackOnSelf).toHaveBeenCalledWith('peer-a', hit, 'Tackle', { index: 0, leadMs: 300 });
         expect(done).toBeInstanceOf(Promise);
+    });
+});
+
+/**
+ * #3268: an area move the floor host resolved lands its hits one at a time
+ * on every other screen, as it does on the attacker's: hit `j` of a swing
+ * `aoeHitStaggerMs(j)` after the first, with its own log lines
+ * (`ReplicatedHit.logTo`). Only what is drawn waits; our copies take every
+ * hit's outcome on arrival.
+ */
+describe('a host-resolved area strike on every other screen (#3268)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const STAGGER = BALANCE.aoeHitStaggerMs;
+    const line = (key: string) => ({ key: `dungeon.log.combat.${key}` });
+
+    function areaHarness() {
+        const base = harness();
+        const foes = [base.enemy, ...[2, 3].map(n => ({
+            ...base.enemy,
+            id: `enemy-${n}`,
+            position: { x: 1 + n, y: 2 },
+            stats: { hp: 20, maxHp: 20 },
+            playFaint: vi.fn(() => {
+                base.beats.push(`${base.clock.now} faint enemy-${n}`);
+                return Promise.resolve();
+            }),
+            destroy: vi.fn(),
+        }))];
+        let live = [...foes];
+        const lines: string[] = [];
+        const numbers: string[] = [];
+        const turnEngine = Object.assign(base.turnEngine, {
+            getAllEnemies: () => live,
+            getEntitiesById: (id: string) => live.find(e => e.id === id),
+            findEnemyBody: (id: string) => live.find(e => e.id === id),
+            removeEntity: vi.fn((entity: (typeof foes)[number]) => {
+                live = live.filter(e => e !== entity);
+            }),
+            setReplicatedEnemyHp: vi.fn((id: string, hp: number, delay: number, label?: number) => {
+                const foe = foes.find(e => e.id === id)!;
+                foe.stats.hp = hp;
+                numbers.push(`${base.clock.now + delay} ${id} -${label}`);
+            }),
+            applyReplicatedEnemyEffect: vi.fn(),
+            applyPeerAttackOnSelf: vi.fn(() => Promise.resolve()),
+            setReplicatedEscortHp: vi.fn(),
+        });
+        Object.assign(base.scene, {
+            enemies: live,
+            session: { selfId: 'me' },
+            lastEnemyHpSync: new Map<string, number>(),
+            dungeonTurnStore: {
+                addMessage: (entry: { key: string }) => void lines.push(`${base.clock.now} ${entry.key.split('.').pop()}`),
+            },
+        });
+        /** Surf from (1,1) onto three foes, each hit's lines its own. */
+        const surf = (logTo: (number | undefined)[], hits?: object[]) => ({
+            kind: 'strikeResolved',
+            peerId: 'peer-a',
+            seq: 9,
+            moveName: 'Surf',
+            direction: 'right',
+            at: { x: 1, y: 1 },
+            strikes: [{
+                vfx: base.strike.vfx,
+                sfx: { outcome: 'hit' },
+                hits: (hits ?? [
+                    { targetEnemyId: 'enemy-1', damage: 4, hpAfter: 1 },
+                    { targetEnemyId: 'enemy-2', damage: 20, hpAfter: 0, fainted: true },
+                    { targetEnemyId: 'enemy-3', damage: 6, hpAfter: 14 },
+                ]).map((hit, i) => (logTo[i] === undefined ? hit : { ...hit, logTo: logTo[i] })),
+            }],
+            log: [line('used'), line('a'), line('b'), line('b-fainted'), line('c'), line('recoil')],
+            hitDelayMs: 300,
+            animMs: 700,
+        });
+        return { ...base, foes, turnEngine, lines, numbers, surf };
+    }
+
+    it("off the host: every hit's state on arrival, each number and its lines at its own stagger, the tail with the last", () => {
+        const { clock, scene, foes, lines, numbers, surf } = areaHarness();
+        call(scene, 'renderResolvedStrike', surf([2, 4, 5]), false);
+        // The state is ours on arrival, the reducer's and the hash's.
+        expect(foes.map(foe => foe.stats.hp)).toEqual([1, 0, 14]);
+        expect(numbers).toEqual([`300 enemy-1 -4`, `${300 + STAGGER} enemy-2 -20`, `${300 + 2 * STAGGER} enemy-3 -6`]);
+        expect(lines).toEqual([]);
+        clock.advanceTo(2000);
+        expect(lines).toEqual([
+            '300 used', '300 a',
+            `${300 + STAGGER} b`, `${300 + STAGGER} b-fainted`,
+            `${300 + 2 * STAGGER} c`, `${300 + 2 * STAGGER} recoil`,
+        ]);
+    });
+
+    it('an older host (no logTo): the hits still stagger, and the log prints as one block at the hit', () => {
+        const { clock, scene, lines, numbers, surf } = areaHarness();
+        call(scene, 'renderResolvedStrike', surf([]), false);
+        expect(numbers.map(n => Number(n.split(' ')[0]))).toEqual([300, 300 + STAGGER, 300 + 2 * STAGGER]);
+        clock.advanceTo(2000);
+        expect(new Set(lines.map(l => l.split(' ')[0]))).toEqual(new Set(['300']));
+        expect(lines).toHaveLength(6);
+    });
+
+    it("a hit without logTo has no lines of its own: they go with the next hit's", () => {
+        const { clock, scene, lines, surf } = areaHarness();
+        call(scene, 'renderResolvedStrike', surf([2, undefined, 5]), false);
+        clock.advanceTo(2000);
+        expect(lines).toEqual([
+            '300 used', '300 a',
+            `${300 + 2 * STAGGER} b`, `${300 + 2 * STAGGER} b-fainted`, `${300 + 2 * STAGGER} c`,
+            `${300 + 2 * STAGGER} recoil`,
+        ]);
+    });
+
+    it('a later target the strike knocked out faints after its own hit, not its swing’s first', async () => {
+        const { clock, beats, scene, foes, surf } = areaHarness();
+        call(scene, 'renderResolvedStrike', surf([2, 4, 5]), false);
+        call(scene, 'removeReplicatedEnemy', 'enemy-2', 'peer-a');
+        clock.advanceTo(2000);
+        await Promise.resolve();
+        expect(foes[1]!.playFaint).toHaveBeenCalledOnce();
+        expect(beats.filter(beat => beat.includes('faint'))).toEqual([`${300 + STAGGER} faint enemy-2`]);
+    });
+
+    it('on the host: its engine already applied the hits, and the numbers still stagger', () => {
+        const { clock, scene, turnEngine, surf } = areaHarness();
+        const damaged: { entityId: string; visualDelayMs?: number }[] = [];
+        vi.mocked(EventBus.emit).mockImplementation(((name: string, data: { entityId: string; visualDelayMs?: number }) => {
+            if (name === AppEvents.ENTITY_DAMAGED) damaged.push(data);
+            return true;
+        }) as never);
+        call(scene, 'renderResolvedStrike', surf([2, 4, 5]), true);
+        expect(turnEngine.setReplicatedEnemyHp).not.toHaveBeenCalled();
+        expect(damaged.map(d => [d.entityId, d.visualDelayMs])).toEqual([
+            ['enemy-1', 300], ['enemy-2', 300 + STAGGER], ['enemy-3', 300 + 2 * STAGGER],
+        ]);
+        clock.advanceTo(2000);
+    });
+
+    it('an escort and our own leader wait their places too', () => {
+        const { scene, turnEngine, surf } = areaHarness();
+        const onUs = { targetPeerId: 'me', damage: 5, hpAfter: 9 };
+        call(scene, 'renderResolvedStrike', surf([1, 2, 3], [
+            { targetEnemyId: 'enemy-1', damage: 4, hpAfter: 1 },
+            { targetEscortId: 'escort-m1', damage: 3, hpAfter: 7 },
+            onUs,
+        ]), false);
+        expect(turnEngine.setReplicatedEscortHp).toHaveBeenCalledWith('escort-m1', 7, 300 + STAGGER);
+        expect(turnEngine.applyPeerAttackOnSelf).toHaveBeenCalledWith('peer-a', { ...onUs, logTo: 3 }, 'Surf', {
+            index: 2,
+            leadMs: 300 + 2 * STAGGER,
+        });
     });
 });
