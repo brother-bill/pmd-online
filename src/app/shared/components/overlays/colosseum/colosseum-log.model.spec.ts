@@ -37,6 +37,36 @@ describe('the battle log', () => {
         expect(new Set(lines.map(l => l.seq)).size).toBe(lines.length);
     });
 
+    it('writes what a hit did back to its attacker after that hit\'s line, on the hit\'s own moment', () => {
+        const writer = new LogWriter(logRoster(OPENING, SIDES));
+        const cued = writer.turnCued([
+            { k: 'turn', n: 2, hash: 0 },
+            {
+                k: 'strike',
+                id: 'b0',
+                move: 'Rock Slide',
+                dir: 'left',
+                hits: [
+                    { id: 'r0', dmg: 9, selfStatus: ['paralysis'], selfAbility: 'Static' },
+                    { id: 'r1', dmg: 9, order: 1, selfHp: 30, selfDmg: 4, selfAbility: 'Rough Skin' },
+                ],
+            },
+            { k: 'strike', id: 'r0', move: 'Take Down', dir: 'right', hits: [{ id: 'b0', dmg: 10, selfHp: 20, selfDmg: 3 }] },
+        ]);
+        expect(cued.map(c => [c.line.kind, c.cue])).toEqual([
+            ['turn', 'start'],
+            ['hit', '1:0'],
+            ['statusBy', '1:0'],
+            ['hit', '1:1'],
+            ['hurtBy', '1:1'],
+            ['hit', '2:0'],
+            ['recoil', '2:0'],
+        ]);
+        expect(cued[2]!.line).toMatchObject({ side: 'blue', params: { who: 'Onix', target: 'Machop #1', ability: 'Static' } });
+        expect(cued[4]!.line.params).toEqual({ who: 'Onix', target: 'Machop #2', ability: 'Rough Skin', dmg: 4 });
+        expect(cued[6]!.line).toMatchObject({ side: 'red', params: { who: 'Machop #1', dmg: 3 } });
+    });
+
     it('takes the turn number it is given when the events carry none (the last turn)', () => {
         const writer = new LogWriter(logRoster(OPENING, SIDES));
         const lines = writer.turn([{ k: 'end', winner: null, reason: 'turnLimit' }], 40);
