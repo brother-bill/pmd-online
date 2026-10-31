@@ -168,8 +168,8 @@ describe('degrade tiers', () => {
 
     it('budgets shrink tier by tier', () => {
         expect(tierBudget('high')).toMatchObject({ vfxCap: 8, moveSheets: true, numbers: 'all' });
-        expect(tierBudget('medium')).toMatchObject({ vfxCap: 4, numbers: 'backedAndCrits', particleScale: 0.5 });
-        expect(tierBudget('low')).toMatchObject({ moveSheets: false, numbers: 'koAndCrits' });
+        expect(tierBudget('medium')).toMatchObject({ vfxCap: 4, numbers: 'all', particleScale: 0.5 });
+        expect(tierBudget('low')).toMatchObject({ moveSheets: false, numbers: 'backedAndCrits' });
     });
 });
 

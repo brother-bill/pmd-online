@@ -4412,19 +4412,25 @@ export class DungeonScene extends BaseScene {
         const x = ghost?.sprite.x ?? tileToWorld(entity!.position.x);
         // Red when our side is hurt, white for enemies taking hits
         const friendly = !!ghost || entity!.isPlayer || entity!.isAlly;
-        // Held to the readable floor like every word a player reads on the
-        // canvas (screen-text-size.ts): 7 world px at the base zoom is ~6 CSS
-        // px on a phone held upright. Rastered for the zoom it is born under;
-        // it lives a second, so a pinch meanwhile only resamples it. The look
-        // and the float are shared with the Colosseum (`damage-number.ts`).
+        // Held to the number's own readable floor (`DAMAGE_NUMBER.minCssPx`,
+        // well over the one every other canvas label keeps) and re-rastered
+        // as the camera zooms. The look, the pop and the float are shared
+        // with the Colosseum (`damage-number.ts`).
         const label = createDamageNumber(this, this.cameras.main.zoom, x, damage, friendly).setDepth(10_001);
         const baseY = (ghost ? ghost.sprite.y - tile / 2 : entity!.position.y * tile) - 2;
-        floatDamageNumber(this, label, baseY, stacked, () => {
-            label.destroy();
-            const left = (this.activeDamageLabels.get(entityId) ?? 1) - 1;
-            if (left <= 0) this.activeDamageLabels.delete(entityId);
-            else this.activeDamageLabels.set(entityId, left);
-        });
+        floatDamageNumber(
+            this,
+            label,
+            baseY,
+            stacked,
+            () => {
+                label.destroy();
+                const left = (this.activeDamageLabels.get(entityId) ?? 1) - 1;
+                if (left <= 0) this.activeDamageLabels.delete(entityId);
+                else this.activeDamageLabels.set(entityId, left);
+            },
+            { reducedMotion: prefersReducedMotion() },
+        );
     }
 
     private playThrowTween(
