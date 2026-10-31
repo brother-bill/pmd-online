@@ -6,6 +6,7 @@ import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { LogLine, LogParams } from './log-line';
 import type { AppEvents, EventMap } from '../../../events/event-types';
+import type { CombatResult } from './combat-resolver';
 
 export interface GridPosition {
     x: number;
@@ -607,6 +608,19 @@ export interface TurnEngineContext {
      * `LogLine`. Never a finished sentence — see `log-line.ts`.
      */
     addMessage(key: string | LogLine, params?: LogParams): void;
+    /**
+     * An area move resolves its targets one at a time (doc 07 §3.5). Called
+     * just before target `index` (0-based, the strike's order) is announced
+     * and hit, so a caller can tag the log lines and events that follow as
+     * that hit's. Never changes combat or RNG.
+     */
+    beginTargetHit?(index: number, target: DungeonEntity): void;
+    /**
+     * After target `index` is resolved, before the next one: what that hit
+     * did is settled. The Colosseum holds its Focus Sash here, so a body the
+     * hit would have knocked out stands at 1 HP for the next hit.
+     */
+    endTargetHit?(index: number, target: DungeonEntity, result: CombatResult): void;
     /** Observe a hit BEFORE changing HP; never changes combat or RNG. */
     recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     removeEntity(entity: DungeonEntity): void;

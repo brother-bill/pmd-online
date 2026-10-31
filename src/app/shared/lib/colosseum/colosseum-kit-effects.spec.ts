@@ -108,6 +108,30 @@ describe('kit effects in the bout', () => {
         expect(saves).toBeGreaterThan(0);
     });
 
+    it('Focus Sash is checked per hit: a multi-hit move\'s next strike meets the saved body at 1 HP', () => {
+        // Double Kick lands twice; its first kick one-shots a level-8 Charmander.
+        const m = matchup(times(2, f('Charmander', 8, ['Scratch'])), times(2, f('Hitmonlee', 40, ['Double Kick'])));
+        let followed = 0;
+        for (let seed = 1; seed <= 8; seed++) {
+            const { events, sim } = play(m, seed, { red: [piece('focusSash', 'uncommon')] });
+            events.forEach((e, i) => {
+                if (e.k !== 'kit' || e.effect !== 'sash') return;
+                const strike = events[i - 1];
+                if (strike?.k !== 'strike') return;
+                const onIt = strike.hits.filter(h => h.id === e.id && !h.miss);
+                const maxHp = sim.entities.find(x => x.id === e.id)!.stats.maxHp;
+                // The held kick took the body down to 1 HP and no further.
+                expect(onIt[0]!.dmg).toBeLessThanOrEqual(maxHp - 1);
+                if (onIt.length < 2) return;
+                // The second kick was thrown at a standing body, and finished it.
+                followed++;
+                expect(onIt[1]!.dmg).toBeGreaterThan(0);
+                expect(events.slice(i).some(x => x.k === 'faint' && x.id === e.id)).toBe(true);
+            });
+        }
+        expect(followed).toBeGreaterThan(0);
+    });
+
     it('Sacred Ash revives every fighter once; a Reviver Seed a quarter of the side', () => {
         const m = matchup(times(4, f('Charmander', 10, ['Scratch'])), times(2, f('Squirtle', 40, ['Water Gun', 'Surf'])));
         const ash = play(m, 3, { red: [piece('sacredAsh', 'legendary')] }).events;
