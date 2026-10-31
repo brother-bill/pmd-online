@@ -178,12 +178,21 @@ the next target is hit.
   own, its allies', and the enemies' on a solo floor or on the floor host)
   shows target `i` at hit frame + flight + `aoeHitStaggerMs(i)`.
   `AreaHitPlayback` (`area-hit-playback.ts`) holds a later target's output
-  from its `beginTargetHit` until it lands: its log lines, status beams and
-  status icons, and the HP and statuses the HUD reads, which stay as they
-  stood when that hit began. The attacker's reaction to the hit (a recoil
-  number, a Static icon) lands with it, and the epilogue lands with the
-  last target. The damage number and the flash are not held but delayed:
-  the resolver adds `hitStaggerMs()` to `ENTITY_DAMAGED.visualDelayMs`, and
+  from its `beginTargetHit` until it lands: its log lines, status beams,
+  status icons and stat-stage arrows, and the HP, statuses and stat stages
+  the HUD and the badge row's persistent arrows read, which stay as they
+  stood when that hit began (so a Growl's Attack drop shows on each foe as
+  its own hit lands). The resolver pops arrows through the context's
+  `showStatStageChange`, and the engine freezes a held body's persistent
+  arrows with `DungeonEntity.showStatStages` until then. The attacker's
+  reaction to the hit (a recoil number, a Static icon, a self-boost) lands
+  with it, and the epilogue lands with the last target. The scene's own
+  line for a faint (an escort fallen, an outlaw defeated) goes through
+  `TurnEngine.addLocalMessage`: it prints after that hit's lines, held with
+  them, and stays off the strike's wire copy. A replicated hit's stage
+  change (`applyReplicatedHit` → `applyStatStageDeltas` with the context)
+  is held the same way. The damage number and the flash are not held but
+  delayed: the resolver adds `hitStaggerMs()` to `ENTITY_DAMAGED.visualDelayMs`, and
   `playDamageFlashes` waits the same. The turn awaits the last target, so
   an n-target move costs at most (n-1) × 80 ms more, and its faints still
   play after every hit, in `handleDefeatedEntities` order. Target 0 shows
@@ -193,7 +202,8 @@ the next target is hit.
   draws, and the wire (`resolveMirrored`'s bracket, its log included)
   carries everything at the hit frame as before. The dungeon has no battle
   speed setting, so the stagger is always `BALANCE.aoeHitStaggerMs`.
-  `area-hit-playback.spec.ts` pins it with a 3-target Powder Snow.
+  `area-hit-playback.spec.ts` pins it with a 3-target Powder Snow, a
+  3-target Growl for the arrows, and an outlaw's line.
 - **Specs.** `aoe-sequential.spec.ts` pins the order (around-1, around-2,
   room and front-area from all eight facings), the per-target unit, both
   faint rules, the log's shape and Magnitude's single roll.

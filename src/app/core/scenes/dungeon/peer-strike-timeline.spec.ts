@@ -218,8 +218,10 @@ describe('a host-resolved strike on every other screen (doc 55 ticket 6)', () =>
         // Applied on arrival — the HP is shared state — but drawn at the hit.
         expect(turnEngine.setReplicatedEnemyHp).toHaveBeenCalledWith('enemy-1', 0, 300, 112);
         expect(labels).toEqual([{ damage: 112, at: 300 }]);
-        // Quietly: the effect's line is in the event's log, printed once below.
-        expect(turnEngine.applyReplicatedEnemyEffect).toHaveBeenCalledWith('enemy-1', ['burn'], {}, { quiet: true });
+        // Quietly: the effect's line is in the event's log, printed once
+        // below. Its icon waits for the hit like the number.
+        expect(turnEngine.applyReplicatedEnemyEffect)
+            .toHaveBeenCalledWith('enemy-1', ['burn'], {}, { quiet: true, showInMs: 300 });
         expect(lines).toEqual([]);
         clock.advanceTo(2000);
         expect(beats).toEqual(['0 swing', '300 sfx:use', '300 sfx:hit', '300 particle', '700 idle']);

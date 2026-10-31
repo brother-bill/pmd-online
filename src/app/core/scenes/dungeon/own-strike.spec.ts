@@ -384,9 +384,11 @@ describe('one strike, every screen (doc 55 §4.5)', () => {
         expect(outcome(observer.seen)).toEqual(expected);
         expect(outcome(attacker.seen)).toEqual(expected);
         // Off the host the effect lands on the copy quietly: its line is the
-        // event's, which every screen printed once above.
+        // event's, which every screen printed once above. Its icon is drawn
+        // when the hit lands on that screen, as its number is.
         for (const s of [observer, attacker]) {
-            expect(s.turnEngine.applyReplicatedEnemyEffect).toHaveBeenCalledWith('enemy-1', ['burn'], {}, { quiet: true });
+            expect(s.turnEngine.applyReplicatedEnemyEffect)
+                .toHaveBeenCalledWith('enemy-1', ['burn'], {}, { quiet: true, showInMs: expect.any(Number) });
         }
         expect(host.turnEngine.applyReplicatedEnemyEffect).not.toHaveBeenCalled();
     });

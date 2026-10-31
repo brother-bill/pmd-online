@@ -165,6 +165,21 @@ function emitCombat<K extends CombatEvent['event']>(
 }
 
 /**
+ * Pop the rising arrows for a stage change this resolution applied, through
+ * the context when it has a say in WHEN (an area move's later target shows
+ * them as its hit lands, doc 07 §3.5), straight on the body otherwise.
+ */
+function showStageArrows(
+    context: TurnEngineContext,
+    target: DungeonEntity,
+    applied: Record<string, number>,
+): void {
+    if (Object.keys(applied).length === 0) return;
+    if (context.showStatStageChange) context.showStatStageChange(target, applied);
+    else target.showStatStageChange?.(applied);
+}
+
+/**
  * The move the REGULAR attack (spacebar / A) borrows its power, accuracy and
  * range from. It is cast typeless (see CombatResolver.resolve), so this is a
  * stat block, not the Normal-type move — Ghosts are not immune to a swing.
@@ -847,7 +862,7 @@ export class CombatResolver {
             for (const statusName of hit.status ?? []) {
                 context.applyStatusToEntity?.(target, statusName as StatusType);
             }
-            if (hit.boosts) this.applyStatStageDeltas(target, hit.boosts, messages);
+            if (hit.boosts) this.applyStatStageDeltas(target, hit.boosts, messages, context);
             if (hit.heal && hit.heal > 0) {
                 target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + hit.heal);
                 messages.push(recovered(target, hit.heal));
@@ -941,6 +956,7 @@ export class CombatResolver {
         if (!attacker.stats.types.includes('Ghost')) {
             const messages: LogLine[] = [];
             const boostDeltas = this.applyStatStages(
+                context,
                 attacker,
                 NON_GHOST_CURSE_BOOSTS,
                 messages,
@@ -1178,6 +1194,7 @@ export class CombatResolver {
         target: DungeonEntity,
         deltas: Record<string, number>,
         messages: LogLine[],
+        context?: TurnEngineContext,
     ): Record<string, number> {
         const applied: Record<string, number> = {};
         for (const [key, delta] of Object.entries(deltas)) {
@@ -1203,8 +1220,10 @@ export class CombatResolver {
             );
         }
         // A replicated change is still a change the player should SEE — the
-        // arrows pop on a peer's screen too (doc 30 §3.1).
-        if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
+        // arrows pop on a peer's screen too (doc 30 §3.1), with the hit that
+        // made it when `context` plays one (doc 55 §4.5).
+        if (context) showStageArrows(context, target, applied);
+        else if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
         return applied;
     }
 
@@ -1738,7 +1757,7 @@ export class CombatResolver {
             }
             const boostDeltas =
                 absorb.boostSpaStages > 0
-                    ? this.applyStatStages(target, { spa: absorb.boostSpaStages }, messages)
+                    ? this.applyStatStages(context, target, { spa: absorb.boostSpaStages }, messages)
                     : {};
             for (const msg of messages) context.addMessage(msg);
             return {
@@ -2032,7 +2051,7 @@ export class CombatResolver {
                 if (Object.keys(deltas).length > 0) {
                     stages.atk = 20;
                     stages.spAtk = 20;
-                    target.showStatStageChange?.(deltas);
+                    showStageArrows(context, target, deltas);
                     context.addMessage('dungeon.log.ability.anger-point', {
                         name: target.speciesName,
                         ability: target.stats.ability ?? '',
@@ -2173,7 +2192,7 @@ export class CombatResolver {
             }
         } else if (moveData?.boosts) {
             attempted = true;
-            boostDeltas = this.applyStatStages(target, moveData.boosts, messages, attacker);
+            boostDeltas = this.applyStatStages(context, target, moveData.boosts, messages, attacker);
         }
 
         // Rest (doc 30 §1.1, G4d): the dex would sleep the user AND heal it to
@@ -2339,7 +2358,7 @@ export class CombatResolver {
                 // The attacker's own boost is not an effect "on this
                 // Pokémon", so Shield Dust does not eat it.
                 if (secondary.self?.boosts) {
-                    this.applyStatStages(attacker, secondary.self.boosts, messages, attacker);
+                    this.applyStatStages(context, attacker, secondary.self.boosts, messages, attacker);
                 }
                 if (!dusted) {
                     dusted = true;
@@ -2369,13 +2388,13 @@ export class CombatResolver {
                 }
             }
             if (secondary.boosts) {
-                const deltas = this.applyStatStages(target, secondary.boosts, messages, attacker);
+                const deltas = this.applyStatStages(context, target, secondary.boosts, messages, attacker);
                 for (const [key, delta] of Object.entries(deltas)) {
                     applied.boostDeltas[key] = (applied.boostDeltas[key] ?? 0) + delta;
                 }
             }
             if (secondary.self?.boosts) {
-                this.applyStatStages(attacker, secondary.self.boosts, messages, attacker);
+                this.applyStatStages(context, attacker, secondary.self.boosts, messages, attacker);
             }
         }
 
@@ -2391,6 +2410,7 @@ export class CombatResolver {
      * post-clamp PMD deltas actually applied, keyed by stage key.
      */
     private static applyStatStages(
+        context: TurnEngineContext,
         target: DungeonEntity,
         boosts: Partial<Record<string, number | undefined>>,
         messages: LogLine[],
@@ -2480,7 +2500,7 @@ export class CombatResolver {
         // One rising arrow per stage that actually moved (doc 30 §3.1) — the
         // clamped "won't go higher!" cases are in `messages`, not in `applied`,
         // so they say so without drawing anything.
-        if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
+        showStageArrows(context, target, applied);
         return applied;
     }
 

@@ -5275,11 +5275,15 @@ export class DungeonScene extends BaseScene {
                 // host's ordered delivery watermark acknowledges it.
                 this.floorSync.reportEnemyDefeated(data.entityId, byPlayer);
             }
+            // Its line lands with the hit that caused it: an area move's
+            // later target prints after its own hit (doc 07 §3.5).
+            const say = (key: string) =>
+                this.turnEngine ? this.turnEngine.addLocalMessage(key) : this.dungeonTurnStore.addMessage(key);
             if (data.entityId.startsWith('escort-')) {
                 if (!this.session.isActive()) {
-                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+                    say('dungeon.log.mission.escort-fallen');
                 } else if (this.floorSync.isHosting()) {
-                    this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-fallen');
+                    say('dungeon.log.mission.escort-fallen');
                     // An enemy attack's ordered hit packet comes first; its
                     // onEnemyActed callback follows with the HP clamp and KO.
                     if (this.dungeonTurnStore.phase() !== 'enemy') {
@@ -5290,7 +5294,7 @@ export class DungeonScene extends BaseScene {
             }
             if (!data.entityId.startsWith('outlaw-')) return;
             const missionId = data.entityId.slice('outlaw-'.length);
-            this.dungeonTurnStore.addMessage('dungeon.log.mission.outlaw-defeated');
+            say('dungeon.log.mission.outlaw-defeated');
             if (this.session.isActive()) {
                 this.floorSync.reportMissionCompleted(missionId);
                 return;
@@ -8483,7 +8487,10 @@ export class DungeonScene extends BaseScene {
                 engine.applyReplicatedEnemyChange(enemyId, hit);
             if (hit.hpAfter !== undefined) engine.setReplicatedEnemyHp(enemyId, hit.hpAfter, inMs, damage);
             if (hit.status?.length || (hit.boosts && Object.keys(hit.boosts).length > 0)) {
-                engine.applyReplicatedEnemyEffect(enemyId, hit.status ?? [], hit.boosts ?? {}, { quiet: true });
+                engine.applyReplicatedEnemyEffect(enemyId, hit.status ?? [], hit.boosts ?? {}, {
+                    quiet: true,
+                    showInMs: inMs,
+                });
             }
             if (cured && enemy) this.afterMs(inMs, () => enemy.updateStatusIndicator?.(enemy.statuses ?? []));
             return;

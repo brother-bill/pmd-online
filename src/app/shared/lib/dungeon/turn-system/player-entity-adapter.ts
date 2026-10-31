@@ -8,6 +8,7 @@ import type {
     EntityStats,
     EntityStatus,
     GridPosition,
+    ShownStatStages,
     SwingGate,
     TurnEngineContext,
 } from './entity-types';
@@ -32,6 +33,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     megaForme?: string;
     /** Status badges / stat arrows above the leader (doc 30 §3.1, A2). */
     private badges?: StatusBadgeRig;
+    /** What the badge row's stage arrows read instead of `stats`; see `showStatStages`. */
+    private shownStages: ShownStatStages | null = null;
     private actionSub?: Subscription;
     private animationCompletePromise?: Promise<void>;
     private animationCompleteResolve?: () => void;
@@ -507,6 +510,11 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.rig()?.showStatStageChange(changes);
     }
 
+    /** Hold the persistent stage arrows at `reading` until an area hit lands; null: live again. */
+    showStatStages(reading: ShownStatStages | null): void {
+        this.shownStages = reading;
+    }
+
     /**
      * The rig, built on first use — the leader's sprite does not exist when
      * the adapter is constructed, and it is REPLACED on a mega evolution, so
@@ -522,7 +530,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
         }
         // `stats` is read through the adapter, not captured: a mega evolution
         // swaps the whole object, and the arrows follow the live one.
-        this.badges ??= new StatusBadgeRig(sprite.scene, sprite, { stats: () => this.stats });
+        this.badges ??= new StatusBadgeRig(sprite.scene, sprite, { stats: () => this.shownStages ?? this.stats });
         return this.badges;
     }
 
