@@ -150,6 +150,17 @@ function emitCombat<K extends CombatEvent['event']>(
         context.captureCombatEvent({ event, payload } as CombatEvent);
         return;
     }
+    // An area move's later target shows its number that much after the
+    // first's (doc 07 §3.5); the event itself still goes now.
+    const stagger = event === AppEvents.ENTITY_DAMAGED ? (context.hitStaggerMs?.() ?? 0) : 0;
+    if (stagger > 0) {
+        const damaged = payload as EventMap[typeof AppEvents.ENTITY_DAMAGED];
+        EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+            ...damaged,
+            visualDelayMs: (damaged.visualDelayMs ?? 0) + stagger,
+        });
+        return;
+    }
     EventBus.emit(event, payload);
 }
 
