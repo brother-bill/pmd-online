@@ -1967,7 +1967,22 @@ that a bank ships for it.
   area move resolves its targets one at a time, in a fixed order (doc 07
   §3.5), and the Focus Sash is checked per hit (§11.2). The bank was
   regenerated in the same PR with `pnpm sim:colosseum bank --shards 3`
-  ("simVersion c756b77b: 109 rows, 79456 sims, 323 candidates", 1,501 s on three shards; the old bank had 111 rows).
+  ("simVersion c756b77b: 109 rows, 79456 sims, 323 candidates", 1,501 s on
+  three shards; the old bank had 111 rows). Regenerated again on top of
+  §9.5 (#1216), it came out byte-identical: the bank is built on the ladder
+  rows, and `armyLevel` and `opponentLevelGap` act only when a run cuts a
+  side.
+- **What `c756b77b` did to §9.5's curve** (2026-10-31, the same commands
+  and seeds; `runs` without the oracle, 2,000 runs a bot). Every
+  `runs --check` target still passes but one: `steady` wins the Final in
+  14.6% of runs (target 15–30%, 19.1% before). It still reaches the Final
+  in 38.1% (41.9%), and nets 552 a run (747). Its bout shares went from
+  70.2, 68.5, 66.2, 62.5, 58.0 and 45.5% to 69.3, 69.4, 63.7, 61.9, 47.2
+  and 38.5%. `curve` (no kit) at the shipped gaps went from 60.7, 61.2,
+  47.9, 45.1, 23.2 and 17.0% to 60.2, 65.2, 61.4, 49.9, 25.1 and 15.5%,
+  and it suggests gaps of −3, +1, +6, +2, +11 and +5. Re-tuning
+  `opponentLevelGap` for the miss belongs to the recalibration ticket, not
+  to #3268.
 - Any combat change that moves it fails that spec, and the fix is
   `pnpm sim:colosseum bank` in the same PR.
 - v2 adds one probe case with two item uses (§4.3 S7). That lands in
