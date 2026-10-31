@@ -278,6 +278,15 @@ const KIT_STREAM = 0x6b17;
 /** `mixSeed` salt for the seeds and orbs' stream (doc 64 §4.3 S7). */
 const ITEM_STREAM = 0x17e5;
 
+/**
+ * Focus Sash over one strike: each holder's HP before the latest hit on it,
+ * and the hits a sash held (the body and what that hit took).
+ */
+interface SashWatch {
+    before: Map<string, number>;
+    held: Map<CombatResult, { id: string; lost: number }>;
+}
+
 /** A use accepted for a later turn, and the side that made it. */
 interface QueuedUse {
     side: ColosseumSide;
@@ -308,6 +317,8 @@ export class ColosseumSim {
     /** The weather a kit set at the bell (null: clear skies, the bank's bout). */
     private readonly weather: string | null;
     private readonly anySash: boolean;
+    /** The strike being resolved, while a sash is in the pit (`holdSash`). */
+    private sashes: SashWatch | null = null;
     private readonly seed: number;
     /** Seeds and orbs accepted, resolved and not: the cap counts both. */
     private readonly uses: QueuedUse[] = [];
@@ -611,23 +622,31 @@ export class ColosseumSim {
         if (action.direction) entity.direction = action.direction;
         const moveName = action.moveName ?? entity.moves[0] ?? 'Tackle';
         let results: CombatResult[];
-        const before = this.anySash ? this.hpBefore() : null;
-        if (!action.chargedRelease && this.mustStruggle(entity)) {
-            results = this.struggle(entity);
-        } else if (action.chargedRelease || this.pp.canUseMove(entity.id, moveName)) {
-            if (!action.chargedRelease) this.pp.deductPP(entity.id, moveName);
-            results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
-            if (fighter.choice && !fighter.locked && !action.chargedRelease) fighter.locked = moveName;
-        } else {
-            return;
+        const sashes = this.anySash ? (this.sashes = { before: this.hpBefore(), held: new Map() }) : null;
+        try {
+            if (!action.chargedRelease && this.mustStruggle(entity)) {
+                results = this.struggle(entity);
+            } else if (action.chargedRelease || this.pp.canUseMove(entity.id, moveName)) {
+                if (!action.chargedRelease) this.pp.deductPP(entity.id, moveName);
+                results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
+                if (fighter.choice && !fighter.locked && !action.chargedRelease) fighter.locked = moveName;
+            } else {
+                return;
+            }
+        } finally {
+            this.sashes = null;
         }
         this.strikeCount++;
-        const held = before ? this.holdSashes(results, before) : null;
+        // A hit outside an area move's per-target loop (Struggle, the moves
+        // the resolver branches by name) is the strike's one hit on that body.
+        if (sashes) for (const r of results) if (r.targetId) this.holdSash(sashes, r.targetId, r);
+        const held = sashes?.held.size ? sashes.held : null;
         if (this.record) {
             const hits: ColosseumHit[] = [];
             for (const r of results) {
                 if (!r.targetId) continue;
-                const hit: ColosseumHit = { id: r.targetId, dmg: r.damage };
+                // A sash held: that hit took the body to 1 HP, so the bars read true.
+                const hit: ColosseumHit = { id: r.targetId, dmg: held?.get(r)?.lost ?? r.damage };
                 if (!r.hit) hit.miss = true;
                 if (r.isCritical) hit.crit = true;
                 if (r.typeEffectiveness !== undefined && r.typeEffectiveness !== 1) hit.eff = r.typeEffectiveness;
@@ -635,20 +654,8 @@ export class ColosseumSim {
                 if (r.healed) hit.healed = r.healed;
                 hits.push(hit);
             }
-            // A sash held: the hits on that body add up to what it lost
-            // (down to 1 HP), so the bars read true.
-            if (held) {
-                for (const [id, lost] of held) {
-                    let left = lost;
-                    for (const hit of hits) {
-                        if (hit.id !== id) continue;
-                        hit.dmg = Math.max(0, Math.min(hit.dmg, left));
-                        left -= hit.dmg;
-                    }
-                }
-            }
             this.log.push({ k: 'strike', id: entity.id, move: moveName, dir: entity.direction, hits });
-            if (held) for (const id of held.keys()) this.log.push({ k: 'kit', id, effect: 'sash' });
+            if (held) for (const { id } of held.values()) this.log.push({ k: 'kit', id, effect: 'sash' });
         }
         this.sweepFaints(entity.id);
     }
@@ -696,21 +703,19 @@ export class ColosseumSim {
     }
 
     /**
-     * Focus Sash: a holder the strike would have knocked out keeps 1 HP, once.
-     * Returns what each saved body lost, for the log.
+     * Focus Sash, checked per hit: a holder this hit would have knocked out
+     * keeps 1 HP, once, so the strike's next hit (an area move's next
+     * target, a multi-hit's next strike) meets a standing body. Records what
+     * the hit took, for the log.
      */
-    private holdSashes(results: readonly CombatResult[], before: ReadonlyMap<string, number>): Map<string, number> | null {
-        let held: Map<string, number> | null = null;
-        const struck = new Set(results.map(r => r.targetId).filter((id): id is string => !!id));
-        for (const id of struck) {
-            const was = before.get(id);
-            const fighter = this.byId.get(id);
-            if (was === undefined || !fighter || !fighter.sash || fighter.entity.stats.hp > 0) continue;
-            fighter.sash = false;
-            fighter.entity.stats.hp = 1;
-            (held ??= new Map()).set(id, was - 1);
-        }
-        return held;
+    private holdSash(sashes: SashWatch, id: string, result: CombatResult): void {
+        const was = sashes.before.get(id);
+        const fighter = this.byId.get(id);
+        if (was === undefined || was <= 0 || !fighter || !fighter.sash || fighter.entity.stats.hp > 0) return;
+        fighter.sash = false;
+        fighter.entity.stats.hp = 1;
+        result.targetDefeated = false;
+        sashes.held.set(result, { id, lost: was - 1 });
     }
 
     /**
@@ -1006,6 +1011,13 @@ export class ColosseumSim {
             removeEntity: () => undefined,
             canEntityUseMove: (id, moveName) => this.canUseMove(id, moveName),
             getEntitiesById: id => this.byId.get(id)?.entity,
+            // Focus Sash is settled hit by hit (`holdSash`).
+            beginTargetHit: (_index, target) => {
+                if (this.sashes && this.byId.get(target.id)?.sash) this.sashes.before.set(target.id, target.stats.hp);
+            },
+            endTargetHit: (_index, target, result) => {
+                if (this.sashes) this.holdSash(this.sashes, target.id, result);
+            },
             getRoomIndex: pos => (this.inPit(pos) ? 0 : 0xff),
             getDungeonLevel: () => C.dungeonLevel,
             getWeather: () => this.weather,

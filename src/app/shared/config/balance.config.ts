@@ -1246,6 +1246,13 @@ export const BALANCE = {
     projectileSpeedPxPerSec: 220,
     /** Ceiling so a cross-room shot never stalls feedback absurdly long. */
     maxImpactDelayMs: 800,
+    /**
+     * An area move resolves its targets one at a time (doc 07 §3.5), and
+     * playback shows each hit this long after the one before it
+     * (`aoeHitStaggerMs` in attack-timeline.ts). Kept well under 150ms: a
+     * room-wide Surf over five bodies must still read as one move, not five.
+     */
+    aoeHitStaggerMs: 80,
     /** Burned attackers deal −25% with physical moves (doc 07 §1). */
     burnPhysicalScalar: 0.75,
     /** Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3). */

@@ -2,7 +2,7 @@ import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
 import type { PMDMoveRange, PMDMoveTarget } from '../../pokemon-data';
 import { getPMDMove } from '../../pokemon-data';
 import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-types';
-import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER } from '../grid-util';
+import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../grid-util';
 import { isEnemy } from './entity-queries';
 
 const ROOM_FLOOD_CAP = 100;
@@ -17,6 +17,44 @@ const SINGLE_TARGET_RANGES = new Set<PMDMoveRange>([
     'front-10',
     'front-endlessly',
 ]);
+
+/**
+ * Where `pos` sits on the square ring of radius `r` around the origin,
+ * counted clockwise from the tile straight up: 0 is up, `r` up-right, `2r`
+ * right, and so on to `8r - 1`. Integer, so every client sorts alike.
+ */
+function ringStep(dx: number, dy: number, r: number): number {
+    if (dy === -r && dx >= 0) return dx;
+    if (dx === r) return 2 * r + dy;
+    if (dy === r) return 4 * r - dx;
+    if (dx === -r) return 6 * r - dy;
+    return 8 * r + dx;
+}
+
+/**
+ * The one order an area move hits in (doc 07 §3.5): Chebyshev distance from
+ * the attacker, nearest first; a tie goes clockwise round that ring, starting
+ * from the tile the attacker faces (DIR_ORDER). In place; stable.
+ */
+export function sortAreaTargets(
+    origin: GridPosition,
+    facing: Direction8,
+    targets: DungeonEntity[],
+): DungeonEntity[] {
+    const face = Math.max(0, DIR_ORDER.indexOf(facing));
+    const key = (entity: DungeonEntity) => {
+        const r = chebyshev(origin, entity.position);
+        if (r === 0) return { r, step: 0 };
+        const dx = entity.position.x - origin.x;
+        const dy = entity.position.y - origin.y;
+        const ring = 8 * r;
+        return { r, step: (ringStep(dx, dy, r) - face * r + ring) % ring };
+    };
+    const keyed = targets.map((entity, i) => ({ entity, i, ...key(entity) }));
+    keyed.sort((a, b) => a.r - b.r || a.step - b.step || a.i - b.i);
+    keyed.forEach((k, i) => (targets[i] = k.entity));
+    return targets;
+}
 
 /**
  * Resolves PMDMoveRange to target tiles and finds entities in range.
@@ -129,6 +167,13 @@ export class RangeResolver {
                 targets.push(entity);
                 if (!piercing && SINGLE_TARGET_RANGES.has(move.range)) break;
             }
+        }
+
+        // An area move resolves its targets one at a time (doc 07 §3.5), so
+        // the order is part of the rule: nearest first, then clockwise from
+        // the attacker's facing. A line's bodies are already nearest first.
+        if (!SINGLE_TARGET_RANGES.has(move.range) && targets.length > 1) {
+            sortAreaTargets(attacker.position, attacker.direction, targets);
         }
 
         // 'party' includes the user (Agility buffs the caster too, doc canon:

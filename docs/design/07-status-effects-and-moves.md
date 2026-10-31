@@ -133,6 +133,49 @@ Board rules implemented in `RangeResolver`:
 - **Room moves in hallways** reach only a 2-tile pocket around the user
   (canon), instead of flooding the corridor.
 
+### Area moves resolve one target at a time (2026-10-30, #3268)
+
+An area move (Powder Snow, Surf, Earthquake, every `around-*`, `room`,
+`front-1-wide` and `front-area` move, and a `front-10-piercing` line holding
+several bodies) hits its targets one by one. Each target's procs land before
+the next target is hit.
+
+- **The order.** `RangeResolver.findTargetsInRange` returns area targets in
+  ONE stable order: Chebyshev distance from the attacker, nearest first.
+  Bodies at the same distance go clockwise round that ring, starting from
+  the tile the attacker faces (`DIR_ORDER`). The sort (`sortAreaTargets`)
+  is integer-only, so every client agrees. `party` keeps the user first.
+  Line ranges are unchanged: they stop at the first body, nearest first.
+- **The per-target unit.** `CombatResolver.resolveStrike` runs each target
+  as one unit: its announce line ("used X on Y", the ranged form, or the
+  regular attack's line), then `resolveSingleTarget` (damage, secondaries,
+  contact abilities, drain and recoil), then the next target. A Flame Body
+  burn caught on target 1 therefore weakens a physical hit on target 2.
+  What a use settles once (Magnitude's level, Spit Up's stocks, Present's
+  gift, Psywave's share) is still settled once, before the first target.
+  Magnitude's level line follows the first announce. The epilogue (Hyper
+  Beam's recharge, Truant, Explosion and Self-Destruct) runs after the loop.
+- **The attacker-faint stop.** A user at 0 HP after a target (Rough Skin,
+  Liquid Ooze, recoil, Counter IQ) skips the targets left. A status landing
+  on the user mid-move (Static, Flame Body) does not stop it. Explosion and
+  Self-Destruct still hit everyone in range, then knock out the user.
+- **The presentation contract.** Playback consumes three things:
+  - `CombatResult.hitIndex`, the target's 0-based place in its strike;
+  - `TurnEngineContext.beginTargetHit?(index, target)`, called before each
+    target's announce, and `endTargetHit?(index, target, result)`, after it
+    resolves. Both are for tagging the log lines and events of one hit, and
+    never change combat or RNG. The Colosseum sim also holds its Focus Sash
+    in `endTargetHit` (doc 64 §11.2), so it is checked per hit;
+  - `BALANCE.aoeHitStaggerMs` (80 ms, kept well under 150 so a room-wide
+    move still reads as one move) and the pure `aoeHitStaggerMs(index,
+    scale = 1)` in `attack-timeline.ts`.
+
+  The dungeon's playback does not use them yet. Its strike playback still
+  shows a strike's hits together.
+- **Specs.** `aoe-sequential.spec.ts` pins the order (around-1, around-2,
+  room and front-area from all eight facings), the per-target unit, both
+  faint rules, the log's shape and Magnitude's single roll.
+
 ## §4 Surfacing to the player (explicit requirement)
 
 Every status application, tick, and expiry must be visible:
