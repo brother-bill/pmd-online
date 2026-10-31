@@ -177,10 +177,10 @@ describe('changing the army', () => {
 
 describe('fighters and the matchup (§1.6)', () => {
     it('fields one body per member at the bout level, with frozen moves off the bank', () => {
-        const army = [member('Machop'), member('Geodude', 'recruit')];
-        expect(bankFields(bank, 'Geodude')).toBe(true);
+        const army = [member('Machop'), member('Poliwag', 'recruit')];
+        expect(bankFields(bank, 'Poliwag')).toBe(true);
         const fighters = armyFighters(bank, army, 3);
-        expect(fighters.map(f => f.species)).toEqual(['Machop', 'Geodude']);
+        expect(fighters.map(f => f.species)).toEqual(['Machop', 'Poliwag']);
         expect(fighters.every(f => f.level === armyLevelFor(3))).toBe(true);
         expect(fighters[0]!.moves.length).toBeGreaterThan(0);
         // A species the bank cannot arm is left out (and the receipt refuses to seal such a bout).
@@ -205,10 +205,10 @@ describe('fighters and the matchup (§1.6)', () => {
 
     it('puts the army in Red and the cut opponent in Blue, in the bout\'s own pit, six a side at most', () => {
         const opponent = opponentsFor(5)[2]!;
-        const m = armyMatchup(bank, [member('Machop'), member('Geodude', 'recruit')], opponent);
+        const m = armyMatchup(bank, [member('Machop'), member('Poliwag', 'recruit')], opponent);
         expect(m.bout).toBe(ladderRowFor(2));
         expect(m.pit).toEqual(armyPitFor(2));
-        expect(m.red.map(f => f.species)).toEqual(['Machop', 'Geodude']);
+        expect(m.red.map(f => f.species)).toEqual(['Machop', 'Poliwag']);
         expect(m.blue).toEqual(opponent.fighters);
         expect(m.blue).not.toBe(opponent.fighters);
         expect(m.sideCap).toBe(C.teamCap);

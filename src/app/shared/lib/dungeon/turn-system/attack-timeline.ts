@@ -1,3 +1,4 @@
+import { BALANCE } from '../../../config/balance.config';
 import { impactDelayMs } from './combat-resolver';
 import type { MoveVfxHit } from './combat-vfx';
 
@@ -64,6 +65,17 @@ export function strikeImpactMs(vfx: readonly MoveVfxHit[], at?: Tile): number {
     const aimed = at && vfx.find(hit => hit.target?.x === at.x && hit.target?.y === at.y);
     if (aimed) return flight(aimed);
     return vfx.reduce((slowest, hit) => Math.max(slowest, flight(hit)), 0);
+}
+
+/**
+ * An area move's hit `index` (`CombatResult.hitIndex`, 0-based) shows this
+ * long after its first: the resolver settles the targets one at a time
+ * (doc 07 §3.5), and playback keeps that order visible. `scale` is the
+ * caller's playback speed (2 = twice as long). Before any projectile flight.
+ */
+export function aoeHitStaggerMs(index: number, scale = 1): number {
+    if (!(index > 0) || !(scale > 0)) return 0;
+    return Math.round(index * BALANCE.aoeHitStaggerMs * scale);
 }
 
 export class AttackTimeline {
