@@ -67,6 +67,19 @@ describe('Colosseum3dViewService', () => {
         expect(view.choice()).toBe('3d');
     });
 
+    it('clearing the choice is a device that never chose: 3D again, nothing stored', () => {
+        localStorage.setItem(COLOSSEUM_RENDERER_STORAGE_KEY, '2d');
+        const view = make();
+        view.attachScene(source());
+        TestBed.tick();
+        expect(view.isOpen()).toBe(false);
+        view.clearChoice();
+        TestBed.tick();
+        expect(view.choice()).toBe('3d');
+        expect(view.isOpen()).toBe(true);
+        expect(localStorage.getItem(COLOSSEUM_RENDERER_STORAGE_KEY)).toBeNull();
+    });
+
     it('never opens on a device that cannot draw it, and the toggle does nothing', () => {
         localStorage.setItem(COLOSSEUM_RENDERER_STORAGE_KEY, '3d');
         const view = make(false);

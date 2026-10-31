@@ -145,6 +145,22 @@ export class Colosseum3dViewService extends FullViewHost {
         }
     }
 
+    /**
+     * Forget the choice: the default again, and nothing stored, as on a
+     * device that never pressed the toggle. The e2e reset chooses 2D for
+     * every test, and a fresh-device test clears it with this.
+     */
+    clearChoice(): void {
+        this.lost.set(false);
+        this.interrupted.set(false);
+        this._choice.set(DEFAULT_RENDERER);
+        try {
+            localStorage.removeItem(COLOSSEUM_RENDERER_STORAGE_KEY);
+        } catch {
+            /* Storage blocked: the default still applies to this session. */
+        }
+    }
+
     /** The device lost the context (or the chunk failed): 2D for this visit, nothing stored. */
     contextLost(): void {
         this.lost.set(true);

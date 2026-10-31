@@ -39,7 +39,10 @@ import { BALANCE } from '@pmd-app/shared/config/balance.config';
  * - the arena opens in 3D for a player who never chose (owner 2026-10-29;
  *   the 3D view is a lazy chunk, so this is also the one browser load of
  *   it), and its real key (J) puts it down; mid-bout the toggle swaps the
- *   picture to 3D and back without touching the bout;
+ *   picture to 3D and back without touching the bout. The fixture's reset
+ *   chooses 2D for every test, as it does for the home, so this one clears
+ *   that choice first (`colosseumRendererPreference`), the way `home-3d`
+ *   does;
  * - Leave lands the walker back on the Guild Grounds.
  *
  * It took the smoke tier's Guild Grounds slot from `guild-grounds-round-trip`
@@ -103,7 +106,11 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
             });
             // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
             api.colosseumGate(true);
+            // A device that never chose a view, not the reset's 2D.
+            api.colosseumRendererPreference.clear();
         });
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.colosseumRendererPreference.state()))
+            .toEqual({ choice: '3d', stored: null });
         const carriedBefore: number = await page.evaluate(
             async () => (await (window as any).__pmdTestApi.getProfile()).money,
         );
