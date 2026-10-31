@@ -223,6 +223,14 @@ export interface CombatResult {
     /** PMD stat-stage deltas applied to the TARGET (post-clamp), by key. */
     boostDeltas?: Record<string, number>;
     healed?: number;
+    /**
+     * This target's place in its strike's order, 0-based (doc 07 §3.5): an
+     * area move resolves its targets one at a time, and playback staggers
+     * each hit by `aoeHitStaggerMs(hitIndex)`. Absent on a result that is
+     * not one of a strike's targets (a charge turn, a whiff at nothing, the
+     * moves `resolveStrike` branches by name).
+     */
+    hitIndex?: number;
 }
 
 /**
@@ -621,42 +629,13 @@ export class CombatResolver {
             ];
         }
 
-        // Announce the move, including range info for non-melee attacks. The
-        // regular attack is never announced by move name — it borrows
-        // Tackle's numbers, but to the player it is just a swing.
-        for (const target of targets) {
-            const dist = chebyshev(attacker.position, target.position);
-            if (isRegularAttack) {
-                context.addMessage('dungeon.log.combat.attacked', {
-                    level: attacker.stats.level,
-                    name: attacker.speciesName,
-                    targetLevel: target.stats.level,
-                    target: target.speciesName,
-                });
-            } else if (dist > 1) {
-                context.addMessage('dungeon.log.combat.used-move-on-ranged', {
-                    level: attacker.stats.level,
-                    name: attacker.speciesName,
-                    move: moveName,
-                    targetLevel: target.stats.level,
-                    target: target.speciesName,
-                    distance: dist,
-                });
-            } else {
-                context.addMessage(usedMoveOn(attacker, moveName, target));
-            }
-        }
-
         // Once per USE, never per target (doc 55): this runs where the strike
         // resolves, which is the floor host on a shared floor, and every
         // target below reads the same level. Other screens get the level as
         // this log line and the damage as the strike's hits; they never roll.
         const use: MoveUse = {};
         const rule = moveData ? moveDamageRule(moveData.id) : undefined;
-        if (rule === 'magnitude') {
-            use.magnitudeLevel = rollMagnitude();
-            context.addMessage('dungeon.log.combat.magnitude', { level: use.magnitudeLevel });
-        }
+        if (rule === 'magnitude') use.magnitudeLevel = rollMagnitude();
         if (rule === 'stockpile') {
             // Spit Up spends every stock it fires, hit or miss.
             use.stockpileCount = attacker.stats.stockpile ?? 0;
@@ -667,19 +646,34 @@ export class CombatResolver {
         if (rule === 'present') use.presentPower = rollPresent();
         if (moveData?.id === 'psywave') use.psywavePercent = rollPsywave();
 
+        // One target at a time, in RangeResolver's order (doc 07 §3.5): its
+        // announce line, then everything the hit does — damage, procs, the
+        // attacker's own recoil — before the next target is touched, so a
+        // burn Flame Body lays on target 1 already weakens the swing at 2.
         const results: CombatResult[] = [];
-        for (const target of targets) {
-            results.push(
-                this.resolveSingleTarget(
-                    attacker,
-                    target,
-                    moveName,
-                    context,
-                    isRegularAttack,
-                    action.accuracyScale,
-                    use,
-                ),
+        for (const [hitIndex, target] of targets.entries()) {
+            context.beginTargetHit?.(hitIndex, target);
+            context.addMessage(this.announceLine(attacker, moveName, target, isRegularAttack));
+            // The level is news once, after the first announce.
+            if (hitIndex === 0 && use.magnitudeLevel !== undefined) {
+                context.addMessage('dungeon.log.combat.magnitude', { level: use.magnitudeLevel });
+            }
+            const result = this.resolveSingleTarget(
+                attacker,
+                target,
+                moveName,
+                context,
+                isRegularAttack,
+                action.accuracyScale,
+                use,
             );
+            result.hitIndex = hitIndex;
+            results.push(result);
+            context.endTargetHit?.(hitIndex, target, result);
+            // A user knocked out by what it hit (Rough Skin, Liquid Ooze,
+            // recoil, Counter, Aftermath) stops there; a status it caught
+            // (Static, Flame Body) does not.
+            if (attacker.stats.hp <= 0) break;
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -1317,6 +1311,39 @@ export class CombatResolver {
             }
         }
         return target;
+    }
+
+    /**
+     * "X used Y on Z", for one target of a strike. Includes the range for a
+     * non-melee hit. The regular attack is never announced by move name: it
+     * borrows Tackle's numbers, but to the player it is just a swing.
+     */
+    private static announceLine(
+        attacker: DungeonEntity,
+        moveName: string,
+        target: DungeonEntity,
+        isRegularAttack: boolean,
+    ): LogLine {
+        if (isRegularAttack) {
+            return logLine('dungeon.log.combat.attacked', {
+                level: attacker.stats.level,
+                name: attacker.speciesName,
+                targetLevel: target.stats.level,
+                target: target.speciesName,
+            });
+        }
+        const dist = chebyshev(attacker.position, target.position);
+        if (dist > 1) {
+            return logLine('dungeon.log.combat.used-move-on-ranged', {
+                level: attacker.stats.level,
+                name: attacker.speciesName,
+                move: moveName,
+                targetLevel: target.stats.level,
+                target: target.speciesName,
+                distance: dist,
+            });
+        }
+        return usedMoveOn(attacker, moveName, target);
     }
 
     private static resolveSingleTarget(

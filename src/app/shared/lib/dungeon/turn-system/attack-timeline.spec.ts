@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AttackTimeline, strikeImpactMs, type StrikeCues, type TimelineClock } from './attack-timeline';
+import { BALANCE } from '../../../config/balance.config';
+import { AttackTimeline, aoeHitStaggerMs, strikeImpactMs, type StrikeCues, type TimelineClock } from './attack-timeline';
 import { impactDelayMs } from './combat-resolver';
 import type { MoveVfxHit } from './combat-vfx';
 
@@ -233,5 +234,24 @@ describe('strikeImpactMs', () => {
         expect(strikeImpactMs([near, far])).toBe(farMs);
         expect(strikeImpactMs(melee, { x: 2, y: 1 })).toBe(0);
         expect(strikeImpactMs([])).toBe(0);
+    });
+});
+
+describe('aoeHitStaggerMs: an area move shows its hits in order (doc 07 §3.5)', () => {
+    it('is a short beat, well under 150ms', () => {
+        expect(BALANCE.aoeHitStaggerMs).toBeGreaterThan(0);
+        expect(BALANCE.aoeHitStaggerMs).toBeLessThan(150);
+    });
+
+    it('puts the first hit at 0 and each later one a beat after the last', () => {
+        expect([0, 1, 2, 3].map(i => aoeHitStaggerMs(i))).toEqual([0, 1, 2, 3].map(i => i * BALANCE.aoeHitStaggerMs));
+    });
+
+    it('scales with the playback speed and refuses nonsense', () => {
+        expect(aoeHitStaggerMs(2, 0.5)).toBe(BALANCE.aoeHitStaggerMs);
+        expect(aoeHitStaggerMs(-1)).toBe(0);
+        expect(aoeHitStaggerMs(Number.NaN)).toBe(0);
+        expect(aoeHitStaggerMs(3, 0)).toBe(0);
+        expect(aoeHitStaggerMs(3, Number.NaN)).toBe(0);
     });
 });

@@ -369,7 +369,10 @@ describe('determinism', () => {
 
     it('a bout with no uses plays exactly the events it played before tokens existed', () => {
         // Hashed from the sim at 929aa0dd, before this file existed: the
-        // fingerprint probe's matchups on seeds it does not use, logs and results.
+        // fingerprint probe's matchups on seeds it does not use, logs and
+        // results. Re-hashed at simVersion c756b77b (#3268), when an area
+        // move began resolving its targets one at a time: a combat change,
+        // not a token one.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -378,7 +381,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('5b339cdd');
+        expect(h.toString(16).padStart(8, '0')).toBe('873a367f');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {
