@@ -2,7 +2,7 @@ import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
-import { resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
+import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import type { DamageSource, FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName } from '../../../config/trap-table';
 import type { Scene } from 'phaser';
@@ -5597,9 +5597,12 @@ export class TurnEngine implements TurnEngineContext {
      *
      * `timing` is for a hit the floor host resolved (`strikeResolved`, doc 55
      * §4.5): our body takes it now, and what it shows (the number, the
-     * blink, its lines, its status, the HUD's HP) waits `leadMs`, the
-     * attacker's hit frame on this screen, then its flight and the stagger
-     * of its place `index` among the swing's hits, like any area hit.
+     * blink, its status, the HUD's HP) waits `leadMs`, the attacker's hit
+     * frame on this screen, then its flight and the stagger of its place
+     * `index` among the swing's hits, like any area hit. Its lines are the
+     * event's own log, which the scene prints as the hit lands (`logTo`), so
+     * applying it here prints none of them. A Reviver Seed it spends is
+     * ours alone, and still says so.
      */
     async applyPeerAttackOnSelf(
         byPeerId: string,
@@ -5617,13 +5620,19 @@ export class TurnEngine implements TurnEngineContext {
         let result: CombatResult;
         try {
             this.areaHits.beginHit(index, this.everyoneOnFloor(), leadMs);
+            const context = timing
+                ? capturingContext(this, () => ({
+                      addMessage: () => undefined,
+                      tryReviverIntercept: target => this.tryReviverIntercept(target),
+                  }))
+                : this;
             result = CombatResolver.applyReplicatedHit(
                 attacker,
                 this.playerAdapter,
                 moveName ?? 'Tackle',
                 hit,
                 true,
-                this,
+                context,
             );
             result.hitIndex = index;
         } catch (error) {

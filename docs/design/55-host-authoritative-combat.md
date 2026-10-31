@@ -454,8 +454,12 @@ move's targets in order (doc 07 §3.5) and the attacker's screen plays them
   (`setReplicatedEscortHp`'s `visualDelayMs`) and our own leader
   (`applyPeerAttackOnSelf`'s `timing`: the swing's hit frame here,
   `AttackTimeline.hitInMs`, plus the stagger; the engine adds its own
-  flight and holds the hit's lines, status beam, icons, stat arrows and HUD HP through
-  `AreaHitPlayback`, as for a local area move). A replicated enemy attack
+  flight and holds the hit's status beam, icons, stat arrows and HUD HP through
+  `AreaHitPlayback`, as for a local area move). Our leader's hit prints
+  none of its own lines there: they are the event's `log`, printed below,
+  and printing them again from `applyReplicatedHit` doubled every line of
+  a teammate's hit on us. The one line it still prints is
+  a Reviver Seed's, which the host cannot know. A replicated enemy attack
   (`enemyActed`, no log) staggers hit `j` the same way in
   `TurnEngine.replayEnemyAttack`, its locally built lines with it.
 - **The log.** With `logTo` on any hit, each hit's own lines
