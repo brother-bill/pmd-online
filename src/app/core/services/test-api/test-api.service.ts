@@ -2248,8 +2248,9 @@ export class TestApiService {
                     // …and the arena plays in 2D, as the home does: the 3D view
                     // mirrors the whole display list every frame, and on a
                     // loaded CI runner that put colosseum-reload past its 90s
-                    // (the reload alone took twice as long under 3D). The one
-                    // test of the default clears it (`colosseumRendererPreference`).
+                    // (62s in 3D against 48s in 2D, median, under a 4x CPU
+                    // throttle). The one test of the default clears it
+                    // (`colosseumRendererPreference`).
                     this.colosseumView.setChoice('2d');
                     // A map-browser preview left up by a test would keep the
                     // NEXT test's story quiet (`MapPreviewStateService`).

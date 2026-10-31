@@ -46,8 +46,9 @@ import { waitForPlayerControl } from '../helpers/walk';
  * still stored after the reload. In 3D (the default for a player who never
  * chose, `colosseum-solo`'s to test) the view mirrors the whole display list
  * every frame, and this test ran out its 90s on a loaded CI runner (runs
- * 41149371168, 41155499683, 41178710021). Under a 4x CPU throttle the 3D
- * view cost this test about twenty seconds, most of it in the reload. The
+ * 41149371168, 41155499683, 41178710021). Under a 4x CPU throttle on the
+ * e2e build it took a median of 62s in 3D and 48s in 2D (2026-10-31): the
+ * arena's every step is slower in 3D, and so is the reload's boot. The
  * replay plays at 3x, the solo default, from its first frame: the scoreboard
  * says so rather than being clicked.
  */
