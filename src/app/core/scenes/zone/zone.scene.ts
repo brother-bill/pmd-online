@@ -194,42 +194,49 @@ export class ZoneScene extends DistrictScene {
         const release = residents.attend(id, leader ? { x: leader.x, y: leader.y } : { x: 0, y: 0 });
         let joined = false;
         try {
-            const speaker = {
-                dexNo: entry.dexNo,
-                name: this.storyState.speciesName(entry.species),
-                emotion: 'Happy',
-                ...(entry.shiny ? { variant: { shiny: true } } : {}),
-            };
-            const party = await this.save.getParty();
-            const ally = party.find(member => member.partySlot > 0);
-            const greeting = 1 + (hashString(`${entry.id}:${this.interactableClockDay()}`) % CAMP_TALK_LINES);
-            const options = [
-                ally
-                    ? { key: 'swap', label: this.storyText('story.camp.resident.swap', { ally: ally.species }) }
-                    : { key: 'join', label: this.storyText('story.camp.resident.join') },
-                { key: 'stay', label: this.storyText('story.camp.resident.stay') },
-            ];
-            const answer = await this.sayStory([
-                { text: this.storyText(`story.camp.talk.${greeting}`, { name: entry.species }), speaker },
-                { text: this.storyText('story.camp.resident.offer', { name: entry.species }), speaker, choice: { id: 'camp-resident', options } },
-            ]);
-            if (!this.scene.isActive() || this.residents !== residents) return;
-            const pick = answer['camp-resident'];
-            if (pick !== 'join' && pick !== 'swap') {
-                await this.sayStory([{ text: this.storyText('story.camp.resident.stayed', { name: entry.species }), speaker }]);
-                return;
-            }
-            if (pick === 'swap' && ally) await this.save.moveToStorage(ally.id);
-            joined = await this.save.moveToParty(entry.id);
-            if (!joined) {
-                // Raced by another tab, or the camp was lost: put the ally back.
-                if (pick === 'swap' && ally) await this.save.moveToParty(ally.id);
-                await this.sayStory([this.storyText('story.camp.resident.full')]);
-                return;
-            }
-            this.campSync.markDirty();
-            residents.remove(entry.id);
-            await this.sayStory([{ text: this.storyText('story.camp.resident.joined', { name: entry.species }), speaker: { ...speaker, emotion: 'Joyous' } }]);
+            // One conversation: the box stays up from the offer to its
+            // outcome. Unheld, the save writes between them let the box
+            // close (`StorySayService.scheduleClose`) and reopen a beat
+            // later: a flicker on screen, and a gap the camp e2e read as
+            // the end of the talk (base-camps, run 41164509719).
+            await this.storySay.hold(async () => {
+                const speaker = {
+                    dexNo: entry.dexNo,
+                    name: this.storyState.speciesName(entry.species),
+                    emotion: 'Happy',
+                    ...(entry.shiny ? { variant: { shiny: true } } : {}),
+                };
+                const party = await this.save.getParty();
+                const ally = party.find(member => member.partySlot > 0);
+                const greeting = 1 + (hashString(`${entry.id}:${this.interactableClockDay()}`) % CAMP_TALK_LINES);
+                const options = [
+                    ally
+                        ? { key: 'swap', label: this.storyText('story.camp.resident.swap', { ally: ally.species }) }
+                        : { key: 'join', label: this.storyText('story.camp.resident.join') },
+                    { key: 'stay', label: this.storyText('story.camp.resident.stay') },
+                ];
+                const answer = await this.sayStory([
+                    { text: this.storyText(`story.camp.talk.${greeting}`, { name: entry.species }), speaker },
+                    { text: this.storyText('story.camp.resident.offer', { name: entry.species }), speaker, choice: { id: 'camp-resident', options } },
+                ]);
+                if (!this.scene.isActive() || this.residents !== residents) return;
+                const pick = answer['camp-resident'];
+                if (pick !== 'join' && pick !== 'swap') {
+                    await this.sayStory([{ text: this.storyText('story.camp.resident.stayed', { name: entry.species }), speaker }]);
+                    return;
+                }
+                if (pick === 'swap' && ally) await this.save.moveToStorage(ally.id);
+                joined = await this.save.moveToParty(entry.id);
+                if (!joined) {
+                    // Raced by another tab, or the camp was lost: put the ally back.
+                    if (pick === 'swap' && ally) await this.save.moveToParty(ally.id);
+                    await this.sayStory([this.storyText('story.camp.resident.full')]);
+                    return;
+                }
+                this.campSync.markDirty();
+                residents.remove(entry.id);
+                await this.sayStory([{ text: this.storyText('story.camp.resident.joined', { name: entry.species }), speaker: { ...speaker, emotion: 'Joyous' } }]);
+            });
         } finally {
             if (!joined) release();
             this.residentTalk = false;
