@@ -292,7 +292,38 @@ describe('area moves in a party: each hit with its own lines', () => {
         await pending;
         expect(h.seen.filter(s => s.what === 'flash:player').map(s => s.at)).toEqual([LEAD_MS + STAGGER]);
         expect(h.numbers).toEqual([{ at: LEAD_MS + STAGGER, what: 'number:player' }]);
-        expect(logTimes(h.log, 'Snorunt')).toEqual([LEAD_MS + STAGGER]);
+    });
+
+    it("a host-resolved hit on our body prints none of its lines: they are the strike's log, printed once with the hit", async () => {
+        const h = harness([{ x: 6, y: 5 }]);
+        const LEAD_MS = 100;
+        const hit = { targetPeerId: 'self', damage: 7, crit: true, eff: 2, status: ['poison'], boosts: { atk: -1 } };
+        const atkBefore = h.player.stats.statStages.atk;
+        const pending = h.engine.applyPeerAttackOnSelf('peer-x', hit, 'Tackle', { index: 1, leadMs: LEAD_MS });
+        await vi.runAllTimersAsync();
+        await pending;
+        // All of it landed on our body…
+        expect(h.player.stats.hp).toBe(493);
+        expect(h.player.statuses?.map(s => s.type)).toContain('poison');
+        expect(h.player.stats.statStages.atk).toBe(atkBefore - 1);
+        expect(h.numbers).toEqual([{ at: LEAD_MS + STAGGER, what: 'number:player' }]);
+        // …and the log is the strike's alone (`renderResolvedStrike`, per `logTo`).
+        expect(h.log.map(e => e.line.key)).toEqual([]);
+    });
+
+    it("a Reviver Seed a host-resolved hit spends is ours to announce: the host's log cannot know it", async () => {
+        const h = harness([{ x: 6, y: 5 }]);
+        const internal = h.engine as unknown as { store: { inventory: () => unknown[]; removeFromInventory: () => void } };
+        internal.store.inventory = () => [{ itemKey: 'reviver_seed', count: 1 }];
+        internal.store.removeFromInventory = vi.fn();
+        const pending = h.engine.applyPeerAttackOnSelf('peer-x', { targetPeerId: 'self', damage: 600 }, 'Tackle', {
+            index: 0,
+            leadMs: 100,
+        });
+        await vi.runAllTimersAsync();
+        await pending;
+        expect(h.player.stats.hp).toBe(500);
+        expect(h.log.map(e => e.line.key)).toEqual(['dungeon.log.item.revived']);
     });
 
     it('without timing (a teammate’s own report) it shows at once, as it always has', async () => {
