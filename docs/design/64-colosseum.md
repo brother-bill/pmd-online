@@ -248,14 +248,16 @@ What follows from them, decided by this run (each is in its section):
 
 | Bout | Ladder row (today) | Title | Army | Opponent (cap) | Army level | Opponent level (army + gap) | Pit (tiles) | Prize (Poké) |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 1 | Opening Bell | 1 | 1 | 12 | 9 (−3) | 12 × 8 | 100 |
-| 2 | 3 | — | 2 | 2 | 16 | 16 (0) | 12 × 8 | 200 |
-| 3 | 4 | — | 3 | 3 | 20 | 24 (+4) | 14 × 8 | 350 |
-| 4 | 6 | Main Card | 4 | 4 | 25 | 26 (+1) | 14 × 10 | 550 |
-| 5 | 7 | Co-Main | 5 | 5 | 30 | 41 (+11) | 16 × 10 | 800 |
-| F | 9 | **The Final** | **6** | **6** | 36 | 41 (+5) | **16 × 10** | **1,500** (the bonus) |
+| 1 | 1 | Opening Bell | 1 | 1 | 12 | 10 (−2) | 12 × 8 | 100 |
+| 2 | 3 | — | 2 | 2 | 16 | 18 (+2) | 12 × 8 | 200 |
+| 3 | 4 | — | 3 | 3 | 20 | 25 (+5) | 14 × 8 | 350 |
+| 4 | 6 | Main Card | 4 | 4 | 25 | 27 (+2) | 14 × 10 | 550 |
+| 5 | 7 | Co-Main | 5 | 5 | 30 | 39 (+9) | 16 × 10 | 800 |
+| F | 9 | **The Final** | **6** | **6** | 36 | 38 (+2) | **16 × 10** | **1,500** (the bonus) |
 
-(Army levels and gaps as re-tuned on 2026-10-30, §9.5. #3137 had the army
+(Army levels as re-tuned on 2026-10-30, §9.5; gaps as re-tuned on
+2026-10-31 on the `c756b77b` bank, §9.6, where §9.5 had −3, 0, +4, +1,
++11 and +5. #3137 had the army
 at 16, 19, 22, 27, 31, 36 against the bank's own levels moved by a shift,
 which put a Lv 16 starter against a Lv 9 opener, §9.4; the draft had the
 army at the band's midpoint, 11, 16, 20, 26, 30, 36, and no shift.)
@@ -1117,7 +1119,7 @@ dev and e2e saves can.
 
 `pnpm sim:colosseum runs` on `simVersion 432e5dc1` (the bank shipped then,
 unchanged; #3268 has since regenerated it at `c756b77b`, §11.6, and the
-knobs below were not re-measured on it), 2,000 runs a bot and 150 for the oracle, every bot on the same
+knobs were re-measured on it in §9.6), 2,000 runs a bot and 150 for the oracle, every bot on the same
 run seeds, every bout really simulated through the receipt. Reproduce with
 `pnpm sim:colosseum runs --shards 3` (41 minutes on the fleet box, the
 oracle most of it; `COLOSSEUM_BOTS` without `oracle` takes about 4).
@@ -1359,6 +1361,127 @@ passes, the revised ones included (§13.2).
   purse, so it must win three bouts to beat the fee, and any fee from 150 to
   300 draws that line in the same place. Changing it is the owner's call
   on the economy, not this re-tune's.
+
+### §9.6 Re-measured on the post-AOE bank (2026-10-31)
+
+#3268 moved `simVersion` from `432e5dc1` to `c756b77b`: area moves now hit
+their targets one at a time, and the Focus Sash is checked on every hit
+(§11.6). The starter pick (§1.2, #1218) landed the same day. §9.5's gaps had
+been tuned on the old bank and with a random starter, so the curve and the
+§13.2 targets were measured again on the shipped `bank.vc756b77b.json`.
+The commands were `pnpm sim:colosseum curve --shards 3` and
+`pnpm sim:colosseum runs --check --shards 3`: 2,000 runs a bot, 300 for the
+oracle, on the same run seeds as §9.4 and §9.5.
+
+**At §9.5's gaps (−3, 0, +4, +1, +11, +5), one target missed.** `steady`
+won the opener in **75.9%** of its runs (target 60–75%). The rest passed,
+two of them only just: `steady` was champion in 16.0% (floor 15%) and
+reached the Final in 44.0%. The starter pick did most of this, because
+`steady` now picks its strongest starter instead of taking a random one
+(§1.2 measured 79.0% against 67.3% on 400 runs). The bank moved the late
+bouts: bout 5 lost 11pp against §9.5.
+
+**What changed** (`BALANCE.colosseum`; nothing else did. `armyLevel`,
+`entryFee` and `hearts` are unchanged, and so are the bank and `simVersion`):
+
+| Knob | Was | Now | Why |
+|---|---|---|---|
+| `opponentLevelGap` | −3, 0, +4, +1, +11, +5 | **−2, +2, +5, +2, +9, +2** | the opener back inside its band; bouts 2–4 one or two levels harder so the share keeps falling after it; bout 5 and the Final easier, where the new bank had made them harder |
+
+The card now reads Lv 12 against Lv 10, 16 against 18, 20 against 25, 25
+against 27, 30 against 39, and 36 against 38.
+
+**Runs**: `steady`'s win share of the bouts it played, with the kit it
+picks up along the way.
+
+| Bout | 1 | 2 | 3 | 4 | 5 | F |
+|---|---|---|---|---|---|---|
+| §9.5 on `432e5dc1` (random starter) | 70.2% | 68.5% | 66.2% | 62.5% | 58.0% | 45.5% |
+| §9.5's gaps on `c756b77b`, starter pick | **75.9%** | 75.3% | 66.5% | 61.4% | 47.1% | 36.3% |
+| re-tuned | **67.0%** | **63.6%** | **61.6%** | **59.4%** | **56.3%** | **47.3%** |
+
+The re-tuned ramp falls 2–4pp a bout up to bout 5, then 9pp into the Final,
+which is still the biggest step (§1.1). At the old gaps the shares stayed
+flat for two bouts and then fell 14pp at bout 5.
+
+**Curve** (`curve`, 32 cards × 60 sims, no kit, at each row's gap):
+
+| Bout | 1 | 2 | 3 | 4 | 5 | F |
+|---|---|---|---|---|---|---|
+| §9.5's gaps: army / opponent level | 12 / 9.0 | 16 / 15.8 | 20 / 23.8 | 25 / 26.0 | 30 / 40.9 | 36 / 41.1 |
+| §9.5's gaps: share | 73.2% | 66.4% | 59.2% | 39.7% | 24.7% | 19.2% |
+| re-tuned: army / opponent level | 12 / 10.0 | 16 / 17.8 | 20 / 24.8 | 25 / 27.0 | 30 / 38.9 | 36 / 38.1 |
+| re-tuned: share | 67.3% | 53.6% | 53.7% | 35.7% | 32.4% | 24.5% |
+
+`curve`'s "suggested" gaps aim at its built-in no-kit targets, which are
+§9.5's curve (60, 60, 48, 45, 23 and 17%). The gaps were therefore set on
+whole runs, as §9.4 did, using `curve` only for the first guess.
+
+**Reach and Poké**, before (§9.5's gaps) → after:
+
+| Bot | Final | Champion | Mean net | P(net > 0) |
+|---|---|---|---|---|
+| `random` | 23.3% → 18.8% | 7.3% → 8.3% | 225 → 211 | 35.0% → 26.0% |
+| `steady` | 44.0% → **36.6%** | 16.0% → **17.3%** | 608 → **606** | 47.0% → 39.8% |
+| `typer` | 50.2% → 42.9% | 23.5% → 25.0% | 944 → 943 | 53.4% → 45.9% |
+| `spender` | 46.7% → 39.8% | 13.6% → 16.1% | 328 → 380 | 35.0% → 32.6% |
+| `oracle` | 83.3% → 81.3% | 61.3% → 63.3% | 2,388 → 2,431 | 80.0% → 79.7% |
+| `quitter` | — | — | 335 → 195 | 44.0% → 32.3% |
+| `restart1` / `2` / `3` | | | −224 / −74 / 131 → −233 / −106 / 65 | |
+
+The oracle was not run at §9.5's gaps on the new bank, so its "before" is
+§9.5's own (old bank, random starter). The full run took 2,363 s on three
+shards, most of it the oracle. Draws were 0.3% of 53,215 bouts. 203 of
+16,300 runs paid the 5,500 ceiling and none paid more. Consumables add
+12.8 ± 0.9pp in the bouts they are used in (§9.4: 10.5).
+
+**Targets** (§13.2, `runs --check`, exit 0): every one passes.
+
+| Target | Result |
+|---|---|
+| `steady` reaches the Final, 35–55% | 36.6% |
+| `steady` wins the Final, 15–30% | 17.3% |
+| `steady` wins the opener, 60–75% | 67.0% |
+| `steady`'s share never rises by more than 2pp a bout | −2.1pp (it never rises) |
+| `steady` mean net > 0 | 606 |
+| `random` mean net below `steady`'s | 211 |
+| `restart1`–`3` earn less a minute than `steady` (218/min) | −265, −74, 34/min |
+| `restart1`, `restart2` lose Poké | −233, −106 |
+| a run pays at most 5,500 | 5,500 |
+| draw rate < 3% | 0.3% |
+
+**How it was tuned** (`runs` without the oracle, about 1.5 minutes a pass on
+three shards; the bots' results do not depend on whether the oracle runs):
+
+| Gaps | Opener | Max rise | Final reach | Champion | Fails |
+|---|---|---|---|---|---|
+| −3, 0, +4, +1, +11, +5 (§9.5) | 75.9% | −0.7pp | 44.0% | 16.0% | opener |
+| −2, 0, +4, +1, +11, +5 | 67.0% | +8.0pp | 41.3% | 14.9% | rise, champion |
+| −2, +1, +4, +1, +10, +5 | 67.0% | +3.7pp | 40.6% | 14.8% | rise, champion |
+| −2, +2, +4, +1, +10, +4 | 67.0% | +3.6pp | 38.7% | 14.9% | rise, champion |
+| −2, +2, +5, +1, +10, +3 | 67.0% | +1.9pp | 37.1% | 16.1% | — (thin) |
+| −2, +2, +5, +2, +9, +3 | 67.0% | −2.1pp | 36.6% | 15.8% | — |
+| **−2, +2, +5, +2, +9, +2** | 67.0% | −2.1pp | 36.6% | 17.3% | — |
+
+**Behaviour (decided, 2026-10-31)**:
+
+- **The opener goes back to 67%, not to 74%.** Gaps are whole levels, and
+  one level on the 1v1 opener is 9pp: −3 gives 75.9%, which misses, and −2
+  gives 67.0%, the middle of the band. The pick still shows: `steady`
+  wins that 67% with the starter it picked, against a Lv 10 opponent where
+  §9.5's was Lv 9.
+- **Only `opponentLevelGap` moved.** `armyLevel` stays. The money check
+  passed (`steady` nets 606 a run), so `entryFee` stays at 300. `steady`
+  profits in 39.8% of its runs (45.0% in §9.5). The fee is still the
+  owner's call (§9.5), and this re-tune does not reopen it.
+- **The Final's gap is +2, not +3.** At +3 `steady` was champion in 15.8%
+  of runs, 0.8pp above the floor. At +2 it is 17.3%, and the Final is still
+  the biggest step (−9pp). `colosseum-opponents.spec.ts` requires the
+  Final's gap to be at least 0, and +2 meets it.
+- **Reaching the Final is the tight target now** (36.6% against a 35%
+  floor). It is set by the ramp: once the opener is at 67%, each later bout
+  can only fall from it. Moving the floor, or giving the run a third heart,
+  is a target change for the owner, not a gap to tune.
 
 ---
 
@@ -1605,7 +1728,8 @@ The owner's 2026-10-30 starter pick (Owner decisions) on the v2.1 run:
   27.8%. The opener got easier, as the owner asked ("so it doesn't feel so
   random"), and the economy moved within its error. Not retuned here: re-run
   `pnpm sim:colosseum curve` before the next retune if the opener should go
-  back to ~70%.
+  back to ~70%. It was re-tuned on 2026-10-31: the opener, at 75.9% on the
+  full run, had left §13.2's 60–75% band (§9.6).
 - **Not changed**: the sim, the fingerprint, the bank, the receipt key
   (`colosseum.run.v3`: a live v2.1 receipt, army of one and no pick, still
   reads, and `playerOpen` is still off).
@@ -2126,7 +2250,8 @@ that a bank ships for it.
   47.9, 45.1, 23.2 and 17.0% to 60.2, 65.2, 61.4, 49.9, 25.1 and 15.5%,
   and it suggests gaps of −3, +1, +6, +2, +11 and +5. Re-tuning
   `opponentLevelGap` for the miss belongs to the recalibration ticket, not
-  to #3268.
+  to #3268. It was re-tuned on 2026-10-31, together with the starter pick's
+  easier opener (§9.6).
 - Any combat change that moves it fails that spec, and the fix is
   `pnpm sim:colosseum bank` in the same PR.
 - v2 adds one probe case with two item uses (§4.3 S7). That lands in
@@ -2280,7 +2405,7 @@ teamCap: 6,                            // v2.1: 6v6 at most
 armyCap: [1, 2, 3, 4, 5, 6],           // was [3, 6, 9, 13, 17, 21, 25, 30]
 opponentCap: [1, 2, 3, 4, 5, 6],       // v2.1: N v N
 armyLevel: [12, 16, 20, 25, 30, 36],   // 2026-10-30 (§9.5); #3137 had 16–36, the draft the band midpoints 11–36
-opponentLevelGap: [-3, 0, 4, 1, 11, 5],     // 2026-10-30: the curve's knob, on the army's level (§9.5); was opponentLevelShift on the bank's
+opponentLevelGap: [-2, 2, 5, 2, 9, 2],      // 2026-10-31 on the c756b77b bank (§9.6); 2026-10-30 had [-3, 0, 4, 1, 11, 5] (§9.5); was opponentLevelShift on the bank's
 pits: [[12, 8], [12, 8], [14, 8], [14, 10], [16, 10], [16, 10]],
 armyStallBefore: [2, 4],               // before bouts 3 and 5
 // draftOffers, draftPicks, draftMinTypes: deleted (v2.1, one random starter)
@@ -2292,7 +2417,7 @@ pouchSlots: 4, itemsPerBout: 2,
 orbRadius: 2, orbMaxTargets: 8,
 blastSeedPct: 35, healSeedPct: 40,     // #3137 (was 25 and 20: the weakest tokens, §9.4)
 consumableWeights: { blast_seed: 3, sleep_seed: 3, stun_seed: 3, heal_seed: 2, violent_seed: 2, reviver_seed: 1, slumber_orb: 1, petrify_orb: 1, totter_orb: 1, all_protect_orb: 1 },
-// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5)
+// opponentBand: not built; recalibration tuned the curve with opponentLevelShift instead (§9.4), now opponentLevelGap (§9.5, §9.6)
 ```
 
 **Removed** by recalibration (#3137), with the v1 code that read them (the
@@ -2375,6 +2500,11 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
 | ~~calibration~~ | ~~\|realized − bank\| ≤ 2pp per band~~ `calibrate` still reports it, but the army run reads cut sides, whose odds the bank never measured |
 
+Last measured on 2026-10-31 (§9.6), on `simVersion c756b77b` with the
+starter pick: every target passes after `opponentLevelGap` was re-tuned.
+At §9.5's gaps `steady`'s opener was 75.9%, which missed. Re-run
+`curve` and `runs --check` whenever `simVersion` or the starter rules move.
+
 The economy invariants that are not statistical (§5.3) are unit specs, not
 harness targets.
 
@@ -2417,12 +2547,13 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
    and the shortest loop does (§5.1 E1). The new risk is the reverse: a fee
    that makes the run feel like a tax. *Mitigation:* #3137 set the fee to
    300 against `steady`'s net, so 58% of reference runs turn a profit
-   (§9.4); with 2 hearts it is 45%, at a mean net of 747 (§9.5). The
+   (§9.4); with 2 hearts it is 45%, at a mean net of 747 (§9.5), and on the
+   post-AOE bank 39.8% at 606 (§9.6). The
    30,000 daily net cap and the 5,500 ceiling stay.
 9. **Small fights swing harder.** A 1v1 opener and N v N bouts make a single
    type matchup decisive (the owner wants "pokemon variance"). *Mitigation:*
    ~~three hearts~~ two hearts (2026-10-30), the offers after a loss, an
-   opener tuned for the army (`steady` wins ~~83.5%~~ 70.2% of 1v1s, §9.5),
+   opener tuned for the army (`steady` wins ~~83.5%~~ ~~70.2%~~ 67.0% of 1v1s, §9.5, §9.6),
    and `opponentCap` as a knob if N v N proves too swingy or too easy.
 7. **The Final bet reads as gambling.** *Mitigation:* §6.2 B5 (no odds on
    screen, no "win it back"), and it is one optional choice a run, on

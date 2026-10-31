@@ -2502,8 +2502,8 @@ export const BALANCE = {
          * "entrance fee"). Measured by the army bots (doc 64 v2 §9.4): at 300
          * the reference player's run turned a profit 57% of the time with 3
          * hearts, while cashing out after bout 1 or 2 and starting again
-         * still loses Poké. With 2 hearts and the 2026-10-30 curve (§9.5) it
-         * nets 747 a run on average and profits 45% of the time: a run must
+         * still loses Poké. With 2 hearts and the 2026-10-31 curve (§9.6) it
+         * nets 606 a run on average and profits 40% of the time: a run must
          * win three bouts to beat the fee, and any fee from 150 to 300 draws
          * that line in the same place.
          */
@@ -2570,13 +2570,14 @@ export const BALANCE = {
          * Lv 16 starter against a Lv 9 opener (owner, 2026-10-30: "my army
          * is much higher levels in the beginning … it feels too easy").
          * Tuned with `pnpm sim:colosseum curve` and `runs` so the reference
-         * army's win share falls smoothly from the opener to the Final: 70,
-         * 69, 66, 63, 58 and 46% of the bouts `steady` plays (doc 64 v2
-         * §9.5). Uneven because the bank's rows are: bout 1's opponents are
-         * middle evolutions against a basic starter, bout 5's hordes of
-         * basic forms against an army with its giants.
+         * army's win share falls smoothly from the opener to the Final: 67,
+         * 64, 62, 59, 56 and 47% of the bouts `steady` plays (doc 64 v2
+         * §9.6, re-tuned on the `c756b77b` bank with the starter pick; §9.5
+         * had −3, 0, +4, +1, +11, +5). Uneven because the bank's rows are:
+         * bout 1's opponents are middle evolutions against a basic starter,
+         * bout 5's hordes of basic forms against an army with its giants.
          */
-        opponentLevelGap: [-3, 0, 4, 1, 11, 5],
+        opponentLevelGap: [-2, 2, 5, 2, 9, 2],
         /**
          * The pit each v2 bout is fought in, in tiles (w × h, w even): sized
          * for six a side, not the ladder's thirty (§1.1).
