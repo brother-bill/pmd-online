@@ -543,8 +543,17 @@ export interface DungeonEntity {
      * nothing, so a "won't go lower!" never draws an arrow.
      */
     showStatStageChange?(changes: Record<string, number>): void;
+    /**
+     * What the persistent stat-stage arrows read: a held reading while an
+     * area move's hit on this body has not landed yet (doc 07 §3.5), null
+     * to read the live `stats` again.
+     */
+    showStatStages?(reading: ShownStatStages | null): void;
     destroy(): void;
 }
+
+/** The part of a body's stats its persistent stat-stage arrows read. */
+export type ShownStatStages = Pick<EntityStats, 'statStages' | 'travelSpeed'>;
 
 /** The EventBus events combat resolution raises: a hit, a faint, the blast flash. */
 type CombatEventKey =
@@ -630,6 +639,13 @@ export interface TurnEngineContext {
      * to every `ENTITY_DAMAGED.visualDelayMs` it raises. Presentation only.
      */
     hitStaggerMs?(): number;
+    /**
+     * Pop the arrows for a stage change the resolver just applied to
+     * `target` (`DungeonEntity.showStatStageChange`). The engine holds an
+     * area move's later target's until its hit lands (doc 07 §3.5); absent,
+     * the resolver draws them on the body at once. Presentation only.
+     */
+    showStatStageChange?(target: DungeonEntity, changes: Record<string, number>): void;
     /** Observe a hit BEFORE changing HP; never changes combat or RNG. */
     recordFatalDamage?(target: DungeonEntity, hit: DamageSource): void;
     removeEntity(entity: DungeonEntity): void;

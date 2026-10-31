@@ -1,6 +1,6 @@
 import { aoeHitStaggerMs, type TimelineClock } from './attack-timeline';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
-import type { DungeonEntity, EntityStatus } from './entity-types';
+import type { DungeonEntity, EntityStatus, ShownStatStages } from './entity-types';
 import type { LogLine } from './log-line';
 
 /**
@@ -17,9 +17,11 @@ import type { LogLine } from './log-line';
  * (the last hit keeps everything up to the strike's end, so an epilogue
  * line never prints above the targets it follows):
  * - its log lines (`holdLine`);
- * - its cues (`hold`): a status beam, a status icon redraw;
- * - every body's HP and statuses as they stood when the hit began
- *   (`shown`), which is what the HUD keeps reading until the hit lands.
+ * - its cues (`hold`): a status beam, a status icon redraw, a stat
+ *   stage's rising arrows;
+ * - every body's HP, statuses and stat stages as they stood when the hit
+ *   began (`shown`), which is what the HUD and the badge row's persistent
+ *   stage arrows keep reading until the hit lands.
  *
  * The damage number and the flash are not held, they are delayed: the
  * resolver adds `staggerMs()` to `ENTITY_DAMAGED.visualDelayMs`, and the
@@ -32,6 +34,7 @@ import type { LogLine } from './log-line';
 export interface ShownVitals {
     hp: number;
     statuses: EntityStatus[];
+    stages: ShownStatStages;
 }
 
 /** Where a landed hit's held output goes. */
@@ -186,5 +189,9 @@ export class AreaHitPlayback {
 }
 
 function vitalsOf(body: DungeonEntity): ShownVitals {
-    return { hp: body.stats.hp, statuses: (body.statuses ?? []).map(status => ({ ...status })) };
+    return {
+        hp: body.stats.hp,
+        statuses: (body.statuses ?? []).map(status => ({ ...status })),
+        stages: { statStages: { ...body.stats.statStages }, travelSpeed: body.stats.travelSpeed },
+    };
 }
