@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
-import { addReadableWorldText, readableGrowth } from '../canvas-text/screen-text-size';
+import { addWorldText, worldTextRasterOf } from '../canvas-text/canvas-text';
+import { makeWorldTextReadable, readableGrowth } from '../canvas-text/screen-text-size';
 
 /**
- * The floating damage number (doc 07 UX): "-X" pops above the hit body,
- * drifts up and fades out over a second. Red when the hurt side is the
+ * The floating damage number (doc 07 UX): "-X" pops in over the hit body,
+ * holds a moment, drifts up and fades. Red when the hurt side is the
  * player's, white for the other side; the log keeps the exact record, this
  * is the at-a-glance read.
  *
@@ -12,21 +13,47 @@ import { addReadableWorldText, readableGrowth } from '../canvas-text/screen-text
  * of the same labels and re-styles them, for its 30v30 budget. Both go
  * through `createDamageNumber` / `styleDamageNumber` / `floatDamageNumber`,
  * so a number reads the same in both places (owner 2026-10-26).
+ *
+ * Bigger since 2026-10-30 (owner: "seeing the damage numbers bigger floating
+ * over pokemon who get hit would be nice, right now its hard to see how much
+ * damage is being done"). Three things make it read at a glance: its own
+ * legibility floor (`minCssPx`, well over the one every other canvas label
+ * keeps), a heavy outline with a drop shadow so it holds on sand, grass and a
+ * busy crowd of bodies, and a pop that starts it small and overshoots, so
+ * the eye catches it landing. It stays fully opaque until the last part of
+ * its life, where the old one faded from the first frame.
  */
 
 export const DAMAGE_NUMBER = {
-    /** World px at the base zoom; `addReadableWorldText` raises it to the floor. */
-    fontPx: 7,
+    /** World px at the base zoom; the readable floor below may raise it. */
+    fontPx: 11,
+    /**
+     * The number's own floor: its glyph box is at least this many CSS px on
+     * screen, times the player's text size (`makeWorldTextReadable`). Every
+     * other label keeps `BALANCE.canvasTextMinCssPx` (14); a number lives
+     * about a second, over a moving body, so it is held far bigger.
+     */
+    minCssPx: 24,
     friendly: '#ff6b6b',
     other: '#ffffff',
     stroke: '#000000',
-    /** 2px at the old 7px font, in the 16px raster grid. */
-    strokeThickness: 4,
+    /** In the 16px raster grid. */
+    strokeThickness: 6,
+    /** A hard drop shadow under the outline, in the raster grid. */
+    shadow: { offsetX: 0, offsetY: 2, color: 'rgba(0, 0, 0, 0.7)' },
+    /** A critical hit draws this much bigger, for its whole life. */
+    critScale: 1.3,
+    /** The pop: from `popFrom` up to `popPeak` and back to 1 over `popMs`. */
+    popMs: 160,
+    popFrom: 0.5,
+    popPeak: 1.25,
     /** How far it drifts up (times the label's readable growth). */
     risePx: 14,
     /** Each number already floating over the same body lifts the next by this. */
-    stackPx: 8,
-    durationMs: 1000,
+    stackPx: 12,
+    /** Fully opaque for this share of its life, then a linear fade. */
+    holdShare: 0.6,
+    durationMs: 1100,
 } as const;
 
 export function damageNumberText(damage: number): string {
@@ -41,11 +68,16 @@ export function createDamageNumber(
     damage: number,
     friendly: boolean,
 ): Phaser.GameObjects.Text {
-    return addReadableWorldText(scene, zoom, x, 0, damageNumberText(damage), DAMAGE_NUMBER.fontPx, {
+    const { shadow } = DAMAGE_NUMBER;
+    const label = addWorldText(scene, zoom, x, 0, damageNumberText(damage), DAMAGE_NUMBER.fontPx, {
         color: friendly ? DAMAGE_NUMBER.friendly : DAMAGE_NUMBER.other,
         stroke: DAMAGE_NUMBER.stroke,
         strokeThickness: DAMAGE_NUMBER.strokeThickness,
+        shadow: { ...shadow, blur: 0, stroke: true, fill: true },
+        // Room for the shadow under the outline, which Phaser does not measure.
+        padding: { x: 1, y: shadow.offsetY },
     }).setOrigin(0.5, 1);
+    return makeWorldTextReadable(label, DAMAGE_NUMBER.minCssPx);
 }
 
 /** Re-use a label (a pool's) for a new number. */
@@ -58,9 +90,42 @@ export function styleDamageNumber(label: Phaser.GameObjects.Text, damage: number
 }
 
 /**
- * Float the label up from `baseY` (world px, the bottom of the text) and
- * fade it. `stacked` numbers already over the same body lift it so two
- * never overlap. `onDone` runs when it has faded.
+ * The size the float draws at, `t` ms into its life: the pop (small, past
+ * full size, back) and then 1. Pure, for the spec.
+ */
+export function damageNumberPop(t: number): number {
+    const { popMs, popFrom, popPeak } = DAMAGE_NUMBER;
+    if (t >= popMs) return 1;
+    const rise = popMs * 0.6;
+    if (t < rise) return popFrom + (popPeak - popFrom) * (Math.max(0, t) / rise);
+    return popPeak - (popPeak - 1) * ((t - rise) / (popMs - rise));
+}
+
+/** Its opacity at `progress` (0..1) of its life: full through the hold, then a fade. Pure. */
+export function damageNumberAlpha(progress: number): number {
+    const { holdShare } = DAMAGE_NUMBER;
+    if (progress <= holdShare) return 1;
+    return Math.max(0, 1 - (progress - holdShare) / (1 - holdShare));
+}
+
+/** Draw the label `k` times its raster size (a world label's scale IS its raster's). */
+function setSizeMultiplier(label: Phaser.GameObjects.Text, k: number): void {
+    const raster = worldTextRasterOf(label);
+    if (raster) label.setScale(raster.scale * k, raster.scaleY * k);
+}
+
+export interface DamageNumberFloat {
+    /** A critical hit: drawn `critScale` bigger. */
+    crit?: boolean;
+    /** No pop and no drift: it appears, holds and fades in place. */
+    reducedMotion?: boolean;
+}
+
+/**
+ * Pop the label in at `baseY` (world px, the bottom of the text), float it
+ * up and fade it. `stacked` numbers already over the same body lift it so
+ * two never overlap. `onDone` runs when it has faded; the label is left at
+ * its plain raster size, so a pool can re-use it.
  */
 export function floatDamageNumber(
     scene: Phaser.Scene,
@@ -68,22 +133,33 @@ export function floatDamageNumber(
     baseY: number,
     stacked: number,
     onDone: () => void,
+    opts: DamageNumberFloat = {},
 ): Phaser.Tweens.Tween {
     // The stack and the float grow with the number, so raised numbers
     // still stack without overlapping.
     const growth = readableGrowth(label);
     const y = baseY - stacked * DAMAGE_NUMBER.stackPx * growth;
-    label.y = Math.round(y);
+    const size = opts.crit ? DAMAGE_NUMBER.critScale : 1;
+    const still = !!opts.reducedMotion;
+    const draw = (progress: number): void => {
+        const t = progress * DAMAGE_NUMBER.durationMs;
+        setSizeMultiplier(label, size * (still ? 1 : damageNumberPop(t)));
+        // Cubic out: quick off the body, settling as it fades.
+        const lift = still ? 0 : 1 - (1 - progress) ** 3;
+        label.y = Math.round(y - DAMAGE_NUMBER.risePx * growth * lift);
+        label.setAlpha(damageNumberAlpha(progress));
+    };
+    draw(0);
     const float = { progress: 0 };
     return scene.tweens.add({
         targets: float,
         progress: 1,
         duration: DAMAGE_NUMBER.durationMs,
-        ease: 'Cubic.Out',
-        onUpdate: () => {
-            label.y = Math.round(y - DAMAGE_NUMBER.risePx * growth * float.progress);
-            label.setAlpha(1 - float.progress);
+        ease: 'Linear',
+        onUpdate: () => draw(float.progress),
+        onComplete: () => {
+            setSizeMultiplier(label, 1);
+            onDone();
         },
-        onComplete: onDone,
     });
 }

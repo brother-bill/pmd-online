@@ -2008,13 +2008,29 @@ That is spent once, at lock, off the frame loop.
   `Hurt`), never a full variant.
 - **VFX cap.** 8 concurrent move emitters (`vfxMaxConcurrent`). Past that a
   strike shows its type burst, and past 16 only the hit flash.
-- **Damage numbers.** A pool of 24 readable texts.
+- **Damage numbers.** A pool of 24 readable texts, one number per hit as
+  that hit lands (an area move lands one on each body it reached). A body
+  hit again within `numberMergeMs` (250 ms) adds to its live number and
+  pops it again instead of drawing a second one on top; older numbers
+  stack. The look is the dungeon's (`damage-number.ts`): its own 24 CSS px
+  floor, a heavy outline and drop shadow, a pop-in, then a float and fade,
+  1.3× on a crit (owner 2026-10-30, "bigger floating over pokemon who get
+  hit"). Until then a bout of 20+ bodies silently dropped any non-crit hit
+  under 5% of max HP.
 - **HP bars.** One shared `Graphics`, and bars are shown only below max HP.
 - **Camera.** It fits the active pit plus the first crowd tier, at 3× /
   2× / 1.5×.
 - **Degrade tiers.** High, Medium (p50 > 20 ms) and Low (p50 > 28 ms at
   Medium), stepping down only, never up, during a bout. A settings toggle
-  forces a tier, and reduced motion implies at least Medium.
+  forces a tier, and reduced motion implies at least Medium. Medium halves
+  the VFX cap and keeps every number; Low plays type bursts only and keeps
+  the player's own side's numbers plus crits and KOs (it was KOs and crits
+  only, which hid every hit on the player's team).
+- **Area moves** (every `special`: Powder Snow, Earthquake, Discharge, Rock
+  Slide…) cast once on the attacker and play their particle on every body
+  they reached (`emitMoveVfx`, the dungeon's too). They used to play one
+  copy per target stacked on the attacker, so a room-wide hit showed
+  nothing where it landed.
 
 The bout itself never shrinks per device.
 
