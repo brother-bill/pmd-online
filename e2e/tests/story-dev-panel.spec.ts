@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import { readUntilBeat } from '../helpers/tutorial-story';
+import { advanceReadyLine, readUntilBeat } from '../helpers/tutorial-story';
 import type { Locator, Page } from '@playwright/test';
 
 /**
@@ -216,7 +216,15 @@ test.describe('the developer story browser', () => {
             await expect(panel).toBeVisible();
             await panel.locator('[data-play-point="beat:act1.vignette-bell"]').click();
             await expect(panel).toHaveCount(0);
-            await readUntilBeat(page, 'act1.vignette-bell', 24);
+            // The bell asks one question on the way ("Whose bell is it?"):
+            // Enter takes the focused option, as a player would, and the
+            // reading goes on to the beat.
+            for (let line = 0; line < 24; line++) {
+                const outcome = await advanceReadyLine(page, { beat: 'act1.vignette-bell' });
+                if (outcome === 'settled') break;
+                if (outcome === 'choice') await page.keyboard.press('Enter');
+            }
+            await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toContain('act1.vignette-bell');
             expect(await beatsPlayed(page)).not.toContain('act1.wrongness-posted');
 
             // A1-8a: the square again, then the board, posting the wrong job.
