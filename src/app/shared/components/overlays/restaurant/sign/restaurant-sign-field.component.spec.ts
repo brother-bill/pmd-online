@@ -9,6 +9,7 @@ import type { InputDevice } from '../../../../../core/services/input/input-devic
 import { BALANCE } from '../../../../config/balance.config';
 import { RestaurantSignFieldComponent } from './restaurant-sign-field.component';
 import { enText } from '../../../../../../testing/en-pack';
+import { fakeInputDevice } from '../../../../../../testing/input-device-drive';
 
 /**
  * The Sign field (doc 45 R18), rendered against the REAL en.json: what it
@@ -53,7 +54,7 @@ function render(opts: { name?: string | null; editable?: boolean; device?: Input
         providers: [
             { provide: TranslationService, useValue: transStub },
             { provide: LibGamepadService, useValue: pad },
-            { provide: InputDeviceService, useValue: { device } },
+            { provide: InputDeviceService, useValue: fakeInputDevice(device) },
             {
                 provide: DialogService,
                 useValue: {

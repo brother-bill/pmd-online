@@ -27,6 +27,7 @@ import type { RankBadgeView } from '../../../config/rank.config';
 import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
 import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
 import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { StoryTapAdvanceService } from '../../../../core/services/dialog/story-tap-advance.service';
 
 /** A speaking character, drawn as a PMD portrait beside the text box. */
@@ -356,7 +357,9 @@ export type StoryTextResult = Record<string, string>;
                         <button type="button" libGameBtn variant="secondary" data-tutorial-skip
                             [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
                     }
-                    <span class="tutorial-pad-hint">{{ t('story.tutorial.skip.padHint') }}</span>
+                    @if (tutorialSkipHint(); as hint) {
+                        <span class="tutorial-pad-hint">{{ hint }}</span>
+                    }
                 </div>
             }
             <p class="party-announcement" aria-live="polite" aria-atomic="true">{{ partyAnnouncement() }}</p>
@@ -678,6 +681,7 @@ export class StoryTextDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly documentRef = inject(DOCUMENT);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly inputDevice = inject(InputDeviceService);
 
     /** A phone: the compact box (see the class docblock). */
     protected readonly compact = inject(PhoneLayoutService).phone;
@@ -793,6 +797,17 @@ export class StoryTextDialogComponent {
             return { text: p.text.slice(0, take), item: p.item };
         });
     });
+
+    /**
+     * START's in-box menu is a pad affordance, so its line shows only while
+     * a pad is the device the player last USED (`InputDeviceService`, never
+     * the lib's connected flag: an idle controller beside the mouse put this
+     * line under the ▼ for a mouse-and-keyboard player, owner 2026-11-01).
+     * A keyboard reaches the Skip button itself with Tab, so it gets no line.
+     */
+    protected tutorialSkipHint(): string {
+        return this.inputDevice.choose('', this.t('story.tutorial.skip.padHint'));
+    }
 
     constructor() {
         if (this.tutorialSkip) {

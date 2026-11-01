@@ -13,6 +13,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { EMPTY, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
+import { driveInputDevice } from '../../../../../testing/input-device-drive';
 import { StoryTextDialogComponent, type StoryLine, type StoryTextData } from './story-text-dialog.component';
 
 const CHOICE_LINE = { text: '', choice: {
@@ -96,6 +97,26 @@ describe('owned tutorial skip inside the story focus trap', () => {
         view.eligible.set(false);
         view.fixture.detectChanges();
         expect(view.host.querySelector('[data-tutorial-skip]')).toBeNull();
+    });
+});
+
+describe('the START hint under the ▼ follows the device the player last used', () => {
+    it('shows for a pad button edge only, never for a connected pad beside the mouse', () => {
+        const view = render();
+        const drive = driveInputDevice();
+        drive.idlePad();
+        drive.mouseMove();
+        view.fixture.detectChanges();
+        const hint = () => view.host.querySelector('.tutorial-pad-hint')?.textContent?.trim() ?? null;
+        expect(hint()).toBeNull();
+        expect(view.skipButtons()).toHaveLength(1);
+        drive.padEdge();
+        view.fixture.detectChanges();
+        expect(hint()).toBe('story.tutorial.skip.padHint');
+        drive.keyDown();
+        view.fixture.detectChanges();
+        expect(hint()).toBeNull();
+        expect(view.skipButtons()).toHaveLength(1);
     });
 });
 

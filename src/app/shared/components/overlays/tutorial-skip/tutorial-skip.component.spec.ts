@@ -5,6 +5,7 @@ import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TutorialSkipComponent } from './tutorial-skip.component';
+import { driveInputDevice } from '../../../../../testing/input-device-drive';
 import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -89,5 +90,25 @@ describe('tutorial skip launcher and Beach-only menu', () => {
         expect(view.request).not.toHaveBeenCalled();
         view.eligible.set(false); view.fixture.detectChanges();
         expect(view.host.querySelector('button')).toBeNull();
+    });
+    it('the menu hint names the device the player last USED, not the pad that is plugged in', () => {
+        const view = render();
+        const drive = driveInputDevice();
+        drive.idlePad();
+        drive.mouseMove();
+        view.menuOpen.set(true);
+        view.fixture.detectChanges();
+        const hint = () => view.host.querySelector('section p')?.textContent?.trim() ?? null;
+        expect(hint()).toBe('story.tutorial.skip.keyHint');
+        drive.padEdge();
+        view.fixture.detectChanges();
+        expect(hint()).toBe('story.tutorial.skip.padHint');
+        drive.keyDown();
+        view.fixture.detectChanges();
+        expect(hint()).toBe('story.tutorial.skip.keyHint');
+        // Touch taps the buttons themselves: no shortcut line at all.
+        drive.touch();
+        view.fixture.detectChanges();
+        expect(hint()).toBeNull();
     });
 });

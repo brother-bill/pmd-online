@@ -16,6 +16,7 @@ import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../config/balance.config';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 
 const PAD = {
     chatKeyUp: { button: LibGamepadButton.DPAD_UP, key: 'ArrowUp' },
@@ -33,7 +34,7 @@ type EditKey = 'backspace' | 'space' | 'shift' | 'symbols' | 'send';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, Grid, GridRow, GridCell, GridCellWidget],
     template: `
-        <p class="hint">{{ t('hint') }}</p>
+        <p class="hint">{{ hint() }}</p>
         <div ngGrid [disabled]="disabled()" [attr.aria-label]="t('title')">
             @for (row of rows(); track $index) {
                 <div ngGridRow class="key-row">
@@ -98,6 +99,7 @@ export class ChatKeyboardComponent {
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pad = inject(LibGamepadService);
+    private readonly inputDevice = inject(InputDeviceService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly trans = inject(TranslationService);
     private stickDirection = '';
@@ -172,5 +174,15 @@ export class ChatKeyboardComponent {
 
     protected t(key: string): string {
         return this.trans.instant(`story.chat.keyboard.${key}`) as string;
+    }
+
+    /**
+     * The keys line for the device the player last USED (`InputDeviceService`):
+     * the d-pad and A/B on a pad, the arrows and Enter on a keyboard, a tap on
+     * touch. Never the pad's presence: a controller left beside the mouse
+     * must not put "A: choose" over a keyboard player's keys.
+     */
+    protected hint(): string {
+        return this.inputDevice.choose(this.t('hintKeys'), this.t('hintPad'), this.t('hintTouch'));
     }
 }

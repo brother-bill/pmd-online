@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store';
 
 /**
@@ -25,7 +26,7 @@ import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store'
             @if (store.card(); as card) {
                 <div class="coach" (pointerdown)="dismiss($event)">
                     <p class="line">{{ t(card.key, card.params) }}</p>
-                    <span class="hint">{{ t('story.restaurant.tutorial.coach.hint') }}</span>
+                    <span class="hint">{{ dismissHint() }}</span>
                 </div>
             }
         </div>
@@ -80,6 +81,21 @@ import { RestaurantTutorialCoachStore } from './restaurant-tutorial-coach.store'
 export class RestaurantTutorialCoachComponent {
     protected readonly store = inject(RestaurantTutorialCoachStore);
     private readonly trans = inject(TranslationService);
+    private readonly inputDevice = inject(InputDeviceService);
+
+    /**
+     * How to put the card away, on the device the player last USED
+     * (`InputDeviceService`): Enter or a click, Ⓐ, or a tap. One line per
+     * device rather than all three at once, so a keyboard player is not
+     * shown a pad button because a controller is plugged in.
+     */
+    protected dismissHint(): string {
+        return this.inputDevice.choose(
+            this.t('story.restaurant.tutorial.coach.hintKeys'),
+            this.t('story.restaurant.tutorial.coach.hintPad'),
+            this.t('story.restaurant.tutorial.coach.hintTouch'),
+        );
+    }
 
     protected dismiss(event: PointerEvent): void {
         // The tap is the card's: it must not also reach the touch deck or the canvas.

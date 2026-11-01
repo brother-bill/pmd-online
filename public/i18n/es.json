@@ -315,7 +315,8 @@
                 "cancel": "Seguir jugando",
                 "busy": "Terminando de saltar el tutorial…",
                 "recoveryFailed": "No se pudo terminar de saltar el tutorial. Tu progreso guardado se conserva. Inténtalo de nuevo antes de continuar.",
-                "padHint": "START: menú del tutorial · A: seleccionar · B: volver"
+                "padHint": "START: menú del tutorial · A: seleccionar · B: volver",
+                "keyHint": "Tab: menú del tutorial · Intro: seleccionar · Esc: volver"
             }
         },
         "rescue": {
@@ -3988,7 +3989,9 @@
         "chat": {
             "keyboard": {
                 "title": "Teclado en pantalla",
-                "hint": "Palanca / cruceta: mover · A: elegir · B: cerrar. También puedes usar las flechas y Entrar.",
+                "hintKeys": "Flechas: mover · Intro: elegir. También puedes escribir en el campo.",
+                "hintPad": "Palanca / cruceta: mover · A: elegir · B: cerrar",
+                "hintTouch": "Toca una tecla para escribir.",
                 "backspace": "Borrar",
                 "space": "Espacio",
                 "shift": "Mayúsculas",
@@ -6303,7 +6306,9 @@
                     "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
                     "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
-                    "hint": "Intro, Ⓐ o un toque para ocultar"
+                    "hintKeys": "Intro o un clic para ocultar",
+                    "hintPad": "Ⓐ para ocultar",
+                    "hintTouch": "Un toque para ocultar"
                 }
             },
             "spinda": {

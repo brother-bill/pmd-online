@@ -1,7 +1,8 @@
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, afterRenderEffect, computed, effect, inject, viewChild, viewChildren } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadButton, LibGamepadInputDevice, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../config/balance.config';
 import { ColosseumPlacementStore } from '../../../../core/services/colosseum/colosseum-placement.store';
@@ -173,6 +174,7 @@ const GRID_BACK = { name: 'colosseumPlaceBack', keyboard: ['escape', 'backspace'
 export class ColosseumPlacementComponent {
     protected readonly store = inject(ColosseumPlacementStore);
     private readonly gamepad = inject(LibGamepadService);
+    private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
     private readonly buttons = viewChildren<ElementRef<HTMLButtonElement>>('choice');
     private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
@@ -210,8 +212,14 @@ export class ColosseumPlacementComponent {
         return this.t('story.colosseum.place.intro', { depth: BALANCE.colosseum.formationDepth - 1 });
     });
 
+    /**
+     * The grid's keys line follows the device the player last USED
+     * (`InputDeviceService`), never the lib's `lastDevice`: that flag also
+     * answers the virtual pad and an idle connected controller, and showed a
+     * mouse-and-keyboard player the d-pad line (owner, 2026-11-01).
+     */
     protected readonly gridHelp = computed(() =>
-        this.gamepad.lastDevice() === LibGamepadInputDevice.GAMEPAD
+        this.inputDevice.device() === 'gamepad'
             ? this.t('story.colosseum.place.gridPad')
             : this.t('story.colosseum.place.gridKeys'),
     );

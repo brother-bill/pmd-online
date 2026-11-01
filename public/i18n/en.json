@@ -1200,7 +1200,8 @@
                 "cancel": "Keep playing",
                 "busy": "Finishing your tutorial skip…",
                 "recoveryFailed": "Your tutorial skip could not finish. Your saved progress is kept. Please try again before continuing.",
-                "padHint": "START: tutorial menu · A: select · B: back"
+                "padHint": "START: tutorial menu · A: select · B: back",
+                "keyHint": "Tab: tutorial menu · Enter: select · Esc: back"
             }
         },
         "rescue": {
@@ -4873,7 +4874,9 @@
         "chat": {
             "keyboard": {
                 "title": "On-screen keyboard",
-                "hint": "Stick / D-pad: move · A: choose · B: close. Arrow keys and Enter also work.",
+                "hintKeys": "Arrow keys: move · Enter: choose. You can also type in the field.",
+                "hintPad": "Stick / D-pad: move · A: choose · B: close",
+                "hintTouch": "Tap a key to type.",
                 "backspace": "Backspace",
                 "space": "Space",
                 "shift": "Shift",
@@ -7188,7 +7191,9 @@
                     "serve": "Serve it: carry the plate to the table that ordered it and press {{interact}}.",
                     "bus": "They've eaten: press {{interact}} at the table to pick up the dirty plate.",
                     "wash": "Wash up: put dirty plates in the sink with {{interact}}, then wash with {{work}}.",
-                    "hint": "Enter, Ⓐ or a tap to hide"
+                    "hintKeys": "Enter or a click to hide",
+                    "hintPad": "Ⓐ to hide",
+                    "hintTouch": "Tap to hide"
                 }
             },
             "spinda": {

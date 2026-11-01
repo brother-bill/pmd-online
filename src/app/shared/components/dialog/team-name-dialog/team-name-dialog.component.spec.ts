@@ -13,6 +13,7 @@ import { checkTeamName } from '../../../lib/team/team-name';
 import { TeamNameDialogComponent, openTeamNameDialog } from './team-name-dialog.component';
 import type { TeamNameDialogData } from './team-name-dialog.component';
 import { enText } from '../../../../../testing/en-pack';
+import { fakeInputDevice } from '../../../../../testing/input-device-drive';
 
 /**
  * The team-name dialog, rendered against the REAL en.json: a labelled form
@@ -61,7 +62,7 @@ function render(
                 provide: CrashReportService,
                 useValue: { reportRejection: (where: string) => () => reported.push(where) },
             },
-            { provide: InputDeviceService, useValue: { device: signal<InputDevice>(opts.device ?? 'keyboard') } },
+            { provide: InputDeviceService, useValue: fakeInputDevice(signal<InputDevice>(opts.device ?? 'keyboard')) },
             {
                 provide: DialogService,
                 useValue: {
