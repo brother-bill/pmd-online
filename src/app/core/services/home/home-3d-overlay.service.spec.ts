@@ -2,8 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { getHouse } from '../../../shared/config/house-registry';
 import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
-import { Home3dOverlayService, home3dYardHouse, type Home3dSceneFacts } from './home-3d-overlay.service';
+import { Home3dOverlayService, home3dYardHouse, type Home3dRoomFrame, type Home3dSceneFacts } from './home-3d-overlay.service';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
+import type { WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
 
 describe('Home3dOverlayService visit-owned yard facts', () => {
     it('preserves exact mounted facts and ignores an old visit detaching after replacement', () => {
@@ -61,5 +62,22 @@ describe('the yard house as the 3D view reads it', () => {
         expect(home3dYardHouse(legacy, { x: 0, y: 0 }, visual).visual).toBeUndefined();
         expect(home3dYardHouse(house, { x: 0, y: 0 }, { ...visual, night: null }).visual?.night).toBeNull();
         expect(home3dYardHouse(getHouse('tent')!, { x: 0, y: 0 }, null)).not.toHaveProperty('visual');
+    });
+});
+
+describe('the room frame is made of the shared walk-frame vocabulary (ticket #3303)', () => {
+    it('serves a frame built from walk-frame types unchanged, so features/home-3d reads what it always did', () => {
+        TestBed.configureTestingModule({ providers: [Home3dOverlayService,
+            { provide: HomeRendererPreferenceService, useValue: { setRenderer: vi.fn() } },
+        ] });
+        const overlay = TestBed.inject(Home3dOverlayService);
+        const leader: WalkLeaderFrame = { species: 'Pikachu', variant: { shiny: true }, x: 8, y: 16, dir: 'down', moving: true, running: true, sitting: false };
+        const ghost: WalkKeyedActorFrame = { id: 'p-bob', species: 'Eevee', variant: {}, x: 24, y: 40, dir: 'left', moving: false };
+        const prompt: WalkPromptFrame = { text: '[E] Bed', x: 8, y: 16 };
+        const chat: WalkChatLine[] = [{ speaker: 'self', text: 'hi' }];
+        const frame: Home3dRoomFrame = { roomId: 'main', leader, ghosts: [ghost], residents: [], prompt, chat };
+        overlay.attachScene({ room: () => undefined, facts: () => ({ style: 'house', residents: [] }), frame: () => frame });
+        expect(overlay.roomFrame()).toBe(frame);
+        expect(overlay.roomFrame()?.leader).toBe(leader);
     });
 });

@@ -1,0 +1,215 @@
+import { Injectable, InjectionToken, effect, inject, signal, untracked } from '@angular/core';
+
+import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
+import type { TerrainId } from '../../../shared/config/terrain-registry';
+import type { RoomLayout } from '../../../shared/lib/home/placement';
+import { FullViewHost } from '../full-view/full-view-host';
+import { CampRendererPreferenceService } from './camp-renderer-preference.service';
+import { HOME_3D_DEVICE } from './home-3d-capability';
+import { Home3dOverlayService } from './home-3d-overlay.service';
+import type { Home3dYardHouse } from './home-3d-overlay.service';
+import { HomeEditorStore } from './home-editor.store';
+import type { WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
+
+/** A point in plot-world px: the camp painting's own pixels. */
+export interface PlotPoint {
+    readonly x: number;
+    readonly y: number;
+}
+
+/**
+ * What only the outdoor plot SCENE knows about the camp on screen, read once
+ * when the 3D view opens (ticket #3303, step 2). Every position is
+ * plot-world px — the painting's pixels, never cell space — and height is
+ * the renderer's to apply (B3D-3/9), never written here.
+ *
+ *  - `painting`: the camp's below-player art — its texture key in the game,
+ *    its CDN-relative path (null for a camp with no painting), and the
+ *    map's size in px.
+ *  - `yardOrigin`: top-left of the yard grid (`base-ground.ts`); `yard` is
+ *    the yard room with its placed pieces, or null without one.
+ *  - `house`: the structure standing on its door (`home3dYardHouse`), its
+ *    door in plot-world px. Null when its sheet has not landed.
+ *  - `sign`: the road sign's point, or null on a map that authors none.
+ *
+ * A LOCAL rendering contract: none of this is saved or sent, and it is
+ * static for a staging — nothing in it ticks.
+ */
+export interface PlotFacts {
+    readonly terrainId: TerrainId;
+    readonly painting: {
+        readonly key: string;
+        readonly image: string | null;
+        readonly w: number;
+        readonly h: number;
+    };
+    readonly yardOrigin: PlotPoint;
+    readonly yard: RoomLayout | null;
+    readonly house: Home3dYardHouse | null;
+    readonly sign: PlotPoint | null;
+}
+
+/**
+ * What the outdoor plot is showing RIGHT NOW (ticket #3303, step 2), read by
+ * the camp's 3D view once per animation frame — `Home3dRoomFrame`'s twin
+ * for the camp. Plot-world px throughout, the painting's own pixels.
+ *
+ *  - `leader`: our walker; `sitting` the yard's seat verb, `running` the
+ *    sprint while moving.
+ *  - `ghosts`: the party-mates on THIS plot, filtered exactly as the plot's
+ *    own ghosts are (`roomPeers`), each in its town coat.
+ *  - `residents`: any residents the plot draws (none today; the room's).
+ *  - `prompt`: the walk-up prompt, or null whenever the 2D prompt is hidden.
+ *  - `chat`: the lines floating over the walker and the ghosts.
+ *  - `camera`: Phaser's main camera — its centre, and whether it follows
+ *    the walker or a cutscene has panned it away (B3D-12).
+ */
+export interface PlotFrame {
+    readonly terrainId: TerrainId;
+    readonly leader: WalkLeaderFrame;
+    readonly ghosts: readonly WalkKeyedActorFrame[];
+    readonly residents: readonly WalkKeyedActorFrame[];
+    readonly prompt: WalkPromptFrame | null;
+    readonly chat: readonly WalkChatLine[];
+    readonly camera: PlotPoint & { readonly following: boolean };
+}
+
+/**
+ * What the outdoor plot registers (`attachSource`): the facts read once
+ * when the view opens, and the frame read every animation frame. `frame()`
+ * is null while the scene has no walker to report.
+ */
+export interface PlotSceneSource {
+    facts(): PlotFacts;
+    frame(): PlotFrame | null;
+}
+
+/**
+ * The camps in the pilot, as the service and the scene read them. A token
+ * over `CAMP_3D_TERRAINS` (shipping empty), so a spec can put a camp in the
+ * pilot without mocking the config module.
+ */
+export const CAMP_3D_PILOT_TERRAINS = new InjectionToken<readonly TerrainId[]>('CAMP_3D_PILOT_TERRAINS', {
+    providedIn: 'root',
+    factory: () => CAMP_3D_TERRAINS,
+});
+
+/**
+ * Non-modal camp renderer (ticket #3303): `Home3dWalkService`'s shape for
+ * the outdoor plot. The scene still owns every movement and verb; this
+ * decides only whether the 3D view is up.
+ *
+ * It shows when ALL of these hold: a source is attached (the plot is
+ * standing on a camp), the camp is in the pilot, the device can draw it
+ * (`HOME_3D_DEVICE`), the 3D switch is on (`Home3dOverlayService.enabled`),
+ * the camp preference is 3D, the editor is closed, and the context has not
+ * been lost this visit.
+ */
+@Injectable({ providedIn: 'root' })
+export class Camp3dWalkService extends FullViewHost {
+    private readonly editor = inject(HomeEditorStore);
+    private readonly overlay = inject(Home3dOverlayService);
+    private readonly preference = inject(CampRendererPreferenceService);
+    private readonly device = inject(HOME_3D_DEVICE);
+    private readonly pilot = inject(CAMP_3D_PILOT_TERRAINS);
+    private readonly source = signal<PlotSceneSource | null>(null);
+    /** The device's answer, asked once per attach (the check makes a trial WebGL context). */
+    private readonly capable = signal(false);
+    /** A lost context keeps the view closed for the rest of this plot visit. */
+    private readonly lost = signal(false);
+    /** The lost-context alert is up. */
+    readonly interrupted = signal(false);
+
+    constructor() {
+        super();
+        effect(() => {
+            const source = this.source();
+            const show = !!source && this.pilots(source.facts().terrainId) && this.capable()
+                && this.overlay.enabled() && this.preference.renderer() === '3d'
+                && !this.editor.open() && !this.lost();
+            untracked(() => {
+                if (show && !this.isOpen()) void this.open();
+                else if (!show && this.isOpen()) void this.close();
+            });
+        });
+    }
+
+    /** Is this camp in the pilot? The scene asks before attaching, so the two agree. */
+    pilots(terrain: TerrainId): boolean {
+        return isCamp3dTerrain(terrain, this.pilot);
+    }
+
+    /**
+     * The outdoor plot reports what it is drawing once it stands on a pilot
+     * camp; the returned function reports it gone. A new attach replaces the
+     * old source and asks the device again; an old source detaching after
+     * its replacement detaches nothing.
+     */
+    attachSource(source: PlotSceneSource): () => void {
+        this.capable.set(this.device() === null);
+        this.recover();
+        this.source.set(source);
+        return () => {
+            if (this.source() === source) this.source.set(null);
+        };
+    }
+
+    /**
+     * Before any scene transition off the plot: the source goes, and this
+     * resolves once the mounted view has disposed and Phaser is awake —
+     * awaited as `Home3dWalkService.leaveRoom` is.
+     */
+    leavePlot(): Promise<void> {
+        this.source.set(null);
+        this.recover();
+        return this.close();
+    }
+
+    /** J / L3 outdoors: to the OTHER view than the one on screen, stored. After a lost context that is 3D. */
+    toggle(): void {
+        const source = this.source();
+        if (!source || !this.pilots(source.facts().terrainId) || !this.capable()
+            || !this.overlay.enabled() || this.editor.open()) return;
+        const showing3d = this.preference.renderer() === '3d' && !this.lost();
+        this.recover();
+        this.preference.setRenderer(showing3d ? '2d' : '3d');
+    }
+
+    /** The walk chip's "2D view": an explicit choice, so it is stored. */
+    to2d(): void {
+        this.preference.setRenderer('2d');
+        this.recover();
+        void this.close();
+    }
+
+    /**
+     * The device lost the context. The view stays closed until the player
+     * leaves the plot or presses the toggle, and nothing is stored (doc 56
+     * §4): a backgrounded phone tab is not a choice.
+     */
+    contextLost(): void {
+        this.lost.set(true);
+        this.interrupted.set(true);
+        void this.close();
+    }
+
+    /** The alert's button: the alert goes, the camp stays 2D for this visit, nothing is stored. */
+    dismissInterruption(): void {
+        this.interrupted.set(false);
+    }
+
+    /** The camp's facts, or null with no outdoor plot attached. */
+    plotFacts(): PlotFacts | null {
+        return this.source()?.facts() ?? null;
+    }
+
+    /** The camp as it stands this frame, or null with no plot (or no walker) up. */
+    plotFrame(): PlotFrame | null {
+        return this.source()?.frame() ?? null;
+    }
+
+    private recover(): void {
+        this.lost.set(false);
+        this.interrupted.set(false);
+    }
+}

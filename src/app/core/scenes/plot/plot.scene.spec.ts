@@ -233,7 +233,12 @@ function welcomeFixture(historic = false) {
         mapPreview: { active: () => false },
         interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
         stagingGeneration: 1, visits: { operation: () => visit.operation, readOnly: () => visit.foreign },
-        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk },
+        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk, toggle: vi.fn() },
+        // The camp pilot ships empty: the real `onDistrictReady` asks and attaches nothing.
+        terrain: terrainFor('forest'),
+        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), toggle: vi.fn() },
+        bindings: { actionFor: vi.fn(() => undefined), buttonsFor: () => [] },
+        isUiCaptured: () => false,
         save: { getStoryFlag: async () => profile.storyFlags['tutorial-skip-home-pending'], getHome: async () => ({ tier: 0 }), mutateProfile: mutate },
         storyState: { hasBeat: async (id: string) => beats.has(id), markBeat },
         buildStoryScript: async () => script, homeDeeds: { healGrantedPlot: vi.fn() },
@@ -392,5 +397,247 @@ describe('the installed Plot fade callback reports only unexpected welcome failu
         expect(f.say).toHaveBeenCalledTimes(2);
         expect(f.markBeat).toHaveBeenCalledExactlyOnceWith(HOME_ARRIVAL_BEAT, expect.any(Function));
         expect(f.capture).not.toHaveBeenCalled();
+    });
+});
+
+
+// ─── the camp's 3D view (ticket #3303, step 2) ───
+import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+
+describe('the outdoor plot and the camp 3D view', () => {
+    function campFixture(opts: { roomScene?: boolean; terrain?: TerrainId; pilot?: readonly TerrainId[] } = {}) {
+        const detach = vi.fn();
+        const pilot = opts.pilot ?? ['forest'];
+        const camp3dWalk = {
+            pilots: vi.fn((id: TerrainId) => pilot.includes(id)),
+            attachSource: vi.fn(() => detach),
+            leavePlot: vi.fn(async () => {}),
+            toggle: vi.fn(),
+        };
+        const home3dWalk = { toggle: vi.fn(), leaveRoom: vi.fn(async () => {}) };
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, {
+            roomScene: opts.roomScene ?? false,
+            terrain: terrainFor(opts.terrain ?? 'forest'),
+            camp3dWalk, home3dWalk,
+            isUiCaptured: () => false,
+        });
+        const attach = () => Reflect.get(PlotScene.prototype, 'attachCamp3d').call(scene);
+        return { scene, camp3dWalk, home3dWalk, detach, attach };
+    }
+
+    it('attaches its source outdoors on a pilot camp only', () => {
+        const forest = campFixture();
+        forest.attach();
+        expect(forest.camp3dWalk.pilots).toHaveBeenCalledWith('forest');
+        expect(forest.camp3dWalk.attachSource).toHaveBeenCalledOnce();
+        const [source] = forest.camp3dWalk.attachSource.mock.calls[0] as unknown as [{ facts: () => unknown; frame: () => unknown }];
+        expect(typeof source.facts).toBe('function');
+        expect(typeof source.frame).toBe('function');
+
+        const cliff = campFixture({ terrain: 'cliff' });
+        cliff.attach();
+        expect(cliff.camp3dWalk.pilots).toHaveBeenCalledWith('cliff');
+        expect(cliff.camp3dWalk.attachSource).not.toHaveBeenCalled();
+
+        const room = campFixture({ roomScene: true });
+        room.attach();
+        expect(room.camp3dWalk.pilots).not.toHaveBeenCalled();
+        expect(room.camp3dWalk.attachSource).not.toHaveBeenCalled();
+    });
+
+    it('a second attach (an exit that was cancelled) replaces the first', () => {
+        const f = campFixture();
+        f.attach();
+        f.attach();
+        expect(f.detach).toHaveBeenCalledOnce();
+        expect(f.camp3dWalk.attachSource).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the plot and detaches on shutdown, before anything that can throw', () => {
+        const f = campFixture();
+        f.attach();
+        Object.assign(f.scene, { stagingGeneration: 0, structureLoad: 0 });
+        // The rest of the plot's teardown has nothing to tear down on this bare scene and may throw.
+        try {
+            Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
+        } catch { /* see above */ }
+        expect(f.camp3dWalk.leavePlot).toHaveBeenCalledOnce();
+        expect(f.home3dWalk.leaveRoom).not.toHaveBeenCalled();
+        expect(f.detach).toHaveBeenCalledOnce();
+        expect(Reflect.get(f.scene, 'detachCamp3d')).toBeUndefined();
+    });
+
+    it("the room scene's shutdown leaves the room, never the camp", () => {
+        const f = campFixture({ roomScene: true });
+        Object.assign(f.scene, { stagingGeneration: 0, structureLoad: 0 });
+        try {
+            Reflect.get(PlotScene.prototype, 'onShutdown').call(f.scene);
+        } catch { /* as above */ }
+        expect(f.home3dWalk.leaveRoom).toHaveBeenCalledOnce();
+        expect(f.camp3dWalk.leavePlot).not.toHaveBeenCalled();
+    });
+
+    it("facts are the camp in plot-world px: painting, yard origin and room, the house on the map's door, the sign", () => {
+        const f = campFixture();
+        const yard = { id: 'yard', w: 5, h: 5, placed: [] };
+        Object.assign(f.scene, {
+            descriptor: { key: 'PlotScene', cacheKey: 'plot-forest', image: 'feature/district/forest.png' },
+            map: { widthPx: 480, heightPx: 336 },
+            yardOrigin: { x: 200, y: 120 },
+            anchors: { door: { x: 260, y: 180 }, sign: { x: 300, y: 200 } },
+            spawnPoint: { x: 1, y: 1 },
+            viewStructure: () => ({ sheet: 'Tent.None', art: { w: 48, h: 48 } }),
+            sheetLoader: { exists: (_kind: string, key: string) => key === 'Tent.None' },
+            loadedHouseVisual: () => null,
+            yardRoom: () => yard,
+        });
+        const facts = Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene);
+        expect(facts).toEqual({
+            terrainId: 'forest',
+            painting: { key: 'plot-forest-below', image: 'feature/district/forest.png', w: 480, h: 336 },
+            yardOrigin: { x: 200, y: 120 },
+            yard,
+            house: { sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 } },
+            sign: { x: 300, y: 200 },
+        });
+        // Copies of the scene's points, so the view cannot move the yard.
+        expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));
+        // No sheet yet, no sign on this map, no yard: nulls, never a guess.
+        Object.assign(f.scene, { sheetLoader: { exists: () => false }, anchors: {}, yardRoom: () => undefined });
+        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ house: null, sign: null, yard: null });
+    });
+
+    it('the frame is the walker, the ghosts on this plot, the prompt, the chat and the camera, in plot px', () => {
+        const f = campFixture();
+        const sprite = { x: 488, y: 336 };
+        Object.assign(f.scene, {
+            player: { sprite, direction: 'up', isMoving: true, running: true },
+            leader: { species: 'Pikachu', shiny: true },
+            sitting: undefined,
+            residentSprites: new Map(),
+            interactPrompt: { text: '[E] Sign', visible: true },
+            promptAnchor: { x: 300, y: 200 },
+            session: { selfId: 'me', peers: () => [{
+                peerId: 'mate', name: 'Mate', species: 'Eevee', badge: '', floor: 0, hp: 1, maxHp: 1,
+                x: 340, y: 264, location: 'plot', homeOwner: 'owner', homeRoom: '', dir: 'left', mv: 1, lastSeen: 0,
+            }, {
+                peerId: 'indoors', name: 'In', species: 'Mew', badge: '', floor: 0, hp: 1, maxHp: 1,
+                x: 1, y: 1, location: 'plot', homeOwner: 'owner', homeRoom: 'main', dir: 'left', mv: 0, lastSeen: 0,
+            }] },
+            visits: { plotKey: () => 'owner' },
+            friendPlots: { lot: () => null },
+            cameras: { main: { midPoint: { x: 480, y: 300 }, _follow: sprite } },
+        });
+        // `chatBubbles` is the district's getter over its chat layer.
+        Object.defineProperty(f.scene, 'chatBubbles', { value: { describe: () => [{ speakerId: 'self', text: 'hello', metrics: null }] } });
+        const frame = Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene);
+        expect(frame).toEqual({
+            terrainId: 'forest',
+            leader: { species: 'Pikachu', variant: { shiny: true }, x: 488, y: 336, dir: 'up', moving: true, running: true, sitting: false },
+            ghosts: [{ id: 'mate', species: 'Eevee', variant: {}, x: 340, y: 264, dir: 'left', moving: true }],
+            residents: [],
+            prompt: { text: '[E] Sign', x: 300, y: 200 },
+            chat: [{ speaker: 'self', text: 'hello' }],
+            camera: { x: 480, y: 300, following: true },
+        });
+        // A cutscene's pan: the camera has let go of the walker.
+        Object.assign(f.scene, { cameras: { main: { midPoint: { x: 100, y: 90 }, _follow: null } } });
+        expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene).camera).toEqual({ x: 100, y: 90, following: false });
+        // No walker: no frame.
+        Object.assign(f.scene, { player: undefined });
+        expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene)).toBeNull();
+    });
+
+    it("J outdoors toggles the camp's view; in the room, the room's; never while UI owns input", () => {
+        const outdoors = campFixture();
+        Reflect.get(PlotScene.prototype, 'toggle3dView').call(outdoors.scene);
+        expect(outdoors.camp3dWalk.toggle).toHaveBeenCalledOnce();
+        expect(outdoors.home3dWalk.toggle).not.toHaveBeenCalled();
+
+        const room = campFixture({ roomScene: true });
+        Reflect.get(PlotScene.prototype, 'toggle3dView').call(room.scene);
+        expect(room.home3dWalk.toggle).toHaveBeenCalledOnce();
+        expect(room.camp3dWalk.toggle).not.toHaveBeenCalled();
+
+        const captured = campFixture();
+        Object.assign(captured.scene, { isUiCaptured: () => true });
+        Reflect.get(PlotScene.prototype, 'toggle3dView').call(captured.scene);
+        expect(captured.camp3dWalk.toggle).not.toHaveBeenCalled();
+    });
+
+    it('the real keydown listener routes HOME_VIEW_3D outdoors to the camp toggle, and not a key repeat', async () => {
+        const f = welcomeFixture();
+        const keydown = vi.fn();
+        Object.assign(f.scene, {
+            stagingOwner: 1,
+            cameras: { main: { once: vi.fn() } },
+            crashReports: { reportRejection: vi.fn(() => vi.fn()) },
+            loadShadowArt: vi.fn(async () => undefined),
+            loadGlintArt: vi.fn(async () => undefined),
+            rollGardenDay: vi.fn(async () => undefined),
+            seedCampFlowers: vi.fn(async () => undefined),
+            refreshYard: vi.fn(async () => undefined),
+            watchYard: vi.fn(),
+            createCampScenery: vi.fn(async () => undefined),
+            loadFriendPlots: vi.fn(async () => undefined),
+            saySettledLine: vi.fn(async () => undefined),
+            time: { addEvent: vi.fn() },
+            input: { on: vi.fn(), keyboard: { on: keydown } },
+            events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
+            bindings: { actionFor: vi.fn(() => INPUT_ACTIONS.HOME_VIEW_3D), buttonsFor: () => [] },
+            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), toggle: vi.fn() },
+        });
+        await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
+        const camp3dWalk = Reflect.get(f.scene, 'camp3dWalk') as { attachSource: ReturnType<typeof vi.fn>; toggle: ReturnType<typeof vi.fn> };
+        // The plot stood on a pilot camp: attached once the yard was up.
+        expect(camp3dWalk.attachSource).toHaveBeenCalledOnce();
+        const handler = keydown.mock.calls.find(([event]) => event === 'keydown')?.[1] as (event: KeyboardEvent) => void;
+        expect(handler).toBeTypeOf('function');
+        handler({ repeat: false, target: null } as unknown as KeyboardEvent);
+        expect(camp3dWalk.toggle).toHaveBeenCalledOnce();
+        handler({ repeat: true, target: null } as unknown as KeyboardEvent);
+        expect(camp3dWalk.toggle).toHaveBeenCalledOnce();
+        expect((Reflect.get(f.scene, 'home3dWalk') as { toggle: ReturnType<typeof vi.fn> }).toggle).not.toHaveBeenCalled();
+    });
+
+    it('every road off the camp awaits leavePlot first: the door, a Friend Area, an exit', async () => {
+        const f = campFixture();
+        const order: string[] = [];
+        f.camp3dWalk.leavePlot.mockImplementation(async () => { order.push('leave'); });
+        const player = { sprite: {}, inputLocked: false };
+        Object.assign(f.scene, {
+            player,
+            departing: false,
+            scene: { isActive: () => true },
+            fadeOut: vi.fn(async () => { order.push('fade'); }),
+            transitionToLazy: vi.fn(async () => { order.push('transition'); }),
+            transitionToKey: vi.fn(() => { order.push('transition'); }),
+        });
+        await (f.scene as unknown as { visitCamp(slug: string): Promise<boolean> }).visitCamp('tiny-woods');
+        expect(order).toEqual(['leave', 'fade', 'transition']);
+
+        order.length = 0;
+        Object.assign(f.scene, { departing: false });
+        await Reflect.get(PlotScene.prototype, 'departTo').call(f.scene, { to: 'HubWorld', spawnOnArrival: 'plot' });
+        expect(order).toEqual(['leave', 'transition']);
+
+        // The door: a cancelled swing never leaves; an open one leaves before the fade and hand-off.
+        order.length = 0;
+        const visuals = { play: vi.fn(async () => { order.push('door'); return 'cancelled'; }), stage: vi.fn() };
+        Object.assign(f.scene, {
+            departing: false,
+            stagingGeneration: 1,
+            visits: { operation: () => 1 },
+            houseVisuals: visuals,
+            handoffInterior: vi.fn(async () => { order.push('handoff'); }),
+        });
+        await Reflect.get(PlotScene.prototype, 'enterInterior').call(f.scene);
+        expect(order).toEqual(['door']);
+        expect(Reflect.get(f.scene, 'departing')).toBe(false);
+        order.length = 0;
+        visuals.play.mockImplementation(async () => { order.push('door'); return 'open'; });
+        await Reflect.get(PlotScene.prototype, 'enterInterior').call(f.scene);
+        expect(order).toEqual(['door', 'leave', 'handoff']);
     });
 });

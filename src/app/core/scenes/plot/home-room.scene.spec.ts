@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { homeCraftingOpening, resolveHomeInteract } from '../../../shared/lib/home/home-interact';
 import { EXTERIOR_ID, type RoomLayout } from '../../../shared/lib/home/placement';
 import { PlotScene } from './plot.scene';
+import { HomeRoomScene } from './home-room.scene';
 import { DistrictScene } from '../district/district.scene';
 
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
@@ -264,6 +265,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         const subject = {
             stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
             editor: { setInsideHouse: () => { throw new Error('teardown'); } },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
         };
         try {
             expect(() => staging.onShutdown.call(subject)).toThrow('teardown');
@@ -327,5 +329,21 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             // …and still without the editor: a slot is never the house's to edit.
             expect(slot.subject.editor.setInsideHouse).toHaveBeenLastCalledWith(false);
         });
+    });
+});
+
+
+// ─── the room scene and the camp's 3D view (ticket #3303) ───
+describe('the dedicated room scene never touches the camp view', () => {
+    it('toggles the room walk on J, and its facts are never asked for the camp', () => {
+        const camp3dWalk = { pilots: vi.fn(() => true), attachSource: vi.fn(), toggle: vi.fn(), leavePlot: vi.fn(async () => {}) };
+        const home3dWalk = { toggle: vi.fn() };
+        const scene = Object.create(HomeRoomScene.prototype) as HomeRoomScene;
+        Object.assign(scene, { roomScene: true, camp3dWalk, home3dWalk, isUiCaptured: () => false });
+        Reflect.get(PlotScene.prototype, 'attachCamp3d').call(scene);
+        Reflect.get(PlotScene.prototype, 'toggle3dView').call(scene);
+        expect(camp3dWalk.attachSource).not.toHaveBeenCalled();
+        expect(camp3dWalk.toggle).not.toHaveBeenCalled();
+        expect(home3dWalk.toggle).toHaveBeenCalledOnce();
     });
 });

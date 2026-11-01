@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { ROOM_ORIGIN } from './room-map';
-import { roomFrame, roomPeers } from './room-frame';
+import { peerGhostFrame, roomFrame, roomPeers } from './room-frame';
 import type { RoomFrameInput } from './room-frame';
 
 function peer(over: Partial<PeerPresence> = {}): PeerPresence {
@@ -114,6 +114,13 @@ describe('roomFrame (doc 58 §1.2)', () => {
         // The yard's own room key ('') takes the yard's peers, and an older
         // peer with no room field stands there too.
         expect(roomPeers(peers, input({ roomKey: '' })).map(p => p.peerId)).toEqual(['in-the-yard', 'older-peer']);
+    });
+
+    it('builds a ghost in world px first, and the room frame moves THAT into cell space', () => {
+        const ghost = peerGhostFrame(peer());
+        expect(ghost).toEqual({ id: 'mate', species: 'Eevee', variant: {}, x: 40, y: 64, dir: 'left', moving: true });
+        expect(roomFrame(input({ peers: [peer()] })).ghosts[0])
+            .toEqual({ ...ghost, x: ghost.x - ROOM_ORIGIN.x, y: ghost.y - ROOM_ORIGIN.y });
     });
 
     it('dresses a ghost in its town coat and faces down when its dir is junk', () => {
