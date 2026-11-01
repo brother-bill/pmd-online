@@ -35,6 +35,7 @@ committed output is out of date instead of rewriting it.
 | [`generate-credits.ts`](generate-credits.ts) | `generate:credits`; `--check` is `validate:credits` | The Settings → Credits table |
 | [`generate-asset-attribution.ts`](generate-asset-attribution.ts) | `generate:asset-attribution` | The attribution records in `public/asset-attribution/`, read-only against the CDN; helpers in [`assets/`](assets/) |
 | [`generate-save-schema-fixture.ts`](generate-save-schema-fixture.ts) | `generate:save-schema-fixture` | The save-migration spec's fixture; run after any `database.schema.ts` change |
+| [`i18n-state.ts`](i18n-state.ts) | `i18n:state`; `--check` is in `validate:content`; `--report`, `--mark <locale> <key...>`, `--mark-all <locale>` | `i18n/translation-state.json`, the per-locale record of which English each es and ja string was written against (`translation-state` in `@singularity/pmd-contracts`); also rewrites a pack that does not round-trip through `serializePack`. Spec: [`i18n-state.spec.ts`](i18n-state.spec.ts) |
 | [`generate-zone-registry.ts`](generate-zone-registry.ts) | `generate:zone-registry <manifest>` (accepts `--check`) | The zone registry table and its frozen input manifest |
 | [`beatmap.py`](beatmap.py) | `generate:beatmap` | Rhythm-minigame charts from the song's audio ([`README-beatmap.md`](README-beatmap.md)) |
 | [`emit-map-obstacles.ts`](emit-map-obstacles.ts) | `emit:map-obstacles <map>` | An outdoor map's collision fixture, for `station-reach.ts` |
@@ -51,8 +52,8 @@ committed output is out of date instead of rewriting it.
 
 They change nothing and exit non-zero on a problem. `pnpm run
 validate:content` runs the content set together (the dungeon registry, item
-textures, story keys, the market-item and evolution-edge `--check`s, and the
-boot's CDN files).
+textures, story keys, the translation-state manifest, the market-item and
+evolution-edge `--check`s, and the boot's CDN files).
 Several of them HEAD-check the live CDN, so they need the network.
 
 | File | `pnpm run` | Checks |
@@ -60,6 +61,7 @@ Several of them HEAD-check the live CDN, so they need the network.
 | [`validate-dungeon-registry.ts`](validate-dungeon-registry.ts) | `validate:content` | The 104-dungeon registry, its bosses and spawn tables, and every tileset on the CDN (doc 02 §7) |
 | [`validate-boot-assets.ts`](validate-boot-assets.ts) | `validate:boot-assets`, `validate:content` | Every CDN file the first load asks for before the main menu (the boot wordmark at 1x and 2x, the menus' frame, UI blips, menu paintings, the title films and songs), HEAD-checked: each has an in-app fallback, so a missing one is otherwise silent (doc 40 §1.1) |
 | [`validate-story-keys.ts`](validate-story-keys.ts) | `validate:story-keys`, `validate:content` | Every `story.*`, `dungeon.log.*` and `transfer.*` key used in code exists in `en.json` |
+| [`i18n-state.ts`](i18n-state.ts) `--check` | `i18n:state -- --check`, `validate:content` | `i18n/translation-state.json` is reconciled with the three packs and each pack round-trips through `serializePack`; `src/app/i18n-keys.spec.ts` asserts the same in the unit suite. Stale translations are reported (`--report`), never failed |
 | [`verify-spritecollab-bytes.ts`](verify-spritecollab-bytes.ts) | `verify:spritecollab-bytes` | The served sprites and portraits, byte for byte, against SpriteCollab |
 | [`patch-notes/validate.mjs`](patch-notes/validate.mjs) | `validate:patch-notes` | `docs/patch-notes/` before anything is published from it, through the reader in [`patch-notes/notes.mjs`](patch-notes/notes.mjs) that the publish script shares |
 | [`patch-notes/publish-backfill.mjs`](patch-notes/publish-backfill.mjs) | — | Not a check: the owner's one-off publish of the backfilled notes as tags and GitHub Releases, with their own `gh` login |

@@ -815,6 +815,30 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   the hole takes: the registry's own list when there is one, otherwise a
   `members<Union>()` list, which `tsc -p tsconfig.spec.json` holds to the
   union. An unregistered template fails the spec.
+- **Translation state** (`i18n/translation-state.json`, beside `public/`,
+  never inside it: it is not a site asset). Per key and per locale it
+  records the hash of the ENGLISH each es and ja string was written
+  against, by the rules of `translation-state` in `@singularity/pmd-contracts`
+  (never a local copy; api-time's translation endpoints read the same
+  module). `scripts/i18n-state.ts` maintains it:
+  - Editing `en.json` needs nothing. The translations of that line go
+    STALE by computation; `pnpm run i18n:state -- --report` counts them
+    per locale (`--verbose` lists the keys), and nothing fails on a stale
+    count, ever.
+  - Adding a translation to `es.json` or `ja.json` needs
+    `pnpm run i18n:state`: it records today's English hash for it (and
+    drops the record of a key removed from `en.json`).
+  - Catching an es or ja string up by hand needs
+    `pnpm run i18n:state -- --mark <locale> <key...>` (or
+    `--mark-all <locale>` for every stale key), because the string
+    already has a record and reconciling never overwrites one.
+  - `pnpm run i18n:state -- --check` fails when the manifest would change,
+    or when a pack is not byte for byte `serializePack` of itself (four-space
+    JSON, integer-like keys first in an object, which is where `JSON.parse`
+    puts them anyway; api-time refuses to write a pack that is not). It is
+    chained in `validate:content`, and `src/app/i18n-keys.spec.ts` asserts
+    the same two things in the unit suite, so the deploy's test job runs it
+    twice. Both fixes are `pnpm run i18n:state`, then commit.
 - The packs load as `i18n/<lang>.json?v=<version.json version>`
   (`build-stamped-translate-loader.ts`, listed after `provideTranslation`
   in `app.config.ts`). The host sends no Cache-Control for them, and a pack

@@ -2237,6 +2237,8 @@
                 },
                 "anthony-hater": {
                     "1": "Hey. Is your name Anthony?",
+                    "2": "I want one quiet day without an Anthony. Just one.",
+                    "3": "We don't say that name here. Anthony. …Now look what you've made me do.",
                     "1-opt": {
                         "no": "No.",
                         "yes": "Yes."
@@ -2245,46 +2247,44 @@
                         "yes": "AKHTOOP.",
                         "no": "Best of luck."
                     },
-                    "2": "I want one quiet day without an Anthony. Just one.",
-                    "3": "We don't say that name here. Anthony. …Now look what you've made me do.",
                     "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
                 }
             },
             "poi": {
                 "crossroads": {
-                    "name": "Crossroads Stone",
                     "1": "A circle of stone is set into the crossroads. Its rings are worn smooth by countless feet.",
-                    "2": "Every road out of town starts here. You can feel the square's bustle all around you."
+                    "2": "Every road out of town starts here. You can feel the square's bustle all around you.",
+                    "name": "Crossroads Stone"
                 },
                 "grove": {
-                    "name": "Walled Grove",
                     "1": "Old trees stand inside a ring of mossy stone. No path leads in.",
-                    "2": "The leaves rustle softly, though there's no wind at all."
+                    "2": "The leaves rustle softly, though there's no wind at all.",
+                    "name": "Walled Grove"
                 },
                 "moat": {
-                    "name": "Still Moat",
                     "1": "A ring of still water wraps around the grove's wall. Your reflection looks back at you.",
-                    "2": "A few fallen leaves turn slow circles on the surface."
+                    "2": "A few fallen leaves turn slow circles on the surface.",
+                    "name": "Still Moat"
                 },
                 "mailbox": {
-                    "name": "Mailbox",
                     "1": "A little mailbox on a post. It's empty. Someone has already collected today's letters.",
-                    "2": "Scratched into its side: \"PELIPPER WAS HERE.\""
+                    "2": "Scratched into its side: \"PELIPPER WAS HERE.\"",
+                    "name": "Mailbox"
                 },
                 "stone": {
-                    "name": "Standing Stone",
                     "1": "A pointed stone stands alone in the grass. Nobody seems to remember who put it there.",
-                    "2": "It's warm to the touch, as if it has been soaking up sunlight for a very long time."
+                    "2": "It's warm to the touch, as if it has been soaking up sunlight for a very long time.",
+                    "name": "Standing Stone"
                 },
                 "stump": {
-                    "name": "Old Stump",
                     "1": "A broad stump at the edge of the forest. You count the rings... and lose track somewhere past a hundred.",
-                    "2": "Someone has left a single acorn on top of it."
+                    "2": "Someone has left a single acorn on top of it.",
+                    "name": "Old Stump"
                 },
                 "river": {
-                    "name": "River",
                     "1": "Clear water rushes under the bridge on its way south. Smooth pebbles shine on the riverbed.",
-                    "2": "The sound of the water drowns out the square's chatter for a moment."
+                    "2": "The sound of the water drowns out the square's chatter for a moment.",
+                    "name": "River"
                 }
             },
             "sleeper": {
@@ -5953,34 +5953,34 @@
                 },
                 "poi": {
                     "picnic": {
-                        "name": "Picnic Blanket",
                         "1": "A red checked blanket on the lawn, with a basket and somebody's half-finished lunch on it.",
-                        "2": "The family nearby keeps glancing over. It's theirs, and they'd like you to know it."
+                        "2": "The family nearby keeps glancing over. It's theirs, and they'd like you to know it.",
+                        "name": "Picnic Blanket"
                     },
                     "stall-row": {
-                        "name": "Stall Row",
                         "1": "The stalls stand shoulder to shoulder along the road, a brick wall between each one.",
-                        "2": "The traders call prices over the walls to each other all day. Nobody remembers who started it."
+                        "2": "The traders call prices over the walls to each other all day. Nobody remembers who started it.",
+                        "name": "Stall Row"
                     },
                     "water-jar": {
-                        "name": "Clay Jar",
                         "1": "A clay jar sits at the end of the stall wall, brimming with rainwater.",
-                        "2": "The traders take turns filling it. Today is somebody's turn, and nobody will say whose."
+                        "2": "The traders take turns filling it. Today is somebody's turn, and nobody will say whose.",
+                        "name": "Clay Jar"
                     },
                     "hedge-west": {
-                        "name": "West Hedgerow",
                         "1": "Round hedges line the west road, every one clipped to the same height.",
-                        "2": "One of them is very slightly lopsided. Somebody is going to hear about it."
+                        "2": "One of them is very slightly lopsided. Somebody is going to hear about it.",
+                        "name": "West Hedgerow"
                     },
                     "hedge-east": {
-                        "name": "East Hedgerow",
                         "1": "Hedges flank the lane down the yard's east side, so walking it feels like arriving somewhere.",
-                        "2": "A ribbon is tied around one branch. Somebody was told to meet somebody here."
+                        "2": "A ribbon is tied around one branch. Somebody was told to meet somebody here.",
+                        "name": "East Hedgerow"
                     },
                     "shade-tree": {
-                        "name": "Shade Tree",
                         "1": "A broad tree stands alone in the middle of the lawn.",
-                        "2": "Its shade creeps around the trunk as the day goes on. Whoever wants a nap follows it."
+                        "2": "Its shade creeps around the trunk as the day goes on. Whoever wants a nap follows it.",
+                        "name": "Shade Tree"
                     }
                 }
             },
@@ -5997,34 +5997,34 @@
                 },
                 "poi": {
                     "dock": {
-                        "name": "Ferry Freight",
                         "1": "Crates and a barrel wait on the sand for the ferry, each one stamped with a different town's mark.",
-                        "2": "A lifebuoy leans against the pile. It looks like it has never once been needed."
+                        "2": "A lifebuoy leans against the pile. It looks like it has never once been needed.",
+                        "name": "Ferry Freight"
                     },
                     "palm-west": {
-                        "name": "West Palm",
                         "1": "A palm leans out of the undergrowth, heavy with coconuts that never seem to fall.",
-                        "2": "Its trunk is scored with little marks at different heights. Somebody has been measuring how much they've grown."
+                        "2": "Its trunk is scored with little marks at different heights. Somebody has been measuring how much they've grown.",
+                        "name": "West Palm"
                     },
                     "palm-east": {
-                        "name": "East Palm",
                         "1": "A palm stands beside the road down from town: the first thing travellers see of the camp.",
-                        "2": "The coconuts look ripe. Nobody has worked out how to reach them without a very tall friend."
+                        "2": "The coconuts look ripe. Nobody has worked out how to reach them without a very tall friend.",
+                        "name": "East Palm"
                     },
                     "plinth-west": {
-                        "name": "Empty Plinth",
                         "1": "Nothing stands here, but the ground is pressed flat in a perfect square, and your feet won't step onto it.",
-                        "2": "The centre plinth has its spring. Whatever stood on this one left long ago, and the camp keeps its square clear anyway."
+                        "2": "The centre plinth has its spring. Whatever stood on this one left long ago, and the camp keeps its square clear anyway.",
+                        "name": "Empty Plinth"
                     },
                     "plinth-east": {
-                        "name": "Empty Plinth",
                         "1": "A bare, flat square, the twin of the one across the path.",
-                        "2": "Campers leave a shell on its edge now and then, for whoever it is that's coming back."
+                        "2": "Campers leave a shell on its edge now and then, for whoever it is that's coming back.",
+                        "name": "Empty Plinth"
                     },
                     "tide-line": {
-                        "name": "Tide Line",
                         "1": "The grass gives way to a ragged edge of earth, and then the sea.",
-                        "2": "Shells, driftwood, a lost button... the tide leaves something different every morning."
+                        "2": "Shells, driftwood, a lost button... the tide leaves something different every morning.",
+                        "name": "Tide Line"
                     }
                 }
             }
