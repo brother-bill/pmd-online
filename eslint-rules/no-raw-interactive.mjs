@@ -20,6 +20,11 @@
  *   are not reported: they are lib or feature components with their own
  *   templates, linted on their own.
  *
+ * Not a control: a focus PARKING point, `tabindex="-1"` (static) plus
+ * `data-lib-focus-target` and nothing else here (no role, no click) — a
+ * heading or panel that script focuses after its trigger is gone. The ring
+ * and interaction-style rules already read that marker the same way.
+ *
  * Other native form fields (`input`, `select`, `textarea`) are not reported.
  *
  * Existing violations are on the counted, shrinking allowlist in
@@ -45,6 +50,11 @@ function has(node, name) {
 
 function staticValue(node, name) {
     return node.attributes.find(a => String(a.name).toLowerCase() === name)?.value;
+}
+
+/** A script-only focus target: static tabindex="-1" marked data-lib-focus-target. */
+function isFocusTarget(node) {
+    return staticValue(node, 'tabindex') === '-1' && has(node, 'data-lib-focus-target');
 }
 
 /** @type {import('eslint').Rule.RuleModule} */
@@ -98,7 +108,7 @@ export default {
                 if (NATIVE.has(name) || libDepth > 0) return;
                 const how = [];
                 if (staticValue(node, 'role') === 'button') how.push('role="button"');
-                if (has(node, 'tabindex')) how.push('tabindex');
+                if (has(node, 'tabindex') && !isFocusTarget(node)) how.push('tabindex');
                 if (node.outputs.some(o => o.name === 'click')) how.push('(click)');
                 if (how.length) add(node, 'homeMadeControl', { name, how: how.join(', ') });
             },

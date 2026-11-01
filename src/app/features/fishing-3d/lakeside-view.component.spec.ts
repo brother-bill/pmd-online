@@ -697,9 +697,10 @@ describe('LakesideViewComponent — the reel: hold to lift the band', () => {
         expect(reel.querySelector<HTMLElement>('.reel-fish')!.style.bottom).toBe('60%');
         const meter = reel.querySelector<HTMLElement>('[role="progressbar"]')!;
         expect(meter.getAttribute('aria-label')).toBe('story.fishing.ui.lake.reel.meter');
-        // In tens, so a reader is not told every frame.
-        expect(meter.getAttribute('aria-valuenow')).toBe('50');
-        expect(reel.querySelector<HTMLElement>('.reel-meter-fill')!.style.height).toBe('45%');
+        // Read out in tens, so a reader is not told every frame; the fill is exact.
+        expect(meter.getAttribute('aria-valuetext')).toBe('50%');
+        expect(meter.getAttribute('aria-valuenow')).toBe('45');
+        expect(meter.querySelector<HTMLElement>('.lib-progress-bar__fill')!.style.height).toBe('45%');
         // Off the fish: said in words, not colour alone (1.4.1).
         expect(reel.querySelector('.reel-state')?.textContent).toContain('story.fishing.ui.lake.reel.off');
         expect(band.classList).not.toContain('reel-band--on');

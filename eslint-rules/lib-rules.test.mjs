@@ -35,6 +35,8 @@ templates.run('no-raw-interactive', noRawInteractive, {
         { code: '<a href="/wiki">Wiki</a><input type="range" libGameRange>', filename: feature },
         { code: '<input type="text"><input type="checkbox">', filename: feature },
         { code: '<app-thing (click)="x()"></app-thing>', filename: feature },
+        // A focus parking point is not a control.
+        { code: '<h2 id="t" tabindex="-1" data-lib-focus-target>Title</h2>', filename: feature },
         // Inside the lib, controls are built from raw elements.
         { code: '<button type="button" class="row" (click)="x()">x</button>', filename: lib },
         // Allowlisted at its exact count.
@@ -53,6 +55,9 @@ templates.run('no-raw-interactive', noRawInteractive, {
         { code: '<a (click)="go()">Go</a>', filename: feature, errors: [{ messageId: 'anchorWithoutHref' }] },
         { code: '<div class="card" tabindex="0" (click)="pick()">x</div>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
         { code: '<span role="button">x</span>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
+        // The marker excuses only a static -1: a tab stop, or a click, is still a control.
+        { code: '<h2 tabindex="0" data-lib-focus-target>x</h2>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
+        { code: '<h2 tabindex="-1" data-lib-focus-target (click)="x()">x</h2>', filename: feature, errors: [{ messageId: 'homeMadeControl' }] },
         // Over its count: every violation is reported.
         {
             code: '<button type="button">a</button><button type="button">b</button>',

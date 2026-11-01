@@ -13,7 +13,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibProgressBarComponent, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { DialogService } from '../../core/services/dialog/dialog.service';
@@ -196,7 +196,7 @@ const SCENE_KEYS = {
  *   says where to find it.
  */
 @Component({
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, LibProgressBarComponent],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -345,18 +345,14 @@ const SCENE_KEYS = {
                                 </svg>
                             </div>
                         </div>
-                        <div
+                        <lib-progress-bar
                             class="reel-meter"
-                            role="progressbar"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                            [attr.aria-valuenow]="reelMeterPercent()"
-                            [attr.aria-label]="t('story.fishing.ui.lake.reel.meter')">
-                            <div
-                                class="reel-meter-fill"
-                                [style.height.%]="reel.progress * 100"
-                                [style.background]="reelMeterColour()"></div>
-                        </div>
+                            mode="determinate"
+                            orientation="vertical"
+                            [value]="reelMeterFill()"
+                            [ariaValueText]="reelMeterValueText()"
+                            [ariaLabel]="t('story.fishing.ui.lake.reel.meter')"
+                            [style.--lib-pb-color]="reelMeterColour()" />
                     </div>
                     <p class="reel-state" [class.reel-state--on]="reel.inZone">
                         <span aria-hidden="true">{{ reel.inZone ? '●' : '○' }}</span>
@@ -737,21 +733,15 @@ const SCENE_KEYS = {
                     transform: translateX(3px) rotate(6deg);
                 }
             }
-            /* The catch meter: red when nearly lost, green when nearly landed. */
+            /* The catch meter, a vertical lib-progress-bar: red when nearly
+               lost, green when nearly landed (its colour is bound per frame).
+               Height auto so the reel body's row stretches it to the column. */
             .reel-meter {
-                position: relative;
+                --lib-pb-track: rgb(40, 44, 52);
                 width: 14px;
+                height: auto;
                 border-radius: 7px;
                 border: 1px solid rgba(255, 255, 255, 0.5);
-                background: rgb(40, 44, 52);
-                overflow: hidden;
-            }
-            .reel-meter-fill {
-                position: absolute;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                background: rgb(255, 90, 64);
             }
             /* While reeling the button is the big hold target: wider and taller. */
             .lake-action--reel {
@@ -849,8 +839,10 @@ export class LakesideViewComponent {
             strike: this.inputDevice.binding(INPUT_ACTIONS.FISHING_STRIKE),
         }),
     );
-    /** The meter's value for a reader, in tens, so it does not churn every frame. */
-    protected readonly reelMeterPercent = computed(() => Math.round((this.reel()?.progress ?? 0) * 10) * 10);
+    /** The meter's fill in percent, to a tenth (finer than a pixel, and no float tail in aria-valuenow). */
+    protected readonly reelMeterFill = computed(() => Math.round((this.reel()?.progress ?? 0) * 1000) / 10);
+    /** What a reader hears for the meter: tens, so they are not told every frame. */
+    protected readonly reelMeterValueText = computed(() => `${Math.round((this.reel()?.progress ?? 0) * 10) * 10}%`);
     /** Red when nearly lost, green when nearly landed (FriendSlop's lerp); the height says it too. */
     protected readonly reelMeterColour = computed(() => {
         const k = this.reel()?.progress ?? 0;
