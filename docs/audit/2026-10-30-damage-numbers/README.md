@@ -75,3 +75,45 @@ The dungeon shares the number. Tiny Woods B1F at the base zoom: a number
 over the leader through the scene's own `showDamageNumber`
 (`__pmdTestApi.popLeaderDamageNumber`):
 ![dungeon](after-dungeon.png)
+
+## Follow-up, 2026-11-01: a notch smaller
+
+Owner: "the dungeon damage numbers are so big now (maybe because of font
+scaling stuff), which is fine. but its ok if it was a little smaller in the
+dungeon, and in colosseum. just not as hard to see as before. (the colosseum
+was the main reason i wanted to make the numbers bigger, not actual dungeon
+crawling)."
+
+What decides the size on screen is the raster, not the floor alone: a world
+label's glyph box is a whole multiple of 16 device px (`worldTextRaster`), so
+on a DPR 1 screen a number can only be 16, 32 or 48 CSS px, on DPR 2 a
+multiple of 8, on DPR 3 of 5.3. The 30 October change raised both the world
+size (7 → 11 px) and the floor (14 → 24 CSS px). On a desktop the floor was
+not what made the dungeon's number big: 11 world px at the dungeon's zoom 5
+is 55 CSS px at 1080p, drawn at 48, with no floor involved. Lowering the floor
+alone to 18 would have drawn exactly what 24 draws on every DPR 1 and DPR 2
+screen at the default text size.
+
+So the world size goes back to 7 and the floor to 18 (`DAMAGE_NUMBER`), with
+the 30 October look (heavy outline, drop shadow, pop, hold) kept. Drawn glyph
+box in CSS px, at the default text size, from `screenTextSize` (pinned by
+`damage-number.spec.ts`):
+
+| screen | scene | before 10-30 (7/14) | 10-30 (11/24) | now (7/18) |
+|---|---|---|---|---|
+| 1920×1080, DPR 1 | dungeon, base zoom | 32 | 48 | **32** |
+| 1920×1080, DPR 1 | Colosseum, zoom 3 / 2 | 16 | 32 | **32** |
+| 1280×720, DPR 1 | dungeon, base zoom | 16 | 32 | **32** |
+| 1280×720, DPR 1 | Colosseum | 16 | 32 | **32** |
+| 2560×1440, DPR 1 | dungeon, base zoom | 48 | 80 | **48** |
+| 2560×1440, DPR 1 | Colosseum, zoom 3 | 32 | 48 | **32** |
+| 1440×900, DPR 2 | dungeon, base zoom | 32 | 48 | **32** |
+| 1440×900, DPR 2 | Colosseum | 16 | 24 | **24** |
+| iPhone 13 Pro, DPR 3 | both | 16 | 26.7 | **21.3** |
+
+The dungeon is one raster step smaller on every screen. The Colosseum keeps
+its 30 October size on a 1080p or DPR 2 desktop, because the only smaller
+step there is the 16 CSS px the owner could not read, and is one step smaller
+on a 1440p screen and on a phone. The crit scale (1.3×) is unchanged. The
+screenshots above are the 30 October record; the owner verifies the feel in
+game once this ships.

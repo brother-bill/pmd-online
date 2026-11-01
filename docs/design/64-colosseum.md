@@ -2136,11 +2136,13 @@ That is spent once, at lock, off the frame loop.
   that hit lands (an area move lands one on each body it reached). A body
   hit again within `numberMergeMs` (250 ms) adds to its live number and
   pops it again instead of drawing a second one on top; older numbers
-  stack. The look is the dungeon's (`damage-number.ts`): its own 24 CSS px
-  floor, a heavy outline and drop shadow, a pop-in, then a float and fade,
-  1.3× on a crit (owner 2026-10-30, "bigger floating over pokemon who get
-  hit"). Until then a bout of 20+ bodies silently dropped any non-crit hit
-  under 5% of max HP.
+  stack. The look is the dungeon's (`damage-number.ts`): its own 18 CSS px
+  floor (24 from 2026-10-30 to 2026-11-01; on a DPR 1 screen both draw 32
+  CSS px, the raster's step), a heavy outline and drop shadow, a pop-in,
+  then a float and fade, 1.3× on a crit (owner 2026-10-30, "bigger floating
+  over pokemon who get hit"; 2026-11-01, "a little smaller … just not as
+  hard to see as before"). Until then a bout of 20+ bodies silently dropped
+  any non-crit hit under 5% of max HP.
 - **HP bars.** One shared `Graphics`, and bars are shown only below max HP.
 - **Camera.** It fits the active pit plus the first crowd tier, at 3× /
   2× / 1.5×.
