@@ -11,6 +11,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
 import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
+import { LibStackedSectionDirective } from '@singularity/ngx-ui';
+import { By } from '@angular/platform-browser';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -71,7 +73,13 @@ describe('BulletinBoardDialogComponent', () => {
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
-                { provide: DialogService, useValue: { open: vi.fn() } },
+                {
+                    provide: DialogService,
+                    // The two reads the document keydown listeners make (the
+                    // tab strip's `drives`, PageOwnerService's pane) when the
+                    // keyboard spec below lets its keys bubble to the document.
+                    useValue: { open: vi.fn(), drivesInput: () => false, inputPane: () => null },
+                },
                 { provide: ItemGrantService, useValue: { grant: vi.fn(), drain: vi.fn() } },
                 {
                     provide: DatabaseService,
@@ -242,6 +250,81 @@ describe('BulletinBoardDialogComponent', () => {
         expect(el.querySelector('.notes')).not.toBeNull();
         expect(el.querySelector('.missions .post-notice')).toBeNull();
         expect(el.querySelector('.missions .wrongness-note')).toBeNull();
+    });
+
+    /**
+     * The floor under the two sections is the lib's, not a hand-built
+     * `min-height` (guidelines/frontend/design-system.md, "Stacked scroll
+     * regions use the library's floor"): the tab panel is the
+     * `libStackedSections` stack, the notes and the jobs are its two named
+     * `libStackedSection` regions, and the jobs' measured row is a `.mission`
+     * inside the `<ul>` rather than the `<ul>` itself.
+     */
+    it('stacks the announcements and the jobs as two named lib sections', async () => {
+        const el = await render();
+        const panel = el.querySelector('.tab-panel')!;
+        expect(panel.classList.contains('lib-stacked-sections')).toBe(true);
+
+        const notes = el.querySelector('.notes')!;
+        const pane = el.querySelector('.pane')!;
+        for (const [section, label] of [[notes, 'Announcements'], [pane, 'Jobs']] as const) {
+            expect(section.parentElement).toBe(panel);
+            expect(section.classList.contains('lib-stacked-section')).toBe(true);
+            expect(section.getAttribute('role')).toBe('region');
+            expect(section.getAttribute('aria-label')).toBe(label);
+            // A section that fits is not a tab stop (WCAG 2.4.3): jsdom lays
+            // nothing out, so nothing overflows here.
+            expect(section.hasAttribute('tabindex')).toBe(false);
+        }
+        expect(pane.querySelector('.missions')).not.toBeNull();
+        expect(pane.querySelector('app-pmd-cursor-rail')).not.toBeNull();
+
+        const jobs = fixture.debugElement.query(By.css('.pane')).injector.get(LibStackedSectionDirective);
+        expect(jobs.rowSelector()).toBe('.mission');
+        expect(fixture.debugElement.query(By.css('.notes')).injector.get(LibStackedSectionDirective).rowSelector()).toBeUndefined();
+
+        // The other tabs have no announcements: the stack is the one jobs section.
+        clickTab(el, 'Story');
+        expect(el.querySelector('.notes')).toBeNull();
+        expect(el.querySelectorAll('.tab-panel > .lib-stacked-section')).toHaveLength(1);
+    });
+
+    /**
+     * The keyboard contract is the lib's: the section that overflows becomes
+     * a tab stop, arrows scroll it as the browser's own scroll keys (the
+     * directive handles none), and Escape is left alone on its way up to
+     * the CDK dialog, which is what closes the board. jsdom has no layout,
+     * so the overflow is pretended, the way the lib's own spec does it.
+     */
+    it('an overflowing section is a tab stop that swallows no key, so arrows scroll it and Escape still closes the dialog', async () => {
+        const el = await render();
+        const notes = el.querySelector<HTMLElement>('.notes')!;
+        // The directive re-checks overflow after every render. A zoneless
+        // tick with nothing dirty renders nothing, so the view is marked the
+        // way a content change would mark it before each detectChanges.
+        const rerender = () => {
+            fixture.changeDetectorRef.markForCheck();
+            fixture.detectChanges();
+        };
+        Object.defineProperty(notes, 'scrollHeight', { configurable: true, get: () => 300 });
+        Object.defineProperty(notes, 'clientHeight', { configurable: true, get: () => 120 });
+        rerender();
+        expect(notes.getAttribute('tabindex')).toBe('0');
+
+        notes.focus();
+        expect(document.activeElement).toBe(notes);
+        const reachedDialog: string[] = [];
+        el.addEventListener('keydown', event => reachedDialog.push(event.key));
+        for (const key of ['ArrowDown', 'ArrowUp', 'PageDown', 'Escape']) {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            notes.dispatchEvent(event);
+            expect(event.defaultPrevented).toBe(false);
+        }
+        expect(reachedDialog).toEqual(['ArrowDown', 'ArrowUp', 'PageDown', 'Escape']);
+
+        Object.defineProperty(notes, 'scrollHeight', { configurable: true, get: () => 120 });
+        rerender();
+        expect(notes.hasAttribute('tabindex')).toBe(false);
     });
     const rescueJob = (extra: Partial<RescueJob> = {}): RescueJob => ({
         id: 42, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 2, seed: '123',
