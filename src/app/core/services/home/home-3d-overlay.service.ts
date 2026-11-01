@@ -4,13 +4,14 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home-style.config';
 import type { HouseDef } from '../../../shared/config/house-registry';
-import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
-import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import type { YardGroundCut } from '../../../shared/lib/home/yard-ground';
 import { FullViewHost } from '../full-view/full-view-host';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
+import type { WalkActorFrame, WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
+
+export type { WalkActorFrame, WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPromptFrame } from './walk-frame';
 
 /** A resident as the 3D view draws one: who, which coat, and the cell they stand on. */
 export interface Home3dResident {
@@ -87,24 +88,22 @@ export interface Home3dSceneFacts {
 }
 
 /**
+ * The frame vocabulary is `walk-frame.ts`, shared with the camp's
+ * `PlotFrame` (ticket #3303); these names stay so nothing under
+ * `features/home-3d` has to change.
+ *
  * A body in the room this frame (doc 58 §1.2). `x`/`y` are cell-space px:
  * the room scene's world px minus `ROOM_ORIGIN` (`room-map.ts`), the origin
  * `propDrawBox` draws furniture from, so the 3D view maps a body exactly as
  * it maps a piece. The point is the body's feet.
  */
-export interface Home3dActorFrame {
-    readonly species: string;
-    readonly variant: SpriteVariant;
-    readonly x: number;
-    readonly y: number;
-    readonly dir: Direction8;
-    readonly moving: boolean;
-}
+export type Home3dActorFrame = WalkActorFrame;
 
 /** A ghost or a resident: an actor with a stable id to key its billboard on. */
-export interface Home3dKeyedActorFrame extends Home3dActorFrame {
-    readonly id: string;
-}
+export type Home3dKeyedActorFrame = WalkKeyedActorFrame;
+
+/** One chat line over a speaker in the room (`Home3dRoomFrame.chat`). */
+export type Home3dChatLine = WalkChatLine;
 
 /**
  * What the room scene is showing RIGHT NOW (doc 58 §1.2), read by the 3D view
@@ -124,22 +123,16 @@ export interface Home3dKeyedActorFrame extends Home3dActorFrame {
  */
 export interface Home3dRoomFrame {
     readonly roomId: string;
-    readonly leader: Home3dActorFrame & { readonly running: boolean; readonly sitting: boolean };
+    readonly leader: WalkLeaderFrame;
     readonly ghosts: readonly Home3dKeyedActorFrame[];
     readonly residents: readonly Home3dKeyedActorFrame[];
-    readonly prompt: { readonly text: string; readonly x: number; readonly y: number } | null;
+    readonly prompt: WalkPromptFrame | null;
     /**
      * The chat lines the 2D room is floating right now (doc 23 §2): who says
      * it — 'self' for our walker, else a ghost's id — and what. The 3D view
      * hangs each over that speaker; a speaker it does not draw is skipped.
      */
     readonly chat?: readonly Home3dChatLine[];
-}
-
-/** One chat line over a speaker in the room (`Home3dRoomFrame.chat`). */
-export interface Home3dChatLine {
-    readonly speaker: string;
-    readonly text: string;
 }
 
 /**

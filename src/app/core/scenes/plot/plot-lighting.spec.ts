@@ -143,6 +143,7 @@ describe('plot lighting profiles', () => {
             terrain: terrainFor('forest'), viewTerrain: () => terrainFor('safari'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
             destroyGhosts: vi.fn(), restartVisit: restart, stageRetired: () => false,
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
         };
         expect(methods.restageForTerrain.call(subject, 'visit')).toBe(true);
         expect(restart).toHaveBeenCalledExactlyOnceWith({ from: 'hub' });
@@ -352,6 +353,7 @@ describe('plot lighting lifecycle', () => {
             suspendOutdoorLighting: () => lighting.suspend(), resumeOutdoorLighting: () => lighting.resume(),
             scene: { isActive: () => true }, roomScene: false, departing: true, restaging: true,
             player: { inputLocked: true }, cameras: { main: { fadeIn: vi.fn() } },
+            attachCamp3d: vi.fn(),
         };
         const fail = new Error('transition failed');
         await expect(methods.handoffInterior.call(subject, async () => {
@@ -378,6 +380,7 @@ describe('plot lighting lifecycle', () => {
             suspendOutdoorLighting: () => order.push('suspend'), resumeOutdoorLighting: () => order.push('resume'),
             scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
             cameras: { main: { fadeIn: vi.fn() } },
+            attachCamp3d: vi.fn(),
         };
         const pending = methods.handoffInterior.call(subject, () => { order.push('fade'); return fade.promise; },
             () => order.push('preserve'), async () => { order.push('transition'); });
@@ -400,6 +403,7 @@ describe('plot lighting lifecycle', () => {
             cameras: { main: { fadeIn: vi.fn() } }, editor: { setInsideHouse: vi.fn() },
             visits: { readOnly: () => false }, houseOpen: true, lotView: () => null,
             viewRoom: () => undefined, home3dWalk: { enterRoom: vi.fn() },
+            attachCamp3d: vi.fn(),
         };
         await methods.handoffInterior.call(subject, () => Promise.resolve(), () => {}, () => Promise.resolve());
         expect(suspend).toHaveBeenCalledOnce(); expect(resume).not.toHaveBeenCalled();
@@ -451,6 +455,7 @@ describe('plot lighting lifecycle', () => {
         const subject = {
             suspendOutdoorLighting: suspend, structureLoad: 0, restaging: true,
             editor: { setInsideHouse: vi.fn() },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
             teardownInterior: () => { throw new Error('destroyed room'); },
         };
         expect(() => methods.onShutdown.call(subject)).toThrow('destroyed room');
