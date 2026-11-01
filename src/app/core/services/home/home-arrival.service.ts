@@ -1,19 +1,21 @@
 import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { ProgressService } from '../progress/progress.service';
-import { StoryStateService } from '../story/story-state.service';
 import { buildGateSnapshot } from '../progression/gate-snapshot';
-import { coldStartAtHome, HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
+import { HOME_ARRIVAL_BEAT } from '../../../shared/lib/story/home-arrival';
 import { migrateStoryRecord } from '../../../shared/lib/story/story-record';
-import { storyCampaigns } from '../../../shared/lib/story/campaign-registry';
-import '../../../shared/lib/story/campaigns';
 
 @Injectable({ providedIn: 'root' })
 export class HomeArrivalService {
     private readonly save = inject(SaveService);
     private readonly progress = inject(ProgressService);
-    private readonly story = inject(StoryStateService);
 
+    /**
+     * Whether Play owes the plot a scene. Only the tutorial's own seam does:
+     * every other returning player, home owner or not, starts in the square's
+     * plaza (owner, 2026-11-01: the square is where players head anyway, and
+     * the plot is one road west of it).
+     */
     async coldStartAtHome(): Promise<boolean> {
         // A persisted welcome does not manufacture a plot in an imported or repaired save.
         if ((await this.save.getHome()).tier === undefined) return false;
@@ -25,7 +27,6 @@ export class HomeArrivalService {
             clearedIds: this.progress.clearedIds(),
             arrivedRegionIds: this.progress.arrivedRegionIds(),
         });
-        const campaigns = await this.story.campaignsRecord();
         // A found child whose family has not yet thanked the team at home:
         // the thanks (and then the welcome) are the plot's to play, and the
         // plot it stands on has been granted. Without the grant, the square
@@ -40,6 +41,6 @@ export class HomeArrivalService {
             profile.storyFlags?.['tutorial-skip-home-pending'] === true) &&
             snapshot.beats.has('act1.tutorial') && snapshot.beats.has('square.plot') &&
             (profile.storyFlags?.['tutorial-skip-home-pending'] === true || !snapshot.beats.has(HOME_ARRIVAL_BEAT))) return true;
-        return coldStartAtHome(snapshot, campaigns, storyCampaigns());
+        return false;
     }
 }

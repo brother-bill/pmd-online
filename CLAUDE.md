@@ -342,7 +342,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`plot-round-trip`), the Guild Grounds' dojo into Marowak's Colosseum for
     one paid bout and out again (`colosseum-solo`, which took
     `guild-grounds-round-trip`'s slot on 2026-10-26),
-    Play into a purchased home (`home-arrival`), the Kecleon shops (`hub`'s
+    a home owner's Play into the plaza and their home one road west
+    (`home-arrival`), the Kecleon shops (`hub`'s
     first test), two players joining Zosma and chatting in the square
     (`zosma-party`'s chat room, its first test), an own Quick Chat line
     (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
