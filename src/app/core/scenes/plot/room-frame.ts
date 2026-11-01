@@ -31,7 +31,7 @@ export function roomPeers(peers: readonly PeerPresence[], here: RoomPeerFilter):
 }
 
 /** A body as the scene holds it: world px, feet. */
-interface WorldActor {
+export interface WorldActor {
     readonly species: string;
     readonly variant: SpriteVariant;
     readonly x: number;
@@ -69,8 +69,13 @@ function direction(dir: string | undefined): Direction8 {
     return DIR_ORDER.find(candidate => candidate === dir) ?? 'down';
 }
 
-function ghostFrame(peer: PeerPresence): Home3dKeyedActorFrame {
-    return cellSpace({
+/**
+ * A peer's ghost as a frame body, in the scene's WORLD px and its town
+ * coat. The room frame moves it into cell space; the camp's (`plot-frame.ts`)
+ * keeps it where it stands.
+ */
+export function peerGhostFrame(peer: PeerPresence): Home3dKeyedActorFrame {
+    return {
         id: peer.peerId,
         species: peer.species,
         variant: peerSpriteVariant(peer, 'town'),
@@ -78,7 +83,7 @@ function ghostFrame(peer: PeerPresence): Home3dKeyedActorFrame {
         y: peer.y,
         dir: direction(peer.dir),
         moving: peer.mv === 1,
-    });
+    };
 }
 
 /**
@@ -95,7 +100,7 @@ export function roomFrame(input: RoomFrameInput): Home3dRoomFrame {
     return {
         roomId: input.roomKey,
         leader,
-        ghosts: roomPeers(input.peers, input).map(ghostFrame),
+        ghosts: roomPeers(input.peers, input).map(peer => cellSpace(peerGhostFrame(peer))),
         residents: input.residents.map((resident): Home3dKeyedActorFrame => cellSpace(resident)),
         prompt: prompt?.visible && prompt.text.trim()
             ? { text: prompt.text, x: anchor.x, y: anchor.y }

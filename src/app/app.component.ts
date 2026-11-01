@@ -1,6 +1,6 @@
 import { AuthFlowHostService } from './core/services/auth/auth-flow-host.service';
 import { InputDeviceService } from './core/services/input/input-device.service';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { AssetService } from './core/services/asset.service';
@@ -17,6 +17,8 @@ import { AppUpdatePromptComponent } from './shared/components/overlays/app-updat
 import { AppUpdateService } from './core/services/app-update/app-update.service';
 import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
 import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
+import { UI_SCALE_VARS, computeUiScaleVars } from './shared/config/ui-scale.config';
+import { UiSettingsService } from './core/services/ui-settings/ui-settings.service';
 
 @Component({
     imports: [RouterModule, ConnectionBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],
@@ -38,6 +40,7 @@ export class AppComponent {
     title = 'pmd-online';
 
     constructor() {
+        this.publishBootUiScale();
         // The boot watchdog takes over from index.html's inline notice: the
         // loading screen is watched from here to the title (boot-watch.ts).
         this.bootWatch.start();
@@ -72,6 +75,27 @@ export class AppComponent {
         // finished, and a gift waiting in the mailbox is announced, once the
         // same reconciliation has settled. The offer itself waits for the square.
         inject(GiftService).checkOnBoot();
+    }
+
+    /**
+     * The magnification model's numbers for the surfaces that are up before
+     * the HUD overlay measures its container: the boot notice above all,
+     * which shows exactly while the boot is slow, and the update prompt.
+     * Both read `--ui-magnification` (screen space), and without this they
+     * would read styles.scss's 1080p default of 3 on a phone. The viewport
+     * stands in for the canvas container, through the same
+     * `computeUiScaleVars`, and the overlay overwrites it with the measured
+     * numbers as soon as it is up.
+     */
+    private publishBootUiScale(): void {
+        const root = this.document.documentElement;
+        const view = this.document.defaultView;
+        if (!view) return;
+        const vars = computeUiScaleVars(view.innerWidth, view.innerHeight, inject(UiSettingsService).scale());
+        for (const name of UI_SCALE_VARS) root.style.setProperty(name, vars[name]);
+        inject(DestroyRef).onDestroy(() => {
+            for (const name of UI_SCALE_VARS) root.style.removeProperty(name);
+        });
     }
 
     /**

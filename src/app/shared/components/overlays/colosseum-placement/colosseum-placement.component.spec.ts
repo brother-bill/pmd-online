@@ -5,6 +5,7 @@ import { ColosseumPlacementStore } from '../../../../core/services/colosseum/col
 import { openFormation } from '../../../lib/colosseum/colosseum-formation';
 import { frontColumn } from '../../../lib/colosseum/colosseum-sim';
 import { ColosseumPlacementComponent } from './colosseum-placement.component';
+import { driveInputDevice } from '../../../../../testing/input-device-drive';
 
 /**
  * The placement overlay's input (doc 64 v2 §2.1): the menu is a column of the
@@ -177,5 +178,22 @@ describe('ColosseumPlacementComponent', () => {
         key('ArrowLeft');
         key('Enter');
         expect(store.edit()).toBe(before);
+    });
+    it('the grid keys line follows the device the player last USED, not the pad that is plugged in', async () => {
+        const { items, el, fixture } = await setup();
+        const drive = driveInputDevice();
+        // A controller beside the mouse: connected, idle. The mouse moved last.
+        drive.idlePad();
+        drive.mouseMove();
+        items()[1]!.click();
+        fixture.detectChanges();
+        const keys = () => el.querySelector('[data-testid="colosseum-placement-keys"]')?.textContent?.trim();
+        expect(keys()).toBe('story.colosseum.place.gridKeys');
+        drive.padEdge();
+        fixture.detectChanges();
+        expect(keys()).toBe('story.colosseum.place.gridPad');
+        drive.keyDown();
+        fixture.detectChanges();
+        expect(keys()).toBe('story.colosseum.place.gridKeys');
     });
 });

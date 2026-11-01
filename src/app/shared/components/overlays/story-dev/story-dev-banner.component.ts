@@ -35,6 +35,12 @@ interface Neighbour {
  * sits just under it. It steps aside while a dialog is open (the panel, a
  * story box), which owns the screen then. Every control is a lib button, so
  * Tab reaches each with the gold ring, and the pad's focus walk does too.
+ *
+ * Magnified the chat widget's way (ui-scale.config.ts, the overlay's
+ * siblings): ONE font size off `--ui-magnification` on the host, every other
+ * length in `em` off it, so the four stacked banners (rejoin, transfer,
+ * map preview, this) keep their rows at any magnification. The 24px button
+ * floor stays real px: it is a floor on the rendered target (WCAG 2.5.8).
  */
 @Component({
     imports: [LibGameButtonDirective],
@@ -85,20 +91,25 @@ interface Neighbour {
     `,
     styles: [
         `
+            :host {
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+            }
+
             .banner {
                 position: fixed;
-                top: 152px;
+                /* Under the map preview's row (9em), one banner row down. */
+                top: 12.75em;
                 left: 50%;
                 transform: translateX(-50%);
                 z-index: 70;
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 8px;
-                max-width: min(760px, 92vw);
-                padding: 6px 10px;
-                border: 1px solid var(--pmd-warn);
-                border-radius: 6px;
+                gap: 0.65em;
+                max-width: min(63em, 92vw);
+                padding: 0.5em 0.85em;
+                border: max(1px, 0.08em) solid var(--pmd-warn);
+                border-radius: 0.5em;
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;
                 font-family: var(--font-family-base);
@@ -107,7 +118,7 @@ interface Neighbour {
             .text,
             .strip,
             .change {
-                font-size: 13px;
+                font-size: 1.1em;
                 line-height: 1.3;
                 white-space: normal;
             }
@@ -123,7 +134,7 @@ interface Neighbour {
 
             .action {
                 flex: 0 0 auto;
-                font-size: 12px;
+                font-size: 1em;
                 line-height: 1;
                 min-height: 24px;
             }
@@ -138,8 +149,8 @@ interface Neighbour {
             }
 
             .change-lines {
-                margin: 2px 0 0;
-                padding-left: 18px;
+                margin: 0.15em 0 0;
+                padding-left: 1.4em;
             }
         `,
     ],

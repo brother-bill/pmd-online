@@ -35,7 +35,8 @@ import {
     safeRoomCell,
 } from './room-map';
 import { roomFrame, roomPeers } from './room-frame';
-import type { RoomPeerFilter } from './room-frame';
+import type { RoomPeerFilter, WorldActor } from './room-frame';
+import { plotFrame } from './plot-frame';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { buildColliders, followWithFixedZoom } from '../district/district-plumbing';
 import { interactCells } from '../../../shared/lib/home/home-interact';
@@ -46,6 +47,7 @@ import type { GhostLabelView } from '../district/town-peers';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { belowTextureKey, districtCacheKey } from '../district/district-descriptor';
+import type { DistrictExit } from '../district/district-descriptor';
 import type { DistrictDescriptor, MountedDistrictMap } from '../district/district-descriptor';
 import { readDistrictMap } from '../district/district-map';
 import type { DistrictMapData, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
@@ -78,6 +80,8 @@ import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindin
 // `DialogService.open` takes, so the two can never drift apart.
 import type { DialogService } from '../../services/dialog/dialog.service';
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
+import { Camp3dWalkService } from '../../services/home/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame } from '../../services/home/camp-3d-walk.service';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
@@ -201,6 +205,15 @@ import type { FriendPlotKey } from '../../../shared/config/friend-plots';
 
 /** The home sign's question (doc 65): Friend Areas or friends' homes. */
 const CAMP_SIGN_CHOICE = 'camp-sign';
+
+/**
+ * Is the camera following something (`startFollow`), or has a cutscene's
+ * pan parked it? Phaser keeps the target in `_follow` with no public
+ * getter; `test-api.service.ts` reads it the same way.
+ */
+function cameraFollowing(camera: Phaser.Cameras.Scene2D.Camera): boolean {
+    return !!(camera as unknown as { _follow?: object | null })._follow;
+}
 
 /**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
@@ -367,6 +380,7 @@ export class PlotScene extends DistrictScene {
     private readonly editor = inject(HomeEditorStore);
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly home3d = inject(Home3dOverlayService);
+    private readonly camp3dWalk = inject(Camp3dWalkService);
     private readonly residentsService = inject(HomeResidentsService);
     private readonly visits = inject(HomeVisitStore);
     private readonly bindings = inject(InputBindingsService);
@@ -526,6 +540,8 @@ export class PlotScene extends DistrictScene {
     private residentTalkBusy = false;
     /** Withdraws this room from the home's 3D view (`Home3dOverlayService.attachScene`). */
     private detachHome3d?: () => void;
+    /** Withdraws this camp from the camp's 3D view (`Camp3dWalkService.attachSource`, ticket #3303). */
+    private detachCamp3d?: () => void;
 
     // ─── friend plots (doc 22 §6.4, ticket #2018) ───
     /** The three slots of the road on screen as last read; null where none can be. */
@@ -715,6 +731,10 @@ export class PlotScene extends DistrictScene {
         if (move === 'restart') {
             this.restaging = true;
             this.destroyGhosts();
+            // A restart is synchronous, so the camp's 3D view cannot be
+            // awaited here; it goes with the ghosts, and the shutdown it
+            // fires takes the source down again (ticket #3303).
+            void this.camp3dWalk.leavePlot();
             this.restartVisit({ from: this.arrivedFrom });
         }
         return true;
@@ -1275,6 +1295,9 @@ export class PlotScene extends DistrictScene {
             await this.refreshYard(stage);
             if (!this.stillStaging(stage)) return;
             this.watchYard();
+            // The camp's 3D view (ticket #3303): on a pilot camp only, and
+            // only now that the walker, the yard and the sign are standing.
+            this.attachCamp3d();
             // The camp's scenery and its water last and un-awaited: the painting
             // already has frame 0 of both composited (the Landing's rule, H3), so
             // holding the fade-in on two CDN fetches trades a visible delay for a
@@ -1311,7 +1334,7 @@ export class PlotScene extends DistrictScene {
                     this.interact();
                     break;
                 case INPUT_ACTIONS.HOME_VIEW_3D:
-                    if (!event.repeat && this.roomScene && !this.isUiCaptured()) this.home3dWalk.toggle();
+                    if (!event.repeat) this.toggle3dView();
                     break;
                 case INPUT_ACTIONS.HOME_RESIDENTS:
                     this.openResidents();
@@ -1331,7 +1354,7 @@ export class PlotScene extends DistrictScene {
             const pad = activeGamepad();
             const viewPressed = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)
                 .some(button => padButtonPressed(pad, button));
-            if (viewPressed && !prevPadView && this.roomScene && !this.isUiCaptured()) this.home3dWalk.toggle();
+            if (viewPressed && !prevPadView) this.toggle3dView();
             prevPadView = viewPressed;
             // Any face/d-pad press stands a seated leader up, the same way
             // any key does — a pad player must not be stuck in a chair.
@@ -3194,6 +3217,7 @@ export class PlotScene extends DistrictScene {
         if (this.departing || !this.player?.sprite) return false;
         this.departing = true;
         this.player.inputLocked = true;
+        await this.camp3dWalk.leavePlot();
         await this.fadeOut(300);
         if (!this.scene.isActive()) return false;
         const data: ZoneSceneData = { slug, camp: true, from: 'plot' };
@@ -3467,6 +3491,11 @@ export class PlotScene extends DistrictScene {
             }
             return;
         }
+        // The camp's 3D view goes before the fade and the hand-off, awaited
+        // as the room's is on the way out (ticket #3303). A scene that shut
+        // down meanwhile is somebody else's to walk.
+        await this.camp3dWalk.leavePlot();
+        if (!current()) return;
         try {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
@@ -3561,8 +3590,11 @@ export class PlotScene extends DistrictScene {
                 this.departing = false;
                 this.restaging = false;
                 this.player.inputLocked = false;
-                if (!this.roomScene) this.resumeOutdoorLighting();
-                else {
+                if (!this.roomScene) {
+                    this.resumeOutdoorLighting();
+                    // The camp's 3D view `enterInterior` took down, on the same terms.
+                    this.attachCamp3d();
+                } else {
                     // The same door `mountRoom` opened: my house, or my own deed's lot.
                     const lot = this.lotView();
                     this.editor.setInsideHouse(this.houseOpen && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
@@ -4643,6 +4675,13 @@ export class PlotScene extends DistrictScene {
         return !this.interiorOpen && !this.visitBusy;
     }
 
+    /** A road out of the camp waits for the camp's 3D view, as every exit does (ticket #3303). */
+    protected override async departTo(exit: DistrictExit): Promise<void> {
+        await this.camp3dWalk.leavePlot();
+        if (!this.scene.isActive()) return;
+        super.departTo(exit);
+    }
+
     // ─── presence and ghosts (doc 10 §2, doc 22 §6.1) ───
 
     /**
@@ -4692,37 +4731,127 @@ export class PlotScene extends DistrictScene {
      * `updatePrompt` left showing. Null with no walker to report.
      */
     private home3dFrame(): Home3dRoomFrame | null {
-        const sprite = this.player?.sprite;
-        if (!sprite) return null;
-        const prompt = this.interactPrompt;
+        const leader = this.leaderFrame();
+        if (!leader) return null;
         return roomFrame({
             ...this.peerFilter(),
-            leader: {
-                species: this.leader?.species ?? '',
-                variant: spriteVariantFor(this.leader),
-                x: sprite.x,
-                y: sprite.y,
-                dir: this.player.direction,
-                moving: this.player.isMoving,
-                running: this.player.running,
-                sitting: !!this.sitting,
-            },
+            leader,
             peers: this.session.peers(),
-            residents: [...this.residentSprites.values()].map(resident => ({
-                id: resident.id,
-                species: resident.name,
-                variant: spriteVariantFor({ species: resident.name, shiny: resident.shiny }),
-                x: resident.sprite.x,
-                y: resident.sprite.y,
-                dir: resident.dir,
-                moving: this.tweens.isTweening(resident.sprite),
-            })),
-            prompt: prompt
-                ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor }
-                : null,
-            // The 2D room's bubbles, so walk mode hangs the same lines (doc 23 §2).
-            chat: (this.chatBubbles?.describe() ?? []).map(line => ({ speaker: line.speakerId, text: line.text })),
+            residents: this.residentFrames(),
+            prompt: this.promptFrameInput(),
+            chat: this.chatLines(),
         });
+    }
+
+    // ─── the camp's 3D view (ticket #3303, step 2) ───
+
+    /**
+     * Report this camp to `Camp3dWalkService` — on a pilot camp outdoors
+     * only (`CAMP_3D_TERRAINS`), so a camp outside the pilot never attaches,
+     * never shows and never stores a choice. Called once the plot stands
+     * (`onDistrictReady`) and again after an exit that was cancelled.
+     */
+    private attachCamp3d(): void {
+        if (this.roomScene || !this.camp3dWalk.pilots(this.terrain.id)) return;
+        this.detachCamp3d?.();
+        this.detachCamp3d = this.camp3dWalk.attachSource({
+            facts: () => this.campFacts(),
+            frame: () => this.campFrame(),
+        });
+    }
+
+    /** J / L3: the room's walk toggle inside, the camp's outside; neither while UI owns input. */
+    private toggle3dView(): void {
+        if (this.isUiCaptured()) return;
+        if (this.roomScene) this.home3dWalk.toggle();
+        else this.camp3dWalk.toggle();
+    }
+
+    /**
+     * What only this scene knows about the camp on screen, in plot-world px
+     * (`PlotFacts`): the painting, where the yard grid and the sign stand,
+     * and the structure on its door — the house as `home3dYardFacts` reports
+     * it for the yard pane, but with its door where the MAP puts it rather
+     * than relative to the yard.
+     */
+    private campFacts(): PlotFacts {
+        const house = this.viewStructure();
+        return {
+            terrainId: this.terrain.id,
+            painting: {
+                key: belowTextureKey(this.descriptor),
+                image: this.descriptor.image ?? null,
+                w: this.map.widthPx,
+                h: this.map.heightPx,
+            },
+            yardOrigin: { ...this.yardOrigin },
+            yard: this.yardRoom() ?? null,
+            house: this.sheetLoader.exists('objects', house.sheet)
+                ? home3dYardHouse(house, this.doorPoint(), this.loadedHouseVisual(house))
+                : null,
+            sign: this.anchors.sign ? { ...this.anchors.sign } : null,
+        };
+    }
+
+    /**
+     * The camp as the 3D view draws it this frame (`PlotFrame`): the same
+     * walker, ghosts, prompt and chat the room frame reports, in the plot's
+     * own px, plus the main camera for B3D-12. Null with no walker.
+     */
+    private campFrame(): PlotFrame | null {
+        const leader = this.leaderFrame();
+        if (!leader) return null;
+        const camera = this.cameras.main;
+        return plotFrame({
+            ...this.peerFilter(),
+            terrainId: this.terrain.id,
+            leader,
+            peers: this.session.peers(),
+            residents: this.residentFrames(),
+            prompt: this.promptFrameInput(),
+            chat: this.chatLines(),
+            camera: { x: camera.midPoint.x, y: camera.midPoint.y, following: cameraFollowing(camera) },
+        });
+    }
+
+    /** Our walker as both frames report it, in world px; undefined with no sprite. */
+    private leaderFrame(): (WorldActor & { running: boolean; sitting: boolean }) | undefined {
+        const sprite = this.player?.sprite;
+        if (!sprite) return undefined;
+        return {
+            species: this.leader?.species ?? '',
+            variant: spriteVariantFor(this.leader),
+            x: sprite.x,
+            y: sprite.y,
+            dir: this.player.direction,
+            moving: this.player.isMoving,
+            running: this.player.running,
+            sitting: !!this.sitting,
+        };
+    }
+
+    /** The residents mid-wander, in world px (none outdoors: residents are the room's). */
+    private residentFrames(): (WorldActor & { id: string })[] {
+        return [...this.residentSprites.values()].map(resident => ({
+            id: resident.id,
+            species: resident.name,
+            variant: spriteVariantFor({ species: resident.name, shiny: resident.shiny }),
+            x: resident.sprite.x,
+            y: resident.sprite.y,
+            dir: resident.dir,
+            moving: this.tweens.isTweening(resident.sprite),
+        }));
+    }
+
+    /** The walk-up prompt as `updatePrompt` left it, for either frame builder. */
+    private promptFrameInput() {
+        const prompt = this.interactPrompt;
+        return prompt ? { text: prompt.text, visible: prompt.visible, anchor: this.promptAnchor } : null;
+    }
+
+    /** The 2D scene's bubbles, so a 3D view hangs the same lines (doc 23 §2). */
+    private chatLines() {
+        return (this.chatBubbles?.describe() ?? []).map(line => ({ speaker: line.speakerId, text: line.text }));
     }
 
     // ─── helpers ───
@@ -4733,6 +4862,9 @@ export class PlotScene extends DistrictScene {
         unavailableNotice?.close();
         this.stagingGeneration++;
         if (this.roomScene) void this.home3dWalk.leaveRoom();
+        else void this.camp3dWalk.leavePlot();
+        this.detachCamp3d?.();
+        this.detachCamp3d = undefined;
         this.suspendOutdoorLighting();
         this.structureLoad++;
         try {

@@ -1,31 +1,38 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { openApp } from '../helpers/boot';
-import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { enterPlot, openApp } from '../helpers/boot';
+import { playerPos, waitForPlayerControl } from '../helpers/walk';
 
 /**
- * A welcomed home owner's Play starts on their plot, and the plot's east road
- * still reaches the square.
+ * A welcomed home owner's Play starts in the square's plaza, and their plot,
+ * with the house they bought, is one road west of it.
  *
- * Which saves start at home is a DECISION, and it is decided in unit specs:
+ * Until 2026-11-01 this Play started on the plot. The owner moved it: the
+ * square is where players head anyway, so that is where a returning player
+ * now stands. Only the tutorial's own seam (a found child still owed the
+ * family's thanks, a paid rescue still owed its welcome) starts on the plot.
+ *
+ * Which saves start where is a DECISION, and it is decided in unit specs:
  * `home-arrival.service.spec.ts`'s "cold Play destination for the e2e seeds"
  * replays the four seeds this file used to boot (a legacy save, an imported
  * welcome flag with no home, a welcomed tier-1 owner, a pending plaza beat),
  * and `hub-world/home-start.spec.ts` holds the menu to the answer (Plot, or the square
- * at its plaza spawn). What is left for a browser is the seam: the destination
- * has to survive a real reload, the PlotScene has to come up standing, and its
- * road home has to be walkable into the square's west spawn.
+ * at its plaza spawn). That the plaza spawn walks into the plot's road with
+ * one key held is `square-v5-reach.spec.ts`'s. What is left for a browser is
+ * the seam: the destination has to survive a real reload, the square has to
+ * come up standing at the plaza, and the plot down its road has to be the
+ * owned one.
  *
  * On the shared page, with one real reload rather than a cold page: the save
  * is seeded in ONE evaluate on the fixture's fresh save, then the page reloads
  * and the real Play button routes from what IndexedDB kept. The reload is the
- * subject, so it is the only page load this file buys. It leaves the page in
- * the square, where the next test's reset expects it.
+ * subject, so it is the only page load this file buys. The road back from the
+ * plot is `plot-round-trip`'s; the next test's reset walks home from the plot.
  */
 
-/** The square's west-road arrival (`spawn-west`), and its plaza spawn. */
-const WEST_SPAWN = { x: 20, y: 306 };
-const CENTRE_SPAWN = { x: 300, y: 300 };
+/** Square v5's plaza spawn (`v4Spawn`, the descriptor's `spawnDefault`), and its west-road arrival. */
+const PLAZA_SPAWN = { x: 504, y: 309 };
+const WEST_SPAWN = { x: 36, y: 314 };
 
 async function sceneIs(page: Page, name: string): Promise<void> {
     await page.waitForFunction(expected => (window as any).__pmdTestApi.currentScene() === expected,
@@ -41,7 +48,7 @@ async function near(page: Page, expected: { x: number; y: number }): Promise<voi
     }).toPass({ timeout: 30_000 });
 }
 
-test('welcomed Play starts at the purchased home and its east road reaches the square', { tag: '@smoke' }, async ({ game }) => {
+test('welcomed Play starts in the plaza and the purchased home is one road west', { tag: '@smoke' }, async ({ game }) => {
     await game.skipWithoutAssets();
     const { page } = game;
     // The fixture's reset already stamped the starter and spent the entry beats.
@@ -60,7 +67,15 @@ test('welcomed Play starts at the purchased home and its east road reaches the s
     await openApp(page);
     await page.getByRole('option', { name: /^play$/i }).click();
 
-    await sceneIs(page, 'PlotScene');
+    await sceneIs(page, 'HubWorldScene');
+    await waitForPlayerControl(page);
+    await near(page, PLAZA_SPAWN);
+    const arrived = await playerPos(page);
+    // …and emphatically not the plot road's arrival point.
+    expect(Math.hypot(arrived!.x - WEST_SPAWN.x, arrived!.y - WEST_SPAWN.y)).toBeGreaterThan(100);
+
+    // One road west: the square's own transition, and the plot it opens is the owned one.
+    await enterPlot(page);
     await waitForPlayerControl(page);
     // Player control precedes the async saved-layout and house-art loads.
     // Require the owned house to finish drawing before inspecting this base.
@@ -71,11 +86,4 @@ test('welcomed Play starts at the purchased home and its east road reaches the s
     }).toPass({ timeout: 30_000 });
     const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
     await near(page, base.spawn);
-    expect(base.exits.hub).toBeTruthy();
-    const toward = base.exits.hub.x + base.exits.hub.w / 2 > base.spawn.x ? 'ArrowRight' : 'ArrowLeft';
-    await walkIntoExit(page, toward, 'HubWorldScene');
-    await waitForPlayerControl(page);
-    await near(page, WEST_SPAWN);
-    const arrived = await playerPos(page);
-    expect(Math.hypot(arrived!.x - CENTRE_SPAWN.x, arrived!.y - CENTRE_SPAWN.y)).toBeGreaterThan(100);
 });

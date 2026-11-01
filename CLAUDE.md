@@ -342,7 +342,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`plot-round-trip`), the Guild Grounds' dojo into Marowak's Colosseum for
     one paid bout and out again (`colosseum-solo`, which took
     `guild-grounds-round-trip`'s slot on 2026-10-26),
-    Play into a purchased home (`home-arrival`), the Kecleon shops (`hub`'s
+    a home owner's Play into the plaza and their home one road west
+    (`home-arrival`), the Kecleon shops (`hub`'s
     first test), two players joining Zosma and chatting in the square
     (`zosma-party`'s chat room, its first test), an own Quick Chat line
     (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
@@ -749,10 +750,24 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     multiply **font sizes only** by `--ui-font-scale`. Never reference
     `--ui-scale` (the wrapper transform already applied it — you'd square
     it) and never use `vh`/`vw` (measure `--ui-box-w/h` instead).
-  - *screen space* — CDK panes and the overlay's siblings in
-    `phaser-game.component.html`: author real px, `--ui-font-scale` is 1,
-    and viewport units inside a pane multiply by `--ui-dialog-zoom-inv`.
-  `ui-scale.config.spec.ts` locks HUD/dialog parity; don't add a second
+  - *screen space, zoomed* — CDK panes (`.pmd-dialog-pane`) and the full
+    view (`app-full-view`): the box carries `zoom: var(--ui-magnification)`,
+    so author real px, `--ui-font-scale` is 1, and viewport units inside a
+    pane multiply by `--ui-dialog-zoom-inv`.
+  - *screen space, canvas siblings* — every other `<app-*>` in
+    `phaser-game.component.html` and `app.component.html` (banners, toasts,
+    wheels, the touch deck). NOTHING scales them, so `--ui-font-scale` is an
+    inert `:root` 1 there and a plain px size renders 1080p-sized on a big
+    or dense screen. Magnify ONE font size off `--ui-magnification` itself,
+    `font-size: max(12px, calc(12px * var(--ui-magnification, 3)))` on the
+    host (`chat-widget`, `hud-dock`), and author every other length in `em`
+    off it. Real px only for physical lengths: `env(safe-area-inset-*)` and
+    the screen-edge margins around it, and tap-target floors (44px, 24px).
+    No `zoom` (it multiplies `env()`, which nothing undoes), and no
+    `vmin`/`vw` font clamps (they ignore the player's setting and stop at
+    their caps — the move wheel's "very tiny on my screen").
+  `ui-scale.config.spec.ts` locks HUD/dialog parity and sweeps every canvas
+  sibling (a new one fails it until it magnifies); don't add a second
   scale, multiplier or floor without it going red.
 - Line boxes in screen space: `zoom` multiplies the *used* font size, and
   `line-height: normal` is re-resolved — and re-rounded to whole **device**
@@ -800,6 +815,30 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   the hole takes: the registry's own list when there is one, otherwise a
   `members<Union>()` list, which `tsc -p tsconfig.spec.json` holds to the
   union. An unregistered template fails the spec.
+- **Translation state** (`i18n/translation-state.json`, beside `public/`,
+  never inside it: it is not a site asset). Per key and per locale it
+  records the hash of the ENGLISH each es and ja string was written
+  against, by the rules of `translation-state` in `@singularity/pmd-contracts`
+  (never a local copy; api-time's translation endpoints read the same
+  module). `scripts/i18n-state.ts` maintains it:
+  - Editing `en.json` needs nothing. The translations of that line go
+    STALE by computation; `pnpm run i18n:state -- --report` counts them
+    per locale (`--verbose` lists the keys), and nothing fails on a stale
+    count, ever.
+  - Adding a translation to `es.json` or `ja.json` needs
+    `pnpm run i18n:state`: it records today's English hash for it (and
+    drops the record of a key removed from `en.json`).
+  - Catching an es or ja string up by hand needs
+    `pnpm run i18n:state -- --mark <locale> <key...>` (or
+    `--mark-all <locale>` for every stale key), because the string
+    already has a record and reconciling never overwrites one.
+  - `pnpm run i18n:state -- --check` fails when the manifest would change,
+    or when a pack is not byte for byte `serializePack` of itself (four-space
+    JSON, integer-like keys first in an object, which is where `JSON.parse`
+    puts them anyway; api-time refuses to write a pack that is not). It is
+    chained in `validate:content`, and `src/app/i18n-keys.spec.ts` asserts
+    the same two things in the unit suite, so the deploy's test job runs it
+    twice. Both fixes are `pnpm run i18n:state`, then commit.
 - The packs load as `i18n/<lang>.json?v=<version.json version>`
   (`build-stamped-translate-loader.ts`, listed after `provideTranslation`
   in `app.config.ts`). The host sends no Cache-Control for them, and a pack

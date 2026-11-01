@@ -20,9 +20,9 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
             @defer (on immediate) {
                 <app-home-3d-view [walk]="true" (ready)="mounted()" (leave)="walk.to2d()" (lostContext)="walk.contextLost()" />
             } @loading {
-                <p role="status">{{ t('story.home.view3d.loading') }}</p>
+                <p class="status" role="status">{{ t('story.home.view3d.loading') }}</p>
             } @error {
-                <p role="alert">{{ t('story.home.view3d.load-failed') }}</p>
+                <p class="status" role="alert">{{ t('story.home.view3d.load-failed') }}</p>
                 <button libGameBtn variant="secondary" type="button" (click)="walk.to2d()">{{ t('story.home.view3d.to-2d') }}</button>
             }
             <!-- In the HUD dock (#3112), beside the chat's corner item, rather
@@ -58,8 +58,14 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
            alert and view text inherit the browser's black over the stage. */
         :host { position: absolute; inset: 0; display: flex; pointer-events: none; color: #fff; --ui-dialog-zoom-inv: 1; --ui-font-scale: 1; }
         app-home-3d-view { flex: 1; pointer-events: auto; }
-        .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 12px; line-height: 1.35; }
-        .walk-hint { position: absolute; left: 12px; bottom: 12px; max-width: min(420px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--hud-panel-bg); color: var(--pmd-gold); pointer-events: auto; line-height: 1.35; }
+        /* The host's own text magnifies the chat widget's way
+           (ui-scale.config.ts, the overlay's siblings): one font size off
+           --ui-magnification on each block, em for the rest. On the blocks
+           rather than the host, so the view's text, which inherits, is not
+           pulled up with it. */
+        .status, .interrupted, .walk-hint { font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
+        .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 1em; }
+        .walk-hint { position: absolute; left: 1em; bottom: 1em; max-width: min(35em, calc(100% - 2em)); display: flex; align-items: center; gap: 0.65em; padding: 0.65em 1em; background: var(--hud-panel-bg); color: var(--pmd-gold); pointer-events: auto; }
         .walk-hint p { margin: 0; }
         button { min-width: 44px; min-height: 44px; }
         /* In the HUD dock (hud-dock.component.ts): screen space off the

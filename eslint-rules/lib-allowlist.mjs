@@ -29,16 +29,8 @@ export const LIB_ALLOWLIST = {
             reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
         },
         'src/app/features/wiki/wiki.component.html': {
-            count: 5,
-            reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
-        },
-        'src/app/shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component.ts': {
-            count: 6,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
-        },
-        'src/app/shared/components/dialog/audio-settings-dialog/minecraft-link-row.component.ts': {
             count: 1,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
+            reason: 'Public wiki reader (also embedded in the Journal): native links/buttons with its own page styling; migrate to libGameBtn.',
         },
         'src/app/shared/components/dialog/casino-dialog/daily-dig.component.ts': {
             count: 1,
@@ -64,10 +56,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/spar-lobby/spar-betting.component.ts': {
-            count: 1,
-            reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
-        },
         'src/app/shared/components/dialog/storage-dialog/storage-dialog.component.ts': {
             count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
@@ -85,7 +73,7 @@ export const LIB_ALLOWLIST = {
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
         'src/app/shared/components/dialog/trade-dialog/trade-dialog.component.ts': {
-            count: 2,
+            count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
         'src/app/shared/components/dialog/trade-post-dialog/trade-post-dialog.component.ts': {
@@ -93,7 +81,7 @@ export const LIB_ALLOWLIST = {
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
         'src/app/shared/components/overlays/chat/chat-widget.component.ts': {
-            count: 3,
+            count: 2,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
         'src/app/shared/components/overlays/debug-menu/debug-asset-gallery.component.ts': {
@@ -122,10 +110,6 @@ export const LIB_ALLOWLIST = {
         },
         'src/app/shared/components/overlays/emote-wheel/emote-wheel.component.ts': {
             count: 3,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
-        },
-        'src/app/shared/components/overlays/full-view/full-view.component.ts': {
-            count: 1,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
         },
         'src/app/shared/components/overlays/home-editor/home-editor.component.ts': {

@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { TutorialSkipControlsService } from '../../../../core/services/tutorial-skip/tutorial-skip-controls.service';
+import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../enums/scenes';
@@ -29,7 +30,9 @@ const PAD = { menu: 'tutorialSkipMenu', select: 'tutorialSkipSelect', back: 'tut
                         (click)="request()">{{ t('story.tutorial.skip.label') }}</button>
                     <button type="button" libGameBtn variant="secondary" [disabled]="controls.busy()"
                         (click)="controls.closeMenu()">{{ t('story.tutorial.skip.cancel') }}</button>
-                    <p>{{ t('story.tutorial.skip.padHint') }}</p>
+                    @if (menuHint(); as hint) {
+                        <p>{{ hint }}</p>
+                    }
                 </section>
             }
             @if (controls.failed() && !controls.menuOpen()) {
@@ -70,6 +73,7 @@ export class TutorialSkipComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly trans = inject(TranslationService);
     private readonly pad = inject(LibGamepadService);
+    private readonly inputDevice = inject(InputDeviceService);
     private readonly scene = inject(SceneService).currentScene;
     private readonly skip = viewChild<ElementRef<HTMLButtonElement>>('skip');
     private readonly launcher = viewChild<ElementRef<HTMLButtonElement>>('launcher');
@@ -99,6 +103,15 @@ export class TutorialSkipComponent {
     }
 
     protected t(key: string): string { return String(this.trans.instant(key)); }
+    /**
+     * The menu's shortcut line for the device the player last USED
+     * (`InputDeviceService`, never a pad's mere presence): START/A/B on a pad,
+     * Tab/Enter/Esc on a keyboard, nothing on touch, where the buttons are
+     * the whole story. Read at render so a language switch re-reads it.
+     */
+    protected menuHint(): string {
+        return this.inputDevice.choose(this.t('story.tutorial.skip.keyHint'), this.t('story.tutorial.skip.padHint'));
+    }
     protected request(): void { void this.controls.request(); }
 
     private ownsBeachInput(): boolean {

@@ -420,13 +420,16 @@ transitions to the plot. Old saves without a grant retain Persian's scene and
 the closed west-road line. A save with an existing home is never downgraded by
 a resumed tutorial grant. The welcome waits for a cast and an owned plot.
 
-After `home.arrival`, Play cold-starts on the plot. Dungeon returns retain their
-existing destinations. A beat may declare `spawn: 'plaza'` to request a cold
-start at HubWorld's **spawnDefault**, overriding map arrival anchors. The menu
-previews the director's next bare `hub-enter` without persisting its counters,
-marking a beat, or dismissing a summon; only if that selected beat requests the
-plaza does it override home. Alakazam's sighting, the bell, the Charter and the
-legacy plot grant declare this option. Played or gated beats cannot override.
+After `home.arrival`, Play cold-starts in the plaza, at HubWorld's
+**spawnDefault**, like every other returning save (owner, 2026-11-01: the square
+is where players head anyway, and the plot is one road west of it). Dungeon
+returns retain their existing destinations. Only the tutorial's own seam starts
+on the plot: a found child still owed the family's thanks, and a paid or skipped
+rescue whose granted home still owes its welcome (`HomeArrivalService`). The
+preview reads the save and never persists a counter, marks a beat or dismisses a
+summon. A beat may still declare `spawn: 'plaza'` (Alakazam's sighting, the
+bell, the Charter and the legacy plot grant do); with Play always opening there,
+nothing reads it today.
 
 Plot arrival raises no `hub-enter` moment. Unflagged beats and pushed summons
 retain their patience, deferrals and rest until the player walks east into the

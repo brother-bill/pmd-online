@@ -39,7 +39,11 @@ import { Colosseum3dViewComponent } from '../../../../features/colosseum-3d/colo
     `,
     styles: [
         `
-            /* Screen space, a sibling of the canvas: real px, no design scale. */
+            /* Screen space, a sibling of the canvas: no ancestor scale, so
+               the host's own text magnifies the chat widget's way
+               (ui-scale.config.ts), one font size off --ui-magnification on
+               each block and em for the rest. On the blocks, not the host,
+               so the view under them is not pulled up with it. */
             :host {
                 position: absolute;
                 inset: 0;
@@ -53,25 +57,28 @@ import { Colosseum3dViewComponent } from '../../../../features/colosseum-3d/colo
                 flex: 1;
                 pointer-events: auto;
             }
+            .status,
+            .note {
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                line-height: 1.35;
+            }
             .status {
                 margin: auto;
-                padding: 10px 14px;
+                padding: 0.85em 1.15em;
                 background: var(--hud-panel-bg);
-                line-height: 1.35;
             }
             .note {
                 position: absolute;
                 left: 50%;
                 top: 9%;
                 transform: translateX(-50%);
-                max-width: min(560px, calc(100% - 24px));
+                max-width: min(46em, calc(100% - 2em));
                 display: flex;
                 align-items: center;
-                gap: 12px;
-                padding: 10px 14px;
+                gap: 1em;
+                padding: 0.85em 1.15em;
                 background: var(--hud-panel-bg);
                 pointer-events: auto;
-                line-height: 1.35;
             }
             .note p {
                 margin: 0;

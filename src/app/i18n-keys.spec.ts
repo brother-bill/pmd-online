@@ -2,7 +2,16 @@ import { TUTORIAL_REWARD } from './shared/config/tutorial.config';
 import { MEW_QUESTIONS } from './core/scenes/dungeon/mew-encounter';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { FRIEND_ERROR_CODES, FRIEND_PLOT_ERROR_CODES, MARKET_ERROR_CODES } from '@singularity/pmd-contracts';
+import {
+    FRIEND_ERROR_CODES,
+    FRIEND_PLOT_ERROR_CODES,
+    MARKET_ERROR_CODES,
+    parseTranslationState,
+    reconcileState,
+    serializePack,
+    serializeState,
+} from '@singularity/pmd-contracts';
+import type { TranslationPack } from '@singularity/pmd-contracts';
 import { QUIZ_CONFIG } from './core/scenes/personality-quiz/game-config';
 import { KITCHEN_KEYS } from './core/scenes/restaurant/input/kitchen-bindings';
 import type { StationTag } from './core/scenes/restaurant/stations/station-tags';
@@ -721,7 +730,7 @@ describe('Friends outcome notices', () => {
 describe('tutorial skip warning', () => {
     it.each(['en', 'es', 'ja'])('names all waived rewards and keeps recovery notices translated in %s', lang => {
         const pack = readPack(lang);
-        for (const key of ['label', 'menu', 'title', 'warning', 'confirm', 'cancel', 'busy', 'recoveryFailed', 'padHint']) {
+        for (const key of ['label', 'menu', 'title', 'warning', 'confirm', 'cancel', 'busy', 'recoveryFailed', 'padHint', 'keyHint']) {
             expect(resolve(`story.tutorial.skip.${key}`, pack)).toEqual(expect.any(String));
         }
         const warning = resolve('story.tutorial.skip.warning', pack) as string;
@@ -732,5 +741,51 @@ describe('tutorial skip warning', () => {
         for (const key of Object.keys(values)) expect(warning).toContain(`{{${key}}}`);
         expect(warning.replace(/{{(\w+)}}/g, (_match, key: keyof typeof values) => String(values[key]))).not.toContain('{{');
         expect(resolve('story.tutorial.skip.cancel', pack)).not.toBe(resolve('story.tutorial.skip.confirm', pack));
+    });
+});
+
+/**
+ * The translation-state manifest (`i18n/translation-state.json`, a sibling
+ * of `public/` so it is never shipped) and the packs it describes, held to
+ * the rules of `translation-state` in `@singularity/pmd-contracts`: the
+ * unit-suite half of `pnpm run i18n:state -- --check`, which
+ * `validate:content` also runs. Two things, both byte for byte:
+ *
+ *  - The manifest is reconciled with the packs. Reconciling it again moves
+ *    nothing (no key added to or removed from en without its record, no es
+ *    or ja string added or dropped without its slot following) and writes
+ *    the text that is on disk. Editing `en.json` never fails this: an
+ *    edited English line leaves its translations STALE, which `--report`
+ *    counts and nothing fails on. Adding a translation does, until
+ *    `pnpm run i18n:state` records it.
+ *  - Each pack is exactly `serializePack` of itself (four-space JSON, a
+ *    trailing newline, integer-like keys first within an object, which is
+ *    where `JSON.parse` puts them anyway). The api-time submit path writes
+ *    packs in that form and refuses one that is not, so a pack that
+ *    round-trips here is one a server-side edit will not reorder.
+ *
+ * Both fixes are the one command: `pnpm run i18n:state`.
+ */
+describe('translation-state manifest', () => {
+    const LOCALES = ['en', 'es', 'ja'];
+    const packText = (lang: string) => readFileSync(join(ROOT, `public/i18n/${lang}.json`), 'utf8');
+    const STATE_PATH = join(ROOT, 'i18n/translation-state.json');
+
+    it('is reconciled with the packs (pnpm run i18n:state)', async () => {
+        const text = readFileSync(STATE_PATH, 'utf8');
+        const state = parseTranslationState(text);
+        expect(state.locales).toEqual(['es', 'ja']);
+        const packs = Object.fromEntries(
+            LOCALES.map(lang => [lang, JSON.parse(packText(lang)) as TranslationPack]),
+        );
+        const reconciled = await reconcileState(packs, state);
+        expect(reconciled.changes).toEqual([]);
+        expect(serializeState(reconciled.state) === text).toBe(true);
+        expect(Object.keys(reconciled.state.keys).length).toBeGreaterThan(5000);
+    });
+
+    it.each(LOCALES)('%s.json round-trips byte for byte through serializePack', lang => {
+        const text = packText(lang);
+        expect(serializePack(JSON.parse(text) as TranslationPack) === text).toBe(true);
     });
 });

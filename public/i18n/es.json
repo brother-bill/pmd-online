@@ -315,7 +315,8 @@
                 "cancel": "Seguir jugando",
                 "busy": "Terminando de saltar el tutorial…",
                 "recoveryFailed": "No se pudo terminar de saltar el tutorial. Tu progreso guardado se conserva. Inténtalo de nuevo antes de continuar.",
-                "padHint": "START: menú del tutorial · A: seleccionar · B: volver"
+                "padHint": "START: menú del tutorial · A: seleccionar · B: volver",
+                "keyHint": "Tab: menú del tutorial · Intro: seleccionar · Esc: volver"
             }
         },
         "rescue": {
@@ -1351,6 +1352,8 @@
                 },
                 "anthony-hater": {
                     "1": "Oye. ¿Te llamas Anthony?",
+                    "2": "Quiero un día tranquilo sin ningún Anthony. Solo uno.",
+                    "3": "Aquí no decimos ese nombre. Anthony. …Mira lo que me has hecho hacer.",
                     "1-opt": {
                         "no": "No.",
                         "yes": "Sí."
@@ -1359,46 +1362,44 @@
                         "yes": "AJJTUP.",
                         "no": "Buena suerte."
                     },
-                    "2": "Quiero un día tranquilo sin ningún Anthony. Solo uno.",
-                    "3": "Aquí no decimos ese nombre. Anthony. …Mira lo que me has hecho hacer.",
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
                 }
             },
             "poi": {
                 "crossroads": {
-                    "name": "Piedra del cruce",
                     "1": "Un círculo de piedra está incrustado en el cruce. Sus anillos están lisos de tantos pasos.",
-                    "2": "Todos los caminos que salen del pueblo empiezan aquí. El bullicio de la plaza te rodea."
+                    "2": "Todos los caminos que salen del pueblo empiezan aquí. El bullicio de la plaza te rodea.",
+                    "name": "Piedra del cruce"
                 },
                 "grove": {
-                    "name": "Bosquecillo amurallado",
                     "1": "Unos árboles viejos se alzan dentro de un anillo de piedra cubierta de musgo. Ningún sendero lleva hasta ellos.",
-                    "2": "Las hojas susurran suavemente, aunque no sopla nada de viento."
+                    "2": "Las hojas susurran suavemente, aunque no sopla nada de viento.",
+                    "name": "Bosquecillo amurallado"
                 },
                 "moat": {
-                    "name": "Foso tranquilo",
                     "1": "Un anillo de agua quieta rodea el muro del bosquecillo. Tu reflejo te devuelve la mirada.",
-                    "2": "Unas pocas hojas caídas giran despacio sobre la superficie."
+                    "2": "Unas pocas hojas caídas giran despacio sobre la superficie.",
+                    "name": "Foso tranquilo"
                 },
                 "mailbox": {
-                    "name": "Buzón",
                     "1": "Un pequeño buzón sobre un poste. Está vacío: alguien ya ha recogido las cartas de hoy.",
-                    "2": "Grabado en un costado: «PELIPPER ESTUVO AQUÍ»."
+                    "2": "Grabado en un costado: «PELIPPER ESTUVO AQUÍ».",
+                    "name": "Buzón"
                 },
                 "stone": {
-                    "name": "Piedra erguida",
                     "1": "Una piedra puntiaguda se alza sola entre la hierba. Nadie parece recordar quién la puso ahí.",
-                    "2": "Está tibia al tacto, como si llevara muchísimo tiempo empapándose de sol."
+                    "2": "Está tibia al tacto, como si llevara muchísimo tiempo empapándose de sol.",
+                    "name": "Piedra erguida"
                 },
                 "stump": {
-                    "name": "Tocón viejo",
                     "1": "Un tocón ancho al borde del bosque. Cuentas los anillos... y pierdes la cuenta pasados los cien.",
-                    "2": "Alguien ha dejado una sola bellota encima."
+                    "2": "Alguien ha dejado una sola bellota encima.",
+                    "name": "Tocón viejo"
                 },
                 "river": {
-                    "name": "Río",
                     "1": "El agua clara corre bajo el puente camino del sur. En el lecho brillan guijarros lisos.",
-                    "2": "Por un momento, el rumor del agua tapa el bullicio de la plaza."
+                    "2": "Por un momento, el rumor del agua tapa el bullicio de la plaza.",
+                    "name": "Río"
                 }
             },
             "sleeper": {
@@ -3988,7 +3989,9 @@
         "chat": {
             "keyboard": {
                 "title": "Teclado en pantalla",
-                "hint": "Palanca / cruceta: mover · A: elegir · B: cerrar. También puedes usar las flechas y Entrar.",
+                "hintKeys": "Flechas: mover · Intro: elegir. También puedes escribir en el campo.",
+                "hintPad": "Palanca / cruceta: mover · A: elegir · B: cerrar",
+                "hintTouch": "Toca una tecla para escribir.",
                 "backspace": "Borrar",
                 "space": "Espacio",
                 "shift": "Mayúsculas",
@@ -5065,34 +5068,34 @@
                 },
                 "poi": {
                     "picnic": {
-                        "name": "Mantel de pícnic",
                         "1": "Un mantel rojo a cuadros sobre el césped, con una cesta y el almuerzo a medias de alguien.",
-                        "2": "La familia de al lado no deja de mirar. Es suyo, y quieren que lo sepas."
+                        "2": "La familia de al lado no deja de mirar. Es suyo, y quieren que lo sepas.",
+                        "name": "Mantel de pícnic"
                     },
                     "stall-row": {
-                        "name": "Hilera de puestos",
                         "1": "Los puestos se alinean hombro con hombro junto al camino, con un muro de ladrillo entre cada uno.",
-                        "2": "Los comerciantes se gritan precios por encima de los muros todo el día. Nadie recuerda quién empezó."
+                        "2": "Los comerciantes se gritan precios por encima de los muros todo el día. Nadie recuerda quién empezó.",
+                        "name": "Hilera de puestos"
                     },
                     "water-jar": {
-                        "name": "Tinaja de barro",
                         "1": "Una tinaja de barro al final del muro de los puestos, llena de agua de lluvia hasta el borde.",
-                        "2": "Los comerciantes se turnan para llenarla. Hoy le toca a alguien, y nadie quiere decir a quién."
+                        "2": "Los comerciantes se turnan para llenarla. Hoy le toca a alguien, y nadie quiere decir a quién.",
+                        "name": "Tinaja de barro"
                     },
                     "hedge-west": {
-                        "name": "Seto del oeste",
                         "1": "Setos redondos bordean el camino del oeste, todos recortados a la misma altura.",
-                        "2": "Uno está ligerísimamente torcido. Alguien va a oír hablar de esto."
+                        "2": "Uno está ligerísimamente torcido. Alguien va a oír hablar de esto.",
+                        "name": "Seto del oeste"
                     },
                     "hedge-east": {
-                        "name": "Seto del este",
                         "1": "Los setos flanquean el sendero del lado este del patio, y recorrerlo se siente como llegar a algún sitio.",
-                        "2": "Hay una cinta atada a una rama. A alguien le dijeron que esperara aquí a alguien."
+                        "2": "Hay una cinta atada a una rama. A alguien le dijeron que esperara aquí a alguien.",
+                        "name": "Seto del este"
                     },
                     "shade-tree": {
-                        "name": "Árbol de sombra",
                         "1": "Un árbol frondoso se alza solo en medio del césped.",
-                        "2": "Su sombra rodea el tronco a lo largo del día. Quien quiere una siesta la va siguiendo."
+                        "2": "Su sombra rodea el tronco a lo largo del día. Quien quiere una siesta la va siguiendo.",
+                        "name": "Árbol de sombra"
                     }
                 }
             },
@@ -5109,34 +5112,34 @@
                 },
                 "poi": {
                     "dock": {
-                        "name": "Carga del ferri",
                         "1": "Cajas y un barril esperan el ferri sobre la arena, cada uno con el sello de un pueblo distinto.",
-                        "2": "Un salvavidas está apoyado contra el montón. Parece que nunca lo han necesitado."
+                        "2": "Un salvavidas está apoyado contra el montón. Parece que nunca lo han necesitado.",
+                        "name": "Carga del ferri"
                     },
                     "palm-west": {
-                        "name": "Palmera del oeste",
                         "1": "Una palmera asoma entre la maleza, cargada de cocos que nunca parecen caer.",
-                        "2": "Su tronco tiene marcas a distintas alturas. Alguien ha estado midiendo cuánto ha crecido."
+                        "2": "Su tronco tiene marcas a distintas alturas. Alguien ha estado midiendo cuánto ha crecido.",
+                        "name": "Palmera del oeste"
                     },
                     "palm-east": {
-                        "name": "Palmera del este",
                         "1": "Una palmera se alza junto al camino que baja del pueblo: lo primero que ven los viajeros del campamento.",
-                        "2": "Los cocos parecen maduros. Nadie ha descubierto cómo alcanzarlos sin un amigo muy alto."
+                        "2": "Los cocos parecen maduros. Nadie ha descubierto cómo alcanzarlos sin un amigo muy alto.",
+                        "name": "Palmera del este"
                     },
                     "plinth-west": {
-                        "name": "Pedestal vacío",
                         "1": "Aquí no hay nada, pero el suelo está aplanado en un cuadrado perfecto, y tus pies no se atreven a pisarlo.",
-                        "2": "El pedestal central tiene su manantial. Lo que estuvo en este se marchó hace mucho, y aun así el campamento mantiene el cuadrado despejado."
+                        "2": "El pedestal central tiene su manantial. Lo que estuvo en este se marchó hace mucho, y aun así el campamento mantiene el cuadrado despejado.",
+                        "name": "Pedestal vacío"
                     },
                     "plinth-east": {
-                        "name": "Pedestal vacío",
                         "1": "Un cuadrado liso y desnudo, gemelo del que hay al otro lado del sendero.",
-                        "2": "De vez en cuando, alguien del campamento deja una concha en su borde, para quien sea que vaya a volver."
+                        "2": "De vez en cuando, alguien del campamento deja una concha en su borde, para quien sea que vaya a volver.",
+                        "name": "Pedestal vacío"
                     },
                     "tide-line": {
-                        "name": "Línea de marea",
                         "1": "La hierba termina en un borde de tierra irregular, y luego empieza el mar.",
-                        "2": "Conchas, madera a la deriva, un botón perdido... la marea deja algo distinto cada mañana."
+                        "2": "Conchas, madera a la deriva, un botón perdido... la marea deja algo distinto cada mañana.",
+                        "name": "Línea de marea"
                     }
                 }
             }
@@ -6303,7 +6306,9 @@
                     "serve": "Sírvelo: lleva el plato a la mesa que lo pidió y pulsa {{interact}}.",
                     "bus": "Ya han comido: pulsa {{interact}} en la mesa para recoger el plato sucio.",
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
-                    "hint": "Intro, Ⓐ o un toque para ocultar"
+                    "hintKeys": "Intro o un clic para ocultar",
+                    "hintPad": "Ⓐ para ocultar",
+                    "hintTouch": "Un toque para ocultar"
                 }
             },
             "spinda": {

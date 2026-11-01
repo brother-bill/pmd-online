@@ -438,6 +438,9 @@ function entering(opts: { authored?: boolean; reducedMotion?: boolean; holes?: s
     const subject = Object.assign(Object.create(PlotScene.prototype) as object, {
         roomScene: false, departing: false, restaging: false,
         player: { sprite: {}, inputLocked: false },
+        // The camp's 3D view (ticket #3303): the pilot is dark, so nothing attaches; the door still awaits leaving it.
+        terrain: terrainFor('forest'),
+        camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
         houseVisuals: visuals, stagingGeneration: 1, stagingOwner: 0,
         visits: { operation: () => operation },
         scene: { isActive: () => active },
