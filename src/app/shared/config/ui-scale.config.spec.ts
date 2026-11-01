@@ -640,54 +640,151 @@ describe('UI magnification — the CSS reads the model rather than restating it'
         expect(needless, 'all-game-font titles keep UI_FONT_LINE_HEIGHT').toEqual([]);
     });
 
-    it('magnifies the screen-space chat widget from --ui-magnification itself', () => {
-        // The overlay's siblings are the one context with no geometric scale,
-        // so --ui-font-scale resolves to the :root 1 for them and the usual
-        // `calc(13px * var(--ui-font-scale, 1))` idiom draws a plain 13px.
-        // app-chat-widget shipped with that and rendered a 10-13px log on a
-        // 1440p monitor (playtest 2026-09-14). It now reads the model's own
-        // number, on ONE length, with everything else in `em` off it.
-        const widget = read(
-            'src/app/shared/components/overlays/chat/chat-widget.component.ts',
-        );
-        expect(widget).toMatch(
-            /font-size:\s*max\(12px,\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)/,
-        );
-        // The inert hook must not come back on a declaration. (The file
-        // still NAMES it, in the comment explaining why it cannot work out
-        // here, so this looks at declarations rather than at mentions.)
-        expect(widget).not.toMatch(/font-size:[^;\n]*--ui-font-scale/);
-        // ...and it must not reach for a pane's mechanism either: `zoom`
-        // multiplies env() as well as vw/vh, and this widget docks its touch
-        // layouts off safe-area insets, which are physical device lengths.
-        expect(widget).not.toMatch(/^\s*zoom:/m);
-        expect(widget).toMatch(/env\(safe-area-inset/);
-    });
+    describe('the canvas siblings', () => {
+        // The one context with no geometric scale: every <app-*> mounted
+        // beside the canvas and the HUD overlay rather than inside either.
+        // --ui-font-scale resolves to the :root 1 out there, so a plain px
+        // size, or the design-space `calc(13px * var(--ui-font-scale, 1))`
+        // idiom, draws 1080p-sized text on every screen. The chat widget
+        // shipped like that (playtest 2026-09-14), the move wheel with vmin
+        // clamps (2026-09-21), and eight more surfaces until 2026-11-01,
+        // because these checks used to name two siblings instead of reading
+        // the mount points. Now a new sibling fails here until it magnifies.
+        const MOUNTS = ['src/app/core/components/phaser-game/phaser-game.component.html', 'src/app/app.component.html'];
 
-    it('magnifies the screen-space move wheel from --ui-magnification too', () => {
-        // The other overlay sibling, and the same bug from the other end
-        // (owner 2026-09-21: "very tiny on my screen"). It never used the
-        // inert --ui-font-scale hook — it used `vmin` clamps, which track the
-        // viewport but stop dead at their caps, so a 2560x1440 monitor got a
-        // 620px compass with 19px move names. It now reads the model's own
-        // number on ONE length, `em` for the rest, exactly as the chat widget
-        // does.
-        const wheel = read(
-            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts',
-        );
-        expect(wheel).toMatch(/font-size:\s*calc\(14px \* var\(--ui-magnification, 3\)\)/);
-        // No second floor under it: MIN_UI_MAGNIFICATION is the only one, and
-        // it already holds the worst case at 14 x 1.3 = 18.2px.
-        expect(MIN_UI_MAGNIFICATION * 14).toBeGreaterThan(12);
-        // The two idioms that cannot work out here: the inert design-space
-        // hook, and a viewport clamp that caps (which is what "tiny on a big
-        // monitor" looked like in CSS).
-        expect(wheel).not.toMatch(/font-size:[^;\n]*--ui-font-scale/);
-        expect(wheel).not.toMatch(/font-size:[^;\n]*vmin/);
-        // ...and not a pane's `zoom` either — it would multiply the
-        // safe-area gutter, which is a physical device length.
-        expect(wheel).not.toMatch(/^\s*zoom:/m);
-        expect(wheel).toMatch(/env\(safe-area-inset/);
+        /**
+         * Siblings that are knowingly not magnified by this app, each with the
+         * reason. The connection banner is ngx-ui's, sized in rem: the root
+         * scale is the lib's to own (ngx-ui epic #55), and a `zoom` from here
+         * would multiply its env(safe-area-inset-top).
+         */
+        const NOT_MAGNIFIED_HERE: Record<string, { template: string; why: string }> = {
+            'app-connection-banner': {
+                template: '<lib-connection-health-banner [statusHint]="hint()" />',
+                why: 'ngx-ui-owned, rem-sized until the lib owns the root scale (epic #55)',
+            },
+        };
+
+        interface Sibling {
+            selector: string;
+            file: string;
+            template: string;
+            css: string;
+        }
+
+        const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
+        // A custom property ending in font-size (--lib-game-menu-font-size)
+        // is a token, not a declaration of this element's size.
+        const fontSizes = (css: string) =>
+            [...stripComments(css).matchAll(/(?<![-\w])font-size:\s*([^;]+);/g)].map(([, value]) => value.trim());
+        const magnified = (value: string) => /var\(--ui-magnification\b/.test(value);
+        // Relative to the one magnified size: em, with at most a px floor
+        // under it (`max(12px, 0.8em)`, the chat widget's sub-1em sizes).
+        const relative = (value: string) =>
+            value === 'inherit' ||
+            (/\d(?:\.\d+)?em\b/.test(value) &&
+                !/\d(?:px|rem|vmin|vmax|vw|vh)\b|--ui-font-scale/.test(value.replace(/max\(\s*[\d.]+px\s*,/g, 'max(')));
+
+        const componentFiles = readdirSync(join(APP_ROOT, 'src/app'), { recursive: true })
+            .map(String)
+            .filter(name => name.endsWith('.component.ts'))
+            .map(name => join('src/app', name));
+        const bySelector = new Map<string, string>();
+        for (const file of componentFiles) {
+            const selector = /selector:\s*'([^']+)'/.exec(read(file))?.[1];
+            if (selector) bySelector.set(selector, file);
+        }
+
+        function load(selector: string): Sibling {
+            const file = bySelector.get(selector);
+            if (!file) throw new Error(`no component declares selector '${selector}'`);
+            const source = read(file);
+            const dir = file.slice(0, file.lastIndexOf('/'));
+            const templateUrl = /templateUrl:\s*'([^']+)'/.exec(source)?.[1];
+            const template = templateUrl
+                ? read(join(dir, templateUrl))
+                : (/template:\s*(['`])([\s\S]*?)\1/.exec(source)?.[2] ?? '');
+            const inline = [...source.matchAll(/styles:\s*(?:\[\s*)?`([\s\S]*?)`/g)].map(([, css]) => css);
+            const urls = [...source.matchAll(/styleUrls?:\s*(?:\[\s*)?'([^']+)'/g)].map(([, url]) => read(join(dir, url)));
+            return { selector, file, template: template.trim(), css: [...inline, ...urls].join('\n') };
+        }
+
+        /** The component is a pane: its own CSS, or the chrome its template opens with, zooms by the model. */
+        function zoomed(sibling: Sibling, seen = new Set<string>()): boolean {
+            if (/(?<![-\w])zoom:\s*var\(--ui-magnification\b/.test(stripComments(sibling.css))) return true;
+            const chrome = /^<(app-[\w-]+)/.exec(sibling.template)?.[1];
+            if (!chrome || seen.has(chrome)) return false;
+            return zoomed(load(chrome), seen.add(chrome));
+        }
+
+        const siblings = [
+            ...new Set(MOUNTS.flatMap(mount => [...read(mount).matchAll(/<(app-[\w-]+)/g)].map(([, tag]) => tag))),
+        ].map(selector => load(selector));
+
+        it('reads every sibling off the two mount points', () => {
+            // The parse is what the rest leans on: a regex that found nothing
+            // would pass every check below.
+            expect(siblings.length).toBeGreaterThanOrEqual(18);
+            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel', 'app-boot-notice', 'app-pond-overlay']) {
+                expect(siblings.map(sibling => sibling.selector)).toContain(name);
+            }
+        });
+
+        it('magnifies every one of them from --ui-magnification, or zooms it', () => {
+            const unmagnified: string[] = [];
+            for (const sibling of siblings) {
+                const exception = NOT_MAGNIFIED_HERE[sibling.selector];
+                if (exception) {
+                    // Pinned to the lib's banner alone, so the exception
+                    // cannot quietly cover text of this app's own.
+                    expect(sibling.template, exception.why).toBe(exception.template);
+                    continue;
+                }
+                if (sibling.template === '') continue; // renders nothing
+                // The design-space mount itself: the HUD's transform.
+                if (/transform:\s*scale\(var\(--ui-scale\b/.test(sibling.css)) continue;
+                if (zoomed(sibling)) continue;
+                if (!fontSizes(sibling.css).some(magnified)) unmagnified.push(`${sibling.selector} (${sibling.file})`);
+            }
+            expect(unmagnified, 'siblings that draw text at a fixed size').toEqual([]);
+        });
+
+        it('sizes every other font in a magnified sibling off that one length', () => {
+            // One magnified length and `em` off it, so the whole surface moves
+            // with the player's setting. A px size beside it stays 1080p-sized;
+            // a vmin/vw clamp ignores the setting and stops at its cap (the
+            // move wheel's "very tiny on my screen"); --ui-font-scale is the
+            // inert design-space hook.
+            const fixed = siblings
+                .filter(sibling => fontSizes(sibling.css).some(magnified) && !zoomed(sibling))
+                .flatMap(sibling =>
+                    fontSizes(sibling.css)
+                        .filter(value => !magnified(value) && !relative(value))
+                        .map(value => `${sibling.selector}: font-size: ${value}`),
+                );
+            expect(fixed).toEqual([]);
+        });
+
+        it('never zooms a sibling that magnifies its font size', () => {
+            // Both at once would square the magnification. And a sibling that
+            // docks against the safe area (the chat widget, the move wheel)
+            // must not zoom at all: zoom multiplies env(), which nothing
+            // undoes, and a safe-area inset is a physical device length.
+            const both = siblings
+                .filter(sibling => fontSizes(sibling.css).some(magnified))
+                .filter(sibling => /(?<![-\w])zoom:/.test(stripComments(sibling.css)))
+                .map(sibling => sibling.selector);
+            expect(both).toEqual([]);
+            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel']) {
+                expect(siblings.find(sibling => sibling.selector === name)?.css).toMatch(/env\(safe-area-inset/);
+            }
+        });
+
+        it('gives the full view the pane zoom its content is authored for', () => {
+            // What the pond and the home's 3D view pass on: their px sizes are
+            // pane px, multiplied here.
+            expect(stripComments(load('app-full-view').css)).toMatch(/zoom:\s*var\(--ui-magnification, 3\)/);
+        });
     });
 
     it('leaves no second magnification chain behind', () => {

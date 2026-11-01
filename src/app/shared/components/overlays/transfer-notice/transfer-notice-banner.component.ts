@@ -15,7 +15,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *
  * Screen space, a sibling of the canvas in `phaser-game.component.html`, in
  * the rejoin banner's idiom and one row below it so the two never cover each
- * other. `role="status"`: a report, not an alarm, and dismissed by the
+ * other: one font size off `--ui-magnification` on the host and `em` for
+ * every other length, the row offset included, so the rows stay apart at
+ * any magnification. `role="status"`: a report, not an alarm, and dismissed by the
  * player rather than timed out — a line that vanishes on a timer is one a
  * slow reader never finishes (WCAG 2.2.1).
  */
@@ -36,25 +38,29 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     `,
     styles: [
         `
+            :host {
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+            }
+
             .banner {
                 position: fixed;
-                /* One banner row below the rejoin banner (top 12px). */
-                top: 60px;
+                /* One banner row below the rejoin banner (top 1em). */
+                top: 5em;
                 left: 50%;
                 transform: translateX(-50%);
                 z-index: 70;
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                max-width: min(560px, 92vw);
-                padding: 8px 12px;
+                gap: 0.85em;
+                max-width: min(46em, 92vw);
+                padding: 0.65em 1em;
                 /* A colour, not --pmd-menu-border: that token is a
                    border-IMAGE value (url(...) 8), which makes a border
                    shorthand invalid, so the declaration was dropped and no
                    edge drawn. White at 0.5 over --hud-panel-bg is >= 4.4:1
                    (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                border-radius: 6px;
+                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border-radius: 0.5em;
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;
             }
@@ -63,15 +69,17 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                1.3 rather than the game font's 0.625 because the line can
                carry a species name with a glyph Pokemon-MD lacks. */
             .text {
-                font-size: 14px;
+                font-size: 1.15em;
                 line-height: 1.3;
                 white-space: normal;
             }
 
             .action {
                 flex: 0 0 auto;
-                font-size: 12px;
+                font-size: 1em;
                 line-height: 1;
+                /* A tap target, not only a click one (WCAG 2.5.8). */
+                min-height: 24px;
             }
         `,
     ],

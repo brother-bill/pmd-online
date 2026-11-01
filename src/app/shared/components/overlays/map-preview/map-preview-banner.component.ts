@@ -17,6 +17,8 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
  * is saved, with the two ways on — another map, or Return to where the
  * preview started. Screen space, a sibling of the canvas like the rejoin
  * banner. Tab reaches both buttons; on a pad, L3 browses and R3 returns.
+ * Magnified as the rejoin banner is: one font size off `--ui-magnification`
+ * on the host, `em` for the rest, real px only for the 24px tap floor.
  */
 @Component({
     imports: [LibGameButtonDirective],
@@ -38,39 +40,44 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
     `,
     styles: [
         `
+            :host {
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+            }
+
             .banner {
                 position: fixed;
-                top: 108px;
+                /* Two banner rows below the rejoin banner's (1em). */
+                top: 9em;
                 left: 50%;
                 transform: translateX(-50%);
                 z-index: 70;
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                max-width: min(640px, 92vw);
-                padding: 8px 12px;
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                border-radius: 6px;
+                gap: 0.85em;
+                max-width: min(53em, 92vw);
+                padding: 0.65em 1em;
+                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border-radius: 0.5em;
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;
                 font-family: var(--font-family-base);
             }
 
             .text {
-                font-size: 14px;
+                font-size: 1.15em;
                 line-height: 1.3;
                 white-space: normal;
             }
 
             .action {
                 flex: 0 0 auto;
-                font-size: 12px;
+                font-size: 1em;
                 line-height: 1;
                 min-height: 24px;
             }
 
             .glyph {
-                margin-right: 4px;
+                margin-right: 0.35em;
                 color: var(--pmd-gold);
             }
         `,

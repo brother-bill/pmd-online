@@ -25,6 +25,15 @@ import {
  * canvas (phaser-game.component.scss gives it the remaining height);
  * landscape = translucent fixed overlays in the canvas corners.
  * Mount it only on touch devices (TouchDeviceService).
+ *
+ * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
+ * read `--ui-magnification`, so the player's text size reaches them as it
+ * reaches every other surface. The controls themselves do not: a button, the
+ * stick and their gaps are sized for a thumb, a physical length like the
+ * safe-area insets they sit inside, so they stay real px and viewport
+ * clamps. Each label's authored size is today's phone size over the phone's
+ * ~1.25 magnification, and it still fits its button at the 2x setting
+ * there.
  */
 @Component({
     selector: 'app-touch-controls',
@@ -176,7 +185,7 @@ import {
                 border-radius: 999px;
                 height: 42px;
                 min-width: 72px;
-                font-size: 15px;
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
                 letter-spacing: 0.08em;
             }
 
@@ -186,7 +195,7 @@ import {
                 border-radius: 50%;
                 width: var(--face-size, 60px);
                 height: var(--face-size, 60px);
-                font-size: 20px;
+                font-size: max(16px, calc(16px * var(--ui-magnification, 3)));
             }
 
             .face-a { border-color: rgba(110, 220, 130, 0.6); }
@@ -383,7 +392,7 @@ import {
                     bottom: calc(8px + env(safe-area-inset-bottom));
                     height: 34px;
                     min-width: 84px;
-                    font-size: 12px;
+                    font-size: max(10px, calc(10px * var(--ui-magnification, 3)));
                 }
             }
         `,
