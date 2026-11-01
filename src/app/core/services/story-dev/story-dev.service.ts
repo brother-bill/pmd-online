@@ -5,13 +5,18 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../shared/config/dungeon-registry';
 import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, bossFirstMetFlag } from '../../../shared/config/boss-encounters.config';
-import { STORY_QUESTS } from '../../../shared/config/story-quests';
+import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../../../shared/config/story-quests';
+import type { StoryQuestDef } from '../../../shared/config/story-quests';
+import { TOWN_FEATURES } from '../../../shared/config/town-features';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
 import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
 import { evaluateUnlocks } from '../../../shared/lib/progression/unlock';
 import { xpForLevel } from '../../../shared/lib/dungeon/progression/xp-engine';
+import { rankForRp } from '../../../shared/lib/dungeon/progression/rank-engine';
+import { emptyGateSnapshot } from '../../../shared/lib/progression/gate';
+import type { GateSnapshot } from '../../../shared/lib/progression/gate';
 import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';
 import { storyCampaigns } from '../../../shared/lib/story/campaign-registry';
 import '../../../shared/lib/story/campaigns';
@@ -24,6 +29,10 @@ import {
     storyPointRows,
 } from '../../../shared/lib/story-dev/story-dev-catalog';
 import type { DialogGroup, StoryPointRow } from '../../../shared/lib/story-dev/story-dev-catalog';
+import { arrivalExpectation } from '../../../shared/lib/story-dev/story-dev-arrival';
+import type { ArrivalExpectation } from '../../../shared/lib/story-dev/story-dev-arrival';
+import { describeStoryDevDiff, diffStoryDevRecords } from '../../../shared/lib/story-dev/story-dev-diff';
+import type { StoryDevDiff, StoryDevRecord } from '../../../shared/lib/story-dev/story-dev-diff';
 import { buildStoryTimeline, clearPathTo, stateAfterAll, stateBefore } from '../../../shared/lib/story-dev/story-timeline';
 import type {
     StoryPointState,
@@ -53,7 +62,16 @@ import type { MapPreviewSceneKey } from '../../../shared/config/map-preview-regi
 import { StoryDevStateService } from './story-dev-state.service';
 
 /** Why an action was refused, as the panel says it. */
-export type StoryDevRefusal = 'gate' | 'backup' | 'busy' | 'no-scene' | 'preview' | 'no-point' | 'travel' | 'failed';
+export type StoryDevRefusal =
+    | 'gate'
+    | 'backup'
+    | 'busy'
+    | 'no-scene'
+    | 'preview'
+    | 'no-point'
+    | 'travel'
+    | 'failed'
+    | 'cancelled';
 
 export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
     gate: 'The story browser needs ?dev and an admin account.',
@@ -64,7 +82,51 @@ export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
     'no-point': 'That story point is not on the line.',
     travel: 'The save is written, but the scene did not come up in time. Use the banner to try again.',
     failed: 'The jump threw before the scene could play it; the console and the crash report say where. Use the banner to try again.',
+    cancelled: 'Cancelled before the scene came up. The save is written as the point; Retry goes there again.',
 };
+
+/** A long action under way, as the panel's and the banner's strip show it. */
+export interface StoryDevProgress {
+    /** "Writing the save to just before point 12: A1-6 The evening bell", "Traveling to Mt. Thunder 3F". */
+    label: string;
+    phase: 'writing' | 'travelling';
+    startedAt: number;
+}
+
+/** How the last jump ended when it did not land, for the strip's Retry. */
+export interface StoryDevOutcome {
+    /** What did not come up: the travel's label. */
+    label: string;
+    refusal: StoryDevRefusal;
+}
+
+/** What one write changed, as the panel's status area and the banner read it out. */
+export interface StoryDevChangeReport {
+    /** The jump: "point 12: A1-6 The evening bell", "quest "Echoes in the Frost"", "beat act1.bidoof set". */
+    label: string;
+    lines: readonly string[];
+    diff: StoryDevDiff;
+}
+
+/** A travel: where it goes (the strip's label) and how. */
+interface Travel {
+    label: string;
+    go: () => Promise<boolean>;
+}
+
+interface ApplyOptions {
+    level: number;
+    rankTier?: number;
+    /** The point of the line the slot stands at afterwards, or the quest. */
+    at: { point: number | null } | { quest: string };
+    writeLabel: string;
+    changeLabel: string;
+    /** A write after the state, inside the same sleep (a quest accepted). */
+    afterWrite?: () => Promise<void>;
+    travel: Travel | null;
+    /** The banner's arrival line, from the record as written. */
+    arrival?: (written: StoryDevRecord) => ArrivalExpectation;
+}
 
 /** The slice of a live scene the travel uses (`BaseScene` and friends). */
 interface LiveScene {
@@ -94,6 +156,8 @@ const DEFAULT_TEAM: DevTeam = { nature: 'Docile', leader: 'Charmander', partner:
 /** Polls, bounded: travel waits on scene state that has no event to await. */
 const POLL_MS = 100;
 const SCENE_WAIT_MS = 60_000;
+/** How often `elapsedMs` moves under a strip. */
+const ELAPSED_TICK_MS = 1_000;
 
 /**
  * Settings → Developer → Story browser (owner, 2026-10-26): play any
@@ -121,6 +185,23 @@ const SCENE_WAIT_MS = 60_000;
  * refreshed. With `travel`, it then goes where step i lives — the square, a
  * district, a station, or the right floor of the right dungeon — and the
  * real scene code plays it. Nothing is staged by hand.
+ *
+ * ## What the panel and the banner read (owner, 2026-11-01: "the Play
+ * buttons get greyed out ... and nothing happens")
+ *
+ * One long action at a time, and every state of it is a signal:
+ * - `progress`: the action under way, with its label and phase, and
+ *   `elapsedMs` ticking beside it. A `cancel()` ends the next poll; the
+ *   write itself is never cut short (a half-written save would be worse).
+ * - `outcome`: how the last jump ended when it did not land (`travel`,
+ *   `failed`, `cancelled`), with what did not come up; `retry()` runs the
+ *   same jump again.
+ * - `lastChange`: what the last write changed (`story-dev-diff.ts`): the
+ *   record is snapshotted before and after every write, points, quests and
+ *   Flags-tab edits alike.
+ * - `arrival`: once a travel has landed, what the point is waiting for, or
+ *   why nothing will fire from here (`story-dev-arrival.ts`).
+ * - `blocker()`: why no jump can start right now, before one is tried.
  */
 @Injectable({ providedIn: 'root' })
 export class StoryDevService {
@@ -132,7 +213,7 @@ export class StoryDevService {
     private readonly sync = inject(SyncService);
     private readonly db = inject(DatabaseService);
     private readonly run = inject(DungeonRunService);
-    private readonly progress = inject(ProgressService);
+    private readonly progressStore = inject(ProgressService);
     private readonly progression = inject(ProgressionService);
     private readonly featureGates = inject(FeatureGateService);
     private readonly homeDeeds = inject(HomeDeedsService);
@@ -145,15 +226,63 @@ export class StoryDevService {
     private readonly loadScene = inject(MAP_PREVIEW_SCENE_LOADER);
 
     private readonly _busy = signal(false);
+    private readonly _progress = signal<StoryDevProgress | null>(null);
+    private readonly _elapsedMs = signal(0);
+    private readonly _outcome = signal<StoryDevOutcome | null>(null);
+    private readonly _arrival = signal<ArrivalExpectation | null>(null);
+    private readonly _lastChange = signal<StoryDevChangeReport | null>(null);
     readonly busy = this._busy.asReadonly();
+    readonly progress = this._progress.asReadonly();
+    readonly elapsedMs = this._elapsedMs.asReadonly();
+    readonly outcome = this._outcome.asReadonly();
+    readonly arrival = this._arrival.asReadonly();
+    readonly lastChange = this._lastChange.asReadonly();
     readonly active = this.state.active;
     readonly point = this.state.point;
+    readonly quest = this.state.quest;
+
+    /** Set by `cancel()`; read by every bounded wait. Reset when an action begins. */
+    private cancelled = false;
+    private ticker: ReturnType<typeof setInterval> | null = null;
+    /** The last jump asked for, for `retry()`. */
+    private lastJump: (() => Promise<StoryDevRefusal | null>) | null = null;
 
     private cachedTimeline: StoryTimeline | null = null;
 
     /** The developer-settings gate (`DebugToolsService.canUseDevSettings`). */
     available(): boolean {
         return this.tools.canUseDevSettings();
+    }
+
+    /** Why no jump can start right now (the panel says it beside the action), or null. */
+    blocker(): StoryDevRefusal | null {
+        if (!this.available()) return 'gate';
+        if (this._busy()) return 'busy';
+        if (this.mapPreview.active()) return 'preview';
+        if (!this.currentScene()) return 'no-scene';
+        return null;
+    }
+
+    /** End the action under way at its next poll. The save write itself is never cut short. */
+    cancel(): void {
+        if (this._progress()) this.cancelled = true;
+    }
+
+    /** Run the last jump again (after a `travel`, `failed` or `cancelled` outcome). Null when there is none. */
+    async retry(): Promise<StoryDevRefusal | null> {
+        const run = this.lastJump;
+        return run ? run() : null;
+    }
+
+    /** A point's row label: "point 12: A1-6 The evening bell". */
+    pointLabel(index: number): string {
+        const row = this.points()[index];
+        return row ? `point ${index + 1}: ${row.chapter} ${row.title}` : `point ${index + 1}`;
+    }
+
+    /** A quest's title, for the banner and the strips. */
+    questTitle(questId: string): string {
+        return getStoryQuest(questId)?.title ?? questId;
     }
 
     // ─── what there is ───
@@ -221,6 +350,7 @@ export class StoryDevService {
         const parked = backup?.blob as { save?: unknown; ledgerQueued?: unknown } | undefined;
         if (!parked?.save || this._busy()) return false;
         this._busy.set(true);
+        this.beginProgress('Restoring your real save', 'writing');
         try {
             await this.leaveDungeonIfIn();
             await this.withLoopAsleep(async () => {
@@ -234,9 +364,15 @@ export class StoryDevService {
                 await this.featureGates.refresh();
             });
             this.state.clearBackup();
+            this._lastChange.set(null);
+            this._arrival.set(null);
+            this._outcome.set(null);
+            this.lastJump = null;
+            this.progressTo('Traveling to the square', 'travelling');
             await this.enterScene(Scenes.HubWorld);
             return true;
         } finally {
+            this.endProgress();
             this._busy.set(false);
         }
     }
@@ -250,11 +386,18 @@ export class StoryDevService {
     async jumpTo(index: number, opts: { travel: boolean }): Promise<StoryDevRefusal | null> {
         const step = this.timeline().steps[index];
         if (!step) return 'no-point';
-        return this.applyState(stateBefore(this.timeline(), index), {
-            level: this.levelFor(step),
-            point: index,
-            travel: opts.travel ? () => this.travelTo(step) : null,
-        });
+        const run = () =>
+            this.applyState(stateBefore(this.timeline(), index), {
+                level: this.levelFor(step),
+                at: { point: index },
+                writeLabel: `Writing the save to just before ${this.pointLabel(index)}`,
+                changeLabel: this.pointLabel(index),
+                travel: opts.travel ? { label: `Traveling to ${this.destinationOf(step)}`, go: () => this.travelTo(step) } : null,
+                arrival: written =>
+                    arrivalExpectation(step, storyCampaigns(), this.gateSnapshotOf(written), { dungeon: id => this.dungeonName(id) }),
+            });
+        this.lastJump = run;
+        return run();
     }
 
     /** The whole line played: every beat, every clear, standing in the square. */
@@ -262,21 +405,76 @@ export class StoryDevService {
         const timeline = this.timeline();
         const after = stateAfterAll(timeline);
         const last = after.clears[after.clears.length - 1];
-        return this.applyState(after, {
-            level: last ? recommendedLevel(getDungeonById(last)?.index ?? 1) : BALANCE.starterLevel,
-            point: timeline.steps.length,
-            travel: () => this.enterScene(Scenes.HubWorld),
-        });
+        const run = () =>
+            this.applyState(after, {
+                level: last ? recommendedLevel(getDungeonById(last)?.index ?? 1) : BALANCE.starterLevel,
+                at: { point: timeline.steps.length },
+                writeLabel: 'Writing the save with the whole line played',
+                changeLabel: 'the whole line played',
+                travel: { label: 'Traveling to the square', go: () => this.enterScene(Scenes.HubWorld) },
+                arrival: () => ({ canFire: true, text: 'The whole line is played: nothing more is due. Standing in the square.' }),
+            });
+        this.lastJump = run;
+        return run();
     }
 
     /**
-     * A story quest made available: its chain's flags, the clears it needs
-     * (the line's first point that has them, else the line's end plus the
-     * natural clear path on), its rank, and the square to pick it up in.
+     * A story quest (owner, 2026-11-01: "start any quest immediately / reset
+     * progress to that quest, and then see what unlocks"). Both modes write
+     * the save to just before the quest: its chain's flags, the clears it
+     * needs (the line's first point that has them, else the line's end plus
+     * the natural clear path on) and its rank.
+     *
+     * - `set`: the save written, nothing travels; the panel stays.
+     * - `start`: the quest is accepted in the same write (`acceptMission`,
+     *   as the board would), then the square, its intro in the real story
+     *   box, and the first floor of its dungeon.
      */
-    async jumpToQuest(questId: string): Promise<StoryDevRefusal | null> {
+    async jumpToQuest(questId: string, opts: { mode: 'start' | 'set' }): Promise<StoryDevRefusal | null> {
+        const quest = getStoryQuest(questId);
+        const base = quest ? this.questBaseState(questId) : null;
+        if (!quest || !base) return 'no-point';
+        const state: StoryPointState = { ...base.state, flags: [...base.state.flags, ...base.chain.flags] };
+        const highest = Math.max(1, ...state.clears.map(id => getDungeonById(id)?.index ?? 1));
+        const dungeon = this.dungeonName(quest.mission.dungeonId);
+        const start = opts.mode === 'start';
+        const run = () =>
+            this.applyState(state, {
+                level: recommendedLevel(highest + 1),
+                rankTier: base.chain.rankTier,
+                at: { quest: questId },
+                writeLabel: start ? `Starting quest "${quest.title}"` : `Setting progress to just before quest "${quest.title}"`,
+                changeLabel: `quest "${quest.title}"`,
+                afterWrite: start ? () => this.acceptQuest(quest) : undefined,
+                travel: start ? { label: `Reading the intro of "${quest.title}", then into ${dungeon} 1F`, go: () => this.travelIntoQuest(quest) } : null,
+                arrival: () => ({
+                    canFire: true,
+                    text: `On floor 1 of ${dungeon}: "${quest.title}" is accepted (${quest.mission.type} on floor ${quest.mission.targetFloor}). Its outro plays when the reward is claimed at the board.`,
+                }),
+            });
+        this.lastJump = run;
+        return run();
+    }
+
+    /** The quest accepted as the board would, inside the jump's write. */
+    private async acceptQuest(quest: StoryQuestDef): Promise<void> {
+        const result = await this.save.acceptMission(storyQuestToMission(quest));
+        if (result !== 'accepted') throw new Error(`story-dev: quest ${quest.id} not accepted (${result})`);
+    }
+
+    /** The square, the quest's intro in the real story box, then the first floor of its dungeon. */
+    private async travelIntoQuest(quest: StoryQuestDef): Promise<boolean> {
+        if (!(await this.enterScene(Scenes.HubWorld))) return false;
+        if (!(await this.waitForControl())) return false;
+        await this.playDialog(quest.intro);
+        if (this.cancelled) return false;
+        return this.enterDungeonFloor(quest.mission.dungeonId, 1);
+    }
+
+    /** The save just before a quest: see `jumpToQuest`. Null when its chain names a door nothing opens. */
+    private questBaseState(questId: string): { state: StoryPointState; chain: ReturnType<typeof questChain> } | null {
         const chain = questChain(questId, STORY_QUESTS);
-        if (chain.missing.length) return 'no-point';
+        if (chain.missing.length) return null;
         const timeline = this.timeline();
         // The first point on the line with the tutorial settled (no quest is
         // offered before it), the chain's clears made and its dungeons open…
@@ -290,24 +488,17 @@ export class StoryDevService {
         if (!base) {
             const end = stateAfterAll(timeline);
             const path = clearPathTo(chain.clears, this.timelineInput(), end);
-            if (!path) return 'no-point';
+            if (!path) return null;
             let state: StoryPointState = { ...end, clears: [...end.clears, ...path] };
             for (let guard = 0; guard < DUNGEON_REGISTRY.length && !this.opensAll(state, chain.opens); guard++) {
                 const more = this.nextClear(state);
-                if (!more) return 'no-point';
+                if (!more) return null;
                 state = { ...state, clears: [...state.clears, more] };
             }
             const added = state.clears.slice(end.clears.length);
             base = { ...state, flags: [...end.flags, ...added.map(bossFirstMetFlag)] };
         }
-        const state: StoryPointState = { ...base, flags: [...base.flags, ...chain.flags] };
-        const highest = Math.max(1, ...state.clears.map(id => getDungeonById(id)?.index ?? 1));
-        return this.applyState(state, {
-            level: recommendedLevel(highest + 1),
-            rankTier: chain.rankTier,
-            point: null,
-            travel: () => this.enterScene(Scenes.HubWorld),
-        });
+        return { state: base, chain };
     }
 
     /** The lowest-index open dungeon this state has not cleared. */
@@ -342,38 +533,177 @@ export class StoryDevService {
         return Math.max(BALANCE.starterLevel, recommendedLevel(highest + 1));
     }
 
-    private async applyState(
-        target: StoryPointState,
-        opts: { level: number; rankTier?: number; point: number | null; travel: (() => Promise<boolean | void>) | null },
-    ): Promise<StoryDevRefusal | null> {
-        if (this._busy()) return 'busy';
+    private async applyState(target: StoryPointState, opts: ApplyOptions): Promise<StoryDevRefusal | null> {
+        const blocked = this.blocker();
+        if (blocked) return blocked;
         const entered = await this.enterSlot();
         if (entered) return entered;
-        if (!this.currentScene()) return 'no-scene';
         this._busy.set(true);
+        this.beginProgress(opts.writeLabel, 'writing');
+        this._arrival.set(null);
         try {
             await this.leaveDungeonIfIn();
             const team = this.devTeam();
+            const before = await this.snapshotRecord();
             this.state.setApplying(true);
             try {
-                await this.withLoopAsleep(() => this.writeState(target, team, opts.level, opts.rankTier ?? 1));
+                await this.withLoopAsleep(async () => {
+                    await this.writeState(target, team, opts.level, opts.rankTier ?? 1);
+                    await opts.afterWrite?.();
+                });
             } finally {
                 this.state.setApplying(false);
             }
-            this.state.setPoint(opts.point);
+            const written = await this.snapshotRecord();
+            this._lastChange.set(this.changeReport(opts.changeLabel, before, written));
+            if ('quest' in opts.at) this.state.setQuest(opts.at.quest);
+            else this.state.setPoint(opts.at.point);
             if (opts.travel) {
-                const arrived = await opts.travel();
-                if (arrived === false) return 'travel';
+                this.progressTo(opts.travel.label, 'travelling');
+                const arrived = await opts.travel.go();
+                if (this.cancelled) return this.ended(opts.travel.label, 'cancelled');
+                if (!arrived) return this.ended(opts.travel.label, 'travel');
+                this._arrival.set(opts.arrival?.(written) ?? null);
             }
             return null;
         } catch (error) {
             // The panel has closed for the travel by now: a throw that only
             // reached the console looked like a Play that did nothing. It is
-            // reported, and the panel comes back saying so.
+            // reported, and the banner's strip says so, with Retry.
             this.crashReports.reportRejection('story-dev/jump')(error);
-            return 'failed';
+            return this.ended(opts.travel?.label ?? opts.writeLabel, 'failed');
         } finally {
+            this.endProgress();
             this._busy.set(false);
+        }
+    }
+
+    /** A travel with no write before it (a dungeon's first floor, a station): the same strip and outcome. */
+    private async travelOnly(travel: Travel): Promise<StoryDevRefusal | null> {
+        const blocked = this.blocker();
+        if (blocked) return blocked;
+        const entered = await this.enterSlot();
+        if (entered) return entered;
+        this._busy.set(true);
+        this.beginProgress(travel.label, 'travelling');
+        this._arrival.set(null);
+        try {
+            const arrived = await travel.go();
+            if (this.cancelled) return this.ended(travel.label, 'cancelled');
+            return arrived ? null : this.ended(travel.label, 'travel');
+        } catch (error) {
+            this.crashReports.reportRejection('story-dev/travel')(error);
+            return this.ended(travel.label, 'failed');
+        } finally {
+            this.endProgress();
+            this._busy.set(false);
+        }
+    }
+
+    private ended(label: string, refusal: StoryDevRefusal): StoryDevRefusal {
+        this._outcome.set({ label, refusal });
+        return refusal;
+    }
+
+    private beginProgress(label: string, phase: StoryDevProgress['phase']): void {
+        this.cancelled = false;
+        this._outcome.set(null);
+        this._elapsedMs.set(0);
+        this._progress.set({ label, phase, startedAt: Date.now() });
+        this.ticker ??= setInterval(() => {
+            const progress = this._progress();
+            if (progress) this._elapsedMs.set(Date.now() - progress.startedAt);
+        }, ELAPSED_TICK_MS);
+    }
+
+    private progressTo(label: string, phase: StoryDevProgress['phase']): void {
+        const progress = this._progress();
+        if (progress) this._progress.set({ ...progress, label, phase });
+    }
+
+    private endProgress(): void {
+        if (this.ticker) clearInterval(this.ticker);
+        this.ticker = null;
+        this._progress.set(null);
+        this._elapsedMs.set(0);
+    }
+
+    // ─── what changed ───
+
+    /**
+     * The save's record now: beats, true flags, clears, the dungeons the
+     * unlock web has open and the town features remembered, both freshly
+     * evaluated. Taken before and after every write for `lastChange`.
+     */
+    private async snapshotRecord(): Promise<StoryDevRecord> {
+        const profile = await this.save.getProfile();
+        const story = profile.story as { beats?: Record<string, boolean> } | undefined;
+        const strip = (key: string) => (key.startsWith('spine.') ? key.slice('spine.'.length) : key);
+        const unlocks = await this.progression.refresh();
+        const gates = await this.featureGates.refresh();
+        return {
+            beats: Object.entries(story?.beats ?? {}).filter(([, on]) => on === true).map(([key]) => strip(key)),
+            flags: Object.entries(profile.storyFlags ?? {}).filter(([, on]) => on === true).map(([key]) => key),
+            clears: [...this.progressStore.clearedIds()],
+            dungeons: [...unlocks.dungeons],
+            gates: Object.entries(gates).filter(([, on]) => on).map(([id]) => id),
+            rankTier: rankForRp(profile.rankPoints ?? 0).tier,
+        };
+    }
+
+    private changeReport(label: string, before: StoryDevRecord, after: StoryDevRecord): StoryDevChangeReport {
+        const diff = diffStoryDevRecords(before, after);
+        const names = { dungeon: (id: string) => this.dungeonName(id), gate: (id: string) => this.featureName(id) };
+        return { label, lines: describeStoryDevDiff(diff, names), diff };
+    }
+
+    /** A Flags-tab edit: the slot entered, the write, and what it changed reported. */
+    private async recorded(label: string, write: () => Promise<void>): Promise<StoryDevRefusal | null> {
+        const entered = await this.enterSlot();
+        if (entered) return entered;
+        const before = await this.snapshotRecord();
+        await write();
+        const after = await this.snapshotRecord();
+        this._lastChange.set(this.changeReport(label, before, after));
+        return null;
+    }
+
+    private gateSnapshotOf(record: StoryDevRecord): GateSnapshot {
+        return {
+            ...emptyGateSnapshot(),
+            beats: new Set(record.beats),
+            clearedCounts: Object.fromEntries(record.clears.map(id => [id, 1])),
+            rankTier: record.rankTier,
+        };
+    }
+
+    private dungeonName(id: string): string {
+        return getDungeonById(id)?.displayName ?? id;
+    }
+
+    private featureName(id: string): string {
+        const def = TOWN_FEATURES.find(feature => feature.id === id);
+        const name: unknown = def ? this.trans.instant(`${def.keyBase}.name`) : null;
+        return typeof name === 'string' && name !== `${def?.keyBase}.name` ? name : id;
+    }
+
+    /** Where a step's travel ends, as the strip names it. */
+    private destinationOf(step: StoryStep): string {
+        if (step.kind !== 'beat') return `${this.dungeonName(step.dungeonId)} boss floor`;
+        const home = step.beat.home;
+        switch (home.kind) {
+            case 'hub':
+                return 'the square';
+            case 'district':
+                return home.id;
+            case 'station':
+                return `the ${home.id} station`;
+            case 'board':
+                return 'the job board';
+            case 'boss':
+                return `${this.dungeonName(home.dungeonId)} boss floor`;
+            case 'floor':
+                return `${this.dungeonName(home.dungeonId)} ${home.floor}F`;
         }
     }
 
@@ -382,7 +712,7 @@ export class StoryDevService {
         await this.db.clearRunState();
         await this.save.resetSave();
         this.run.clearLastRunLog();
-        await this.progress.reset();
+        await this.progressStore.reset();
         await this.storyState.resetStory();
         await this.save.completeQuiz(team.nature, team.leader);
         await this.save.recruitPartner(team.partner);
@@ -405,8 +735,8 @@ export class StoryDevService {
             if (grant === 'tutorial-plot') await this.homeDeeds.grantTutorialPlot();
             else await this.homeDeeds.grantPlot();
         }
-        await this.progression.refresh();
-        await this.featureGates.refresh();
+        // The unlock web and the gates are re-evaluated by the record
+        // snapshot that follows every write (`snapshotRecord`).
     }
 
     /** The real save's leader, nature, Partner and team name, from the parked blob. */
@@ -507,22 +837,26 @@ export class StoryDevService {
     }
 
     /** Open a district or square station for real (`openDebugStation`, gates and all). */
-    async openStationIn(scene: MapPreviewSceneKey, key: string): Promise<boolean> {
-        const entered = await this.enterSlot();
-        if (entered) return false;
-        if (!(await this.enterScene(scene))) return false;
-        if (!(await this.waitForControl())) return false;
-        const current = this.currentScene();
-        if (current?.openDebugStation) await current.openDebugStation(key);
-        else await current?.openStation?.(key);
-        return true;
+    openStationIn(scene: MapPreviewSceneKey, key: string): Promise<StoryDevRefusal | null> {
+        return this.travelOnly({
+            label: `Opening the ${key} station`,
+            go: async () => {
+                if (!(await this.enterScene(scene))) return false;
+                if (!(await this.waitForControl())) return false;
+                const current = this.currentScene();
+                if (current?.openDebugStation) await current.openDebugStation(key);
+                else await current?.openStation?.(key);
+                return true;
+            },
+        });
     }
 
     /** Into a dungeon's first floor, on the dev slot. */
-    async playDungeon(dungeonId: string): Promise<StoryDevRefusal | null> {
-        const entered = await this.enterSlot();
-        if (entered) return entered;
-        return (await this.enterDungeonFloor(dungeonId, 1)) ? null : 'travel';
+    playDungeon(dungeonId: string): Promise<StoryDevRefusal | null> {
+        return this.travelOnly({
+            label: `Traveling to ${this.dungeonName(dungeonId)} 1F`,
+            go: () => this.enterDungeonFloor(dungeonId, 1),
+        });
     }
 
     // ─── dialogs ───
@@ -564,36 +898,25 @@ export class StoryDevService {
             flags: { ...profile.storyFlags },
             beats: Object.entries(story?.beats ?? {}).filter(([, on]) => on === true).map(([key]) => strip(key)).sort(),
             choices: Object.fromEntries(Object.entries(story?.choices ?? {}).map(([key, value]) => [strip(key), value])),
-            clears: [...this.progress.clearedIds()].sort(),
+            clears: [...this.progressStore.clearedIds()].sort(),
             rankPoints: profile.rankPoints,
         };
     }
 
-    async setFlag(flag: string, on: boolean): Promise<StoryDevRefusal | null> {
-        const entered = await this.enterSlot();
-        if (entered) return entered;
-        await this.save.setStoryFlag(flag, on);
-        return null;
+    setFlag(flag: string, on: boolean): Promise<StoryDevRefusal | null> {
+        return this.recorded(`flag ${flag} ${on ? 'set' : 'cleared'}`, () => this.save.setStoryFlag(flag, on));
     }
 
-    async setBeat(beat: string, on: boolean): Promise<StoryDevRefusal | null> {
-        const entered = await this.enterSlot();
-        if (entered) return entered;
-        if (on) await this.storyState.markBeat(beat);
-        else await this.storyState.unmarkBeat(beat);
-        await this.progression.refresh();
-        await this.featureGates.refresh();
-        return null;
+    setBeat(beat: string, on: boolean): Promise<StoryDevRefusal | null> {
+        return this.recorded(`beat ${beat} ${on ? 'marked played' : 'unmarked'}`, () =>
+            on ? this.storyState.markBeat(beat) : this.storyState.unmarkBeat(beat),
+        );
     }
 
     async addClear(dungeonId: string): Promise<StoryDevRefusal | null> {
         const def = getDungeonById(dungeonId);
         if (!def) return 'no-point';
-        const entered = await this.enterSlot();
-        if (entered) return entered;
-        await this.progression.recordClear(def);
-        await this.featureGates.refresh();
-        return null;
+        return this.recorded(`${this.dungeonName(dungeonId)} recorded as cleared`, () => this.progression.recordClear(def));
     }
 
     // ─── plumbing ───
@@ -614,6 +937,7 @@ export class StoryDevService {
         const until = Date.now() + ms;
         while (Date.now() < until) {
             if (test()) return true;
+            if (this.cancelled) return false;
             await new Promise(resolve => setTimeout(resolve, POLL_MS));
         }
         return test();

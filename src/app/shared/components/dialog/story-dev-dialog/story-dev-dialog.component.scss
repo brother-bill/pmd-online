@@ -22,6 +22,55 @@
     color: var(--pmd-warn);
 }
 
+/* The one strip for the action under way: its label, the seconds, Cancel. */
+.strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border: 1px solid var(--pmd-info);
+    border-radius: 4px;
+    font-size: 13px;
+    line-height: 1.3;
+    color: var(--pmd-info);
+}
+
+/* Why a control beside it is off, in words. */
+.why {
+    font-size: 12px;
+    line-height: 1.3;
+    opacity: 0.85;
+}
+
+.legend {
+    border-left: 2px solid var(--pmd-gold);
+    padding-left: 8px;
+    margin: 4px 0 6px;
+}
+
+.change {
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+.change > summary {
+    cursor: pointer;
+    color: var(--pmd-gold);
+}
+
+.change-lines {
+    margin: 2px 0 0;
+    padding-left: 18px;
+}
+
+.flag-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+}
+
 .slot {
     display: flex;
     flex-wrap: wrap;

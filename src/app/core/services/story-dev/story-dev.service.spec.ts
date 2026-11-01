@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { EventBus } from '../../../shared/events/event-bus';
 import { AppEvents } from '../../../shared/events/event-types';
@@ -47,6 +49,16 @@ import { StoryDevStateService } from './story-dev-state.service';
  * A jump that throws is a refusal the panel shows ('failed'), reported to
  * the crash reports; it used to leave the panel closed and nothing on
  * screen. The write itself (`stateBefore`) is `story-timeline.spec.ts`'s.
+ *
+ * The second half is the state machine the panel and the banner read
+ * (owner 2026-11-01: "the Play buttons get greyed out ... nothing happens"):
+ * `progress` with its label and phase while a jump runs, `cancel()` ending
+ * the next poll as the `cancelled` outcome, `retry()` running the same jump,
+ * `outcome` when a travel did not land, `arrival` once it did, `lastChange`
+ * (the record diffed before and after every write, points, quests and
+ * Flags-tab edits alike), and `blocker()` before anything is tried. And the
+ * two quest modes: Start now accepts the quest inside the write and goes
+ * into its dungeon; Set progress here writes and stays.
  */
 
 const POLL_MS = 100;
@@ -99,7 +111,13 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
             return true;
         }),
         floorLiveForDebug: vi.fn((floor?: number) => liveFloor !== null && (floor === undefined || liveFloor === floor)),
-        leaveDebugRun: vi.fn(),
+        // `DungeonScene.leaveDebugRun`: back to the square, the run dropped.
+        leaveDebugRun: vi.fn(() => {
+            calls.push('leave run');
+            scene.scene.key = Scenes.HubWorld;
+            runActive = false;
+            liveFloor = null;
+        }),
     };
 
     // The scene's own FLOOR_ADVANCED handler, as `setupEventHandlers` wires
@@ -116,27 +134,72 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
     };
     EventBus.on(AppEvents.FLOOR_ADVANCED, onAdvance);
 
+    // The save's record, as the fakes hold it: what the what-changed readout diffs.
+    const record = {
+        beats: new Set<string>(),
+        flags: new Set<string>(),
+        clears: new Set<string>(),
+        rankPoints: 0,
+        /** Beats the profile reports on top of the written ones, surviving the wipe (a stray edit). */
+        stray: new Set<string>(),
+    };
+    /** The dungeon after Tiny Woods in the registry: what its clear opens here. */
+    const second = DUNGEON_REGISTRY.find(d => d.index === 2)!;
+    /** The unlock web the fake evaluates: Tiny Woods, plus the dungeon after each clear. */
+    const unlocked = () => {
+        const open = new Set(['tiny-woods']);
+        for (const id of record.clears) {
+            const next = DUNGEON_REGISTRY.find(d => d.index === (getDungeonById(id)?.index ?? 0) + 1);
+            if (next) open.add(next.id);
+        }
+        return open;
+    };
     const save = {
-        resetSave: vi.fn(async () => calls.push('wipe')),
+        resetSave: vi.fn(async () => {
+            record.beats.clear();
+            record.flags.clear();
+            record.clears.clear();
+            record.rankPoints = 0;
+            calls.push('wipe');
+        }),
         completeQuiz: vi.fn(async () => {
             if (opts.throwOnWrite) throw new Error('quota exceeded');
             calls.push('quiz');
             return { id: 'hero' };
         }),
         recruitPartner: vi.fn(async () => ({ id: 'partner' })),
-        updateProfile: vi.fn(async () => undefined),
-        setStoryFlag: vi.fn(async () => undefined),
+        updateProfile: vi.fn(async (patch: { rankPoints?: number }) => {
+            if (patch.rankPoints !== undefined) record.rankPoints = patch.rankPoints;
+        }),
+        setStoryFlag: vi.fn(async (flag: string, on = true) => {
+            if (on) record.flags.add(flag);
+            else record.flags.delete(flag);
+        }),
         getRoster: vi.fn(async () => [{ id: 'hero' }, { id: 'partner' }]),
         updateRosterEntry: vi.fn(async () => undefined),
-        getProfile: vi.fn(async () => ({ storyFlags: {}, story: {}, rankPoints: 0 })),
+        getProfile: vi.fn(async () => ({
+            storyFlags: Object.fromEntries([...record.flags].map(flag => [flag, true])),
+            story: { beats: Object.fromEntries([...record.beats, ...record.stray].map(beat => [`spine.${beat}`, true])) },
+            rankPoints: record.rankPoints,
+        })),
+        acceptMission: vi.fn(async (mission: { id: string }) => {
+            calls.push(`accept ${mission.id}`);
+            return 'accepted' as const;
+        }),
         importBlob: vi.fn(async () => undefined),
     };
     const storyState = {
         resetStory: vi.fn(async () => calls.push('reset story')),
-        markBeat: vi.fn(async (beat: string) => calls.push(`beat ${beat}`)),
-        unmarkBeat: vi.fn(async () => undefined),
+        markBeat: vi.fn(async (beat: string) => {
+            record.beats.add(beat);
+            calls.push(`beat ${beat}`);
+        }),
+        unmarkBeat: vi.fn(async (beat: string) => {
+            record.beats.delete(beat);
+        }),
         cast: vi.fn(async () => null),
     };
+    const dialogsOpened: unknown[] = [];
     const crashReports = fakeCrashReports();
 
     TestBed.resetTestingModule();
@@ -152,15 +215,41 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
                 provide: DungeonRunService,
                 useValue: { clearLastRunLog: vi.fn(), isActive: () => runActive, onBossFloor: () => onBossFloor },
             },
-            { provide: ProgressService, useValue: { reset: vi.fn(async () => undefined), clearedIds: () => new Set<string>() } },
+            { provide: ProgressService, useValue: { reset: vi.fn(async () => undefined), clearedIds: () => record.clears } },
             {
                 provide: ProgressionService,
-                useValue: { recordClear: vi.fn(async (def: { id: string }) => calls.push(`clear ${def.id}`)), refresh: vi.fn(async () => undefined) },
+                useValue: {
+                    recordClear: vi.fn(async (def: { id: string }) => {
+                        record.clears.add(def.id);
+                        calls.push(`clear ${def.id}`);
+                    }),
+                    refresh: vi.fn(async () => ({ regions: new Set<string>(), threads: new Set<string>(), dungeons: unlocked() })),
+                },
             },
-            { provide: FeatureGateService, useValue: { refresh: vi.fn(async () => calls.push('gates refreshed')) } },
+            {
+                provide: FeatureGateService,
+                useValue: {
+                    refresh: vi.fn(async () => {
+                        calls.push('gates refreshed');
+                        // The chat badge remembers on the guild induction (TOWN_FEATURES).
+                        return { chat: record.beats.has('act1.guild-induction') };
+                    }),
+                },
+            },
             { provide: HomeDeedsService, useValue: { grantTutorialPlot: vi.fn(async () => undefined), grantPlot: vi.fn(async () => undefined) } },
             { provide: StoryStateService, useValue: storyState },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => dialogsOpen, closeAll: vi.fn(), open: vi.fn() } },
+            {
+                provide: DialogService,
+                useValue: {
+                    hasOpenDialogs: () => dialogsOpen,
+                    closeAll: vi.fn(),
+                    // A story box that the reader closes at once.
+                    open: vi.fn((_component: unknown, config: unknown) => {
+                        dialogsOpened.push(config);
+                        return { closed: of(undefined) };
+                    }),
+                },
+            },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
             { provide: UnlockLedgerStore, useValue: { queued: async () => [], settle: async () => undefined } },
             {
@@ -184,13 +273,22 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
     return {
         service,
         scene,
+        save,
         calls,
+        record,
+        second,
+        dialogsOpened,
         crashReports,
         storyDevState,
         pointIndex,
         setBossFloor: (on: boolean) => (onBossFloor = on),
         dispose: () => EventBus.off(AppEvents.FLOOR_ADVANCED, onAdvance),
     };
+}
+
+/** Run the polls for `ms` without waiting for the work to settle. */
+async function tick(ms: number): Promise<void> {
+    for (let elapsed = 0; elapsed < ms; elapsed += POLL_MS) await vi.advanceTimersByTimeAsync(POLL_MS);
 }
 
 /** Drive a jump to its end under fake timers (the polls are 100 ms apart). */
@@ -212,7 +310,7 @@ describe('StoryDevService — Play travels where the point plays', () => {
     let dispose: (() => void) | null = null;
 
     beforeEach(() => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     });
 
     afterEach(() => {
@@ -252,6 +350,11 @@ describe('StoryDevService — Play travels where the point plays', () => {
 
         expect(result).toBe('travel');
         expect(calls).not.toContain('jump 2');
+        // The banner's strip: what did not come up, with Retry behind it.
+        expect(service.outcome()).toEqual({ label: 'Traveling to Mt. Thunder 3F', refusal: 'travel' });
+        expect(service.arrival()).toBeNull();
+        expect(service.progress()).toBeNull();
+        expect(service.busy()).toBe(false);
     });
 
     it('a boss point is reported as soon as the run hands over to its boss floor', async () => {
@@ -319,5 +422,233 @@ describe('StoryDevService — Play travels where the point plays', () => {
         expect(crashReports.wheres()).toEqual(['story-dev/jump']);
         expect(scene.scene.restart).not.toHaveBeenCalled();
         expect(service.busy()).toBe(false);
+        expect(service.outcome()?.refusal).toBe('failed');
+    });
+});
+
+describe('StoryDevService — the strip, Cancel and Retry', () => {
+    let dispose: (() => void) | null = null;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    });
+
+    afterEach(() => {
+        dispose?.();
+        dispose = null;
+        vi.useRealTimers();
+        localStorage.clear();
+    });
+
+    it('progress names the write, then the travel, with the seconds ticking, and is gone once the jump lands', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, pointIndex } = fixture;
+        const index = pointIndex('act1.first-graypatch');
+
+        expect(service.progress()).toBeNull();
+        const jump = service.jumpTo(index, { travel: true });
+        // The write is all microtasks here: one poll later the travel is under way.
+        await tick(POLL_MS);
+        expect(service.progress()).toMatchObject({ phase: 'travelling', label: 'Traveling to Mt. Thunder 3F' });
+        expect(service.busy()).toBe(true);
+        expect(service.blocker()).toBe('busy');
+        // A second jump while one runs is the busy refusal, and leaves the first alone.
+        expect(await service.jumpTo(index, { travel: false })).toBe('busy');
+        expect(service.progress()?.phase).toBe('travelling');
+        // The seconds tick while the floor card holds (floor 1 goes live at 0.9s, floor 3 at 1.3s).
+        await tick(1_000);
+        expect(service.progress()?.phase).toBe('travelling');
+        expect(service.elapsedMs()).toBeGreaterThanOrEqual(1_000);
+
+        expect(await settle(jump)).toBeNull();
+        expect(service.progress()).toBeNull();
+        expect(service.elapsedMs()).toBe(0);
+        expect(service.outcome()).toBeNull();
+        expect(service.blocker()).toBeNull();
+        // Landed: the banner says what the point waits for.
+        expect(service.arrival()).toEqual({
+            canFire: true,
+            text: 'On floor 3 of Mt. Thunder: the room is on this floor; explore to find it.',
+        });
+    });
+
+    it('Cancel ends the travel at its next poll as the cancelled outcome, and Retry runs the same jump again', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, calls, pointIndex } = fixture;
+
+        const jump = service.jumpTo(pointIndex('act1.first-graypatch'), { travel: true });
+        await tick(3 * POLL_MS);
+        expect(calls).toContain('run mt-thunder');
+        service.cancel();
+        expect(await settle(jump)).toBe('cancelled');
+        expect(service.outcome()).toEqual({ label: 'Traveling to Mt. Thunder 3F', refusal: 'cancelled' });
+        expect(calls).not.toContain('jump 2');
+        expect(service.busy()).toBe(false);
+        expect(service.progress()).toBeNull();
+        // The save IS written: the slot stands at the point.
+        expect(service.point()).toBe(pointIndex('act1.first-graypatch'));
+
+        // Retry: the same jump, landing this time.
+        expect(await settle(service.retry())).toBeNull();
+        expect(service.outcome()).toBeNull();
+        expect(scene.openDebugRun).toHaveBeenCalledTimes(2);
+        expect(calls.filter(call => call === 'floor 3 live')).toHaveLength(1);
+        expect(service.arrival()?.canFire).toBe(true);
+    });
+
+    it('Retry with no jump behind it does nothing', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        expect(await fixture.service.retry()).toBeNull();
+        expect(fixture.calls).toEqual([]);
+    });
+
+    it('a square-entry point lands with what it waits for, and a point already played says nothing will fire', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, pointIndex, record } = fixture;
+
+        expect(await settle(service.jumpTo(pointIndex('act1.vignette-bell'), { travel: true }))).toBeNull();
+        expect(service.arrival()?.text).toMatch(/^Waiting for: square entry\./);
+
+        // A stray edit marks the bell played (the profile reports it after
+        // the wipe too), then Play on it again: honest about it.
+        record.stray.add('act1.vignette-bell');
+        expect(await settle(service.jumpTo(pointIndex('act1.vignette-bell'), { travel: true }))).toBeNull();
+        expect(service.arrival()).toMatchObject({ canFire: false });
+        expect(service.arrival()?.text).toContain('already marked played');
+    });
+});
+
+describe('StoryDevService — what changed', () => {
+    let dispose: (() => void) | null = null;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    });
+
+    afterEach(() => {
+        dispose?.();
+        dispose = null;
+        vi.useRealTimers();
+        localStorage.clear();
+    });
+
+    it('a Set only reports the unlock delta, the beats, flags and clears the write made, and the features it opened', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, pointIndex } = fixture;
+
+        expect(service.lastChange()).toBeNull();
+        expect(await settle(service.jumpTo(pointIndex('square.charter'), { travel: false }))).toBeNull();
+        const change = service.lastChange()!;
+        expect(change.label).toMatch(/^point \d+: S-1 The founding charter$/);
+        expect(change.lines).toContain(`Dungeons unlocked: ${fixture.second.displayName}.`);
+        // The feature's name comes from the pack; with none loaded, its id.
+        expect(change.lines.find(line => line.startsWith('Features opened'))).toBe('Features opened: chat.');
+        expect(change.lines.find(line => line.startsWith('Beats set'))).toContain('act1.guild-induction');
+        expect(change.lines.find(line => line.startsWith('Flags set'))).toContain('bossFirstMet.tiny-woods');
+        expect(change.lines).toContain('Clears recorded: Tiny Woods.');
+        expect(change.diff.dungeons.added).toEqual([fixture.second.id]);
+        expect(service.progress()).toBeNull();
+    });
+
+    it('a jump backwards reports what the wipe took away', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, pointIndex } = fixture;
+
+        await settle(service.jumpTo(pointIndex('square.charter'), { travel: false }));
+        await settle(service.jumpTo(pointIndex('act1.bidoof'), { travel: false }));
+        const lines = service.lastChange()!.lines;
+        expect(lines).toContain(`Dungeons locked again: ${fixture.second.displayName}.`);
+        expect(lines).toContain('Features closed again: chat.');
+        expect(lines.find(line => line.startsWith('Beats cleared'))).toContain('act1.guild-induction');
+        expect(lines).toContain('Clears removed: Tiny Woods.');
+    });
+
+    it('a Flags-tab edit reports its own change, with what it opened', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service } = fixture;
+
+        expect(await service.setBeat('act1.guild-induction', true)).toBeNull();
+        expect(service.lastChange()).toMatchObject({ label: 'beat act1.guild-induction marked played' });
+        expect(service.lastChange()!.lines).toEqual(['Features opened: chat.', 'Beats set: act1.guild-induction.']);
+
+        expect(await service.setFlag('x-flag', true)).toBeNull();
+        expect(service.lastChange()!.lines).toEqual(['Flags set: x-flag.']);
+
+        expect(await service.addClear('tiny-woods')).toBeNull();
+        expect(service.lastChange()!.lines).toEqual([`Dungeons unlocked: ${fixture.second.displayName}.`, 'Clears recorded: Tiny Woods.']);
+
+        expect(await service.setFlag('x-flag', true)).toBeNull();
+        expect(service.lastChange()!.lines).toEqual(['Nothing changed.']);
+    });
+});
+
+describe('StoryDevService — a story quest, started or set', () => {
+    let dispose: (() => void) | null = null;
+
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    });
+
+    afterEach(() => {
+        dispose?.();
+        dispose = null;
+        vi.useRealTimers();
+        localStorage.clear();
+    });
+
+    it('Start now writes the save to just before the quest, accepts it in the same write, reads its intro and enters its dungeon', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, calls, save, dialogsOpened } = fixture;
+
+        const result = await settle(service.jumpToQuest('whismur-frosty-echo', { mode: 'start' }));
+
+        expect(result).toBeNull();
+        // The chain's flag (the first quest claimed), the acceptance inside the write, then the travel.
+        expect(save.setStoryFlag).toHaveBeenCalledWith('whismur_arc_started');
+        expect(calls.indexOf('accept story-whismur-frosty-echo')).toBeGreaterThan(calls.indexOf('quiz'));
+        expect(calls.indexOf('accept story-whismur-frosty-echo')).toBeLessThan(calls.indexOf('restart {}'));
+        expect(dialogsOpened).toEqual([
+            { data: { lines: ['story.quest.whismur-frosty-echo.intro.1', 'story.quest.whismur-frosty-echo.intro.2'] } },
+        ]);
+        expect(scene.openDebugRun).toHaveBeenCalledWith('frosty-forest');
+        expect(calls.indexOf('run frosty-forest')).toBeGreaterThan(calls.indexOf('restart {}'));
+        // The slot stands at the quest, not at a point of the line.
+        expect(service.quest()).toBe('whismur-frosty-echo');
+        expect(service.point()).toBeNull();
+        expect(service.lastChange()?.label).toBe('quest "Echoes in the Frost"');
+        expect(service.arrival()?.text).toContain('"Echoes in the Frost" is accepted (find-item on floor 4)');
+    });
+
+    it('Set progress here writes the same save and travels nowhere', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, calls, save } = fixture;
+
+        const result = await settle(service.jumpToQuest('whismur-frosty-echo', { mode: 'set' }));
+
+        expect(result).toBeNull();
+        expect(save.setStoryFlag).toHaveBeenCalledWith('whismur_arc_started');
+        expect(save.acceptMission).not.toHaveBeenCalled();
+        expect(scene.scene.restart).not.toHaveBeenCalled();
+        expect(scene.openDebugRun).not.toHaveBeenCalled();
+        expect(calls).toContain('quiz');
+        expect(service.quest()).toBe('whismur-frosty-echo');
+        expect(service.arrival()).toBeNull();
+        expect(service.lastChange()?.lines.find(line => line.startsWith('Flags set'))).toContain('whismur_arc_started');
+    });
+
+    it('a quest nobody declares is the no-point refusal', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        expect(await fixture.service.jumpToQuest('no-such-quest', { mode: 'start' })).toBe('no-point');
+        expect(fixture.calls).toEqual([]);
     });
 });
