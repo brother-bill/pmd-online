@@ -40,15 +40,22 @@ export interface SceneRegistryEntry {
      * not take it (`sceneClaimsEnter`).
      *
      * Owner, 2026-09-21: Enter with no menu open opens the chat composer.
-     * But the hub has bound Enter to the dungeon gate since it shipped, and
-     * the club to "use the thing in front of you" — a collision real enough
-     * that the two-client harness carried a retry loop around it. "When no
-     * menu is open" cannot be decided per call site without somebody
-     * guessing, so it is decided HERE, once, and both worlds read it: the
-     * Angular widget skips Enter on a claiming scene (so the keystroke
-     * reaches Phaser at all), and the claiming scene's own handler is what
-     * acts on it. `scene-registry.spec.ts` fails if a scene grows a
-     * `keydown-ENTER` handler without saying so on this line.
+     * But the club binds Enter to "use the thing in front of you", and the
+     * hub bound it to the dungeon gate from launch until 2026-11-01 — a
+     * collision real enough that the two-client harness carried a retry
+     * loop around it. "When no menu is open" cannot be decided per call site
+     * without somebody guessing, so it is decided HERE, once, and both
+     * worlds read it: the Angular widget skips Enter on a claiming scene (so
+     * the keystroke reaches Phaser at all), and the claiming scene's own
+     * handler is what acts on it. `scene-registry.spec.ts` fails if a scene
+     * grows a `keydown-ENTER` handler without saying so on this line.
+     *
+     * The hub's claim went on 2026-11-01 (owner: "when I press enter key in
+     * the hubworld plaza, it opens up the dungeon gate map no matter where I
+     * am … it should not be accessible through enter like that, since chat
+     * is managed by the enter key"). The gate is position-based now
+     * (`gate-step-in.ts`) with the `[E]` / pad-X prompt where the layout has
+     * no trigger, and Enter in the square is chat's, as everywhere else.
      */
     claimsEnter?: boolean;
     /**
@@ -134,8 +141,9 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         townClock: true,
         presence: 'hub',
         locationKey: 'story.party.location.hub',
-        // Enter opens the dungeon gate here (hub-world.scene.ts).
-        claimsEnter: true,
+        // Enter is chat's here since 2026-11-01: the gate opens by stepping
+        // onto it (gate-step-in.ts) or by its [E] prompt, never by a key
+        // pressed from anywhere in the square (see `claimsEnter`).
         hubMenu: true,
         escOpensMenu: true,
     },

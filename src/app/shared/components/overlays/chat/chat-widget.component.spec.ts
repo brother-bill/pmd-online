@@ -997,8 +997,9 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
     it('teaches the key that actually works', async () => {
         const ui = await setup();
         // Both the binding and the hint now come from one constant, so this
-        // is the assertion that keeps them from drifting apart again.
-        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T');
+        // is the assertion that keeps them from drifting apart again. Enter
+        // is advertised too: the square stopped claiming it on 2026-11-01.
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
         ui.pill()!.click();
         ui.detect();
         expect(ui.panel()?.textContent).toContain('story.chat.hintToggle');
@@ -1515,12 +1516,53 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         expect(ui.panel()!.classList.contains('resting')).toBe(true);
     });
 
-    it('leaves Enter to the hub, which opens the dungeon gate with it', async () => {
+    it('opens the composer on Enter in the square, where the gate used to take it', async () => {
+        // Owner 2026-11-01: Enter in the plaza opened the dungeon gate's map
+        // "no matter where I am", and Enter is chat's. The hub no longer
+        // claims the key (scene-registry.ts), so the same press that opens
+        // the composer on a floor opens it in the square — and it is TAKEN,
+        // not shared: nothing in Phaser may hear it.
+        const ui = await setup(Scenes.HubWorld);
+        expect(ui.pill()?.getAttribute('aria-keyshortcuts')).toBe('T Enter');
+        ui.canvas.tabIndex = -1;
+        ui.canvas.focus();
+
+        const reachedPhaser = vi.fn();
+        window.addEventListener('keydown', reachedPhaser);
+        try {
+            const enter = new KeyboardEvent('keydown', {
+                key: 'Enter',
+                bubbles: true,
+                cancelable: true,
+            });
+            ui.canvas.dispatchEvent(enter);
+            ui.detect();
+            expect(ui.chat.panelOpen()).toBe(true);
+            expect(enter.defaultPrevented).toBe(true);
+            expect(reachedPhaser).not.toHaveBeenCalled();
+        } finally {
+            window.removeEventListener('keydown', reachedPhaser);
+        }
+
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(document.activeElement).toBe(ui.input());
+
+        // ...and the field keeps its own Enter: the line SENDS, the composer
+        // closes, and no gate opened along the way.
+        ui.input()!.value = 'anyone at the gate?';
+        ui.press('Enter');
+        ui.detect();
+        expect(ui.chat.entries().map(e => e.text)).toContain('anyone at the gate?');
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('leaves Enter to the Stadium, which uses what is in front of you with it', async () => {
         // The collision the owner's "when no menu is open" is doing
         // load-bearing work around, decided once in scene-registry.ts. On a
-        // claiming scene chat must not even preventDefault, or the gate
+        // claiming scene chat must not even preventDefault, or the club
         // never hears the press.
-        const ui = await setup(Scenes.HubWorld);
+        const ui = await setup(Scenes.Club);
         const reachedPhaser = vi.fn();
         window.addEventListener('keydown', reachedPhaser);
         try {

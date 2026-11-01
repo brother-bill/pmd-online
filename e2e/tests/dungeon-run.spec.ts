@@ -105,9 +105,10 @@ test.describe('dungeon run through the real scenes', () => {
         // Main menu is a DOM lib-game-menu — click Play
         await page.getByRole('option', { name: /^play$/i }).click();
 
-        // The hub binds Enter → the gate's world map; scene creation is
-        // async, so knock until the map answers (and not once more — past
-        // that point Enter is the map's own key).
+        // The gate opens by stepping onto it, never by a key (owner
+        // 2026-11-01: Enter is chat's in the square). `openGateMap` warps
+        // that one step through the square's own station handler, once the
+        // square is staged; everything from the map on is clicked for real.
         const map = await openGateMap(page);
 
         // It opens where the player IS (doc 41 §6.2): a fresh save stands in
