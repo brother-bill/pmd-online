@@ -4,6 +4,8 @@ import { Injectable, signal } from '@angular/core';
 export const STORY_DEV_BACKUP_KEY = 'pmd.storyDev.realSave.v1';
 /** The story point the dev slot was last put at (the banner's label, Next/Back). */
 export const STORY_DEV_POINT_KEY = 'pmd.storyDev.point.v1';
+/** The story quest the dev slot was last put at (Start now / Set progress here), when it was a quest. */
+export const STORY_DEV_QUEST_KEY = 'pmd.storyDev.quest.v1';
 
 /** What the backup holds: the cloud-shaped blob and when it was taken. */
 export interface StoryDevBackup {
@@ -59,6 +61,7 @@ export class StoryDevStateService {
     private readonly _active = signal(readBackupRaw() !== null);
     private readonly _applying = signal(false);
     private readonly _point = signal<number | null>(this.readPoint());
+    private readonly _quest = signal<string | null>(this.readQuest());
     private readonly afterSlot: (() => void)[] = [];
 
     /** The dev slot is in use: the real save is parked in the backup. */
@@ -67,6 +70,8 @@ export class StoryDevStateService {
     readonly applying = this._applying.asReadonly();
     /** The story point index the slot was last put at, or null. */
     readonly point = this._point.asReadonly();
+    /** The story quest id the slot was last put at, or null. A point and a quest never both hold. */
+    readonly quest = this._quest.asReadonly();
 
     /** The parked real save, or null (none, unreadable, or not JSON). */
     readBackup(): StoryDevBackup | null {
@@ -113,11 +118,13 @@ export class StoryDevStateService {
         try {
             storage()?.removeItem(STORY_DEV_BACKUP_KEY);
             storage()?.removeItem(STORY_DEV_POINT_KEY);
+            storage()?.removeItem(STORY_DEV_QUEST_KEY);
         } catch {
             /* best effort: an unremovable key keeps the slot (and the held push) up */
         }
         this._active.set(readBackupRaw() !== null);
         this._point.set(null);
+        this._quest.set(null);
         if (this._active()) return;
         for (const run of this.afterSlot.splice(0)) {
             try {
@@ -141,13 +148,37 @@ export class StoryDevStateService {
         this._applying.set(on);
     }
 
+    /** Put the slot at a point of the line (a quest no longer holds). */
     setPoint(index: number | null): void {
         this._point.set(index);
+        this._quest.set(null);
         try {
             if (index === null) storage()?.removeItem(STORY_DEV_POINT_KEY);
             else storage()?.setItem(STORY_DEV_POINT_KEY, String(index));
+            storage()?.removeItem(STORY_DEV_QUEST_KEY);
         } catch {
             /* the label is a convenience */
+        }
+    }
+
+    /** Put the slot at a story quest (no point of the line holds). */
+    setQuest(questId: string): void {
+        this._quest.set(questId);
+        this._point.set(null);
+        try {
+            storage()?.setItem(STORY_DEV_QUEST_KEY, questId);
+            storage()?.removeItem(STORY_DEV_POINT_KEY);
+        } catch {
+            /* the label is a convenience */
+        }
+    }
+
+    private readQuest(): string | null {
+        try {
+            const raw = storage()?.getItem(STORY_DEV_QUEST_KEY);
+            return raw ? raw : null;
+        } catch {
+            return null;
         }
     }
 

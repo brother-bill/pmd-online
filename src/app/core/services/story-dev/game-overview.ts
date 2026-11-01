@@ -194,7 +194,7 @@ export function buildGameOverview(input: OverviewInput): OverviewSection[] {
             (quest.requires.rankTier ? `, rank ${quest.requires.rankTier}+` : '') +
             (quest.requires.dungeonCleared ? `, after clearing ${quest.requires.dungeonCleared}` : ''),
         action: { kind: 'quest', questId: quest.id },
-        actionLabel: 'Make available',
+        actionLabel: 'Start now',
     }));
 
     const dungeonRows: OverviewRow[] = DUNGEON_REGISTRY.map(dungeon => ({

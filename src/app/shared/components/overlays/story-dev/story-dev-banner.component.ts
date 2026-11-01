@@ -1,20 +1,40 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { STORY_DEV_REFUSALS, StoryDevService } from '../../../../core/services/story-dev/story-dev.service';
-import type { StoryDevRefusal } from '../../../../core/services/story-dev/story-dev.service';
 import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../enums/scenes';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
+/** A neighbouring point of the line, as the banner's Back / Next name it. */
+interface Neighbour {
+    index: number;
+    /** The button's text: the chapter ('A1-5'), or the title for a boss/clear row. */
+    short: string;
+    /** The whole name, for the accessible label. */
+    label: string;
+}
+
 /**
  * The story browser's dev-slot banner (Settings → Developer → Story
  * browser): up for as long as the real save is parked, so nobody forgets
  * they are playing a throwaway copy. It names the point the slot was put
- * at and carries the ways on: the panel, replay that point, the next one,
- * out of a dungeon, and Restore. Screen space, a sibling of the canvas like
- * the map preview's banner, and sits just under it. It steps aside while a
- * dialog is open (the panel, a story box), which owns the screen then.
+ * at and carries the ways on: the panel, the previous point, replay this
+ * one, the next one (so A1-5, A1-6, A1-7 can be watched back to back
+ * without reopening Settings), out of a dungeon, and Restore.
+ *
+ * It is also where a travel reports (owner, 2026-11-01: "it teleports me to
+ * the hub world rooms and nothing happens"). While one runs, the banner is
+ * one strip: what is under way, for how long, and Cancel. When it did not
+ * land, the strip says what did not come up and offers Retry. When it has
+ * landed, the strip says what the point is waiting for, or why nothing will
+ * fire from here (`story-dev-arrival.ts`). And the last write's what-changed
+ * readout stays under it, so a jump's effect is visible in the world.
+ *
+ * Screen space, a sibling of the canvas like the map preview's banner, and
+ * sits just under it. It steps aside while a dialog is open (the panel, a
+ * story box), which owns the screen then. Every control is a lib button, so
+ * Tab reaches each with the gold ring, and the pad's focus walk does too.
  */
 @Component({
     imports: [LibGameButtonDirective],
@@ -25,15 +45,41 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         @if (dev.active() && !dialogs.hasOpenDialogs()) {
             <div class="banner" role="status" data-testid="story-dev-banner">
                 <span class="text">Dev save slot · your real save is parked{{ label() ? ' · ' + label() : '' }}</span>
-                <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-panel" (click)="panel()">Panel</button>
-                @if (dev.point() !== null && !atEnd()) {
-                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-replay" [disabled]="dev.busy()" (click)="jump(0)">Replay</button>
-                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-next" [disabled]="dev.busy()" (click)="jump(1)">Next</button>
+                @if (progressText(); as working) {
+                    <span class="strip" data-testid="story-dev-banner-progress">{{ working }}</span>
+                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-cancel" (click)="dev.cancel()">Cancel</button>
+                } @else {
+                    @if (dev.outcome(); as outcome) {
+                        <span class="strip warn" data-testid="story-dev-banner-outcome">{{ outcome.label }} did not land: {{ refusals[outcome.refusal] }}</span>
+                        <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-retry" (click)="retry()">Retry</button>
+                    } @else if (dev.arrival(); as arrival) {
+                        <span class="strip" [class.warn]="!arrival.canFire" data-testid="story-dev-banner-arrival">{{ arrival.text }}</span>
+                    }
+                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-panel" (click)="panel()">Panel</button>
+                    @if (prev(); as p) {
+                        <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-back" [attr.aria-label]="'Back to ' + p.label" (click)="jumpTo(p.index)">Back: {{ p.short }}</button>
+                    }
+                    @if (here(); as h) {
+                        <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-replay" [attr.aria-label]="'Replay ' + h.label" (click)="jumpTo(h.index)">Replay</button>
+                    }
+                    @if (next(); as n) {
+                        <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-next" [attr.aria-label]="'Next: ' + n.label" (click)="jumpTo(n.index)">Next: {{ n.short }}</button>
+                    }
+                    @if (inDungeon()) {
+                        <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-square" (click)="toSquare()">Back to square</button>
+                    }
+                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-restore" (click)="restore()">Restore real save</button>
+                    @if (dev.lastChange(); as change) {
+                        <details class="change" data-testid="story-dev-banner-change">
+                            <summary>What changed · {{ change.label }}</summary>
+                            <ul class="change-lines">
+                                @for (line of change.lines; track $index) {
+                                    <li>{{ line }}</li>
+                                }
+                            </ul>
+                        </details>
+                    }
                 }
-                @if (inDungeon()) {
-                    <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-square" [disabled]="dev.busy()" (click)="toSquare()">Back to square</button>
-                }
-                <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-restore" [disabled]="dev.busy()" (click)="restore()">Restore real save</button>
             </div>
         }
     `,
@@ -49,7 +95,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 8px;
-                max-width: min(720px, 92vw);
+                max-width: min(760px, 92vw);
                 padding: 6px 10px;
                 border: 1px solid var(--pmd-warn);
                 border-radius: 6px;
@@ -58,10 +104,21 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-family: var(--font-family-base);
             }
 
-            .text {
+            .text,
+            .strip,
+            .change {
                 font-size: 13px;
                 line-height: 1.3;
                 white-space: normal;
+            }
+
+            .strip {
+                flex-basis: 100%;
+                color: var(--pmd-info);
+            }
+
+            .strip.warn {
+                color: var(--pmd-warn);
             }
 
             .action {
@@ -69,6 +126,20 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: 12px;
                 line-height: 1;
                 min-height: 24px;
+            }
+
+            .change {
+                flex-basis: 100%;
+            }
+
+            .change > summary {
+                cursor: pointer;
+                color: var(--pmd-gold);
+            }
+
+            .change-lines {
+                margin: 2px 0 0;
+                padding-left: 18px;
             }
         `,
     ],
@@ -78,28 +149,73 @@ export class StoryDevBannerComponent {
     protected readonly dialogs = inject(DialogService);
     private readonly scenes = inject(SceneService);
 
+    protected readonly refusals = STORY_DEV_REFUSALS;
+
     private readonly points = computed(() => (this.dev.active() ? this.dev.points() : []));
 
     protected readonly atEnd = computed(() => (this.dev.point() ?? 0) >= this.points().length);
 
     protected readonly label = computed(() => {
         const index = this.dev.point();
-        if (index === null) return '';
+        if (index === null) {
+            const quest = this.dev.quest();
+            return quest ? `quest "${this.dev.questTitle(quest)}"` : '';
+        }
         if (this.atEnd()) return 'whole line played';
-        const row = this.points()[index];
-        return row ? `point ${index + 1}: ${row.chapter} ${row.title}` : '';
+        return this.neighbour(index)?.label ?? '';
+    });
+
+    /** What is under way, with the seconds, or null. */
+    protected readonly progressText = computed(() => {
+        const progress = this.dev.progress();
+        if (!progress) return null;
+        return `${progress.label}… (${Math.floor(this.dev.elapsedMs() / 1000)}s)`;
+    });
+
+    /** The point before the one the slot stands at, if the line has one. */
+    protected readonly prev = computed(() => {
+        const index = this.dev.point();
+        if (index === null) return null;
+        return this.neighbour(Math.min(index, this.points().length) - 1);
+    });
+
+    /** The point the slot stands at, when it is a point of the line (not its end). */
+    protected readonly here = computed(() => {
+        const index = this.dev.point();
+        return index === null || this.atEnd() ? null : this.neighbour(index);
+    });
+
+    /** The point after, if the line has one. */
+    protected readonly next = computed(() => {
+        const index = this.dev.point();
+        return index === null ? null : this.neighbour(index + 1);
     });
 
     protected readonly inDungeon = computed(() => this.scenes.currentScene()?.scene.key === Scenes.Dungeon);
+
+    private neighbour(index: number): Neighbour | null {
+        const row = this.points()[index];
+        if (!row) return null;
+        return {
+            index,
+            short: row.group === 'dungeons' ? row.title : row.chapter,
+            label: `point ${index + 1}: ${row.chapter} ${row.title}`,
+        };
+    }
 
     protected panel(): void {
         void openStoryDevPanel(this.dialogs, { tab: 'story' });
     }
 
-    protected async jump(delta: number): Promise<void> {
-        const index = (this.dev.point() ?? 0) + delta;
+    /** Play a point of the line: how it ends is this banner's strip. */
+    protected async jumpTo(index: number): Promise<void> {
         this.dialogs.closeAll();
-        await this.refused(await this.dev.jumpTo(Math.min(index, this.points().length - 1), { travel: true }));
+        await this.dev.jumpTo(index, { travel: true });
+    }
+
+    protected async retry(): Promise<void> {
+        this.dialogs.closeAll();
+        await this.dev.retry();
     }
 
     protected async toSquare(): Promise<void> {
@@ -109,9 +225,5 @@ export class StoryDevBannerComponent {
     protected async restore(): Promise<void> {
         this.dialogs.closeAll();
         await this.dev.restoreRealSave();
-    }
-
-    private async refused(refusal: StoryDevRefusal | null): Promise<void> {
-        if (refusal) await openStoryDevPanel(this.dialogs, { tab: 'story', status: STORY_DEV_REFUSALS[refusal] });
     }
 }

@@ -8,9 +8,11 @@
                     you test. Everything here writes to a throwaway copy.
                     @if (current(); as at) {
                         Last put at: {{ at.atEnd ? 'the end of the line' : (at.index + 1) + '. ' + (at.row?.chapter ?? '') + ' ' + (at.row?.title ?? '') }}.
+                    } @else if (dev.quest(); as questId) {
+                        Last put at: just before the quest "{{ dev.questTitle(questId) }}".
                     }
                 </p>
-                <button type="button" libGameBtn variant="secondary" data-testid="story-dev-restore" [disabled]="dev.busy()" (click)="restore()">
+                <button type="button" libGameBtn variant="secondary" data-testid="story-dev-restore" (click)="restore()">
                     Restore real save
                 </button>
             } @else {
@@ -35,14 +37,33 @@
                 </button>
             }
         </div>
+        @if (progressText(); as working) {
+            <div class="strip" role="status" data-testid="story-dev-progress">
+                <span>{{ working }}</span>
+                <button type="button" libGameBtn variant="secondary" class="pick" data-testid="story-dev-cancel" (click)="cancel()">Cancel</button>
+            </div>
+        } @else if (blockerText(); as why) {
+            <p class="status" role="status" data-testid="story-dev-blocker">Jumps are off: {{ why }}</p>
+        }
         @if (status(); as s) {
             <p class="status" role="status" data-testid="story-dev-status">{{ s }}</p>
+        }
+        @if (change(); as changed) {
+            <details class="change" data-testid="story-dev-change" open>
+                <summary>What changed · {{ changed.label }}</summary>
+                <ul class="change-lines">
+                    @for (line of changed.lines; track $index) {
+                        <li>{{ line }}</li>
+                    }
+                </ul>
+            </details>
         }
     </div>
 
     @switch (tab()) {
         @case ('overview') {
             <div role="tabpanel" id="story-dev-panel-overview" aria-labelledby="story-dev-tab-overview" data-testid="story-dev-overview">
+                <p class="hint legend" data-testid="story-dev-legend-overview">{{ legend.overview }}</p>
                 <ul class="counts">
                     @for (section of overview; track section.id) {
                         <li class="count" [attr.data-count-id]="section.id">
@@ -65,7 +86,6 @@
                                             type="button"
                                             libGameBtn variant="secondary" class="pick"
                                             [attr.data-overview-row]="row.id"
-                                            [disabled]="working()"
                                             (click)="run(action)">
                                             {{ actionLabel(row) }}
                                         </button>
@@ -82,21 +102,21 @@
 
         @case ('story') {
             <div role="tabpanel" id="story-dev-panel-story" aria-labelledby="story-dev-tab-story" data-testid="story-dev-story">
+                <p class="hint legend" data-testid="story-dev-legend-story">{{ legend.story }}</p>
                 <div class="toolbar">
-                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-back" [disabled]="dev.busy() || (dev.point() ?? 0) <= 0" (click)="step(-1)">
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-back" [disabled]="backWhy() !== null" (click)="step(-1)">
                         Back one point
                     </button>
-                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-next" [disabled]="dev.busy()" (click)="step(1)">
+                    @if (backWhy(); as why) {
+                        <span class="why" data-testid="story-dev-back-why">({{ why }})</span>
+                    }
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-next" (click)="step(1)">
                         {{ dev.point() === null ? 'Play from the start' : 'Next point' }}
                     </button>
-                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-end" [disabled]="dev.busy()" (click)="toEnd()">
+                    <button type="button" libGameBtn variant="secondary" data-testid="story-dev-end" (click)="toEnd()">
                         Whole line played
                     </button>
                 </div>
-                <p class="hint">
-                    Play sets the save to just before a point and goes where it plays, so its scene starts there.
-                    Set only writes the save and stays here.
-                </p>
                 @for (section of pointSections; track section.id) {
                     <section class="section" [attr.aria-label]="section.title">
                         <h3 class="section-title">{{ section.title }} ({{ section.rows.length }})</h3>
@@ -114,8 +134,8 @@
                                         <span class="note desc">{{ row.note }}</span>
                                     </span>
                                     <span class="row-actions">
-                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-play-point]="row.id" [disabled]="dev.busy()" (click)="play(row.index)">Play</button>
-                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-set-point]="row.id" [disabled]="dev.busy() || working()" (click)="setOnly(row.index)">Set only</button>
+                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-play-point]="row.id" (click)="play(row.index)">Play</button>
+                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-set-point]="row.id" (click)="setOnly(row.index)">Set only</button>
                                         <button
                                             type="button"
                                             libGameBtn variant="secondary" class="pick"
@@ -154,9 +174,10 @@
                                     <span class="note desc">{{ quest.mission.type }} in {{ quest.mission.dungeonId }}{{ quest.requires.quest ? ', after ' + quest.requires.quest : '' }}</span>
                                 </span>
                                 <span class="row-actions">
-                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="dev.busy()" (click)="questAvailable(quest.id)">Make available</button>
-                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="working()" (click)="playDialog(quest.intro)">Intro</button>
-                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="working()" (click)="playDialog(quest.outro)">Outro</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-start-quest]="quest.id" (click)="questStart(quest.id)">Start now</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-set-quest]="quest.id" (click)="questSet(quest.id)">Set progress here</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" (click)="playDialog(quest.intro)">Intro</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" (click)="playDialog(quest.outro)">Outro</button>
                                 </span>
                             </li>
                         }
@@ -182,14 +203,14 @@
                         </select>
                     </label>
                 </div>
-                <p class="hint">Play shows the lines in the real story box, then comes back here.</p>
+                <p class="hint legend" data-testid="story-dev-legend-dialogs">{{ legend.dialogs }}</p>
                 @for (group of filteredDialogs(); track group.namespace.id) {
                     <section class="section" [attr.aria-label]="group.namespace.label">
                         <h3 class="section-title">{{ group.namespace.label }} ({{ group.dialogs.length }})</h3>
                         <ul class="rows">
                             @for (entry of group.dialogs; track entry.key) {
                                 <li class="row" [attr.data-dialog-key]="entry.key">
-                                    <button type="button" libGameBtn variant="secondary" class="pick" [disabled]="working()" (click)="playEntry(entry)">Play</button>
+                                    <button type="button" libGameBtn variant="secondary" class="pick" (click)="playEntry(entry)">Play</button>
                                     <button type="button" libGameBtn variant="secondary" class="pick" [attr.aria-expanded]="openText() === entry.key" (click)="openText.set(openText() === entry.key ? null : entry.key)">Text</button>
                                     <span class="row-name">{{ entry.title }}</span>
                                     <span class="note">{{ entry.lines.length }} line(s)</span>
@@ -216,6 +237,7 @@
 
         @case ('flags') {
             <div role="tabpanel" id="story-dev-panel-flags" aria-labelledby="story-dev-tab-flags" data-testid="story-dev-flags">
+                <p class="hint legend" data-testid="story-dev-legend-flags">{{ legend.flags }}</p>
                 @if (record(); as r) {
                     <p class="hint">
                         {{ dev.active() ? 'Editing the dev slot.' : 'Showing your real save. An edit moves you to the dev slot first.' }}
@@ -225,11 +247,15 @@
                         <h3 class="section-title">Beats ({{ r.beats.length }})</h3>
                         <ul class="grid">
                             @for (beat of r.beats; track beat.id) {
-                                <li>
+                                <li class="flag-row">
                                     <label class="tick" [attr.data-beat]="beat.id">
-                                        <input type="checkbox" [checked]="beat.on" [disabled]="working()" (change)="toggleBeat(beat.id, checked($event))" />
+                                        <input type="checkbox" [checked]="beat.on" (change)="toggleBeat(beat.id, checked($event))" />
                                         {{ beat.id }}
                                     </label>
+                                    @let beatPoint = pointOfBeat(beat.id);
+                                    @if (beatPoint !== null) {
+                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-play-beat]="beat.id" [attr.aria-label]="'Play the scene that records ' + beat.id" (click)="play(beatPoint)">Play scene</button>
+                                    }
                                 </li>
                             }
                         </ul>
@@ -241,15 +267,19 @@
                                 <span>New flag</span>
                                 <input type="text" class="search-input" data-testid="story-dev-new-flag" [value]="newFlag()" (input)="newFlag.set(value($event))" (keydown.enter)="addFlag()" />
                             </label>
-                            <button type="button" libGameBtn variant="secondary" [disabled]="working()" (click)="addFlag()">Set</button>
+                            <button type="button" libGameBtn variant="secondary" (click)="addFlag()">Set</button>
                         </div>
                         <ul class="grid">
                             @for (flag of r.flags; track flag.id) {
-                                <li>
+                                <li class="flag-row">
                                     <label class="tick" [attr.data-flag]="flag.id">
-                                        <input type="checkbox" [checked]="flag.on" [disabled]="working()" (change)="toggleFlag(flag.id, checked($event))" />
+                                        <input type="checkbox" [checked]="flag.on" (change)="toggleFlag(flag.id, checked($event))" />
                                         {{ flag.id }}
                                     </label>
+                                    @let flagPoint = pointOfFlag(flag.id);
+                                    @if (flagPoint !== null) {
+                                        <button type="button" libGameBtn variant="secondary" class="pick" [attr.data-play-flag]="flag.id" [attr.aria-label]="'Play the scene that records ' + flag.id" (click)="play(flagPoint)">Play scene</button>
+                                    }
                                 </li>
                             }
                         </ul>
@@ -266,7 +296,7 @@
                                     }
                                 </select>
                             </label>
-                            <button type="button" libGameBtn variant="secondary" [disabled]="working()" (click)="addClear()">Record</button>
+                            <button type="button" libGameBtn variant="secondary" (click)="addClear()">Record</button>
                         </div>
                     </section>
                     @if (r.choices.length) {
@@ -287,10 +317,7 @@
 
         @case ('coverage') {
             <div role="tabpanel" id="story-dev-panel-coverage" aria-labelledby="story-dev-tab-coverage" data-testid="story-dev-coverage">
-                <p class="hint">
-                    {{ reviewedCount() }} of {{ coverageItems.length }} reviewed. Marks stay in this browser (not in the
-                    save) and survive Restore.
-                </p>
+                <p class="hint legend" data-testid="story-dev-legend-coverage">{{ reviewedCount() }} of {{ coverageItems.length }} reviewed. {{ legend.coverage }}</p>
                 <div class="toolbar">
                     <button type="button" libGameBtn variant="secondary" data-testid="story-dev-export-json" (click)="exportAs('json')">Export JSON</button>
                     <button type="button" libGameBtn variant="secondary" data-testid="story-dev-export-md" (click)="exportAs('md')">Export markdown</button>

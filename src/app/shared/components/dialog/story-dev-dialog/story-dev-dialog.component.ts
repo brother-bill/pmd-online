@@ -14,6 +14,7 @@ import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import { storyCampaigns } from '../../../lib/story/campaign-registry';
 import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-dev-catalog';
 import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
+import { pointForBeat, pointForFlag } from '../../../lib/story-dev/story-dev-arrival';
 import { beatChain, writtenBeatIds } from '../../../lib/story-dev/story-timeline';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
@@ -40,6 +41,29 @@ const TABS: readonly { id: StoryDevTab; label: string }[] = [
     { id: 'flags', label: 'Flags' },
     { id: 'coverage', label: 'Coverage' },
 ];
+
+/**
+ * One line at the top of each tab saying what its verbs do (owner,
+ * 2026-11-01: "the Play buttons get greyed out or there is a greyed out Make
+ * available button that I am not understanding").
+ */
+export const STORY_DEV_LEGEND: Readonly<Record<StoryDevTab, string>> = {
+    overview:
+        'Play = watch that point now. Go there = open the station. Hear = read the lines in the story box. ' +
+        'Start now = accept the quest and go play it. Every row writes the dev save slot first, except Hear.',
+    story:
+        'Play = write the save to just before the point and go where it plays. Set only = write the save and stay here. ' +
+        'Quests: Start now = write the save, accept the quest and go into its dungeon; Set progress here = write the save to just before it and stay. ' +
+        'Intro / Outro = read the lines only; nothing is written.',
+    dialogs: 'Play = read the lines in the real story box, then come back here. Nothing is written.',
+    flags:
+        'Flags change the record and play nothing. Use Story › Play to watch a scene; where a beat or flag is recorded by a point of the line, ' +
+        'Play scene goes there.',
+    coverage: 'Reviewed marks and notes stay in this browser, not in the save, and survive Restore.',
+};
+
+/** Refusals that happen before anything moved: the panel comes back and says them. The rest land on the banner's strip. */
+const REOPEN_ON: ReadonlySet<StoryDevRefusal> = new Set<StoryDevRefusal>(['gate', 'backup', 'preview', 'no-scene', 'no-point', 'busy']);
 
 /**
  * Settings → Developer → Story browser (owner, 2026-10-26: "i am not sure
@@ -79,9 +103,24 @@ export class StoryDevDialogComponent {
     private readonly data = inject<StoryDevPanelData | null>(DIALOG_DATA, { optional: true }) ?? {};
 
     protected readonly tabs = TABS;
+    protected readonly legend = STORY_DEV_LEGEND;
     protected readonly tab = signal<StoryDevTab>(this.data.tab ?? 'overview');
     protected readonly status = signal<string | null>(this.data.status ?? null);
+    /** A story box is up, or a Flags-tab edit is writing: the one in-panel action at a time. */
     protected readonly working = signal(false);
+
+    /** The one strip: what is under way and for how long, or null. */
+    protected readonly progressText = computed(() => {
+        const progress = this.dev.progress();
+        if (!progress) return null;
+        return `${progress.label}… (${Math.floor(this.dev.elapsedMs() / 1000)}s)`;
+    });
+
+    /** Why no jump can start right now, said once above the actions; null when one can. */
+    protected readonly blockerText = computed(() => this.reasonFor(this.dev.blocker()));
+
+    /** What the last write changed, for the status area. */
+    protected readonly change = this.dev.lastChange;
 
     // ─── what there is ───
 
@@ -137,8 +176,34 @@ export class StoryDevDialogComponent {
         await this.travel(() => this.dev.jumpToEnd());
     }
 
-    protected async questAvailable(questId: string): Promise<void> {
-        await this.travel(() => this.dev.jumpToQuest(questId));
+    /** Start now: the save written to just before the quest, the quest accepted, and into its dungeon. */
+    protected async questStart(questId: string): Promise<void> {
+        await this.travel(() => this.dev.jumpToQuest(questId, { mode: 'start' }));
+    }
+
+    /** Set progress here: the save written to just before the quest; the panel stays. */
+    protected async questSet(questId: string): Promise<void> {
+        await this.inPlace(
+            () => this.dev.jumpToQuest(questId, { mode: 'set' }),
+            `Save set to just before the quest "${this.dev.questTitle(questId)}".`,
+        );
+    }
+
+    /** Why Back one point is off: at the first point, or nowhere yet. */
+    protected backWhy(): string | null {
+        const at = this.dev.point();
+        if (at === null) return 'nowhere on the line yet';
+        return at <= 0 ? 'at the first point' : null;
+    }
+
+    /** The point of the line that records a beat (the Flags tab's Play scene), or null. */
+    protected pointOfBeat(beatId: string): number | null {
+        return pointForBeat(this.dev.timeline().steps, beatId);
+    }
+
+    /** The point of the line whose scene writes a flag, or null. */
+    protected pointOfFlag(flag: string): number | null {
+        return pointForFlag(this.dev.timeline().steps, flag);
     }
 
     // ─── dialogs tab ───
@@ -164,7 +229,10 @@ export class StoryDevDialogComponent {
     });
 
     protected async playDialog(lines: readonly string[]): Promise<void> {
-        if (this.working()) return;
+        if (this.working()) {
+            this.status.set('A story box is already up; close it first.');
+            return;
+        }
         this.working.set(true);
         try {
             await this.dev.playDialog(lines);
@@ -298,7 +366,7 @@ export class StoryDevDialogComponent {
             case 'dialogs':
                 return 'Browse';
             case 'quest':
-                return 'Make available';
+                return 'Start now';
             case 'map-browser':
                 return 'Map browser';
             default:
@@ -311,11 +379,11 @@ export class StoryDevDialogComponent {
             case 'point':
                 return this.play(action.index);
             case 'quest':
-                return this.questAvailable(action.questId);
+                return this.questStart(action.questId);
             case 'dungeon':
                 return this.travel(() => this.dev.playDungeon(action.dungeonId));
             case 'station':
-                return this.travel(async () => ((await this.dev.openStationIn(action.scene, action.key)) ? null : 'travel'));
+                return this.travel(() => this.dev.openStationIn(action.scene, action.key));
             case 'dialog':
                 return this.playDialog(action.lines);
             case 'dialogs':
@@ -332,9 +400,20 @@ export class StoryDevDialogComponent {
     // ─── the slot ───
 
     protected async restore(): Promise<void> {
+        const blocked = this.blockerText();
+        if (blocked) {
+            this.status.set(blocked);
+            return;
+        }
         this.dialogRef.close();
         const ok = await this.dev.restoreRealSave();
         if (!ok) await openStoryDevPanel(this.dialogs, { status: 'Could not restore: no readable parked save, or still busy.' });
+    }
+
+    /** Cancel on the strip: the action under way ends at its next poll. */
+    protected cancel(): void {
+        this.dev.cancel();
+        this.status.set('Cancelling at the next step…');
     }
 
     protected selectTab(tab: StoryDevTab): void {
@@ -345,29 +424,47 @@ export class StoryDevDialogComponent {
 
     /**
      * An action that goes somewhere: the panel closes first (it owns the keys
-     * and the pad, and a cutscene or a station needs the screen), and comes
-     * back with the refusal if there is one.
+     * and the pad, and a cutscene or a station needs the screen). A refusal
+     * from before anything moved brings the panel back saying it; how a
+     * travel ended is the banner's strip (progress, then Retry).
      */
     private async travel(work: () => Promise<StoryDevRefusal | null>): Promise<void> {
-        if (this.dev.busy()) {
-            this.status.set(STORY_DEV_REFUSALS.busy);
+        const blocked = this.blockerText();
+        if (blocked) {
+            this.status.set(blocked);
             return;
         }
         this.dialogRef.close();
         const refusal = await work();
-        if (refusal) await openStoryDevPanel(this.dialogs, { tab: this.tab(), status: STORY_DEV_REFUSALS[refusal] });
+        if (refusal && REOPEN_ON.has(refusal)) {
+            await openStoryDevPanel(this.dialogs, { tab: this.tab(), status: this.reasonFor(refusal) ?? STORY_DEV_REFUSALS[refusal] });
+        }
     }
 
-    /** An action that only writes the save: the panel stays, and says how it went. */
+    /** An action that only writes the save: the panel stays, and says how it went and what changed. */
     private async inPlace(work: () => Promise<StoryDevRefusal | null>, done: string): Promise<void> {
-        if (this.working()) return;
+        const blocked = this.working() ? 'Still writing the last edit; it is quick.' : this.blockerText();
+        if (blocked) {
+            this.status.set(blocked);
+            return;
+        }
         this.working.set(true);
         try {
             const refusal = await work();
-            this.status.set(refusal ? STORY_DEV_REFUSALS[refusal] : done);
+            this.status.set(refusal ? (this.reasonFor(refusal) ?? STORY_DEV_REFUSALS[refusal]) : done);
         } finally {
             this.working.set(false);
         }
+    }
+
+    /** A refusal as the panel says it: `busy` names the action under way. */
+    private reasonFor(refusal: StoryDevRefusal | null): string | null {
+        if (!refusal) return null;
+        if (refusal === 'busy') {
+            const progress = this.dev.progress();
+            return progress ? `Still ${lowerFirst(progress.label)}. Cancel it on the strip above, or wait.` : STORY_DEV_REFUSALS.busy;
+        }
+        return STORY_DEV_REFUSALS[refusal];
     }
 
     protected value(event: Event): string {
@@ -377,4 +474,8 @@ export class StoryDevDialogComponent {
     protected checked(event: Event): boolean {
         return (event.target as HTMLInputElement).checked;
     }
+}
+
+function lowerFirst(text: string): string {
+    return text.charAt(0).toLowerCase() + text.slice(1);
 }
