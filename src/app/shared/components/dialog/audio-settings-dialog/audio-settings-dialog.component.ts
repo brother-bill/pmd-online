@@ -22,7 +22,7 @@ import {
     BrobotTransferService,
     linkStartKey,
 } from '../../../../core/services/transfer/brobot-transfer.service';
-import { LibGameButtonDirective, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameRangeDirective, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import {
@@ -55,7 +55,7 @@ import {
     selector: 'app-audio-settings-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, MinecraftLinkRowComponent],
+    imports: [LibGameButtonDirective, LibGameRangeDirective, PmdDialogFrameComponent, MinecraftLinkRowComponent],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
              has held audio, chat and the control reference for a while, and
@@ -68,6 +68,7 @@ import {
                 <input
                     id="vol-master"
                     type="range"
+                    libGameRange
                     min="0"
                     max="100"
                     step="5"
@@ -81,6 +82,7 @@ import {
                 <input
                     id="vol-music"
                     type="range"
+                    libGameRange
                     min="0"
                     max="100"
                     step="5"
@@ -94,6 +96,7 @@ import {
                 <input
                     id="vol-sfx"
                     type="range"
+                    libGameRange
                     min="0"
                     max="100"
                     step="5"
@@ -109,6 +112,7 @@ import {
                 <input
                     id="ui-scale"
                     type="range"
+                    libGameRange
                     [min]="scaleMinPct"
                     [max]="scaleMaxPct"
                     [step]="scaleStepPct"
@@ -228,6 +232,7 @@ import {
                     <input
                         id="dev-time-of-day"
                         type="range"
+                        libGameRange
                         min="0"
                         max="23.5"
                         step="0.5"
@@ -476,10 +481,9 @@ import {
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
-            input[type='range'] {
+            /* The look (gold accent, pointer, the focus ring) is libGameRange's. */
+            .lib-game-range {
                 width: 100%;
-                accent-color: var(--pmd-gold);
-                cursor: pointer;
             }
 
             .pct {

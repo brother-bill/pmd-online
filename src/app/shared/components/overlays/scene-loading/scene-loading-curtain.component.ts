@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton, LibGamepadService, LibProgressBarComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     SceneLoadingService,
@@ -42,7 +42,7 @@ const PAD = {
 @Component({
     selector: 'app-scene-loading-curtain',
     standalone: true,
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, LibProgressBarComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (loading.curtain(); as curtain) {
@@ -64,12 +64,9 @@ const PAD = {
                         <p class="line">{{ line }}</p>
                     }
                     @if (showBar()) {
-                        <div class="bar" role="progressbar"
-                            [attr.aria-label]="t('story.loading.progress')"
-                            aria-valuemin="0" aria-valuemax="100"
-                            [attr.aria-valuenow]="percent()">
-                            <div class="fill" [style.width.%]="percent()"></div>
-                        </div>
+                        <lib-progress-bar class="bar" mode="determinate"
+                            [value]="percent()"
+                            [ariaLabel]="t('story.loading.progress')" />
                     }
                 </div>
                 @if (loading.status() === 'stalled') {
@@ -165,16 +162,15 @@ const PAD = {
                 max-width: 720px;
             }
 
+            /* lib-progress-bar in the curtain's gold: the fill and the
+               border, over the HUD panel's dark track. */
             .bar {
+                --lib-pb-color: var(--pmd-gold, #e8b848);
+                --lib-pb-track: var(--hud-panel-bg, rgba(36, 36, 36, 0.9));
                 width: 360px;
                 height: 12px;
-                background: var(--hud-panel-bg, rgba(36, 36, 36, 0.9));
                 border: 2px solid var(--pmd-gold, #e8b848);
-            }
-
-            .fill {
-                height: 100%;
-                background: var(--pmd-gold, #e8b848);
+                border-radius: 0;
             }
 
             .actions {
