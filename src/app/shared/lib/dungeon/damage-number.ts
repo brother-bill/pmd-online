@@ -22,18 +22,40 @@ import { makeWorldTextReadable, readableGrowth } from '../canvas-text/screen-tex
  * busy crowd of bodies, and a pop that starts it small and overshoots, so
  * the eye catches it landing. It stays fully opaque until the last part of
  * its life, where the old one faded from the first frame.
+ *
+ * A notch smaller since 2026-11-01 (owner: "the dungeon damage numbers are
+ * so big now … its ok if it was a little smaller in the dungeon, and in
+ * colosseum. just not as hard to see as before"). What decides the size on
+ * screen is the RASTER, not the floor alone: a glyph box is a whole multiple
+ * of 16 device px (`worldTextRaster`), so on a DPR 1 screen the number can
+ * only be 16, 32 or 48 CSS px, and on DPR 2 a multiple of 8. The 2026-10-30
+ * sizes (`fontPx` 11, `minCssPx` 24) drew 48 CSS px over a 1080p dungeon
+ * floor and 32 in the Colosseum; the pre-2026-10-30 ones (7 and 14) drew 32
+ * and 16. Today's draw the dungeon one step down (32 at 1080p, 48 on a 1440p
+ * screen, 32 on a DPR 2 laptop) and hold the Colosseum where it was (32 at
+ * 1080p, 24 on a DPR 2 laptop), because its only smaller step there is the
+ * 16 the owner could not read. A phone (DPR 3) gets the floor itself: 21 CSS
+ * px, between the old 16 and the 27 of 2026-10-30. `damage-number.spec.ts`
+ * pins those drawn sizes, not just the constants.
  */
 
 export const DAMAGE_NUMBER = {
-    /** World px at the base zoom; the readable floor below may raise it. */
-    fontPx: 11,
+    /**
+     * World px at the base zoom; the readable floor below may raise it. The
+     * size the dungeon draws at on a desktop (zoom 5 shows it above every
+     * floor there): 7 world px is 32 CSS px at 1080p, the step under the 48
+     * that 11 drew (header).
+     */
+    fontPx: 7,
     /**
      * The number's own floor: its glyph box is at least this many CSS px on
      * screen, times the player's text size (`makeWorldTextReadable`). Every
      * other label keeps `BALANCE.canvasTextMinCssPx` (14); a number lives
-     * about a second, over a moving body, so it is held far bigger.
+     * about a second, over a moving body, so it is held above that. On a
+     * DPR 1 screen anything from 17 to 32 draws the same 32 CSS px; the
+     * value itself is what a phone draws (header).
      */
-    minCssPx: 24,
+    minCssPx: 18,
     friendly: '#ff6b6b',
     other: '#ffffff',
     stroke: '#000000',
