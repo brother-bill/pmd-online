@@ -721,7 +721,7 @@ describe('Friends outcome notices', () => {
 describe('tutorial skip warning', () => {
     it.each(['en', 'es', 'ja'])('names all waived rewards and keeps recovery notices translated in %s', lang => {
         const pack = readPack(lang);
-        for (const key of ['label', 'menu', 'title', 'warning', 'confirm', 'cancel', 'busy', 'recoveryFailed', 'padHint']) {
+        for (const key of ['label', 'menu', 'title', 'warning', 'confirm', 'cancel', 'busy', 'recoveryFailed', 'padHint', 'keyHint']) {
             expect(resolve(`story.tutorial.skip.${key}`, pack)).toEqual(expect.any(String));
         }
         const warning = resolve('story.tutorial.skip.warning', pack) as string;

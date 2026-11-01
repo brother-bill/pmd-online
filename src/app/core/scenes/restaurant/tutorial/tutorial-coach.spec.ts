@@ -171,7 +171,9 @@ describe('every step has its line in en / es / ja', () => {
 
     it.each(packs)('%s', (_lang, pack) => {
         for (const step of COACH_STEPS) expect(typeof lookup(pack, coachKey(step)), step).toBe('string');
-        expect(typeof lookup(pack, 'story.restaurant.tutorial.coach.hint')).toBe('string');
+        for (const device of ['hintKeys', 'hintPad', 'hintTouch']) {
+            expect(typeof lookup(pack, `story.restaurant.tutorial.coach.${device}`), device).toBe('string');
+        }
         for (const word of ['take', 'plate', 'fry', 'boil', 'chopFirst', 'cooking', 'emptyPan', 'emptyPot']) {
             expect(typeof lookup(pack, `story.restaurant.prompt.${word}`), word).toBe('string');
         }
