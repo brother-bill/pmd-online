@@ -52,7 +52,7 @@ describe('the camp pilot list (ticket #3303)', () => {
         expect(CAMP_3D_TERRAINS).toEqual([]);
         expect(isCamp3dTerrain('forest')).toBe(false);
         expect(isCamp3dTerrain('forest', ['forest'])).toBe(true);
-        expect(isCamp3dTerrain('river', ['forest'])).toBe(false);
+        expect(isCamp3dTerrain('cliff', ['forest'])).toBe(false);
     });
 
     it('is what the service reads by default', () => {
@@ -121,7 +121,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     it('never shows on a camp outside the pilot, and its toggle stores nothing there', () => {
         localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, flush } = setup({ pilot: ['forest'] });
-        walk.attachSource(source('river'));
+        walk.attachSource(source('cliff'));
         flush();
         expect(walk.isOpen()).toBe(false);
         preference.setRenderer('2d');

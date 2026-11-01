@@ -431,7 +431,7 @@ describe('the outdoor plot and the camp 3D view', () => {
         forest.attach();
         expect(forest.camp3dWalk.pilots).toHaveBeenCalledWith('forest');
         expect(forest.camp3dWalk.attachSource).toHaveBeenCalledOnce();
-        const [source] = forest.camp3dWalk.attachSource.mock.calls[0] as [{ facts: () => unknown; frame: () => unknown }];
+        const [source] = forest.camp3dWalk.attachSource.mock.calls[0] as unknown as [{ facts: () => unknown; frame: () => unknown }];
         expect(typeof source.facts).toBe('function');
         expect(typeof source.frame).toBe('function');
 
