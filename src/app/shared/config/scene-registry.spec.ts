@@ -16,12 +16,21 @@ import {
  *
  * `claimsEnter` is the newest of those, and it is the one with a keyboard
  * collision behind it. Owner, 2026-09-21: Enter with no menu open opens the
- * chat composer. The hub has bound Enter to the dungeon gate since it
- * shipped and the club to "use what is in front of you"; the chat widget
+ * chat composer. The club binds Enter to "use what is in front of you" (and
+ * the hub bound it to the dungeon gate until 2026-11-01); the chat widget
  * skips the key on any scene that says `claimsEnter`, so a scene that binds
  * `keydown-ENTER` without saying so gets BOTH — the gate and the composer,
  * off one press — and a scene that says so without binding it loses Enter
  * for nothing.
+ *
+ * The hub's row is the one with a regression behind it. Owner, 2026-11-01:
+ * "when I press enter key in the hubworld plaza, it opens up the dungeon
+ * gate map no matter where I am … it should not be accessible through enter
+ * like that, since chat is managed by the enter key." The gate is
+ * position-based (`gate-step-in.ts`) with an `[E]` / pad-X prompt where the
+ * layout has no trigger rect, and the square's Enter is chat's. The tests at
+ * the end hold that: no Enter binding of any Phaser shape in the hub, the
+ * dungeon or a district, and the hub not claiming the key.
  */
 
 // Specs are bundled for the browser but execute in Node (vitest/jsdom), so
@@ -39,9 +48,16 @@ const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?
  * part a scan can do and a human cannot be trusted to.
  */
 const ENTER_BINDINGS: readonly { file: string; scene: Scenes }[] = [
-    { file: 'core/scenes/hub-world/hub-world.scene.ts', scene: Scenes.HubWorld },
     { file: 'core/scenes/club/club.scene.ts', scene: Scenes.Club },
 ];
+
+/**
+ * Every shape a Phaser scene can take ENTER in: the keydown event, a `Key`
+ * object by code, or a `Key` by name. The CALL, not the phrase — this file,
+ * the registry and the widget all name the event in prose, and a comment is
+ * not a binding.
+ */
+const ENTER_BINDING = /\.on\(\s*['"]keydown-ENTER['"]|KeyCodes\.ENTER\b|addKeys?\(\s*['"]ENTER['"]/;
 
 /** Every .ts file under src/app, so a new scene cannot hide from the scan. */
 function sourceFiles(dir: string, found: string[] = []): string[] {
@@ -54,12 +70,9 @@ function sourceFiles(dir: string, found: string[] = []): string[] {
 }
 
 describe('scene registry — ENTER ownership is declared once', () => {
-    it('lists every source file that binds keydown-ENTER', () => {
-        // The CALL, not the phrase: this file and the widget both name the
-        // event in prose, and a comment is not a binding.
-        const bound = /\.on\(\s*['"]keydown-ENTER['"]/;
+    it('lists every source file that binds ENTER', () => {
         const binding = sourceFiles('').filter(file =>
-            bound.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
+            ENTER_BINDING.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
         );
         // Both directions: a new binder must be added here (and to the
         // registry), and a removed binding must not leave a stale claim.
@@ -74,17 +87,16 @@ describe('scene registry — ENTER ownership is declared once', () => {
         expect(claimed.sort()).toEqual(ENTER_BINDINGS.map(e => e.scene).sort());
     });
 
-    it('leaves Enter to chat everywhere a player can talk from, bar the two', () => {
+    it('leaves Enter to chat everywhere a player can talk from, bar the Stadium', () => {
         // The dungeon is the surface the owner's 2026-09-21 report is about,
-        // and the districts are the ones a new map lands on — none of them
-        // may quietly claim the key.
+        // the square is the 2026-11-01 one, and the districts are the ones a
+        // new map lands on — none of them may quietly claim the key.
         //
-        // The exceptions are named, not derived from the registry (that would
-        // assert the table against itself): the hub's gate, and the Stadium,
-        // which became a world scene the same day it joined the party's
-        // presence room and kept the "use what is in front of you" binding it
-        // has always had.
-        const claimants: readonly Scenes[] = [Scenes.HubWorld, Scenes.Club];
+        // The exception is named, not derived from the registry (that would
+        // assert the table against itself): the Stadium, which became a
+        // world scene the same day it joined the party's presence room and
+        // kept the "use what is in front of you" binding it has always had.
+        const claimants: readonly Scenes[] = [Scenes.Club];
         for (const key of WORLD_SCENES) {
             if (claimants.includes(key as Scenes)) continue;
             expect(sceneClaimsEnter(key), key).toBe(false);
@@ -97,6 +109,35 @@ describe('scene registry — ENTER ownership is declared once', () => {
         // swallowed keystroke on an unknown scene is not.
         expect(sceneClaimsEnter('SomeSceneThatDoesNotExist')).toBe(false);
         expect(sceneClaimsEnter('')).toBe(false);
+    });
+
+    it('gives the square no key that opens the dungeon gate from anywhere (owner 2026-11-01)', () => {
+        // The gate's two doors are a position (`gate-step-in.ts`'s latch,
+        // read off the walker each frame) and the `[E]` / pad-X walk-up
+        // prompt. A key bound on the scene fires wherever the player stands,
+        // which is the bug: Enter opened the world map from the far side of
+        // the plaza, and Enter is chat's. So the hub's scene file carries no
+        // Enter binding in any shape, its step-in carries no keyboard read
+        // at all, and the registry leaves the key to chat there.
+        const hub = readFileSync(join(appRoot, 'src/app/core/scenes/hub-world/hub-world.scene.ts'), 'utf8');
+        expect(ENTER_BINDING.test(hub)).toBe(false);
+        // The CALLS, not the word: the file's header names the keyboard as
+        // one of the ways a walker moves, which is the point of it.
+        const stepIn = readFileSync(join(appRoot, 'src/app/core/scenes/hub-world/gate-step-in.ts'), 'utf8');
+        expect(/input\.keyboard|keydown-|KeyCodes\.|addKeys?\(/.test(stepIn)).toBe(false);
+        expect(sceneClaimsEnter(Scenes.HubWorld)).toBe(false);
+    });
+
+    it('binds Enter in no dungeon or district scene either', () => {
+        // The same stray binding, looked for where a player can also talk
+        // from: the floor, and every outdoor map (the square included, as a
+        // district since doc 32 §6 H4).
+        for (const dir of ['core/scenes/dungeon', 'core/scenes/district', 'core/scenes/hub-world']) {
+            const bound = sourceFiles(dir).filter(file =>
+                ENTER_BINDING.test(readFileSync(join(appRoot, 'src/app', file), 'utf8')),
+            );
+            expect(bound, dir).toEqual([]);
+        }
     });
 });
 

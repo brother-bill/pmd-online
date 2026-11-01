@@ -63,7 +63,7 @@ Walk up, press E. Each map's `openStation` is the one switch.
 | **World roster** | Tab → Zosma; Play Together's button `party-dialog.component.ts:490` |
 | **Play Together** (party dialog) | Chimecho; chat's invite `chat-widget.component.ts:1692` |
 | **Settings** (`audio-settings-dialog`) | Tab; square Esc; title; dungeon menu; restaurant title card `restaurant.scene.ts:980` and pause `:1688` |
-| **World map** | gate; Enter in the square `hub-world.scene.ts:475` |
+| **World map** | gate (step onto it, or its `[E]` prompt); Enter in the square until 2026-11-01, when the owner gave Enter back to chat |
 | **Home residents** | residents hotkey `plot.scene.ts:836`; home editor button `home-editor.component.ts:1798` |
 | **Restaurant lobby, records** | their stations; the title card's Cook together / Records |
 
@@ -92,8 +92,11 @@ Every other door in the tables above is unchanged.
    team's book, the shelf holds it), so they stay. Opening them is not a
    second menu.
 4. **Hotkeys and in-panel links are shortcuts, documented as such.** They
-   do not count as a second door. Today's shortcuts: Enter → world map,
-   chat → invite, the residents hotkey, and Play Together → status / roster.
+   do not count as a second door. Today's shortcuts: chat → invite, the
+   residents hotkey, and Play Together → status / roster. (Enter → world map
+   was one until 2026-11-01: the owner found it opening the gate "no matter
+   where I am", and Enter in the square is chat's now, as on every other
+   town map.)
    A shortcut is listed in the control reference or labelled in its panel.
    It never opens a surface that its home door would refuse.
 
