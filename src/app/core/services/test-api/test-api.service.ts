@@ -910,6 +910,11 @@ export class TestApiService {
             dungeonState: () => ({
                 dungeonActive: this.store.dungeonActive(),
                 floorNumber: this.store.floorNumber(),
+                // The A1-5 graypatch room is armed on this floor
+                // (`DungeonScene.graypatchArmed`); false off a floor.
+                graypatchArmed:
+                    (this.scenes.getCurrentScene() as unknown as { graypatchArmed?: boolean } | undefined)
+                        ?.graypatchArmed ?? false,
                 turnNumber: this.store.turnNumber(),
                 phase: this.store.phase(),
                 endReason: this.store.endReason(),

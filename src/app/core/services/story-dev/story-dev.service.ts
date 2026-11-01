@@ -33,6 +33,7 @@ import type {
 } from '../../../shared/lib/story-dev/story-timeline';
 import { StoryTextDialogComponent } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { DebugToolsService } from '../debug-tools/debug-tools.service';
 import { DialogService } from '../dialog/dialog.service';
 import { SaveService } from '../save/save.service';
@@ -52,7 +53,7 @@ import type { MapPreviewSceneKey } from '../../../shared/config/map-preview-regi
 import { StoryDevStateService } from './story-dev-state.service';
 
 /** Why an action was refused, as the panel says it. */
-export type StoryDevRefusal = 'gate' | 'backup' | 'busy' | 'no-scene' | 'preview' | 'no-point' | 'travel';
+export type StoryDevRefusal = 'gate' | 'backup' | 'busy' | 'no-scene' | 'preview' | 'no-point' | 'travel' | 'failed';
 
 export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
     gate: 'The story browser needs ?dev and an admin account.',
@@ -62,6 +63,7 @@ export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
     preview: 'Leave the map preview first (Return on its banner).',
     'no-point': 'That story point is not on the line.',
     travel: 'The save is written, but the scene did not come up in time. Use the banner to try again.',
+    failed: 'The jump threw before the scene could play it; the console and the crash report say where. Use the banner to try again.',
 };
 
 /** The slice of a live scene the travel uses (`BaseScene` and friends). */
@@ -75,6 +77,8 @@ interface LiveScene {
     openDebugStation?: (key: string) => Promise<void>;
     openDebugRun?: (dungeonId: string) => Promise<boolean>;
     leaveDebugRun?: () => void;
+    /** `DungeonScene.floorLiveForDebug`: built as `floor` (when named), the engine at the leader's prompt. */
+    floorLiveForDebug?: (floor?: number) => boolean;
 }
 
 /** Who the dev slot's team is: the real save's leader, nature and Partner when it has them. */
@@ -121,6 +125,7 @@ const SCENE_WAIT_MS = 60_000;
 @Injectable({ providedIn: 'root' })
 export class StoryDevService {
     private readonly tools = inject(DebugToolsService);
+    private readonly crashReports = inject(CrashReportService);
     private readonly state = inject(StoryDevStateService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly save = inject(SaveService);
@@ -361,6 +366,12 @@ export class StoryDevService {
                 if (arrived === false) return 'travel';
             }
             return null;
+        } catch (error) {
+            // The panel has closed for the travel by now: a throw that only
+            // reached the console looked like a Play that did nothing. It is
+            // reported, and the panel comes back saying so.
+            this.crashReports.reportRejection('story-dev/jump')(error);
+            return 'failed';
         } finally {
             this._busy.set(false);
         }
@@ -450,6 +461,8 @@ export class StoryDevService {
      * Into `dungeonId` from the square, then to `floor` (or the boss floor)
      * the way `__pmdTestApi.jumpToFloor` does: the store's floor moved and
      * `FLOOR_ADVANCED` raised, so the scene builds the floor as in play.
+     * False when the run never went live or the floor never came (the
+     * `travel` refusal), never a silent stand on the wrong floor.
      */
     async enterDungeonFloor(dungeonId: string, floor: number | 'boss'): Promise<boolean> {
         const def = getDungeonById(dungeonId);
@@ -460,20 +473,28 @@ export class StoryDevService {
         if (!(await this.waitForControl())) return false;
         const launched = (await this.currentScene()?.openDebugRun?.(dungeonId)) ?? false;
         if (!launched) return false;
-        const live = await this.waitFor(
-            () =>
-                this.currentScene()?.scene.key === Scenes.Dungeon &&
-                this.run.isActive() &&
-                this.turnStore.dungeonActive() &&
-                !!this.turnStore.playerEntity() &&
-                this.turnStore.phase() === 'player',
-        );
-        if (!live) return false;
+        // The floor is LIVE, not merely started: the engine at the leader's
+        // prompt (`DungeonScene.floorLiveForDebug`). The store's phase reads
+        // 'player' from `startDungeon` on, through the floor card's hold,
+        // and the scene wires `FLOOR_ADVANCED` only after that: a jump raised
+        // in the window was lost, the store said floor 2 with the scene on
+        // floor 1, and the graypatch room (A1-5) never armed (2026-11-01).
+        const floorLive = (built?: number) => {
+            const scene = this.currentScene();
+            return scene?.scene.key === Scenes.Dungeon && this.run.isActive() && !!scene.floorLiveForDebug?.(built);
+        };
+        if (!(await this.waitFor(() => floorLive()))) return false;
         const target = floor === 'boss' ? def.floors + 1 : Math.max(1, Math.min(floor, def.floors));
         if (target <= 1) return true;
         this.turnStore.jumpToFloor(target - 1);
         EventBus.emit(AppEvents.FLOOR_ADVANCED, { floor: target });
-        return true;
+        // Arrived, or a refusal: the boss floor is reported the moment the
+        // run hands over to it (its intro owns the prompt), a regular floor
+        // once the store and the built floor both say `target` and the
+        // prompt is open there again.
+        return floor === 'boss'
+            ? this.waitFor(() => this.run.onBossFloor())
+            : this.waitFor(() => this.turnStore.floorNumber() === target && floorLive(target));
     }
 
     /** Abandon a dungeon floor without parking it (`DungeonScene.leaveDebugRun`). */

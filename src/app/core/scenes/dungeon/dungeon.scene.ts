@@ -11636,6 +11636,32 @@ export class DungeonScene extends BaseScene {
         this.changeScene();
     }
 
+    /**
+     * Is the floor LIVE for a debug floor jump (`StoryDevService.
+     * enterDungeonFloor`): built as `floor`, when one is named, with the
+     * engine at the leader's prompt?
+     *
+     * The prompt is the fact to wait on, not the store's phase. The store
+     * reads `dungeonActive` and `phase === 'player'` from `startDungeon`
+     * on, which is early in `initTurnSystem`, through the whole floor-card
+     * hold (`BALANCE.floorCardHoldMs`), while `setupEventHandlers`, which
+     * wires `FLOOR_ADVANCED`, runs only after `initTurnSystem` returns. A
+     * `FLOOR_ADVANCED` raised in that window had no listener: the store said
+     * floor 2 and the scene stood on floor 1, and the story browser's A1-5
+     * (the graypatch room, Mt. Thunder floor 3) played nothing (2026-11-01).
+     * The engine opens the prompt from `run()`, the last call of
+     * `initTurnSystem`, so a poll that sees it open sees the handlers wired.
+     */
+    floorLiveForDebug(floor?: number): boolean {
+        if (floor !== undefined && this.builtFloorNumber !== floor) return false;
+        return this.turnEngine?.playerAcceptsActions() ?? false;
+    }
+
+    /** The A1-5 graypatch room is armed on this floor (`__pmdTestApi.dungeonState().graypatchArmed`). */
+    get graypatchArmed(): boolean {
+        return this.graypatch !== undefined;
+    }
+
     changeScene() {
         // `from` tells the square this is an expedition coming home, which is
         // what it plays the white arrival column on (doc 30 §3.3, A5) — the
