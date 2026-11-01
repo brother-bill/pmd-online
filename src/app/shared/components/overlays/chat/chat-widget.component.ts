@@ -55,7 +55,9 @@ import {
  *
  * `sceneClaimsEnter` comes from the same table and answers the other
  * question this widget has to ask about a scene: whether ENTER is already
- * spoken for there (the hub's dungeon gate, the club's "use it").
+ * spoken for there (the club's "use it"; the hub's dungeon gate until
+ * 2026-11-01, when the gate became position-only and Enter in the square
+ * came back to chat).
  */
 import { sceneClaimsEnter, WORLD_SCENES } from '../../../config/scene-registry';
 import { rankBadgeView } from '../../../config/rank.config';
@@ -1428,10 +1430,10 @@ export class ChatWidgetComponent {
      *    move wheel, the emote wheel, the hub Tab menu. It is the same
      *    predicate the pad shortcuts already obey, so Enter cannot disagree
      *    with SELECT about whether a menu is open.
-     * 2. **The scene has not claimed Enter.** The hub opens the dungeon
-     *    gate with it and the club uses what is in front of you; that
-     *    ownership is declared once, in `scene-registry.ts`, because the
-     *    alternative is every call site guessing. On a claiming scene chat
+     * 2. **The scene has not claimed Enter.** The club uses what is in
+     *    front of you with it (the hub's gate did too until 2026-11-01);
+     *    that ownership is declared once, in `scene-registry.ts`, because
+     *    the alternative is every call site guessing. On a claiming scene chat
      *    ignores the key entirely — it does not preventDefault and it does
      *    not stopPropagation — so the keystroke reaches Phaser's
      *    window-level listener exactly as it did before.

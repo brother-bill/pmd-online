@@ -711,7 +711,12 @@ export class HubWorldScene extends DistrictScene {
             }),
         );
 
-        this.input.keyboard?.on('keydown-ENTER', () => void this.openDungeonSelect());
+        // No key opens the gate from anywhere (owner 2026-11-01: "it should
+        // not be accessible through enter like that, since chat is managed
+        // by the enter key"). Enter is chat's in the square, as on every
+        // other town map (`scene-registry.ts`, `claimsEnter`); the gate opens
+        // by stepping onto it, or by its `[E]` / pad-X prompt where the
+        // layout has no trigger rect (`promptTargets`).
         this.installGateStepIn();
         // The gate's world map waits for its painting before it shows
         // anything (doc 41), so fetch it now, while the player walks over —
@@ -3245,7 +3250,8 @@ export class HubWorldScene extends DistrictScene {
             this.dialogService.hasOpenDialogs() ||
             this.worldMap.isOpen() ||
             this.hubMenu.open() ||
-            // Enter in the chat input SENDS — it must never open the gate
+            // A step onto the gate while the chat composer is up is a player
+            // typing, not a player leaving; the composer keeps the screen.
             this.chat.inputCaptured() ||
             this.gallery.open()
         ) {

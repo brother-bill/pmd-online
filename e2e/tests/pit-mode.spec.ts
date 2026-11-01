@@ -57,19 +57,12 @@ test.describe('the pit (endless mode)', () => {
         });
         expect(before.level).toBe(23);
 
-        // Enter through the real gate: hub → Enter → the world map's Pit
-        // node (doc 41 §2.3), then the info pane's Enter!.
-        // Wait for the square to be STAGED first (#102's rule — engine state,
-        // not a clock): `currentScene()` flips at scene START, which on a cold
-        // CDN is a map read, a walker and eleven keepers before any key is
-        // bound. `promptReady` (the `[E]` text object) is the last fact
-        // `onCreate` publishes before it hands off to `onDistrictReady`, where
-        // the gate key is installed — the retry loop below covers that last
-        // hop, rather than being the whole wait.
-        await page.waitForFunction(
-            () => (window as any).__pmdTestApi.hubStations()?.promptReady === true,
-            { timeout: 90_000 },
-        );
+        // Through the real gate: the square's gate station → the world
+        // map's Pit node (doc 41 §2.3), then the info pane's Enter!.
+        // `openGateMap` waits for the square to be STAGED first (#102's
+        // rule — engine state, not a clock: `promptReady` is the last fact
+        // `onCreate` publishes before `onDistrictReady` installs the gate's
+        // step-in) and then opens the gate the way a step onto it does.
         const map = await openGateMap(page);
         await map.getByRole('button', { name: /pit of \d+ trials/i }).click();
         // The node opens the Pit's info pane (player feedback 2026-09-24:

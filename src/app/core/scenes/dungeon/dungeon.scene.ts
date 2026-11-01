@@ -4421,9 +4421,9 @@ export class DungeonScene extends BaseScene {
         // Red when our side is hurt, white for enemies taking hits
         const friendly = !!ghost || entity!.isPlayer || entity!.isAlly;
         // Held to the number's own readable floor (`DAMAGE_NUMBER.minCssPx`,
-        // well over the one every other canvas label keeps) and re-rastered
-        // as the camera zooms. The look, the pop and the float are shared
-        // with the Colosseum (`damage-number.ts`).
+        // above the one every other canvas label keeps) and re-rastered as
+        // the camera zooms. The look, the pop and the float are shared with
+        // the Colosseum (`damage-number.ts`).
         const label = createDamageNumber(this, this.cameras.main.zoom, x, damage, friendly).setDepth(10_001);
         const baseY = (ghost ? ghost.sprite.y - tile / 2 : entity!.position.y * tile) - 2;
         floatDamageNumber(
