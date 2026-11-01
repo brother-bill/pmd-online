@@ -233,4 +233,12 @@ describe('square v5 (the live contract): straight walks along the drawn paths', 
         const home = REACH.walkInto({ x: 300, y: west.spawn.y }, CONTRACT.exits.plot, 'W');
         expect(home.arrived, `stopped at (${home.end.x},${home.end.y})`).toBe(true);
     });
+
+    it("from the plaza spawn, where a returning player's Play lands, holding left alone reaches the plot's road", () => {
+        // Owner 2026-11-01: Play starts every returning player here, so the plot is one road away, not a search.
+        const plaza = arrivalPoint(LAYOUT.descriptor, MAP, 'plaza');
+        expect(REACH.standable(plaza.spawn)).toBe(true);
+        const home = REACH.walkInto(plaza.spawn, CONTRACT.exits.plot, 'W');
+        expect(home.arrived, `stopped at (${home.end.x},${home.end.y})`).toBe(true);
+    });
 });

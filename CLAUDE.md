@@ -342,7 +342,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`plot-round-trip`), the Guild Grounds' dojo into Marowak's Colosseum for
     one paid bout and out again (`colosseum-solo`, which took
     `guild-grounds-round-trip`'s slot on 2026-10-26),
-    Play into a purchased home (`home-arrival`), the Kecleon shops (`hub`'s
+    a home owner's Play into the plaza and their home one road west
+    (`home-arrival`), the Kecleon shops (`hub`'s
     first test), two players joining Zosma and chatting in the square
     (`zosma-party`'s chat room, its first test), an own Quick Chat line
     (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
@@ -749,10 +750,24 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     multiply **font sizes only** by `--ui-font-scale`. Never reference
     `--ui-scale` (the wrapper transform already applied it — you'd square
     it) and never use `vh`/`vw` (measure `--ui-box-w/h` instead).
-  - *screen space* — CDK panes and the overlay's siblings in
-    `phaser-game.component.html`: author real px, `--ui-font-scale` is 1,
-    and viewport units inside a pane multiply by `--ui-dialog-zoom-inv`.
-  `ui-scale.config.spec.ts` locks HUD/dialog parity; don't add a second
+  - *screen space, zoomed* — CDK panes (`.pmd-dialog-pane`) and the full
+    view (`app-full-view`): the box carries `zoom: var(--ui-magnification)`,
+    so author real px, `--ui-font-scale` is 1, and viewport units inside a
+    pane multiply by `--ui-dialog-zoom-inv`.
+  - *screen space, canvas siblings* — every other `<app-*>` in
+    `phaser-game.component.html` and `app.component.html` (banners, toasts,
+    wheels, the touch deck). NOTHING scales them, so `--ui-font-scale` is an
+    inert `:root` 1 there and a plain px size renders 1080p-sized on a big
+    or dense screen. Magnify ONE font size off `--ui-magnification` itself,
+    `font-size: max(12px, calc(12px * var(--ui-magnification, 3)))` on the
+    host (`chat-widget`, `hud-dock`), and author every other length in `em`
+    off it. Real px only for physical lengths: `env(safe-area-inset-*)` and
+    the screen-edge margins around it, and tap-target floors (44px, 24px).
+    No `zoom` (it multiplies `env()`, which nothing undoes), and no
+    `vmin`/`vw` font clamps (they ignore the player's setting and stop at
+    their caps — the move wheel's "very tiny on my screen").
+  `ui-scale.config.spec.ts` locks HUD/dialog parity and sweeps every canvas
+  sibling (a new one fails it until it magnifies); don't add a second
   scale, multiplier or floor without it going red.
 - Line boxes in screen space: `zoom` multiplies the *used* font size, and
   `line-height: normal` is re-resolved — and re-rounded to whole **device**

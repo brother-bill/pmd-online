@@ -4,11 +4,11 @@ import { SparBettingService } from '../../../../core/services/party/spar-betting
 import { DojoSessionService } from '../../../../core/services/party/dojo-session.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { BALANCE } from '../../../config/balance.config';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-ui';
 
 /** Lives inside the existing dojo/party PmdDialogFrame and its gamepad focus scope. */
 @Component({
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, LibGameRangeDirective],
     selector: 'app-spar-betting',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +31,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         <input
             id="spar-bet"
             type="range"
+            libGameRange
             [min]="rules.minBet"
             [max]="rules.sparMaxBet"
             [step]="rules.betStep"
@@ -78,10 +79,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: inherit;
                 color: var(--pmd-gold-bright);
             }
-            input {
+            .lib-game-range {
                 display: block;
                 width: 100%;
-                min-height: 24px;
                 margin: 8px 0;
             }
             .actions {

@@ -14,7 +14,11 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
  * buttons; a pad player meets it again at the next load, which is the new
  * build regardless, so it claims no pad button from the game.
  *
- * Screen space: real px, `--ui-font-scale` 1, an explicit line-height.
+ * Screen space, outside every canvas box: `--ui-font-scale` is the `:root`
+ * 1 here, so it magnifies the chat widget's way (ui-scale.config.ts): ONE
+ * font size off `--ui-magnification` on the host, `em` for every other
+ * length, real px only for the screen-edge margins (with their safe-area
+ * insets, physical lengths) and the 24px tap floor. An explicit line-height.
  * Bottom left, clear of the boot notice (bottom centre) and the connection
  * banner (top).
  */
@@ -41,17 +45,21 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
     `,
     styles: [
         `
+            :host {
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+            }
+
             .toast {
                 position: fixed;
                 left: max(12px, env(safe-area-inset-left));
                 bottom: max(12px, env(safe-area-inset-bottom));
                 z-index: 70;
                 box-sizing: border-box;
-                width: min(340px, 92vw);
-                padding: 10px 12px;
+                width: min(28em, 92vw);
+                padding: 0.85em 1em;
                 /* The rejoin banner's panel (WCAG 1.4.11 for the edge). */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                border-radius: 6px;
+                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border-radius: 0.5em;
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;
                 line-height: 1.2;
@@ -61,24 +69,24 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
             }
 
             .title {
-                margin: 0 0 4px;
-                font-size: 14px;
+                margin: 0 0 0.35em;
+                font-size: 1.15em;
                 color: var(--pmd-gold);
             }
 
             .description {
-                margin: 0 0 8px;
-                font-size: 12px;
+                margin: 0 0 0.65em;
+                font-size: 1em;
             }
 
             .actions {
                 display: flex;
-                gap: 8px;
+                gap: 0.65em;
             }
 
             .action {
                 pointer-events: auto;
-                font-size: 12px;
+                font-size: 1em;
                 /* A tap target, not only a click one (WCAG 2.5.8). */
                 min-height: 24px;
             }

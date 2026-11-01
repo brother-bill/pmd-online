@@ -34,8 +34,13 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
  * so a screen reader hears it without losing its place, and the buttons are
  * real buttons for Tab and touch. A pad reaches them through A and X.
  *
- * Screen space, outside every canvas box: real px, `--ui-font-scale` 1, an
- * explicit unitless line-height. z-index 1000 puts it over the pre-boot
+ * Screen space, outside every canvas box, where `--ui-font-scale` is the
+ * `:root` 1: it magnifies the chat widget's way (ui-scale.config.ts), ONE
+ * font size off `--ui-magnification` on the host and `em` for every other
+ * length, real px only for the bottom margin (with its safe-area inset) and
+ * the 24px tap floor. It is up while the HUD overlay is not, so what it reads
+ * then is `AppComponent`'s viewport estimate of the same model. An explicit
+ * unitless line-height. z-index 1000 puts it over the pre-boot
  * splash (999) and under a CDK dialog raised during boot (the overlay
  * container, also 1000, comes later in the document).
  */
@@ -75,6 +80,10 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
     `,
     styles: [
         `
+            :host {
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+            }
+
             .notice {
                 position: fixed;
                 left: 50%;
@@ -82,12 +91,12 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
                 transform: translateX(-50%);
                 z-index: 1000;
                 box-sizing: border-box;
-                width: min(520px, 92vw);
-                padding: 10px 14px;
+                width: min(43em, 92vw);
+                padding: 0.85em 1.15em;
                 /* The rejoin banner's panel: white at 0.5 over --hud-panel-bg
                    is >= 4.4:1 for the edge (WCAG 1.4.11). */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                border-radius: 6px;
+                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border-radius: 0.5em;
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;
                 /* UI_FALLBACK_LINE_HEIGHT: the dash and the Japanese lines
@@ -102,20 +111,20 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
             }
 
             .message {
-                margin: 0 0 4px;
-                font-size: 15px;
+                margin: 0 0 0.35em;
+                font-size: 1.25em;
                 color: var(--pmd-warn);
             }
 
             .step,
             .stuck {
-                margin: 0 0 6px;
-                font-size: 13px;
+                margin: 0 0 0.5em;
+                font-size: 1.1em;
             }
 
             .bar {
                 display: block;
-                margin: 4px 0 8px;
+                margin: 0.35em 0 0.65em;
             }
 
             .actions {
@@ -123,7 +132,7 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
                 flex-wrap: wrap;
                 align-items: center;
                 justify-content: center;
-                gap: 10px;
+                gap: 0.85em;
             }
 
             .action,
@@ -133,18 +142,18 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
 
             .action {
                 flex: 0 0 auto;
-                font-size: 13px;
+                font-size: 1.1em;
                 /* A tap target, not only a click one (WCAG 2.5.8). */
                 min-height: 24px;
             }
 
             .status {
-                font-size: 13px;
+                font-size: 1.1em;
                 color: var(--pmd-gold);
             }
 
             .glyph {
-                margin-right: 4px;
+                margin-right: 0.35em;
                 color: var(--pmd-gold);
             }
         `,

@@ -36,9 +36,12 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
  * or a dialog.
  *
  * Screen space (a sibling of the canvas in `phaser-game.component.html`), so
- * lengths are real px, `--ui-font-scale` is 1, and the line-height is an
- * explicit unitless number — `normal` is re-resolved per used font size under
- * `zoom`, which is how pane text stops tracking the viewport.
+ * no ancestor scales it and `--ui-font-scale` is the `:root` 1 — an inert
+ * hook out here. It magnifies the chat widget's way (ui-scale.config.ts): ONE
+ * font size off `--ui-magnification` on the host, every other length in `em`
+ * off it, real px only for the 24px tap floor (a floor on the rendered
+ * target). The line-height is an explicit unitless number, because the font
+ * size varies with the setting and `normal` re-rounds at every used size.
  *
  * `role="status"` rather than an alert: this is progress, not an error, and a
  * screen reader should hear it without losing its place.
@@ -74,24 +77,30 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
     `,
     styles: [
         `
+            :host {
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+            }
+
             .banner {
                 position: fixed;
-                top: 12px;
+                /* The top banner row; transfer (5em), map preview (9em) and
+                   the story dev slot (12.75em) stack under it. */
+                top: 1em;
                 left: 50%;
                 transform: translateX(-50%);
                 z-index: 70;
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                max-width: min(560px, 92vw);
-                padding: 8px 12px;
+                gap: 0.85em;
+                max-width: min(46em, 92vw);
+                padding: 0.65em 1em;
                 /* A colour, not --pmd-menu-border: that token is a
                    border-IMAGE value (url(...) 8), which makes a border
                    shorthand invalid, so the declaration was dropped and no
                    edge drawn. White at 0.5 over --hud-panel-bg is >= 4.4:1
                    (WCAG 1.4.11); --hud-panel-border, at 0.28, is only 2.4:1. */
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                border-radius: 6px;
+                border: max(1px, 0.08em) solid rgba(255, 255, 255, 0.5);
+                border-radius: 0.5em;
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;
                 /* UI_FONT_LINE_HEIGHT. Spelled out rather than interpolated:
@@ -102,7 +111,7 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
             }
 
             .text {
-                font-size: 14px;
+                font-size: 1.15em;
                 /* The code and the ellipsis are read, not skimmed — keep the
                    whole line on one row and let the box grow instead. */
                 white-space: normal;
@@ -110,13 +119,13 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
 
             .action {
                 flex: 0 0 auto;
-                font-size: 12px;
+                font-size: 1em;
                 /* A tap target, not only a click one (WCAG 2.5.8). */
                 min-height: 24px;
             }
 
             .glyph {
-                margin-right: 4px;
+                margin-right: 0.35em;
                 color: var(--pmd-gold);
             }
         `,

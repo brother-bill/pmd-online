@@ -12,6 +12,7 @@
  * |----------------------------------|------------------------|------------------------|
  * | design space (`.overlay-wrapper`) | `transform: scale(--ui-scale)` | `--ui-font-scale` = `--ui-design-font-scale` |
  * | screen space (CDK `.pmd-dialog-pane`) | `zoom: --ui-magnification` | `--ui-font-scale` = 1 |
+ * | canvas siblings (the `<app-*>` beside it) | none | `--ui-magnification` itself, on one font size; `em` off it |
  *
  * The invariant both rows satisfy, and the thing the spec locks:
  *
@@ -71,6 +72,19 @@
  * menu's move row, which lists the same move names), with everything else in
  * `em`. Its one unmagnified length is the backdrop gutter, because that is
  * where the `env(safe-area-inset-*)` lives.
+ *
+ * The rest followed on 2026-11-01, after "overlays keep rendering
+ * 1080p-sized on high-DPI" (owner): the four stacked banners (party rejoin,
+ * transfer notice, map preview, story dev slot), the update prompt and the
+ * boot notice, which had all been authored in plain px on the strength of a
+ * guideline that said siblings were "real px, `--ui-font-scale` 1"; the emote
+ * wheel, which had the move wheel's `vmin` clamps; the touch deck's labels;
+ * and the 3D hosts' own status lines. Every one now reads
+ * `--ui-magnification`, and `ui-scale.config.spec.ts` sweeps every `<app-*>`
+ * in `phaser-game.component.html` and `app.component.html` rather than
+ * naming two of them, so a new sibling fails until it magnifies too. The
+ * boot notice is up BEFORE this overlay publishes anything, so
+ * `AppComponent` publishes the same model from the viewport at boot.
  *
  * ## The floor
  *
