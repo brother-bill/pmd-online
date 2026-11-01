@@ -243,9 +243,9 @@ test('at home the family thanks the team and pays the reward, then the Partner w
     await readUntilBeat(page, 'home.arrival');
     await waitForPlayerControl(page);
     await expect(dialog).toBeHidden();
-    // No reload here (2026-10-18): that a welcomed tier-0 home is where Play
-    // starts is `home-arrival.service.spec.ts`'s, the found flag no longer
-    // owing the beach is `intro-owed`'s, and the reload seam into an owned
+    // No reload here (2026-10-18): that a welcomed home's Play starts in the
+    // plaza is `home-arrival.service.spec.ts`'s, the found flag no longer
+    // owing the beach is `intro-owed`'s, and the reload seam for an owned
     // plot is `home-arrival.spec.ts`'s and `tutorial-skip`'s, each with a
     // page load of its own. This one was a third, a whole boot per run.
 });
