@@ -204,10 +204,33 @@ interface Spoke {
             }
             .wheel {
                 position: relative;
-                /* vmin, so the ring is the same share of the screen in
-                   portrait, landscape and on a desktop monitor. */
-                width: min(86vmin, 620px);
-                height: min(86vmin, 620px);
+                /*
+                 * The ring and its text come from the one magnification
+                 * model, the move wheel's way (read
+                 * shared/config/ui-scale.config.ts before touching either).
+                 *
+                 * What it used to be: a 'min(86vmin, 620px)' ring holding
+                 * 'clamp(9px, 1.5vmin, 13px)' names. Viewport clamps track
+                 * the screen but not the player's setting, and stop at their
+                 * caps, so a 1440p monitor got a 620px ring with 13px names
+                 * while every other surface drew text at ~40px.
+                 *
+                 * Text: ONE magnified length, every other size in 'em' off
+                 * it. Out here (a sibling of the canvas, no ancestor scale)
+                 * '--ui-font-scale' is the ':root' 1, so the design-space
+                 * idiom would draw an inert 13px. 13px is the old cap, the
+                 * size the names were drawn at on the desktop they were
+                 * designed on. No 'max()' floor under it:
+                 * MIN_UI_MAGNIFICATION is the single legibility floor.
+                 *
+                 * Geometry: as wide as the names need ('em', so it grows with
+                 * the setting rather than with the monitor), never more than
+                 * 86vmin, the share of the screen it took before. vmin is
+                 * real here, since nothing zooms this component.
+                 */
+                width: min(86vmin, 48em);
+                height: min(86vmin, 48em);
+                font-size: calc(13px * var(--ui-magnification, 3));
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 image-rendering: pixelated;
                 pointer-events: auto;
@@ -219,12 +242,13 @@ interface Spoke {
                 cursor: pointer;
                 /* A FIXED size, so a long emote name can never grow a spoke
                    into its neighbour — the move wheel's min-width bug. 22%
-                   of a 86vmin ring clears both axes at eight positions, and
-                   the min() floor is WCAG 2.5.8's 44 CSS px on a phone. */
+                   of the ring clears both axes at eight positions, and the
+                   max() floor is WCAG 2.5.8's 44 CSS px on a phone: a floor
+                   on the rendered target, so real px rather than em. */
                 width: max(22%, 44px);
                 min-height: 44px;
                 box-sizing: border-box;
-                padding: clamp(3px, 0.8vmin, 9px);
+                padding: 0.45em;
                 background: var(--hud-panel-bg);
                 /* A colour, not a token nested in a shorthand:
                    --hud-panel-border here is itself a whole border shorthand,
@@ -232,8 +256,8 @@ interface Spoke {
                    (url(...) 8); either makes the declaration invalid, so these
                    edges were not drawn. --pmd-info, the colour the fallbacks
                    named, is >= 7.9:1 over --hud-panel-bg (WCAG 1.4.11). */
-                border: 2px solid var(--pmd-info);
-                border-radius: 8px;
+                border: max(2px, 0.08em) solid var(--pmd-info);
+                border-radius: 0.6em;
                 color: white;
                 text-align: center;
                 transform: translate(-50%, -50%);
@@ -241,13 +265,13 @@ interface Spoke {
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                gap: 2px;
+                gap: 0.15em;
             }
             /* The cursor is a RING and the aria-activedescendant, never
                colour alone (1.4.1). */
             .spoke.active {
                 border-color: var(--pmd-gold-bright, #ffd54f);
-                box-shadow: 0 0 0 3px var(--pmd-gold, #c8a02a);
+                box-shadow: 0 0 0 max(3px, 0.12em) var(--pmd-gold, #c8a02a);
             }
             .spoke.empty {
                 border-style: dashed;
@@ -259,11 +283,11 @@ interface Spoke {
                    game font has none of these — so it needs its own box and
                    an explicit unitless line-height, never 'normal' (the
                    screen-space line-box rule). */
-                font-size: clamp(16px, 3.4vmin, 30px);
+                font-size: 1.8em;
                 line-height: 1.1;
             }
             .name {
-                font-size: clamp(9px, 1.5vmin, 13px);
+                font-size: 1em;
                 line-height: 1.15;
                 overflow-wrap: anywhere;
             }
@@ -275,23 +299,23 @@ interface Spoke {
                 left: 50%;
                 top: 50%;
                 transform: translate(-50%, -50%);
-                width: min(72vmin, 460px);
-                max-height: min(64vmin, 420px);
+                width: min(72vmin, 35em);
+                max-height: min(64vmin, 32em);
                 overflow-y: auto;
                 box-sizing: border-box;
-                padding: 10px;
+                padding: 0.75em;
                 background: var(--hud-panel-bg);
-                border: 2px solid var(--pmd-info);
-                border-radius: 10px;
+                border: max(2px, 0.08em) solid var(--pmd-info);
+                border-radius: 0.75em;
                 display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-                gap: 6px;
+                grid-template-columns: repeat(auto-fill, minmax(7.4em, 1fr));
+                gap: 0.45em;
                 pointer-events: auto;
             }
             .picker-title {
                 grid-column: 1 / -1;
-                margin: 0 0 2px;
-                font-size: clamp(10px, 1.7vmin, 14px);
+                margin: 0 0 0.15em;
+                font-size: 1.1em;
                 line-height: 1.25;
                 color: var(--pmd-gold-bright, #ffd54f);
                 text-align: center;
@@ -303,15 +327,15 @@ interface Spoke {
             .choice {
                 /* 2.5.8 again: the picker is the surface a finger uses most. */
                 min-height: 44px;
-                padding: 4px;
+                padding: 0.3em;
                 box-sizing: border-box;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                gap: 2px;
-                border: 2px solid transparent;
-                border-radius: 6px;
+                gap: 0.15em;
+                border: max(2px, 0.08em) solid transparent;
+                border-radius: 0.45em;
                 color: white;
                 cursor: pointer;
                 text-align: center;
@@ -329,12 +353,12 @@ interface Spoke {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                gap: 6px;
+                gap: 0.45em;
                 text-align: center;
             }
             .hint-text {
                 margin: 0;
-                font-size: clamp(10px, 1.8vmin, 15px);
+                font-size: 0.9em;
                 line-height: 1.25;
                 color: rgba(255, 255, 255, 0.78);
             }
@@ -344,14 +368,14 @@ interface Spoke {
                 cursor: pointer;
                 /* 2.5.8 */
                 min-height: 44px;
-                padding: 6px 14px;
+                padding: 0.45em 1.1em;
                 font: inherit;
-                font-size: clamp(10px, 1.7vmin, 14px);
+                font-size: 1.1em;
                 line-height: 1;
                 color: white;
                 background: var(--hud-panel-bg);
-                border: 2px solid var(--pmd-info);
-                border-radius: 6px;
+                border: max(2px, 0.08em) solid var(--pmd-info);
+                border-radius: 0.45em;
             }
             /* Armed state is a WORD change as well as a border (1.4.1). */
             .arrange.armed {
