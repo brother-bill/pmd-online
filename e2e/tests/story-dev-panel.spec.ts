@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import { readUntilBeat } from '../helpers/tutorial-story';
+import { advanceReadyLine, readUntilBeat } from '../helpers/tutorial-story';
 import type { Locator, Page } from '@playwright/test';
 
 /**
@@ -171,6 +171,79 @@ test.describe('the developer story browser', () => {
             await expect(page.getByTestId('story-dev-banner')).toHaveCount(0);
             await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
             expect(await exportSave(page)).toEqual(before);
+        } finally {
+            await setDevQuery(page, false);
+        }
+    });
+
+    /**
+     * The three kinds of home a Play can travel to, one row each, in one
+     * session through the banner (owner 2026-11-01: "why can't i see all
+     * these other cutscenes?"). Each ends with the REAL scene code holding
+     * the point: the graypatch room armed on Mt. Thunder floor 3 (an
+     * injected room — its jump used to land on floor 2 whenever the floor
+     * card was still holding, so nothing armed), the evening bell read to
+     * its beat (a square entry after a floor), and the board opened on the
+     * wrongness posting (an interaction). Nothing is staged by hand.
+     */
+    test('plays an injected-room point, a square-entry point and an interaction point in turn', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets();
+        await setDevQuery(page, true);
+        try {
+            let panel = await openStoryBrowser(page);
+            await panel.getByTestId('story-dev-tab-story').click();
+
+            // A1-5: into Mt. Thunder, floor 3, with the graypatch room armed.
+            await panel.locator('[data-play-point="beat:act1.first-graypatch"]').click();
+            await expect(panel).toHaveCount(0);
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('DungeonScene');
+            await expect
+                .poll(
+                    () =>
+                        page.evaluate(() => {
+                            const state = (window as any).__pmdTestApi.dungeonState();
+                            return { floor: state.floorNumber, armed: state.graypatchArmed };
+                        }),
+                    { timeout: 60_000 },
+                )
+                .toEqual({ floor: 3, armed: true });
+            await expect(page.getByTestId('story-dev-banner')).toContainText('graypatch');
+
+            // A1-6: back to the square, where its entry plays the bell.
+            await page.getByTestId('story-dev-banner-panel').click();
+            panel = page.locator('app-story-dev-dialog');
+            await expect(panel).toBeVisible();
+            await panel.locator('[data-play-point="beat:act1.vignette-bell"]').click();
+            await expect(panel).toHaveCount(0);
+            // The bell asks one question on the way ("Whose bell is it?"):
+            // Enter takes the focused option, as a player would, and the
+            // reading goes on to the beat.
+            for (let line = 0; line < 24; line++) {
+                const outcome = await advanceReadyLine(page, { beat: 'act1.vignette-bell' });
+                if (outcome === 'settled') break;
+                if (outcome === 'choice') await page.keyboard.press('Enter');
+            }
+            await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toContain('act1.vignette-bell');
+            expect(await beatsPlayed(page)).not.toContain('act1.wrongness-posted');
+
+            // A1-8a: the square again, then the board, posting the wrong job.
+            await page.getByTestId('story-dev-banner-panel').click();
+            panel = page.locator('app-story-dev-dialog');
+            await expect(panel).toBeVisible();
+            await panel.locator('[data-play-point="beat:act1.wrongness-posted"]').click();
+            await expect(panel).toHaveCount(0);
+            const board = page.locator('app-bulletin-board-dialog');
+            await expect(board).toBeVisible({ timeout: 60_000 });
+            await expect(board.locator('.wrongness-note')).toBeVisible();
+            await expect.poll(() => beatsPlayed(page)).toContain('act1.wrongness-posted');
+
+            // Restore from the banner once the board is away.
+            await page.keyboard.press('Escape');
+            await expect(board).toHaveCount(0);
+            await page.getByTestId('story-dev-banner-restore').click();
+            await expect.poll(() => slotParked(page), { timeout: 60_000 }).toBe(false);
+            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
         } finally {
             await setDevQuery(page, false);
         }
