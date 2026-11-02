@@ -208,6 +208,17 @@ describe('MakeRoomDialogComponent (owner playtest 2026-09-12)', () => {
         expect(body).not.toContain(enText('story.grant.from.generic'));
     });
 
+    it('says a camp pickup was picked up, not handed over', async () => {
+        const { fixture } = render({
+            incoming: [{ key: 'pickup:forest:twig-pile:2026-11-02', itemId: 'twigs', qty: 2, source: 'pickup' }],
+        });
+        await flush(fixture);
+
+        const body = fixture.nativeElement.querySelector('.body')!.textContent;
+        expect(body).toContain(enText('story.grant.from.pickup'));
+        expect(body).not.toContain(enText('story.grant.from.generic'));
+    });
+
     describe('the two storage limits (doc 57)', () => {
         /** A piece of furniture: home storage's, one stack a piece. */
         const CHAIR = Object.values(ITEM_REGISTRY).find(d => d.category === 'furniture' && !d.stackable)!;

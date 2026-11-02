@@ -3229,7 +3229,8 @@
                     "harvest": "Cosechar",
                     "water-done": "Regada",
                     "water-wilted": "Regar (marchitándose)",
-                    "craft": "Fabricar"
+                    "craft": "Fabricar",
+                    "pickup": "Recoger"
                 },
                 "stand": "Levantarse",
                 "nothing-to-water": "Aquí nada tiene sed. Todavía no hay nada plantado: las flores, y una regadera para regarlas, están por llegar.",
@@ -3242,6 +3243,11 @@
                 "slept": "Despiertas con fuerzas renovadas. El jardín sigue su ritmo diario.",
                 "slept-already": "Dormitas un rato y despiertas en la misma tarde. Una noche por día: la siguiente aún no ha llegado.",
                 "well-rested": "Has descansado de verdad. Tu próxima expedición empieza con una barriga más grande."
+            },
+            "pickup": {
+                "taken": "Recoges {{item}} ×{{qty}}.",
+                "regrowing": "Hoy ya no queda nada que recoger aquí. Mañana habrá más.",
+                "visiting": "Este campamento no es tuyo; no puedes recoger nada aquí."
             },
             "garden": {
                 "species": {
@@ -4710,6 +4716,7 @@
             "continueSome": "Continuar ({{n}} aún esperando)",
             "from": {
                 "harvest": "Tu cosecha te da un",
+                "pickup": "Has recogido del suelo un",
                 "generic": "Te entregan un",
                 "rank": "Tu premio por subir de rango es un",
                 "mission": "La recompensa de la misión es un",

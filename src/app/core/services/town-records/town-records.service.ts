@@ -29,6 +29,8 @@ import {
 } from '../../../shared/lib/economy/daily-records';
 import { daysBetweenKeys, emptyGardenRecord } from '../../../shared/lib/home/garden';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
+import { pickupStamps } from '../../../shared/lib/home/camp-pickups';
+import type { PickupStamps } from '../../../shared/lib/home/camp-pickups';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DOJO_BELTS } from '../../../shared/config/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo.config';
@@ -385,6 +387,42 @@ export class TownRecordsService {
             const { rec, result } = update(before);
             return {
                 patch: rec === before ? {} : { home: { ...(current.home ?? {}), garden: rec } },
+                result,
+            };
+        });
+    }
+
+    // ─── ground pickups (ticket #3303, step 6) ───
+
+    /**
+     * One terrain's pickup take stamps (`home.pickups[terrain]`), with
+     * anything that is not a day key dropped. Read-only.
+     */
+    async pickups(terrain: string): Promise<PickupStamps> {
+        return pickupStamps((await this.save.getTownRecords()).home?.pickups, terrain);
+    }
+
+    /**
+     * Read-modify-write one terrain's pickup stamps inside ONE serialised
+     * mutation, `mutateGarden`'s shape: the availability read and the stamp
+     * that spends it cannot be split by a second press, so of two takes of
+     * one node only one ever sees it lying there. An updater that hands back
+     * the stamps it was given writes nothing.
+     *
+     * Merged into `home` and into `home.pickups`, so a stamp cannot drop the
+     * garden, `sleptDay`, or another terrain's stamps.
+     */
+    async mutatePickups<T>(
+        terrain: string,
+        update: (stamps: PickupStamps) => { stamps: PickupStamps; result: T },
+    ): Promise<T> {
+        return this.save.mutateTownRecords(current => {
+            const before = pickupStamps(current.home?.pickups, terrain);
+            const { stamps, result } = update(before);
+            if (stamps === before) return { patch: {}, result };
+            const home = current.home ?? {};
+            return {
+                patch: { home: { ...home, pickups: { ...(home.pickups ?? {}), [terrain]: stamps } } },
                 result,
             };
         });
