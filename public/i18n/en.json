@@ -5650,6 +5650,20 @@
             "accepted": "{{name}} joined your team! It's waiting at Kangaskhan Storage.",
             "declined": "Declined for now. It will wait in the mailbox in the square, and you can accept it there any time.",
             "finalNote": "Accepting is final. A declined gift stays in the mailbox until you accept it.",
+            "letter": {
+                "from": "A message from the developer",
+                "gotIt": "Got it",
+                "gotItAria": "Got it: message from the developer",
+                "read": "Thanks for reading!"
+            },
+            "reply": {
+                "label": "Your reply",
+                "description": "Plain text, up to {{max}} characters. The developer reads every reply.",
+                "remaining": "Characters left: {{count}}",
+                "submit": "Submit",
+                "sending": "Sending your reply…",
+                "sent": "Reply sent. Thank you!"
+            },
             "close": "Close",
             "notice": {
                 "arrived": "A gift has arrived for your team! It's waiting in the mailbox in the square.",
@@ -5664,7 +5678,11 @@
                 "withdrawn": "The Guild took this gift back. It's no longer in the mailbox.",
                 "unknown": "This gift isn't in your mailbox any more.",
                 "alreadyAccepted": "This gift was already accepted. It will reach your team with your cloud save.",
-                "failed": "Something went wrong with the mailbox. The gift will keep; try again later."
+                "failed": "Something went wrong with the mailbox. The gift will keep; try again later.",
+                "replyNotRequested": "This gift didn't ask for a reply.",
+                "alreadyReplied": "You've already replied to this gift. Thank you!",
+                "replyRateLimited": "That's a lot of replies in a short time. Wait a little while, then try again.",
+                "replyInvalid": "Write a reply of up to {{max}} characters, in plain text with no HTML tags."
             }
         },
         "storage": {

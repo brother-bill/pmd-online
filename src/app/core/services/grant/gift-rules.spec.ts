@@ -27,13 +27,17 @@ describe('gift rules (#2662)', () => {
             expect(giftRefusalFromBody({ code: GIFT_ERRORS.withdrawn })).toBe('withdrawn');
             expect(giftRefusalFromBody({ code: GIFT_ERRORS.rosterFull })).toBe('roster-full');
             expect(giftRefusalFromBody({ code: GIFT_ERRORS.alreadyAccepted })).toBe('already-accepted');
+            expect(giftRefusalFromBody({ code: GIFT_ERRORS.replyNotRequested })).toBe('reply-not-requested');
+            expect(giftRefusalFromBody({ code: GIFT_ERRORS.alreadyReplied })).toBe('already-replied');
+            expect(giftRefusalFromBody({ statusCode: 429, message: GIFT_ERRORS.replyRateLimited })).toBe('reply-rate-limited');
             expect(giftRefusalFromBody({ code: 'gift.something-new' })).toBe('failed');
         });
 
         it('gives every refusal its own line', () => {
             const reasons: GiftRefusal[] = [
                 'signed-out', 'offline', 'unavailable', 'save-unsettled', 'roster-full',
-                'withdrawn', 'unknown', 'already-accepted', 'failed',
+                'withdrawn', 'unknown', 'already-accepted', 'reply-not-requested', 'already-replied',
+                'reply-rate-limited', 'reply-invalid', 'failed',
             ];
             const keys = reasons.map(giftRefusalKey);
             expect(new Set(keys).size).toBe(reasons.length);
@@ -46,6 +50,8 @@ describe('gift rules (#2662)', () => {
             expect(refusalEndsGift('already-accepted')).toBe(true);
             expect(refusalEndsGift('roster-full')).toBe(false);
             expect(refusalEndsGift('offline')).toBe(false);
+            expect(refusalEndsGift('already-replied')).toBe(false);
+            expect(refusalEndsGift('reply-rate-limited')).toBe(false);
         });
     });
 

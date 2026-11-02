@@ -4765,6 +4765,20 @@
             "accepted": "¡{{name}} se ha unido a tu equipo! Te espera en el Almacén de Kangaskhan.",
             "declined": "Rechazado por ahora. Esperará en el buzón de la plaza, y puedes aceptarlo allí cuando quieras.",
             "finalNote": "Aceptar es definitivo. Un regalo rechazado se queda en el buzón hasta que lo aceptes.",
+            "letter": {
+                "from": "Un mensaje del desarrollador",
+                "gotIt": "Entendido",
+                "gotItAria": "Entendido: mensaje del desarrollador",
+                "read": "¡Gracias por leerlo!"
+            },
+            "reply": {
+                "label": "Tu respuesta",
+                "description": "Solo texto, hasta {{max}} caracteres. El desarrollador lee todas las respuestas.",
+                "remaining": "Caracteres restantes: {{count}}",
+                "submit": "Enviar",
+                "sending": "Enviando tu respuesta…",
+                "sent": "Respuesta enviada. ¡Gracias!"
+            },
             "close": "Cerrar",
             "notice": {
                 "arrived": "¡Ha llegado un regalo para tu equipo! Te espera en el buzón de la plaza.",
@@ -4779,7 +4793,11 @@
                 "withdrawn": "El Gremio ha retirado este regalo. Ya no está en el buzón.",
                 "unknown": "Este regalo ya no está en tu buzón.",
                 "alreadyAccepted": "Este regalo ya se aceptó. Llegará a tu equipo con tu guardado en la nube.",
-                "failed": "Algo ha fallado con el buzón. El regalo seguirá ahí; inténtalo más tarde."
+                "failed": "Algo ha fallado con el buzón. El regalo seguirá ahí; inténtalo más tarde.",
+                "replyNotRequested": "Este regalo no pedía respuesta.",
+                "alreadyReplied": "Ya respondiste a este regalo. ¡Gracias!",
+                "replyRateLimited": "Son muchas respuestas en poco tiempo. Espera un poco y vuelve a intentarlo.",
+                "replyInvalid": "Escribe una respuesta de hasta {{max}} caracteres, solo texto y sin etiquetas HTML."
             }
         },
         "storage": {

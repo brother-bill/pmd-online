@@ -2,8 +2,11 @@ import { Injectable, inject, signal } from '@angular/core';
 import {
     AcceptGiftResponseSchema,
     DeclineGiftResponseSchema,
+    GiftReplyBodySchema,
     GiftsResponseSchema,
+    ReplyToGiftResponseSchema,
     pmdXpForLevel,
+    type GiftPokemonSpec,
     type PlayerGift,
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
@@ -31,13 +34,19 @@ export type MailboxState = 'signed-out' | 'loading' | 'ready' | 'offline' | 'una
 export type GiftAcceptOutcome =
     | {
           ok: true;
-          /** The roster entry it arrived as — in storage, never the party. */
-          entry: PmdRosterEntry;
+          /**
+           * The roster entry it arrived as — in storage, never the party. Null
+           * for a message-only gift (#3380): accepting one mints nothing.
+           */
+          entry: PmdRosterEntry | null;
           gift: PlayerGift;
       }
     | { ok: false; reason: GiftRefusal };
 
 export type GiftDeclineOutcome = { ok: true; gift: PlayerGift } | { ok: false; reason: GiftRefusal };
+
+/** A reply's answer: the gift as it now reads, `reply` filled in. */
+export type GiftReplyOutcome = { ok: true; gift: PlayerGift } | { ok: false; reason: GiftRefusal };
 
 /** The banner lines `checkOnBoot` raises, so the hub can take its own back down. */
 const ARRIVED_KEYS: ReadonlySet<string> = new Set(['story.gift.notice.arrived', 'story.gift.notice.arrivedMany']);
@@ -61,6 +70,10 @@ interface Answer {
  *   can be accepted any time, with no expiry.
  * - An admin may **withdraw** a pending or declined gift; the next read of the
  *   mailbox simply no longer lists it, and an accept that races it is told so.
+ * - A gift may be a **message** alone (`pokemon: null`, #3380). Accepting one
+ *   is the player saying "got it": nothing is minted or placed, and the
+ *   roster cap does not apply. A gift whose `replyMode` is `freeText` may be
+ *   answered once (`reply`).
  *
  * Like every service-backed corner of the game it is optional (the offline
  * rule): nothing waits on it, a failure is a sentence, and the mailbox keeps
@@ -96,8 +109,8 @@ export class GiftService {
     /** Gift ids already put in front of the player this session. */
     private readonly offered = new Set<string>();
 
-    /** One accept or decline per gift at a time; a second press joins the first. */
-    private readonly inFlight = new Map<string, Promise<GiftAcceptOutcome | GiftDeclineOutcome>>();
+    /** One accept, decline or reply per gift at a time; a second press joins the first. */
+    private readonly inFlight = new Map<string, Promise<GiftAcceptOutcome | GiftDeclineOutcome | GiftReplyOutcome>>();
 
     /** The replay pass in flight, so boot and a hub entry share one. */
     private recovering: Promise<PmdRosterEntry[]> | null = null;
@@ -181,8 +194,10 @@ export class GiftService {
         if (!(await this.sync.settled())) return { ok: false, reason: 'save-unsettled' };
         // The cap is asked BEFORE the request, so a full roster is a refusal
         // that names its remedy rather than a Pokémon the register minted and
-        // this save cannot hold. (The server holds the same line.)
-        if (!(await this.save.canAddToRoster())) return { ok: false, reason: 'roster-full' };
+        // this save cannot hold. (The server holds the same line.) A message
+        // brings nobody, so it is only skipped for a gift known to be one.
+        const known = this._gifts().find(gift => gift.id === giftId);
+        if (known?.pokemon !== null && !(await this.save.canAddToRoster())) return { ok: false, reason: 'roster-full' };
         const account = this.auth.accountVersion;
         const answer = await this.post(giftId, 'accept', { record: true });
         if (!answer.ok) return answer;
@@ -213,7 +228,7 @@ export class GiftService {
                     continue;
                 }
                 const outcome = await this.place(giftId, answer.body, account);
-                if (outcome.ok) placed.push(outcome.entry);
+                if (outcome.ok && outcome.entry) placed.push(outcome.entry);
             }
         } catch (error) {
             // A background courtesy; it must never reject into the hub.
@@ -238,6 +253,12 @@ export class GiftService {
         }
         const { gift, pokemon } = parsed.data;
         if (this.auth.accountVersion !== account) return { ok: false, reason: 'signed-out' };
+        if (!gift.pokemon || !pokemon) {
+            // A message-only gift: the accept is the whole of it.
+            clearAccept(giftId);
+            this.forget(giftId);
+            return { ok: true, entry: null, gift };
+        }
         if (pokemon.status !== 'active') {
             // Released (or moved on) since it was minted — from another
             // device, after its own accept. Nothing here to place.
@@ -245,9 +266,10 @@ export class GiftService {
             this.forget(giftId);
             return { ok: false, reason: 'already-accepted' };
         }
-        const options = await giftEntryOptions(gift, pokemon);
+        const spec = gift.pokemon;
+        const options = await giftEntryOptions(spec, pokemon);
         if (this.auth.accountVersion !== account) return { ok: false, reason: 'signed-out' };
-        const entry = await this.save.addToRoster(pokemon.species, gift.pokemon.level, options);
+        const entry = await this.save.addToRoster(pokemon.species, spec.level, options);
         clearAccept(giftId);
         this.forget(giftId);
         this.sync.markDirty();
@@ -274,6 +296,33 @@ export class GiftService {
         return { ok: true, gift: declined };
     }
 
+    // ── reply ───────────────────────────────────────────────────────────────
+
+    /**
+     * Write back to a gift that asked for it (`replyMode: 'freeText'`), once.
+     * The text is held to the contract's rule here first, so a reply the
+     * server would refuse for its shape is said before it is sent.
+     */
+    reply(giftId: string, text: string): Promise<GiftReplyOutcome> {
+        return this.once(`reply:${giftId}`, () => this.replyNow(giftId, text));
+    }
+
+    private async replyNow(giftId: string, text: string): Promise<GiftReplyOutcome> {
+        if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
+        const body = GiftReplyBodySchema.safeParse(text);
+        if (!body.success) return { ok: false, reason: 'reply-invalid' };
+        const answer = await this.post(giftId, 'reply', { record: false, body: { text: body.data } });
+        if (!answer.ok) return answer;
+        const parsed = ReplyToGiftResponseSchema.safeParse(answer.body);
+        if (!parsed.success) {
+            console.warn('[Gifts] unexpected reply shape', parsed.error);
+            return { ok: false, reason: 'failed' };
+        }
+        const replied = parsed.data.gift;
+        this._gifts.update(gifts => gifts.map(gift => (gift.id === replied.id ? replied : gift)));
+        return { ok: true, gift: replied };
+    }
+
     // ── internals ───────────────────────────────────────────────────────────
 
     private settle(state: MailboxState, gifts: readonly PlayerGift[]): MailboxState {
@@ -290,7 +339,7 @@ export class GiftService {
         return this.auth.user?.()?.id ?? null;
     }
 
-    private once<T extends GiftAcceptOutcome | GiftDeclineOutcome>(key: string, work: () => Promise<T>): Promise<T> {
+    private once<T extends GiftAcceptOutcome | GiftDeclineOutcome | GiftReplyOutcome>(key: string, work: () => Promise<T>): Promise<T> {
         const running = this.inFlight.get(key) as Promise<T> | undefined;
         if (running) return running;
         const pass = work().finally(() => this.inFlight.delete(key));
@@ -299,22 +348,24 @@ export class GiftService {
     }
 
     /**
-     * POST an accept or a decline. `record` writes the accept to the ledger
-     * before it is sent; a definite refusal clears it again, while no answer
-     * (offline, a 5xx) keeps it for `recoverAccepts`, because the server may
-     * have done it.
+     * POST an accept, a decline or a reply (`body`, sent as JSON). `record`
+     * writes the accept to the ledger before it is sent; a definite refusal
+     * clears it again, while no answer (offline, a 5xx) keeps it for
+     * `recoverAccepts`, because the server may have done it.
      */
     private async post(
         giftId: string,
-        action: 'accept' | 'decline',
-        opts: { record: boolean },
+        action: 'accept' | 'decline' | 'reply',
+        opts: { record: boolean; body?: unknown },
     ): Promise<{ ok: true; body: unknown } | { ok: false; reason: GiftRefusal }> {
         const token = await this.auth.getValidAccessToken();
         if (!token) return { ok: false, reason: this.auth.isSignedIn() ? 'offline' : 'signed-out' };
         if (opts.record) recordAccept(giftId, this.userId());
+        const json = opts.body !== undefined;
         const answer = await this.request(`/pmd/gifts/${encodeURIComponent(giftId)}/${action}`, {
             method: 'POST',
-            headers: bearerHeader(token),
+            headers: json ? { ...bearerHeader(token), 'Content-Type': 'application/json' } : bearerHeader(token),
+            ...(json ? { body: JSON.stringify(opts.body) } : {}),
         });
         if (!answer) return { ok: false, reason: 'offline' };
         if (answer.status >= 500) return { ok: false, reason: 'unavailable' };
@@ -344,7 +395,7 @@ export class GiftService {
 }
 
 /**
- * How an accepted gift joins the roster. Identity — species, coat, gender,
+ * How an accepted Pokémon gift joins the roster. Identity — species, coat, gender,
  * the id — is the REGISTER row's, because that is what the seal vouches for;
  * the rest is the gift's spec, which the server checked against the same
  * bounds a roster entry has. Moves go through `arrivalMoves`, the rule every
@@ -352,10 +403,9 @@ export class GiftService {
  * empty moveset is the species' own default at that level.
  */
 export async function giftEntryOptions(
-    gift: PlayerGift,
+    spec: GiftPokemonSpec,
     pokemon: RegisteredPokemon,
 ): Promise<Parameters<SaveService['addToRoster']>[2]> {
-    const spec = gift.pokemon;
     return {
         id: pokemon.id,
         origin: 'gift',

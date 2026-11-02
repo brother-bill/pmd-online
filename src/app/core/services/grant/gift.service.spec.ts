@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { GIFT_ERRORS, pmdXpForLevel } from '@singularity/pmd-contracts';
+import { GIFT_ERRORS, GIFT_LIMITS, pmdXpForLevel } from '@singularity/pmd-contracts';
 import type { AcceptGiftResponse, PlayerGift, RegisteredPokemon } from '@singularity/pmd-contracts';
 import { makeDb } from '../../../../testing/fake-save-db';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -21,6 +21,8 @@ import { GiftService } from './gift.service';
  *  - an accept whose answer never arrived is replayed on the next pass and
  *    placed once — never twice, never lost;
  *  - a decline keeps the gift in the mailbox, as `declined`;
+ *  - a message-only gift (#3380) accepts with nothing placed and no cap,
+ *    and a reply goes out once, as plain text held to the contract's rule;
  *  - each pending gift is offered once a session.
  *
  * Real SaveService over the in-memory collections, so "the roster entry"
@@ -46,10 +48,16 @@ const gift = (overrides: Partial<PlayerGift> = {}): PlayerGift => ({
         statBoosts: { atk: 2 },
     },
     message: 'For helping out at the café.',
+    replyMode: 'none',
+    reply: null,
     createdAt: '2026-10-17T09:00:00.000Z',
     declinedAt: null,
     ...overrides,
 });
+
+/** A message-only gift that asks for a reply (#3380). */
+const note = (overrides: Partial<PlayerGift> = {}): PlayerGift =>
+    gift({ pokemon: null, message: 'Thanks for playtesting! What should we build next?', replyMode: 'freeText', ...overrides });
 
 const registered = (overrides: Partial<RegisteredPokemon> = {}): RegisteredPokemon => ({
     id: REGISTER_ID,
@@ -77,6 +85,9 @@ const accepted = (overrides: Partial<AcceptGiftResponse> = {}): AcceptGiftRespon
 interface Call {
     url: string;
     method: string;
+    /** The request body, only when one was sent. */
+    body?: string;
+    contentType?: string;
 }
 
 function json(status: number, body: unknown): Response {
@@ -115,7 +126,12 @@ describe('GiftService (#2662)', () => {
         sync.markDirty.mockClear();
 
         vi.spyOn(globalThis, 'fetch').mockImplementation(((input: RequestInfo | URL, init?: RequestInit) => {
-            calls.push({ url: String(input), method: init?.method ?? 'GET' });
+            const call: Call = { url: String(input), method: init?.method ?? 'GET' };
+            if (typeof init?.body === 'string') {
+                call.body = init.body;
+                call.contentType = (init.headers as Record<string, string> | undefined)?.['Content-Type'];
+            }
+            calls.push(call);
             const next = answers.shift();
             if (!next) return Promise.reject(new TypeError('no route'));
             try {
@@ -274,6 +290,75 @@ describe('GiftService (#2662)', () => {
             const [a, b] = await Promise.all([service.accept(GIFT_ID), service.accept(GIFT_ID)]);
             expect(a).toBe(b);
             expect(calls).toHaveLength(1);
+        });
+    });
+
+    describe('a message-only gift (#3380)', () => {
+        it('accepts with nothing placed, and no roster cap asked', async () => {
+            answers.push(() => json(200, { gifts: [note()] }));
+            await service.refresh();
+            const cap = vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
+            const read = note({ status: 'accepted' });
+            answers.push(() => json(200, { gift: read, pokemon: null, alreadyAccepted: false }));
+
+            expect(await service.accept(GIFT_ID)).toEqual({ ok: true, entry: null, gift: read });
+            expect(cap).not.toHaveBeenCalled();
+            expect(await save.getRoster()).toEqual([]);
+            expect(service.gifts()).toEqual([]);
+            expect(readAcceptLedger()).toEqual([]);
+            expect(sync.markDirty).not.toHaveBeenCalled();
+        });
+
+        it('replays an unanswered accept without placing anything', async () => {
+            recordAccept(GIFT_ID, 7);
+            answers.push(() => json(200, { gift: note({ status: 'accepted' }), pokemon: null, alreadyAccepted: true }));
+            expect(await service.recoverAccepts()).toEqual([]);
+            expect(readAcceptLedger()).toEqual([]);
+        });
+    });
+
+    describe('reply', () => {
+        it('sends the trimmed text as JSON and keeps the answer', async () => {
+            answers.push(() => json(200, { gifts: [note()] }));
+            await service.refresh();
+            const replied = note({ reply: { text: 'More dungeons, please!', submittedAt: '2026-10-17T13:00:00.000Z' } });
+            answers.push(() => json(200, { gift: replied }));
+
+            expect(await service.reply(GIFT_ID, '  More dungeons, please!  ')).toEqual({ ok: true, gift: replied });
+            expect(calls[1]).toEqual({
+                url: `/api/pmd/gifts/${GIFT_ID}/reply`,
+                method: 'POST',
+                body: JSON.stringify({ text: 'More dungeons, please!' }),
+                contentType: 'application/json',
+            });
+            expect(service.gifts()).toEqual([replied]);
+        });
+
+        it('refuses an empty, overlong or HTML reply before sending it', async () => {
+            expect(await service.reply(GIFT_ID, '   ')).toEqual({ ok: false, reason: 'reply-invalid' });
+            expect(await service.reply(GIFT_ID, 'x'.repeat(GIFT_LIMITS.replyMax + 1))).toEqual({ ok: false, reason: 'reply-invalid' });
+            expect(await service.reply(GIFT_ID, 'nice <b>game</b>')).toEqual({ ok: false, reason: 'reply-invalid' });
+            expect(calls).toHaveLength(0);
+        });
+
+        it('reads the reply codes, and keeps the gift', async () => {
+            answers.push(() => json(200, { gifts: [note()] }));
+            await service.refresh();
+            answers.push(() => json(409, { code: GIFT_ERRORS.alreadyReplied }));
+            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'already-replied' });
+            answers.push(() => json(429, { statusCode: 429, message: GIFT_ERRORS.replyRateLimited }));
+            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'reply-rate-limited' });
+            answers.push(() => json(400, { code: GIFT_ERRORS.replyNotRequested }));
+            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'reply-not-requested' });
+            answers.push(offline);
+            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'offline' });
+            expect(service.gifts()).toHaveLength(1);
+        });
+
+        it('says signed-out without touching the network', async () => {
+            signedIn = false;
+            expect(await service.reply(GIFT_ID, 'Hi!')).toEqual({ ok: false, reason: 'signed-out' });
+            expect(calls).toHaveLength(0);
         });
     });
 
