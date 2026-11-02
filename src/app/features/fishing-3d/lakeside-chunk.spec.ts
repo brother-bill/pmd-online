@@ -29,8 +29,17 @@ const APP_ROOT = ['.', 'apps/pmd-online']
     .find(root => existsSync(join(root, 'src/app/features/fishing-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing-3d');
 const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
-/** Every lazy 3D feature: the only folders outside the lib that may hold three. */
-const LAZY_3D_DIRS = [FEATURE_DIR, HOME_FEATURE_DIR, join(APP_ROOT, 'src/app/features/colosseum-3d')];
+/**
+ * Every lazy 3D feature: the only folders outside the lib that may hold
+ * three. `camp-3d` is the camp's ground (ticket #3303): three.js too, so
+ * it is lazy like the others and never reaches the main chunk.
+ */
+const LAZY_3D_DIRS = [
+    FEATURE_DIR,
+    HOME_FEATURE_DIR,
+    join(APP_ROOT, 'src/app/features/colosseum-3d'),
+    join(APP_ROOT, 'src/app/features/camp-3d'),
+];
 /**
  * Main-chunk capability gates: each may read `three-view-capability` (which
  * imports nothing) and nothing else from the lib. The lake's lives in its

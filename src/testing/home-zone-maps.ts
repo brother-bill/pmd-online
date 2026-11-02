@@ -70,7 +70,11 @@ export function terrainObstacles(id: TerrainId): ObstacleFixture {
     return readJson<ObstacleFixture>(`src/testing/fixtures/${mapName(id)}-obstacles.json`);
 }
 
-/** Every zone slug with a committed `public/maps/zone-*.json`, offered or not, sorted. */
+/**
+ * Every zone slug with a committed `public/maps/zone-*.json`, offered or not,
+ * sorted. Matched on the whole file name, because `public/maps` holds more
+ * than maps: `heightmaps/` is the camps' ground (#3303).
+ */
 export function committedZoneMaps(): string[] {
     return readdirSync(join(ROOT, 'public/maps'))
         .map(file => /^zone-(.+)\.json$/.exec(file)?.[1])

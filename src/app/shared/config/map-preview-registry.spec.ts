@@ -48,7 +48,11 @@ describe('map preview registry', () => {
     });
 
     it('reaches every walkable zone map in public/maps', () => {
-        const onDisk = readdirSync('public/maps')
+        const entries = readdirSync('public/maps');
+        // Not every entry is a map: the camp heightmaps (#3303) are a folder
+        // of PNGs beside them, which the filter below has to skip.
+        expect(entries).toContain('heightmaps');
+        const onDisk = entries
             .filter(file => /^zone-.*\.json$/.test(file))
             .map(file => file.slice('zone-'.length, -'.json'.length))
             .sort();
