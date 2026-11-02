@@ -156,3 +156,23 @@ describe('PmdBillboard animation', () => {
         expect(billboard.play('Idle', 100)).toBe(true);
     });
 });
+
+describe('PmdBillboard linear output (ticket #3338)', () => {
+    it('writes the sprite\'s display colours by default, and linear ones for a post chain that encodes sRGB', () => {
+        const billboard = new PmdBillboard(fakeSheet(), { facing: { x: 0, z: -1 } });
+        const material = billboard.mesh.material as THREE.ShaderMaterial;
+        expect(material.defines['PMD_LINEAR_OUTPUT']).toBeUndefined();
+        expect(material.fragmentShader).toMatch(/#ifdef PMD_LINEAR_OUTPUT\s+[\s\S]*sRGBTransferEOTF/);
+        const version = material.version;
+        billboard.setLinearOutput(true);
+        expect('PMD_LINEAR_OUTPUT' in material.defines).toBe(true);
+        expect(material.version).toBe(version + 1);
+        // Asking again recompiles nothing.
+        billboard.setLinearOutput(true);
+        expect(material.version).toBe(version + 1);
+        billboard.setLinearOutput(false);
+        expect('PMD_LINEAR_OUTPUT' in material.defines).toBe(false);
+        expect(material.version).toBe(version + 2);
+        billboard.dispose();
+    });
+});
