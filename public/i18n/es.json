@@ -4784,6 +4784,12 @@
                 "arrived": "¡Ha llegado un regalo para tu equipo! Te espera en el buzón de la plaza.",
                 "arrivedMany": "¡Han llegado {{count}} regalos para tu equipo! Te esperan en el buzón de la plaza."
             },
+            "prompt": {
+                "gift": "Tienes un regalo esperándote",
+                "message": "Tienes un mensaje esperándote",
+                "open": "Abrir",
+                "dismiss": "Descartar"
+            },
             "refusal": {
                 "signedOut": "Inicia sesión para aceptar regalos del Gremio.",
                 "offline": "Eso necesita conexión. El regalo seguirá en el buzón.",

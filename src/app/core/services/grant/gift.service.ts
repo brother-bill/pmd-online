@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import {
     AcceptGiftResponseSchema,
     DeclineGiftResponseSchema,
@@ -47,6 +47,18 @@ export type GiftDeclineOutcome = { ok: true; gift: PlayerGift } | { ok: false; r
 
 /** A reply's answer: the gift as it now reads, `reply` filled in. */
 export type GiftReplyOutcome = { ok: true; gift: PlayerGift } | { ok: false; reason: GiftRefusal };
+
+/**
+ * What the main menu's prompt says: `message` when every gift it names is a
+ * message alone (#3380), `gift` when any brings a Pokémon.
+ */
+export type MenuPromptKind = 'gift' | 'message';
+
+/** The prompt as raised: the gifts it names, and whose they are. */
+interface MenuPrompt {
+    readonly gifts: readonly PlayerGift[];
+    readonly userId: number | null;
+}
 
 /** The banner lines `checkOnBoot` raises, so the hub can take its own back down. */
 const ARRIVED_KEYS: ReadonlySet<string> = new Set(['story.gift.notice.arrived', 'story.gift.notice.arrivedMany']);
@@ -109,6 +121,30 @@ export class GiftService {
     /** Gift ids already put in front of the player this session. */
     private readonly offered = new Set<string>();
 
+    /** The main menu's read, once a session: set while it runs and after a signed-in one. */
+    private menuCheck: Promise<void> | null = null;
+
+    /** Whether the main menu's prompt has been raised this session. */
+    private menuPromptRaised = false;
+
+    private readonly _menuPrompt = signal<MenuPrompt | null>(null);
+
+    /**
+     * The main menu's prompt (#3380 follow-up): the pending gifts it names,
+     * for the account it read them for, or null when there is nothing to say.
+     */
+    readonly menuPrompt = computed<readonly PlayerGift[] | null>(() => {
+        const prompt = this._menuPrompt();
+        if (!prompt || !this.auth.isSignedIn() || prompt.userId !== this.userId()) return null;
+        return prompt.gifts;
+    });
+
+    readonly menuPromptKind = computed<MenuPromptKind | null>(() => {
+        const gifts = this.menuPrompt();
+        if (!gifts) return null;
+        return gifts.every(gift => gift.pokemon === null) ? 'message' : 'gift';
+    });
+
     /** One accept, decline or reply per gift at a time; a second press joins the first. */
     private readonly inFlight = new Map<string, Promise<GiftAcceptOutcome | GiftDeclineOutcome | GiftReplyOutcome>>();
 
@@ -156,6 +192,8 @@ export class GiftService {
                 if (!this.auth.isSignedIn() || !(await this.sync.settled())) return;
                 await this.recoverAccepts();
                 await this.refresh();
+                // The main menu's prompt says it already, and better: it opens them.
+                if (this.menuPromptRaised) return;
                 const waiting = this._gifts().filter(gift => gift.status === 'pending' && !this.offered.has(gift.id));
                 if (waiting.length === 1) this.notices.show('story.gift.notice.arrived');
                 else if (waiting.length > 1) this.notices.show('story.gift.notice.arrivedMany', { count: waiting.length });
@@ -174,7 +212,63 @@ export class GiftService {
         if ((await this.refresh()) !== 'ready') return [];
         const arrivals = this._gifts().filter(gift => gift.status === 'pending' && !this.offered.has(gift.id));
         for (const gift of arrivals) this.offered.add(gift.id);
+        // The square is this session's offer now; the menu's prompt is done.
+        this._menuPrompt.set(null);
         return arrivals;
+    }
+
+    // ── the main menu's prompt ──────────────────────────────────────────────
+
+    /**
+     * Entering the main menu, signed in: read the mailbox ONCE a session and,
+     * when a gift is pending, raise the prompt that opens it. No polling and
+     * no push; a read that fails says nothing, and still counts as the one.
+     * Signed out, nothing is read and nothing is spent, so a player who signs
+     * in and comes back to the menu is asked for.
+     *
+     * The prompt is the session's offer of the gifts it names, like the
+     * square's arrival dialog: opening it or dismissing it marks them offered,
+     * so neither the menu nor the square raises them again until the next
+     * load. Each stays pending until the player answers it in the dialog.
+     */
+    promptOnMenu(): void {
+        if (this.menuCheck) return;
+        this.menuCheck = this.auth.sessionReady
+            .then(async () => {
+                if (!this.auth.isSignedIn()) {
+                    this.menuCheck = null;
+                    return;
+                }
+                const userId = this.userId();
+                if ((await this.refresh()) !== 'ready' || this.userId() !== userId) return;
+                const waiting = this._gifts().filter(gift => gift.status === 'pending' && !this.offered.has(gift.id));
+                if (waiting.length === 0) return;
+                this.menuPromptRaised = true;
+                this._menuPrompt.set({ gifts: waiting, userId });
+                // One voice for it: the boot banner says the same, less usefully.
+                this.dismissArrivalNotice();
+            })
+            .catch(this.crashReports.reportRejection('gifts/menu-prompt'));
+    }
+
+    /**
+     * The prompt's action: the gifts it named, for the dialog, marked offered.
+     * Empty when the prompt is no longer up (a second press, a sign-out).
+     */
+    takeMenuPrompt(): PlayerGift[] {
+        const gifts = this.menuPrompt() ?? [];
+        this.retireMenuPrompt();
+        return [...gifts];
+    }
+
+    /** The prompt's dismiss: hidden for this session, its gifts left pending. */
+    dismissMenuPrompt(): void {
+        this.retireMenuPrompt();
+    }
+
+    private retireMenuPrompt(): void {
+        for (const gift of this._menuPrompt()?.gifts ?? []) this.offered.add(gift.id);
+        this._menuPrompt.set(null);
     }
 
     /** Take the arrival banner down once the gifts it announced have been offered. */

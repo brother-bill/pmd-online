@@ -417,4 +417,110 @@ describe('GiftService (#2662)', () => {
             expect(notices.notice()?.key).toBe('transfer.sync.adopted');
         });
     });
+    describe("the main menu's prompt", () => {
+        it('reads the mailbox once a session and says a gift is waiting', async () => {
+            answers.push(() => json(200, { gifts: [gift(), note({ id: OTHER_ID })] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.menuPromptKind()).toBe('gift'));
+            expect(calls).toEqual([{ url: '/api/pmd/gifts', method: 'GET' }]);
+            expect(service.menuPrompt()?.map(g => g.id)).toEqual([GIFT_ID, OTHER_ID]);
+
+            // Back on the menu later in the session: no second read.
+            service.promptOnMenu();
+            await Promise.resolve();
+            expect(calls).toHaveLength(1);
+        });
+
+        it('says a message is waiting when every pending gift is a message', async () => {
+            answers.push(() => json(200, { gifts: [note()] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.menuPromptKind()).toBe('message'));
+        });
+
+        it('says nothing for a declined gift', async () => {
+            const declined = gift({ status: 'declined', declinedAt: '2026-10-17T11:00:00.000Z' });
+            answers.push(() => json(200, { gifts: [declined] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.state()).toBe('ready'));
+            expect(service.menuPrompt()).toBeNull();
+        });
+
+        it('a failed read is silent and is the session’s one', async () => {
+            answers.push(offline);
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.state()).toBe('offline'));
+            expect(service.menuPrompt()).toBeNull();
+            service.promptOnMenu();
+            await Promise.resolve();
+            expect(calls).toHaveLength(1);
+        });
+
+        it('reads nothing signed out, and reads once signed in', async () => {
+            signedIn = false;
+            service.promptOnMenu();
+            await Promise.resolve();
+            await Promise.resolve();
+            expect(calls).toHaveLength(0);
+
+            signedIn = true;
+            answers.push(() => json(200, { gifts: [gift()] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.menuPromptKind()).toBe('gift'));
+        });
+
+        it('dismissed: gone for the session, the gift still pending, and the square does not offer it again', async () => {
+            answers.push(() => json(200, { gifts: [gift()] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
+
+            service.dismissMenuPrompt();
+            expect(service.menuPrompt()).toBeNull();
+            expect(service.gifts().map(g => [g.id, g.status])).toEqual([[GIFT_ID, 'pending']]);
+            expect(calls.filter(call => call.method === 'POST')).toEqual([]);
+
+            answers.push(() => json(200, { gifts: [gift()] }));
+            expect(await service.takeArrivals()).toEqual([]);
+            service.promptOnMenu();
+            expect(service.menuPrompt()).toBeNull();
+        });
+
+        it('opened: hands the gifts over once and marks them offered', async () => {
+            answers.push(() => json(200, { gifts: [gift()] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
+
+            expect(service.takeMenuPrompt().map(g => g.id)).toEqual([GIFT_ID]);
+            expect(service.menuPrompt()).toBeNull();
+            expect(service.takeMenuPrompt()).toEqual([]);
+
+            answers.push(() => json(200, { gifts: [gift()] }));
+            expect(await service.takeArrivals()).toEqual([]);
+        });
+
+        it('retires when the square offers its gifts first', async () => {
+            answers.push(() => json(200, { gifts: [gift()] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
+
+            answers.push(() => json(200, { gifts: [gift()] }));
+            expect((await service.takeArrivals()).map(g => g.id)).toEqual([GIFT_ID]);
+            expect(service.menuPrompt()).toBeNull();
+        });
+
+        it('speaks instead of the boot banner, never beside it', async () => {
+            const notices = TestBed.inject(TransferNoticeService);
+            notices.show('story.gift.notice.arrived');
+            answers.push(() => json(200, { gifts: [gift()] }));
+            service.promptOnMenu();
+            await vi.waitFor(() => expect(service.menuPrompt()).not.toBeNull());
+            expect(notices.notice()).toBeNull();
+
+            // The boot read landing after it raises nothing either.
+            answers.push(() => json(200, { gifts: [gift()] }));
+            service.checkOnBoot();
+            await vi.waitFor(() => expect(calls).toHaveLength(2));
+            await vi.waitFor(() => expect(service.state()).toBe('ready'));
+            expect(notices.notice()).toBeNull();
+        });
+    });
 });
