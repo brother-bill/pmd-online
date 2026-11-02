@@ -77,8 +77,8 @@ export const HOME_INTERACT: Record<InteractVerb, HomeInteractVerb> = {
 /**
  * The line a press of `verb` is refused with, or undefined when it may go
  * ahead: a visitor (`readOnly`) on a verb that writes the owner's save.
- * `resolveHomeInteract` applies the same rule to a piece; this is it for a
- * verb with no piece behind it (a pickup anchor).
+ * `resolveHomeInteract` refuses a piece by it, and a verb with no piece
+ * behind it (a pickup anchor) is refused by it directly.
  */
 export function visitorRefusal(verb: InteractVerb, readOnly: boolean): string | undefined {
     return readOnly && !HOME_INTERACT[verb].visitor ? VISITOR_REFUSAL_KEY : undefined;
@@ -271,9 +271,8 @@ export function resolveHomeInteract(
         const hit = verbItemAt(room, probe);
         if (!hit) continue;
         const target: InteractTarget = { ...hit, adjacent: index > 0 };
-        if (options.readOnly && !target.verb.visitor) {
-            return { kind: 'refused', target, lineKey: VISITOR_REFUSAL_KEY };
-        }
+        const refusal = visitorRefusal(target.verb.verb, options.readOnly);
+        if (refusal) return { kind: 'refused', target, lineKey: refusal };
         return { kind: 'verb', target };
     }
     return undefined;
