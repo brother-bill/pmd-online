@@ -29,6 +29,7 @@ import { WorldTicketService } from '../world/world-ticket.service';
 import { WorldConfigService } from '../world/world-config.service';
 import { forgetWorld, rememberWorld } from './remembered-world';
 import { MpEventLogService } from './mp-event-log.service';
+import { payloadBytes } from '../../../shared/lib/multiplayer/mp-event-log';
 import { TurnCredentialsService } from './turn-credentials.service';
 
 /**
@@ -1576,37 +1577,11 @@ export class PartySessionService {
         room.onPeerLeave = peerId => {
             if (!isCurrentRoom()) return;
             this.eventLog.noteConnectedPeerCount(Object.keys(room.getPeers()).filter(id => id !== peerId).length);
-            // A refused peer was never admitted, so there is nothing to undo.
+            // A refused peer was never admitted, or was let go when it was
+            // refused (`admittedOnly`), so there is nothing left to undo.
             if (this.refusedPeers.delete(peerId)) return;
             this.eventLog.system('party', 'peerLeave', { peer: peerId });
-            this.peerConnectionRevision.update(value => value + 1);
-            this.onSparDisconnect?.(peerId);
-            this.onSparLobbyPeer?.(peerId, false);
-            this.onKitchenPeerLeave?.(peerId);
-            this.onRhythmPeerLeave?.(peerId);
-            this.onTradePeerLeave?.(peerId);
-            const next = new Map(this._peers());
-            const departed = next.get(peerId);
-            if (departed) {
-                const remembered = new Map(this._departedPeers());
-                remembered.set(peerId, { presence: departed, leftAt: Date.now() });
-                this._departedPeers.set(remembered);
-            }
-            next.delete(peerId);
-            this._peers.set(next);
-            this.onVotePeerLeave?.(peerId);
-            this.pendingRtt.delete(peerId);
-            this.lastRttReply.delete(peerId);
-            this.rttSamples.delete(peerId);
-            const connections = new Map(this._peerConnections());
-            const metric = connections.get(peerId);
-            connections.set(peerId, {
-                connected: false,
-                connectedAt: metric?.connectedAt ?? Date.now(),
-                measuredAt: metric?.measuredAt ?? null,
-                rttMs: metric?.rttMs ?? null,
-            });
-            this._peerConnections.set(connections);
+            this.forgetPeer(peerId);
         };
 
         this._shareCode.set(code);
@@ -1734,6 +1709,42 @@ export class PartySessionService {
     }
 
     /**
+     * Undo an admitted peer's admission: every system that seated it lets it
+     * go, its presence moves to the departed list and its link reads as down.
+     * Run when its link leaves, and when `admittedOnly` refuses it mid-session.
+     */
+    private forgetPeer(peerId: string): void {
+        this.peerConnectionRevision.update(value => value + 1);
+        this.onSparDisconnect?.(peerId);
+        this.onSparLobbyPeer?.(peerId, false);
+        this.onKitchenPeerLeave?.(peerId);
+        this.onRhythmPeerLeave?.(peerId);
+        this.onTradePeerLeave?.(peerId);
+        const next = new Map(this._peers());
+        const departed = next.get(peerId);
+        if (departed) {
+            const remembered = new Map(this._departedPeers());
+            remembered.set(peerId, { presence: departed, leftAt: Date.now() });
+            this._departedPeers.set(remembered);
+        }
+        next.delete(peerId);
+        this._peers.set(next);
+        this.onVotePeerLeave?.(peerId);
+        this.pendingRtt.delete(peerId);
+        this.lastRttReply.delete(peerId);
+        this.rttSamples.delete(peerId);
+        const connections = new Map(this._peerConnections());
+        const metric = connections.get(peerId);
+        connections.set(peerId, {
+            connected: false,
+            connectedAt: metric?.connectedAt ?? Date.now(),
+            measuredAt: metric?.measuredAt ?? null,
+            rttMs: metric?.rttMs ?? null,
+        });
+        this._peerConnections.set(connections);
+    }
+
+    /**
      * True when the session is full: self + `MAX_PEERS` admitted, connected
      * peers. Counted off the LINKS rather than presence — an arrival whose
      * first heartbeat has not landed yet still holds its seat.
@@ -1769,6 +1780,13 @@ export class PartySessionService {
      * handler. A Proxy over the action rather than a check in each handler,
      * so a channel added later cannot forget it.
      *
+     * It is also the size gate (audit 2026-11-01 F1): a message heavier than
+     * `BALANCE.partyMaxInboundBytes` reaches no handler, and its sender is
+     * refused for the rest of the session, an admitted one let go as if its
+     * link had left. No honest build sends one. The patched Trystero drops
+     * such a transmission before it is assembled; this is the line that
+     * still holds if that patch is ever lost on a version bump.
+     *
      * The same Proxy is where the event log hears the party room (doc 51
      * §5): every `send`, and every admitted message before its handler runs.
      * The log keeps the channel name and the payload's size, never the
@@ -1777,6 +1795,12 @@ export class PartySessionService {
     private admittedOnly<T extends DataPayload>(action: MessageAction<T>, name: string): MessageAction<T> {
         const refused = this.refusedPeers;
         const log = this.eventLog;
+        const refuseOversize = (peerId: string, bytes: number): void => {
+            const admitted = this._peerConnections().get(peerId)?.connected === true;
+            refused.add(peerId);
+            log.system('party', 'oversize', { peer: peerId, detail: `${name} bytes=${bytes}` });
+            if (admitted) this.forgetPeer(peerId);
+        };
         // The caller's own arguments go on unchanged (no `options: undefined` added).
         const send = ((...args: Parameters<MessageAction<T>['send']>) => {
             log.send('party', name, args[0], (args[1] as { target?: string | string[] | null } | undefined)?.target);
@@ -1791,7 +1815,12 @@ export class PartySessionService {
                 const handler = value;
                 const gated: MessageAction<T>['onMessage'] = (data, context) => {
                     if (refused.has(context.peerId)) return undefined;
-                    log.recv('party', name, data, context.peerId);
+                    const bytes = payloadBytes(data);
+                    if (bytes !== undefined && bytes > BALANCE.partyMaxInboundBytes) {
+                        refuseOversize(context.peerId, bytes);
+                        return undefined;
+                    }
+                    log.recv('party', name, data, context.peerId, bytes);
                     return handler(data, context);
                 };
                 return Reflect.set(target, key, gated);

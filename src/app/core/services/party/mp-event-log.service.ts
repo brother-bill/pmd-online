@@ -551,10 +551,10 @@ export class MpEventLogService {
         });
     }
 
-    /** `peerId` sent us `kind` in `room`. */
-    recv(room: MpLogRoom, kind: string, payload: unknown, peerId: string): void {
+    /** `peerId` sent us `kind` in `room`. `bytes` is the payload's size when the caller has measured it. */
+    recv(room: MpLogRoom, kind: string, payload: unknown, peerId: string, bytes?: number): void {
         this.traffic[room].recv += 1;
-        this.push({ room, dir: 'recv', kind, ...payloadFacts(kind, payload), peer: this.aliases.alias(peerId) });
+        this.push({ room, dir: 'recv', kind, ...payloadFacts(kind, payload, bytes), peer: this.aliases.alias(peerId) });
     }
 
     /**
