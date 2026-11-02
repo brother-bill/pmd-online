@@ -43,6 +43,7 @@ committed output is out of date instead of rewriting it.
 | [`emit-sprite-frames.ts`](emit-sprite-frames.ts) | `emit:sprite-frames` | Every roster sprite's frame size, for the walker body |
 | [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) | `sync:sprite-coverage` | `sprite-coverage.ts` from what the CDN actually serves |
 | [`author-zone-collision.ts`](author-zone-collision.ts) | `author:zone-collision <slug> …` | A zone map's collision from a walkable mask |
+| [`author-camp-heightmap.ts`](author-camp-heightmap.ts) | `author:camp-heightmap <camp>` (`--force` to overwrite, `--out <png>`) | The first pass of a camp's 3D ground, `public/maps/heightmaps/<camp>.png` (8-bit greyscale, one texel per 8 px): a bank under the edge trees, gentle slopes, the largest yard flat at the door. The PNG is hand-editable, so it is never overwritten without `--force` |
 | [`convert-wardrobe-art.ts`](convert-wardrobe-art.ts) | `convert:wardrobe-art` | Prints a wardrobe piece's pixel rows from its source icon |
 | [`generate-favicons.sh`](generate-favicons.sh) | — (`bash scripts/generate-favicons.sh`) | The favicon set, from [`assets/favicon-source.png`](assets/favicon-source.png); needs ImageMagick 6 |
 | [`export-boot-wordmark.sh`](export-boot-wordmark.sh) | — | The loading screen's wordmark, cut from the title film's logo render; needs ImageMagick 6 |

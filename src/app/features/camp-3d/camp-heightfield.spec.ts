@@ -1,0 +1,192 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { readDistrictMap } from '../../core/scenes/district/district-map';
+import { BALANCE } from '../../shared/config/balance.config';
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { FRIEND_PLOT_SIGNS } from '../../shared/config/friend-plots';
+import { CELL_PX } from '../../shared/lib/home/furniture-draw';
+import { readGrayPng } from '../../../testing/gray-png';
+import { terrainMapJson, terrainObstacles } from '../../../testing/home-zone-maps';
+import { reachGrid } from '../../../testing/station-reach';
+import { campYardSquare, decodeCampHeightfield, type GrayImage } from './camp-heightfield';
+
+/**
+ * The camp heightfield (ticket #3303, step 3): the sampler on hand-made
+ * fields, then the committed forest heightmap against the forest's real map
+ * — the yard is level, every point a scene stands something on has a
+ * height, and nowhere a walker fits is steeper than `CAMP_3D.maxWalkSlope`.
+ */
+
+const APP_ROOT = ['.', 'apps/pmd-online']
+    .map(path => join(process.cwd(), path))
+    .find(root => existsSync(join(root, 'public/maps/heightmaps')))!;
+
+const config = { texelPx: 8, worldPerPx: 0.5 / 16, heightWorld: 255 / 100 };
+/** With `heightWorld` 2.55 a texel value of v stands v/100 units up. */
+const field = (w: number, h: number, values: number[]) =>
+    decodeCampHeightfield({ w, h, data: Uint8Array.from(values) }, config);
+
+describe('decodeCampHeightfield', () => {
+    it('refuses a size its bytes do not fill, or no size at all', () => {
+        expect(() => field(2, 2, [1, 2, 3])).toThrow(/needs 4 bytes, got 3/);
+        expect(() => field(0, 2, [])).toThrow(/positive integers/);
+        expect(() => decodeCampHeightfield({ w: 1.5, h: 2, data: new Uint8Array(3) }, config)).toThrow(/positive integers/);
+    });
+
+    it('reads a texel at its centre and holds the edge flat past the outer centres', () => {
+        const hf = field(2, 2, [0, 100, 200, 100]);
+        expect(hf.widthPx).toBe(16);
+        expect(hf.heightPx).toBe(16);
+        expect(hf.heightAt(4, 4)).toBeCloseTo(0);
+        expect(hf.heightAt(12, 4)).toBeCloseTo(1);
+        expect(hf.heightAt(4, 12)).toBeCloseTo(2);
+        // Before the first centre and past the last, along both axes.
+        expect(hf.heightAt(0, 0)).toBeCloseTo(0);
+        expect(hf.heightAt(-50, -50)).toBeCloseTo(0);
+        expect(hf.heightAt(16, 4)).toBeCloseTo(1);
+        expect(hf.heightAt(1e6, 1e6)).toBeCloseTo(1);
+        expect(hf.gradientAt(0, 0)).toEqual({ dx: 0, dz: 0 });
+    });
+
+    it('is bilinear between centres', () => {
+        const hf = field(2, 2, [0, 100, 200, 100]);
+        // Halfway along x on the top row, halfway down on the left column, the middle.
+        expect(hf.heightAt(8, 4)).toBeCloseTo(0.5);
+        expect(hf.heightAt(4, 8)).toBeCloseTo(1);
+        expect(hf.heightAt(8, 8)).toBeCloseTo((0 + 1 + 2 + 1) / 4);
+        // (6, 10) is a quarter of the way east and three quarters south of the first centre.
+        const tx = 0.25, ty = 0.75;
+        expect(hf.heightAt(6, 10)).toBeCloseTo((1 - tx) * (1 - ty) * 0 + tx * (1 - ty) * 1 + (1 - tx) * ty * 2 + tx * ty * 1);
+    });
+
+    it('gives a ramp its slope and its normal, per world unit', () => {
+        // A ramp east: one unit of rise per texel, a texel 0.25 units wide.
+        const hf = field(3, 1, [0, 100, 200]);
+        const { dx, dz } = hf.gradientAt(10, 4);
+        expect(dx).toBeCloseTo(4);
+        expect(dz).toBeCloseTo(0);
+        expect(hf.slopeAt(10, 4)).toBeCloseTo(4);
+        const n = hf.normalAt(10, 4);
+        expect(Math.hypot(n.x, n.y, n.z)).toBeCloseTo(1);
+        expect(n.x).toBeLessThan(0); // leans away from the climb
+        expect(n.y).toBeGreaterThan(0);
+        expect(n.x / n.y).toBeCloseTo(-4);
+        expect(n.z).toBeCloseTo(0);
+        // A ramp south leans the other axis.
+        const south = field(1, 2, [0, 100]).normalAt(4, 8);
+        expect(south.z / south.y).toBeCloseTo(-4);
+        expect(south.x).toBeCloseTo(0);
+    });
+
+    it('lays flat ground level and maps a painting px to a world point on it', () => {
+        const hf = field(2, 2, [50, 50, 50, 50]);
+        expect(hf.normalAt(5, 5)).toEqual({ x: -0, y: 1, z: -0 });
+        expect(hf.slopeAt(5, 5)).toBe(0);
+        expect(hf.toWorld(32, 64)).toEqual({ x: 1, y: hf.heightAt(32, 64), z: 2 });
+        expect(hf.toWorld(32, 64).y).toBeCloseTo(0.5);
+    });
+
+    it('scales a texel of 255 to CAMP_3D.heightWorld by default', () => {
+        const hf = decodeCampHeightfield({ w: 1, h: 1, data: Uint8Array.of(255) });
+        expect(hf.heightAt(0, 0)).toBeCloseTo(CAMP_3D.heightWorld);
+        expect(hf.worldPerPx).toBe(CAMP_3D.worldPerPx);
+        expect(hf.texelPx).toBe(CAMP_3D.texelPx);
+    });
+
+    it('works on a clamped array as well as a plain one', () => {
+        const image: GrayImage = { w: 1, h: 1, data: Uint8ClampedArray.of(100) };
+        expect(decodeCampHeightfield(image, config).heightAt(0, 0)).toBeCloseTo(1);
+    });
+});
+
+describe('campYardSquare', () => {
+    it('is the largest tier yard, centred on the door cell', () => {
+        const radius = Math.max(...BALANCE.yardRadiusByTier);
+        const side = (radius * 2 + 1) * CELL_PX;
+        const square = campYardSquare({ x: 228, y: 204 });
+        expect(square.w).toBe(side);
+        expect(square.h).toBe(side);
+        expect(square.x + side / 2).toBe(228);
+        expect(square.y + side / 2).toBe(204);
+    });
+});
+
+describe('the committed forest heightmap', () => {
+    const image = readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/forest.png'));
+    const hf = decodeCampHeightfield(image);
+    const map = readDistrictMap(terrainMapJson('forest'));
+    const point = (name: string) => {
+        const anchor = map.anchors.get(name);
+        if (!anchor) throw new Error(`forest.json has no ${name} point`);
+        return anchor;
+    };
+
+    it('is one texel per 8 painting px: 63×69 for the 504×552 painting', () => {
+        expect(map.widthPx).toBe(504);
+        expect(map.heightPx).toBe(552);
+        expect(CAMP_3D.texelPx).toBe(8);
+        expect(image.w).toBe(63);
+        expect(image.h).toBe(69);
+        expect(hf.widthPx).toBe(map.widthPx);
+        expect(hf.heightPx).toBe(map.heightPx);
+    });
+
+    it('is not flat: a clearing and a bank', () => {
+        let low = 255, high = 0;
+        for (const value of image.data) { low = Math.min(low, value); high = Math.max(high, value); }
+        expect(high - low).toBeGreaterThan(100);
+    });
+
+    it('keeps the largest yard square round the house level, at the door height', () => {
+        const door = point('house');
+        const square = campYardSquare(door);
+        const doorHeight = hf.heightAt(door.x, door.y);
+        for (let y = square.y; y <= square.y + square.h; y += 2) {
+            for (let x = square.x; x <= square.x + square.w; x += 2) {
+                expect(hf.heightAt(x, y), `(${x},${y})`).toBeCloseTo(doorHeight, 9);
+                expect(hf.slopeAt(x, y), `(${x},${y})`).toBeCloseTo(0, 9);
+            }
+        }
+    });
+
+    it('stands spawn, the door, the sign and the three friend-plot signs on finite ground', () => {
+        const points = [
+            point('spawn'),
+            point('house'),
+            point('sign'),
+            ...FRIEND_PLOT_SIGNS.forest,
+        ];
+        expect(points).toHaveLength(6);
+        for (const at of points) {
+            const world = hf.toWorld(at.x, at.y);
+            expect(Number.isFinite(world.y), `(${at.x},${at.y})`).toBe(true);
+            expect(world.y).toBeGreaterThan(0);
+            expect(world.y).toBeLessThanOrEqual(CAMP_3D.heightWorld);
+            const n = hf.normalAt(at.x, at.y);
+            expect(Number.isFinite(n.x) && Number.isFinite(n.y) && Number.isFinite(n.z)).toBe(true);
+        }
+    });
+
+    it('is no steeper than CAMP_3D.maxWalkSlope anywhere a walker fits', () => {
+        const grid = reachGrid(terrainObstacles('forest'), point('spawn'));
+        let checked = 0;
+        let steepest = 0;
+        for (let gy = 0; gy < grid.rows; gy++) {
+            for (let gx = 0; gx < grid.cols; gx++) {
+                if (!grid.walkable[gy * grid.cols + gx]) continue;
+                // The flood's cell centre is the walker's body centre, in map px.
+                const x = gx * grid.step + grid.step / 2;
+                const y = gy * grid.step + grid.step / 2;
+                const slope = hf.slopeAt(x, y);
+                steepest = Math.max(steepest, slope);
+                if (slope > CAMP_3D.maxWalkSlope) expect.fail(`slope ${slope.toFixed(3)} at (${x},${y})`);
+                checked++;
+            }
+        }
+        // The clearing is most of the map; a broken flood cannot pass empty.
+        expect(checked).toBeGreaterThan(10_000);
+        expect(steepest).toBeGreaterThan(0);
+        expect(steepest).toBeLessThanOrEqual(CAMP_3D.maxWalkSlope);
+    });
+});

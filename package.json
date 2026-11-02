@@ -50,6 +50,7 @@
         "probe:signaling": "node docs/audit/probe-signaling-relays.mjs",
         "convert:wardrobe-art": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/convert-wardrobe-art.ts",
         "author:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-zone-collision.ts",
+        "author:camp-heightmap": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-camp-heightmap.ts",
         "emit:map-obstacles": "node --experimental-strip-types scripts/emit-map-obstacles.ts",
         "emit:sprite-frames": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/emit-sprite-frames.ts",
         "audit:map-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-map-collision.ts",
