@@ -326,6 +326,7 @@ describe('BulletinBoardDialogComponent', () => {
         rerender();
         expect(notes.hasAttribute('tabindex')).toBe(false);
     });
+
     const rescueJob = (extra: Partial<RescueJob> = {}): RescueJob => ({
         id: 42, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 2, seed: '123',
         teamName: 'Public team', leaderSpecies: 'Pikachu', status: 'claimed',
