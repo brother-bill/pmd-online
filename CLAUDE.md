@@ -736,6 +736,29 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   maps: `BALANCE.walkUpPromptRadiusPx`. Map collision fixtures come from
   `pnpm run emit:map-obstacles <map>`, and `src/testing/station-reach.ts`
   is what proves a station can actually be walked to.
+- 3D views (three.js, doc 67): a view draws the 2D scene's frame
+  (`PlotFrame`, `Home3dRoomFrame`, both built from `walk-frame.ts`), and the
+  Phaser scene keeps simulating behind it — never a second simulation.
+  - **Camera:** `StageSetCamera` (`shared/lib/three/stage-set-camera.ts`,
+    numbers in `STAGE_SET_CAMERA`). It has a fixed pitch, azimuth stops that
+    can never reach the set's unpainted back (±π/4 at most), damped zoom and
+    follow, `cinematic()` / `release()` for a story's director, and reduced
+    motion snaps every ease. Map keys onto it; never write a new orbit for a
+    stage set.
+  - **Models:** `PmdModelLibrary` (`shared/lib/three/pmd-model-library.ts`)
+    over `MODEL_REGISTRY` (`shared/config/model-registry.ts`). A
+    `placeholder` row returns the caller's own drawing with no request. A
+    `shipped` row is HEAD-checked, falls back on a miss, and reports a
+    timeout to `ConnectionHealthService.record`, never as a 404. GLTF and
+    Draco stay dynamic imports (`pmd-model-library-chunk.spec.ts`), and
+    models render smooth (owner). Never a bare `GLTFLoader`.
+  - **There is no `ThreeStage`.** B3D-1 was never built (doc 67 §3.1), so
+    `Home3dScene` and `Camp3dScene` each carry the same renderer
+    lifecycle: `createRenderer`, a RAF loop that hands a throw to
+    `onFrameError`, `bench`, and a `dispose` that ends in
+    `forceContextLoss()` (`LakesideScene` has its own looser one). The
+    next view is the point to extract it into `shared/lib/three`, not to
+    write a third copy.
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
   literals; `--pmd-menu-border` is a border-IMAGE value, never a colour

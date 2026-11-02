@@ -640,11 +640,11 @@ members can all be obtained today (Wares, crafted, prize).
 
 ## §5 Parked ideas
 
-- **Generated 3D models (Tripo) for hero pieces.** Only if box and turnaround leave a piece that still reads badly. It needs a style test first (doc 44 D2's warning about smooth meshes beside pixel sprites).
+- **Generated 3D models (Tripo) for hero pieces.** Only if box and turnaround leave a piece that still reads badly. It needs a style test first (doc 44 D2's warning about smooth meshes beside pixel sprites). **Taken up by [doc 67](67-base-camp-3d.md) (2026-11-02)** for the camp, not the room: the owner approved the camp's vertical slice (draft PR #1243, which also holds the Tripo pilot models) and decided the models render smooth; `PmdModelLibrary` and 142 placeholder slots are built, and doc 67 §7.1 lists the models still to produce.
 - **Per-chest contents.** Parked on design grounds (§3.2), not cost.
 - **Diagonal turnaround views.** The walk camera never shows them (§2.5); only a free camera would.
 - **A stored elevation per placement (stacking).** §2.6.
-- **The yard in 3D.** The plot is a district map with terrain and colliders authored in Tiled. Interiors first.
+- **The yard in 3D.** The plot is a district map with terrain and colliders authored in Tiled. Interiors first. **Taken up by [doc 67](67-base-camp-3d.md) (2026-11-02)**: the Forest camp's outdoor plot has an opt-in 3D view, with an authored heightmap and prop colliders on Forest only.
 - **More crops.** Max Reviver, Oran Berry, Apple: one `CROPS` row each, once the Reviver bed has been played. The daily cap is per plot, so a new crop shares it unless the owner says otherwise.
 - **Comfort score.** A per-room number from pieces, sets and light. Now that the home may give benefits, it could scale one, but not before §4.2's two have been played.
 - **Set bonuses beyond cosmetics.** For example, a completed bedroom set raising the rested bonus. Same condition as the comfort score.
