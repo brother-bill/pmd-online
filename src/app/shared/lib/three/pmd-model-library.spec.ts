@@ -1,0 +1,230 @@
+import * as THREE from 'three';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+
+import { BALANCE } from '../../config/balance.config';
+import type { ModelRow } from '../../config/model-registry';
+import { createGltfParser, type ModelParser, PmdModelLibrary } from './pmd-model-library';
+
+const CDN = 'https://cdn.test/';
+const REGISTRY: Record<string, ModelRow> = {
+    tree: { path: 'models/tree.glb', scale: 2, yOffset: 0.25, status: 'shipped' },
+    rock: { path: 'models/rock.glb', scale: 1, yOffset: 0, status: 'shipped' },
+    stump: { path: 'models/stump.glb', scale: 1, yOffset: 0, status: 'placeholder' },
+};
+
+type FetchArgs = [url: string, init: RequestInit];
+
+function answer(status: number): Response {
+    return { ok: status >= 200 && status < 300, status, arrayBuffer: async () => new ArrayBuffer(8) } as Response;
+}
+
+/** A fetch that answers each URL from a table; a missing entry never answers until aborted. */
+function cdn(statuses: Record<string, number>) {
+    return vi.fn((url: string, init: RequestInit) => {
+        const status = statuses[url];
+        if (status !== undefined) return Promise.resolve(answer(status));
+        return new Promise<Response>((_, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        });
+    });
+}
+
+/** A parser whose model is one mesh with a textured material. */
+function fakeParser() {
+    const texture = new THREE.Texture();
+    const geometry = new THREE.BoxGeometry();
+    const material = new THREE.MeshStandardMaterial({ map: texture });
+    const parser: { parse: Mock<ModelParser['parse']>; dispose: Mock<ModelParser['dispose']> } = {
+        parse: vi.fn<ModelParser['parse']>(async () => {
+            const scene = new THREE.Group();
+            scene.add(new THREE.Mesh(geometry, material));
+            return scene;
+        }),
+        dispose: vi.fn<ModelParser['dispose']>(),
+    };
+    return { parser, texture, geometry, material };
+}
+
+function library(fetch: ReturnType<typeof cdn>, extra: Partial<ConstructorParameters<typeof PmdModelLibrary>[0]> = {}) {
+    const { parser, texture, geometry, material } = fakeParser();
+    const createParser = vi.fn(async () => parser);
+    const onTimeout = vi.fn();
+    const misses = new Set<string>();
+    const lib = new PmdModelLibrary({
+        resolveUrl: relative => CDN + relative,
+        registry: REGISTRY,
+        fetch: fetch as unknown as typeof globalThis.fetch,
+        createParser,
+        onTimeout,
+        misses,
+        ...extra,
+    });
+    return { lib, parser, createParser, onTimeout, misses, texture, geometry, material };
+}
+
+describe('PmdModelLibrary', () => {
+    it('never makes a request for a placeholder row, or an id it does not know', async () => {
+        const fetch = cdn({});
+        const { lib, createParser } = library(fetch);
+        const placeholder = new THREE.Object3D();
+        expect(await lib.load('stump', placeholder)).toBe(placeholder);
+        expect(await lib.load('no-such-model', placeholder)).toBe(placeholder);
+        expect(fetch).not.toHaveBeenCalled();
+        expect(createParser).not.toHaveBeenCalled();
+    });
+
+    it('a HEAD miss is the placeholder, remembered for the session', async () => {
+        const fetch = cdn({ [`${CDN}models/tree.glb`]: 404 });
+        const { lib, misses, createParser } = library(fetch);
+        const placeholder = new THREE.Object3D();
+        expect(await lib.load('tree', placeholder)).toBe(placeholder);
+        expect(await lib.load('tree', placeholder)).toBe(placeholder);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect((fetch.mock.calls[0] as FetchArgs)[1].method).toBe('HEAD');
+        expect(createParser).not.toHaveBeenCalled();
+
+        // A second view in the same session asks nothing either.
+        const again = library(fetch, { misses });
+        expect(await again.lib.load('tree', placeholder)).toBe(placeholder);
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('a network failure is a miss too', async () => {
+        const fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+        const { lib, misses, onTimeout } = library(fetch as unknown as ReturnType<typeof cdn>);
+        const placeholder = new THREE.Object3D();
+        expect(await lib.load('rock', placeholder)).toBe(placeholder);
+        expect(misses.has(`${CDN}models/rock.glb`)).toBe(true);
+        expect(onTimeout).not.toHaveBeenCalled();
+    });
+
+    it('a model the parser cannot read is a miss', async () => {
+        const fetch = cdn({ [`${CDN}models/rock.glb`]: 200 });
+        const { lib, parser, misses } = library(fetch);
+        parser.parse.mockRejectedValueOnce(new Error('not a glb'));
+        const placeholder = new THREE.Object3D();
+        expect(await lib.load('rock', placeholder)).toBe(placeholder);
+        expect(misses.has(`${CDN}models/rock.glb`)).toBe(true);
+    });
+
+    describe('timeouts', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it('a HEAD past its bound is reported through onTimeout, never as a miss', async () => {
+            const fetch = cdn({});
+            const { lib, onTimeout, misses } = library(fetch);
+            const placeholder = new THREE.Object3D();
+            const loading = lib.load('tree', placeholder);
+            await vi.advanceTimersByTimeAsync(BALANCE.modelHeadTimeoutMs);
+            expect(await loading).toBe(placeholder);
+            expect(onTimeout).toHaveBeenCalledTimes(1);
+            expect(onTimeout.mock.calls[0][0]).toBe(`${CDN}models/tree.glb`);
+            expect(onTimeout.mock.calls[0][1]).toBeGreaterThanOrEqual(BALANCE.modelHeadTimeoutMs);
+            expect(misses.size).toBe(0);
+        });
+
+        it('so does a download past its own bound', async () => {
+            const url = `${CDN}models/tree.glb`;
+            const fetch = vi.fn((_: string, init: RequestInit) =>
+                init.method === 'HEAD'
+                    ? Promise.resolve(answer(200))
+                    : new Promise<Response>((_, reject) =>
+                          init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+                      ),
+            );
+            const { lib, onTimeout, misses, createParser } = library(fetch as unknown as ReturnType<typeof cdn>);
+            const placeholder = new THREE.Object3D();
+            const loading = lib.load('tree', placeholder);
+            await vi.advanceTimersByTimeAsync(BALANCE.modelFileTimeoutMs);
+            expect(await loading).toBe(placeholder);
+            expect(onTimeout).toHaveBeenCalledWith(url, expect.any(Number));
+            expect(misses.size).toBe(0);
+            expect(createParser).not.toHaveBeenCalled();
+        });
+    });
+
+    it('a hit is HEAD then GET, parsed once; each placement is a clone sharing geometry and materials', async () => {
+        const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+        const { lib, parser, geometry, material } = library(fetch);
+        const placeholder = new THREE.Object3D();
+        const [a, b] = await Promise.all([lib.load('tree', placeholder), lib.load('tree', placeholder)]);
+        expect(fetch.mock.calls.map(call => (call as FetchArgs)[1].method)).toEqual(['HEAD', 'GET']);
+        expect(parser.parse).toHaveBeenCalledTimes(1);
+        expect(parser.parse.mock.calls[0][1]).toBe(`${CDN}models/`);
+        expect(a).not.toBe(placeholder);
+        expect(a).not.toBe(b);
+        const meshes = [a, b].map(root => {
+            let found: THREE.Mesh | undefined;
+            root.traverse(child => (found ??= (child as THREE.Mesh).isMesh ? (child as THREE.Mesh) : undefined));
+            return found!;
+        });
+        expect(meshes[0]).not.toBe(meshes[1]);
+        for (const mesh of meshes) {
+            expect(mesh.geometry).toBe(geometry);
+            expect(mesh.material).toBe(material);
+        }
+        // The row's scale and lift sit inside the root, so a placement can move the root freely.
+        expect(a.children[0].scale.x).toBe(2);
+        expect(a.children[0].position.y).toBe(0.25);
+        a.position.set(5, 0, 5);
+        expect(b.position.x).toBe(0);
+    });
+
+    it('dispose frees every geometry, material and texture, and the parser, once', async () => {
+        const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+        const { lib, parser, geometry, material, texture } = library(fetch);
+        const spies = [vi.spyOn(geometry, 'dispose'), vi.spyOn(material, 'dispose'), vi.spyOn(texture, 'dispose')];
+        await lib.load('tree', new THREE.Object3D());
+        await lib.load('tree', new THREE.Object3D());
+        lib.dispose();
+        lib.dispose();
+        await Promise.resolve();
+        for (const spy of spies) expect(spy).toHaveBeenCalledTimes(1);
+        expect(parser.dispose).toHaveBeenCalledTimes(1);
+
+        const placeholder = new THREE.Object3D();
+        expect(await lib.load('tree', placeholder)).toBe(placeholder);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('a model that lands after dispose is freed, and the placeholder returned', async () => {
+        const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+        const { lib, parser, geometry } = library(fetch);
+        const freed = vi.spyOn(geometry, 'dispose');
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => (release = resolve));
+        const parse = parser.parse.getMockImplementation()!;
+        parser.parse.mockImplementationOnce(async (data, resourcePath) => {
+            await gate;
+            return parse(data, resourcePath);
+        });
+        const placeholder = new THREE.Object3D();
+        const loading = lib.load('tree', placeholder);
+        await vi.waitFor(() => expect(parser.parse).toHaveBeenCalled());
+        lib.dispose();
+        release();
+        expect(await loading).toBe(placeholder);
+        expect(freed).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('createGltfParser', () => {
+    it('loads GLTFLoader with a Draco decoder and reads a glTF scene', async () => {
+        const parser = await createGltfParser('/draco/');
+        const gltf = JSON.stringify({
+            asset: { version: '2.0' },
+            scene: 0,
+            scenes: [{ nodes: [0] }],
+            nodes: [{ name: 'stand-in' }],
+        });
+        // Copied into this realm's ArrayBuffer: jsdom's TextEncoder hands back
+        // Node's, which GLTFLoader's instanceof check does not recognise.
+        const bytes = new TextEncoder().encode(gltf);
+        const data = new ArrayBuffer(bytes.length);
+        new Uint8Array(data).set(bytes);
+        const scene = await parser.parse(data, '');
+        expect(scene.getObjectByName('stand-in')).toBeDefined();
+        parser.dispose();
+    });
+});

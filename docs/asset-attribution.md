@@ -230,6 +230,35 @@ training other models (§1.3, §3.3); no attribution is required; free and
 subscription output are not distinguished; use is bound to the Open RAIL-M
 use restrictions (§4). Re-read them when the art is next published.
 
+## 3D models (`kind: "model"`)
+
+`manual.json` rows carry a `kind`: `art` (an image), `audio` (music or a sound
+effect), `data` (a hand-written manifest, no authorship to credit) and, from
+#3303 step 5, `model`, a glTF binary at `models/<id>.glb` on the CDN.
+`PmdModelLibrary` loads those files for the 3D views by the id in
+`src/app/shared/config/model-registry.ts`, and a registry row is either
+`placeholder` (no file; the view draws its stand-in and asks the CDN nothing)
+or `shipped`.
+
+A row goes to `shipped` only in the same change that adds its `manual.json`
+row: `"kind": "model"`, `path` exactly the registry row's `models/<id>.glb`,
+`sha256` of the uploaded file, and `contributors`, `missingRoles` and
+`provenance` filled the way an `art` row's are. `model-registry.spec.ts`
+fails a shipped row with no such record, and a `model` record that names no
+registry row. Record in `provenance` how the model was made (the tool and
+its version, or "modelled by hand"), what it was modelled from (a sprite, a
+painting, a reference sheet) and whether it is Draco-compressed. Credit the
+reference's own artists too: a model of a SpriteCollab Pokémon or a PMDO
+object keeps that source's terms, as a repaint does. A generated model also
+gets a row in `THIRD_PARTY_NOTICES.md` § Generated art and in the table above.
+
+The Draco decoder that reads compressed models is not an asset of this kind.
+It is three.js's own build of Google's decoder, copied from
+`node_modules/three/examples/jsm/libs/draco/gltf/` to `/draco/` by
+`angular.json` and listed in `THIRD_PARTY_NOTICES.md` with the libraries.
+
+No model ships yet: every registry row is a placeholder (2026-11-02).
+
 ## Planned art — not in the shipped inventory
 
 | Planned asset | Status and provenance | Evidence required before marking published |

@@ -48,6 +48,7 @@ installed on 2026-10-12.
 | ngx-translate (`@ngx-translate/core`, `http-loader`) 16 | MIT | https://github.com/ngx-translate/core |
 | Phaser 4.2.1 | MIT | https://github.com/phaserjs/phaser |
 | three.js 0.185 | MIT | https://github.com/mrdoob/three.js |
+| Draco 3D decoder (Google), the glTF build three.js ships in `examples/jsm/libs/draco/gltf/`, served by the game at `/draco/` | Apache-2.0 | https://github.com/google/draco ([licence](https://github.com/google/draco/blob/main/LICENSE)) |
 | Trystero 0.25 | MIT | https://github.com/dmotz/trystero |
 | RxDB 16 | Apache-2.0 | https://github.com/pubkey/rxdb |
 | RxJS 7 | Apache-2.0 | https://github.com/ReactiveX/rxjs |

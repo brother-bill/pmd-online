@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { DRACO_DECODER_PATH } from './app/shared/lib/three/pmd-model-library';
+
 /**
  * The offline app shell's manifest (2026-10-28). What it must cache, and the
  * few things it must never touch, because a cached copy of them is a stale
@@ -16,7 +18,17 @@ interface NgswConfig {
 const cwd = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
 const config = JSON.parse(readFileSync(join(cwd, 'ngsw-config.json'), 'utf8')) as NgswConfig;
 const angular = JSON.parse(readFileSync(join(cwd, 'angular.json'), 'utf8')) as {
-    projects: Record<string, { architect: { build: { configurations: Record<string, { serviceWorker?: string }> } } }>;
+    projects: Record<
+        string,
+        {
+            architect: {
+                build: {
+                    options: { assets: (string | { glob: string; input: string; output?: string })[] };
+                    configurations: Record<string, { serviceWorker?: string }>;
+                };
+            };
+        }
+    >;
 };
 
 const allPatterns = () => [
@@ -65,5 +77,19 @@ describe('ngsw-config.json', () => {
             expect(url).not.toBe('https://assets.tahatime.com/**');
             expect(url).not.toMatch(/\.mp4|\.webm|video\/\*\*|\.mp3|\.ogg|sound\/\*\*/);
         }
+    });
+
+    it('caches the Draco decoder on first use, never at install: only a shipped 3D model asks for it', () => {
+        // angular.json copies three's glTF decoders to /draco/, where
+        // PmdModelLibrary points DRACOLoader. ~760 KB that most sessions
+        // never fetch, so not in the prefetched shell; lazy, so a model seen
+        // once still decodes offline, and hashed, so a three bump replaces it.
+        const assets = angular.projects['pmd-online'].architect.build.options.assets;
+        expect(assets).toContainEqual({ glob: '*', input: 'node_modules/three/examples/jsm/libs/draco/gltf', output: 'draco' });
+        expect(DRACO_DECODER_PATH).toBe('/draco/');
+        const holding = config.assetGroups.filter(group => (group.resources.files ?? []).includes('/draco/**'));
+        expect(holding.map(group => [group.name, group.installMode])).toEqual([['local-assets', 'lazy']]);
+        const shell = config.assetGroups.find(group => group.name === 'shell');
+        for (const file of shell?.resources.files ?? []) expect(file.startsWith('/draco')).toBe(false);
     });
 });
