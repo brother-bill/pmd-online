@@ -4,11 +4,10 @@ import * as THREE from 'three';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import type { GraphicsSettings } from '../../shared/lib/three/graphics-settings';
 import {
-    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, grassTuft, leafClusterTexture,
+    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, leafClusterTexture,
     OAK_PALETTES, oak, rock, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import { foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
-import { fbm, smoothstep } from './camp-noise';
 import type { CampWorld } from './camp-world';
 
 /**
@@ -18,14 +17,16 @@ import type { CampWorld } from './camp-world';
  * meshes, which are baked billboards and which are past the draw distance.
  *
  * Draws: per tree variant one bark, one canopy and one billboard draw;
- * grass, flower heads, flower stems and ferns one each; three bushes and
- * four rocks. Every one an `InstancedMesh`, hidden when it draws nothing.
+ * flower heads, flower stems and ferns one each; three bushes and four
+ * rocks. Every one an `InstancedMesh`, hidden when it draws nothing. The
+ * grass is `CampGrass` (`camp-3d-grass.ts`), the scene's own draw, because
+ * the phone tier drops it whole.
  *
  * The forest grows where the 2D camp cannot be walked: off the camp's edge,
  * and inside it only on the tree bank under the map's edge trees
- * (`CampWorld.onBank`). Grass and flowers are the only cover inside the
- * walkable camp: things you walk through, never a thing you would walk
- * into. Nothing here collides: the walker is the 2D plot's, in float
+ * (`CampWorld.onBank`). Flowers and `CampGrass`'s tufts are the only
+ * cover inside the walkable camp: things you walk through, never a thing
+ * you would walk into. Nothing here collides: the walker is the 2D plot's, in float
  * coordinates, and the 3D view draws what it is told.
  */
 
@@ -64,7 +65,6 @@ export type ImpostorRenderer = Pick<THREE.WebGLRenderer,
 export interface FoliageCounts {
     readonly nearTrees: number;
     readonly farTrees: number;
-    readonly grass: number;
     readonly flowers: number;
     readonly ferns: number;
     readonly bushes: number;
@@ -73,7 +73,8 @@ export interface FoliageCounts {
 
 const Y_UP = new THREE.Vector3(0, 1, 0);
 
-function compose(x: number, y: number, z: number, rotY: number, s: number, sy = s): THREE.Matrix4 {
+/** One instance's matrix: stood at (x, y, z), turned about its up axis, scaled (`sy` its height). */
+export function compose(x: number, y: number, z: number, rotY: number, s: number, sy = s): THREE.Matrix4 {
     return new THREE.Matrix4().compose(
         new THREE.Vector3(x, y, z),
         new THREE.Quaternion().setFromAxisAngle(Y_UP, rotY),
@@ -81,7 +82,8 @@ function compose(x: number, y: number, z: number, rotY: number, s: number, sy = 
     );
 }
 
-function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, max: number, cast: boolean, receive: boolean): THREE.InstancedMesh {
+/** An empty, hidden instanced draw of up to `max`, with per-instance colour, never frustum culled. */
+export function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, max: number, cast: boolean, receive: boolean): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, max));
     mesh.castShadow = cast;
     mesh.receiveShadow = receive;
@@ -93,7 +95,8 @@ function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, max
     return mesh;
 }
 
-function show(mesh: THREE.InstancedMesh, count: number): void {
+/** Draw the first `count` instances, hiding the mesh when that is none. */
+export function show(mesh: THREE.InstancedMesh, count: number): void {
     mesh.count = count;
     mesh.visible = count > 0;
     mesh.instanceMatrix.needsUpdate = true;
@@ -124,14 +127,13 @@ export class CampFoliage {
     private readonly materials: FoliageMaterials;
     private readonly trees: TreeMeshes[] = [];
     private readonly placed: PlacedTree[][] = [];
-    private readonly grass: THREE.InstancedMesh;
     private readonly flowerHeads: THREE.InstancedMesh;
     private readonly flowerStems: THREE.InstancedMesh;
     private readonly ferns: THREE.InstancedMesh;
     private readonly bushes: THREE.InstancedMesh[] = [];
     private readonly bushMax: number[] = [];
     private readonly rocks: THREE.InstancedMesh[] = [];
-    private readonly coverMax: { grass: number; flowers: number; ferns: number };
+    private readonly coverMax: { flowers: number; ferns: number };
     private readonly impostorScene = new THREE.Scene();
     private readonly impostorHemi = new THREE.HemisphereLight();
     private readonly impostorSun = new THREE.DirectionalLight();
@@ -164,19 +166,6 @@ export class CampFoliage {
         const groundOk = (x: number, z: number) => world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12;
         const wild = (x: number, z: number) => world.campDistance(x, z) > 0 || world.onBank(x, z);
         const colour = new THREE.Color();
-
-        // Grass: 12-blade tufts, thicker in noise patches and round the camp, tinted by the ground under them.
-        const grassAt = scatter(scaled(cover.grass), (x, z) => {
-            if (!groundOk(x, z)) return false;
-            const near = world.campDistance(x, z) < 3 ? 0.3 : 0;
-            return rng() < 0.35 + 0.65 * smoothstep(-0.4, 0.4, fbm((x - world.centre.x) * 0.25, (z - world.centre.z) * 0.25, 2) + near);
-        });
-        this.grass = this.add('grass', instanced(grassTuft(9), this.materials.grass, grassAt.length, false, true), true);
-        grassAt.forEach(([x, z], i) => {
-            const s = 0.8 + rng() * 0.7;
-            this.grass.setMatrixAt(i, compose(x, world.heightAt(x, z) - 0.02, z, rng() * Math.PI * 2, s, s * (0.8 + rng() * 0.5)));
-            this.grass.setColorAt(i, world.grassColour(x, z, colour).multiplyScalar(1.05));
-        });
 
         // Flowers: patches of one or two colours.
         const flowerColours = cover.flowerColours.map(hex => new THREE.Color(hex));
@@ -238,14 +227,13 @@ export class CampFoliage {
             putRock(pond.x + Math.cos(a) * pond.rx * 1.02, pond.z + Math.sin(a) * pond.rz * 1.02, 0.2 + rng() * 0.3, 3, 0.25);
         }
         this.rocks.forEach((mesh, v) => show(mesh, rockCount[v]));
-        this.coverMax = { grass: grassAt.length, flowers: flowersAt.length, ferns: fernsAt.length };
+        this.coverMax = { flowers: flowersAt.length, ferns: fernsAt.length };
     }
 
     /** Draw at a setting: the cover's share, and each tree as a mesh, a billboard or nothing. */
     applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity' | 'drawDistance' | 'impostorFrom'>): void {
         const density = settings.foliageDensity;
         const { cover } = CAMP_3D;
-        show(this.grass, Math.floor(this.coverMax.grass * density));
         const flowers = Math.floor(this.coverMax.flowers * Math.max(cover.flowerFloor, density));
         show(this.flowerHeads, flowers);
         show(this.flowerStems, flowers);
@@ -341,7 +329,6 @@ export class CampFoliage {
         return {
             nearTrees: this.nearTrees,
             farTrees: this.farTrees,
-            grass: this.grass.count,
             flowers: this.flowerHeads.count,
             ferns: this.ferns.count,
             bushes: this.bushes.reduce((sum, mesh) => sum + mesh.count, 0),
@@ -362,7 +349,7 @@ export class CampFoliage {
             tree.target.dispose();
         }
         for (const geometry of geometries) geometry.dispose();
-        for (const mesh of [...this.trees.flatMap(t => [t.bark, t.leaves, t.far]), this.grass, this.flowerHeads, this.flowerStems, this.ferns, ...this.bushes, ...this.rocks]) {
+        for (const mesh of [...this.trees.flatMap(t => [t.bark, t.leaves, t.far]), this.flowerHeads, this.flowerStems, this.ferns, ...this.bushes, ...this.rocks]) {
             mesh.dispose();
         }
         this.materials.dispose();
