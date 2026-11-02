@@ -1,11 +1,14 @@
 /**
- * The camp's 3D ground (ticket #3303, step 3): presentation only. The plot's
+ * The camp's 3D view (tickets #3303, #3338): presentation only. The plot's
  * rules, the yard grid, the walker and the save never read anything here.
  *
- * The ground is an authored 8-bit heightmap, `public/maps/heightmaps/<camp>.png`,
+ * The camp's ground is an authored 8-bit heightmap, `public/maps/heightmaps/<camp>.png`,
  * one texel per `texelPx` painting px, sampled by `features/camp-3d/
- * camp-heightfield.ts` and drawn by `camp-terrain.ts` with the camp's own
- * painting draped over it. Every length here is world units, and the
+ * camp-heightfield.ts`; `camp-world.ts` rolls procedural hills out from its
+ * edge and `camp-3d-ground.ts` draws both, vertex coloured. The look, the
+ * forest and the post chain are the camp vertical slice's values
+ * (`docs/art/camp-3d-tripo-pilot/README.md` on the pilot branch, "Vertical
+ * slice: technique + settings"). Every length here is world units, and the
  * world-per-px scale is the home view's (`HOME_3D.cellWorld / CELL_PX`:
  * one 16 px yard cell is half a unit), so the house and the yard pieces
  * stand on this ground at the size they already have.
@@ -49,4 +52,218 @@ export const CAMP_3D = {
         /** The flat yard square blends into the ground over this many painting px past its edge. */
         yardBlendPx: 48,
     },
+    /**
+     * The camp scene (`Camp3dScene`): its lens, and the lift of what lies
+     * flat on the ground. The lens is the home view's, with a far plane
+     * past the farthest draw distance (Ultra's 130 units and its fog).
+     */
+    view: {
+        cameraFovDeg: 40,
+        cameraNear: 0.05,
+        cameraFar: 320,
+        /** The camera's pivot, this far over the ground under it. */
+        pivotRise: 0.35,
+        /** A contact shadow sits this far over the ground, off the painting. */
+        shadowLift: 0.006,
+    },
+    /**
+     * The look (ticket #3338): the camp vertical slice's lighting, sky, fog
+     * and tone, value for value (`docs/art/camp-3d-tripo-pilot/README.md`
+     * on the pilot branch, "Vertical slice: technique + settings").
+     * Colours are sRGB hex; azimuth is degrees from +x toward +z.
+     * `actorTint` is the camp's own (the slice has no sprites): the actors'
+     * billboards are unlit, so it is what dims a Pokémon at night.
+     */
+    look: {
+        defaultTime: 'golden',
+        times: {
+            day: {
+                sun: 0xfff1dc, sunIntensity: 3.0, elevationDeg: 52, azimuthDeg: 200,
+                hemiSky: 0xc8daf6, hemiGround: 0x9a8560, hemiIntensity: 1.6,
+                horizon: 0xc6d8ea, zenith: 0x6f9fd8, sunGlow: 0x6a5a40, exposure: 1.0,
+                rim: 0xfff2d8, rimStrength: 0.25, actorTint: 0xffffff,
+            },
+            golden: {
+                sun: 0xffbe7c, sunIntensity: 3.3, elevationDeg: 27, azimuthDeg: 195,
+                hemiSky: 0xc2cbe6, hemiGround: 0x9a7a52, hemiIntensity: 1.7,
+                horizon: 0xc4ccd6, zenith: 0x86abd4, sunGlow: 0xffa860, exposure: 1.12,
+                rim: 0xffb070, rimStrength: 0.7, actorTint: 0xfff0e0,
+            },
+            night: {
+                sun: 0x8fa8ff, sunIntensity: 0.75, elevationDeg: 38, azimuthDeg: 150,
+                hemiSky: 0x2c3c6e, hemiGround: 0x161a22, hemiIntensity: 0.55,
+                horizon: 0x1a2440, zenith: 0x0b1430, sunGlow: 0x30406a, exposure: 1.25,
+                rim: 0x7890ff, rimStrength: 0.35, actorTint: 0x8c9ad0,
+            },
+        },
+        /**
+         * The slice's azimuths are for a camera on the +x+z diagonal (45°);
+         * the camp's stage set looks from +z (90°). Turning every sun by the
+         * difference keeps it at the screen's upper left, shadows falling
+         * to the lower right, as in the concept.
+         */
+        sunAzimuthOffsetDeg: 45,
+        /** The sun stands this far from the point it lights, which follows the camera's pivot. */
+        sunDistance: 60,
+        shadow: {
+            /** PCF soft radius, and how dark a full shadow is (1 = black). */
+            radius: 4,
+            intensity: 0.72,
+            bias: -0.0004,
+            normalBias: 0.04,
+            /** The shadow camera's half extent round the pivot, and its depth range. */
+            halfExtent: 22,
+            near: 1,
+            far: 120,
+        },
+        /** The sky dome: `mix(horizon, zenith, h^zenithPower)` plus the sun's glow. */
+        sky: {
+            radius: 400,
+            zenithPower: 0.55,
+            /** `pow(s, softPower) × soft + pow(s, sharpPower) × sharp`, s the cosine to the sun. */
+            glow: { softPower: 5, soft: 0.55, sharpPower: 60, sharp: 0.9 },
+            /** Below the horizon the dome is the horizon colour times this. */
+            groundShade: 0.8,
+        },
+        /** Linear fog: from `min(nearCap, draw × nearOfDraw)` to `draw × farOfDraw`. */
+        fog: { nearCap: 26, nearOfDraw: 0.42, farOfDraw: 1.1 },
+        /** The rim/back light on foliage: `rim × k × fresnel^power × albedo`. */
+        rimPower: 2.4,
+    },
+    /**
+     * Wind (one vertex shader for every foliage material): the sway
+     * amplitude per material. `sway` per vertex is baked by each builder,
+     * 0 at the roots rising toward the tips.
+     */
+    wind: {
+        leaves: 0.06,
+        conifer: 0.05,
+        bark: 0.05,
+        grass: 1.0,
+        plants: 0.6,
+        /** Rim strength per material, times the time of day's. */
+        rim: { leaves: 0.55, conifer: 0.4, grass: 0.25, plants: 0.2 },
+    },
+    /** Post (lazy, `camp-3d-post.ts`): only when a setting asks for AO or bloom. */
+    post: {
+        msaaSamples: 4,
+        ambientOcclusion: { radius: 0.55, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12, blend: 0.85 },
+        bloom: { strength: 0.42, radius: 0.55, threshold: 0.92 },
+    },
+    /**
+     * The world round the camp (`camp-world.ts`), in world units about the
+     * camp's centre. Inside the camp the ground is the authored heightfield
+     * the walker stands on; outside it rolls into procedural hills that
+     * climb to a valley rim, so the ground never ends at a visible edge.
+     */
+    world: {
+        /** The ground mesh's side, and its vertex spacing outside the camp (inside it is the heightmap's texel). */
+        size: 220,
+        coarseStep: 220 / 260,
+        hills: { scale: 0.045, amplitude: 2.8, detailScale: 0.13, detailAmplitude: 0.35 },
+        /**
+         * The valley rim: `smoothstep(from, to, r)^power × height`. The slice
+         * measures r from a round plateau's centre; a camp is a rectangle, so
+         * r is the distance off its edge plus `campRadius`, the slice
+         * plateau's own mean radius.
+         */
+        rim: { from: 9, to: 46, power: 1.3, height: 9, campRadius: 8 },
+        /** The hills ease out of the camp's edge over this band, its edge wobbled by noise. */
+        edgeBand: 4.1,
+        edgeWobble: 0.7,
+        /** The path: cut this deep, this wide, along a spline from the camp's south edge toward the camera. */
+        path: {
+            depth: 0.1,
+            innerHalfWidth: 0.6,
+            outerHalfWidth: 2.0,
+            /** Spline points, relative to the middle of the camp's south edge (+z is toward the camera). */
+            points: [
+                [0.1, -0.6], [-0.3, 3.5], [0.7, 5.9], [0.1, 10.4], [-1.8, 13.8],
+                [-1.8, 18.3], [0.3, 22.4], [0.4, 29.4], [3.5, 36.1], [6.4, 47.4],
+            ],
+            samples: 240,
+        },
+        /** The pond: an ellipse off the camp's west edge, its bowl `bowlDepth` under the water. */
+        pond: { fromWestEdge: 4.6, dz: -2, rx: 3.8, rz: 2.7, wobble: 0.12, waterY: -0.32, bowlDepth: 0.6 },
+        colours: {
+            grassA: 0x5c9e38, grassB: 0x8cc24c, grassDry: 0xb6bf56,
+            dirtA: 0xdca46c, dirtB: 0xc28652, rock: 0xb0a8b8, mud: 0x6f5c40, sand: 0xb8a070,
+        },
+        /** Rock shows on slopes past this (1 − normal.y); brightness varies ± this. */
+        rockSlope: 0.22,
+        brightness: 0.07,
+        /** The bare dirt round the yard square, past its edge, before the grass. */
+        yardDirtMargin: 1.4,
+        /** A camp texel this high is the tree bank under the 2D map's edge trees. */
+        bankMinHeight: 0.64,
+    },
+    /** The pond's water (`camp-3d-water.ts`, the shared water's waves and sky). */
+    water: {
+        shallow: 0x7fd3c4, deep: 0x2b6f8c, foam: 0xf4f7ee,
+        nightShallow: 0x2f5a6a, nightDeep: 0x0f2338, nightFoam: 0x9fb2c8,
+        /** Shallow to deep over this depth; foam under `foamDepth`. */
+        fullDepth: 0.5,
+        foamDepth: 0.07,
+        waveAmp: 0.15,
+        ripple: 1,
+        /** The baked height texture's side. */
+        heightTexels: 128,
+    },
+    /**
+     * The forest (`camp-3d-foliage.ts`): 4 oaks and 4 conifers, instanced,
+     * on a jittered grid; past the impostor distance a tree is a baked
+     * billboard. Distances named "off the edge" are from the camp's
+     * rectangle: the slice's radii less its round plateau's 8.
+     */
+    forest: {
+        variants: { oaks: 4, conifers: 4 },
+        cell: 2.35,
+        /** From the camp's centre: no tree past it. */
+        reach: 95,
+        /** Off the edge before the trees start; off the path and the pond. */
+        campMargin: 0.6,
+        pathClear: 2.6,
+        pondClear: 1.45,
+        /** Density by distance off the edge: near, mid, far. */
+        density: { nearWithin: 6, near: 0.85, midWithin: 22, mid: 0.75, far: 0.62 },
+        /** Keep the camera's view of the camp open: skip most trees this close off the edge on its side. */
+        view: { within: 9, toward: 0.72, skip: 0.8 },
+        /** Oak share this close off the edge, and farther out. */
+        oakShare: { nearWithin: 12, near: 0.5, far: 0.28 },
+        scale: { min: 0.85, spread: 0.45 },
+        sink: 0.08,
+        tint: { min: 0.88, spread: 0.22 },
+        /** The baked billboard's render target, px, and its cutout. */
+        impostor: { w: 192, h: 320, alphaTest: 0.45, samples: 4 },
+        leafTexels: 256,
+        /** Leaf cards' cutout: opaque above, discarded below. Never a transparent sort. */
+        alphaTest: 0.5,
+    },
+    /** Ground cover, scattered once at full density; a setting shows a share of it. */
+    cover: {
+        reach: 34,
+        grass: 18000,
+        flowerPatches: 70,
+        flowerPatchWithin: 26,
+        ferns: 420,
+        bushes: 240,
+        rocks: 110,
+        pondRocks: 14,
+        /** Flowers and bushes never thin below this share. */
+        flowerFloor: 0.4,
+        bushFloor: 0.5,
+        flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
+    },
+    /**
+     * The draw-call budget (`camp-3d-scene.spec.ts`): the terrain is one,
+     * the house at most `houseCalls` (one unlit plane for both of its
+     * sheets), each yard piece and each actor one, and `sceneryCalls` for
+     * the rest: the road sign, and every contact shadow as ONE instanced
+     * draw. `worldCalls` is the world round it at most: the sky, the pond,
+     * a near and a far draw per tree variant and its bark, and the ground
+     * cover (grass, flower heads and stems, ferns, three bushes, four rocks).
+     */
+    houseCalls: 1,
+    sceneryCalls: 2,
+    worldCalls: 2 + 8 * 3 + 11,
 } as const;

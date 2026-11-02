@@ -61,7 +61,7 @@ export interface Home3dYardArt {
 }
 
 /** The sign's wood, where its picture has not arrived (or never will). */
-const LOT_SIGN_TINT = 0x8a6a3e;
+export const LOT_SIGN_TINT = 0x8a6a3e;
 
 /** What the room drew, by kind — the e2e probe's furniture count. */
 export interface Home3dRoomCounts {

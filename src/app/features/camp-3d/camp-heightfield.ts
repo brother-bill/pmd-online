@@ -9,7 +9,7 @@ import type { MapPoint, MapRect } from '../../core/scenes/district/district-map'
  * The camp's ground as a height over every painting px (ticket #3303,
  * step 3) — a PURE module. No three.js, no DOM, no fetch: it takes the
  * decoded heightmap as bytes and answers questions a spec can ask against
- * the committed PNG, and `camp-terrain.ts` builds its mesh from the same
+ * the committed PNG, and `camp-3d-ground.ts` builds its mesh from the same
  * answers, so the ground the walker is told about and the ground that is
  * drawn cannot disagree.
  *
