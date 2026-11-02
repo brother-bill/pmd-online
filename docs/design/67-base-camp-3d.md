@@ -216,7 +216,7 @@ B3D-5, #1245, with the slots in B3D-11, #1254.
   enforces and `docs/asset-attribution.md` documents. A `tiered` row ships one
   GLB per video tier, `models/<id>.<tier>.glb` (`phone`, `desktop`, `high`,
   `modelFilePath`), loaded at the tier `GraphicsSettings.modelTier` names
-  when the view opened.
+  (§9.1).
 - **`load(id, placeholder)`** returns the caller's placeholder itself, **with
   no request at all**, for a row that is not shipped. For a shipped row it
   HEAD-checks the CDN URL (`BALANCE.modelHeadTimeoutMs`, 8 s), then fetches it
@@ -227,11 +227,23 @@ B3D-5, #1245, with the slots in B3D-11, #1254.
   - A timeout goes to the injected `onTimeout`. The camp view wires that to
     `ConnectionHealthService.record('timeout', …)`, because a slow edge is
     the banner's business and never a 404.
-- **The loaders are lazy.** `createGltfParser` reaches GLTFLoader and
-  DRACOLoader only by dynamic `import()`, so they form their own chunk and
-  load only for a shipped slot (`pmd-model-library-chunk.spec.ts`). The Draco
-  decoder is served by the app itself: `angular.json` copies three's
-  `examples/jsm/libs/draco/gltf` to `/draco/` (`DRACO_DECODER_PATH`).
+  - **A tiered row** (#3531) tries its tier, then each tier BELOW it, never
+    above (`model-tiers.ts`, `modelFileCandidates`). The CDN's
+    `models/manifest.json` lists each model's tiers with their byte sizes
+    (`scripts/derive-model-tiers.ts` writes it): a listed file is fetched
+    with no HEAD, an unlisted tier is skipped, and a model the manifest does
+    not name (or no manifest) is HEAD-checked tier by tier. `setTier` moves
+    later loads, and `releaseUnused` frees the files nothing stands as any
+    more. Bytes the 2D camp fetched ahead (`ModelPrefetchService`) are taken
+    instead of downloaded.
+- **The loaders are lazy.** `createGltfParser` reaches GLTFLoader,
+  DRACOLoader and, given the view's renderer, KTX2Loader only by dynamic
+  `import()`, so they form their own chunks and load only for a shipped slot
+  (`pmd-model-library-chunk.spec.ts`, 41,092 B gzip together). Both decoders
+  are served by the app itself: `angular.json` copies three's
+  `examples/jsm/libs/draco/gltf` to `/draco/` (`DRACO_DECODER_PATH`) and its
+  Basis transcoder to `/basis/` (`BASIS_TRANSCODER_PATH`), both lazy in the
+  service worker (`ngsw-config.spec.ts`).
 - **Owner, 2026-11-02: models render SMOOTH**, with linear texture filtering
   and normal shading, never nearest-filtered, whatever the file's samplers
   say. The library sets both. A file's front faces +Z, where the camp's
@@ -550,26 +562,80 @@ home-arrival beat) refused while any 3D view was open, and
 
 ## §9 Phone tiers, with the measured numbers
 
-**Today (on `main`) the view has two qualities.** Full is the `high` preset and
-Light is the `low` preset (`graphicsForQuality`), until #3531 gives the presets
-their own control.
+### 9.1 Settings → Video (#3531)
 
-| | Full (`high`) | Light (`low`) |
-|---|---|---|
-| Pixel ratio | `min(dpr, 2) × 1` | `min(dpr, 2) × 0.75` |
-| Sun shadow map | 2048, PCF | none (contact blobs instead) |
-| AO / bloom | GTAO and bloom (lazy post chain) | neither |
-| Cover density / draw distance | 0.85 / 90 | 0.35 / 45 |
-| Model tier | `desktop` | `phone` |
+The camp draws at the row `GraphicsSettingsService.settings` holds
+(`core/services/graphics/`), and the view applies every change live
+(`setGraphics`, `setLimits`). The presets are the vertical slice's table,
+`GRAPHICS.presets` (`shared/config/graphics.config.ts`):
+
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| Textures (model tier) | 512 (`phone`) | 512 (`phone`) | 1024 (`desktop`) | 2048 (`high`) |
+| Sun shadow map | off (contact blobs) | 1024 | 2048 | 4096 |
+| AO / bloom | off / off | off / on | on / on | on / on |
+| Foliage density / draw distance | 0.35 / 45 | 0.6 / 65 | 0.85 / 90 | 1.0 / 130 |
+| Render scale (× `min(dpr, cap)`) | 0.75 | 1.0 | 1.0 | 1.5 |
+| Trees as impostors from | 22 | 30 | 40 | 70 |
+
+- **The settings section** (`VideoSettingsSectionComponent`, in the Settings
+  dialog): Quality as a radio group (Auto, Low, Medium, High, Ultra, and
+  Custom once an Advanced control has moved), each with one line; "Reset to
+  Auto"; and an Advanced disclosure with texture resolution (512/1024/2048,
+  which moves the model tier with it), shadows (Off/Low/Medium/High: the
+  presets' four maps), ambient occlusion, bloom, foliage density, draw
+  distance, render scale (50 to 150 %, because Ultra's row is 1.5), and two
+  caps beside the preset: the device pixel ratio cap (1, 1.5, 2; default 2,
+  the slice's `min(dpr, 2)`) and the frame rate cap (30, 60, unlimited).
+  Changing a control makes the quality Custom; a cap never does. Native
+  radios and checkboxes, `libGameRange` and `libGameBtn`, as the rest of the
+  dialog. Copy is `story.settings.video.*`.
+- **Per device, never synced:** localStorage `pmd:graphics`. A first visit
+  carries the old two-step choice over (`pmd:3d-quality`: Light is Low, Full
+  is High).
+- **Auto** (`GraphicsAutoRun`, fed the view's drawn frames): with no verdict
+  on this device, it guesses from the view's own context's GPU string,
+  `navigator.deviceMemory` (8 GB where hidden) and whether the screen is a
+  phone (`UI_PHONE_LAYOUT_QUERY`), by the slice's rule (`guessGraphicsPreset`;
+  any software renderer the graphics notice knows is Low). It then times
+  frames 20 to 80 once (`GraphicsFrameProbe`): under 38 fps one preset down,
+  over 58 fps on 8 GB or more one up. The verdict is stored, so later visits
+  open straight at it. After that a watch (`GraphicsFpsWatchdog`) steps Auto
+  down one preset whenever the camp holds under 45 fps for 10 s (whole
+  seconds; a gap over 0.5 s, a hidden tab, starts it again), and the view
+  says so ONCE per device, in a status line with an OK button. The watch
+  sleeps under a 30 fps cap. Choosing Auto or "Reset to Auto" forgets the
+  verdict, so the next 3D camp measures again.
+- **The fps cap** is `GraphicsFrameCap` in the scene's RAF loop: a tick up to
+  a quarter interval early still draws, so 60 on a jittery 60 Hz display
+  draws every frame and 30 draws every other.
+- **The model tier swaps live.** A new `modelTier` sets the library's tier
+  and re-asks for every model that stands (`Camp3dProps.reloadModels`); each
+  old model stays until its new file lands, and then the old files are freed.
+  While every slot is a placeholder, nothing is asked for.
+- **Prefetch.** While the 2D camp offers 3D, `Camp3dWalkHostComponent` asks
+  `ModelPrefetchService` to fetch the house's, the standing pieces' and the
+  crop beds' files at the preset's tier (`camp3dPrefetchModelIds`), only
+  files the manifest lists and at most `GRAPHICS.prefetchMaxBytes` (12 MB)
+  held. The view's library takes them. With no shipped tiered model, not even
+  the manifest is asked for.
+- **Tiers from masters:** `pnpm run models:tiers -- derive <master.glb> <id>`
+  (`scripts/derive-model-tiers.ts`) cuts each tier to `GRAPHICS.tiers`
+  (the slice's "Prop tiers": 45k/15k/4k triangles, ×0.3 with `--small`;
+  2048/1024/512 textures with its unsharp mask) and encodes the textures as
+  KTX2 (or `--textures webp` at the slice's qualities), then writes
+  `manifest.json` beside them. `upload [--live]` hands the staging folder to
+  the asset pipeline's `upload.sh models`; it is a dry run without `--live`.
+  The tools live in their own prefix (the script's header), not in the
+  workspace.
+- **Only the camp reads it today.** The home, Colosseum and lake views still
+  read the two-step `ThreeQualitySettingService` (Auto/Full/Light).
 
 - **Owner, 2026-11-02: the slice's table overrides the original brief.** The
   brief said both tiers would have no shadow map and Light would have a pixel
-  ratio cap of 1. Full has the shadow map from the slice's table, and
-  Light's ratio is the Low preset's. `camp-3d-scene.spec.ts` asserts the new
-  values (#1250's handoff).
-- **Auto** is `ThreeAutoQuality` with `CAMP_3D.autoQuality`: a 1.5 s warm-up,
-  then a 2 s bench at Full. Under 30 fps the session gets Light. The verdict
-  is shared with the other 3D views (`ThreeQualitySettingService`).
+  ratio cap of 1. High has the shadow map from the slice's table, and
+  Low's ratio is the slice's. `camp-3d-scene.spec.ts` asserts the values
+  (#1250's handoff).
 - **Draw calls** on `main` (`camp-3d-scene.spec.ts`, every preset) are at most:
   terrain 1, plus the house (`houseCalls`, 1), plus one per yard piece, one
   per pickup and one per actor, plus `sceneryCalls` (2: the sign and every
@@ -611,8 +677,10 @@ It is not on `main`, so the names below are its own:
 texture counts in a browser. Fleet jobs cannot launch one
 (`config/fleet-e2e-guard.mjs`), and the probe has never run. The target is
 doc 58 §1.7's: at least 30 fps at Light on the software floor. The e2e test
-(§11) records one `camp3d-bench` annotation per CI run at today's quality,
-and that is the only browser number the suite takes.
+(§11) records one `camp3d-bench` annotation per CI run at the device's
+quality, and that is the only browser number the suite takes. Auto's probe
+and watch (§9.1) are the first numbers taken on real players' devices, and
+they are kept on the device only.
 
 ## §10 Accessibility parity
 
@@ -667,7 +735,10 @@ The view meets the room walk view's bar (doc 58 §1.8), held by
   5. E at a yard Crafting Table opens the crafting dialog;
   6. one pickup is taken and its line read;
   7. the bench is recorded as a `camp3d-bench` annotation;
-  8. "2D view" returns, with the choice stored as `2d` and Phaser's frame
+  8. Settings → Video through the real menu (#3531): High, then Low, and the
+     open camp's model tier swaps from `desktop` to `phone`; then "Reset to
+     Auto";
+  9. "2D view" returns, with the choice stored as `2d` and Phaser's frame
      counter moving.
 - **Test API** (`core/services/test-api/test-api.service.ts`, behind
   `environment.debugHooks`):
@@ -676,8 +747,10 @@ The view meets the room walk view's bar (doc 58 §1.8), held by
     chooses 2D for the camp** and awaits the view's close, as it does for
     the room, so a test opens 3D through the real J or the dock's button.
   - `camp3d`: the live renderer's probe, installed by the view while it
-    draws. `state()` gives frames, quality, terrain, time of day, camera,
-    stop, distance, prompt and counts. `bench(ms, phaserParked)` benches
+    draws. `state()` gives frames, graphics (the mode, the preset, the row
+    and the caps the scene draws at), models (the library's tier and the
+    files that loaded), terrain, time of day, camera, stop, distance,
+    prompt and counts. `bench(ms, phaserParked)` benches
     with Phaser headless or parked.
   - `campPickups()` / `takeCampPickup(id)`: list and take a node through the
     scene's real press.
@@ -711,6 +784,7 @@ The B3D ids are #3303's children. The PR numbers are pmd-online's.
 | B3D-12 | #3341 | #1255 | Cutscenes on the 3D camp |
 | B3D-13 | #3342 | #1256 (open) | Phone tiers: the grass draw, measured budgets, bench memory, the phone probe |
 | — | — | this PR | This doc, its index row, doc 58 §5, the app CLAUDE.md helpers |
+| — | #3531 | this job | Settings → Video (presets, Auto, Advanced, caps), the tier manifest and fallback, live tier swap, prefetch, `models:tiers` (§9.1) |
 
 Handoffs: `docs/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
 the superproject's `docs/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).

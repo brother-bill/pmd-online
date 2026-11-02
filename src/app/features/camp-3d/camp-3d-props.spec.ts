@@ -18,11 +18,11 @@ import { asCrop, initialFlowerState } from '../../shared/lib/home/garden';
 import {
     Camp3dProps,
     camp3dHouseUpright,
-    camp3dPieceModelId,
     camp3dSignCard,
     camp3dYardPieces,
     type Camp3dModelSource,
 } from './camp-3d-props';
+import { camp3dPieceModelId } from '../../shared/lib/home/camp-model-ids';
 
 /**
  * What stands on the camp (ticket #3303): the yard's pieces moved from the

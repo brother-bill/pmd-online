@@ -1,5 +1,7 @@
 import { GRAPHICS } from '../../config/graphics.config';
 import type { ModelTier } from '../../config/model-registry';
+import { isSoftwareRenderer } from '../rendering/software-renderer';
+import { isRecord } from '../util/is-record';
 import type { ThreeQuality } from './three-quality.service';
 
 /**
@@ -50,10 +52,152 @@ export function graphicsForQuality(quality: ThreeQuality): GraphicsSettings {
     return graphicsPreset(quality === 'light' ? 'low' : 'high');
 }
 
-/** The renderer's pixel ratio: the device's, clamped, times the render scale. */
-export function graphicsPixelRatio(settings: Pick<GraphicsSettings, 'renderScale'>, devicePixelRatio: number): number {
+/**
+ * The renderer's pixel ratio: the device's, clamped to the player's cap
+ * (absent, `GRAPHICS.maxDevicePixelRatio`), times the render scale.
+ */
+export function graphicsPixelRatio(
+    settings: Pick<GraphicsSettings, 'renderScale'>,
+    devicePixelRatio: number,
+    devicePixelRatioCap: number = GRAPHICS.maxDevicePixelRatio,
+): number {
     const dpr = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
-    return Math.min(dpr, GRAPHICS.maxDevicePixelRatio) * settings.renderScale;
+    return Math.min(dpr, devicePixelRatioCap) * settings.renderScale;
+}
+
+/**
+ * What Settings → Video is set to: Auto, one of the four presets, or Custom
+ * (a preset with one Advanced control changed: the slice's rule, "changing
+ * any single control switches the preset to Custom").
+ */
+export type GraphicsMode = 'auto' | GraphicsPreset | 'custom';
+
+export const GRAPHICS_MODES: readonly GraphicsMode[] = ['auto', ...GRAPHICS_PRESET_ORDER, 'custom'];
+
+export function isGraphicsMode(value: unknown): value is GraphicsMode {
+    return typeof value === 'string' && (GRAPHICS_MODES as readonly string[]).includes(value);
+}
+
+export function isGraphicsPreset(value: unknown): value is GraphicsPreset {
+    return typeof value === 'string' && (GRAPHICS_PRESET_ORDER as readonly string[]).includes(value);
+}
+
+/**
+ * The two limits beside the preset: neither is a column of the slice's
+ * table, so changing one never makes the preset Custom.
+ */
+export interface GraphicsLimits {
+    /** `devicePixelRatio` is clamped to this before the render scale multiplies it. */
+    readonly devicePixelRatioCap: number;
+    /** Frames per second the view draws at most; 0 is no cap. */
+    readonly fpsCap: number;
+}
+
+export const DEFAULT_GRAPHICS_LIMITS: GraphicsLimits = {
+    devicePixelRatioCap: GRAPHICS.maxDevicePixelRatio,
+    fpsCap: 0,
+};
+
+/** The Advanced controls, each a column of `GraphicsSettings` (the texture size carries its model tier). */
+export type GraphicsControl =
+    | 'textureSize'
+    | 'shadowMapSize'
+    | 'ambientOcclusion'
+    | 'bloom'
+    | 'foliageDensity'
+    | 'drawDistance'
+    | 'renderScale';
+
+/** The model tier that ships textures of `size`: the nearest of `GRAPHICS.controls.textureSizes`. */
+export function tierForTextureSize(size: number): { readonly size: number; readonly tier: ModelTier } {
+    const rows = GRAPHICS.controls.textureSizes;
+    return rows.reduce((best, row) => (Math.abs(row.size - size) < Math.abs(best.size - size) ? row : best), rows[0]);
+}
+
+/** `value` on the control's range: clamped, then snapped to its step (an unreadable value is `fallback`). */
+function onRange(value: number, range: { readonly min: number; readonly max: number; readonly step: number }, fallback: number): number {
+    if (!Number.isFinite(value)) return fallback;
+    const clamped = Math.min(range.max, Math.max(range.min, value));
+    const steps = Math.round((clamped - range.min) / range.step);
+    // Rounded to the step's decimals, so 0.35 + 13 × 0.05 is 1, not 0.9999…
+    return Math.min(range.max, Number((range.min + steps * range.step).toFixed(4)));
+}
+
+function nearestOf(value: number, choices: readonly number[]): number {
+    return choices.reduce((best, choice) => (Math.abs(choice - value) < Math.abs(best - value) ? choice : best), choices[0]);
+}
+
+/**
+ * `base` with one Advanced control changed, every value held to the
+ * control's own choices. A texture size moves the model tier with it, and a
+ * draw distance pulls the impostor distance in to it (a tree past the draw
+ * distance is not drawn at all).
+ */
+export function withGraphicsControl<K extends GraphicsControl>(base: GraphicsSettings, control: K, value: GraphicsSettings[K]): GraphicsSettings {
+    const { controls } = GRAPHICS;
+    switch (control) {
+        case 'textureSize': {
+            const row = tierForTextureSize(Number(value));
+            return { ...base, textureSize: row.size, modelTier: row.tier };
+        }
+        case 'shadowMapSize':
+            return { ...base, shadowMapSize: nearestOf(Number(value), controls.shadowMapSizes) };
+        case 'ambientOcclusion':
+            return { ...base, ambientOcclusion: value === true };
+        case 'bloom':
+            return { ...base, bloom: value === true };
+        case 'foliageDensity':
+            return { ...base, foliageDensity: onRange(Number(value), controls.foliageDensity, base.foliageDensity) };
+        case 'drawDistance': {
+            const drawDistance = onRange(Number(value), controls.drawDistance, base.drawDistance);
+            return { ...base, drawDistance, impostorFrom: Math.min(base.impostorFrom, drawDistance) };
+        }
+        case 'renderScale':
+            return { ...base, renderScale: onRange(Number(value), controls.renderScale, base.renderScale) };
+        default:
+            return base;
+    }
+}
+
+/**
+ * A stored Custom row, read back: every column from `fallback` that is
+ * missing or unreadable, then each held to its control (so a hand-edited
+ * value cannot ask the renderer for a 64k shadow map). Null for no record.
+ */
+export function parseGraphicsSettings(value: unknown, fallback: GraphicsSettings): GraphicsSettings | null {
+    if (!isRecord(value)) return null;
+    const num = (key: keyof GraphicsSettings): number => {
+        const v = value[key];
+        return typeof v === 'number' && Number.isFinite(v) ? v : (fallback[key] as number);
+    };
+    const bool = (key: 'ambientOcclusion' | 'bloom'): boolean => (typeof value[key] === 'boolean' ? (value[key] as boolean) : fallback[key]);
+    let settings: GraphicsSettings = { ...fallback, impostorFrom: Math.max(0, num('impostorFrom')) };
+    settings = withGraphicsControl(settings, 'textureSize', num('textureSize'));
+    settings = withGraphicsControl(settings, 'shadowMapSize', num('shadowMapSize'));
+    settings = withGraphicsControl(settings, 'ambientOcclusion', bool('ambientOcclusion'));
+    settings = withGraphicsControl(settings, 'bloom', bool('bloom'));
+    settings = withGraphicsControl(settings, 'foliageDensity', num('foliageDensity'));
+    settings = withGraphicsControl(settings, 'drawDistance', num('drawDistance'));
+    settings = withGraphicsControl(settings, 'renderScale', num('renderScale'));
+    return settings;
+}
+
+/** Stored limits, read back: each one of its control's choices, else the default. */
+export function parseGraphicsLimits(value: unknown): GraphicsLimits {
+    if (!isRecord(value)) return DEFAULT_GRAPHICS_LIMITS;
+    const { devicePixelRatioCaps, fpsCaps } = GRAPHICS.controls;
+    const dpr = value['devicePixelRatioCap'];
+    const fps = value['fpsCap'];
+    return {
+        devicePixelRatioCap: (devicePixelRatioCaps as readonly unknown[]).includes(dpr) ? (dpr as number) : DEFAULT_GRAPHICS_LIMITS.devicePixelRatioCap,
+        fpsCap: (fpsCaps as readonly unknown[]).includes(fps) ? (fps as number) : DEFAULT_GRAPHICS_LIMITS.fpsCap,
+    };
+}
+
+/** One preset down, or the same at Low: the watchdog's step. */
+export function stepDownGraphicsPreset(preset: GraphicsPreset): GraphicsPreset {
+    const index = GRAPHICS_PRESET_ORDER.indexOf(preset);
+    return GRAPHICS_PRESET_ORDER[Math.max(0, index - 1)];
 }
 
 /** What Auto knows about the device before it has drawn a frame. */
@@ -62,8 +206,32 @@ export interface GraphicsDevice {
     readonly gpu: string;
     /** `navigator.deviceMemory`, GB, where the browser tells. */
     readonly memoryGb?: number;
-    /** A phone or tablet user agent. */
+    /** A phone or tablet: its user agent says so, or its screen is phone-sized (`UI_PHONE_LAYOUT_QUERY`). */
     readonly mobile: boolean;
+}
+
+/** What `detectGraphicsDevice` reads off `navigator`: a spec hands in its own. */
+export interface GraphicsNavigator {
+    readonly userAgent?: string;
+    readonly deviceMemory?: unknown;
+    readonly userAgentData?: { readonly mobile?: unknown } | null;
+}
+
+const MOBILE_USER_AGENT = /android|iphone|ipad|ipod|mobile/i;
+
+/**
+ * Auto's inputs: the GPU string the view's own context tells, the memory
+ * and kind of device `navigator` tells, and whether the screen is
+ * phone-sized (`PhoneLayoutService.phone`).
+ */
+export function detectGraphicsDevice(gpu: string, nav: GraphicsNavigator | undefined, phoneScreen: boolean): GraphicsDevice {
+    const memory = nav?.deviceMemory;
+    const uaMobile = nav?.userAgentData?.mobile === true || MOBILE_USER_AGENT.test(nav?.userAgent ?? '');
+    return {
+        gpu,
+        ...(typeof memory === 'number' && Number.isFinite(memory) && memory > 0 ? { memoryGb: memory } : {}),
+        mobile: uaMobile || phoneScreen,
+    };
 }
 
 function memoryOf(device: Pick<GraphicsDevice, 'memoryGb'>): number {
@@ -78,7 +246,7 @@ function memoryOf(device: Pick<GraphicsDevice, 'memoryGb'>): number {
 export function guessGraphicsPreset(device: GraphicsDevice): GraphicsPreset {
     const gpu = device.gpu.toLowerCase();
     const memory = memoryOf(device);
-    if (/swiftshader|llvmpipe|software/.test(gpu)) return 'low';
+    if (isSoftwareRenderer({ canvasFallback: false, rendererName: gpu })) return 'low';
     if (device.mobile || /mali|adreno|powervr|apple gpu/.test(gpu)) {
         return memory >= GRAPHICS.auto.mobileMediumMinGb ? 'medium' : 'low';
     }
@@ -104,4 +272,110 @@ export function readGpuRenderer(gl: Pick<WebGLRenderingContext, 'getExtension' |
     if (!info) return '';
     const value: unknown = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
     return typeof value === 'string' ? value : '';
+}
+
+/**
+ * Auto's probe as frames arrive: the rate between frame `fromFrame` and
+ * frame `toFrame` (`GRAPHICS.probe`), counted from the first frame this
+ * sees. `frame()` answers that rate once, on the last frame, and null on
+ * every other.
+ */
+export class GraphicsFrameProbe {
+    private frames = 0;
+    private startMs: number | null = null;
+    private done = false;
+
+    constructor(private readonly config: Pick<typeof GRAPHICS.probe, 'fromFrame' | 'toFrame'> = GRAPHICS.probe) {}
+
+    get finished(): boolean {
+        return this.done;
+    }
+
+    frame(nowMs: number): number | null {
+        if (this.done) return null;
+        this.frames += 1;
+        if (this.frames === this.config.fromFrame) this.startMs = nowMs;
+        if (this.frames < this.config.toFrame || this.startMs === null) return null;
+        this.done = true;
+        const elapsed = nowMs - this.startMs;
+        return elapsed > 0 ? ((this.config.toFrame - this.config.fromFrame) * 1000) / elapsed : Infinity;
+    }
+}
+
+/**
+ * Auto's watch (`GRAPHICS.watchdog`): `frame()` answers true once the view
+ * has drawn under `belowFps` for `forMs` on end, then starts over. It
+ * judges whole seconds, so one slow frame in a smooth second is not
+ * slowness, and a gap over `gapMs` between frames (a hidden tab) starts the
+ * window again.
+ */
+export class GraphicsFpsWatchdog {
+    private lastMs: number | null = null;
+    private secondStart = 0;
+    private secondFrames = 0;
+    private slowSince: number | null = null;
+
+    constructor(private readonly config: typeof GRAPHICS.watchdog = GRAPHICS.watchdog) {}
+
+    /** Does an fps cap leave the watch anything to judge? A cap at or under its threshold is the player's chosen rate. */
+    static watches(fpsCap: number, config: typeof GRAPHICS.watchdog = GRAPHICS.watchdog): boolean {
+        return fpsCap === 0 || fpsCap > config.belowFps;
+    }
+
+    reset(): void {
+        this.lastMs = null;
+        this.slowSince = null;
+        this.secondFrames = 0;
+    }
+
+    frame(nowMs: number): boolean {
+        if (this.lastMs === null || nowMs - this.lastMs > this.config.gapMs) {
+            this.lastMs = nowMs;
+            this.secondStart = nowMs;
+            this.secondFrames = 0;
+            this.slowSince = null;
+            return false;
+        }
+        this.lastMs = nowMs;
+        this.secondFrames += 1;
+        const elapsed = nowMs - this.secondStart;
+        if (elapsed < 1000) return false;
+        const fps = (this.secondFrames * 1000) / elapsed;
+        if (fps >= this.config.belowFps) this.slowSince = null;
+        else this.slowSince ??= this.secondStart;
+        this.secondStart = nowMs;
+        this.secondFrames = 0;
+        if (this.slowSince !== null && nowMs - this.slowSince >= this.config.forMs) {
+            this.slowSince = null;
+            return true;
+        }
+        return false;
+    }
+}
+
+/**
+ * The fps cap's gate (`GraphicsLimits.fpsCap`), asked on every animation
+ * frame: is this one due a draw? A tick up to a quarter of the interval
+ * early still draws, so a 60 cap on a 60 Hz display that jitters draws every
+ * frame, and a 30 cap draws every other; a view that fell behind starts
+ * the count again rather than drawing a burst to catch up. 0 is no cap.
+ */
+export class GraphicsFrameCap {
+    private nextMs: number | null = null;
+
+    constructor(private fps = 0) {}
+
+    setFps(fps: number): void {
+        if (fps === this.fps) return;
+        this.fps = fps;
+        this.nextMs = null;
+    }
+
+    due(nowMs: number): boolean {
+        if (this.fps <= 0) return true;
+        const interval = 1000 / this.fps;
+        if (this.nextMs !== null && nowMs < this.nextMs - interval / 4) return false;
+        this.nextMs = this.nextMs === null || nowMs - this.nextMs > interval ? nowMs + interval : this.nextMs + interval;
+        return true;
+    }
 }

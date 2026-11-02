@@ -752,6 +752,15 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     timeout to `ConnectionHealthService.record`, never as a 404. GLTF and
     Draco stay dynamic imports (`pmd-model-library-chunk.spec.ts`), and
     models render smooth (owner). Never a bare `GLTFLoader`.
+  - **Video settings:** `GraphicsSettingsService` (`core/services/graphics/`)
+    is THE store a 3D view reads (`settings`, `limits`), applied live; its
+    presets are `GRAPHICS` (`shared/config/graphics.config.ts`, the camp
+    slice's table, never new numbers), Auto is `GraphicsAutoRun` fed the
+    view's drawn frames, and a model's tier file comes from
+    `modelFileCandidates` (`model-tiers.ts`, the CDN's
+    `models/manifest.json`, falling back DOWN). Tiers are derived with
+    `pnpm run models:tiers` (doc 67 §9.1). Only the camp reads it yet; the
+    home, Colosseum and lake still read `ThreeQualitySettingService`.
   - **There is no `ThreeStage`.** B3D-1 was never built (doc 67 §3.1), so
     `Home3dScene` and `Camp3dScene` each carry the same renderer
     lifecycle: `createRenderer`, a RAF loop that hands a throw to

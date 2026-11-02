@@ -5,6 +5,7 @@ import { vi, type Mock } from 'vitest';
 
 import { AssetService } from '../app/core/services/asset.service';
 import { CrashReportService } from '../app/core/services/crash-report/crash-report.service';
+import { GraphicsSettingsService } from '../app/core/services/graphics/graphics-settings.service';
 import { DialogService } from '../app/core/services/dialog/dialog.service';
 import { Camp3dWalkService, type PlotFacts, type PlotFrame } from '../app/core/services/home/camp-3d-walk.service';
 import { GardenService } from '../app/core/services/home/garden.service';
@@ -17,7 +18,14 @@ import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from 
 import type { CampHeightfield } from '../app/features/camp-3d/camp-heightfield';
 import { SheetLoaderService } from '../app/shared/lib/dungeon/sheets/sheet-loader.service';
 import { StageSetCamera } from '../app/shared/lib/three/stage-set-camera';
-import { ThreeQualitySettingService, type ThreeQuality } from '../app/shared/lib/three/three-quality.service';
+import {
+    DEFAULT_GRAPHICS_LIMITS,
+    graphicsPreset,
+    type GraphicsLimits,
+    type GraphicsPreset,
+    type GraphicsSettings,
+} from '../app/shared/lib/three/graphics-settings';
+import type { PmdModelLibraryStats } from '../app/shared/lib/three/pmd-model-library';
 import { campTestField } from './camp-3d-field';
 import { fakeDialogService } from './fakes/dialog';
 import type { FakeTranslation } from './fakes/translation';
@@ -32,7 +40,10 @@ export class FakeCamp3dScene {
     readonly stageCamera = new StageSetCamera({ reducedMotion: true });
     readonly start: Mock<() => void> = vi.fn();
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
-    readonly setQuality: Mock<(quality: ThreeQuality) => void> = vi.fn();
+    readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
+    readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
+    /** The GPU string the context tells: Auto's first input. */
+    readonly gpuRenderer: Mock<() => string> = vi.fn(() => '');
     readonly setReducedMotion: Mock<(on: boolean) => void> = vi.fn();
     readonly setTimeOfDay: Mock<(time: string) => void> = vi.fn();
     readonly dispose: Mock<() => void> = vi.fn();
@@ -40,7 +51,9 @@ export class FakeCamp3dScene {
     /** Where a plot px lands on the canvas: x as is, y lifted by 100 px a world unit. */
     readonly plotToCanvas = vi.fn((px: number, py: number, lift: number) => ({ x: px + 0.4, y: py - lift * 100 }));
     timeOfDay = 'golden';
-    currentQuality: ThreeQuality = 'full';
+    currentGraphics: GraphicsSettings = graphicsPreset('high');
+    currentLimits: GraphicsLimits = DEFAULT_GRAPHICS_LIMITS;
+    modelStats = (): PmdModelLibraryStats => ({ tier: this.currentGraphics.modelTier, files: [] });
     frameCount = () => 7;
     cameraState = () => ({ x: 0, y: 4, z: 6 });
     counts = () => ({ actors: 1, actorsShown: 1 });
@@ -90,7 +103,8 @@ export interface Camp3dViewRig {
     readonly reported: ReturnType<typeof vi.fn>;
     readonly game: { canvas: HTMLCanvasElement; loop: { callback: (time: number, delta: number) => void }; headlessStep: ReturnType<typeof vi.fn> };
     readonly ownStep: ReturnType<typeof vi.fn>;
-    readonly quality: { mode: ReturnType<typeof signal<'auto' | ThreeQuality>>; autoPicked: ReturnType<typeof signal<ThreeQuality | null>>; recordAuto: ReturnType<typeof vi.fn> };
+    /** Settings → Video's store, the real one (localStorage is reset per test). */
+    readonly graphics: GraphicsSettingsService;
     readonly dialogsOpen: ReturnType<typeof signal<boolean>>;
     readonly bindings: InputBindingsService;
     /** Let the mount's awaits land, then render. */
@@ -104,6 +118,8 @@ export interface Camp3dViewOptions {
     readonly facts?: PlotFacts | null;
     readonly field?: () => Promise<CampHeightfield>;
     readonly phaseHour?: number;
+    /** Settings → Video's choice as the view opens; absent, High, so Auto measures nothing unless a spec asks. */
+    readonly graphicsMode?: GraphicsPreset | 'auto';
 }
 
 /** Configure TestBed and create the view (not yet rendered: call `settle`). */
@@ -121,7 +137,6 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         return made as unknown as Camp3dScene;
     });
     const loadField = vi.fn(options.field ?? (() => Promise.resolve(campTestField())));
-    const quality = { mode: signal<'auto' | ThreeQuality>('full'), autoPicked: signal<ThreeQuality | null>(null), recordAuto: vi.fn() };
     const dialogsOpen = signal(false);
     const facts = options.facts === undefined ? CAMP_FACTS : options.facts;
     // Noon by default: the town's `day` keyframe.
@@ -139,12 +154,13 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: SheetLoaderService, useValue: { get: () => undefined } },
             { provide: TranslationService, useValue: options.translation },
             { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
-            { provide: ThreeQualitySettingService, useValue: quality },
             { provide: TownLightingService, useValue: { now: () => at, profile: () => ({}) } },
             { provide: CAMP_3D_SCENE_FACTORY, useValue: createScene },
             { provide: CAMP_3D_HEIGHTFIELD, useValue: loadField },
         ],
     }).compileComponents();
+    const graphics = TestBed.inject(GraphicsSettingsService);
+    graphics.setMode(options.graphicsMode ?? 'high');
     const fixture = TestBed.createComponent(Camp3dViewComponent);
     const lost = vi.fn();
     fixture.componentInstance.lostContext.subscribe(lost);
@@ -166,7 +182,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         reported,
         game,
         ownStep,
-        quality,
+        graphics,
         dialogsOpen,
         bindings: TestBed.inject(InputBindingsService),
         settle: async () => {

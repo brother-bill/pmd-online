@@ -3,7 +3,9 @@ import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/test
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { Camp3dWalkService } from '../../../../core/services/home/camp-3d-walk.service';
+import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
+import { Camp3dWalkService, type PlotFacts } from '../../../../core/services/home/camp-3d-walk.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
@@ -30,7 +32,9 @@ async function render() {
         to3d: vi.fn(),
         contextLost: vi.fn(),
         dismissInterruption: vi.fn(),
+        plotFacts: vi.fn((): PlotFacts | null => FACTS),
     };
+    const prefetch = { prefetch: vi.fn(async () => undefined) };
     const boundPrompt = vi.fn((label: string) => (binding() ? `[${binding()}] ${label}` : label));
     TestBed.configureTestingModule({
         imports: [Camp3dWalkHostComponent],
@@ -40,6 +44,7 @@ async function render() {
             { provide: InputDeviceService, useValue: { boundPrompt } },
             { provide: InputBindingsService, useValue: { keysFor: () => ['j'], bindings: signal({}) } },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: ModelPrefetchService, useValue: prefetch },
         ],
     });
     await TestBed.compileComponents();
@@ -47,8 +52,18 @@ async function render() {
     fixture.detectChanges();
     await fixture.whenStable();
     const el: HTMLElement = fixture.nativeElement;
-    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el };
+    return { fixture, open, offered, interrupted, binding, boundPrompt, walk, el, prefetch };
 }
+
+/** A camp with a house and a bench in its yard: the two slots worth fetching ahead. */
+const FACTS: PlotFacts = {
+    terrainId: 'forest',
+    painting: { key: 'forest-below', image: 'feature/district/forest.png', w: 320, h: 320 },
+    yardOrigin: { x: 96, y: 96 },
+    yard: { id: 'exterior', w: 6, h: 6, placed: [{ instanceId: 'b1', furnitureId: 'bench', x: 0, y: 0, rot: 0, layer: 'object' }] },
+    house: { structure: 'house', sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } },
+    sign: null,
+};
 
 /** The game's one HUD dock, beside the host as phaser-game.component.html mounts it. */
 function renderDock() {
@@ -63,6 +78,25 @@ describe('Camp3dWalkHostComponent (ticket #3303, B3D-10)', () => {
     beforeAll(() => { restoreMetadata = skipDeferredMetadata(Camp3dWalkHostComponent); });
     afterAll(() => restoreMetadata());
     afterEach(() => TestBed.resetTestingModule());
+
+    it('fetches the camp\'s models ahead at the video preset\'s tier while 2D offers 3D, and again when the tier changes', async () => {
+        const { fixture, open, offered, prefetch } = await render();
+        // In 3D the view asks for its own.
+        expect(prefetch.prefetch).not.toHaveBeenCalled();
+        open.set(false);
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(prefetch.prefetch).toHaveBeenCalledTimes(1);
+        expect(prefetch.prefetch).toHaveBeenLastCalledWith(['house_house', 'bench'], 'desktop');
+        TestBed.inject(GraphicsSettingsService).setMode('low');
+        TestBed.tick();
+        expect(prefetch.prefetch).toHaveBeenLastCalledWith(['house_house', 'bench'], 'phone');
+        // No offer, no prefetch.
+        offered.set(false);
+        TestBed.inject(GraphicsSettingsService).setMode('ultra');
+        TestBed.tick();
+        expect(prefetch.prefetch).toHaveBeenCalledTimes(2);
+    });
 
     it('says the camp is building while the chunk loads, and offers 2D if it never does', async () => {
         const { fixture, el, walk } = await render();

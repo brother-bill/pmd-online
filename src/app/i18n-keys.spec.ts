@@ -79,6 +79,7 @@ import type { DojoHazards, DojoItems, DojoMode } from './shared/lib/multiplayer/
 import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
 import type { LoadingStatus } from './core/services/scene/scene-loading.service';
 import type { StatusWeather } from './shared/lib/status/describe-status';
+import { GRAPHICS_MODES } from './shared/lib/three/graphics-settings';
 
 /**
  * Every i18n key the app names has an English row.
@@ -285,6 +286,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // dungeon.scene's WEATHER_FLAVOR_KEYS — the floor weathers, which are the panel's.
     'dungeon.log.weather.flavor.*': one(STATUS_WEATHERS),
     'story.status.weather.*': one(STATUS_WEATHERS),
+    // Settings → Video's quality rows and the camp's step-down notice: every `GraphicsMode`.
+    'story.settings.video.preset.*.name': one(GRAPHICS_MODES),
+    'story.settings.video.preset.*.desc': one(GRAPHICS_MODES),
     'story.status.state.*': one(STATUS_TYPES),
     // status-name.ts's statusNameKey: the HUD chip's name.
     'dungeon.status.name.*': one(STATUS_TYPES),

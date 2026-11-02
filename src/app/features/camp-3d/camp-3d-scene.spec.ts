@@ -250,7 +250,7 @@ describe('Camp3dScene — build and dispose', () => {
     });
 
     it('frees every geometry, material, texture and render target on dispose, then forces the context lost', async () => {
-        const { scene, three } = build({ quality: 'full' });
+        const { scene, three } = build({ graphics: graphicsPreset('high') });
         await run(scene);
         const freed: ReturnType<typeof vi.spyOn>[] = [];
         three.traverse(child => {
@@ -420,7 +420,7 @@ describe('Camp3dScene — draw-call budget and quality', () => {
             id: EXTERIOR_ID, w: 6, h: 6,
             placed: Array.from({ length: 36 }, (_, n) => item(CARD.id, n % 6, Math.floor(n / 6))),
         };
-        const { scene, three } = build({ yard: many, quality: 'light' });
+        const { scene, three } = build({ yard: many, graphics: graphicsPreset('low') });
         await run(scene);
         expect(scene.counts().shadows).toBe(36);
         expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
@@ -428,14 +428,13 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         scene.dispose();
     });
 
-    it('Full is High: pixel ratio 2, the sun\'s 2048 shadow map instead of contact blobs; Light is Low: 1.5, no shadow map, the blobs', async () => {
+    it('opens at High: pixel ratio 2, the sun\'s 2048 shadow map instead of contact blobs; Low: 1.5, no shadow map, the blobs', async () => {
         const { scene, three } = build();
         await run(scene, 1);
         const shadows = three.getObjectByName('camp-3d-shadows')!;
         const sun = three.children.find((child): child is THREE.DirectionalLight => child instanceof THREE.DirectionalLight)!;
         const gpu = HeadlessCamp3dScene.gpu;
         scene.resize(1920, 1080, 3);
-        expect(scene.currentQuality).toBe('full');
         expect(scene.currentGraphics).toEqual(graphicsPreset('high'));
         expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(2);
         expect(gpu.shadowMap.enabled).toBe(true);
@@ -445,22 +444,22 @@ describe('Camp3dScene — draw-call budget and quality', () => {
         expect(sun.shadow.intensity).toBe(CAMP_3D.look.shadow.intensity);
         expect(shadows.visible).toBe(false);
 
-        scene.setQuality('light');
+        scene.setGraphics(graphicsPreset('low'));
         expect(scene.currentGraphics).toEqual(graphicsPreset('low'));
         expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(1.5);
         expect(gpu.shadowMap.enabled).toBe(false);
         expect(sun.castShadow).toBe(false);
         expect(shadows.visible).toBe(true);
 
-        scene.setQuality('full');
+        scene.setGraphics(graphicsPreset('high'));
         expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(2);
         expect(gpu.shadowMap.enabled).toBe(true);
         expect(shadows.visible).toBe(false);
         scene.dispose();
     });
 
-    it('starts at Light without a shadow map when told to', () => {
-        const { scene, three } = build({ quality: 'light' });
+    it('starts at Low without a shadow map when told to', () => {
+        const { scene, three } = build({ graphics: graphicsPreset('low') });
         scene.resize(800, 600, 2);
         expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(1.5);
         expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
@@ -508,11 +507,44 @@ describe('Camp3dScene — video settings (#3531)', () => {
     });
 
     it('never loads the post chain at Low', async () => {
-        const { scene } = build({ quality: 'light' });
+        const { scene } = build({ graphics: graphicsPreset('low') });
         const load = vi.spyOn(scene as unknown as { loadPost(): Promise<CampPost> }, 'loadPost');
         await run(scene, 2);
         expect(load).not.toHaveBeenCalled();
         expect(HeadlessCamp3dScene.post.render).not.toHaveBeenCalled();
+        scene.dispose();
+    });
+
+    it('caps the device pixel ratio at the player\'s cap, live, under the render scale', () => {
+        const { scene } = build({ graphics: graphicsPreset('high'), limits: { devicePixelRatioCap: 1, fpsCap: 0 } });
+        scene.resize(1920, 1080, 3);
+        expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(1);
+        scene.setLimits({ devicePixelRatioCap: 1.5, fpsCap: 0 });
+        expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(1.5);
+        scene.setGraphics(graphicsPreset('ultra'));
+        expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(2.25);
+        expect(scene.currentLimits).toEqual({ devicePixelRatioCap: 1.5, fpsCap: 0 });
+        scene.dispose();
+    });
+
+    it('draws every other tick of a 60 Hz display under a 30 fps cap, and every tick with no cap', async () => {
+        const { scene } = build({ limits: { devicePixelRatioCap: 2, fpsCap: 30 } });
+        scene.start();
+        const at = (n: number) => (1000 / 60) * n;
+        for (let n = 1; n <= 12; n++) tick!(at(n));
+        expect(scene.frameCount()).toBe(6);
+        scene.setLimits({ devicePixelRatioCap: 2, fpsCap: 0 });
+        for (let n = 13; n <= 24; n++) tick!(at(n));
+        expect(scene.frameCount()).toBe(18);
+        scene.dispose();
+    });
+
+    it('reads the GPU string off its own context, and nothing where the context hides it', () => {
+        const { scene } = build();
+        const renderer = (scene as unknown as { renderer: { getContext?: () => unknown } }).renderer;
+        expect(scene.gpuRenderer()).toBe('');
+        renderer.getContext = () => ({ getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => 'Mali-G78' });
+        expect(scene.gpuRenderer()).toBe('Mali-G78');
         scene.dispose();
     });
 });
@@ -712,6 +744,49 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
         await vi.waitFor(() => expect(scene.counts().models).toBe(1));
         expect(graphicsPreset('low').modelTier).toBe('phone');
         expect(fetch.mock.calls.map(call => (call as unknown[])[0])).toEqual(['models/bench.phone.glb', 'models/bench.phone.glb']);
+        scene.dispose();
+    });
+
+    it('swaps a tiered model to the new preset\'s tier live: the new file in, the old one freed', async () => {
+        const geometries: THREE.BufferGeometry[] = [];
+        const parser = {
+            parse: vi.fn<ModelParser['parse']>(async () => {
+                const geometry = new THREE.BoxGeometry();
+                geometries.push(geometry);
+                const root = new THREE.Group();
+                root.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial()));
+                return root;
+            }),
+            dispose: vi.fn<ModelParser['dispose']>(),
+        };
+        const fetch = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }) as Response);
+        const registry = registryWith('bench');
+        registry['bench'] = { ...registry['bench'], tiered: true };
+        const { scene, three } = build({
+            yard: slotYard(),
+            graphics: graphicsPreset('high'),
+            models: {
+                registry, fetch: fetch as unknown as typeof globalThis.fetch, createParser: async () => parser, misses: new Set(),
+                // The manifest lists both tiers, so neither is HEAD-checked.
+                manifest: async () => ({ models: { bench: { phone: 100, desktop: 400 } } }),
+            },
+        });
+        await run(scene);
+        await vi.waitFor(() => expect(scene.modelStats().files).toHaveLength(1));
+        expect(scene.modelStats()).toMatchObject({ tier: 'desktop', files: [{ id: 'bench', tier: 'desktop', bytes: 400 }] });
+        const desktop = three.getObjectByName('camp-3d-model:bench')!;
+        const placed = desktop.position.clone();
+        const freed = vi.spyOn(geometries[0], 'dispose');
+
+        scene.setGraphics(graphicsPreset('low'));
+        await vi.waitFor(() => expect(freed).toHaveBeenCalled());
+        expect(fetch.mock.calls.map(call => (call as unknown[])[0])).toEqual(['models/bench.desktop.glb', 'models/bench.phone.glb']);
+        expect(scene.modelStats().tier).toBe('phone');
+        const phone = three.getObjectByName('camp-3d-model:bench')!;
+        expect(phone).not.toBe(desktop);
+        expect(desktop.parent).toBeNull();
+        expect(phone.position.toArray()).toEqual(placed.toArray());
+        expect(scene.counts()).toMatchObject({ models: 1, pieces: 4 });
         scene.dispose();
     });
 

@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { GRAPHICS } from '../../shared/config/graphics.config';
+import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../shared/lib/three/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
 import { campTestField } from '../../../testing/camp-3d-field';
 import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../testing/camp-3d-view-harness';
@@ -10,7 +12,8 @@ import { keyEchoTranslation } from '../../../testing/fakes/translation';
 /**
  * The camp's 3D view (ticket #3303, B3D-10): its mount in place over a
  * simulating Phaser, the chips it projects from the plot's frame, its
- * camera buttons, Auto's bench, the lost context's way out, and its probe.
+ * camera buttons, Settings → Video applied live and Auto's guess, probe and
+ * watch (#3531), the lost context's way out, and its probe.
  * The scene is a fake at the GPU boundary (`camp-3d-view-harness.ts`); what
  * the scene draws is `camp-3d-scene.spec.ts`'s.
  */
@@ -48,7 +51,11 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(options.source.frame()).toEqual(campFrame());
             expect(options.field.cols).toBe(campTestField().cols);
             expect(options.gardenDay).toBe('2026-11-02');
-            expect(options.quality).toBe('full');
+            expect(options.graphics).toEqual(graphicsPreset('high'));
+            expect(options.limits).toEqual(DEFAULT_GRAPHICS_LIMITS);
+            // The library reads the tier manifest and the 2D camp's prefetched bytes through the shared service.
+            expect(typeof options.models?.manifest).toBe('function');
+            expect(options.models?.prefetched).toBeDefined();
             expect(rig.scene().start).toHaveBeenCalledOnce();
             // Phaser keeps stepping, headless; its canvas is hidden, never destroyed.
             expect(rig.game.loop.callback).not.toBe(rig.ownStep);
@@ -68,7 +75,9 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             land(campTestField());
             await rig.settle();
             expect(rig.createScene).toHaveBeenCalledOnce();
-            expect(rig.el.querySelector('[role="status"]')).toBeNull();
+            // Gone: what stays is the step-down notice's region, empty.
+            expect(rig.el.querySelector('.status')).toBeNull();
+            expect(rig.el.querySelector('[role="status"]')?.textContent?.trim()).toBe('');
         });
 
         it('takes the town\'s lighting phase as the camp\'s time of day', async () => {
@@ -210,13 +219,18 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(blocked.defaultPrevented).toBe(false);
         });
 
-        it('follows the quality setting', async () => {
+        it('applies Settings → Video live: a preset, an Advanced control and a cap', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
-            rig.quality.mode.set('light');
-            rig.fixture.detectChanges();
+            rig.graphics.setMode('low');
             TestBed.tick();
-            expect(rig.scene().setQuality).toHaveBeenLastCalledWith('light');
+            expect(rig.scene().setGraphics).toHaveBeenLastCalledWith(graphicsPreset('low'));
+            rig.graphics.setControl('bloom', true);
+            TestBed.tick();
+            expect(rig.scene().setGraphics).toHaveBeenLastCalledWith({ ...graphicsPreset('low'), bloom: true });
+            rig.graphics.setLimit('fpsCap', 30);
+            TestBed.tick();
+            expect(rig.scene().setLimits).toHaveBeenLastCalledWith({ ...DEFAULT_GRAPHICS_LIMITS, fpsCap: 30 });
         });
     });
 
@@ -290,26 +304,84 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         });
     });
 
-    describe('Auto quality', () => {
-        it('benches the camp after its warm-up and records Light under 30 fps', async () => {
-            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
-            rig.quality.mode.set('auto');
+    describe('Auto (#3531)', () => {
+        /** Draw `count` frames `stepMs` apart on a clock the view reads through `performance.now`. */
+        function drawAt(view: Camp3dViewRig, clock: { ms: number }, count: number, stepMs: number): void {
+            for (let n = 0; n < count; n++) {
+                clock.ms += stepMs;
+                view.draw();
+            }
+        }
+
+        /** Draw frames `stepMs` apart for `ms` of that clock. */
+        function drawFor(view: Camp3dViewRig, clock: { ms: number }, ms: number, stepMs: number): void {
+            drawAt(view, clock, Math.round(ms / stepMs), stepMs);
+        }
+
+        it('guesses from the context\'s GPU, then steps once on the probe of frames 20 to 80', async () => {
+            const clock = { ms: 0 };
+            vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto' });
+            const scene = () => rig!.scene();
             await rig.settle();
-            const scene = rig.scene();
-            expect(scene.bench).not.toHaveBeenCalled();
-            await vi.advanceTimersByTimeAsync(CAMP_3D.autoQuality.warmupMs);
-            expect(scene.bench).toHaveBeenCalledWith(CAMP_3D.autoQuality.sampleMs);
-            await vi.waitFor(() => expect(rig!.quality.recordAuto).toHaveBeenCalledWith('light'));
-            expect(CAMP_3D.autoQuality.minFps).toBe(30);
+            expect(scene().gpuRenderer).toHaveBeenCalledOnce();
+            // An empty GPU string on a desktop (no deviceMemory in jsdom, so 8 GB) guesses High.
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: false });
+            // 20 fps through the probe's window: under 38, so one step down.
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 50);
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
+            TestBed.tick();
+            expect(scene().setGraphics).toHaveBeenLastCalledWith(graphicsPreset('medium'));
         });
 
-        it('measures nothing while a quality is pinned', async () => {
-            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+        it('measures nothing while a preset is chosen', async () => {
+            const clock = { ms: 0 };
+            vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'ultra' });
             await rig.settle();
-            await vi.advanceTimersByTimeAsync(CAMP_3D.autoQuality.warmupMs * 2);
-            expect(rig.scene().bench).not.toHaveBeenCalled();
+            drawAt(rig, clock, 400, 50);
+            expect(rig.graphics.autoVerdict()).toBeNull();
+            expect(rig.graphics.preset()).toBe('ultra');
+        });
+
+        it('steps down after ten slow seconds, says so once on this device, and says nothing the next time', async () => {
+            const clock = { ms: 0 };
+            vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto' });
+            await rig.settle();
+            // 50 fps through the probe: between 38 and 58, so the guess holds.
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 20);
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: true });
+            const notice = () => rig!.el.querySelector('.graphics-notice');
+            expect(notice()!.classList.contains('shown')).toBe(false);
+            // 30 fps: a second short of the watch is still nothing.
+            drawFor(rig, clock, GRAPHICS.watchdog.forMs - 1000, 1000 / 30);
+            expect(rig.graphics.preset()).toBe('high');
+            drawFor(rig, clock, 2500, 1000 / 30);
+            expect(rig.graphics.preset()).toBe('medium');
+            expect(notice()!.classList.contains('shown')).toBe(true);
+            expect(notice()!.querySelector('[role="status"]')!.textContent).toContain('story.settings.video.stepDown.line');
+            // The button is reachable and takes the notice away.
+            const ok = notice()!.querySelector('button')!;
+            ok.click();
+            rig.fixture.detectChanges();
+            expect(notice()!.classList.contains('shown')).toBe(false);
+            expect(notice()!.querySelector('[role="status"]')!.textContent!.trim()).toBe('');
+            // Still slow: another step, and no second notice.
+            drawFor(rig, clock, GRAPHICS.watchdog.forMs + 2500, 1000 / 30);
+            expect(rig.graphics.preset()).toBe('low');
+            expect(notice()!.classList.contains('shown')).toBe(false);
+        });
+
+        it('leaves the watch asleep under a 30 fps cap: that rate is the player\'s choice', async () => {
+            const clock = { ms: 0 };
+            vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto' });
+            rig.graphics.setLimit('fpsCap', 30);
+            await rig.settle();
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 20);
+            drawFor(rig, clock, 3 * GRAPHICS.watchdog.forMs, 1000 / 30);
+            expect(rig.graphics.preset()).toBe('high');
         });
     });
 

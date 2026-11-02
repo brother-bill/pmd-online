@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
 import { BALANCE } from '../../config/balance.config';
-import { MODEL_REGISTRY, modelFilePath, type ModelRow, type ModelTier } from '../../config/model-registry';
+import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../config/model-registry';
+import { modelFileCandidates, type ModelFileCandidate, type ModelManifest } from './model-tiers';
 
 /**
  * Turns a fetched `.glb` into a scene graph. The real one is
@@ -27,15 +28,31 @@ export interface PmdModelLibraryDeps {
     /** URLs that answered 404 or failed. Defaults to one set for the whole session. */
     misses?: Set<string>;
     /**
-     * Which file a tiered row is fetched as (`modelFilePath`), for this
-     * library's whole life: the video preset's `modelTier` when the view
-     * opened. Absent, `desktop`.
+     * Which tier a tiered row is fetched at (`modelFileCandidates`): the
+     * video preset's `modelTier`, moved later by `setTier`. Absent, `desktop`.
      */
     tier?: ModelTier;
+    /**
+     * The CDN's tier manifest (`MODEL_MANIFEST_PATH`), asked for once, the
+     * first time a shipped tiered row is loaded. Absent or null, each tier
+     * is HEAD-checked from the one asked for down.
+     */
+    manifest?: () => Promise<ModelManifest | null>;
+    /** Bytes fetched ahead for this view (`ModelPrefetchService.take`): a file there is not downloaded again. */
+    prefetched?: { take(url: string): Promise<ArrayBuffer | null> | null };
+    /**
+     * The view's renderer, for the KTX2 textures the tiers ship with
+     * (`KTX2Loader.detectSupport` picks the GPU's compressed format from
+     * it). Absent, a KTX2 texture fails its model, which stays the placeholder.
+     */
+    textureSupport?: THREE.WebGLRenderer;
 }
 
 /** Where `angular.json` copies three's Draco decoder (`node_modules/three/examples/jsm/libs/draco/gltf`). */
 export const DRACO_DECODER_PATH = '/draco/';
+
+/** Where `angular.json` copies three's Basis transcoder for KTX2 textures (`node_modules/three/examples/jsm/libs/basis`). */
+export const BASIS_TRANSCODER_PATH = '/basis/';
 
 /**
  * A model that 404'd or failed stays the placeholder until the page
@@ -45,105 +62,235 @@ export const DRACO_DECODER_PATH = '/draco/';
 const sessionMisses = new Set<string>();
 
 /**
- * GLTFLoader and DRACOLoader, each behind a dynamic `import()`, so the two
- * form their own lazy chunk and are fetched only when a shipped model is
- * asked for (`pmd-model-library-chunk.spec.ts` holds both).
+ * GLTFLoader, DRACOLoader and, given a renderer, KTX2Loader, each behind a
+ * dynamic `import()`, so they form their own lazy chunk and are fetched
+ * only when a shipped model is asked for (`pmd-model-library-chunk.spec.ts`
+ * holds all three).
  */
-export async function createGltfParser(decoderPath = DRACO_DECODER_PATH): Promise<ModelParser> {
-    const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
+export async function createGltfParser(
+    decoderPath = DRACO_DECODER_PATH,
+    ktx2?: { readonly renderer: THREE.WebGLRenderer; readonly transcoderPath?: string },
+): Promise<ModelParser> {
+    const [{ GLTFLoader }, { DRACOLoader }, ktx2Module] = await Promise.all([
         import('three/addons/loaders/GLTFLoader.js'),
         import('three/addons/loaders/DRACOLoader.js'),
+        ktx2 ? import('three/addons/loaders/KTX2Loader.js') : Promise.resolve(null),
     ]);
     const draco = new DRACOLoader().setDecoderPath(decoderPath);
     const gltf = new GLTFLoader().setDRACOLoader(draco);
+    const basis = ktx2 && ktx2Module
+        ? new ktx2Module.KTX2Loader().setTranscoderPath(ktx2.transcoderPath ?? BASIS_TRANSCODER_PATH).detectSupport(ktx2.renderer)
+        : null;
+    if (basis) gltf.setKTX2Loader(basis);
     return {
         parse: async (data, resourcePath) => (await gltf.parseAsync(data, resourcePath)).scene,
-        dispose: () => draco.dispose(),
+        dispose: () => {
+            draco.dispose();
+            basis?.dispose();
+        },
     };
 }
 
 type Fetched = { readonly outcome: 'ok'; readonly body?: ArrayBuffer } | { readonly outcome: 'miss' | 'timeout' };
+
+/** One file's parsed model, or why there is none. */
+type FileModel = { readonly root: THREE.Object3D } | { readonly outcome: 'miss' | 'timeout' };
+
+/** The file a model id stands as at one tier, for `stats()`. */
+export interface LoadedModelFile {
+    readonly id: string;
+    /** The tier of the file that loaded: the one asked for, or one below it. Null for an untiered row. */
+    readonly tier: ModelTier | null;
+    readonly url: string;
+    /** The manifest's size for it, or null where the manifest did not say. */
+    readonly bytes: number | null;
+}
+
+export interface PmdModelLibraryStats {
+    /** The tier the library fetches at now. */
+    readonly tier: ModelTier;
+    /** Every file that loaded, in the order each landed. */
+    readonly files: readonly LoadedModelFile[];
+}
+
+/**
+ * The `userData` key a placement carries: the URL of the file it is a clone
+ * of (`releaseUnused`). A caller that rewrites a placement's `userData`
+ * keeps it.
+ */
+export const MODEL_FILE = 'pmdModelFile';
 
 /**
  * The models of `MODEL_REGISTRY` for one 3D view, which owns the library and
  * disposes it with its renderer.
  *
  * `load(id, placeholder)` resolves to the placeholder, untouched, for a row
- * that is not shipped (with no request at all), a HEAD miss, a failed or
- * timed-out download, or after `dispose()`. Otherwise it resolves to a fresh
- * clone of the model, which shares its geometry and materials with every
- * other placement of it. Static models only: a skinned one would need
- * `SkeletonUtils.clone`.
+ * that is not shipped (with no request at all), a miss on every file it may
+ * try, a failed or timed-out download, or after `dispose()`. Otherwise it
+ * resolves to a fresh clone of the model, which shares its geometry and
+ * materials with every other placement of it. Static models only: a skinned
+ * one would need `SkeletonUtils.clone`.
+ *
+ * A tiered row is fetched at the library's tier, falling back one tier at a
+ * time to the smallest (`modelFileCandidates`): a file the manifest lists is
+ * downloaded with no HEAD, and a file it does not know is HEAD-checked
+ * first. `setTier` moves later loads to another tier (the view re-asks for
+ * what stands, `Camp3dProps.reloadModels`), and `releaseUnused` frees the
+ * files nothing stands as any more.
  */
 export class PmdModelLibrary {
     private readonly registry: Readonly<Record<string, ModelRow>>;
     private readonly misses: Set<string>;
+    /** `id@tier` → the file it resolved to. */
     private readonly templates = new Map<string, Promise<THREE.Object3D | null>>();
-    private readonly made = new Set<THREE.Object3D>();
+    /** URL → its parsed model: two tiers that fall back to one file share it. */
+    private readonly files = new Map<string, Promise<FileModel>>();
+    /** URL → the model parsed from it, for freeing. */
+    private readonly made = new Map<string, THREE.Object3D>();
+    private readonly loaded: LoadedModelFile[] = [];
+    private manifest?: Promise<ModelManifest | null>;
     private parser?: Promise<ModelParser>;
+    private tier: ModelTier;
     private disposed = false;
 
     constructor(private readonly deps: PmdModelLibraryDeps) {
         this.registry = deps.registry ?? MODEL_REGISTRY;
         this.misses = deps.misses ?? sessionMisses;
+        this.tier = deps.tier ?? 'desktop';
+    }
+
+    get currentTier(): ModelTier {
+        return this.tier;
+    }
+
+    /** Later loads fetch at `tier`. What already stands stays until it is asked for again. */
+    setTier(tier: ModelTier): void {
+        this.tier = tier;
     }
 
     async load(id: string, placeholder: THREE.Object3D): Promise<THREE.Object3D> {
         const row = this.registry[id];
         if (this.disposed || row?.status !== 'shipped') return placeholder;
-        let pending = this.templates.get(id);
+        const tier = this.tier;
+        const key = `${id}@${tier}`;
+        let pending = this.templates.get(key);
         if (!pending) {
-            pending = this.template(id, row).catch(() => null);
-            this.templates.set(id, pending);
+            pending = this.template(id, row, tier).catch(() => null);
+            this.templates.set(key, pending);
         }
         const template = await pending;
         if (!template || this.disposed) return placeholder;
+        // `clone` copies `userData`, so the placement carries its file's URL.
         return template.clone(true);
     }
 
-    /** Frees every geometry, material and texture of every model loaded, and the Draco workers. */
+    /** What has loaded, and at which tier: the view's probe and the e2e seam read it. */
+    stats(): PmdModelLibraryStats {
+        return { tier: this.tier, files: [...this.loaded] };
+    }
+
+    /**
+     * Frees every file no object in `standing` is a clone of (a tier the
+     * view has swapped away from). `standing` is everything the view still
+     * shows from this library.
+     */
+    releaseUnused(standing: Iterable<THREE.Object3D>): void {
+        if (this.disposed) return;
+        const inUse = new Set<unknown>();
+        for (const object of standing) inUse.add(object.userData[MODEL_FILE]);
+        for (const [url, root] of this.made) {
+            if (inUse.has(url)) continue;
+            freeModel(root);
+            this.made.delete(url);
+            this.files.delete(url);
+        }
+        // Each `id@tier` re-resolves on its next ask, onto a kept file or a fresh one.
+        this.templates.clear();
+    }
+
+    /** Frees every geometry, material and texture of every model loaded, and the loaders' workers. */
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        for (const template of this.made) freeModel(template);
+        for (const template of this.made.values()) freeModel(template);
         this.made.clear();
+        this.files.clear();
         this.templates.clear();
         void this.parser?.then(parser => parser.dispose(), () => undefined);
     }
 
-    private async template(id: string, row: ModelRow): Promise<THREE.Object3D | null> {
-        const url = this.deps.resolveUrl(modelFilePath(row, this.deps.tier ?? 'desktop'));
-        if (this.misses.has(url)) return null;
-        const head = await this.request(url, 'HEAD', BALANCE.modelHeadTimeoutMs);
-        if (head.outcome !== 'ok') return null;
-        const file = await this.request(url, 'GET', BALANCE.modelFileTimeoutMs);
-        if (file.outcome !== 'ok' || !file.body || this.disposed) return null;
+    /** The first of the row's files at `tier` that loads; null if none does, or one runs out its bound. */
+    private async template(id: string, row: ModelRow, tier: ModelTier): Promise<THREE.Object3D | null> {
+        const manifest = row.tiered ? await this.readManifest() : null;
+        for (const candidate of modelFileCandidates(id, row, tier, manifest)) {
+            if (this.disposed) return null;
+            const url = this.deps.resolveUrl(candidate.path);
+            if (this.misses.has(url)) continue;
+            let file = this.files.get(url);
+            if (!file) {
+                file = this.file(id, row, url, candidate).catch((): FileModel => ({ outcome: 'miss' }));
+                this.files.set(url, file);
+            }
+            const model = await file;
+            if ('root' in model) return model.root;
+            // A slow edge is the banner's, and a smaller file would be no quicker to give up on.
+            if (model.outcome === 'timeout') {
+                this.files.delete(url);
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private async file(id: string, row: ModelRow, url: string, candidate: ModelFileCandidate): Promise<FileModel> {
+        let body = await this.deps.prefetched?.take(url);
+        if (!body) {
+            // A file the manifest lists is on the CDN: no HEAD before it.
+            if (candidate.bytes === null) {
+                const head = await this.request(url, 'HEAD', BALANCE.modelHeadTimeoutMs);
+                if (head.outcome !== 'ok') return { outcome: head.outcome };
+            }
+            const fetched = await this.request(url, 'GET', BALANCE.modelFileTimeoutMs);
+            if (fetched.outcome !== 'ok' || !fetched.body) return { outcome: fetched.outcome === 'timeout' ? 'timeout' : 'miss' };
+            body = fetched.body;
+        }
+        if (this.disposed) return { outcome: 'miss' };
         // A loader chunk that did not arrive is not this model's fault: it
         // stays a placeholder for this view, but is not remembered as a miss.
         const parser = await this.loadParser();
         let scene: THREE.Object3D;
         try {
-            scene = await parser.parse(file.body, url.slice(0, url.lastIndexOf('/') + 1));
+            scene = await parser.parse(body, url.slice(0, url.lastIndexOf('/') + 1));
         } catch {
             this.misses.add(url);
-            return null;
+            return { outcome: 'miss' };
         }
         smoothModel(scene);
         scene.scale.setScalar(row.scale);
         scene.position.y += row.yOffset;
         const root = new THREE.Group();
         root.name = `model:${id}`;
+        root.userData[MODEL_FILE] = url;
         root.add(scene);
         if (this.disposed) {
             freeModel(root);
-            return null;
+            return { outcome: 'miss' };
         }
-        this.made.add(root);
-        return root;
+        this.made.set(url, root);
+        this.loaded.push({ id, tier: candidate.tier, url, bytes: candidate.bytes });
+        return { root };
+    }
+
+    private readManifest(): Promise<ModelManifest | null> {
+        this.manifest ??= (this.deps.manifest?.() ?? Promise.resolve(null)).catch(() => null);
+        return this.manifest;
     }
 
     private loadParser(): Promise<ModelParser> {
-        this.parser ??= (this.deps.createParser ?? createGltfParser)();
+        const support = this.deps.textureSupport;
+        this.parser ??= this.deps.createParser
+            ? this.deps.createParser()
+            : createGltfParser(DRACO_DECODER_PATH, support ? { renderer: support } : undefined);
         return this.parser;
     }
 
