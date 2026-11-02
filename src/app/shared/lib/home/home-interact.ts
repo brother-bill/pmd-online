@@ -19,12 +19,12 @@ import type { Cell, PlacedItem, RoomLayout } from './placement';
  * dialog — and `plot.scene.ts` has exactly one dispatcher, keyed on this.
  *
  * MP-1 (doc 22 §6): a visitor renders somebody else's house and never writes
- * to it. Four of the seven verbs write nothing of the owner's (`sit`, `read`,
- * `play`, whose table pays whoever sat at it out of their OWN save, and
- * `craft`, which spends and delivers into the crafter's own save the same
- * way, doc 53 §6) and are offered to a visitor; the three that touch the
- * owner's save (`sleep`
- * advances their day, `chest` is their storage, `water` is their garden) are
+ * to it. Four of the seven furniture verbs write nothing of the owner's
+ * (`sit`, `read`, `play`, whose table pays whoever sat at it out of their OWN
+ * save, and `craft`, which spends and delivers into the crafter's own save
+ * the same way, doc 53 §6) and are offered to a visitor; the three that touch
+ * the owner's save (`sleep` advances their day, `chest` is their storage,
+ * `water` is their garden), and `pickup`, which no piece declares, are
  * REFUSED OUT LOUD rather than hidden, because a chair you cannot sit in
  * with no explanation reads as a broken chair (doc 22 §10 / doc 19 §7).
  */
@@ -54,7 +54,7 @@ export interface HomeInteractVerb {
 
 /**
  * Every verb, exactly once. The union in `furniture-registry.ts` types the
- * key, so a sixth verb cannot be declared on a row without landing here (and
+ * key, so a new verb cannot be declared on a row without landing here (and
  * without an i18n line, which the story-key validator then demands).
  */
 export const HOME_INTERACT: Record<InteractVerb, HomeInteractVerb> = {
@@ -67,7 +67,22 @@ export const HOME_INTERACT: Record<InteractVerb, HomeInteractVerb> = {
     // A visitor at the host's station crafts from their OWN bag into their
     // OWN save (doc 53 §6), so the host's is never touched: `play`'s shape.
     craft: { verb: 'craft', nameKey: 'story.home.interact.verb.craft', visitor: true },
+    // A camp's ground pickup (ticket #3303, step 6): never a row, so
+    // `resolveHomeInteract` never finds it; the scene's walk-up anchor does.
+    // It pays into the presser's save and stamps the OWNER's camp, which is
+    // the owner's to write, so a visitor is refused out loud.
+    pickup: { verb: 'pickup', nameKey: 'story.home.interact.verb.pickup', visitor: false },
 };
+
+/**
+ * The line a press of `verb` is refused with, or undefined when it may go
+ * ahead: a visitor (`readOnly`) on a verb that writes the owner's save.
+ * `resolveHomeInteract` refuses a piece by it, and a verb with no piece
+ * behind it (a pickup anchor) is refused by it directly.
+ */
+export function visitorRefusal(verb: InteractVerb, readOnly: boolean): string | undefined {
+    return readOnly && !HOME_INTERACT[verb].visitor ? VISITOR_REFUSAL_KEY : undefined;
+}
 
 /**
  * The verb a row offers: its declared `interact`, `play` for a game table, or
@@ -256,9 +271,8 @@ export function resolveHomeInteract(
         const hit = verbItemAt(room, probe);
         if (!hit) continue;
         const target: InteractTarget = { ...hit, adjacent: index > 0 };
-        if (options.readOnly && !target.verb.visitor) {
-            return { kind: 'refused', target, lineKey: VISITOR_REFUSAL_KEY };
-        }
+        const refusal = visitorRefusal(target.verb.verb, options.readOnly);
+        if (refusal) return { kind: 'refused', target, lineKey: refusal };
         return { kind: 'verb', target };
     }
     return undefined;

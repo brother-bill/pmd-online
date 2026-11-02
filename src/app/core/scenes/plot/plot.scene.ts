@@ -147,7 +147,15 @@ import {
     yardDoorCell,
 } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
-import { homeCraftingOpening, homeTableOpening, resolveHomeInteract, seatCell } from '../../../shared/lib/home/home-interact';
+import {
+    HOME_INTERACT,
+    VISITOR_REFUSAL_KEY,
+    homeCraftingOpening,
+    homeTableOpening,
+    resolveHomeInteract,
+    seatCell,
+    visitorRefusal,
+} from '../../../shared/lib/home/home-interact';
 import type { HomeInteraction, InteractTarget } from '../../../shared/lib/home/home-interact';
 import {
     CELL_PX,
@@ -171,6 +179,12 @@ import { TownRecordsService } from '../../services/town-records/town-records.ser
 import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
 import { GardenService, isFlowerPlacement } from '../../services/home/garden.service';
 import type { GardenRollReport, WaterRefusal } from '../../services/home/garden.service';
+import { CampPickupsService } from '../../services/home/camp-pickups.service';
+import type { PickupTakeResult } from '../../services/home/camp-pickups.service';
+import { CAMP_PICKUP_ITEMS, CAMP_PICKUP_KEYS } from '../../../shared/config/camp-pickups.config';
+import type { CampPickupNode } from '../../../shared/config/camp-pickups.config';
+import { pickupSfxFor } from '../../../shared/config/pickup-sfx.config';
+import type { WalkPickupFrame } from '../../services/home/walk-frame';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import type { StorageDialogData } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamLogDialogComponent } from '../../../shared/components/dialog/team-log-dialog/team-log-dialog.component';
@@ -316,8 +330,38 @@ function residentFromSnap(
  * `plot-<n>` are the friend-plot signs (doc 22 §6.4, ticket #2018). They are
  * not on the maps: `friend-plots.ts` holds each terrain's three, picked
  * against the shipped collision and held to it by `friend-plot-reach.spec.ts`.
+ *
+ * `pickup:<id>` are the camp's ground pickups (ticket #3303, step 6), one per
+ * node `CampPickupsService.available()` lists and the scene has drawn. They
+ * are not on the maps either: `camp-pickups.config.ts` authors them, held a
+ * prompt radius clear of every other anchor by its own spec.
  */
-type PlotAnchorKey = 'door' | 'sign' | 'pond' | FriendPlotKey;
+type PlotAnchorKey = 'door' | 'sign' | 'pond' | FriendPlotKey | PickupAnchorKey;
+
+/** A ground pickup's walk-up anchor key: `pickup:<node id>`. */
+type PickupAnchorKey = `pickup:${string}`;
+
+const PICKUP_ANCHOR_PREFIX = 'pickup:';
+
+function pickupAnchorKey(nodeId: string): PickupAnchorKey {
+    return `${PICKUP_ANCHOR_PREFIX}${nodeId}`;
+}
+
+/** The node id a `pickup:<id>` anchor names, or null for any other key. */
+function pickupNodeOf(key: string): string | null {
+    return key.startsWith(PICKUP_ANCHOR_PREFIX) ? key.slice(PICKUP_ANCHOR_PREFIX.length) : null;
+}
+
+/**
+ * A pickup lies ON the ground: drawn just under a walker standing on the
+ * same row, so stepping onto it never hides the walker's feet.
+ */
+const PICKUP_UNDER_WALKER = 0.001;
+/** The stand-in disc for a pickup whose item sprite did not load. */
+const PICKUP_STAND_IN = { radius: 5, colour: 0x9a6b3f } as const;
+
+/** A drawn pickup: its item sprite, or the stand-in disc. */
+type PickupSprite = Phaser.GameObjects.Image | Phaser.GameObjects.Arc;
 
 /**
  * Which staging a continuation belongs to: the scene generation (a restart
@@ -405,6 +449,7 @@ export class PlotScene extends DistrictScene {
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly injector = inject(Injector);
     private readonly friendPlots = inject(FriendPlotsService);
+    private readonly campPickups = inject(CampPickupsService);
 
     /** The plot's ground is a save read, so `preload` cannot know it. */
     protected override readonly resolvesDescriptorLate = true;
@@ -522,6 +567,14 @@ export class PlotScene extends DistrictScene {
     private glintArt: { texture: string; frame: string } | null = null;
     /** True while the watering animation owns the scene (one can, one flower). */
     private wateringBusy = false;
+    /**
+     * The ground pickups standing on this camp, by node id (ticket #3303,
+     * step 6): what `syncPickups` drew from `CampPickupsService.available()`,
+     * and so exactly the `pickup:<id>` anchors the prompt can offer.
+     */
+    private pickupSprites = new Map<string, { node: CampPickupNode; sprite: PickupSprite }>();
+    /** True while a take is in flight: one press, one take. */
+    private pickupBusy = false;
     /** What the last roll did — `__pmdTestApi.gardenState()` reads it. */
     private lastRoll?: GardenRollReport;
 
@@ -808,6 +861,14 @@ export class PlotScene extends DistrictScene {
         // splash is watering that looks like a dead key.
         this.particles.preloadManifest(this);
         this.load.image('plot-sign', this.assetService.getAssetUrl(PLOT_SIGN_ART.image));
+        // The ground pickups' materials (ticket #3303, step 6): three flat
+        // `item/` PNGs, keyed by texture as the dungeon floor keys them.
+        for (const itemId of CAMP_PICKUP_ITEMS) {
+            const texture = getItemDef(itemId)?.texture;
+            if (texture && !this.textures.exists(texture)) {
+                this.load.image(texture, this.assetService.getAssetUrl(`item/${texture}.png`));
+            }
+        }
 
         // Furniture props with real CDN art (doc 22 §8). Every other
         // catalogue row is a labelled primitive and needs no load at all,
@@ -882,6 +943,9 @@ export class PlotScene extends DistrictScene {
         this.plotRead = null;
         this.plotReadTicket++;
         this.plotSigns = new Map();
+        // The last staging's sprites went with its display list.
+        this.pickupSprites = new Map();
+        this.pickupBusy = false;
     }
 
     /**
@@ -1749,6 +1813,13 @@ export class PlotScene extends DistrictScene {
         if (stage && !this.stageOwns(stage)) return;
         this.gardenDay = report.dayKey;
         this.lastRoll = report;
+        // The pickups stand on the garden's day: read once when the plot
+        // stages, and again whenever the day moved, which is regrowth.
+        if (stage || report.rolled) {
+            await this.refreshPickups();
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+            if (stage && !this.stageOwns(stage)) return;
+        }
         if (report.rolled) {
             this.refreshInterior();
             await this.refreshYard(stage);
@@ -1987,6 +2058,9 @@ export class PlotScene extends DistrictScene {
                 else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
                 void this.refreshYard().catch(this.crashReports.reportRejection('PlotScene.refreshYard'));
                 this.refreshPropColliders();
+                // A visit begun or ended on this same ground: a guest has no
+                // pickups (`available()` is empty), the owner has theirs back.
+                this.syncPickups();
                 this.followLivePlots();
             });
         });
@@ -2135,6 +2209,7 @@ export class PlotScene extends DistrictScene {
             case 'pond':
                 return this.storyText('story.home.plot.pond.label');
             default: {
+                if (pickupNodeOf(key) !== null) return this.storyText(HOME_INTERACT.pickup.nameKey ?? CAMP_PICKUP_KEYS.verb);
                 const slot = friendPlotSlotOf(key);
                 return slot === null ? '' : this.plotSignLabel(slot);
             }
@@ -2160,7 +2235,13 @@ export class PlotScene extends DistrictScene {
                 const slot = friendPlotSlotOf(key);
                 return slot === null || this.plotSigns.has(slot);
             })
-            .map(([key, point]) => ({ key, ...point }));
+            .map(([key, point]): DistrictPromptTarget => ({ key, ...point }))
+            // A pickup is a walk-up while it lies drawn on the ground.
+            .concat([...this.pickupSprites.values()].map(({ node }) => ({
+                key: pickupAnchorKey(node.id),
+                x: node.x,
+                y: node.y,
+            })));
     }
 
     protected override promptLabel(key: string): string {
@@ -2413,6 +2494,31 @@ export class PlotScene extends DistrictScene {
     }
 
     /**
+     * The ground pickups as the scene drew them, for a probe
+     * (`__pmdTestApi.campPickups()`, ticket #3303 step 6): each node's id,
+     * material and point, the anchor a walk-up would press.
+     */
+    debugPickups(): (WalkPickupFrame & { qty: number; anchor: string })[] {
+        return [...this.pickupSprites.values()].map(({ node }) => ({
+            id: node.id,
+            itemId: node.itemId,
+            qty: node.qty,
+            x: node.x,
+            y: node.y,
+            anchor: pickupAnchorKey(node.id),
+        }));
+    }
+
+    /**
+     * Press one pickup without walking to it (`__pmdTestApi.takeCampPickup`):
+     * the real `takePickup`, so the same refusals, sound, line and redraw.
+     * Resolves to the take's answer, or null when none was asked.
+     */
+    debugTakePickup(nodeId: string): Promise<PickupTakeResult | null> {
+        return this.takePickup(nodeId);
+    }
+
+    /**
      * Sleep one night without the bed, the confirm dialog or the fade — the
      * probe's equivalent of `openHubStation` (doc 11). Stamps the day exactly
      * as `sleepHere` does and returns what the roll found, so a spec can
@@ -2429,6 +2535,7 @@ export class PlotScene extends DistrictScene {
             // (and a debug-menu click) that cannot see its own result.
             this.refreshInterior();
             await this.refreshYard();
+            await this.refreshPickups();
         }
         return this.debugGarden();
     }
@@ -2526,6 +2633,7 @@ export class PlotScene extends DistrictScene {
         this.lastRoll = report;
         this.refreshInterior();
         await this.refreshYard();
+        await this.refreshPickups();
         return this.debugGarden();
     }
 
@@ -2611,12 +2719,114 @@ export class PlotScene extends DistrictScene {
                 void this.sayLines(['story.home.plot.pond.1']);
                 return true;
         }
+        const nodeId = pickupNodeOf(key);
+        if (nodeId !== null) {
+            void this.takePickup(nodeId).catch(this.crashReports.reportRejection('PlotScene.takePickup'));
+            return true;
+        }
         const slot = friendPlotSlotOf(key);
         if (slot !== null && this.plotSigns.has(slot)) {
             void this.openPlotSign(slot);
             return true;
         }
         return false;
+    }
+
+    // ─── ground pickups (ticket #3303, step 6) ───
+
+    /**
+     * Re-read the stamps and the garden's day (`CampPickupsService.refresh`,
+     * a read that writes nothing) and redraw. The plot stages with one and
+     * every day roll ends in one, which is how a taken node grows back.
+     */
+    private async refreshPickups(): Promise<void> {
+        if (this.roomScene || this.mapPreview.active()) return;
+        const visit = this.stagingGeneration;
+        await this.campPickups.refresh();
+        if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
+        this.syncPickups();
+    }
+
+    /**
+     * Make the drawn pickups match `available()`: a node that went (taken,
+     * or a visit begun) loses its sprite and with it its anchor, and a node
+     * that came back (a new day, home again) is drawn. Idempotent.
+     */
+    private syncPickups(): void {
+        if (this.roomScene || !this.scene.isActive()) return;
+        const nodes = this.campPickups.available();
+        const lying = new Set(nodes.map(node => node.id));
+        for (const [id, drawn] of this.pickupSprites) {
+            if (lying.has(id)) continue;
+            drawn.sprite.destroy();
+            this.pickupSprites.delete(id);
+        }
+        for (const node of nodes) {
+            if (!this.pickupSprites.has(node.id)) {
+                this.pickupSprites.set(node.id, { node, sprite: this.drawPickup(node) });
+            }
+        }
+    }
+
+    /** One node on the ground: its material's `item/` sprite, or a disc when that did not load. */
+    private drawPickup(node: CampPickupNode): PickupSprite {
+        const depth = yardWalkerDepth(this.yardOrigin.y, node.y) - PICKUP_UNDER_WALKER;
+        const texture = getItemDef(node.itemId)?.texture;
+        if (texture && this.textures.exists(texture)) {
+            return this.add.image(node.x, node.y, texture).setDepth(depth);
+        }
+        return this.add.circle(node.x, node.y, PICKUP_STAND_IN.radius, PICKUP_STAND_IN.colour).setDepth(depth);
+    }
+
+    /** The drawn pickups, as the camp's 3D view lists them (`PlotFrame.pickups`). */
+    private drawnPickups(): WalkPickupFrame[] {
+        return [...this.pickupSprites.values()].map(({ node }) => ({
+            id: node.id,
+            itemId: node.itemId,
+            x: node.x,
+            y: node.y,
+        }));
+    }
+
+    /**
+     * The `pickup` verb: take the node, play its sound, say what was
+     * gathered, and the sprite goes. Resolves to what the take answered, or
+     * null when nothing was asked of the service (a visitor, a take already
+     * in flight, a plot left meanwhile).
+     *
+     * A visitor is refused out loud by `HOME_INTERACT.pickup`'s own rule
+     * (MP-1): a guest is shown no pickups, but a stale prompt or a probe can
+     * still press one, and a key that does nothing reads as a broken one. So
+     * is a node that is not there to take (`regrowing`). The take's line is
+     * said, not awaited: the dialog's own lock holds the next press.
+     */
+    private async takePickup(nodeId: string): Promise<PickupTakeResult | null> {
+        const refusal = visitorRefusal('pickup', this.visits.readOnly());
+        if (refusal) {
+            void this.sayLines([refusal]);
+            return null;
+        }
+        if (this.pickupBusy) return null;
+        const visit = this.stagingGeneration;
+        this.pickupBusy = true;
+        try {
+            const result = await this.campPickups.take(nodeId);
+            if (!this.scene.isActive() || visit !== this.stagingGeneration) return null;
+            this.syncPickups();
+            if (!result.ok) {
+                void this.sayLines([result.reason === 'visiting' ? VISITOR_REFUSAL_KEY : CAMP_PICKUP_KEYS.regrowing]);
+                return result;
+            }
+            const sound = pickupSfxFor(result.node.itemId);
+            void this.battleSfx.play(sound.key, { volume: sound.volume });
+            void this.sayTexts([this.storyText(CAMP_PICKUP_KEYS.taken, {
+                item: getItemDef(result.node.itemId)?.name ?? result.node.itemId,
+                qty: String(result.node.qty),
+            })]);
+            return result;
+        } finally {
+            this.pickupBusy = false;
+        }
     }
 
     // ─── friend plots (doc 22 §6.4, ticket #2018) ───
@@ -3053,6 +3263,12 @@ export class PlotScene extends DistrictScene {
                 this.openHomeDialog(CraftingDialogComponent, data);
                 return true;
             }
+            case 'pickup':
+                // No furniture row declares it (`furniture-registry.spec.ts`
+                // holds that), so `resolveHomeInteract` never hands one here:
+                // a ground pickup is a walk-up anchor, and `openAnchor` takes
+                // it (`takePickup`). Not spent, so the caller falls through.
+                return false;
         }
     }
 
@@ -3169,6 +3385,7 @@ export class PlotScene extends DistrictScene {
                 this.lastRoll = report;
                 this.refreshInterior();
                 await this.refreshYard();
+                await this.refreshPickups();
             }
             if (!this.scene.isActive()) return;
             this.cameras.main.fadeIn(600, 0, 0, 0);
@@ -3203,11 +3420,16 @@ export class PlotScene extends DistrictScene {
 
     /** Keyed, cast-less flavor lines through the story dialog. */
     private async sayLines(keys: string[]): Promise<void> {
+        await this.sayTexts(keys.map(key => this.storyText(key)));
+    }
+
+    /** Lines already resolved (a keyed line with params), through the same dialog and lock. */
+    private async sayTexts(lines: string[]): Promise<void> {
         const narration = {};
         this.narration = narration;
         this.dialogBusy = true;
         try {
-            await this.storySay.say(keys.map(key => this.storyText(key)), {
+            await this.storySay.say(lines, {
                 disableClose: true,
                 backdropClass: 'cdk-overlay-transparent-backdrop',
             });
@@ -4883,6 +5105,7 @@ export class PlotScene extends DistrictScene {
             residents: this.residentFrames(),
             prompt: this.promptFrameInput(),
             chat: this.chatLines(),
+            pickups: this.drawnPickups(),
             camera: { x: camera.midPoint.x, y: camera.midPoint.y, following: cameraFollowing(camera) },
         });
     }
@@ -4963,6 +5186,8 @@ export class PlotScene extends DistrictScene {
             this.yardInteraction = undefined;
             this.yardSet?.destroy();
             this.yardSet = undefined;
+            // The pickups' sprites are the display list's; only the index is ours.
+            this.pickupSprites = new Map();
             releaseCollider(this.propCollider);
             this.propCollider = undefined;
             this.propObstacles?.destroy(true, true);

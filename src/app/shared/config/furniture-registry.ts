@@ -82,8 +82,13 @@ export type FurnitureCategory =
  * §2.3). The verbs' names, their visitor rules and the dispatcher live in
  * `shared/lib/home/home-interact.ts`; the union is here because the row is
  * where a verb is declared.
+ *
+ * `pickup` is the one verb no row declares: it is a camp's ground pickup
+ * (ticket #3303, step 6), a walk-up anchor the plot scene registers from
+ * `CampPickupsService.available()`. It is in the union so its name and its
+ * visitor rule live in `HOME_INTERACT` beside the others.
  */
-export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play' | 'craft';
+export type InteractVerb = 'sit' | 'sleep' | 'read' | 'chest' | 'water' | 'play' | 'craft' | 'pickup';
 
 /**
  * Price band (doc 22 §9) — the numbers themselves live in BALANCE.

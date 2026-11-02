@@ -132,6 +132,21 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         expect(plotFrame(input()).chat).toEqual([]);
     });
 
+    it('lists the ground pickups the camp has drawn, by id, item and plot px (#3303 step 6)', () => {
+        const node = { id: 'fallen-branch', itemId: 'wood', qty: 1, x: 352, y: 152 };
+        const frame = plotFrame(input({ pickups: [node, { id: 'twig-pile', itemId: 'twigs', x: 160, y: 360 }] }));
+        expect(frame.pickups).toEqual([
+            { id: 'fallen-branch', itemId: 'wood', x: 352, y: 152 },
+            { id: 'twig-pile', itemId: 'twigs', x: 160, y: 360 },
+        ]);
+        // A copy that names only the frame's fields: never the node itself.
+        expect(frame.pickups[0]).not.toBe(node);
+        expect(frame.pickups[0]).not.toHaveProperty('qty');
+        // None drawn (a visit, a camp with no nodes, every one taken): an empty list.
+        expect(plotFrame(input()).pickups).toEqual([]);
+        expect(plotFrame(input({ pickups: [] })).pickups).toEqual([]);
+    });
+
     it("carries the main camera's centre and whether it follows, for B3D-12", () => {
         expect(plotFrame(input()).camera).toEqual({ x: 480, y: 300, following: true });
         const panned = { x: 120, y: 90, following: false };

@@ -3067,6 +3067,37 @@ export class TestApiService {
             },
 
             /**
+             * The camp's ground pickups as the plot scene drew them (ticket
+             * #3303, step 6): each node's id, material, qty, point and the
+             * `pickup:<id>` anchor a walk-up presses. Empty while visiting
+             * or once every node is taken; null off the plot.
+             *
+             *   __pmdTestApi.campPickups()
+             *   // [{ id: 'fallen-branch', itemId: 'wood', qty: 1, x: 352, y: 152, anchor: 'pickup:fallen-branch' }, …]
+             */
+            campPickups: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugPickups?: () => unknown;
+                };
+                return scene?.debugPickups?.() ?? null;
+            },
+
+            /**
+             * Take one pickup by node id without the walk: the scene's real
+             * press, so the same visitor refusal, sound, line and redraw.
+             * Resolves to `CampPickupsService.take`'s answer (`{ ok, … }`),
+             * or null off the plot or when nothing was asked of the service
+             * (a visitor, a take already in flight). The line it says is a
+             * story box the probe advances as any other.
+             */
+            takeCampPickup: async (nodeId: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugTakePickup?: (id: string) => Promise<unknown>;
+                };
+                return (await scene?.debugTakePickup?.(String(nodeId))) ?? null;
+            },
+
+            /**
              * Water one flower by instance id, through the real service —
              * same can check, same day stamp, same refusals. Skips only the
              * walk and the particle sequence, which is what a probe about
