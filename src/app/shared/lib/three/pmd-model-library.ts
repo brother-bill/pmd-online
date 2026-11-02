@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 
 import { BALANCE } from '../../config/balance.config';
-import { MODEL_REGISTRY, modelFilePath, type ModelRow } from '../../config/model-registry';
-import type { ModelTier } from './graphics-settings';
+import { MODEL_REGISTRY, modelFilePath, type ModelRow, type ModelTier } from '../../config/model-registry';
 
 /**
  * Turns a fetched `.glb` into a scene graph. The real one is

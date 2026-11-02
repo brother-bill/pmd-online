@@ -1,7 +1,6 @@
 import { CROPS, cropOf, type CropId } from './crops.config';
 import { FLOWER_SPECIES, FLOWER_STAGE_LADDER, isFlowerRow, type FlowerSpecies, type FlowerStage } from './flower-genetics';
 import type { FurnitureDef } from './furniture-registry';
-import type { ModelTier } from '../lib/three/graphics-settings';
 
 /**
  * The 3D models a view may ask `PmdModelLibrary` for (ticket #3303, step 5),
@@ -32,6 +31,9 @@ import type { ModelTier } from '../lib/three/graphics-settings';
  * +Z, which is where the camp's camera looks from.
  */
 export type ModelStatus = 'placeholder' | 'shipped';
+
+/** Which of a tiered model's GLBs a view loads (`<id>.<tier>.glb`): a video preset's `modelTier`. */
+export type ModelTier = 'phone' | 'desktop' | 'high';
 
 export interface ModelRow {
     /** CDN-relative, always `models/<id>.glb`. */
