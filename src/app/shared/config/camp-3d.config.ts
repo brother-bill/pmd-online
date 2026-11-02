@@ -49,4 +49,38 @@ export const CAMP_3D = {
         /** The flat yard square blends into the ground over this many painting px past its edge. */
         yardBlendPx: 48,
     },
+    /**
+     * The camp scene (`Camp3dScene`): its lens, and the lift of what lies
+     * flat on the ground. The lens is the home view's, with a far plane
+     * that holds a whole camp (the forest is about 16×17 units).
+     */
+    view: {
+        cameraFovDeg: 40,
+        cameraNear: 0.05,
+        cameraFar: 80,
+        /** The sky behind the camp's edge, where the painting stops. */
+        background: 0x0a0c14,
+        /** The camera's pivot, this far over the ground under it. */
+        pivotRise: 0.35,
+        /** A contact shadow sits this far over the ground, off the painting. */
+        shadowLift: 0.006,
+    },
+    /**
+     * The two qualities (`ThreeQualitySettingService`). Full draws at up to
+     * two device px per CSS px with the yard's contact shadows; Light at
+     * one, without them. Neither turns on the renderer's shadow map: a
+     * contact shadow is a blob on the ground, never a shadow pass.
+     */
+    quality: {
+        full: { maxDevicePixelRatio: 2, contactShadows: true },
+        light: { maxDevicePixelRatio: 1, contactShadows: false },
+    },
+    /**
+     * The draw-call budget (`camp-3d-scene.spec.ts`): the terrain is one,
+     * the house at most `houseCalls` (one unlit plane for both of its
+     * sheets), each yard piece and each actor one, and `sceneryCalls` for
+     * the rest: the road sign, and every contact shadow as ONE instanced draw.
+     */
+    houseCalls: 1,
+    sceneryCalls: 2,
 } as const;
