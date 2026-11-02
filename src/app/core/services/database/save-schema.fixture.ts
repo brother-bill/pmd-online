@@ -30,7 +30,7 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "196606ce",
         "previous": {
             "version": 1,
-            "commit": "96aa25bf",
+            "commit": "c33f56c9",
             "schema": {
                 "version": 1,
                 "primaryKey": "id",
@@ -70,7 +70,7 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "717f1265",
         "previous": {
             "version": 5,
-            "commit": "5a3bc88d",
+            "commit": "e8dcac03",
             "schema": {
                 "version": 5,
                 "primaryKey": "id",
@@ -159,7 +159,7 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "96130f86",
         "previous": {
             "version": 8,
-            "commit": "d32b00cc",
+            "commit": "06193d67",
             "schema": {
                 "version": 8,
                 "primaryKey": "id",
@@ -281,7 +281,7 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "c6f5b4f1",
         "previous": {
             "version": 7,
-            "commit": "7e6d60e9",
+            "commit": "73f830cc",
             "schema": {
                 "version": 7,
                 "primaryKey": "id",
@@ -393,7 +393,7 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "776817a8",
         "previous": {
             "version": 1,
-            "commit": "67da46e9",
+            "commit": "d1643f33",
             "schema": {
                 "version": 1,
                 "primaryKey": "itemId",
@@ -422,7 +422,7 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "6078d6e7",
         "previous": {
             "version": 2,
-            "commit": "3e8edb97",
+            "commit": "76520133",
             "schema": {
                 "version": 2,
                 "primaryKey": "itemId",
@@ -477,12 +477,17 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "641084dd",
         "previous": null
     },
+    "pmdInstall": {
+        "version": 0,
+        "fingerprint": "990aa3bb",
+        "previous": null
+    },
     "pmdHome": {
         "version": 2,
         "fingerprint": "840dda54",
         "previous": {
             "version": 1,
-            "commit": "7cb6d784",
+            "commit": "91f3fb38",
             "schema": {
                 "version": 1,
                 "primaryKey": "id",
@@ -531,7 +536,7 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         "fingerprint": "f0ef70b2",
         "previous": {
             "version": 11,
-            "commit": "3e8edb97",
+            "commit": "76520133",
             "schema": {
                 "version": 11,
                 "primaryKey": "id",

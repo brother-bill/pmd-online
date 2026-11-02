@@ -51,6 +51,7 @@ const COLLECTION_OF_EXPORT: Record<string, string> = {
     pmdUnlockLedgerSchema: 'pmdUnlockLedger',
     pmdFurnitureTransferSchema: 'pmdFurnitureTransfers',
     pmdTradeSchema: 'pmdTrades',
+    pmdInstallSchema: 'pmdInstall',
     pmdHomeSchema: 'pmdHome',
     pmdRunStateSchema: 'pmdRunState',
 };

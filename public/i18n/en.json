@@ -9739,6 +9739,14 @@
             }
         }
     },
+    "population": {
+        "trainers": {
+            "one": "{{count}} trainer",
+            "other": "{{count}} trainers"
+        },
+        "online": "{{count}} online",
+        "inTown": "{{count}} in town"
+    },
     "transfer": {
         "pane": {
             "tab": "Travelling Pokémon",

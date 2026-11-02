@@ -674,6 +674,44 @@ export const pmdTradeSchema = {
     required: ['id', 'role', 'phase', 'h', 'out', 'in', 'expectOut', 'peerName', 'peerSpecies', 'createdAt'],
 };
 
+/**
+ * This install of the game (#3524): one row, `id: 'main'`, holding the
+ * random id api-time counts "trainers" by.
+ *
+ * Minted on the first save this browser writes, and posted to
+ * `/api/pmd/installs` once; `sentAt` stays null until that POST has been
+ * answered, so a first boot offline retries on the next one.
+ *
+ * Local-only, like `pmdTrades`: NOT in the sync blob, because a cloud
+ * restore onto a second device must not make it the first device's install.
+ * `resetSave` keeps it as well: starting a new save is the same install.
+ */
+export const pmdInstallSchema = {
+    version: 0,
+    primaryKey: 'id',
+    type: 'object',
+    properties: {
+        /** Always 'main'. */
+        id: {
+            type: 'string',
+            maxLength: 16,
+        },
+        /** A random UUID (`mintId`). */
+        installId: {
+            type: 'string',
+        },
+        /** ISO time it was minted. */
+        createdAt: {
+            type: 'string',
+        },
+        /** ISO time api-time acknowledged it; null until then. */
+        sentAt: {
+            type: ['string', 'null'],
+        },
+    },
+    required: ['id', 'installId', 'createdAt'],
+};
+
 /** Accepted missions (doc 05 §1): cap 8, mission payload stored verbatim. */
 export const pmdMissionSchema = {
     version: 0,
