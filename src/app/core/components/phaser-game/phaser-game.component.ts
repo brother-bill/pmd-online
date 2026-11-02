@@ -39,6 +39,7 @@ import { HudDockComponent } from '../../../shared/components/overlays/hud-dock/h
 import { EmoteWheelComponent } from '../../../shared/components/overlays/emote-wheel/emote-wheel.component';
 import { PartyRejoinBannerComponent } from '../../../shared/components/overlays/party-rejoin/party-rejoin-banner.component';
 import { TransferNoticeBannerComponent } from '../../../shared/components/overlays/transfer-notice/transfer-notice-banner.component';
+import { GiftPromptComponent } from '../../../shared/components/overlays/gift-prompt/gift-prompt.component';
 import { MapPreviewBannerComponent } from '../../../shared/components/overlays/map-preview/map-preview-banner.component';
 import { StoryDevBannerComponent } from '../../../shared/components/overlays/story-dev/story-dev-banner.component';
 import { PondOverlayComponent } from '../../../shared/components/overlays/pond/pond-overlay.component';
@@ -83,6 +84,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
         EmoteWheelComponent,
         PartyRejoinBannerComponent,
         TransferNoticeBannerComponent,
+        GiftPromptComponent,
         MapPreviewBannerComponent,
         StoryDevBannerComponent,
         PondOverlayComponent,
