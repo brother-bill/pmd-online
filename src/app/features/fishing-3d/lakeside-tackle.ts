@@ -12,7 +12,7 @@ import {
     type TackleState,
     type Vec3,
 } from './lake-reel';
-import { waveHeight } from './lakeside-shaders';
+import { waveHeight } from '../../shared/lib/three/water-shaders';
 
 /**
  * The reel on the water (doc 44 §2.1, §2.5): rod, line, bobber, the fish's

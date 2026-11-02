@@ -160,7 +160,8 @@ const PIECE_ALPHA_TEST = 0.5;
  *   It faces the camp's open front and never turns.
  * - The sign is a card, turned to the view plane with the pieces.
  * - Every contact shadow is one instance of ONE mesh: one draw call however
- *   big the yard. Light hides it (`setShadowsVisible`).
+ *   big the yard, shown only while the sun casts no shadow map
+ *   (`setShadowsVisible`).
  */
 export class Camp3dProps {
     readonly group = new THREE.Group();
@@ -232,9 +233,14 @@ export class Camp3dProps {
         if (!this.disposed) this.facade?.step(nowMs, reducedMotion);
     }
 
-    /** Full shows the contact shadows; Light does not. */
+    /** The contact shadows show when the sun has no shadow map, and stand in for it. */
     setShadowsVisible(on: boolean): void {
         if (this.shadows) this.shadows.visible = on;
+    }
+
+    /** The cut-out cards: the card pieces and the sign. */
+    cardMeshes(): readonly THREE.Mesh[] {
+        return this.cards;
     }
 
     /** The yard pieces' meshes, in the save's order. */

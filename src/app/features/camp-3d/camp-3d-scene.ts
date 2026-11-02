@@ -5,6 +5,7 @@ import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
+import { graphicsForQuality, graphicsPixelRatio, type GraphicsSettings } from '../../shared/lib/three/graphics-settings';
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
@@ -15,9 +16,15 @@ import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
 import { Home3dActorBillboards } from '../home-3d/home-3d-scene';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
+import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
+import { buildCampGround, type CampGround, type CampGroundOptions } from './camp-3d-ground';
+import { CampLook, type CampTimeOfDay } from './camp-3d-look';
+import { foliageUniforms } from './camp-3d-materials';
+import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
+import { CampPond } from './camp-3d-water';
 import type { CampHeightfield } from './camp-heightfield';
-import { buildCampTerrain, type CampTerrain } from './camp-terrain';
+import { campWorld, type CampWorld } from './camp-world';
 
 export interface Camp3dSceneOptions {
     /** The outdoor plot (`Camp3dWalkService`'s source): its facts once, its frame every draw. */
@@ -34,20 +41,40 @@ export interface Camp3dSceneOptions {
      */
     readonly onFrameError: (error: unknown) => void;
     readonly reducedMotion?: boolean;
-    /** The quality to start at; absent, Full. */
+    /** The two-step quality to start at, when no `graphics` is given; absent, Full. */
     readonly quality?: ThreeQuality;
+    /** The video settings to start at (#3531); absent, `quality`'s preset. */
+    readonly graphics?: GraphicsSettings;
+    /** Absent, `CAMP_3D.look.defaultTime` (golden hour). */
+    readonly timeOfDay?: CampTimeOfDay;
     /** Today's garden day, for the flowers' looks. */
     readonly gardenDay?: string;
     /** The furniture rows; absent, the registry. A spec hands in its own. */
     readonly defs?: Home3dDefLookup;
+    /** How much of the world to build; absent, all of it. A spec builds a sliver. */
+    readonly foliage?: FoliageDetail;
+    readonly ground?: CampGroundOptions;
+}
+
+export interface Camp3dCounts extends Camp3dPropsCounts {
+    readonly actors: number;
+    readonly actorsShown: number;
+    readonly foliage: FoliageCounts;
 }
 
 /**
- * The Forest camp in three.js (ticket #3303): the pieces steps 1 to 4 left,
- * put together.
+ * The Forest camp in three.js (tickets #3303, #3338): the pieces steps 1 to 4
+ * left, put together, drawn to the camp vertical slice's spec
+ * (`docs/art/camp-3d-tripo-pilot/README.md` on the pilot branch).
  *
- * - **Ground.** `buildCampTerrain` over the camp's `CampHeightfield`, the
- *   camp painting draped on it once it loads. One draw.
+ * - **Ground.** `buildCampGround` over `campWorld`: the camp's authored
+ *   heightfield where the walker stands, procedural hills, a path and a
+ *   pond bowl round it, vertex coloured. One draw.
+ * - **World.** `CampFoliage`: instanced oaks and conifers (opaque cut-out
+ *   canopies, never a transparent sort) with baked billboards past the
+ *   impostor distance, grass, flowers, ferns, bushes and rocks, all in one
+ *   wind; `CampPond`, the shared water; `CampLook`, the sky, sun, fill, fog
+ *   and tone per time of day.
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
  *   `yardOrigin` on the flat yard square, and the road sign as a card.
@@ -59,10 +86,14 @@ export interface Camp3dSceneOptions {
  *
  * The lifecycle is the home's (`Home3dScene`): one `WebGLRenderer` on the
  * view's canvas, a RAF loop while it is up, and `dispose()` that frees every
- * geometry, material and texture and then `forceContextLoss()`es.
+ * geometry, material, texture and render target and then
+ * `forceContextLoss()`es.
  *
- * Quality: Full caps the pixel ratio at 2 with contact shadows, Light at 1
- * without (`CAMP_3D.quality`). The renderer's shadow map stays off at both.
+ * Settings (`setGraphics`, #3531's presets): the pixel ratio, the sun's
+ * shadow map (the yard's contact blobs stand in for it when there is none),
+ * the cover's density, the draw and impostor distances, and AO and bloom
+ * through a lazily loaded post chain. Nothing here adds a rule or a
+ * collider: the camp's mechanics are the 2D plot's.
  */
 export class Camp3dScene {
     private readonly renderer: THREE.WebGLRenderer;
@@ -73,13 +104,16 @@ export class Camp3dScene {
     private readonly viewport = new THREE.Vector2(1, 1);
     private readonly pivot = new THREE.Vector3();
     private readonly tint = new THREE.Color(0xffffff);
-    private readonly ambient = new THREE.AmbientLight();
-    private readonly key = new THREE.DirectionalLight();
+    private readonly uniforms = foliageUniforms();
     private readonly textures: PmdAssetTextures;
     private readonly sprites: PmdSpriteSheets;
     private readonly field: CampHeightfield;
     private readonly facts: PlotFacts;
-    private readonly terrain: CampTerrain;
+    private readonly world: CampWorld;
+    private readonly look: CampLook;
+    private readonly ground: CampGround;
+    private readonly pond: CampPond;
+    private readonly foliage: CampFoliage;
     private readonly props: Camp3dProps;
     /** The stage set's camera: the view maps its keys, pad and wheel onto it. */
     readonly stageCamera: StageSetCamera;
@@ -93,6 +127,9 @@ export class Camp3dScene {
     private lastMs = 0;
     private frames = 0;
     private quality: ThreeQuality;
+    private graphics: GraphicsSettings;
+    private post: CampPost | null = null;
+    private postLoading = false;
     private reducedMotion: boolean;
     private lastSize: [number, number, number] | null = null;
     private disposed = false;
@@ -100,49 +137,54 @@ export class Camp3dScene {
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
         this.quality = options.quality ?? 'full';
+        this.graphics = options.graphics ?? graphicsForQuality(this.quality);
         this.field = options.field;
         this.facts = options.source.facts();
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
         this.renderer = this.createRenderer(canvas);
         // The context exists from here: a throw while the camp is built
-        // would leave the view no scene to dispose, so free it before rethrowing.
-        let terrain: CampTerrain | null = null;
-        let props: Camp3dProps | null = null;
+        // would leave the view no scene to dispose, so free what was built
+        // and the context before rethrowing.
+        const built: { dispose(): void }[] = [];
         try {
             this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-            // Contact shadows are blobs; a shadow pass is never paid for.
+            this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            this.renderer.shadowMap.type = THREE.PCFShadowMap;
             this.renderer.shadowMap.enabled = false;
-            this.scene.background = new THREE.Color(CAMP_3D.view.background);
 
-            const { outdoor, keyPosition } = HOME_3D.lighting;
-            this.ambient.color.set(outdoor.ambient.colour);
-            this.ambient.intensity = outdoor.ambient.intensity;
-            this.key.color.set(outdoor.key.colour);
-            this.key.intensity = outdoor.key.intensity;
-            this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
-            this.scene.add(this.ambient, this.key);
+            this.world = campWorld(this.field, this.facts);
+            this.look = new CampLook(this.scene, this.uniforms);
+            built.push(this.look);
+            this.ground = buildCampGround(this.world, options.ground ?? CAMP_3D.world);
+            built.push(this.ground);
+            this.scene.add(this.ground.mesh);
+            this.pond = new CampPond(this.world);
+            built.push(this.pond);
+            this.scene.add(this.pond.mesh);
+            this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE);
+            built.push(this.foliage);
+            this.scene.add(this.foliage.group);
 
-            const { painting } = this.facts;
-            terrain = buildCampTerrain(this.field, { painting: { w: painting.w, h: painting.h } });
-            this.terrain = terrain;
-            this.scene.add(terrain.mesh);
-            if (painting.image) this.paintTerrain(painting.image);
-
-            props = new Camp3dProps(this.facts, this.field, { load: art => this.loadArt(art) }, {
+            this.props = new Camp3dProps(this.facts, this.field, { load: art => this.loadArt(art) }, {
                 sheets: options.sheets,
                 gardenDay: options.gardenDay,
                 defs: options.defs,
             });
-            this.props = props;
-            this.props.setShadowsVisible(CAMP_3D.quality[this.quality].contactShadows);
-            this.scene.add(props.group);
+            built.push(this.props);
+            this.props.group.traverse(object => {
+                if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
+                object.castShadow = true;
+                object.receiveShadow = true;
+            });
+            this.scene.add(this.props.group);
 
             this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot() });
+            this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
+            this.applyGraphics();
         } catch (error) {
             this.disposed = true;
-            props?.dispose();
-            terrain?.dispose();
+            for (const part of built.reverse()) part.dispose();
             this.sprites.dispose();
             this.textures.dispose();
             this.renderer.dispose();
@@ -157,7 +199,13 @@ export class Camp3dScene {
 
     /** The GPU boundary; headless tests keep the real camp, frame loop and camera. */
     protected createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-        return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+        return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    }
+
+    /** The post chain's own lazy chunk; a spec hands in its own. */
+    protected async loadPost(): Promise<CampPost> {
+        const { createCampPost } = await import('./camp-3d-post');
+        return createCampPost(this.renderer, this.scene, this.camera, () => this.hiddenFromAo());
     }
 
     start(): void {
@@ -166,28 +214,51 @@ export class Camp3dScene {
         this.raf = requestAnimationFrame(this.frame);
     }
 
-    /** `width`/`height` in device pixels; the density cap is the quality's. */
+    /** `width`/`height` in device pixels; the pixel ratio is the setting's (`graphicsPixelRatio`). */
     resize(width: number, height: number, dpr: number): void {
         if (this.disposed || width <= 0 || height <= 0) return;
         const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
         this.lastSize = [width, height, devicePixelRatio];
-        this.renderer.setPixelRatio(Math.min(CAMP_3D.quality[this.quality].maxDevicePixelRatio, devicePixelRatio));
-        this.renderer.setSize(Math.max(1, width / devicePixelRatio), Math.max(1, height / devicePixelRatio), false);
+        const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio);
+        const cssWidth = Math.max(1, width / devicePixelRatio);
+        const cssHeight = Math.max(1, height / devicePixelRatio);
+        this.renderer.setPixelRatio(pixelRatio);
+        this.renderer.setSize(cssWidth, cssHeight, false);
+        this.post?.setSize(cssWidth, cssHeight, pixelRatio);
         this.camera.aspect = width / Math.max(1, height);
         this.camera.updateProjectionMatrix();
         this.renderer.getDrawingBufferSize(this.viewport);
     }
 
-    /** Light: one pixel per CSS pixel and no contact shadows. The camp itself is the same. */
+    /** Today's two-step quality: Full is the High preset, Light the Low one (`graphicsForQuality`). */
     setQuality(quality: ThreeQuality): void {
         if (this.disposed || quality === this.quality) return;
         this.quality = quality;
-        this.props.setShadowsVisible(CAMP_3D.quality[quality].contactShadows);
-        if (this.lastSize) this.resize(...this.lastSize);
+        this.setGraphics(graphicsForQuality(quality));
     }
 
     get currentQuality(): ThreeQuality {
         return this.quality;
+    }
+
+    /** The video settings (#3531): a preset's row, or a Custom one. */
+    setGraphics(settings: GraphicsSettings): void {
+        if (this.disposed) return;
+        this.graphics = settings;
+        this.applyGraphics();
+    }
+
+    get currentGraphics(): GraphicsSettings {
+        return this.graphics;
+    }
+
+    setTimeOfDay(time: CampTimeOfDay): void {
+        if (this.disposed || time === this.look.time) return;
+        this.applyTime(time);
+    }
+
+    get timeOfDay(): CampTimeOfDay {
+        return this.look.time;
     }
 
     setReducedMotion(on: boolean): void {
@@ -199,9 +270,14 @@ export class Camp3dScene {
         return this.frames;
     }
 
-    /** What the camp draws now: its props, and the actors loaded and asked for. */
-    counts(): Camp3dPropsCounts & { readonly actors: number; readonly actorsShown: number } {
-        return { ...this.props.counts(), actors: this.actors.ids().length, actorsShown: this.actors.billboards().length };
+    /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */
+    counts(): Camp3dCounts {
+        return {
+            ...this.props.counts(),
+            actors: this.actors.ids().length,
+            actorsShown: this.actors.billboards().length,
+            foliage: this.foliage.counts(),
+        };
     }
 
     /** Where the lens is: the probe's view of the camera. */
@@ -218,13 +294,85 @@ export class Camp3dScene {
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.actors.dispose();
         this.props.dispose();
-        this.terrain.dispose();
+        this.foliage.dispose();
+        this.pond.dispose();
+        this.ground.dispose();
+        this.look.dispose();
+        this.post?.dispose();
+        this.post = null;
         this.sprites.dispose();
         this.textures.dispose();
         this.renderer.dispose();
         this.renderer.renderLists.dispose();
         this.renderer.forceContextLoss();
         this.scene.clear();
+    }
+
+    /** Is this draw going through the post chain? */
+    private get postActive(): boolean {
+        return this.post !== null && (this.graphics.ambientOcclusion || this.graphics.bloom);
+    }
+
+    /** What the AO pass must not see: the sky, the water, every cut-out card and billboard. */
+    private hiddenFromAo(): THREE.Object3D[] {
+        return [
+            this.look.sky,
+            this.pond.mesh,
+            ...this.foliage.hiddenFromAo,
+            ...this.props.cardMeshes(),
+            ...this.actors.billboards().map(entry => entry.billboard.mesh),
+        ];
+    }
+
+    private applyTime(time: CampTimeOfDay): void {
+        this.look.setTime(time);
+        this.renderer.toneMappingExposure = this.look.exposure;
+        this.tint.set(CAMP_3D.look.times[time].actorTint);
+        this.pond.setLook(this.look);
+        // The billboards were baked under the old light.
+        this.foliage.bakeImpostors(this.renderer, this.look.hemi, this.look.sun, this.look.sunDir);
+    }
+
+    private applyGraphics(): void {
+        const settings = this.graphics;
+        const shadows = settings.shadowMapSize > 0;
+        const resized = this.look.setShadowMap(settings.shadowMapSize);
+        if (this.renderer.shadowMap.enabled !== shadows || resized) {
+            this.renderer.shadowMap.enabled = shadows;
+            // Turning the shadow map on or off changes every lit program.
+            this.scene.traverse(object => {
+                const material = (object as THREE.Mesh).material;
+                for (const m of Array.isArray(material) ? material : material ? [material] : []) m.needsUpdate = true;
+            });
+        }
+        // The yard's contact blobs stand in for a shadow map, never beside one.
+        this.props.setShadowsVisible(!shadows);
+        this.look.setDrawDistance(settings.drawDistance);
+        this.foliage.applyGraphics(settings);
+        if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
+        this.post?.setEffects(settings);
+        if (this.lastSize) this.resize(...this.lastSize);
+    }
+
+    /** Load the post chain once, the first time a setting asks for it. Until it lands, or if it never does, the camp draws straight. */
+    private ensurePost(): void {
+        if (this.post || this.postLoading) return;
+        this.postLoading = true;
+        this.loadPost().then(
+            post => {
+                this.postLoading = false;
+                if (this.disposed) {
+                    post.dispose();
+                    return;
+                }
+                this.post = post;
+                post.setEffects(this.graphics);
+                if (this.lastSize) this.resize(...this.lastSize);
+            },
+            () => {
+                this.postLoading = false;
+            },
+        );
     }
 
     /** The camera's first pivot: the leader if the plot has one, else the middle of the yard. */
@@ -235,20 +383,6 @@ export class Camp3dScene {
         const half = yard ? { x: (yard.w * CELL_PX) / 2, y: (yard.h * CELL_PX) / 2 } : { x: 0, y: 0 };
         const centre = this.field.toWorld(yardOrigin.x + half.x, yardOrigin.y + half.y);
         return { x: centre.x, z: centre.z };
-    }
-
-    /** The camp painting over the ground, once it lands; generic grass until then, and if it never does. */
-    private paintTerrain(image: string): void {
-        void this.textures.image(image).then(
-            texture => {
-                if (this.disposed) return;
-                const material = this.terrain.mesh.material;
-                material.map = texture;
-                material.color.set(0xffffff);
-                material.needsUpdate = true;
-            },
-            () => undefined,
-        );
     }
 
     private loadArt(art: Home3dArt): Promise<THREE.Texture> {
@@ -266,6 +400,7 @@ export class Camp3dScene {
         const clock = this.actorClock;
         billboard.setAnchor(this.anchor.set(actor.anchor.x, actor.feetY, actor.anchor.z));
         billboard.facing = actor.facing;
+        billboard.setLinearOutput(this.postActive);
         if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
         billboard.update(clock, {
             camera: this.camera,
@@ -295,15 +430,20 @@ export class Camp3dScene {
     private draw(nowMs: number): void {
         const dt = Math.min(0.1, Math.max(0, nowMs - this.lastMs) / 1000);
         this.lastMs = nowMs;
+        // Reduced motion stills the wind and the water with the actors.
+        const seconds = this.reducedMotion ? 0 : nowMs / 1000;
+        this.uniforms.uTime.value = seconds;
+        this.uniforms.uWind.value = this.reducedMotion ? 0 : 1;
+        this.pond.setTime(seconds);
         // The plot's frame, once: the camera follows its leader and its
         // actors are drawn from it.
         const actors = camp3dActors(this.field, this.options.source.frame());
         const leader = actors[0];
         const pose = this.stageCamera.step(dt, leader ? leader.anchor : null);
         const { x, z } = this.stageCamera.pivot;
-        const { worldPerPx } = this.field;
-        this.pivot.set(x, this.field.heightAt(x / worldPerPx, z / worldPerPx) + CAMP_3D.view.pivotRise, z);
+        this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);
+        this.look.follow(this.pivot, this.camera);
         this.props.stepHouse(nowMs, this.reducedMotion);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.props.faceView(pose.az);
@@ -311,7 +451,8 @@ export class Camp3dScene {
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
         this.actors.each(this.drawActor);
-        this.renderer.render(this.scene, this.camera);
+        if (this.post && this.postActive) this.post.render(dt);
+        else this.renderer.render(this.scene, this.camera);
         this.frames += 1;
     }
 

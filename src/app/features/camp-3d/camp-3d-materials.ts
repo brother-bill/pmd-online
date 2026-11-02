@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+
+/**
+ * The foliage's materials (ticket #3338): Lambert with vertex colour, plus
+ * the slice's WIND in the vertex shader and a soft RIM (back) light in the
+ * fragment, both injected through `onBeforeCompile` so the lights, fog,
+ * shadows and instancing stay three's own.
+ *
+ * **Every material here is OPAQUE.** Leaf cards cut out with `alphaTest`
+ * (and alpha-to-coverage, which MSAA smooths): no `transparent`, so no
+ * back-to-front sort and no see-through trees (owner, 2026-11-02).
+ *
+ * The wind, per vertex (`sway` from the builders; `instancePos` the
+ * instance's translation, so trees sway out of step):
+ *
+ *     w  = sway × amp × uWind × gust;   gust = .65 + .35 sin(t·.55 + x·.06 + z·.04)
+ *     dx = (sin(t·1.7 + ph)·.6 + sin(t·4.1 + ph·2.3 + y·3)·.2) · w
+ *     dz = (cos(t·1.3 + ph·1.4)·.45 + cos(t·3.3 + x·3)·.15) · w
+ *     dy = −|sin(t·1.7 + ph)| · w · .12;   ph = dot(instancePos.xz, (.23, .17))
+ */
+
+/** The uniforms every foliage material of ONE scene shares: its clock, its wind and its rim colour. */
+export interface FoliageUniforms {
+    readonly uTime: THREE.IUniform<number>;
+    /** 0 stills every plant (reduced motion), 1 is the slice's breeze. */
+    readonly uWind: THREE.IUniform<number>;
+    /** The time of day's rim colour times its strength. */
+    readonly uRim: THREE.IUniform<THREE.Color>;
+}
+
+export function foliageUniforms(): FoliageUniforms {
+    return { uTime: { value: 0 }, uWind: { value: 1 }, uRim: { value: new THREE.Color(0xffc890) } };
+}
+
+const WIND_PARS = /* glsl */ `
+attribute float sway;
+uniform float uTime, uWind, uAmp;
+`;
+
+const WIND_VERTEX = /* glsl */ `
+vec3 windBase = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#ifdef USE_INSTANCING
+    windBase += instanceMatrix[3].xyz;
+#endif
+float windPhase = dot(windBase.xz, vec2(0.23, 0.17));
+float gust = 0.65 + 0.35 * sin(uTime * 0.55 + windBase.x * 0.06 + windBase.z * 0.04);
+float windW = sway * uAmp * uWind * gust;
+transformed.x += (sin(uTime * 1.7 + windPhase) * 0.6 + sin(uTime * 4.1 + windPhase * 2.3 + position.y * 3.0) * 0.2) * windW;
+transformed.z += (cos(uTime * 1.3 + windPhase * 1.4) * 0.45 + cos(uTime * 3.3 + position.x * 3.0) * 0.15) * windW;
+transformed.y -= abs(sin(uTime * 1.7 + windPhase)) * windW * 0.12;
+`;
+
+const RIM_PARS = /* glsl */ `
+uniform vec3 uRim;
+uniform float uRimK;
+`;
+
+const RIM_FRAGMENT = /* glsl */ `
+float rimFres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), ${CAMP_3D.look.rimPower.toFixed(2)});
+outgoingLight += uRim * uRimK * rimFres * diffuseColor.rgb;
+#include <opaque_fragment>
+`;
+
+export interface StylizeOptions {
+    /** Wind amplitude (`CAMP_3D.wind`). */
+    readonly amp: number;
+    /** Rim strength; 0 leaves the fragment shader alone. */
+    readonly rim?: number;
+    /** Names the program, so materials that differ only in uniforms share none by accident. */
+    readonly key: string;
+}
+
+/** Give a Lambert material the wind and the rim light. */
+export function stylize<M extends THREE.MeshLambertMaterial>(material: M, uniforms: FoliageUniforms, options: StylizeOptions): M {
+    const rim = options.rim ?? 0;
+    material.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, uniforms, { uAmp: { value: options.amp }, uRimK: { value: rim } });
+        shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>\n${WIND_PARS}`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`);
+        if (rim > 0) {
+            shader.fragmentShader = shader.fragmentShader
+                .replace('#include <common>', `#include <common>\n${RIM_PARS}`)
+                .replace('#include <opaque_fragment>', RIM_FRAGMENT);
+        }
+    };
+    material.customProgramCacheKey = () => `camp-foliage-${options.key}-${options.amp}-${rim}`;
+    return material;
+}
+
+export interface FoliageMaterials {
+    /** Oak canopies and bushes: leaf cards cut out of the leaf texture. */
+    readonly leaves: THREE.MeshLambertMaterial;
+    readonly conifer: THREE.MeshLambertMaterial;
+    readonly bark: THREE.MeshLambertMaterial;
+    readonly grass: THREE.MeshLambertMaterial;
+    /** Flowers and ferns. */
+    readonly plants: THREE.MeshLambertMaterial;
+    readonly rock: THREE.MeshLambertMaterial;
+    readonly all: readonly THREE.MeshLambertMaterial[];
+    dispose(): void;
+}
+
+export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.Texture): FoliageMaterials {
+    const { wind } = CAMP_3D;
+    const leaves = stylize(new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        map: leafTexture,
+        alphaTest: CAMP_3D.forest.alphaTest,
+        alphaToCoverage: true,
+        side: THREE.DoubleSide,
+    }), uniforms, { amp: wind.leaves, rim: wind.rim.leaves, key: 'leaves' });
+    const conifer = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
+        amp: wind.conifer, rim: wind.rim.conifer, key: 'conifer',
+    });
+    const bark = stylize(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { amp: wind.bark, key: 'bark' });
+    const grass = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
+        amp: wind.grass, rim: wind.rim.grass, key: 'grass',
+    });
+    const plants = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
+        amp: wind.plants, rim: wind.rim.plants, key: 'plants',
+    });
+    const rock = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const all = [leaves, conifer, bark, grass, plants, rock];
+    return {
+        leaves, conifer, bark, grass, plants, rock, all,
+        dispose: () => {
+            for (const material of all) material.dispose();
+        },
+    };
+}

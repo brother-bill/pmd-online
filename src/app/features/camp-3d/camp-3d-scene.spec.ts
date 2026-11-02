@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
+import { GRAPHICS_PRESET_ORDER, graphicsPreset } from '../../shared/lib/three/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
 import { plantedFlower } from '../../shared/lib/home/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
@@ -13,38 +14,68 @@ import { ObjectFrameType } from '../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
 import type { Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
+import type { CampPost } from './camp-3d-post';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
+
+/** A post chain with no GPU: what the scene asked of it. */
+function fakePost() {
+    return { setSize: vi.fn(), setEffects: vi.fn(), render: vi.fn(), dispose: vi.fn() } satisfies CampPost;
+}
 
 /** A renderer with no GPU, scoped to this scene: the camp, its loop and its camera stay real. */
 class HeadlessCamp3dScene extends Camp3dScene {
+    /** The camp's own draws straight to the canvas (an impostor bake renders its own scene, and is not one). */
     readonly rendered = vi.fn<(scene: THREE.Scene, camera: THREE.Camera) => void>();
     /** Field initialisers run after `super()`, so the GPU fake lives on the class, for a constructor that throws. */
     static gpu = HeadlessCamp3dScene.fakeGpu();
+    static post = fakePost();
 
     static fakeGpu() {
         return {
             dispose: vi.fn(),
             forceContextLoss: vi.fn(),
             setPixelRatio: vi.fn(),
-            shadowMap: { enabled: true },
+            setRenderTarget: vi.fn(),
+            bakes: vi.fn(),
+            shadowMap: { enabled: true, type: THREE.BasicShadowMap as THREE.ShadowMapType },
+            toneMapping: THREE.NoToneMapping as THREE.ToneMapping,
+            toneMappingExposure: 1,
         };
     }
 
     protected override createRenderer(): THREE.WebGLRenderer {
         const gpu = HeadlessCamp3dScene.gpu;
+        const own = (this as unknown as { scene: THREE.Scene });
         return {
-            render: (scene: THREE.Scene, camera: THREE.Camera) => this.rendered(scene, camera),
+            render: (scene: THREE.Scene, camera: THREE.Camera) => (scene === own.scene ? this.rendered(scene, camera) : gpu.bakes(scene)),
             dispose: gpu.dispose,
             forceContextLoss: gpu.forceContextLoss,
             renderLists: { dispose: () => undefined },
             setPixelRatio: gpu.setPixelRatio,
             setSize: () => undefined,
             getDrawingBufferSize: (target: THREE.Vector2) => target.set(640, 360),
+            getRenderTarget: () => null,
+            setRenderTarget: gpu.setRenderTarget,
+            getClearColor: (target: THREE.Color) => target.set(0x000000),
+            getClearAlpha: () => 1,
+            setClearColor: () => undefined,
+            clear: () => undefined,
             shadowMap: gpu.shadowMap,
+            get toneMapping() { return gpu.toneMapping; },
+            set toneMapping(value: THREE.ToneMapping) { gpu.toneMapping = value; },
+            get toneMappingExposure() { return gpu.toneMappingExposure; },
+            set toneMappingExposure(value: number) { gpu.toneMappingExposure = value; },
             outputColorSpace: '',
         } as unknown as THREE.WebGLRenderer;
     }
+
+    protected override loadPost(): Promise<CampPost> {
+        return Promise.resolve(HeadlessCamp3dScene.post);
+    }
 }
+
+/** A sliver of the world, so a spec builds in milliseconds: a small ground and a twentieth of the cover. */
+const SLIVER = { foliage: { cover: 0.05, reach: 24 }, ground: { size: 48, coarseStep: 3 } } as const;
 
 /**
  * The camp scene (ticket #3303): terrain, house, yard pieces, sign and
@@ -147,6 +178,7 @@ let cancel: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
     HeadlessCamp3dScene.gpu = HeadlessCamp3dScene.fakeGpu();
+    HeadlessCamp3dScene.post = fakePost();
     tick = undefined;
     raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(next => {
         tick = next;
@@ -175,6 +207,7 @@ function build(over: Partial<Camp3dSceneOptions> & { yard?: RoomLayout | null; f
         onContextLost: vi.fn(),
         onFrameError: vi.fn(),
         reducedMotion: true,
+        ...SLIVER,
         ...rest,
     };
     const scene = new HeadlessCamp3dScene(document.createElement('canvas'), options);
@@ -192,22 +225,28 @@ async function run(scene: Camp3dScene, frames = 3): Promise<void> {
 }
 
 describe('Camp3dScene — build and dispose', () => {
-    it('builds the terrain, the props and the camera, and turns the shadow map off', async () => {
+    it('builds the ground, the world, the props and the camera, tone-mapped and lit for golden hour', async () => {
         const { scene, three } = build();
         await run(scene);
-        expect(three.getObjectByName('camp-3d-terrain')).toBeDefined();
-        expect(three.getObjectByName('camp-3d-props')).toBeDefined();
+        for (const name of ['camp-3d-ground', 'camp-3d-sky', 'camp-3d-pond', 'camp-3d-foliage', 'camp-3d-props']) {
+            expect(three.getObjectByName(name), name).toBeDefined();
+        }
         expect(scene.counts()).toMatchObject({ pieces: 16, house: true, sign: true, actors: 3, actorsShown: 3 });
-        expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(false);
-        // The painting is draped once it lands.
-        const terrain = three.getObjectByName('camp-3d-terrain') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>;
-        expect(terrain.material.map).not.toBeNull();
-        expect(PmdAssetTextures.prototype.image).toHaveBeenCalledWith('feature/district/forest.png');
+        expect(scene.counts().foliage.nearTrees).toBeGreaterThan(0);
+        const gpu = HeadlessCamp3dScene.gpu;
+        expect(gpu.toneMapping).toBe(THREE.ACESFilmicToneMapping);
+        expect(scene.timeOfDay).toBe('golden');
+        expect(gpu.toneMappingExposure).toBe(CAMP_3D.look.times.golden.exposure);
+        expect(three.fog).toBeInstanceOf(THREE.Fog);
+        // The ground is vertex coloured: no painting is fetched for it.
+        expect(PmdAssetTextures.prototype.image).not.toHaveBeenCalledWith('feature/district/forest.png');
+        // Every tree variant was baked into its billboard once.
+        expect(gpu.bakes).toHaveBeenCalledTimes(CAMP_3D.forest.variants.oaks + CAMP_3D.forest.variants.conifers);
         scene.dispose();
     });
 
-    it('frees every geometry, material and texture on dispose, then forces the context lost', async () => {
-        const { scene, three } = build();
+    it('frees every geometry, material, texture and render target on dispose, then forces the context lost', async () => {
+        const { scene, three } = build({ quality: 'full' });
         await run(scene);
         const freed: ReturnType<typeof vi.spyOn>[] = [];
         three.traverse(child => {
@@ -216,14 +255,22 @@ describe('Camp3dScene — build and dispose', () => {
             freed.push(vi.spyOn(mesh.geometry, 'dispose'));
             for (const material of [mesh.material].flat()) freed.push(vi.spyOn(material, 'dispose'));
         });
+        // The pieces' art is the texture source's; the leaf cutout is the camp's own.
+        const foliage = three.getObjectByName('camp-3d-foliage')!;
+        const leaves = foliage.children
+            .map(child => (child as THREE.Mesh).material as THREE.MeshLambertMaterial)
+            .find(material => material.alphaTest === CAMP_3D.forest.alphaTest && material.map)!;
+        freed.push(vi.spyOn(leaves.map!, 'dispose'));
+        const targets = vi.spyOn(THREE.WebGLRenderTarget.prototype, 'dispose');
         const textures = vi.spyOn(PmdAssetTextures.prototype, 'dispose');
         const billboards = vi.spyOn(PmdBillboard.prototype, 'dispose');
-        // Terrain, house, sign, 16 pieces, the shadows and 3 actors.
-        expect(freed.length).toBe(2 * (1 + 1 + 1 + 16 + 1 + 3));
+        expect(freed.length).toBeGreaterThan(2 * (1 + 1 + 1 + 16 + 1 + 3));
         scene.dispose();
         for (const spy of freed) expect(spy).toHaveBeenCalled();
+        expect(targets.mock.calls.length).toBeGreaterThanOrEqual(CAMP_3D.forest.variants.oaks + CAMP_3D.forest.variants.conifers);
         expect(textures).toHaveBeenCalledTimes(1);
         expect(billboards).toHaveBeenCalledTimes(3);
+        expect(HeadlessCamp3dScene.post.dispose).toHaveBeenCalledTimes(1);
         expect(HeadlessCamp3dScene.gpu.dispose).toHaveBeenCalledTimes(1);
         expect(HeadlessCamp3dScene.gpu.forceContextLoss).toHaveBeenCalledTimes(1);
         expect(cancel).toHaveBeenCalled();
@@ -263,7 +310,7 @@ describe('Camp3dScene — build and dispose', () => {
         const onContextLost = vi.fn();
         const scene = new HeadlessCamp3dScene(canvas, {
             source: { facts: () => facts(), frame: plotFrame }, field: campTestField(), resolveAssetUrl: path => path,
-            sheets, defs, onContextLost, onFrameError: vi.fn(),
+            sheets, defs, onContextLost, onFrameError: vi.fn(), ...SLIVER,
         });
         const event = new Event('webglcontextlost', { cancelable: true });
         canvas.dispatchEvent(event);
@@ -320,19 +367,19 @@ describe('Camp3dScene — on the heightfield', () => {
 });
 
 describe('Camp3dScene — draw-call budget and quality', () => {
-    it('keeps the budget: terrain 1 + house ≤ houseCalls + one a yard piece + one an actor + sceneryCalls', async () => {
+    it('keeps the budget: terrain 1 + house ≤ houseCalls + one a yard piece + one an actor + sceneryCalls + worldCalls', async () => {
         const { scene, three } = build();
         await run(scene);
         const pieces = scene.counts().pieces;
         const actors = scene.counts().actorsShown;
         expect([pieces, actors]).toEqual([16, 3]);
-        const budget = 1 + CAMP_3D.houseCalls + pieces + actors + CAMP_3D.sceneryCalls;
-        const full = drawCalls(three);
-        expect(full).toBeGreaterThanOrEqual(1 + pieces + actors);
-        expect(full).toBeLessThanOrEqual(budget);
-        // Light drops the contact shadows' one draw, and nothing else.
-        scene.setQuality('light');
-        expect(drawCalls(three)).toBe(full - 1);
+        const budget = 1 + CAMP_3D.houseCalls + pieces + actors + CAMP_3D.sceneryCalls + CAMP_3D.worldCalls;
+        for (const preset of GRAPHICS_PRESET_ORDER) {
+            scene.setGraphics(graphicsPreset(preset));
+            const calls = drawCalls(three);
+            expect(calls, preset).toBeGreaterThanOrEqual(1 + pieces + actors);
+            expect(calls, preset).toBeLessThanOrEqual(budget);
+        }
         scene.dispose();
     });
 
@@ -341,44 +388,147 @@ describe('Camp3dScene — draw-call budget and quality', () => {
             id: EXTERIOR_ID, w: 6, h: 6,
             placed: Array.from({ length: 36 }, (_, n) => item(CARD.id, n % 6, Math.floor(n / 6))),
         };
-        const { scene, three } = build({ yard: many });
+        const { scene, three } = build({ yard: many, quality: 'light' });
         await run(scene);
         expect(scene.counts().shadows).toBe(36);
-        expect(drawCalls(three)).toBeLessThanOrEqual(1 + CAMP_3D.houseCalls + 36 + 3 + CAMP_3D.sceneryCalls);
+        expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
+        expect(drawCalls(three)).toBeLessThanOrEqual(1 + CAMP_3D.houseCalls + 36 + 3 + CAMP_3D.sceneryCalls + CAMP_3D.worldCalls);
         scene.dispose();
     });
 
-    it('Full caps the pixel ratio at 2 with contact shadows; Light at 1 without; the shadow map is off at both', async () => {
+    it('Full is High: pixel ratio 2, the sun\'s 2048 shadow map instead of contact blobs; Light is Low: 1.5, no shadow map, the blobs', async () => {
         const { scene, three } = build();
         await run(scene, 1);
         const shadows = three.getObjectByName('camp-3d-shadows')!;
+        const sun = three.children.find((child): child is THREE.DirectionalLight => child instanceof THREE.DirectionalLight)!;
         const gpu = HeadlessCamp3dScene.gpu;
         scene.resize(1920, 1080, 3);
         expect(scene.currentQuality).toBe('full');
-        expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(CAMP_3D.quality.full.maxDevicePixelRatio);
-        expect(CAMP_3D.quality.full.maxDevicePixelRatio).toBe(2);
-        expect(shadows.visible).toBe(true);
-        expect(gpu.shadowMap.enabled).toBe(false);
+        expect(scene.currentGraphics).toEqual(graphicsPreset('high'));
+        expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(2);
+        expect(gpu.shadowMap.enabled).toBe(true);
+        expect(gpu.shadowMap.type).toBe(THREE.PCFShadowMap);
+        expect(sun.castShadow).toBe(true);
+        expect(sun.shadow.mapSize.x).toBe(2048);
+        expect(sun.shadow.intensity).toBe(CAMP_3D.look.shadow.intensity);
+        expect(shadows.visible).toBe(false);
 
         scene.setQuality('light');
-        expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(CAMP_3D.quality.light.maxDevicePixelRatio);
-        expect(CAMP_3D.quality.light.maxDevicePixelRatio).toBe(1);
-        expect(shadows.visible).toBe(false);
+        expect(scene.currentGraphics).toEqual(graphicsPreset('low'));
+        expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(1.5);
         expect(gpu.shadowMap.enabled).toBe(false);
+        expect(sun.castShadow).toBe(false);
+        expect(shadows.visible).toBe(true);
 
         scene.setQuality('full');
         expect(gpu.setPixelRatio).toHaveBeenLastCalledWith(2);
-        expect(shadows.visible).toBe(true);
-        expect(gpu.shadowMap.enabled).toBe(false);
+        expect(gpu.shadowMap.enabled).toBe(true);
+        expect(shadows.visible).toBe(false);
         scene.dispose();
     });
 
-    it('starts at Light without contact shadows when told to', () => {
+    it('starts at Light without a shadow map when told to', () => {
         const { scene, three } = build({ quality: 'light' });
         scene.resize(800, 600, 2);
-        expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(1);
-        expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(false);
+        expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(1.5);
+        expect(three.getObjectByName('camp-3d-shadows')!.visible).toBe(true);
         expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(false);
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — video settings (#3531)', () => {
+    it('applies a preset: render scale, fog at the draw distance, the cover\'s share and the trees\' split', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('ultra') });
+        await run(scene, 1);
+        scene.resize(1920, 1080, 3);
+        expect(HeadlessCamp3dScene.gpu.setPixelRatio).toHaveBeenLastCalledWith(3);
+        expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(true);
+        const fog = three.fog as THREE.Fog;
+        expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42), 130 * 1.1]);
+        const ultra = scene.counts().foliage;
+
+        scene.setGraphics(graphicsPreset('low'));
+        expect([fog.near, fog.far]).toEqual([45 * 0.42, 45 * 1.1]);
+        const low = scene.counts().foliage;
+        expect(low.grass).toBe(Math.floor(ultra.grass * 0.35));
+        expect(low.nearTrees + low.farTrees).toBeLessThanOrEqual(ultra.nearTrees + ultra.farTrees);
+        scene.dispose();
+    });
+
+    it('draws through the post chain while AO or bloom is on, and straight to the canvas when both are off', async () => {
+        const linear = vi.spyOn(PmdBillboard.prototype, 'setLinearOutput');
+        const { scene } = build({ graphics: graphicsPreset('high') });
+        await run(scene, 2);
+        const post = HeadlessCamp3dScene.post;
+        expect(post.setEffects).toHaveBeenLastCalledWith(expect.objectContaining({ ambientOcclusion: true, bloom: true }));
+        expect(post.render).toHaveBeenCalled();
+        // The sprites go out linear, so OutputPass's sRGB encode leaves them as they are.
+        expect(linear).toHaveBeenLastCalledWith(true);
+
+        const internal = scene as unknown as { rendered: ReturnType<typeof vi.fn> };
+        const straight = internal.rendered.mock.calls.length;
+        scene.setGraphics({ ...graphicsPreset('high'), ambientOcclusion: false, bloom: false });
+        tick!(1000);
+        expect(internal.rendered.mock.calls.length).toBe(straight + 1);
+        expect(linear).toHaveBeenLastCalledWith(false);
+        scene.dispose();
+    });
+
+    it('never loads the post chain at Low', async () => {
+        const { scene } = build({ quality: 'light' });
+        const load = vi.spyOn(scene as unknown as { loadPost(): Promise<CampPost> }, 'loadPost');
+        await run(scene, 2);
+        expect(load).not.toHaveBeenCalled();
+        expect(HeadlessCamp3dScene.post.render).not.toHaveBeenCalled();
+        scene.dispose();
+    });
+});
+
+describe('Camp3dScene — the look', () => {
+    it('changes the light, the exposure, the sprites\' tint and the baked billboards with the time of day', async () => {
+        const { scene, three } = build();
+        await run(scene, 1);
+        const gpu = HeadlessCamp3dScene.gpu;
+        const bakes = gpu.bakes.mock.calls.length;
+        scene.setTimeOfDay('night');
+        expect(scene.timeOfDay).toBe('night');
+        expect(gpu.toneMappingExposure).toBe(CAMP_3D.look.times.night.exposure);
+        const hemi = three.children.find((child): child is THREE.HemisphereLight => child instanceof THREE.HemisphereLight)!;
+        expect(hemi.intensity).toBe(CAMP_3D.look.times.night.hemiIntensity);
+        expect((three.fog as THREE.Fog).color.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.horizon).getHex());
+        expect(gpu.bakes.mock.calls.length).toBe(bakes + CAMP_3D.forest.variants.oaks + CAMP_3D.forest.variants.conifers);
+        const internal = scene as unknown as { tint: THREE.Color };
+        expect(internal.tint.getHex()).toBe(new THREE.Color(CAMP_3D.look.times.night.actorTint).getHex());
+        // The same time again is nothing to do.
+        scene.setTimeOfDay('night');
+        expect(gpu.bakes.mock.calls.length).toBe(bakes + 8);
+        scene.dispose();
+    });
+
+    it('draws every plant opaque: cut-out leaves, never a transparent sort', () => {
+        const { scene, three } = build();
+        const foliage = three.getObjectByName('camp-3d-foliage')!;
+        foliage.traverse(child => {
+            if (!(child instanceof THREE.Mesh)) return;
+            for (const material of [child.material].flat() as THREE.Material[]) {
+                expect(material.transparent, child.name).toBe(false);
+                expect(material.depthWrite).toBe(true);
+            }
+        });
+        scene.dispose();
+    });
+
+    it('stills the wind and the water under reduced motion, and lets them move without it', async () => {
+        const { scene } = build({ reducedMotion: false });
+        await run(scene, 2);
+        const internal = scene as unknown as { uniforms: { uTime: { value: number }; uWind: { value: number } } };
+        expect(internal.uniforms.uWind.value).toBe(1);
+        expect(internal.uniforms.uTime.value).toBeCloseTo(0.032, 6);
+        scene.setReducedMotion(true);
+        tick!(5000);
+        expect(internal.uniforms.uWind.value).toBe(0);
+        expect(internal.uniforms.uTime.value).toBe(0);
         scene.dispose();
     });
 });

@@ -1,0 +1,436 @@
+import { mulberry32 } from '@singularity/pmd-contracts';
+import * as THREE from 'three';
+
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import type { GraphicsSettings } from '../../shared/lib/three/graphics-settings';
+import {
+    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, grassTuft, leafClusterTexture,
+    OAK_PALETTES, oak, rock, type TreeGeometry,
+} from './camp-3d-foliage-geometry';
+import { foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
+import { fbm, smoothstep } from './camp-noise';
+import type { CampWorld } from './camp-world';
+
+/**
+ * The camp's forest and ground cover (ticket #3338): placed ONCE, at full
+ * density, from the world's rules and a fixed seed, then shown by setting:
+ * `applyGraphics` picks how many of each are drawn and which trees are
+ * meshes, which are baked billboards and which are past the draw distance.
+ *
+ * Draws: per tree variant one bark, one canopy and one billboard draw;
+ * grass, flower heads, flower stems and ferns one each; three bushes and
+ * four rocks. Every one an `InstancedMesh`, hidden when it draws nothing.
+ *
+ * The forest grows where the 2D camp cannot be walked: off the camp's edge,
+ * and inside it only on the tree bank under the map's edge trees
+ * (`CampWorld.onBank`). Grass and flowers are the only cover inside the
+ * walkable camp: things you walk through, never a thing you would walk
+ * into. Nothing here collides: the walker is the 2D plot's, in float
+ * coordinates, and the 3D view draws what it is told.
+ */
+
+/** How much of the full scatter a scene builds. A spec builds a sliver; the game builds it all. */
+export interface FoliageDetail {
+    /** Multiplies every ground-cover count. */
+    readonly cover: number;
+    /** Overrides `CAMP_3D.forest.reach`. */
+    readonly reach: number;
+}
+
+export const FULL_FOLIAGE: FoliageDetail = { cover: 1, reach: CAMP_3D.forest.reach };
+
+interface PlacedTree {
+    readonly matrix: THREE.Matrix4;
+    /** Distance from the camp's centre: the draw and impostor distances read it. */
+    readonly r: number;
+    readonly tint: number;
+}
+
+interface TreeMeshes {
+    readonly geometry: TreeGeometry;
+    readonly bark: THREE.InstancedMesh;
+    readonly leaves: THREE.InstancedMesh;
+    readonly far: THREE.InstancedMesh;
+    readonly target: THREE.WebGLRenderTarget;
+    /** The billboard's world size, set by the bake. */
+    impostorW: number;
+    impostorH: number;
+}
+
+/** What `bakeImpostors` needs of a renderer. */
+export type ImpostorRenderer = Pick<THREE.WebGLRenderer,
+    'getRenderTarget' | 'setRenderTarget' | 'getClearColor' | 'getClearAlpha' | 'setClearColor' | 'clear' | 'render'>;
+
+export interface FoliageCounts {
+    readonly nearTrees: number;
+    readonly farTrees: number;
+    readonly grass: number;
+    readonly flowers: number;
+    readonly ferns: number;
+    readonly bushes: number;
+    readonly rocks: number;
+}
+
+const Y_UP = new THREE.Vector3(0, 1, 0);
+
+function compose(x: number, y: number, z: number, rotY: number, s: number, sy = s): THREE.Matrix4 {
+    return new THREE.Matrix4().compose(
+        new THREE.Vector3(x, y, z),
+        new THREE.Quaternion().setFromAxisAngle(Y_UP, rotY),
+        new THREE.Vector3(s, sy, s),
+    );
+}
+
+function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, max: number, cast: boolean, receive: boolean): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, max));
+    mesh.castShadow = cast;
+    mesh.receiveShadow = receive;
+    mesh.count = 0;
+    mesh.visible = false;
+    // Instances span the whole valley: one bounding sphere would cull them all or none.
+    mesh.frustumCulled = false;
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, max) * 3).fill(1), 3);
+    return mesh;
+}
+
+function show(mesh: THREE.InstancedMesh, count: number): void {
+    mesh.count = count;
+    mesh.visible = count > 0;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+}
+
+/** A cylindrical billboard: each instance turns to the camera about its own up axis. */
+function impostorMaterial(texture: THREE.Texture): THREE.MeshBasicMaterial {
+    const material = new THREE.MeshBasicMaterial({ map: texture, alphaTest: CAMP_3D.forest.impostor.alphaTest, transparent: false });
+    material.onBeforeCompile = shader => {
+        shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', /* glsl */ `
+            vec3 impostorAt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+            float impostorScale = length(instanceMatrix[0].xyz);
+            vec3 impostorRight = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
+            vec3 impostorWorld = impostorAt + impostorRight * position.x * impostorScale + vec3(0.0, position.y * impostorScale, 0.0);
+            vec4 mvPosition = viewMatrix * vec4(impostorWorld, 1.0);
+            gl_Position = projectionMatrix * mvPosition;`);
+    };
+    material.customProgramCacheKey = () => 'camp-impostor';
+    return material;
+}
+
+export class CampFoliage {
+    readonly group = new THREE.Group();
+    /** Cut-out and billboard draws the AO pass must not see: a card would read as a solid quad. */
+    readonly hiddenFromAo: THREE.Object3D[] = [];
+    private readonly leafTexture: THREE.DataTexture;
+    private readonly materials: FoliageMaterials;
+    private readonly trees: TreeMeshes[] = [];
+    private readonly placed: PlacedTree[][] = [];
+    private readonly grass: THREE.InstancedMesh;
+    private readonly flowerHeads: THREE.InstancedMesh;
+    private readonly flowerStems: THREE.InstancedMesh;
+    private readonly ferns: THREE.InstancedMesh;
+    private readonly bushes: THREE.InstancedMesh[] = [];
+    private readonly bushMax: number[] = [];
+    private readonly rocks: THREE.InstancedMesh[] = [];
+    private readonly coverMax: { grass: number; flowers: number; ferns: number };
+    private readonly impostorScene = new THREE.Scene();
+    private readonly impostorHemi = new THREE.HemisphereLight();
+    private readonly impostorSun = new THREE.DirectionalLight();
+    private readonly impostorCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+    private nearTrees = 0;
+    private farTrees = 0;
+
+    constructor(private readonly world: CampWorld, uniforms: FoliageUniforms, detail: FoliageDetail = FULL_FOLIAGE) {
+        this.group.name = 'camp-3d-foliage';
+        this.leafTexture = leafClusterTexture(CAMP_3D.forest.leafTexels);
+        this.materials = foliageMaterials(uniforms, this.leafTexture);
+        this.impostorScene.add(this.impostorHemi, this.impostorSun, this.impostorSun.target);
+
+        this.placeTrees(detail);
+
+        const { cover } = CAMP_3D;
+        const rng = mulberry32(77);
+        const scatter = (max: number, accept: (x: number, z: number) => boolean, tries = max * 6): [number, number][] => {
+            const out: [number, number][] = [];
+            for (let i = 0; i < tries && out.length < max; i++) {
+                const a = rng() * Math.PI * 2;
+                const rr = Math.sqrt(rng()) * cover.reach;
+                const x = world.centre.x + Math.cos(a) * rr;
+                const z = world.centre.z + Math.sin(a) * rr;
+                if (accept(x, z)) out.push([x, z]);
+            }
+            return out;
+        };
+        const scaled = (n: number) => Math.max(1, Math.round(n * detail.cover));
+        const groundOk = (x: number, z: number) => world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12;
+        const wild = (x: number, z: number) => world.campDistance(x, z) > 0 || world.onBank(x, z);
+        const colour = new THREE.Color();
+
+        // Grass: 12-blade tufts, thicker in noise patches and round the camp, tinted by the ground under them.
+        const grassAt = scatter(scaled(cover.grass), (x, z) => {
+            if (!groundOk(x, z)) return false;
+            const near = world.campDistance(x, z) < 3 ? 0.3 : 0;
+            return rng() < 0.35 + 0.65 * smoothstep(-0.4, 0.4, fbm((x - world.centre.x) * 0.25, (z - world.centre.z) * 0.25, 2) + near);
+        });
+        this.grass = this.add('grass', instanced(grassTuft(9), this.materials.grass, grassAt.length, false, true), true);
+        grassAt.forEach(([x, z], i) => {
+            const s = 0.8 + rng() * 0.7;
+            this.grass.setMatrixAt(i, compose(x, world.heightAt(x, z) - 0.02, z, rng() * Math.PI * 2, s, s * (0.8 + rng() * 0.5)));
+            this.grass.setColorAt(i, world.grassColour(x, z, colour).multiplyScalar(1.05));
+        });
+
+        // Flowers: patches of one or two colours.
+        const flowerColours = cover.flowerColours.map(hex => new THREE.Color(hex));
+        const flowersAt: [number, number, number][] = [];
+        const reachOf = (x: number, z: number) => Math.hypot(x - world.centre.x, z - world.centre.z);
+        for (const [cx, cz] of scatter(scaled(cover.flowerPatches), (x, z) => groundOk(x, z) && reachOf(x, z) < cover.flowerPatchWithin)) {
+            const k = Math.floor(rng() * flowerColours.length);
+            const k2 = Math.floor(rng() * flowerColours.length);
+            const n = 10 + Math.floor(rng() * 30);
+            for (let i = 0; i < n; i++) {
+                const x = cx + (rng() - 0.5) * 2.2;
+                const z = cz + (rng() - 0.5) * 2.2;
+                if (groundOk(x, z)) flowersAt.push([x, z, rng() < 0.75 ? k : k2]);
+            }
+        }
+        this.flowerHeads = this.add('flower-heads', instanced(flowerHead(), this.materials.plants, flowersAt.length, false, true), true);
+        this.flowerStems = this.add('flower-stems', instanced(flowerStem(), this.materials.plants, flowersAt.length, false, true), true);
+        flowersAt.forEach(([x, z, k], i) => {
+            const s = 0.8 + rng() * 0.6;
+            const m = compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s);
+            this.flowerHeads.setMatrixAt(i, m);
+            this.flowerStems.setMatrixAt(i, m);
+            this.flowerHeads.setColorAt(i, flowerColours[k]);
+        });
+
+        const fernsAt = scatter(scaled(cover.ferns), (x, z) => groundOk(x, z) && wild(x, z));
+        this.ferns = this.add('ferns', instanced(fern(4), this.materials.plants, fernsAt.length, true, true), true);
+        fernsAt.forEach(([x, z], i) => {
+            const s = 0.9 + rng() * 0.8;
+            this.ferns.setMatrixAt(i, compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s));
+            this.ferns.setColorAt(i, colour.setScalar(0.85 + rng() * 0.3));
+        });
+
+        const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z));
+        BUSH_PALETTES.forEach((pal, v) => {
+            this.bushes.push(this.add(`bush:${v}`, instanced(bush(11 + v, pal), this.materials.leaves, bushesAt.length, true, false), true));
+            this.bushMax.push(0);
+        });
+        for (const [x, z] of bushesAt) {
+            const v = Math.floor(rng() * this.bushes.length);
+            const s = 0.9 + rng() * 0.9;
+            this.bushes[v].setMatrixAt(this.bushMax[v]++, compose(x, world.heightAt(x, z) - 0.05, z, rng() * Math.PI * 2, s));
+        }
+
+        const rockMax = scaled(cover.rocks) + cover.pondRocks;
+        const rockCount = [0, 0, 0, 0];
+        for (const [seed, moss] of [[1, true], [2, true], [3, true], [4, false]] as const) {
+            this.rocks.push(this.add(`rock:${seed - 1}`, instanced(rock(seed, moss), this.materials.rock, rockMax, true, true), false));
+        }
+        const putRock = (x: number, z: number, s: number, v: number, sink: number) => {
+            this.rocks[v].setMatrixAt(rockCount[v]++, compose(x, world.heightAt(x, z) - sink * s, z, rng() * Math.PI * 2, s));
+        };
+        for (const [x, z] of scatter(scaled(cover.rocks), (x, z) => world.pondField(x, z) > 1.05 && world.dirtWeight(x, z) < 0.5 && wild(x, z))) {
+            putRock(x, z, 0.25 + rng() * 0.5, Math.floor(rng() * 4), 0.12);
+        }
+        const { pond } = world;
+        for (let i = 0; i < cover.pondRocks; i++) {
+            const a = (i / cover.pondRocks) * Math.PI * 2;
+            putRock(pond.x + Math.cos(a) * pond.rx * 1.02, pond.z + Math.sin(a) * pond.rz * 1.02, 0.2 + rng() * 0.3, 3, 0.25);
+        }
+        this.rocks.forEach((mesh, v) => show(mesh, rockCount[v]));
+        this.coverMax = { grass: grassAt.length, flowers: flowersAt.length, ferns: fernsAt.length };
+    }
+
+    /** Draw at a setting: the cover's share, and each tree as a mesh, a billboard or nothing. */
+    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity' | 'drawDistance' | 'impostorFrom'>): void {
+        const density = settings.foliageDensity;
+        const { cover } = CAMP_3D;
+        show(this.grass, Math.floor(this.coverMax.grass * density));
+        const flowers = Math.floor(this.coverMax.flowers * Math.max(cover.flowerFloor, density));
+        show(this.flowerHeads, flowers);
+        show(this.flowerStems, flowers);
+        show(this.ferns, Math.floor(this.coverMax.ferns * density));
+        this.bushes.forEach((mesh, v) => show(mesh, Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density))));
+
+        let near = 0;
+        let far = 0;
+        const tint = new THREE.Color();
+        this.trees.forEach((tree, v) => {
+            let a = 0;
+            let b = 0;
+            for (const placed of this.placed[v]) {
+                if (placed.r > settings.drawDistance) break;
+                tint.setScalar(placed.tint);
+                if (placed.r < settings.impostorFrom) {
+                    tree.bark.setMatrixAt(a, placed.matrix);
+                    tree.leaves.setMatrixAt(a, placed.matrix);
+                    tree.leaves.setColorAt(a, tint);
+                    a++;
+                } else {
+                    tree.far.setMatrixAt(b, placed.matrix);
+                    tree.far.setColorAt(b, tint);
+                    b++;
+                }
+            }
+            show(tree.bark, a);
+            show(tree.leaves, a);
+            show(tree.far, b);
+            near += a;
+            far += b;
+        });
+        this.nearTrees = near;
+        this.farTrees = far;
+    }
+
+    /**
+     * Render each tree variant once into its billboard's texture, under the
+     * scene's own light (call again when the time of day changes). The
+     * renderer's target and clear colour are put back after.
+     */
+    bakeImpostors(renderer: ImpostorRenderer, hemi: THREE.HemisphereLight, sun: THREE.DirectionalLight, sunDirection: THREE.Vector3): void {
+        this.impostorHemi.color.copy(hemi.color);
+        this.impostorHemi.groundColor.copy(hemi.groundColor);
+        this.impostorHemi.intensity = hemi.intensity;
+        this.impostorSun.color.copy(sun.color);
+        this.impostorSun.intensity = sun.intensity;
+        this.impostorSun.position.copy(sunDirection).multiplyScalar(10);
+        this.impostorSun.target.position.set(0, 0, 0);
+        const previousTarget = renderer.getRenderTarget();
+        const previousClear = renderer.getClearColor(new THREE.Color());
+        const previousAlpha = renderer.getClearAlpha();
+        const camera = this.impostorCamera;
+        for (const tree of this.trees) {
+            const model = new THREE.Group();
+            const leaves = tree.geometry.kind === 'oak' ? this.materials.leaves : this.materials.conifer;
+            model.add(new THREE.Mesh(tree.geometry.bark, this.materials.bark), new THREE.Mesh(tree.geometry.leaves, leaves));
+            this.impostorScene.add(model);
+            const box = new THREE.Box3().setFromObject(model);
+            const halfW = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.56;
+            const height = (box.max.y - Math.min(0, box.min.y)) * 1.04;
+            camera.left = -halfW;
+            camera.right = halfW;
+            camera.top = height;
+            camera.bottom = 0;
+            camera.position.set(0, 0, 20);
+            camera.lookAt(0, 0, 0);
+            camera.updateProjectionMatrix();
+            renderer.setRenderTarget(tree.target);
+            renderer.setClearColor(0x000000, 0);
+            renderer.clear();
+            renderer.render(this.impostorScene, camera);
+            this.impostorScene.remove(model);
+            if (tree.impostorW !== halfW * 2 || tree.impostorH !== height) {
+                tree.impostorW = halfW * 2;
+                tree.impostorH = height;
+                const plane = new THREE.PlaneGeometry(tree.impostorW, tree.impostorH);
+                plane.translate(0, tree.impostorH / 2, 0);
+                tree.far.geometry.dispose();
+                tree.far.geometry = plane;
+            }
+        }
+        renderer.setRenderTarget(previousTarget);
+        renderer.setClearColor(previousClear, previousAlpha);
+    }
+
+    /** Every material the forest draws with (the spec checks they are all opaque). */
+    allMaterials(): readonly THREE.Material[] {
+        return [...this.materials.all, ...this.trees.map(tree => tree.far.material as THREE.Material)];
+    }
+
+    counts(): FoliageCounts {
+        return {
+            nearTrees: this.nearTrees,
+            farTrees: this.farTrees,
+            grass: this.grass.count,
+            flowers: this.flowerHeads.count,
+            ferns: this.ferns.count,
+            bushes: this.bushes.reduce((sum, mesh) => sum + mesh.count, 0),
+            rocks: this.rocks.reduce((sum, mesh) => sum + mesh.count, 0),
+        };
+    }
+
+    dispose(): void {
+        this.group.removeFromParent();
+        const geometries = new Set<THREE.BufferGeometry>();
+        this.group.traverse(child => {
+            if (child instanceof THREE.Mesh) geometries.add(child.geometry as THREE.BufferGeometry);
+        });
+        for (const tree of this.trees) {
+            geometries.add(tree.geometry.bark);
+            geometries.add(tree.geometry.leaves);
+            (tree.far.material as THREE.Material).dispose();
+            tree.target.dispose();
+        }
+        for (const geometry of geometries) geometry.dispose();
+        for (const mesh of [...this.trees.flatMap(t => [t.bark, t.leaves, t.far]), this.grass, this.flowerHeads, this.flowerStems, this.ferns, ...this.bushes, ...this.rocks]) {
+            mesh.dispose();
+        }
+        this.materials.dispose();
+        this.leafTexture.dispose();
+        this.impostorScene.clear();
+    }
+
+    /** Name a draw (`camp-3d-<what>`), add it, and keep it from the AO pass if it is a card. */
+    private add(name: string, mesh: THREE.InstancedMesh, hideFromAo: boolean): THREE.InstancedMesh {
+        mesh.name = `camp-3d-${name}`;
+        this.group.add(mesh);
+        if (hideFromAo) this.hiddenFromAo.push(mesh);
+        return mesh;
+    }
+
+    /** The trees: a jittered grid round the camp, kept off the walkable camp, the path, the pond and the camera's view. */
+    private placeTrees(detail: FoliageDetail): void {
+        const { forest } = CAMP_3D;
+        const world = this.world;
+        const variants: TreeGeometry[] = [
+            ...OAK_PALETTES.slice(0, forest.variants.oaks).map((pal, i) => oak(101 + i * 7, pal)),
+            ...CONIFER_PALETTES.slice(0, forest.variants.conifers).map((pal, i) => conifer(301 + i * 11, pal)),
+        ];
+        const oaks = forest.variants.oaks;
+        const conifers = forest.variants.conifers;
+        variants.forEach(() => this.placed.push([]));
+        const rng = mulberry32(2026);
+        const cells = Math.ceil(detail.reach / forest.cell);
+        for (let gx = -cells; gx <= cells; gx++) {
+            for (let gz = -cells; gz <= cells; gz++) {
+                const x = world.centre.x + gx * forest.cell + (rng() - 0.5) * forest.cell * 0.9;
+                const z = world.centre.z + gz * forest.cell + (rng() - 0.5) * forest.cell * 0.9;
+                const r = Math.hypot(x - world.centre.x, z - world.centre.z);
+                const edge = world.campDistance(x, z);
+                if (r > detail.reach) continue;
+                if (edge === 0 ? !world.onBank(x, z) : edge < forest.campMargin) continue;
+                if (world.pathDistance(x, z) < forest.pathClear || world.pondField(x, z) < forest.pondClear) continue;
+                // The camera looks from +z: keep most of that side open near the camp.
+                const toward = (z - world.centre.z) / Math.max(r, 1e-6);
+                if (toward > forest.view.toward && edge < forest.view.within && rng() < forest.view.skip) continue;
+                const { density } = forest;
+                const keep = edge < density.nearWithin ? density.near : edge < density.midWithin ? density.mid : density.far;
+                if (rng() > keep) continue;
+                const oakShare = edge < forest.oakShare.nearWithin ? forest.oakShare.near : forest.oakShare.far;
+                const variant = rng() < oakShare ? Math.floor(rng() * oaks) : oaks + Math.floor(rng() * conifers);
+                const s = forest.scale.min + rng() * forest.scale.spread;
+                const y = world.heightAt(x, z) - forest.sink;
+                const tint = forest.tint.min + rng() * forest.tint.spread;
+                this.placed[variant].push({ matrix: compose(x, y, z, rng() * Math.PI * 2, s), r, tint });
+            }
+        }
+        for (const list of this.placed) list.sort((a, b) => a.r - b.r);
+
+        const { impostor } = forest;
+        variants.forEach((geometry, v) => {
+            const max = this.placed[v].length;
+            const leaves = geometry.kind === 'oak' ? this.materials.leaves : this.materials.conifer;
+            const target = new THREE.WebGLRenderTarget(impostor.w, impostor.h, { samples: impostor.samples });
+            const far = this.add(`tree-far:${v}`, instanced(new THREE.PlaneGeometry(1, 1), impostorMaterial(target.texture), max, false, false), true);
+            this.trees.push({
+                geometry,
+                bark: this.add(`tree-bark:${v}`, instanced(geometry.bark, this.materials.bark, max, true, true), false),
+                leaves: this.add(`tree-leaves:${v}`, instanced(geometry.leaves, leaves, max, true, false), true),
+                far,
+                target,
+                impostorW: 0,
+                impostorH: 0,
+            });
+        });
+    }
+}
