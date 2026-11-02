@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camp 3D model preview</title>
+<style>
+  html,body{margin:0;height:100%;background:#1d2a1f;color:#eee;font:14px system-ui,sans-serif}
+  #ui{position:fixed;top:8px;left:8px;background:#000a;padding:8px 10px;border-radius:6px;max-width:340px}
+  #ui label{display:block;margin:2px 0}
+  canvas{display:block}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.185.1/build/three.module.js","three/addons/":"https://unpkg.com/three@0.185.1/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="ui">
+  <b>Forest camp, Tripo pilot</b><br>
+  Drag to orbit, wheel to zoom. Scale is the game's (1 yard cell = 0.5 units).
+  <label><input type="checkbox" id="pixel" checked> Pixelated render (game look)</label>
+  <label><input type="checkbox" id="grid" checked> Yard cell grid</label>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// id, footprint width in world units (cells * 0.5), x position
+const MODELS = [
+  ['house_house', 2.5, -2.6],
+  ['stump_table', 1.5, 0.4],
+  ['well', 1.0, 2.0],
+  ['barrel', 0.5, 3.2],
+];
+const params = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1d2a1f);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0.3, 0.6, 0);
+scene.add(new THREE.HemisphereLight(0xfff4dd, 0x3a4a2a, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(3, 6, 4); scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshLambertMaterial({ color: 0x5f8a3c }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const grid = new THREE.GridHelper(12, 24, 0x3f5f28, 0x4a6e30); grid.position.y = 0.002; scene.add(grid);
+
+const loader = new GLTFLoader();
+let pending = MODELS.length;
+for (const [id, width, x] of MODELS) {
+  loader.load(`models/${id}.glb`, (gltf) => {
+    const obj = gltf.scene;
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const s = width / Math.max(size.x, size.z);
+    obj.scale.setScalar(s);
+    const b2 = new THREE.Box3().setFromObject(obj);
+    obj.position.set(x - (b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+    obj.traverse((o) => { if (o.material?.map) { o.material.map.magFilter = THREE.NearestFilter; o.material.map.needsUpdate = true; } });
+    scene.add(obj);
+    if (--pending === 0) document.body.dataset.ready = '1';
+  }, undefined, (e) => { console.error(id, e); if (--pending === 0) document.body.dataset.ready = '1'; });
+}
+
+// Game camera: pitch 0.9 rad from vertical-ish, azimuth from ?az= (radians)
+function placeCamera(az = 0, dist = 9) {
+  const pitch = 0.9;
+  camera.position.set(
+    controls.target.x + Math.sin(az) * Math.sin(pitch) * dist,
+    controls.target.y + Math.cos(pitch) * dist,
+    controls.target.z + Math.cos(az) * Math.sin(pitch) * dist);
+  controls.update();
+}
+placeCamera(Number(params.get('az') || 0));
+window.placeCamera = placeCamera;
+
+const pixel = document.getElementById('pixel');
+document.getElementById('grid').onchange = (e) => (grid.visible = e.target.checked);
+function resize() {
+  const scale = pixel.checked ? 0.33 : 1;
+  renderer.setPixelRatio(scale);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.domElement.style.imageRendering = pixel.checked ? 'pixelated' : 'auto';
+  renderer.domElement.style.width = innerWidth + 'px'; renderer.domElement.style.height = innerHeight + 'px';
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+pixel.onchange = resize; addEventListener('resize', resize); resize();
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+</script>
+</body>
+</html>
