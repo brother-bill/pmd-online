@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tripo settings compare</title>
+<style>
+  html,body{margin:0;height:100%;background:#1d2a1f;color:#eee;font:14px system-ui,sans-serif;overflow:hidden}
+  #ui{position:fixed;top:8px;left:8px;background:#000b;padding:8px 10px;border-radius:6px;max-width:420px;z-index:2;line-height:1.35}
+  #ui label{display:block;margin:3px 0}
+  #ui input:focus-visible,#ui select:focus-visible{outline:2px solid #ffd76a;outline-offset:2px}
+  .lbl{font:12px system-ui,sans-serif;color:#fff;background:#000a;padding:1px 5px;border-radius:3px;white-space:nowrap;pointer-events:none}
+  .col{font:bold 14px system-ui,sans-serif;color:#ffe9a8;background:#000b;padding:2px 7px;border-radius:3px;white-space:nowrap;pointer-events:none}
+  canvas{display:block}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.185.1/build/three.module.js","three/addons/":"https://unpkg.com/three@0.185.1/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="ui">
+  <b>Tripo settings, side by side</b><br>
+  Columns: (1) the model on the branch today (texture v3.0, lighting baked in),
+  (2) the same mesh re-textured with texture v3.5 + delight + detailed,
+  (3) a fresh model from a redraw in the concept's style (v3.1 geometry, texture v3.5 + delight + detailed),
+  then the topology variants. Warm key light with soft shadows, hemisphere fill, ACES.
+  <label>Row
+    <select id="row">
+      <option value="all">all</option><option value="house">house</option><option value="conifer">conifer</option>
+      <option value="oak">oak</option><option value="bush">bush</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="labels" checked> Labels</label>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+const COLS = ['1 today', '2 re-texture', '3 regen', '3b smart low poly', '3c P2'];
+// row id, label, size mode ('w' footprint width / 'h' height, world units), size, files per column (null = none)
+const ROWS = [
+  ['house', 'house 5x3', 'w', 2.5, ['models/house_house.glb', 'models/compare/house_v2.glb', 'models/compare/house_v3.glb', null, null]],
+  ['conifer', 'conifer', 'h', 3.5, ['models/scenery_conifer_a.glb', 'models/compare/conifer_v2.glb', 'models/compare/conifer_v3.glb', 'models/compare/conifer_v3_slp.glb', null]],
+  ['oak', 'oak', 'h', 3.0, ['models/scenery_conifer_c.glb', 'models/compare/oak_v2.glb', 'models/compare/oak_v3.glb', null, 'models/compare/oak_v3_p2.glb']],
+  ['bush', 'round bush', 'h', 0.9, ['models/scenery_bush_round.glb', 'models/compare/bush_v2.glb', 'models/compare/bush_v3.glb', null, null]],
+];
+const params = new URLSearchParams(location.search);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none';
+document.body.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xa9c6dc);
+scene.fog = new THREE.Fog(0xe6d2b0, 60, 140);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 300);
+const controls = new OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xb4d2ff, 0x6a5434, 1.15));
+const key = new THREE.DirectionalLight(0xffc27a, 3.4);
+key.position.set(-0.7, 0.42, 0.58).multiplyScalar(30);
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 80 });
+key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
+scene.add(key, key.target);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: 0x8fb062, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const loader = new GLTFLoader();
+const files = [...new Set(ROWS.flatMap((r) => r[4]).filter(Boolean))];
+const cache = {};
+await Promise.all(files.map((f) => new Promise((res) => loader.load(f, (g) => { cache[f] = g.scene; res(); }, undefined, (e) => { console.error(f, e); res(); }))));
+
+function instance(file, mode, size) {
+  const obj = cache[file].clone(true);
+  obj.traverse((m) => {
+    if (!m.isMesh) return;
+    m.castShadow = true; m.receiveShadow = true;
+    const mat = m.material; mat.metalness = 0; mat.roughness = 0.85;
+    if (mat.map) { mat.map.anisotropy = 8; mat.map.magFilter = THREE.LinearFilter; mat.map.needsUpdate = true; }
+  });
+  const holder = new THREE.Group(); holder.add(obj);
+  const extra = Number(params.get('yaw_' + file.split('/').pop().replace('.glb', '')) || 0);
+  obj.rotation.y = (extra * Math.PI) / 180;
+  const b = new THREE.Box3().setFromObject(obj); const s = b.getSize(new THREE.Vector3());
+  obj.scale.multiplyScalar(size / (mode === 'h' ? s.y : Math.max(s.x, s.z)));
+  const b2 = new THREE.Box3().setFromObject(obj);
+  obj.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+  return holder;
+}
+function label(text, cls = 'lbl') { const d = document.createElement('div'); d.className = cls; d.textContent = text; return new CSS2DObject(d); }
+
+const XS = 4.9, ZS = 6.2;
+const groups = {};
+const header = new THREE.Group(); scene.add(header);
+COLS.forEach((c, i) => { const l = label(c, 'col'); l.position.set((i - 2) * XS, 0, -ZS * 2.1); header.add(l); });
+ROWS.forEach(([id, name, mode, size, fs], r) => {
+  const g = new THREE.Group(); g.position.z = (r - 1.5) * ZS; scene.add(g); groups[id] = g;
+  fs.forEach((f, i) => {
+    if (!f || !cache[f]) return;
+    const o = instance(f, mode, size); o.position.x = (i - 2) * XS; g.add(o);
+    const l = label(i === 0 ? name : ''); if (i === 0) { l.position.set(o.position.x - 1.6, 0.1, 0.8); g.add(l); }
+  });
+});
+
+function view(row) {
+  const pitch = 0.9, az = Number(params.get('az') || 0);
+  for (const [id, g] of Object.entries(groups)) g.visible = row === 'all' || row === id;
+  header.visible = row === 'all';
+  let target, dist;
+  if (row === 'all') { target = [0, 0.8, 1.5]; dist = 46; }
+  else {
+    const z = groups[row].position.z; const h = ROWS.find((r) => r[0] === row);
+    const cols = h[4].map((f, i) => (f ? i : -1)).filter((i) => i >= 0);
+    const cx = ((cols[0] + cols[cols.length - 1]) / 2 - 2) * XS;
+    target = [cx, h[2] === 'h' ? Math.min(h[3] * 0.45, 1.2) : 0.6, z]; dist = Math.max(14, (cols[cols.length - 1] - cols[0] + 1) * XS * 1.55);
+  }
+  controls.target.set(...target);
+  camera.position.set(target[0] + Math.sin(az) * Math.sin(pitch) * dist, target[1] + Math.cos(pitch) * dist, target[2] + Math.cos(az) * Math.sin(pitch) * dist);
+  controls.update();
+}
+const rowSel = document.getElementById('row'); rowSel.value = params.get('row') || 'all';
+rowSel.onchange = () => view(rowSel.value);
+document.getElementById('labels').onchange = (e) => { labelRenderer.domElement.style.display = e.target.checked ? '' : 'none'; };
+function resize() {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+  labelRenderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize(); view(rowSel.value);
+renderer.setAnimationLoop(() => { renderer.render(scene, camera); labelRenderer.render(scene, camera); });
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

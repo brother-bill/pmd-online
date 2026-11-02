@@ -91,6 +91,81 @@ colours, no pixel art"), then `image_to_3d`.
 | `models/well.glb` | pilot | yaw 180 |
 | `models/barrel.glb` | pilot | |
 
+## Art direction and the new Tripo settings (2026-11-02)
+
+The owner found the camp flat and the textures ugly. Two causes: the preview's flat
+lighting, and Tripo's default texture model (v3.0), which paints the reference picture's
+own light and shadow into the texture. This pass sets a target look first, then tests
+newer Tripo settings against it.
+
+### Concepts
+
+Three paintings of the camp at the game camera's angle, made with Tripo
+`image_to_image` (seedream_v5, 5 credits each). The owner's reference images (stylized
+hand-painted trees, a cozy isometric room) were used only as style inputs and are not
+in the repo; their licence is unknown.
+
+- `concepts/camp_golden.jpg`: golden hour, the target look
+- `concepts/camp_night.jpg`: night, campfire and torches lit, glowing windows, fireflies
+- `concepts/camp_autumn.jpg`: autumn (second try; the first barely changed the trees)
+
+The house design carries over from `reference/house_house.jpg`. The concepts float the
+camp on a tile; the game's clearing has no edge, so ignore that part.
+
+### Settings test: `compare.html`
+
+`compare.html` shows four pieces side by side under a warm key light with soft shadows
+and a hemisphere fill. `?row=house|conifer|oak|bush` frames one row; `?az=` orbits.
+Screenshots are in `compare-shots/`.
+
+| column | what | Tripo call | credits |
+|---|---|---|---|
+| 1 today | the model on this branch | `image_to_3d` v3.1, texture default (v3.0) | 30 |
+| 2 re-texture | the same mesh, new texture | `texture_model` model `v3.5-20260815`, `delight: true`, `texture_quality: detailed`, `pbr: false`, image = the old redraw | 20 |
+| 3 regen | new redraw in the concept's style, new model | `image_to_image` (concept + old redraw), then `image_to_3d` v3.1, `texture_version: v3.5-20260815`, `delight: true`, `texture_quality: detailed`, `pbr: false` | 5 + 40 |
+| 3b smart low poly | conifer, as 3 plus `smart_low_poly: true` | | 5 + 50 |
+| 3c P2 | oak, as 3 on `P2-20260801` | | 5 + 120 |
+
+Results:
+
+- **3 (regen) is the clear winner for foliage.** The conifer and oak pick up the concept's
+  soft scalloped clumps and green-to-teal gradient, and nothing is baked in. The old
+  trees read as busy dark noise next to them.
+- **2 (re-texture) is the cheap fix for props with a good shape.** The house comes out
+  clean and bright for 20 credits. On the trees and bush it only recolours the old busy
+  geometry; better, but still noisy.
+- **3b and 3c are not worth it here.** Smart low poly looks the same as 3 at about 25%
+  fewer triangles for 10 more credits; P2 looks the same for three times the price.
+- **Bush 3 came out cyan and lumpy.** The bush is the one piece where 2 beats 3.
+- **The regenerated oak is a near-flat card.** The redraw was a flat painting, so Tripo
+  made a tree about 0.4 deep for 1.0 wide. It looks right from the front (yaw +90 baked
+  in) and thin from the side. Redraws for trees should ask for a three-quarter view
+  with a round, deep canopy.
+- New outputs come with 4096 textures. The compare models are cut to 1024 JPEG
+  (`textureCompress`, quality 88): 0.2-0.36 MB each.
+- `texture_model` on a GLB that has a baked `yaw_fix` node drops the rotation (the
+  node comes back empty). Strip the empty node and re-bake the yaw (the house needed
+  this, -50).
+
+Compare models (`models/compare/`), with yaw baked: `house_v3` -90, `oak_v3` and
+`oak_v3_p2` +90; `house_v2` keeps the old -50. Their redraws are in
+`reference/compare/`.
+
+### Plan for the full set (not started)
+
+- The 15 scenery models (trees, bushes, plants, rocks): regen as in column 3, with a
+  three-quarter-view redraw in the concept's style. About 45 each, so about 675.
+- The 27 yard pieces, pickups and pilot models: re-texture as in column 2. About 20
+  each, so about 540. Regen only the ones whose shape is the problem.
+- With about 10% retries, about 1,350 credits in all. The balance is 2,715 after
+  this test.
+
+### Library
+
+`LIBRARY_SHORTLIST.md` lists CC0 and CC BY candidates (Quaternius Stylized Nature
+MegaKit first). Five CC0 KayKit pieces (pumpkins, lanterns, bench) are in
+`models/library/` with `LICENSES.md`, and show in the gallery's last row.
+
 ## Dropped
 
 - **conifer b (blue spruce)**: first try came out cyan; the retry ("deep forest green")

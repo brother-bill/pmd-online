@@ -92,6 +92,13 @@ const GROUPS = [
     ['well', 'well 2x2', 'w', 1.0],
     ['barrel', 'barrel', 'w', 0.5],
   ]],
+  ['Library: CC0 KayKit (LICENSES.md)', [
+    ['library/kaykit_bench', 'KayKit bench', 'w', 1.0],
+    ['library/kaykit_pumpkin_orange', 'KayKit pumpkin', 'w', 0.5],
+    ['library/kaykit_pumpkin_orange_small', 'KayKit small pumpkin', 'w', 0.3],
+    ['library/kaykit_lantern_standing', 'KayKit lantern', 'h', 0.6],
+    ['library/kaykit_post_lantern', 'KayKit lantern post', 'h', 1.4],
+  ]],
 ];
 const SPEC = Object.fromEntries(GROUPS.flatMap(([, list]) => list.map((m) => [m[0], m])));
 
