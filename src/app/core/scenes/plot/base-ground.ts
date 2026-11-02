@@ -29,6 +29,17 @@ import type { ColliderSpec, DistrictObject, MapPoint } from '../district/distric
  * only thing that treats it as solid is the placement rule. W5b makes the
  * interior a map you walk, and the shell can grow real collision with the
  * door as its one opening at that point.
+ *
+ * **The pilot exception** (ticket #3303 step 3). On a terrain in
+ * `PLOT_PROP_COLLIDER_TERRAINS` (`camp-3d-pilot.config.ts`, Forest only),
+ * where the camp also has a 3D view and a walker passing through a house
+ * reads as broken, the house IS solid: its foot box, with a door-width gap
+ * in the doorway band, and every standing yard piece too
+ * (`plot-prop-colliders.ts`). Forest is wide enough for that, and the
+ * module refuses any box that would cut the door, the signs or the road
+ * home, so the reason above still holds everywhere else and still guards
+ * the pilot. A terrain joins only with its reach specs flooded with those
+ * boxes in (`terrain-station-reach.spec.ts`, `friend-plot-reach.spec.ts`).
  */
 
 /** The yard grid's top-left in world px, given the door and the tier. */
@@ -69,7 +80,7 @@ export function houseArtBox(
  */
 export function houseSolidBox(
     door: MapPoint,
-    house: HouseDef,
+    house: Pick<HouseDef, 'footprint'>,
 ): { x: number; y: number; w: number; h: number } {
     const width = house.footprint.w * CELL_PX;
     const height = Math.max(0, (house.footprint.h - 1) * CELL_PX);

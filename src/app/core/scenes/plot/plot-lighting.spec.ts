@@ -307,7 +307,7 @@ describe('plot lighting lifecycle', () => {
             yardOrigin: { x: 0, y: 0 }, yardSet: { destroy },
             refreshYardGeometry: () => { subject.yardOrigin = { x: 24, y: 48 }; subject.structure = subject.viewStructure(); },
             createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
-            followLivePlots: vi.fn(),
+            refreshPropColliders: vi.fn(), followLivePlots: vi.fn(),
             yardSize: () => ({ w: 8, h: 4 }),
             crashReports: { reportRejection: () => vi.fn() },
         };
@@ -317,6 +317,8 @@ describe('plot lighting lifecycle', () => {
         refresh();
         expect(subject.createStructure).toHaveBeenCalledOnce(); expect(redraw).toHaveBeenCalledTimes(2);
         expect(subject.visits.snapshot).toHaveBeenCalledTimes(2);
+        // The pilot camp's solid props follow the yard on every change (#3303 step 3).
+        expect(subject.refreshPropColliders).toHaveBeenCalledTimes(2);
     });
 
     it('grades both snow layers and animated frame changes without touching labels or room effects', async () => {

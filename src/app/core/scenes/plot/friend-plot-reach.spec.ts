@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
-import { STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
+import { STATION_RADIUS, campSolidBoxes, mapReach } from '../../../../testing/station-reach';
 import type { PromptTarget } from '../../../../testing/station-reach';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
@@ -19,7 +19,8 @@ import { FRIEND_PLOT_SIGNS, FRIEND_PLOT_SLOTS, friendPlotKey } from '../../../sh
  * holds them — so this is the spec that says they were picked against the
  * shipped collision and still stand on it, by the rules that file's header
  * lists. The flood is `terrain-station-reach.spec.ts`'s, from the arrival
- * spawn, for the default walker and for the roster's largest and smallest.
+ * spawn, for the default walker and for the roster's largest and smallest,
+ * with the house's foot box in on a pilot camp (`campSolidBoxes`).
  */
 
 function marker(id: TerrainId, name: string): { x: number; y: number } {
@@ -77,7 +78,8 @@ describe('friend-plot signs stand somewhere you can read them (doc 22 §6.4)', (
             const all = targets(id, terrain.water);
             const bodies = [undefined, ...rosterBodies(FRAMES as SpriteFrameSizes).map(body => body.box)];
             for (const body of bodies) {
-                const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body);
+                // With the house standing as solid on a pilot camp (#3303 step 3).
+                const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body, campSolidBoxes(id, marker(id, 'house')));
                 for (const [slot, sign] of FRIEND_PLOT_SIGNS[id].entries()) {
                     expect(reach.approach(sign).octants.length, `${id} slot ${slot} reach`).toBeGreaterThan(0);
                     // Friends → My deeds → Visit puts the walker one cell below.
