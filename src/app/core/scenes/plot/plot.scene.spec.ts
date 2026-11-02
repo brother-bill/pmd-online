@@ -876,3 +876,147 @@ describe('ground pickups on the plot (#3303 step 6)', () => {
         expect(f.say).not.toHaveBeenCalled();
     });
 });
+
+// ─── the pilot camp's prop colliders (ticket #3303, step 3) ───
+import { terrainObstacles } from '../../../../testing/home-zone-maps';
+import { getHouse } from '../../../shared/config/house-registry';
+import { yardOrigin } from './base-ground';
+import { houseColliderBoxes, plotPropColliders, yardPieceBox } from './plot-prop-colliders';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
+
+describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
+    function propFixture(opts: { terrain?: TerrainId; roomScene?: boolean; drawn?: boolean; placed?: PlacedItem[] } = {}) {
+        const terrain = opts.terrain ?? 'forest';
+        const fixture = terrainObstacles(terrain);
+        const at = (name: string) => {
+            const point = fixture.stations!.find(station => station.name === name)!;
+            return { x: point.x, y: point.y };
+        };
+        const door = at('house');
+        const groups: { boxes: { x: number; y: number; w: number; h: number }[]; destroy: ReturnType<typeof vi.fn> }[] = [];
+        const colliders: { world: object | null; active: boolean; destroy: ReturnType<typeof vi.fn> }[] = [];
+        const add = {
+            rectangle: (x: number, y: number, w: number, h: number) => ({ box: { x: x - w / 2, y: y - h / 2, w, h } }),
+            circle: () => ({ body: { setCircle: () => {} } }),
+            graphics: () => ({}),
+        };
+        const physics = {
+            add: {
+                staticGroup: () => {
+                    const group = { boxes: [] as { x: number; y: number; w: number; h: number }[], destroy: vi.fn(), add: (shape: { box: { x: number; y: number; w: number; h: number } }) => { group.boxes.push(shape.box); } };
+                    groups.push(group);
+                    return group;
+                },
+                existing: () => {},
+                collider: vi.fn(() => {
+                    const collider = { world: {} as object | null, active: true, destroy: vi.fn(() => { collider.world = null; }) };
+                    colliders.push(collider);
+                    return collider;
+                }),
+            },
+        };
+        const room: RoomLayout = { id: 'exterior', w: 5, h: 5, placed: opts.placed ?? [] };
+        const house = getHouse('house')!;
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, {
+            roomScene: opts.roomScene ?? false,
+            terrain: terrainFor(terrain),
+            scene: { isActive: () => true },
+            add,
+            physics,
+            player: { sprite: {} },
+            anchors: { door, sign: at('sign') },
+            yardOrigin: yardOrigin(door, 1),
+            map: {
+                colliders: fixture.colliders,
+                widthPx: fixture.mapWidth,
+                heightPx: fixture.mapHeight,
+                anchors: new Map([['spawn', at('spawn')]]),
+            },
+            spawnPoint: at('spawn'),
+            exitRects: new Map([['hub', fixture.exits!.find(rect => rect.name === 'hub')!]]),
+            sheetLoader: { exists: () => opts.drawn ?? true },
+            viewStructure: () => house,
+            yardRoom: () => room,
+        });
+        const refresh = () => Reflect.get(PlotScene.prototype, 'refreshPropColliders').call(scene);
+        return { scene, groups, colliders, physics, refresh, door, house, room };
+    }
+
+    const crate = (x: number, y: number): PlacedItem => ({ instanceId: `crate-${x}-${y}`, furnitureId: 'crate', x, y, rot: 0, layer: 'object' });
+
+    it('on Forest: the house foot box and each standing piece, collided against the walker', () => {
+        const f = propFixture({ placed: [crate(0, 4), { instanceId: 'bed', furnitureId: 'flowers_town_3', x: 4, y: 4, rot: 0, layer: 'floor' }] });
+        f.refresh();
+        expect(f.groups).toHaveLength(1);
+        expect(f.groups[0].boxes).toEqual([
+            ...houseColliderBoxes(f.door, f.house),
+            yardPieceBox(crate(0, 4), Reflect.get(f.scene, 'yardOrigin')),
+        ]);
+        expect(f.physics.add.collider).toHaveBeenCalledExactlyOnceWith(Reflect.get(f.scene, 'player').sprite, f.groups[0]);
+        expect(Reflect.get(f.scene, 'propCollider')).toBe(f.colliders[0]);
+    });
+
+    it('is exactly what the pure module answers for the same camp', () => {
+        const f = propFixture({ placed: [crate(0, 4), crate(2, 2), crate(2, 3)] });
+        f.refresh();
+        const map = Reflect.get(f.scene, 'map') as { colliders: never; widthPx: number; heightPx: number; anchors: Map<string, { x: number; y: number }> };
+        const expected = plotPropColliders({
+            door: f.door,
+            house: f.house,
+            placed: f.room.placed,
+            origin: Reflect.get(f.scene, 'yardOrigin'),
+            map,
+            spawn: map.anchors.get('spawn')!,
+            stations: [Reflect.get(f.scene, 'anchors').sign],
+            exit: (Reflect.get(f.scene, 'exitRects') as Map<string, never>).get('hub'),
+        });
+        // The doorway and porch crates yield; the corner one stands.
+        expect(expected.skipped).toEqual(['crate-2-2', 'crate-2-3']);
+        expect(f.groups[0].boxes).toEqual(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h })));
+    });
+
+    it('rebuilds on every yard change, letting the old group and collider go first', () => {
+        const f = propFixture({ placed: [crate(0, 4)] });
+        f.refresh();
+        f.room.placed = [crate(0, 4), crate(4, 4)];
+        f.refresh();
+        expect(f.groups).toHaveLength(2);
+        expect(f.groups[0].destroy).toHaveBeenCalledExactlyOnceWith(true, true);
+        expect(f.colliders[0].destroy).toHaveBeenCalledOnce();
+        expect(f.groups[1].boxes).toHaveLength(houseColliderBoxes(f.door, f.house).length + 2);
+        expect(Reflect.get(f.scene, 'propCollider')).toBe(f.colliders[1]);
+    });
+
+    it('no house box while the house is not drawn', () => {
+        const f = propFixture({ drawn: false, placed: [crate(0, 4)] });
+        f.refresh();
+        expect(f.groups[0].boxes).toHaveLength(1);
+    });
+
+    it('nothing on a camp off the pilot, nor in the room', () => {
+        for (const f of [propFixture({ terrain: 'cliff', placed: [crate(0, 4)] }), propFixture({ roomScene: true, placed: [crate(0, 4)] })]) {
+            f.refresh();
+            expect(f.groups).toEqual([]);
+            expect(f.physics.add.collider).not.toHaveBeenCalled();
+            expect(Reflect.get(f.scene, 'propObstacles')).toBeUndefined();
+        }
+    });
+
+    it('a walker sat on a yard bench is not pushed off it', () => {
+        const f = propFixture({ placed: [crate(0, 4)] });
+        Object.assign(f.scene, { sitting: { x: 0, y: 0, depth: 0, shadowDepth: 0, visible: true, at: 0 } });
+        f.refresh();
+        expect(f.colliders[0].active).toBe(false);
+    });
+
+    it('a rebuilt walker sprite is collided against the props again', () => {
+        const f = propFixture({ placed: [crate(0, 4)] });
+        f.refresh();
+        const sprite = {};
+        Object.assign(f.scene, { player: { sprite } });
+        Reflect.get(PlotScene.prototype, 'attachPlayerCollider').call(f.scene);
+        expect(f.colliders[0].destroy).toHaveBeenCalledOnce();
+        expect(f.physics.add.collider).toHaveBeenLastCalledWith(sprite, f.groups[0]);
+    });
+});
