@@ -5,9 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Camp 3D model preview</title>
 <style>
-  html,body{margin:0;height:100%;background:#1d2a1f;color:#eee;font:14px system-ui,sans-serif}
-  #ui{position:fixed;top:8px;left:8px;background:#000a;padding:8px 10px;border-radius:6px;max-width:340px}
-  #ui label{display:block;margin:2px 0}
+  html,body{margin:0;height:100%;background:#1d2a1f;color:#eee;font:14px system-ui,sans-serif;overflow:hidden}
+  #ui{position:fixed;top:8px;left:8px;background:#000b;padding:8px 10px;border-radius:6px;max-width:360px;z-index:2}
+  #ui label{display:block;margin:3px 0}
+  #ui .row{display:flex;gap:6px;margin:6px 0}
+  #ui button{flex:1;padding:4px 6px;border-radius:4px;border:1px solid #8a8;background:#2c3d2c;color:#eee;cursor:pointer}
+  #ui button[aria-pressed="true"]{background:#5f8a3c;border-color:#cfe}
+  #ui button:focus-visible,#ui input:focus-visible{outline:2px solid #ffd76a;outline-offset:2px}
+  .lbl{font:11px system-ui,sans-serif;color:#fff;background:#0008;padding:1px 4px;border-radius:3px;white-space:nowrap;pointer-events:none}
+  .grp{font:bold 13px system-ui,sans-serif;color:#ffe9a8;background:#000a;padding:2px 6px;border-radius:3px;white-space:nowrap;pointer-events:none}
   canvas{display:block}
 </style>
 <script type="importmap">
@@ -16,78 +22,231 @@
 </head>
 <body>
 <div id="ui">
-  <b>Forest camp, Tripo pilot</b><br>
-  Drag to orbit, wheel to zoom. Scale is the game's (1 yard cell = 0.5 units).
-  <label><input type="checkbox" id="pixel" checked> Pixelated render (game look)</label>
-  <label><input type="checkbox" id="grid" checked> Yard cell grid</label>
+  <b>Forest camp, Tripo models</b><br>
+  Drag to orbit, wheel to zoom. Game scale: 1 yard cell = 0.5 units.
+  <div class="row">
+    <button id="v-scene" aria-pressed="true">Camp scene</button>
+    <button id="v-gallery" aria-pressed="false">Gallery</button>
+  </div>
+  <label><input type="checkbox" id="labels" checked> Labels</label>
+  <label><input type="checkbox" id="grid"> Yard cell grid</label>
+  <label><input type="checkbox" id="pixel"> Pixelated render (old look)</label>
 </div>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-// id, footprint width in world units (cells * 0.5), x position
-const MODELS = [
-  ['house_house', 2.5, -2.6],
-  ['stump_table', 1.5, 0.4],
-  ['well', 1.0, 2.0],
-  ['barrel', 0.5, 3.2],
+// [file id, label, size mode ('w' = footprint width, 'h' = height, in world units), size]
+const GROUPS = [
+  ['Scenery: trees and plants', [
+    ['scenery_conifer_a', 'conifer a', 'h', 3.5],
+    ['scenery_conifer_c', 'oak (conifer c slot)', 'h', 3.0],
+    ['scenery_pine_small', 'pine sapling', 'h', 2.2],
+    ['scenery_bush_round', 'round bush', 'h', 0.9],
+    ['scenery_bush_leafy', 'leafy bush', 'h', 0.9],
+    ['scenery_flower_bush', 'flower bush', 'h', 0.8],
+    ['scenery_fern', 'fern', 'h', 0.7],
+    ['scenery_grass_clump', 'grass clump', 'h', 0.45],
+    ['scenery_mushroom_cluster', 'mushrooms', 'h', 0.45],
+  ]],
+  ['Scenery: rocks, wood, light', [
+    ['scenery_boulder', 'boulder', 'h', 1.0],
+    ['scenery_rock_mossy_a', 'mossy rock', 'h', 0.6],
+    ['scenery_rock_mossy_b', 'mossy slab', 'w', 1.0],
+    ['scenery_log_fallen', 'fallen log', 'w', 1.6],
+    ['scenery_stump_small', 'small stump', 'h', 0.5],
+    ['scenery_torch_post', 'torch post', 'h', 1.4],
+  ]],
+  ['Yard pieces (sized to footprint)', [
+    ['campfire', 'campfire 1x1', 'w', 0.5],
+    ['logs_stacked', 'logs stacked 3x3', 'w', 1.5],
+    ['logs_large', 'logs large 2x2', 'w', 1.0],
+    ['trunk_small', 'trunk small 2x2', 'w', 1.0],
+    ['bench', 'bench 2x1', 'w', 1.0],
+    ['hammock', 'hammock 2x1', 'w', 1.0],
+    ['tent', 'tent 3x2', 'w', 1.5],
+    ['mission_board', 'mission board 4x3', 'w', 2.0],
+    ['mailbox', 'mailbox', 'w', 0.5],
+    ['sign', 'sign', 'w', 0.5],
+  ]],
+  ['Yard pieces, 1x1', [
+    ['crate', 'crate', 'w', 0.5],
+    ['lantern_stone', 'stone lantern', 'w', 0.5],
+    ['lantern_paper', 'paper lantern', 'w', 0.5],
+    ['anvil', 'anvil', 'w', 0.5],
+    ['potters_wheel', "potter's wheel", 'w', 0.5],
+    ['woven_basket', 'woven basket', 'w', 0.5],
+    ['cottage_mushroom_stool', 'mushroom stool', 'w', 0.5],
+    ['cottage_log_stool', 'log stool', 'w', 0.5],
+    ['garden_wheelbarrow', 'wheelbarrow', 'w', 0.5],
+    ['garden_scarecrow', 'scarecrow', 'w', 0.5],
+  ]],
+  ['Pickups and pilot', [
+    ['pickup_wood', 'wood', 'w', 0.35],
+    ['pickup_twigs', 'twigs', 'w', 0.35],
+    ['pickup_plant_fiber', 'plant fiber', 'w', 0.35],
+    ['house_house', 'house 5x3', 'w', 2.5],
+    ['stump_table', 'stump table 3x3', 'w', 1.5],
+    ['well', 'well 2x2', 'w', 1.0],
+    ['barrel', 'barrel', 'w', 0.5],
+  ]],
 ];
+const SPEC = Object.fromEntries(GROUPS.flatMap(([, list]) => list.map((m) => [m[0], m])));
+
 const params = new URLSearchParams(location.search);
-const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.domElement.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none';
+document.body.appendChild(labelRenderer.domElement);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x1d2a1f);
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+scene.background = new THREE.Color(0x9cc3d8);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 300);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0.3, 0.6, 0);
-scene.add(new THREE.HemisphereLight(0xfff4dd, 0x3a4a2a, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(3, 6, 4); scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshLambertMaterial({ color: 0x5f8a3c }));
-ground.rotation.x = -Math.PI / 2; scene.add(ground);
-const grid = new THREE.GridHelper(12, 24, 0x3f5f28, 0x4a6e30); grid.position.y = 0.002; scene.add(grid);
+scene.add(new THREE.HemisphereLight(0xfff4dd, 0x3a4a2a, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(4, 8, 5); scene.add(sun);
 
 const loader = new GLTFLoader();
-let pending = MODELS.length;
-for (const [id, width, x] of MODELS) {
-  loader.load(`models/${id}.glb`, (gltf) => {
-    const obj = gltf.scene;
-    const box = new THREE.Box3().setFromObject(obj);
-    const size = box.getSize(new THREE.Vector3());
-    const s = width / Math.max(size.x, size.z);
-    obj.scale.setScalar(s);
-    const b2 = new THREE.Box3().setFromObject(obj);
-    obj.position.set(x - (b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
-    obj.traverse((o) => { if (o.material?.map) { o.material.map.magFilter = THREE.NearestFilter; o.material.map.needsUpdate = true; } });
-    scene.add(obj);
-    if (--pending === 0) document.body.dataset.ready = '1';
-  }, undefined, (e) => { console.error(id, e); if (--pending === 0) document.body.dataset.ready = '1'; });
+const cache = {};
+const ids = Object.keys(SPEC);
+await Promise.all(ids.map((id) => new Promise((res) => loader.load(`models/${id}.glb`,
+  (g) => { cache[id] = g.scene; res(); }, undefined, (e) => { console.error(id, e); res(); }))));
+
+// One normalised instance: scaled to its spec, centred on x/z, resting on y = 0.
+function instance(id, mult = 1) {
+  const src = cache[id]; if (!src) return null;
+  const [, , mode, size] = SPEC[id];
+  const obj = src.clone(true);
+  const holder = new THREE.Group(); holder.add(obj);
+  const b = new THREE.Box3().setFromObject(obj); const s = b.getSize(new THREE.Vector3());
+  obj.scale.setScalar((size * mult) / (mode === 'h' ? s.y : Math.max(s.x, s.z)));
+  const b2 = new THREE.Box3().setFromObject(obj);
+  obj.position.set(-(b2.min.x + b2.max.x) / 2, -b2.min.y, -(b2.min.z + b2.max.z) / 2);
+  holder.userData.box = new THREE.Box3().setFromObject(holder);
+  return holder;
+}
+function label(text, cls = 'lbl') { const d = document.createElement('div'); d.className = cls; d.textContent = text; return new CSS2DObject(d); }
+
+// ---------- gallery ----------
+const gallery = new THREE.Group();
+{
+  let z = 0;
+  for (const [title, list] of GROUPS) {
+    let x = 0; const row = new THREE.Group(); let depth = 0;
+    for (const [id, name] of list) {
+      const o = instance(id); if (!o) continue;
+      const sz = o.userData.box.getSize(new THREE.Vector3());
+      const slot = Math.max(sz.x, 1.25); x += slot / 2; o.position.x = x; x += slot / 2 + 0.35; depth = Math.max(depth, sz.z);
+      const l = label(name); l.position.set(0, -0.05, sz.z / 2 + 0.25); o.add(l);
+      row.add(o);
+    }
+    const w = x - 0.35; row.position.set(-w / 2, 0, z);
+    const g = label(title, 'grp'); g.position.set(-0.4, 0.2, 0); g.center.set(1, 0.5); row.add(g);
+    gallery.add(row); z += Math.max(depth, 1) + 1.6;
+  }
+  gallery.position.z = -z / 2 + 0.8;
+  gallery.userData.view = { target: [0, 0.6, 0], dist: 30 };
 }
 
-// Game camera: pitch 0.9 rad from vertical-ish, azimuth from ?az= (radians)
-function placeCamera(az = 0, dist = 9) {
-  const pitch = 0.9;
-  camera.position.set(
-    controls.target.x + Math.sin(az) * Math.sin(pitch) * dist,
-    controls.target.y + Math.cos(pitch) * dist,
-    controls.target.z + Math.cos(az) * Math.sin(pitch) * dist);
+// ---------- camp scene ----------
+const camp = new THREE.Group();
+{
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const put = (id, x, z, yawDeg = 0, mult = 1, lbl = false) => {
+    const o = instance(id, mult); if (!o) return;
+    o.position.set(x, 0, z); o.rotation.y = (yawDeg * Math.PI) / 180; camp.add(o);
+    if (lbl) { const l = label(SPEC[id][1].replace(/ \d+x\d+$/, '')); l.position.set(0, -0.05, 0.4); o.add(l); }
+  };
+  const dirt = new THREE.Mesh(new THREE.CircleGeometry(4.2, 48), new THREE.MeshLambertMaterial({ color: 0x9a7b4f }));
+  dirt.rotation.x = -Math.PI / 2; dirt.position.y = 0.003; dirt.scale.set(1.25, 1, 1); camp.add(dirt);
+  // Yard: house at the back, gathering spot in the middle.
+  put('house_house', 0, -2.4, 0, 1, true);
+  put('well', 2.6, -1.9, 0, 1, true);
+  put('mission_board', -2.9, -2.3, 20, 1, true);
+  put('campfire', 0.2, 0.7, 0, 1.3, true);
+  put('cottage_log_stool', -0.6, 0.4); put('cottage_log_stool', 1.0, 0.4, 40); put('cottage_mushroom_stool', 0.2, 1.5);
+  put('stump_table', -2.3, 0.6, 0, 1, true);
+  put('bench', 2.6, 0.2, -35, 1, true);
+  put('tent', -3.8, -0.4, 35, 1, true);
+  put('hammock', 3.9, -0.9, -70, 1, true);
+  put('logs_stacked', 4.0, 1.4, -40);
+  put('logs_large', 3.3, 2.3, -20);
+  put('trunk_small', -4.3, 1.5);
+  put('anvil', -1.6, 2.4, 20, 1, true); put('potters_wheel', -2.5, 2.2, 0, 1, true);
+  put('crate', 1.6, -1.2); put('barrel', 1.9, -0.9); put('woven_basket', -1.2, -0.9);
+  put('lantern_stone', 1.1, -0.9); put('lantern_paper', -1.2, -1.2);
+  put('mailbox', 1.3, 2.8, 0, 1, true); put('sign', -0.6, 3.0, 0, 1, true);
+  put('garden_wheelbarrow', 3.1, -2.7, -20); put('garden_scarecrow', 4.5, -2.6, -30, 1, true);
+  put('pickup_wood', 2.2, 1.3, 30); put('pickup_twigs', -3.2, 1.2, -20); put('pickup_plant_fiber', -0.2, 2.2, 60);
+  // Forest ring around the clearing.
+  const trees = ['scenery_conifer_a', 'scenery_conifer_a', 'scenery_conifer_c', 'scenery_pine_small', 'scenery_conifer_a'];
+  for (let i = 0; i < 46; i++) {
+    const a = (i / 46) * Math.PI * 2 + rnd() * 0.12; const r = 6.4 + rnd() * 3.2;
+    if (Math.sin(a) > 0.5) { rnd(); rnd(); rnd(); continue; } // keep the camera side open
+    put(trees[Math.floor(rnd() * trees.length)], Math.cos(a) * r * 1.2, Math.sin(a) * r - 1, rnd() * 360, 0.85 + rnd() * 0.35);
+  }
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + rnd() * 0.2; const r = 9.8 + rnd() * 2.5;
+    if (Math.sin(a) > 0.5) { rnd(); rnd(); rnd(); continue; }
+    put(trees[Math.floor(rnd() * 3)], Math.cos(a) * r * 1.2, Math.sin(a) * r - 1, rnd() * 360, 0.9 + rnd() * 0.3);
+  }
+  const under = ['scenery_bush_round', 'scenery_bush_leafy', 'scenery_flower_bush', 'scenery_fern', 'scenery_fern',
+    'scenery_grass_clump', 'scenery_grass_clump', 'scenery_mushroom_cluster', 'scenery_rock_mossy_a', 'scenery_boulder',
+    'scenery_rock_mossy_b', 'scenery_stump_small', 'scenery_log_fallen'];
+  for (let i = 0; i < 60; i++) {
+    const a = rnd() * Math.PI * 2; const r = 4.6 + rnd() * 2.2;
+    put(under[Math.floor(rnd() * under.length)], Math.cos(a) * r * 1.2, Math.sin(a) * r - 1, rnd() * 360, 0.8 + rnd() * 0.4);
+  }
+  put('scenery_torch_post', -1.9, -0.6); put('scenery_torch_post', 2.0, 1.9);
+  camp.userData.view = { target: [0, 0.4, 0.2], dist: 17 };
+}
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ color: 0x5f8a3c }));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const grid = new THREE.GridHelper(40, 80, 0x3f5f28, 0x4a6e30); grid.position.y = 0.004; grid.visible = false; scene.add(grid);
+scene.add(gallery, camp);
+
+// Game camera: pitch 0.9 rad, azimuth from ?az= (radians).
+function placeCamera(view, az = 0) {
+  const { target, dist } = view; const pitch = 0.9;
+  controls.target.set(...target);
+  camera.position.set(target[0] + Math.sin(az) * Math.sin(pitch) * dist, target[1] + Math.cos(pitch) * dist,
+    target[2] + Math.cos(az) * Math.sin(pitch) * dist);
   controls.update();
 }
-placeCamera(Number(params.get('az') || 0));
-window.placeCamera = placeCamera;
+const btnScene = document.getElementById('v-scene'), btnGallery = document.getElementById('v-gallery');
+function setView(v) {
+  camp.visible = v === 'scene'; gallery.visible = v === 'gallery';
+  camp.traverse((o) => { if (o.isCSS2DObject) o.visible = camp.visible && labels.checked; });
+  gallery.traverse((o) => { if (o.isCSS2DObject) o.visible = gallery.visible && labels.checked; });
+  btnScene.setAttribute('aria-pressed', String(v === 'scene')); btnGallery.setAttribute('aria-pressed', String(v === 'gallery'));
+  placeCamera((v === 'scene' ? camp : gallery).userData.view, Number(params.get('az') || 0));
+}
+const labels = document.getElementById('labels');
+btnScene.onclick = () => setView('scene'); btnGallery.onclick = () => setView('gallery');
+labels.onchange = () => setView(camp.visible ? 'scene' : 'gallery');
+document.getElementById('grid').onchange = (e) => (grid.visible = e.target.checked);
 
 const pixel = document.getElementById('pixel');
-document.getElementById('grid').onchange = (e) => (grid.visible = e.target.checked);
+if (params.get('pixel') === '1') pixel.checked = true;
 function resize() {
-  const scale = pixel.checked ? 0.33 : 1;
-  renderer.setPixelRatio(scale);
+  const px = pixel.checked;
+  renderer.setPixelRatio(px ? 0.33 : Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
-  renderer.domElement.style.imageRendering = pixel.checked ? 'pixelated' : 'auto';
+  renderer.domElement.style.imageRendering = px ? 'pixelated' : 'auto';
   renderer.domElement.style.width = innerWidth + 'px'; renderer.domElement.style.height = innerHeight + 'px';
+  for (const o of Object.values(cache)) o.traverse((m) => { if (m.material?.map) { m.material.map.magFilter = px ? THREE.NearestFilter : THREE.LinearFilter; m.material.map.needsUpdate = true; } });
+  labelRenderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
 pixel.onchange = resize; addEventListener('resize', resize); resize();
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+setView(params.get('view') === 'gallery' ? 'gallery' : 'scene');
+window.placeCamera = placeCamera;
+renderer.setAnimationLoop(() => { renderer.render(scene, camera); labelRenderer.render(scene, camera); });
+document.body.dataset.ready = '1';
 </script>
 </body>
 </html>
