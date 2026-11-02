@@ -5,13 +5,13 @@ import type {
     EntityStats,
     EntityStatus,
     GridPosition,
-    StatusType,
 } from './entity-types';
 import { createEntityStats } from './entity-stats-factory';
 import { megaFormeByName } from '../../pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../pokemon-data/pmd-types';
 import type { CombatSheet } from '../../multiplayer/protocol';
 import { resetTravelSpeed } from './travel-speed';
+import { parsePresenceStatuses } from '../../multiplayer/party-status';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes
@@ -138,13 +138,13 @@ export interface PeerMirrorPresence {
  *
  * Exported because two readers need the same answer and they must not drift:
  * the grid mirror the host swings enemies at, and the status badges the party
- * SEES over a teammate's ghost.
+ * SEES over a teammate's ghost. The tokens themselves are read by
+ * `parsePresenceStatuses`, the party status screen's reader, so a token this
+ * build has no status for (a newer peer's, or junk) is dropped here exactly
+ * as it is there, instead of reaching combat as a `StatusType` it is not.
  */
 export function peerPresenceStatuses(st: string | undefined): EntityStatus[] {
-    return (st ?? '')
-        .split(',')
-        .filter(Boolean)
-        .map(type => ({ type: type as StatusType, turnsLeft: -1 }));
+    return parsePresenceStatuses(st).map(type => ({ type, turnsLeft: -1 }));
 }
 
 /**
