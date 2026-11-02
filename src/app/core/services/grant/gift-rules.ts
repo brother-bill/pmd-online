@@ -7,8 +7,9 @@ import { GIFT_ERRORS, GIFT_ERROR_CODES, type GiftErrorCode } from '@singularity/
  */
 
 /**
- * Why an accept or a decline did not happen. The ones this client decides —
- * `signed-out`, `roster-full`, `save-unsettled` — never reach the network.
+ * Why an accept, a decline or a reply did not happen. The ones this client
+ * decides — `signed-out`, `roster-full`, `save-unsettled`, `reply-invalid` —
+ * never reach the network.
  */
 export type GiftRefusal =
     | 'signed-out'
@@ -19,6 +20,14 @@ export type GiftRefusal =
     | 'withdrawn'
     | 'unknown'
     | 'already-accepted'
+    /** A reply to a gift that did not ask for one. */
+    | 'reply-not-requested'
+    /** A second reply: the player writes back once. */
+    | 'already-replied'
+    /** Past the per-player reply throttle; worth trying again later. */
+    | 'reply-rate-limited'
+    /** Empty, too long or not plain text (`GiftReplyBodySchema`). */
+    | 'reply-invalid'
     | 'failed';
 
 /**
@@ -48,6 +57,12 @@ export function giftRefusalFromBody(body: unknown): GiftRefusal {
             return 'roster-full';
         case GIFT_ERRORS.alreadyAccepted:
             return 'already-accepted';
+        case GIFT_ERRORS.replyNotRequested:
+            return 'reply-not-requested';
+        case GIFT_ERRORS.alreadyReplied:
+            return 'already-replied';
+        case GIFT_ERRORS.replyRateLimited:
+            return 'reply-rate-limited';
         default:
             return 'failed';
     }
@@ -85,6 +100,14 @@ export function giftRefusalKey(reason: GiftRefusal): string {
             return 'story.gift.refusal.unknown';
         case 'already-accepted':
             return 'story.gift.refusal.alreadyAccepted';
+        case 'reply-not-requested':
+            return 'story.gift.refusal.replyNotRequested';
+        case 'already-replied':
+            return 'story.gift.refusal.alreadyReplied';
+        case 'reply-rate-limited':
+            return 'story.gift.refusal.replyRateLimited';
+        case 'reply-invalid':
+            return 'story.gift.refusal.replyInvalid';
         default:
             return 'story.gift.refusal.failed';
     }

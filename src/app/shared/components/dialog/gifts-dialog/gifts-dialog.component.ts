@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { PlayerGift } from '@singularity/pmd-contracts';
+import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import { giftRefusalKey, refusalEndsGift } from '../../../../core/services/grant/gift-rules';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
@@ -24,6 +24,15 @@ interface CardResult {
     readonly settled: boolean;
 }
 
+/** A card's reply box: what is typed, the last refusal, and whether it went. */
+interface ReplyDraft {
+    readonly text: string;
+    readonly error: string | null;
+    readonly sent: boolean;
+}
+
+const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
+
 /**
  * Player gifts (#2662; owner 2026-10-17): the offer and the Gifts list, one
  * dialog. Each gift is a card — who it is, what it knows, the note the
@@ -33,6 +42,12 @@ interface CardResult {
  * the Gifts list, where it can be accepted any time. The card stays on
  * screen after either press with the outcome under it, so the answer is read
  * where the question was asked.
+ *
+ * A gift with no Pokémon (#3380) is a message card from the developer: the
+ * message, and "Got it" for Accept, with nothing about the roster and no
+ * Decline. A gift that asked for a reply (`replyMode: 'freeText'`) grows a
+ * reply box once accepted; the reply goes once, and then reads back on the
+ * card, as does a reply written before.
  *
  * Opened unasked, so first focus is Close, never Accept: a button press
  * that reaches it unread (a held A from walking in) must not take a final
@@ -67,16 +82,17 @@ interface CardResult {
             <ul class="gifts">
                 @for (gift of cards(); track gift.id) {
                 @let result = results().get(gift.id);
-                <li class="gift">
+                <li class="gift" [class.letter]="!gift.pokemon">
+                    @if (gift.pokemon; as mon) {
                     <p class="name" [attr.aria-label]="nameAria(gift)">
-                        <span aria-hidden="true">{{ name(gift) }}@if (gift.pokemon.shiny) {<span class="shiny"> ★</span>}@if (genderGlyph(gift); as glyph) {<span class="gender"> {{ glyph }}</span>}</span>
-                        <span class="level" aria-hidden="true">{{ t('story.gift.level', { level: gift.pokemon.level }) }}</span>
+                        <span aria-hidden="true">{{ name(gift) }}@if (mon.shiny) {<span class="shiny"> ★</span>}@if (genderGlyph(gift); as glyph) {<span class="gender"> {{ glyph }}</span>}</span>
+                        <span class="level" aria-hidden="true">{{ t('story.gift.level', { level: mon.level }) }}</span>
                         @if (gift.status === 'declined' && !result) {
                         <span class="chip">{{ t('story.gift.declinedChip') }}</span>
                         }
                     </p>
-                    @if (gift.pokemon.moves.length > 0) {
-                    <p class="detail">{{ t('story.gift.moves', { moves: gift.pokemon.moves.join(', ') }) }}</p>
+                    @if (mon.moves.length > 0) {
+                    <p class="detail">{{ t('story.gift.moves', { moves: mon.moves.join(', ') }) }}</p>
                     }
                     @if (heldItemName(gift); as item) {
                     <p class="detail">{{ t('story.gift.holding', { item: item }) }}</p>
@@ -84,17 +100,28 @@ interface CardResult {
                     @if (gift.message) {
                     <p class="message">{{ t('story.gift.note', { message: gift.message }) }}</p>
                     }
+                    } @else {
+                    <p class="name">
+                        <span>{{ t('story.gift.letter.from') }}</span>
+                        @if (gift.status === 'declined' && !result) {
+                        <span class="chip">{{ t('story.gift.declinedChip') }}</span>
+                        }
+                    </p>
+                    @if (gift.message) {
+                    <p class="letter-body">{{ gift.message }}</p>
+                    }
+                    }
                     @if (!result?.settled) {
                     <div class="actions">
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="accept"
-                            [attr.aria-label]="t('story.gift.acceptAria', { name: name(gift) })"
+                            [attr.aria-label]="gift.pokemon ? t('story.gift.acceptAria', { name: name(gift) }) : t('story.gift.letter.gotItAria')"
                             [attr.aria-disabled]="busy() ? 'true' : null"
                             (click)="accept(gift)">
-                            {{ t('story.gift.accept') }}
+                            {{ t(gift.pokemon ? 'story.gift.accept' : 'story.gift.letter.gotIt') }}
                         </button>
-                        @if (gift.status === 'pending') {
+                        @if (gift.status === 'pending' && gift.pokemon) {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="decline"
@@ -111,12 +138,56 @@ interface CardResult {
                     } @else if (working() === gift.id) {
                     <p class="result" role="status">{{ t('story.gift.working') }}</p>
                     }
+                    @let draft = drafts().get(gift.id) ?? emptyDraft;
+                    @if (gift.reply; as reply) {
+                    @if (draft.sent) {
+                    <p class="reply-sent" tabindex="-1" data-lib-focus-target [id]="'gift-reply-sent-' + gift.id">
+                        {{ t('story.gift.reply.sent') }}
+                    </p>
+                    }
+                    <div class="reply-read">
+                        <p class="reply-label">{{ t('story.gift.reply.label') }}</p>
+                        <p class="reply-text">{{ reply.text }}</p>
+                    </div>
+                    } @else if (canReply(gift)) {
+                    <div class="reply">
+                        <label class="reply-label" [for]="'gift-reply-' + gift.id">{{ t('story.gift.reply.label') }}</label>
+                        <p class="reply-description" [id]="'gift-reply-desc-' + gift.id">
+                            {{ t('story.gift.reply.description', { max: replyMax }) }}
+                        </p>
+                        <textarea
+                            [id]="'gift-reply-' + gift.id"
+                            rows="4"
+                            [attr.maxlength]="replyMax"
+                            [readOnly]="sending() === gift.id"
+                            [value]="draft.text"
+                            [attr.aria-invalid]="draft.error ? 'true' : null"
+                            [attr.aria-describedby]="'gift-reply-desc-' + gift.id + ' gift-reply-count-' + gift.id + ' gift-reply-error-' + gift.id"
+                            (input)="onDraft(gift.id, $event)"></textarea>
+                        <p class="reply-count" [id]="'gift-reply-count-' + gift.id">
+                            {{ t('story.gift.reply.remaining', { count: replyMax - draft.text.length }) }}
+                        </p>
+                        <p class="reply-error" role="alert" [id]="'gift-reply-error-' + gift.id">{{ draft.error ?? '' }}</p>
+                        @if (sending() === gift.id) {
+                        <p class="result" role="status">{{ t('story.gift.reply.sending') }}</p>
+                        }
+                        <div class="actions">
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="submit-reply"
+                                [disabled]="sending() === gift.id"
+                                (click)="submitReply(gift)">
+                                {{ t('story.gift.reply.submit') }}
+                            </button>
+                        </div>
+                    </div>
+                    }
                 </li>
                 } @empty {
                 <li class="gift empty">{{ t('story.gift.empty') }}</li>
                 }
             </ul>
-            @if (cards().length > 0) {
+            @if (hasPokemon()) {
             <p class="hint">{{ t('story.gift.finalNote') }}</p>
             }
             }
@@ -209,6 +280,73 @@ interface CardResult {
                 font-style: italic;
             }
 
+            .letter-body,
+            .reply-text {
+                margin: 0 0 4px;
+                font-size: 13px;
+                line-height: 1.5;
+                white-space: pre-line;
+                overflow-wrap: anywhere;
+            }
+
+            .reply,
+            .reply-read {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                margin-top: 8px;
+            }
+
+            .reply-label {
+                margin: 0;
+                font-size: 12px;
+                line-height: 1.45;
+                color: var(--pmd-gold);
+            }
+
+            .reply-description,
+            .reply-count,
+            .reply-error,
+            .reply-sent {
+                margin: 0;
+                font-size: 11px;
+                line-height: 1.45;
+            }
+
+            .reply-count {
+                align-self: flex-end;
+                opacity: 0.8;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .reply-error {
+                color: var(--pmd-warn);
+            }
+
+            .reply-error:empty {
+                display: none;
+            }
+
+            .reply-sent {
+                margin-top: 6px;
+                font-size: 12px;
+                color: var(--pmd-ok);
+            }
+
+            textarea {
+                box-sizing: border-box;
+                width: 100%;
+                min-height: 72px;
+                max-height: calc(30vh * var(--ui-dialog-zoom-inv));
+                resize: vertical;
+                color: inherit;
+                background: rgba(0, 0, 0, 0.45);
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                font: inherit;
+                font-size: 12px;
+                line-height: 1.35;
+            }
+
             .result {
                 margin: 6px 0 0;
                 color: var(--pmd-info);
@@ -231,8 +369,12 @@ export class GiftsDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly gifts = inject(GiftService);
     private readonly story = inject(StoryStateService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<GiftsDialogData>(DIALOG_DATA);
+    protected readonly replyMax = GIFT_LIMITS.replyMax;
+    protected readonly emptyDraft = EMPTY_DRAFT;
 
     /**
      * The cards on screen. A snapshot rather than `GiftService.gifts()`, which
@@ -247,6 +389,11 @@ export class GiftsDialogComponent {
     /** The gift a press is in flight for; one at a time across the dialog. */
     protected readonly working = signal<string | null>(null);
     protected readonly busy = computed(() => this.working() !== null);
+    /** The roster note is for Pokémon; a mailbox of messages alone has no use for it. */
+    protected readonly hasPokemon = computed(() => this.cards().some(card => card.pokemon !== null));
+    protected readonly drafts = signal<ReadonlyMap<string, ReplyDraft>>(new Map());
+    /** The gift a reply is in flight for. */
+    protected readonly sending = signal<string | null>(null);
 
     constructor() {
         if (this.data.mode === 'mailbox') void this.load();
@@ -263,6 +410,7 @@ export class GiftsDialogComponent {
         const state = await this.gifts.refresh();
         this.cards.set(this.gifts.gifts());
         this.results.set(new Map());
+        this.drafts.set(new Map());
         this.view.set(state);
     }
 
@@ -271,12 +419,15 @@ export class GiftsDialogComponent {
         this.working.set(gift.id);
         try {
             const outcome = await this.gifts.accept(gift.id);
-            this.record(
-                gift.id,
-                outcome.ok
-                    ? { text: this.t('story.gift.accepted', { name: this.name(gift) }), settled: true }
-                    : { text: this.t(giftRefusalKey(outcome.reason)), settled: refusalEndsGift(outcome.reason) },
-            );
+            if (outcome.ok) {
+                // The card reads as the accepted gift now, which is what opens
+                // its reply box when it asked for one.
+                this.replaceCard(outcome.gift);
+                const text = gift.pokemon ? this.t('story.gift.accepted', { name: this.name(gift) }) : this.t('story.gift.letter.read');
+                this.record(gift.id, { text, settled: true });
+            } else {
+                this.record(gift.id, { text: this.t(giftRefusalKey(outcome.reason)), settled: refusalEndsGift(outcome.reason) });
+            }
         } finally {
             this.working.set(null);
         }
@@ -289,7 +440,7 @@ export class GiftsDialogComponent {
             const outcome = await this.gifts.decline(gift.id);
             if (outcome.ok) {
                 // The card turns into a declined one: Accept stays, Decline goes.
-                this.cards.update(cards => cards.map(card => (card.id === gift.id ? outcome.gift : card)));
+                this.replaceCard(outcome.gift);
                 this.record(gift.id, { text: this.t('story.gift.declined'), settled: false });
             } else {
                 this.record(gift.id, { text: this.t(giftRefusalKey(outcome.reason)), settled: refusalEndsGift(outcome.reason) });
@@ -299,27 +450,62 @@ export class GiftsDialogComponent {
         }
     }
 
+    /** An accepted gift that asked for a reply and has none yet. */
+    protected canReply(gift: PlayerGift): boolean {
+        return gift.status === 'accepted' && gift.replyMode === 'freeText' && !gift.reply;
+    }
+
+    protected onDraft(giftId: string, event: Event): void {
+        const text = (event.target as HTMLTextAreaElement).value;
+        this.updateDraft(giftId, draft => ({ ...draft, text }));
+    }
+
+    protected async submitReply(gift: PlayerGift): Promise<void> {
+        if (this.sending()) return;
+        const text = this.drafts().get(gift.id)?.text ?? '';
+        this.sending.set(gift.id);
+        this.updateDraft(gift.id, draft => ({ ...draft, error: null }));
+        try {
+            const outcome = await this.gifts.reply(gift.id, text);
+            if (outcome.ok) {
+                this.replaceCard(outcome.gift);
+                this.updateDraft(gift.id, draft => ({ ...draft, sent: true }));
+                this.focusAfterRender(`gift-reply-sent-${gift.id}`);
+            } else {
+                const error = this.t(giftRefusalKey(outcome.reason), { max: this.replyMax });
+                this.updateDraft(gift.id, draft => ({ ...draft, error }));
+                // The button was disabled under the player's focus; put them
+                // back in the box, where the refusal it describes is read.
+                this.focusAfterRender(`gift-reply-${gift.id}`);
+            }
+        } finally {
+            this.sending.set(null);
+        }
+    }
+
     protected name(gift: PlayerGift): string {
-        return this.story.speciesName(gift.pokemon.species);
+        return gift.pokemon ? this.story.speciesName(gift.pokemon.species) : this.t('story.gift.letter.from');
     }
 
     protected nameAria(gift: PlayerGift): string {
         const parts = [this.name(gift)];
-        if (gift.pokemon.shiny) parts.push(this.t('story.gift.shinyAria'));
-        if (gift.pokemon.gender === 'M') parts.push(this.t('story.gift.maleAria'));
-        if (gift.pokemon.gender === 'F') parts.push(this.t('story.gift.femaleAria'));
-        parts.push(this.t('story.gift.level', { level: gift.pokemon.level }));
+        const mon = gift.pokemon;
+        if (!mon) return parts[0];
+        if (mon.shiny) parts.push(this.t('story.gift.shinyAria'));
+        if (mon.gender === 'M') parts.push(this.t('story.gift.maleAria'));
+        if (mon.gender === 'F') parts.push(this.t('story.gift.femaleAria'));
+        parts.push(this.t('story.gift.level', { level: mon.level }));
         return parts.join(', ');
     }
 
     protected genderGlyph(gift: PlayerGift): string | null {
-        if (gift.pokemon.gender === 'M') return '♂';
-        if (gift.pokemon.gender === 'F') return '♀';
+        if (gift.pokemon?.gender === 'M') return '♂';
+        if (gift.pokemon?.gender === 'F') return '♀';
         return null;
     }
 
     protected heldItemName(gift: PlayerGift): string | null {
-        const id = gift.pokemon.heldItem;
+        const id = gift.pokemon?.heldItem;
         if (!id) return null;
         return getItemDef(id)?.name ?? id;
     }
@@ -330,6 +516,18 @@ export class GiftsDialogComponent {
 
     private record(giftId: string, result: CardResult): void {
         this.results.update(results => new Map(results).set(giftId, result));
+    }
+
+    private replaceCard(next: PlayerGift): void {
+        this.cards.update(cards => cards.map(card => (card.id === next.id ? next : card)));
+    }
+
+    private updateDraft(giftId: string, change: (draft: ReplyDraft) => ReplyDraft): void {
+        this.drafts.update(drafts => new Map(drafts).set(giftId, change(drafts.get(giftId) ?? EMPTY_DRAFT)));
+    }
+
+    private focusAfterRender(id: string): void {
+        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(`[id="${id}"]`)?.focus(), { injector: this.injector });
     }
 }
 
