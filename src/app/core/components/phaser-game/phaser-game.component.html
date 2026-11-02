@@ -64,6 +64,13 @@
 @if (uiOverlayReady()) {
     <app-transfer-notice-banner></app-transfer-notice-banner>
 }
+<!-- "You have a gift waiting" (#3380 follow-up): the main menu's prompt for a
+     pending gift, up only while the main menu is. Screen space beside the
+     canvas, because the menu's own column has no room for a third panel on
+     a phone (the component says why). -->
+@if (uiOverlayReady()) {
+    <app-gift-prompt></app-gift-prompt>
+}
 <!-- The developer map preview (Settings → Developer → Map browser): which
      map this is, Maps and Return. Renders nothing outside a preview, and a
      preview only exists behind the developer-settings gate. -->

@@ -24,6 +24,7 @@ import { SignInDialogComponent } from '../../../shared/components/dialog/sign-in
 import { AudioSettingsDialogComponent } from '../../../shared/components/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { MusicService } from '../../services/music/music.service';
 import { GraphicsNoticeService } from '../../services/graphics-notice/graphics-notice.service';
+import { GiftService } from '../../services/grant/gift.service';
 import { phaserRendererInfo } from '../../../shared/lib/rendering/software-renderer';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MENU_BGM } from '../../../shared/config/music-registry';
@@ -43,6 +44,7 @@ export class MainMenuScene extends BaseScene {
     private readonly storyState = inject(StoryStateService);
     private readonly homeArrival = inject(HomeArrivalService);
     private readonly graphicsNotice = inject(GraphicsNoticeService);
+    private readonly gifts = inject(GiftService);
 
     private readonly skipRecovery = inject(TutorialSkipService);
     private readonly recoveryDb = inject(DatabaseService);
@@ -132,6 +134,10 @@ export class MainMenuScene extends BaseScene {
         // First visit in this browser: the graphics acceleration notice
         // (stronger wording when the renderer looks CPU-drawn).
         this.graphicsNotice.showOnce(phaserRendererInfo(this.game.renderer));
+
+        // A pending gift or message, signed in: one mailbox read a session,
+        // and a prompt over the menu when something waits (app-gift-prompt).
+        this.gifts.promptOnMenu();
     }
 
     // shutdown is not guaranteed. onDestroy isnt either

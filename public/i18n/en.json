@@ -5669,6 +5669,12 @@
                 "arrived": "A gift has arrived for your team! It's waiting in the mailbox in the square.",
                 "arrivedMany": "{{count}} gifts have arrived for your team! They're waiting in the mailbox in the square."
             },
+            "prompt": {
+                "gift": "You have a gift waiting",
+                "message": "You have a message waiting",
+                "open": "Open",
+                "dismiss": "Dismiss"
+            },
             "refusal": {
                 "signedOut": "Sign in to accept gifts from the Guild.",
                 "offline": "That needs a connection. The gift will keep in the mailbox.",
