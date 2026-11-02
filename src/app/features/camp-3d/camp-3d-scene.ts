@@ -9,6 +9,7 @@ import { graphicsForQuality, graphicsPixelRatio, type GraphicsSettings } from '.
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
+import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { StageSetCamera, type StageSetPoint } from '../../shared/lib/three/stage-set-camera';
 import type { ThreeQuality, ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
@@ -59,6 +60,12 @@ export interface Camp3dSceneOptions {
     /** How much of the world to build; absent, all of it. A spec builds a sliver. */
     readonly foliage?: FoliageDetail;
     readonly ground?: CampGroundOptions;
+    /**
+     * The model library's wiring past the asset URL: the view's
+     * `onTimeout` (the connection banner's), and a spec's registry, fetch
+     * and parser. The library is the scene's, disposed with it.
+     */
+    readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl'>;
 }
 
 /** What a bench saw: the shared Auto verdict's input, plus what the probe prints (`Home3dBench`'s shape). */
@@ -88,7 +95,10 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
  *   and tone per time of day.
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
- *   `yardOrigin` on the flat yard square, and the road sign as a card.
+ *   `yardOrigin` on the flat yard square, the ground pickups of the plot's
+ *   frame, and the road sign as a card. Each has a model slot, asked of
+ *   the scene's `PmdModelLibrary`; while a slot is a placeholder the
+ *   library makes no request and the drawing above is what stands.
  * - **Actors.** The leader, the ghosts and the residents of the plot's
  *   frame, through `Home3dActorBillboards` and `PmdBillboard`, feet at the
  *   heightfield's height (`camp3dActors`).
@@ -126,6 +136,7 @@ export class Camp3dScene {
     private readonly pond: CampPond;
     private readonly foliage: CampFoliage;
     private readonly props: Camp3dProps;
+    private readonly models: PmdModelLibrary;
     /** The stage set's camera: the view maps its keys, pad and wheel onto it. */
     readonly stageCamera: StageSetCamera;
     /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
@@ -160,6 +171,9 @@ export class Camp3dScene {
         this.facts = options.source.facts();
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
+        // A tiered model is fetched at the tier the view opened on; a later
+        // preset change keeps what is loaded, and the next opening takes the new tier.
+        this.models = new PmdModelLibrary({ tier: this.graphics.modelTier, ...options.models, resolveUrl: options.resolveAssetUrl });
         this.renderer = this.createRenderer(canvas);
         // The context exists from here: a throw while the camp is built
         // would leave the view no scene to dispose, so free what was built
@@ -188,6 +202,7 @@ export class Camp3dScene {
                 sheets: options.sheets,
                 gardenDay: options.gardenDay,
                 defs: options.defs,
+                models: this.models,
             });
             built.push(this.props);
             this.props.group.traverse(object => {
@@ -203,6 +218,7 @@ export class Camp3dScene {
         } catch (error) {
             this.disposed = true;
             for (const part of built.reverse()) part.dispose();
+            this.models.dispose();
             this.sprites.dispose();
             this.textures.dispose();
             this.renderer.dispose();
@@ -351,6 +367,7 @@ export class Camp3dScene {
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.actors.dispose();
         this.props.dispose();
+        this.models.dispose();
         this.foliage.dispose();
         this.pond.dispose();
         this.ground.dispose();
@@ -492,15 +509,17 @@ export class Camp3dScene {
         this.uniforms.uTime.value = seconds;
         this.uniforms.uWind.value = this.reducedMotion ? 0 : 1;
         this.pond.setTime(seconds);
-        // The plot's frame, once: the camera follows its leader and its
-        // actors are drawn from it.
-        const actors = camp3dActors(this.field, this.options.source.frame());
+        // The plot's frame, once: the camera follows its leader, and its
+        // actors and pickups are drawn from it.
+        const frame = this.options.source.frame();
+        const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
         const pose = this.stageCamera.step(dt, leader ? leader.anchor : null);
         const { x, z } = this.stageCamera.pivot;
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.look.follow(this.pivot, this.camera);
+        this.props.syncPickups(frame?.pickups ?? []);
         this.props.stepHouse(nowMs, this.reducedMotion);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.props.faceView(pose.az);

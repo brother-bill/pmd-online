@@ -10,6 +10,8 @@ import { plantedFlower } from '../../shared/lib/home/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
+import { MODEL_REGISTRY, type ModelRow } from '../../shared/config/model-registry';
+import type { ModelParser } from '../../shared/lib/three/pmd-model-library';
 import { ObjectFrameType } from '../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
 import type { Home3dSheetLookup } from '../home-3d/home-3d-art';
@@ -129,7 +131,7 @@ function facts(yard: RoomLayout | null = busyYard()): PlotFacts {
         painting: { key: 'forest-below', image: 'feature/district/forest.png', w: 320, h: 320 },
         yardOrigin: FLAT_YARD_ORIGIN,
         yard,
-        house: { sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } },
+        house: { structure: 'house', sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } },
         sign: { x: 260, y: 150 },
     };
 }
@@ -232,7 +234,7 @@ describe('Camp3dScene — build and dispose', () => {
         for (const name of ['camp-3d-ground', 'camp-3d-sky', 'camp-3d-pond', 'camp-3d-foliage', 'camp-3d-props']) {
             expect(three.getObjectByName(name), name).toBeDefined();
         }
-        expect(scene.counts()).toMatchObject({ pieces: 16, house: true, sign: true, actors: 3, actorsShown: 3 });
+        expect(scene.counts()).toMatchObject({ pieces: 16, house: true, sign: true, pickups: 0, models: 0, actors: 3, actorsShown: 3 });
         expect(scene.counts().foliage.nearTrees).toBeGreaterThan(0);
         const gpu = HeadlessCamp3dScene.gpu;
         expect(gpu.toneMapping).toBe(THREE.ACESFilmicToneMapping);
@@ -580,5 +582,132 @@ describe('Camp3dScene — what the view reads (B3D-10)', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+});
+
+/** The plot's frame with two ground pickups lying. */
+function pickupFrame(): PlotFrame {
+    return {
+        ...plotFrame(),
+        pickups: [{ id: 'fallen-branch', itemId: 'wood', x: 260, y: 220 }, { id: 'twig-pile', itemId: 'twigs', x: 100, y: 230 }],
+    };
+}
+
+/** A yard of every slot family: standing outdoor rows, a flower bed and a crop bed. */
+function slotYard(): RoomLayout {
+    return {
+        id: EXTERIOR_ID, w: 6, h: 6, placed: [
+            item('bench', 0, 0), item('campfire', 3, 0),
+            plantedFlower(item('flowers_town_1', 0, 2), DAY),
+            plantedFlower(item('crop_bed_reviver', 4, 4), DAY),
+        ],
+    };
+}
+
+/** A parser whose model is `meshes` boxes, and the fetch a shipped row's HEAD and GET answer. */
+function shippedModels(meshes: number) {
+    const geometry = new THREE.BoxGeometry();
+    const parser = {
+        parse: vi.fn<ModelParser['parse']>(async () => {
+            const root = new THREE.Group();
+            for (let n = 0; n < meshes; n++) root.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial()));
+            return root;
+        }),
+        dispose: vi.fn<ModelParser['dispose']>(),
+    };
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }) as Response);
+    const createParser = vi.fn(async () => parser);
+    return { parser, fetch, createParser, geometry };
+}
+
+/** The real registry's rows with exactly these shipped, and every other a placeholder. */
+function registryWith(...shipped: (keyof typeof MODEL_REGISTRY)[]): Record<string, ModelRow> {
+    const registry: Record<string, ModelRow> = {};
+    for (const [id, row] of Object.entries(MODEL_REGISTRY)) {
+        registry[id] = { ...row, status: (shipped as string[]).includes(id) ? 'shipped' : 'placeholder' };
+    }
+    return registry;
+}
+
+describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
+    it('makes no request at all, and never loads the model loader, while every slot is a placeholder', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const { scene, three } = build({
+            yard: slotYard(),
+            frame: pickupFrame,
+            models: { registry: registryWith(), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await settle();
+        expect(fetch).not.toHaveBeenCalled();
+        expect(createParser).not.toHaveBeenCalled();
+        expect(scene.counts()).toMatchObject({ pieces: 4, pickups: 2, models: 0 });
+        expect(three.getObjectByName('camp-3d-pickup:fallen-branch')).toBeDefined();
+        scene.dispose();
+    });
+
+    it('loads the model loader only for a shipped slot, swaps its model in, and frees it with the scene', async () => {
+        const { fetch, createParser, parser, geometry } = shippedModels(2);
+        const { scene, three } = build({
+            yard: slotYard(),
+            frame: pickupFrame,
+            models: {
+                registry: registryWith('bench'), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set(),
+            },
+        });
+        await run(scene);
+        await vi.waitFor(() => expect(scene.counts().models).toBe(1));
+        expect(createParser).toHaveBeenCalledTimes(1);
+        // HEAD then GET for the one shipped row, and nothing for the rest.
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(fetch.mock.calls.every(call => (call as unknown[])[0] === 'models/bench.glb')).toBe(true);
+        const model = three.getObjectByName('camp-3d-model:bench')!;
+        expect(model).toBeDefined();
+        const freed = vi.spyOn(geometry, 'dispose');
+        scene.dispose();
+        expect(freed).toHaveBeenCalled();
+        await settle();
+        expect(parser.dispose).toHaveBeenCalledTimes(1);
+    });
+
+    it('fetches a tiered model at the tier of the preset the view opened on', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const registry = registryWith('bench');
+        registry['bench'] = { ...registry['bench'], tiered: true };
+        const { scene } = build({
+            yard: slotYard(),
+            graphics: graphicsPreset('low'),
+            models: { registry, fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await vi.waitFor(() => expect(scene.counts().models).toBe(1));
+        expect(graphicsPreset('low').modelTier).toBe('phone');
+        expect(fetch.mock.calls.map(call => (call as unknown[])[0])).toEqual(['models/bench.phone.glb', 'models/bench.phone.glb']);
+        scene.dispose();
+    });
+
+    it('keeps the budget counting one call per model mesh, in place of the placeholder\'s one', async () => {
+        const { fetch, createParser } = shippedModels(3);
+        const { scene, three } = build({
+            frame: pickupFrame,
+            models: {
+                registry: registryWith('house_house', 'pickup_wood'),
+                fetch: fetch as unknown as typeof globalThis.fetch,
+                createParser,
+                misses: new Set(),
+            },
+        });
+        await run(scene);
+        await vi.waitFor(() => expect(scene.counts().models).toBe(2));
+        const { pieces, pickups, actorsShown, models, modelMeshes } = scene.counts();
+        expect([pieces, pickups, actorsShown, models, modelMeshes]).toEqual([16, 2, 3, 2, 6]);
+        const budget = 1 + CAMP_3D.houseCalls + pieces + pickups + actorsShown + CAMP_3D.sceneryCalls + CAMP_3D.worldCalls + modelMeshes - models;
+        for (const preset of GRAPHICS_PRESET_ORDER) {
+            scene.setGraphics(graphicsPreset(preset));
+            const calls = drawCalls(three);
+            expect(calls, preset).toBeGreaterThanOrEqual(pieces + actorsShown + modelMeshes);
+            expect(calls, preset).toBeLessThanOrEqual(budget);
+        }
+        scene.dispose();
     });
 });

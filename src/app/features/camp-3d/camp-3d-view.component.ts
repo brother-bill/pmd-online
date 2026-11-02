@@ -13,7 +13,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { ConnectionHealthService, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../core/services/asset.service';
@@ -217,6 +217,7 @@ export class Camp3dViewComponent {
     private readonly ui = inject(UiSettingsService);
     private readonly qualityService = inject(ThreeQualitySettingService);
     private readonly townLighting = inject(TownLightingService);
+    private readonly connectionHealth = inject(ConnectionHealthService, { optional: true });
     private readonly createScene = inject(CAMP_3D_SCENE_FACTORY);
     private readonly loadField = inject(CAMP_3D_HEIGHTFIELD);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -418,6 +419,8 @@ export class Camp3dViewComponent {
                 quality: this.quality(),
                 timeOfDay: this.timeOfDay(),
                 gardenDay,
+                // A model's HEAD or download past its bound is a slow edge: the banner's business.
+                models: { onTimeout: (_url, elapsedMs) => this.connectionHealth?.record('timeout', elapsedMs) },
             });
         } catch (error) {
             console.error('[Camp3D] renderer could not start', error);

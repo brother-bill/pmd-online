@@ -18,8 +18,11 @@ import { CAMP_3D } from '../../shared/config/camp-3d.config';
  *    setting asks for AO or bloom) is its own chunk, a dynamic import, so
  *    it is left out. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
  *    to the next 5 KB, never above 175 KB.
- * 2. **No model loader.** `PmdModelLibrary` (GLTF, Draco) is for the tiered
- *    prop models still to come; nothing in this chunk may pull it in.
+ * 2. **No model loader.** The props ask `PmdModelLibrary` for their model
+ *    slots (#3303 steps 5 and 6), so the library itself is in the chunk,
+ *    but GLTFLoader and DRACOLoader are its dynamic imports, a chunk of
+ *    their own fetched only for a shipped slot
+ *    (`pmd-model-library-chunk.spec.ts`); neither may be in this one.
  * 3. **One door.** Only the camp's walk host imports the view, inside
  *    @defer, so three.js stays out of the main chunk.
  */
@@ -91,7 +94,8 @@ describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
         expect(CAMP_3D.maxGzipBytes % (5 * 1024)).toBe(0);
         expect(CAMP_3D.maxGzipBytes).toBeLessThanOrEqual(175 * 1024);
         expect(gzip).toBeLessThanOrEqual(CAMP_3D.maxGzipBytes);
-        const loaders = inputs.filter(input => /pmd-model-library|GLTFLoader|DRACOLoader|camp-3d-post\.ts/.test(input));
+        expect(inputs.some(input => input.endsWith('pmd-model-library.ts'))).toBe(true);
+        const loaders = inputs.filter(input => /GLTFLoader|DRACOLoader|camp-3d-post\.ts/.test(input));
         expect(loaders).toEqual([]);
     }, 60_000);
 

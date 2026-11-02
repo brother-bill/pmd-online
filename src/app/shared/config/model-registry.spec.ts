@@ -2,7 +2,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { MODEL_IDS, MODEL_REGISTRY, type ModelRow } from './model-registry';
+import { CAMP_PICKUP_ITEMS } from './camp-pickups.config';
+import { FURNITURE_REGISTRY } from './furniture-registry';
+import { HOUSES } from './house-registry';
+import {
+    gardenModelIds,
+    hasYardModel,
+    houseModelId,
+    MODEL_IDS,
+    MODEL_REGISTRY,
+    modelFilePath,
+    pickupModelId,
+    yardModelId,
+    type ModelRow,
+} from './model-registry';
 
 /**
  * A model reaches players only with its credit row: a shipped row must have
@@ -50,9 +63,79 @@ describe('MODEL_REGISTRY', () => {
     it.each(MODEL_IDS)('%s lives at models/<id>.glb with a usable scale and lift', id => {
         const row: ModelRow = MODEL_REGISTRY[id];
         expect(row.path).toBe(`models/${id}.glb`);
-        expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+        expect(id).toMatch(/^[a-z0-9]+([-_][a-z0-9]+)*$/);
         expect(Number.isFinite(row.scale) && row.scale > 0).toBe(true);
         expect(Number.isFinite(row.yOffset)).toBe(true);
         expect(['placeholder', 'shipped']).toContain(row.status);
+    });
+});
+
+describe('modelFilePath', () => {
+    const row: ModelRow = { path: 'models/house_house.glb', scale: 1, yOffset: 0, status: 'shipped' };
+
+    it('is the one file at the row\'s path for an untiered row, whatever the tier', () => {
+        expect(modelFilePath(row, 'phone')).toBe('models/house_house.glb');
+        expect(modelFilePath(row, 'high')).toBe('models/house_house.glb');
+    });
+
+    it('is the tier\'s file beside the path for a tiered row (the pilot\'s `<id>.<tier>.glb`)', () => {
+        const tiered = { ...row, tiered: true };
+        expect(modelFilePath(tiered, 'phone')).toBe('models/house_house.phone.glb');
+        expect(modelFilePath(tiered, 'desktop')).toBe('models/house_house.desktop.glb');
+        expect(modelFilePath(tiered, 'high')).toBe('models/house_house.high.glb');
+    });
+});
+
+/**
+ * The camp's prop slots (#3303, steps 5 and 6), one family a registry: a
+ * structure, a standing yard row, a flower or crop bed at each stage, a
+ * pickup's material. A new row in one of those registries fails here until
+ * its slot is written — one `placeholder('<id>')` line, which draws today's
+ * picture until a model ships.
+ */
+describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
+    const ids = new Set<string>(MODEL_IDS);
+    const families: Record<string, readonly string[]> = {
+        house: HOUSES.map(house => houseModelId(house.id)),
+        yard: Object.values(FURNITURE_REGISTRY).filter(hasYardModel).map(def => yardModelId(def.id)),
+        garden: gardenModelIds(),
+        pickup: CAMP_PICKUP_ITEMS.map(pickupModelId),
+    };
+
+    it.each(Object.keys(families))('every %s slot has its row', family => {
+        expect(families[family].length).toBeGreaterThan(0);
+        expect(families[family].filter(id => !ids.has(id))).toEqual([]);
+    });
+
+    it('names nothing a registry does not: every row is the forest\'s set dressing or one of those families', () => {
+        const known = new Set([...Object.values(families).flat(), 'forest-tree', 'forest-stump', 'forest-rock', 'camp-fire']);
+        expect(MODEL_IDS.filter(id => !known.has(id))).toEqual([]);
+    });
+
+    it('no two families share an id: a yard row named like a structure\'s slot would draw one for the other', () => {
+        const all = Object.values(families).flat();
+        expect(all.length).toBe(new Set(all).size);
+    });
+
+    it('names a standing yard row\'s slot by its furniture id, as the pilot\'s files are (`models/bench.glb`)', () => {
+        expect(MODEL_REGISTRY.bench.path).toBe('models/bench.glb');
+        expect(MODEL_REGISTRY.house_house.path).toBe('models/house_house.glb');
+        expect(MODEL_REGISTRY.pickup_wood.path).toBe('models/pickup_wood.glb');
+    });
+
+    it('a flower has a slot per stage of its look, the wilt included, and a crop per rung', () => {
+        expect(ids.has('flower_daisy_seed')).toBe(true);
+        expect(ids.has('flower_lily_wilted')).toBe(true);
+        expect(ids.has('crop_reviver_bloom')).toBe(true);
+        expect(ids.has('crop_reviver_wilted')).toBe(false);
+    });
+
+    it('stands only outdoor object rows as models: a floor decal, a bed and an indoor row are not', () => {
+        const def = (id: string) => FURNITURE_REGISTRY[id];
+        expect(hasYardModel(def('campfire'))).toBe(true);
+        expect(hasYardModel(def('flowerbed'))).toBe(false);
+        expect(hasYardModel(def('flowers_town_1'))).toBe(false);
+        expect(hasYardModel(def('crop_bed_reviver'))).toBe(false);
+        expect(hasYardModel({ id: 'indoor', layer: 'object' })).toBe(false);
     });
 });

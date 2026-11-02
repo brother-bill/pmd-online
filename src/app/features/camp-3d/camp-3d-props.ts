@@ -2,12 +2,24 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotPoint } from '../../core/services/home/camp-3d-walk.service';
 import type { Home3dYardHouse } from '../../core/services/home/home-3d-overlay.service';
+import type { WalkPickupFrame } from '../../core/services/home/walk-frame';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { flowerSpeciesOf } from '../../shared/config/flower-genetics';
 import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
+import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
+import { getItemDef } from '../../shared/config/item-registry';
+import {
+    cropModelId,
+    flowerModelId,
+    hasYardModel,
+    houseModelId,
+    pickupModelId,
+    yardModelId,
+} from '../../shared/config/model-registry';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
-import { flowerLook, type FlowerLook } from '../../shared/lib/home/garden';
-import type { RoomLayout } from '../../shared/lib/home/placement';
+import { asCrop, flowerLook, type FlowerLook } from '../../shared/lib/home/garden';
+import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import {
     home3dFurnitureArt,
@@ -28,13 +40,36 @@ import type { CampHeightfield } from './camp-heightfield';
 
 /**
  * What stands on the camp's ground in its 3D view (ticket #3303): the
- * house, the yard's pieces and the road sign. Nothing here is a second
- * opinion about the yard. Its pieces are `home3dPieces`, the room's own
- * layout, drawn by `home3dPieceMesh`, the room's own builder, and the
- * authored house is `Home3dHouseFacade`. The only step taken is moving
- * them from the yard grid onto the camp: the grid's top-left on
- * `yardOrigin`, the feet on the heightfield.
+ * house, the yard's pieces, the ground pickups and the road sign. Nothing
+ * here is a second opinion about the yard. Its pieces are `home3dPieces`,
+ * the room's own layout, drawn by `home3dPieceMesh`, the room's own
+ * builder, and the authored house is `Home3dHouseFacade`. The only step
+ * taken is moving them from the yard grid onto the camp: the grid's
+ * top-left on `yardOrigin`, the feet on the heightfield.
+ *
+ * Each of the house, a standing yard piece, a flower or crop bed at its
+ * stage and a pickup has a model slot in `MODEL_REGISTRY` (steps 5 and 6).
+ * Today's drawing is that slot's placeholder: it is built and shown as it
+ * always was, and swapped for the model only if the model library hands
+ * one back, which it does only for a shipped row whose file arrived.
  */
+
+/** Where a yard piece's model stands: its slot, its footprint's centre on the ground, its turn. */
+export interface Camp3dModelSlot {
+    /** The `MODEL_REGISTRY` id (`yard_…`, `flower_…_<stage>`, `crop_…_<stage>`). */
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** Quarter turns clockwise on the plan, the placement's own: a model's front faces +Z at 0. */
+    readonly rot: PlacedItem['rot'];
+}
+
+/** Where the props' models come from: `PmdModelLibrary`, or a spec's own. */
+export interface Camp3dModelSource {
+    /** Resolves to `placeholder` itself unless the slot's model is there to stand in its place. */
+    load(id: string, placeholder: THREE.Object3D): Promise<THREE.Object3D>;
+}
 
 /** One yard piece as the camp stands it, in camp world units. */
 export interface Camp3dYardPiece {
@@ -44,6 +79,24 @@ export interface Camp3dYardPiece {
     readonly ground: number;
     /** How a flower draws today; null for any other piece. */
     readonly flower: FlowerLook | null;
+    /** The piece's model slot; null for a piece that never stands as one (a floor or rug decal). */
+    readonly model: Camp3dModelSlot | null;
+}
+
+/**
+ * Which model slot a yard placement asks for: a flower bed's species at
+ * the stage its look shows (`flowerLook().stage`), a crop bed's crop at its
+ * rung (`asCrop`), any other standing outdoor row its own; null for a decal.
+ */
+export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup = getFurnitureDef): string | null {
+    if (flower) {
+        const species = flowerSpeciesOf(item.furnitureId);
+        return species ? flowerModelId(species, flower.stage) : null;
+    }
+    const crop = asCrop(item);
+    if (crop) return cropModelId(crop.crop, crop.state.stage);
+    const def = defs(item.furnitureId);
+    return def && hasYardModel(def) ? yardModelId(def.id) : null;
 }
 
 /** Where a yard-grid world point lands on the camp: the grid centred on the yard, the yard at `origin`. */
@@ -70,12 +123,14 @@ export function camp3dYardPieces(
     options: { readonly gardenDay?: string; readonly defs?: Home3dDefLookup } = {},
 ): Camp3dYardPiece[] {
     const { dx, dz } = yardOffset(yard, origin, field.worldPerPx);
+    const defs = options.defs ?? getFurnitureDef;
     const items = new Map(yard.placed.map(item => [item.instanceId, item]));
     const out: Camp3dYardPiece[] = [];
-    for (const piece of home3dPieces(yard, options.defs)) {
+    for (const piece of home3dPieces(yard, defs)) {
         if (piece.kind === 'wall') continue;
         const item = items.get(piece.instanceId);
         const flower = item ? flowerLook(item, options.gardenDay) : null;
+        const model = item ? yardModelSlot(item, flower, defs, origin, field) : null;
         const x = piece.x + dx;
         const z = piece.z + dz;
         const ground = field.heightAt(x / field.worldPerPx, z / field.worldPerPx);
@@ -93,9 +148,21 @@ export function camp3dYardPieces(
             h: piece.h * scale,
             ...(piece.kind === 'floor' ? {} : { shadow }),
         } as Home3dPiece;
-        out.push({ piece: moved, ground, flower });
+        out.push({ piece: moved, ground, flower, model });
     }
     return out;
+}
+
+/** A placement's slot, stood on the middle of its turned footprint, on the ground there. */
+function yardModelSlot(
+    item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup, origin: PlotPoint, field: CampHeightfield,
+): Camp3dModelSlot | null {
+    const id = camp3dPieceModelId(item, flower, defs);
+    const def = defs(item.furnitureId);
+    if (!id || !def) return null;
+    const footprint = rotatedFootprint(def, item.rot);
+    const centre = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
+    return { id, x: centre.x, y: centre.y, z: centre.z, rot: item.rot };
 }
 
 /** The house's facade on the camp: its bottom-centre on the door, world units, and its size. */
@@ -135,6 +202,8 @@ export interface Camp3dPropsOptions {
     readonly gardenDay?: string;
     /** The furniture rows; absent, the registry. A spec hands in its own. */
     readonly defs?: Home3dDefLookup;
+    /** The model library; absent, every slot stays its placeholder. */
+    readonly models?: Camp3dModelSource;
 }
 
 /** What the props drew, for a spec and the probe. */
@@ -143,6 +212,18 @@ export interface Camp3dPropsCounts {
     readonly shadows: number;
     readonly house: boolean;
     readonly sign: boolean;
+    /** Ground pickups standing now. */
+    readonly pickups: number;
+    /** Slots drawn as their model rather than their placeholder. */
+    readonly models: number;
+    /** The meshes in those models: the budget counts one draw each, in place of the placeholder's one. */
+    readonly modelMeshes: number;
+}
+
+/** One ground pickup as the camp stands it: its card, or its model once that is in. */
+interface Camp3dPickup {
+    object: THREE.Object3D;
+    readonly itemId: string;
 }
 
 /** Where a piece's picture is cut, in its texels' own alpha (the room's cut). */
@@ -153,8 +234,13 @@ const PIECE_ALPHA_TEST = 0.5;
  * the renderer and the loop, this owns what they draw, so a spec can build
  * the camp in jsdom and read it back.
  *
+ * - Every slot draws its placeholder first, and a model the library hands
+ *   back takes its place: on the placeholder's feet, turned by the
+ *   placement, its placeholder freed. A model is the library's to free.
  * - Yard pieces are the room's cards, boxes and floor decals. A flower is
  *   tinted and sized by `flowerLook`.
+ * - Ground pickups (`PlotFrame.pickups`, synced every draw) are their
+ *   material's `item/` picture on a standing card, feet on the node.
  * - The house is the authored facade (one unlit plane for both sheets), or
  *   the sheet's first frame on a plain plane for a structure without one.
  *   It faces the camp's open front and never turns.
@@ -168,28 +254,39 @@ export class Camp3dProps {
     /** Everything turned to the view plane: card pieces and the sign. */
     private readonly cards: THREE.Mesh[] = [];
     private readonly pieces: THREE.Mesh[] = [];
-    private readonly facade: Home3dHouseFacade | null = null;
-    private readonly houseMesh: THREE.Mesh | null = null;
+    private facade: Home3dHouseFacade | null = null;
+    /** The house as it stands: the placeholder's mesh, or the model that took its place. */
+    private house: THREE.Object3D | null = null;
     private readonly signMesh: THREE.Mesh | null = null;
     private readonly shadows: THREE.InstancedMesh | null = null;
+    private readonly pickups = new Map<string, Camp3dPickup>();
+    /** Every model standing in a placeholder's place. */
+    private readonly models = new Set<THREE.Object3D>();
     private disposed = false;
 
     constructor(
         facts: PlotFacts,
-        field: CampHeightfield,
+        private readonly field: CampHeightfield,
         private readonly textures: Home3dTextureSource,
-        options: Camp3dPropsOptions,
+        private readonly options: Camp3dPropsOptions,
     ) {
         this.group.name = 'camp-3d-props';
         const alive = () => !this.disposed;
 
         const yard = facts.yard ? camp3dYardPieces(facts.yard, facts.yardOrigin, field, options) : [];
-        for (const { piece, flower } of yard) {
+        for (const { piece, flower, model } of yard) {
             const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive);
             if (flower) this.dressFlower(mesh, flower);
             if (piece.kind === 'card' || piece.kind === 'turnaround') this.cards.push(mesh);
             this.pieces.push(mesh);
             this.group.add(mesh);
+            if (model) {
+                this.swapIn(model.id, mesh, standing => {
+                    standing.position.set(model.x, model.y, model.z);
+                    standing.rotation.y = -model.rot * (Math.PI / 2);
+                    if (flower) standing.userData['flower'] = flower.stage;
+                });
+            }
         }
 
         const blobs = yard.flatMap(({ piece }) => ('shadow' in piece && piece.shadow ? [piece.shadow] : []));
@@ -201,18 +298,27 @@ export class Camp3dProps {
         if (facts.house) {
             const at = camp3dHouseUpright(facts.house, field);
             const authored = facts.house.visual ? home3dHouseArt(facts.house.visual, options.sheets) : null;
+            let houseMesh: THREE.Mesh | null;
             if (authored) {
                 this.facade = new Home3dHouseFacade(at, authored, textures, alive);
                 this.facade.setLight(0xffffff, 0);
-                this.houseMesh = this.facade.mesh;
+                houseMesh = this.facade.mesh;
             } else {
-                this.houseMesh = this.plainHouse(at, home3dFurnitureArt(facts.house.sheet, true, options.sheets));
+                houseMesh = this.plainHouse(at, home3dFurnitureArt(facts.house.sheet, true, options.sheets));
             }
-            if (this.houseMesh) {
-                this.houseMesh.name = 'camp-3d-house';
-                this.houseMesh.position.y = at.y;
-                this.group.add(this.houseMesh);
+            if (houseMesh) {
+                houseMesh.name = 'camp-3d-house';
+                houseMesh.position.y = at.y;
+                this.group.add(houseMesh);
+                this.house = houseMesh;
             }
+            // A structure with no picture still takes its model: the placeholder is then nothing at all.
+            this.swapIn(houseModelId(facts.house.structure), houseMesh ?? new THREE.Object3D(), standing => {
+                standing.position.set(at.x, at.y, at.z);
+                standing.name = 'camp-3d-house';
+                this.house = standing;
+                this.facade = null;
+            });
         }
 
         if (facts.sign) {
@@ -228,6 +334,34 @@ export class Camp3dProps {
         for (const mesh of this.cards) mesh.rotation.y = yaw;
     }
 
+    /**
+     * Stand the plot's ground pickups (`PlotFrame.pickups`): one the plot
+     * drew is stood, and one it no longer draws (taken, or a visit begun)
+     * goes. Called every draw; idempotent.
+     */
+    syncPickups(pickups: readonly WalkPickupFrame[]): void {
+        if (this.disposed) return;
+        const lying = new Set(pickups.map(pickup => pickup.id));
+        for (const [id, pickup] of this.pickups) {
+            if (lying.has(id)) continue;
+            this.pickups.delete(id);
+            this.takeDown(pickup.object);
+        }
+        for (const pickup of pickups) {
+            if (this.pickups.has(pickup.id)) continue;
+            const card = this.pickupCard(pickup);
+            const entry: Camp3dPickup = { object: card, itemId: pickup.itemId };
+            this.pickups.set(pickup.id, entry);
+            this.cards.push(card);
+            this.group.add(card);
+            const feet = card.position.clone();
+            this.swapIn(pickupModelId(pickup.itemId), card, standing => {
+                standing.position.copy(feet);
+                entry.object = standing;
+            }, () => this.pickups.get(pickup.id) === entry);
+        }
+    }
+
     /** The authored house's flicker cell for this draw; reduced motion holds its first phase. */
     stepHouse(nowMs: number, reducedMotion: boolean): void {
         if (!this.disposed) this.facade?.step(nowMs, reducedMotion);
@@ -238,14 +372,19 @@ export class Camp3dProps {
         if (this.shadows) this.shadows.visible = on;
     }
 
-    /** The cut-out cards: the card pieces and the sign. */
+    /** The cut-out cards still standing: the card pieces, the pickups and the sign. */
     cardMeshes(): readonly THREE.Mesh[] {
         return this.cards;
     }
 
-    /** The yard pieces' meshes, in the save's order. */
+    /** The yard pieces' placeholder meshes still standing, in the save's order. */
     pieceMeshes(): readonly THREE.Mesh[] {
         return this.pieces;
+    }
+
+    /** The models standing in their placeholders' places. */
+    modelObjects(): readonly THREE.Object3D[] {
+        return [...this.models];
     }
 
     /** What the authored house shows now, or null without one. */
@@ -254,22 +393,125 @@ export class Camp3dProps {
     }
 
     counts(): Camp3dPropsCounts {
+        let modelMeshes = 0;
+        for (const model of this.models) {
+            model.traverse(child => {
+                if ((child as THREE.Mesh).isMesh) modelMeshes += 1;
+            });
+        }
+        const pieceModels = [...this.models].filter(model => model.userData['yardPiece'] === true).length;
         return {
-            pieces: this.pieces.length,
+            pieces: this.pieces.length + pieceModels,
             shadows: this.shadows?.count ?? 0,
-            house: this.houseMesh !== null,
+            house: this.house !== null,
             sign: this.signMesh !== null,
+            pickups: this.pickups.size,
+            models: this.models.size,
+            modelMeshes,
         };
     }
 
-    /** Takes the props out of the scene and frees every geometry and material; the textures are the source's. */
+    /**
+     * Takes the props out of the scene and frees every geometry and
+     * material it made; the textures are the source's and the models the
+     * library's, so a model is only taken out.
+     */
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
+        for (const model of this.models) model.removeFromParent();
+        this.models.clear();
         this.shadows?.dispose();
         disposeObject(this.group);
         this.cards.length = 0;
         this.pieces.length = 0;
+        this.pickups.clear();
+    }
+
+    /**
+     * Ask the library for a slot's model, `placeholder` standing meanwhile.
+     * A model that comes back takes the placeholder's place in the group,
+     * placed by `place`, and the placeholder is freed. `wanted` says the
+     * placeholder still stands (a pickup taken while its model loaded).
+     */
+    private swapIn(
+        id: string,
+        placeholder: THREE.Object3D,
+        place: (model: THREE.Object3D) => void,
+        wanted: () => boolean = () => true,
+    ): void {
+        const models = this.options.models;
+        if (!models) return;
+        models.load(id, placeholder).then(
+            model => {
+                if (this.disposed || model === placeholder || !wanted()) return;
+                model.name = `camp-3d-model:${id}`;
+                model.userData = { ...placeholder.userData, model: id, yardPiece: this.pieces.includes(placeholder as THREE.Mesh) };
+                model.traverse(child => {
+                    if (!(child as THREE.Mesh).isMesh) return;
+                    child.castShadow = true;
+                    child.receiveShadow = true;
+                });
+                place(model);
+                this.group.add(model);
+                this.models.add(model);
+                this.takeDown(placeholder);
+            },
+            () => undefined,
+        );
+    }
+
+    /** Take a placeholder or a model out: a placeholder is freed, a model only taken out. */
+    private takeDown(object: THREE.Object3D): void {
+        if (this.models.delete(object)) {
+            object.removeFromParent();
+            return;
+        }
+        const card = this.cards.indexOf(object as THREE.Mesh);
+        if (card >= 0) this.cards.splice(card, 1);
+        const piece = this.pieces.indexOf(object as THREE.Mesh);
+        if (piece >= 0) this.pieces.splice(piece, 1);
+        disposeObject(object);
+    }
+
+    /**
+     * A pickup's placeholder, the 2D plot's own picture of it: its
+     * material's `item/` sprite on a standing card at its own size, feet on
+     * the node, hidden until the picture is in. Without one, or if it never
+     * comes, the 2D stand-in's brown dot.
+     */
+    private pickupCard(pickup: WalkPickupFrame): THREE.Mesh {
+        const feet = this.field.toWorld(pickup.x, pickup.y);
+        const standIn = CAMP_3D.view.pickupStandIn;
+        const material = new THREE.MeshBasicMaterial({ color: standIn.colour, alphaTest: PIECE_ALPHA_TEST, side: THREE.DoubleSide });
+        const geometry = new THREE.PlaneGeometry(1, 1);
+        geometry.translate(0, 0.5, 0);
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = `camp-3d-pickup:${pickup.id}`;
+        mesh.userData['pickup'] = pickup.id;
+        mesh.userData['itemId'] = pickup.itemId;
+        mesh.position.set(feet.x, feet.y, feet.z);
+        mesh.scale.setScalar(standIn.px * HOME_3D_WORLD_PER_PX);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const texture = getItemDef(pickup.itemId)?.texture;
+        if (!texture) return mesh;
+        mesh.visible = false;
+        void this.textures.load({ kind: 'image', image: `item/${texture}.png`, region: null }).then(
+            map => {
+                if (this.disposed) return;
+                const image = map.image as { width?: number; height?: number } | null;
+                material.map = map;
+                material.color.set(0xffffff);
+                material.needsUpdate = true;
+                if (image?.width && image.height) mesh.scale.set(image.width * HOME_3D_WORLD_PER_PX, image.height * HOME_3D_WORLD_PER_PX, 1);
+                mesh.visible = true;
+            },
+            () => {
+                mesh.visible = true;
+            },
+        );
+        return mesh;
     }
 
     /**

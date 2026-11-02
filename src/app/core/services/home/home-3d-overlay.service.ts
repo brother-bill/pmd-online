@@ -3,7 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { HomeStyleId } from '../../../shared/config/home-style.config';
-import type { HouseDef } from '../../../shared/config/house-registry';
+import type { HouseDef, HouseId } from '../../../shared/config/house-registry';
 import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import type { YardGroundCut } from '../../../shared/lib/home/yard-ground';
@@ -45,6 +45,8 @@ export interface Home3dYardFacts {
 }
 
 export interface Home3dYardHouse {
+    /** Which structure this is (`HouseDef.id`): the camp's 3D view keys its model slot on it. */
+    readonly structure: HouseId;
     readonly sheet: string;
     readonly w: number;
     readonly h: number;
@@ -60,6 +62,7 @@ export function home3dYardHouse(
     house: HouseDef, door: { readonly x: number; readonly y: number }, visual: ResolvedHouseVisual | null,
 ): Home3dYardHouse {
     return {
+        structure: house.id,
         sheet: house.sheet,
         w: house.art.w,
         h: house.art.h,
