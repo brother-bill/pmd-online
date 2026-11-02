@@ -1,6 +1,8 @@
 import { BALANCE } from '../app/shared/config/balance.config';
 import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
+import { HOUSES } from '../app/shared/config/house-registry';
+import { houseSolidBox } from '../app/core/scenes/plot/base-ground';
 import { nearestWithin } from '../app/core/scenes/district/district-map';
 import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes/district/district-map';
 
@@ -123,6 +125,18 @@ import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes
 export const STATION_RADIUS = BALANCE.walkUpPromptRadiusPx;
 /** The body a 32×32 frame produces — Phaser's own `__MISSING` size. */
 export const DEFAULT_BODY = walkerBodyBox(32, 32);
+/**
+ * The house's foot box on a camp, for `mapReach`'s `extra`: the solid part of
+ * every structure the deed can build (`houseSolidBox`), each standing on
+ * `door`. The map's own layer carries no house — the plot draws one wherever
+ * the door point is — so a spec that floods a camp WITHOUT these calls ground
+ * under the house reachable. One rect per structure rather than the biggest:
+ * their union is the strictest ground, whichever one the owner builds.
+ */
+export function houseFootBoxes(door: MapPoint): MapRect[] {
+    return HOUSES.map(house => houseSolidBox(door, house));
+}
+
 /** Flood-fill resolution in px. Fine enough to find any gap a 16px body fits. */
 const STEP = 2;
 

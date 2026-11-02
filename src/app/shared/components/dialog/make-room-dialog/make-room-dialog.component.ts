@@ -80,6 +80,7 @@ const SOURCE_KEYS: Record<string, string> = {
     bonus: 'story.grant.from.bonus',
     dig: 'story.grant.from.dig',
     harvest: 'story.grant.from.harvest',
+    pickup: 'story.grant.from.pickup',
     boss: 'story.grant.from.boss',
     haul: 'story.grant.from.haul',
     clear: 'story.grant.from.clear',

@@ -217,6 +217,18 @@ describe('ItemGrantService — base items go to storage first (doc 53 §1.5)', (
         expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 3 }]);
         expect(await h.save.getStorage()).toEqual([]);
     });
+
+    it('a camp pickup (ticket #3303) lands in home storage once per node and day', async () => {
+        const h = setup();
+        const request = { id: 'pickup:forest:twig-pile:2026-11-02', itemId: 'twigs', qty: 2, source: 'pickup' };
+
+        await expect(h.grants.grant(request)).resolves.toBe('storage');
+        await expect(h.grants.grant(request)).resolves.toBe('already-granted');
+        await expect(h.grants.grant({ ...request, id: 'pickup:forest:twig-pile:2026-11-03' })).resolves.toBe('storage');
+
+        expect(await h.save.getStorage()).toEqual([{ itemId: 'twigs', qty: 4, lockedQty: 0 }]);
+        expect(ledger(h).map(row => row.source)).toEqual(['pickup', 'pickup']);
+    });
 });
 
 describe('ItemGrantService — the dead end', () => {

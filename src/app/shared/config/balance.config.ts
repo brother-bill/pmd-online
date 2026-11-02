@@ -3658,6 +3658,15 @@ export const BALANCE = {
         harvestsPerGameDay: 1,
         reviverYield: 1,
     },
+    /**
+     * Ground pickups on the camp (ticket #3303, step 6; the nodes are
+     * `CAMP_PICKUPS`). A taken node lies bare for `regrowGameDays` GARDEN
+     * days — the garden's own day pointer, so the device clock regrows
+     * nothing — and is back the morning after at 1: "regrows tomorrow".
+     */
+    campPickups: {
+        regrowGameDays: 1,
+    },
     // ─── Party chat (doc 23) ───
     /** Team Talk hard length cap — enforced on send AND on receive. */
     chatMaxChars: 140,

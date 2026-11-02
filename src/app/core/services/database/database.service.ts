@@ -27,6 +27,7 @@ import {
 } from './open-save-database';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
+import type { PmdPickupsRecord } from '../../../shared/lib/home/camp-pickups';
 import type { PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
@@ -605,6 +606,12 @@ export interface PmdHomeRecord {
     sleptDay?: string;
     rested?: { day: string };
     garden?: PmdGardenRecord;
+    /**
+     * Ground pickups' take stamps (ticket #3303, step 6): terrain → node id →
+     * the garden day it was taken (`shared/lib/home/camp-pickups.ts`). Free-form
+     * `home` in the schema, so no version bump; read through `pickupStamps`.
+     */
+    pickups?: PmdPickupsRecord;
 }
 
 /**
