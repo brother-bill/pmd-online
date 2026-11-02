@@ -72,6 +72,9 @@ import { HouseVisualController } from './house-visual-controller';
 import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import { blockedYardCells, seedYardPlacements, yardOrigin } from './base-ground';
+import { plotPropColliders } from './plot-prop-colliders';
+import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
+import { releaseCollider } from '../district/collider-swap';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../services/input/input-bindings.service';
 import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -496,6 +499,16 @@ export class PlotScene extends DistrictScene {
     private yardWatcher?: EffectRef;
     /** The blob under a standing prop; null until (and unless) the art lands. */
     private shadowArt: ShadowArt | null = null;
+    /**
+     * The pilot camp's solid props (ticket #3303 step 3,
+     * `plot-prop-colliders.ts`): the house's foot box and every standing yard
+     * piece, in a static group of their own beside the map's `obstacles`, so
+     * a yard edit rebuilds them without touching the camp's own collision.
+     * Undefined off the pilot, in the room, and with nothing solid to stand.
+     */
+    private propObstacles?: Phaser.Physics.Arcade.StaticGroup;
+    /** The walker against `propObstacles`; off while the walker sits. */
+    private propCollider?: Phaser.Physics.Arcade.Collider;
 
     // ─── the garden (doc 31 §2.1, D4) ───
     /**
@@ -1462,7 +1475,9 @@ export class PlotScene extends DistrictScene {
      * bottom-centre cell of the sprite is the cell you press E on, and the
      * yard is the grid centred on it. Y-sorted against the walker like any
      * tall prop rather than given a collider: see `base-ground.ts` for why a
-     * 112px solid box is a base with no way out on the narrow camps.
+     * 112px solid box is a base with no way out on the narrow camps. On a
+     * pilot camp (`PLOT_PROP_COLLIDER_TERRAINS`) its foot IS solid, with a
+     * gap at the door: `refreshPropColliders`.
      *
      * The sheet is asked of the LIVE objects manifest (doc 30 §3): a house
      * the CDN does not carry costs no request and no 404, `houseForTier` has
@@ -1971,9 +1986,64 @@ export class PlotScene extends DistrictScene {
                 if (changed) void this.createStructure().catch(this.crashReports.reportRejection('PlotScene.createStructure'));
                 else this.structureSprite?.setDepth(yardStructureDepth(yardDoorCell(this.yardSize()).y));
                 void this.refreshYard().catch(this.crashReports.reportRejection('PlotScene.refreshYard'));
+                this.refreshPropColliders();
                 this.followLivePlots();
             });
         });
+    }
+
+    /**
+     * Stand the pilot camp's props up as solid (ticket #3303 step 3), again on
+     * every yard change: the house, the tier, the terrain or a piece moved.
+     *
+     * The same static-group path as the room's colliders
+     * (`refreshRoomPhysics`): the old group goes, `buildColliders` stands the
+     * new one up, and the walker is re-collided against it. Live in both
+     * views at once, because the 3D view draws this walker. The house is only
+     * solid while it is DRAWN (`createStructure` draws nothing for a sheet the
+     * CDN does not carry), and `plotPropColliders` leaves any box walk-through
+     * that would cut the door, a sign or the road home.
+     */
+    private refreshPropColliders(): void {
+        const stale = this.propCollider;
+        this.propCollider = undefined;
+        releaseCollider(stale);
+        this.propObstacles?.destroy(true, true);
+        this.propObstacles = undefined;
+        if (this.roomScene || !this.scene.isActive() || !hasPlotPropColliders(this.terrain.id)) return;
+        const house = this.viewStructure();
+        const props = plotPropColliders({
+            door: this.doorPoint(),
+            house: this.sheetLoader.exists('objects', house.sheet) ? house : null,
+            placed: this.yardRoom()?.placed ?? [],
+            origin: this.yardOrigin,
+            map: { colliders: this.map.colliders, widthPx: this.map.widthPx, heightPx: this.map.heightPx },
+            // The road's own arrival point, whichever door this visit came in by.
+            spawn: this.map.anchors.get('spawn') ?? this.spawnPoint,
+            // The sign, the pond and the friend plots' signs; the door is its own.
+            stations: Object.entries(this.anchors)
+                .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && !!entry[1])
+                .map(([, point]) => point),
+            exit: this.exitRects.get('hub'),
+        });
+        if (props.colliders.length > 0) this.propObstacles = buildColliders(this, props.colliders);
+        this.attachPropCollider();
+    }
+
+    /** The map's collider, then ours: a rebuilt walker sprite needs both. */
+    protected override attachPlayerCollider(): void {
+        super.attachPlayerCollider();
+        this.attachPropCollider();
+    }
+
+    private attachPropCollider(): void {
+        const stale = this.propCollider;
+        this.propCollider = undefined;
+        releaseCollider(stale);
+        if (!this.player?.sprite || !this.propObstacles) return;
+        this.propCollider = this.physics.add.collider(this.player.sprite, this.propObstacles);
+        // A walker sat on a yard bench is on that bench's box.
+        if (this.sitting) this.propCollider.active = false;
     }
 
     /**
@@ -3011,6 +3081,8 @@ export class PlotScene extends DistrictScene {
         this.cameras.main.stopFollow();
         this.player.inputLocked = true;
         if (this.roomScene && this.playerCollider) this.playerCollider.active = false;
+        // Outdoors the seat is a solid yard piece on a pilot camp.
+        if (this.propCollider) this.propCollider.active = false;
         this.placeLeader(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
         // Indoors a sitter is one of the room's people, so they sort exactly
         // like a resident — in front of the seat they are on, behind the
@@ -3049,6 +3121,7 @@ export class PlotScene extends DistrictScene {
         this.player.shadow?.setDepth(seat.shadowDepth).setVisible(seat.visible);
         this.player.inputLocked = false;
         if (this.roomScene && this.playerCollider) this.playerCollider.active = true;
+        if (this.propCollider) this.propCollider.active = true;
         if (sprite) this.cameras.main.startFollow(sprite, true, 0.1, 0.1);
     }
 
@@ -4890,6 +4963,10 @@ export class PlotScene extends DistrictScene {
             this.yardInteraction = undefined;
             this.yardSet?.destroy();
             this.yardSet = undefined;
+            releaseCollider(this.propCollider);
+            this.propCollider = undefined;
+            this.propObstacles?.destroy(true, true);
+            this.propObstacles = undefined;
             // Leaving the plot ends any visit: presence must stop claiming a
             // plot we are not standing on, or a teammate's ghost pass keeps us.
             // …unless this shutdown is the scene restarting itself onto the camp

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import FRAMES from '../../../../testing/fixtures/sprite-frame-sizes.json';
-import { INTENT_FACING, STATION_RADIUS, mapReach } from '../../../../testing/station-reach';
+import { INTENT_FACING, STATION_RADIUS, campSolidBoxes, mapReach } from '../../../../testing/station-reach';
 import type { PromptTarget } from '../../../../testing/station-reach';
 import { terrainObstacles } from '../../../../testing/home-zone-maps';
 import { rosterBodies } from '../../../../testing/sprite-frames';
 import type { SpriteFrameSizes } from '../../../../testing/sprite-frames';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { PLOT_PROP_COLLIDER_TERRAINS } from '../../../shared/config/camp-3d-pilot.config';
 import { TERRAINS } from '../../../shared/config/terrain-registry';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { getHouse } from '../../../shared/config/house-registry';
@@ -46,6 +47,15 @@ function marker(id: TerrainId, name: string): { x: number; y: number } {
 }
 
 /**
+ * The camp flooded from its arrival spawn, with the house standing as solid
+ * on a pilot camp (`PLOT_PROP_COLLIDER_TERRAINS`, ticket #3303 step 3) and
+ * as the drawing it is everywhere else.
+ */
+function campReach(id: TerrainId, body?: Parameters<typeof mapReach>[2]) {
+    return mapReach(terrainObstacles(id), marker(id, 'spawn'), body, campSolidBoxes(id, marker(id, 'house')));
+}
+
+/**
  * What the plot scene hands its walk-up prompt (`PlotScene.promptTargets`):
  * the camp's own points, `house` renamed `door`, and `pond` only on a camp
  * the registry says has water (`onMapRead`).
@@ -62,7 +72,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
     it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
         '%s: the house and the sign are both walk-up-able from the spawn',
         (id, terrain) => {
-            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'));
+            const reach = campReach(id);
             const points = ['house', 'sign', ...(terrain.water ? ['pond'] : [])];
             for (const name of points) {
                 const point = marker(id, name);
@@ -84,7 +94,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             // above it, so the cell you press E on is the doorway and the
             // ground you press it from is below. A door only reachable from
             // the north is a door behind a house.
-            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'));
+            const reach = campReach(id);
             const { octants } = reach.approach(marker(id, 'house'));
             expect(octants, `${id} door approach`).toContain('S');
         },
@@ -94,7 +104,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         '%s: arrival can walk west into camp and east into the road home',
         id => {
             const spawn = marker(id, 'spawn');
-            const reach = mapReach(terrainObstacles(id), spawn);
+            const reach = campReach(id);
             const exit = terrainObstacles(id).exits?.find(rect => rect.name === 'hub');
             expect(exit, `${id}.json 'hub' exit`).toBeDefined();
             // A 16px body must actually OVERLAP the exit, not just get close
@@ -119,7 +129,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             // NEAREST target in reach, so a sign whose whole radius is nearer
             // the tent than the sign is a sign the player walks up to and is
             // offered the tent.
-            const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'));
+            const reach = campReach(id);
             const targets = promptTargets(id, terrain.water);
             for (const target of targets) {
                 expect(
@@ -144,7 +154,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             const intent = terrain.descriptor.exits['hub']?.intent;
             expect(exit, `${id}.json 'hub' exit`).toBeDefined();
             expect(intent, `${id} road home intent`).toBeDefined();
-            const walked = mapReach(terrainObstacles(id), spawn).walkInto(
+            const walked = campReach(id).walkInto(
                 spawn,
                 exit!,
                 INTENT_FACING[intent!],
@@ -197,7 +207,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
         it.each(TERRAINS.map(terrain => [terrain.id, terrain] as const))(
             '%s: the house and the sign are still walk-up-able',
             (id, terrain) => {
-                const reach = mapReach(terrainObstacles(id), marker(id, 'spawn'), body.box);
+                const reach = campReach(id, body.box);
                 for (const name of ['house', 'sign', ...(terrain.water ? ['pond'] : [])]) {
                     const point = marker(id, name);
                     const { octants, closest } = reach.approach(point);
@@ -215,6 +225,22 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
                 expect(reach.standable(marker(id, 'spawn')), `${id} spawn`).toBe(true);
             },
         );
+    });
+
+    it('floods a pilot camp with its house standing: no walking through it', () => {
+        // Every question above is asked of the camp the player gets, so on a
+        // camp whose house is solid (ticket #3303 step 3) the flood has to
+        // carry the house — or it would call the ground under it open.
+        expect(PLOT_PROP_COLLIDER_TERRAINS.length).toBeGreaterThan(0);
+        for (const id of PLOT_PROP_COLLIDER_TERRAINS) {
+            const door = marker(id, 'house');
+            expect(campSolidBoxes(id, door).length, id).toBeGreaterThan(0);
+            expect(campReach(id).standable({ x: door.x, y: door.y - CELL_PX * 2 }), `${id}: inside the house`).toBe(false);
+            expect(campReach(id).standable(door), `${id}: the door point`).toBe(true);
+        }
+        for (const terrain of TERRAINS.filter(t => !PLOT_PROP_COLLIDER_TERRAINS.includes(t.id))) {
+            expect(campSolidBoxes(terrain.id, marker(terrain.id, 'house')), terrain.id).toEqual([]);
+        }
     });
 
     it('puts the house in the middle of its own yard, on every camp', () => {

@@ -3216,6 +3216,24 @@ export const BALANCE = {
      */
     yardRadiusByTier: [2, 2, 3, 4, 6],
     /**
+     * The pilot camp's prop colliders (ticket #3303 step 3,
+     * `plot-prop-colliders.ts`), on the terrains `PLOT_PROP_COLLIDER_TERRAINS`
+     * lists. One simulation, so the 2D and 3D views bump into the same boxes.
+     *
+     * - `doorGapPx`: the opening left in the house's doorway band, centred on
+     *   the door. The walker's body is 16px (`WALKER_BODY_PX`), so 20 lets it
+     *   step into the doorway with 2px either side rather than scraping in.
+     * - `pieceInsetPx`: how far a standing yard piece's box sits inside its
+     *   footprint on every side. A 1×1 crate is a 10px box, so brushing past
+     *   one on the next cell never snags on art that does not fill its cell.
+     * - `reachStepPx`: the resolution of the guard that skips a piece which
+     *   would cut a route. Coarser than the specs' 2px flood, which only ever
+     *   errs toward calling a gap closed (a skipped piece, never a sealed
+     *   camp). Measured on Forest at 4 (2026-11-02): ~2ms for a twelve-piece
+     *   yard, ~22ms for 169 crates tried one at a time.
+     */
+    plotPropColliders: { doorGapPx: 20, pieceInsetPx: 3, reachStepPx: 4 },
+    /**
      * Re-picking the ground your base stands on, at the Wares counter
      * (doc 33 §3: "chosen at the deed and re-choosable at Wares for a fee;
      * the first choice is free").

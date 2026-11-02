@@ -2,7 +2,9 @@ import { BALANCE } from '../app/shared/config/balance.config';
 import { walkerBodyBox } from '../app/shared/class/walker-body';
 import type { WalkerBodyBox } from '../app/shared/class/walker-body';
 import { HOUSES } from '../app/shared/config/house-registry';
-import { houseSolidBox } from '../app/core/scenes/plot/base-ground';
+import { hasPlotPropColliders } from '../app/shared/config/camp-3d-pilot.config';
+import type { TerrainId } from '../app/shared/config/terrain-registry';
+import { houseColliderBoxes } from '../app/core/scenes/plot/plot-prop-colliders';
 import { nearestWithin } from '../app/core/scenes/district/district-map';
 import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes/district/district-map';
 
@@ -69,6 +71,13 @@ import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes
  * argument, and `poi-placement.ts` is what passes them — a map's POI spec
  * floods with them added and proves every station is still reachable.
  *
+ * A second family does on a pilot camp (`PLOT_PROP_COLLIDER_TERRAINS`,
+ * ticket #3303 step 3): the house's foot box and every standing yard piece
+ * (`plot/plot-prop-colliders.ts`). The house is `houseFootBoxes` below, and
+ * the camp's reach specs pass it as `extra` on those terrains; the pieces
+ * are the module's own guard's business, flooded with this file in
+ * `plot-prop-colliders.spec.ts`.
+ *
  * The keeper place-swap (`district/keeper-swap.ts`, owner 2026-09-20)
  * deliberately does NOT add one: a swap changes who is standing where, never
  * what is solid, so the reachable set is untouched. What it does add is a new
@@ -126,15 +135,30 @@ export const STATION_RADIUS = BALANCE.walkUpPromptRadiusPx;
 /** The body a 32×32 frame produces — Phaser's own `__MISSING` size. */
 export const DEFAULT_BODY = walkerBodyBox(32, 32);
 /**
- * The house's foot box on a camp, for `mapReach`'s `extra`: the solid part of
- * every structure the deed can build (`houseSolidBox`), each standing on
- * `door`. The map's own layer carries no house — the plot draws one wherever
- * the door point is — so a spec that floods a camp WITHOUT these calls ground
- * under the house reachable. One rect per structure rather than the biggest:
- * their union is the strictest ground, whichever one the owner builds.
+ * The house's foot box on a camp, for `mapReach`'s `extra`: the boxes every
+ * structure the deed can build stands up on a pilot camp
+ * (`houseColliderBoxes`, ticket #3303 step 3: the rows above the doorway and
+ * the doorway band beside its gap), each on `door`. The map's own layer
+ * carries no house — the plot draws one wherever the door point is — so a
+ * spec that floods a camp WITHOUT these calls ground under the house
+ * reachable. One set per structure rather than the biggest: their union is
+ * the strictest ground, whichever one the owner builds, and it still leaves
+ * the door gap open, every gap being centred on the door.
+ *
+ * Yard pieces are not here: `plotPropColliders` refuses any piece whose box
+ * would cut a route, and `plot-prop-colliders.spec.ts` floods a full yard.
  */
 export function houseFootBoxes(door: MapPoint): MapRect[] {
-    return HOUSES.map(house => houseSolidBox(door, house));
+    return HOUSES.flatMap(house => houseColliderBoxes(door, house));
+}
+
+/**
+ * What a camp's reach spec floods with as `extra`: `houseFootBoxes` on a
+ * pilot camp (`PLOT_PROP_COLLIDER_TERRAINS`), where the plot stands the
+ * house up as solid, and nothing anywhere else, where it does not.
+ */
+export function campSolidBoxes(id: TerrainId, door: MapPoint): MapRect[] {
+    return hasPlotPropColliders(id) ? houseFootBoxes(door) : [];
 }
 
 /** Flood-fill resolution in px. Fine enough to find any gap a 16px body fits. */
