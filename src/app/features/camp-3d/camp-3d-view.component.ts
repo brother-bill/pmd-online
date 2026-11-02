@@ -1,0 +1,603 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    InjectionToken,
+    afterNextRender,
+    computed,
+    effect,
+    inject,
+    output,
+    signal,
+    untracked,
+    viewChild,
+} from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+
+import { AssetService } from '../../core/services/asset.service';
+import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
+import { DialogService } from '../../core/services/dialog/dialog.service';
+import { Camp3dWalkService, type PlotFacts, type PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
+import { GardenService } from '../../core/services/home/garden.service';
+import { InputBindingsService } from '../../core/services/input/input-bindings.service';
+import { SceneService } from '../../core/services/scene/scene.service';
+import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
+import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { keyName } from '../../shared/components/dialog/controls-dialog/controls-labels';
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
+import { getTerrain, type TerrainId } from '../../shared/config/terrain-registry';
+import { emojiInkSegments, type InkSegment } from '../../shared/lib/canvas-text/ink-bounds';
+import { CELL_PX } from '../../shared/lib/home/furniture-draw';
+import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
+import { lightingPhaseAtTime } from '../../shared/lib/lighting/lighting-clock';
+import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
+import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
+import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
+import { home3dTriggersFree } from '../home-3d/home-3d-input';
+import {
+    CAMP_3D_CAMERA_COMMANDS,
+    Camp3dControls,
+    bindCamp3dInput,
+    camp3dCameraKeyGate,
+    camp3dCameraRoutes,
+    type Camp3dCameraCommand,
+} from './camp-3d-input';
+import type { CampTimeOfDay } from './camp-3d-look';
+import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
+import type { CampHeightfield } from './camp-heightfield';
+import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
+
+/**
+ * The GPU and the network, as the view reaches them: the scene on a canvas,
+ * and a camp's decoded heightmap. Tokens so a spec hands in a headless scene
+ * and a test field; the defaults are the real ones.
+ */
+export const CAMP_3D_SCENE_FACTORY = new InjectionToken<(canvas: HTMLCanvasElement, options: Camp3dSceneOptions) => Camp3dScene>(
+    'CAMP_3D_SCENE_FACTORY',
+    { providedIn: 'root', factory: () => (canvas, options) => new Camp3dScene(canvas, options) },
+);
+export const CAMP_3D_HEIGHTFIELD = new InjectionToken<(terrain: TerrainId) => Promise<CampHeightfield>>(
+    'CAMP_3D_HEIGHTFIELD',
+    { providedIn: 'root', factory: () => terrain => loadCampHeightfield(campHeightmapUrl(terrain)) },
+);
+
+/** A binding token as `aria-keyshortcuts` spells a key (`'shift+z'` → `Shift+Z`, `arrowup` → `ArrowUp`). */
+function ariaKey(token: string): string {
+    const names: Readonly<Record<string, string>> = {
+        ctrl: 'Control', alt: 'Alt', shift: 'Shift', space: 'Space', enter: 'Enter', escape: 'Escape',
+        arrowup: 'ArrowUp', arrowdown: 'ArrowDown', arrowleft: 'ArrowLeft', arrowright: 'ArrowRight',
+        backspace: 'Backspace', pageup: 'PageUp', pagedown: 'PageDown',
+    };
+    return token
+        .split('+')
+        .map(part => names[part] ?? (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
+        .join('+');
+}
+
+/** A chat line floated over its speaker, split into runs for the ink rule. */
+interface ChatChip {
+    speaker: string;
+    text: string;
+    runs: readonly InkSegment[];
+    x: number;
+    y: number;
+}
+
+/** One camera button: its command, its glyph and its name's key. Literal keys, for `i18n-keys.spec.ts`. */
+interface CameraButton {
+    readonly command: Camp3dCameraCommand;
+    readonly glyph: string;
+    readonly key: string;
+}
+
+/** Every camera gesture's button twin (WCAG 2.5.7), in reading order. */
+const CAMERA_BUTTONS: readonly CameraButton[] = [
+    { command: 'turnLeft', glyph: '↶', key: 'story.home.view3d.camp.turn-left' },
+    { command: 'turnRight', glyph: '↷', key: 'story.home.view3d.camp.turn-right' },
+    { command: 'zoomIn', glyph: '+', key: 'story.home.view3d.camera.zoom-in' },
+    { command: 'zoomOut', glyph: '−', key: 'story.home.view3d.camera.zoom-out' },
+];
+
+/** The keys the walk itself answers to on this canvas, beside the camera's: the plot's directions and W/A/S/D. */
+const WALK_KEY_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.HOME_UP,
+    INPUT_ACTIONS.HOME_LEFT,
+    INPUT_ACTIONS.HOME_DOWN,
+    INPUT_ACTIONS.HOME_RIGHT,
+];
+
+/**
+ * The camp's 3D view (ticket #3303, B3D-10): the outdoor plot drawn by
+ * `Camp3dScene`, mounted IN PLACE in `#game-container` under the HUD — the
+ * room walk view's shape (`Home3dViewComponent` in walk mode). It lives in
+ * the lazy `features/camp-3d` chunk behind `Camp3dWalkHostComponent`'s one
+ * @defer.
+ *
+ * The plot SCENE stays the one authority: it keeps simulating headless
+ * (`PhaserLoopPark.simulate`, its canvas hidden and never destroyed), so the
+ * walker, the colliders, the walk-up prompt, `E`, the pickups and the party
+ * are exactly the 2D camp's, heard on Phaser's own keys and pad. This view
+ * draws the plot's frame (`Camp3dWalkService.plotFrame`) once per animation
+ * frame and adds only the camera (`Camp3dControls`).
+ *
+ * The prompt and the chat lines are DOM chips projected over the canvas
+ * from the frame, `aria-hidden`: the 2D text has no live region either, the
+ * chat log already reads the lines, and the canvas's name says the prompt.
+ *
+ * Accessibility: the canvas is an `img`, named by the camp and where the
+ * leader stands, in squares, with the current prompt; it is described by
+ * one short line of keys, carries `aria-keyshortcuts` from the bindings,
+ * and is not focusable at all: the walk's keys are heard on the window, so
+ * focus stays where the player had it and the view traps nothing. Every camera gesture has a named button.
+ *
+ * On the way out everything is disposed, the context force-lost and Phaser
+ * woken BEFORE the view reports itself gone (`Camp3dWalkService.attach`),
+ * so a caller awaiting `leavePlot` gets a live 2D camp. A lost context, a
+ * failed mount or a throwing frame says so through `lostContext`, which
+ * the service turns into the host's alert, storing nothing.
+ */
+@Component({
+    selector: 'app-camp-3d-view',
+    imports: [LibGameButtonDirective],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
+            @for (button of cameraButtons(); track button.command) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="camera-button"
+                    [attr.aria-label]="button.name"
+                    [attr.title]="button.name"
+                    [attr.aria-keyshortcuts]="button.shortcut"
+                    (click)="press(button.command)">
+                    <span aria-hidden="true">{{ button.glyph }}</span>
+                </button>
+            }
+            <button type="button" libGameBtn variant="secondary" class="recentre"
+                [attr.aria-keyshortcuts]="recentreShortcut()"
+                (click)="press('recentre')">{{ t('story.home.view3d.recentre') }}</button>
+        </div>
+        <canvas
+            #canvas
+            role="img"
+            [attr.aria-keyshortcuts]="keyShortcuts()"
+            [attr.aria-label]="description()"
+            aria-describedby="camp3d-controls"></canvas>
+        @if (promptChip(); as prompt) {
+            <!-- The 2D Phaser text has no live region. The canvas names
+                 the prompt; this visual twin must not announce it again. -->
+            <span class="prompt-chip" aria-hidden="true" [style.left.px]="prompt.x" [style.top.px]="prompt.y">{{ prompt.text }}</span>
+        }
+        @for (line of chatChips(); track line.speaker) {
+            <!-- A chat line over its speaker, as the 2D camp floats it
+                 (doc 23 §2). The chat log already carries it to assistive
+                 tech; this is its visual twin. -->
+            <span class="chat-chip" aria-hidden="true" [style.left.px]="line.x" [style.top.px]="line.y">@for (run of line.runs; track $index) {<span [class.ink-shift]="run.shiftEm !== 0" [style.top.em]="run.shiftEm || null">{{ run.text }}</span>}</span>
+        }
+        @if (building()) {
+            <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
+        }
+        <p id="camp3d-controls" hidden>{{ t('story.home.view3d.camp.controls', controlsParams()) }}</p>
+    `,
+    styles: [`
+        /* A canvas sibling (ui-scale.config.ts, screen space): nothing
+           scales this view, so it magnifies ONE font size off
+           --ui-magnification and authors every other length in em off it.
+           Real px only for the tap-target floor (2.5.8, 44px) and the ring. */
+        :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+        /* Top left: the HUD dock holds the bottom right, the hub clock the top right. */
+        .stage-tools { position: absolute; top: 0; left: 0; z-index: 3; display: flex; flex-wrap: wrap; max-width: 45%; gap: 0.5em; padding: 0.65em; box-sizing: border-box; }
+        .stage-tools .lib-game-btn { min-width: max(44px, 2.2em); min-height: max(44px, 2.2em); padding: 0.3em 0.8em; background: #101722; border: 2px solid #fff; line-height: 1.35; }
+        .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 0.4em 0.8em; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); }
+        /* A speech bubble: dark text on white, as the 2D camp draws it (well over 4.5:1). */
+        .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
+        /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
+        .chat-chip .ink-shift { position: relative; }
+        .status { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #fff; pointer-events: none; }
+    `],
+})
+export class Camp3dViewComponent {
+    /** The device lost the context, the camp could not be built, or a frame threw: back to 2D, the service's alert, nothing stored. */
+    readonly lostContext = output<void>();
+
+    private readonly walk = inject(Camp3dWalkService);
+    private readonly assets = inject(AssetService);
+    private readonly crashReports = inject(CrashReportService);
+    private readonly dialogs = inject(DialogService);
+    private readonly bindings = inject(InputBindingsService);
+    private readonly sheets = inject(SheetLoaderService);
+    private readonly garden = inject(GardenService);
+    private readonly scenes = inject(SceneService);
+    private readonly trans = inject(TranslationService);
+    private readonly ui = inject(UiSettingsService);
+    private readonly qualityService = inject(ThreeQualitySettingService);
+    private readonly townLighting = inject(TownLightingService);
+    private readonly createScene = inject(CAMP_3D_SCENE_FACTORY);
+    private readonly loadField = inject(CAMP_3D_HEIGHTFIELD);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+    private readonly park = new PhaserLoopPark();
+    private readonly autoQuality = new ThreeAutoQuality(this.qualityService, CAMP_3D.autoQuality);
+    private restoreCanvas = (): void => undefined;
+    private scene: Camp3dScene | null = null;
+    private controls: Camp3dControls | null = null;
+    private destroyed = false;
+    private interrupted = false;
+    /** The last `framed` call's time, ms, for the controls' step. */
+    private lastStepMs = 0;
+    /** When the time of day was last read off the town's clock, ms. */
+    private phaseCheckedMs = -Infinity;
+
+    /** The camp's facts, read once as the view opens: what the scene builds and the canvas is named after. */
+    private readonly facts: PlotFacts | null = this.walk.plotFacts();
+
+    /** True until the camp is built and drawing. */
+    protected readonly building = signal(true);
+    /** Set only when its text or its whole-px spot moves: a new value is a change-detection pass. */
+    protected readonly promptChip = signal<{ text: string; x: number; y: number } | null>(null);
+    /** Chat lines over their speakers. Set only when one moves or changes. */
+    protected readonly chatChips = signal<readonly ChatChip[]>([]);
+    /** The chips' font, read once: what an emoji run's shift is measured in. */
+    private chipFontFamily: string | null = null;
+    private readonly walkPosition = signal('');
+    /** What `walkPosition` was last worded from, so a still frame does not word it again. */
+    private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
+
+    private readonly quality = computed<ThreeQuality>(() => {
+        const mode = this.qualityService.mode();
+        return mode === 'auto' ? (this.qualityService.autoPicked() ?? 'full') : mode;
+    });
+
+    /** The first key of an action, as `aria-keyshortcuts` spells it, or null with none bound. */
+    private shortcut(action: InputAction): string | null {
+        const key = this.bindings.keysFor(action)[0];
+        return key ? ariaKey(key) : null;
+    }
+
+    /** The camera buttons, named, with the key each stands for. */
+    protected readonly cameraButtons = computed(() => {
+        this.bindings.bindings();
+        return CAMERA_BUTTONS.map(button => ({
+            ...button,
+            name: this.t(button.key),
+            shortcut: this.shortcut(CAMP_3D_CAMERA_COMMANDS[button.command]),
+        }));
+    });
+
+    protected readonly recentreShortcut = computed(() => {
+        this.bindings.bindings();
+        return this.shortcut(INPUT_ACTIONS.HOME_CAMERA_RECENTRE);
+    });
+
+    /**
+     * What the canvas answers to, for `aria-keyshortcuts`: the walk's
+     * directions and W/A/S/D, interact, the 2D/3D toggle and the camera's —
+     * all from the player's bindings, so a remap re-labels it.
+     */
+    protected readonly keyShortcuts = computed(() => {
+        this.bindings.bindings();
+        const tokens = [
+            ...WALK_KEY_ACTIONS.flatMap(action => this.bindings.keysFor(action)),
+            'w', 'a', 's', 'd',
+            ...[INPUT_ACTIONS.HOME_INTERACT, INPUT_ACTIONS.HOME_VIEW_3D].flatMap(action => this.bindings.keysFor(action)),
+            ...Object.values(CAMP_3D_CAMERA_COMMANDS).flatMap(action => this.bindings.keysFor(action)),
+        ];
+        return [...new Set(tokens.map(ariaKey))].join(' ');
+    });
+
+    /** The short description's keys, in words, from the bindings. */
+    protected readonly controlsParams = computed(() => {
+        this.bindings.bindings();
+        const t = (key: string, params?: object) => this.t(key, params as Record<string, string | number>);
+        const first = (action: InputAction) => {
+            const key = this.bindings.keysFor(action)[0];
+            return key ? keyName(key, t) : this.t('story.controls.none');
+        };
+        return {
+            interact: first(INPUT_ACTIONS.HOME_INTERACT),
+            view: first(INPUT_ACTIONS.HOME_VIEW_3D),
+            turnLeft: first(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT),
+            turnRight: first(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT),
+        };
+    });
+
+    /** The canvas's name: the camp, then where the leader stands and the prompt — never the camera. */
+    protected readonly description = computed(() => {
+        const terrain = this.facts ? getTerrain(this.facts.terrainId) : undefined;
+        const camp = terrain ? this.t(terrain.nameKey) : this.t('story.home.view3d.none');
+        const said = this.t('story.home.view3d.camp.description', { camp });
+        const position = this.walkPosition();
+        return position ? `${said} ${position}` : said;
+    });
+
+    constructor() {
+        // Counted from construction, released only once the scene is gone and
+        // Phaser is awake (below): `leavePlot` awaits exactly that.
+        const detach = this.walk.attach();
+        let unbind = (): void => undefined;
+        let observer: ResizeObserver | null = null;
+        let uninstallProbe = (): void => undefined;
+
+        effect(() => {
+            const quality = this.quality();
+            untracked(() => this.scene?.setQuality(quality));
+        });
+        effect(() => {
+            const reducedMotion = this.ui.reduceMotion();
+            untracked(() => this.scene?.setReducedMotion(reducedMotion));
+        });
+        effect(() => {
+            if (this.qualityService.mode() === 'auto' && this.qualityService.autoPicked() === null) {
+                untracked(() => this.autoQuality.measure(() => this.scene));
+            }
+        });
+
+        afterNextRender(() => {
+            const canvas = this.canvas().nativeElement;
+            void this.mount(canvas).then(mounted => {
+                if (!mounted || this.destroyed) return;
+                const controls = this.controls;
+                if (!controls) return;
+                unbind = bindCamp3dInput(canvas, controls, camp3dCameraKeyGate(this.bindings, () => this.driving()));
+                observer = new ResizeObserver(() => this.fit(canvas));
+                observer.observe(canvas);
+                uninstallProbe = this.installProbe();
+            });
+        });
+
+        inject(DestroyRef).onDestroy(() => {
+            this.destroyed = true;
+            unbind();
+            observer?.disconnect();
+            this.autoQuality.cancel();
+            uninstallProbe();
+            this.scene?.dispose();
+            this.scene = null;
+            this.releasePhaser();
+            detach();
+        });
+    }
+
+    /** A camera button: one step of the gesture it stands for. */
+    protected press(command: Camp3dCameraCommand): void {
+        this.controls?.press(command);
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /**
+     * Build the camp while the plot keeps simulating: the heightmap and the
+     * garden's day first, then the scene, then Phaser goes headless behind
+     * a hidden canvas. False — and the lost context's way out — when there
+     * is no camp, no heightmap or no context.
+     */
+    private async mount(canvas: HTMLCanvasElement): Promise<boolean> {
+        const facts = this.facts;
+        if (!facts) {
+            this.interrupt();
+            return false;
+        }
+        let field: CampHeightfield;
+        let gardenDay: string | undefined;
+        try {
+            [field, gardenDay] = await Promise.all([
+                this.loadField(facts.terrainId),
+                this.garden.today().catch(() => undefined),
+            ]);
+        } catch (error) {
+            this.crashReports.reportRejection('camp-3d/heightmap')(error);
+            this.interrupt();
+            return false;
+        }
+        if (this.destroyed || this.interrupted) return false;
+        // The facts stay the ones the view opened on; the frame is live.
+        const source: PlotSceneSource = { facts: () => facts, frame: () => this.walk.plotFrame() };
+        try {
+            this.scene = this.createScene(canvas, {
+                source,
+                field,
+                resolveAssetUrl: rel => this.assets.getAssetUrl(rel),
+                sheets: key => this.sheets.get('objects', key),
+                onContextLost: () => this.interrupt(),
+                // A throwing frame stopped the loop: report it, then the lost
+                // context's way back to 2D, alert and all.
+                onFrameError: error => {
+                    this.crashReports.reportRejection('camp-3d/frame')(error);
+                    this.interrupt();
+                },
+                framed: () => this.framed(),
+                reducedMotion: this.ui.reduceMotion(),
+                quality: this.quality(),
+                timeOfDay: this.timeOfDay(),
+                gardenDay,
+            });
+        } catch (error) {
+            console.error('[Camp3D] renderer could not start', error);
+            this.interrupt();
+            return false;
+        }
+        this.controls = new Camp3dControls(this.scene.stageCamera, camp3dCameraRoutes(this.bindings));
+        // Phaser steps headless (the walker, the ghosts and the prompt keep
+        // living) behind a hidden canvas: two WebGL renderers drawing every
+        // frame is what a phone cannot afford.
+        const game = this.scenes.getCurrentScene()?.game;
+        this.park.simulate(game);
+        const phaserCanvas = game?.canvas;
+        if (phaserCanvas) {
+            const visibility = phaserCanvas.style.visibility;
+            phaserCanvas.style.visibility = 'hidden';
+            this.restoreCanvas = () => { phaserCanvas.style.visibility = visibility; };
+        }
+        this.fit(canvas);
+        this.lastStepMs = performance.now();
+        this.scene.start();
+        this.building.set(false);
+        this.autoQuality.measure(() => this.scene);
+        return true;
+    }
+
+    /** The town's lighting phase now, as the camp's time of day. */
+    private timeOfDay(): CampTimeOfDay {
+        const phase = lightingPhaseAtTime(this.townLighting.now(), this.townLighting.profile({}));
+        return CAMP_3D.phaseTimes[phase];
+    }
+
+    /**
+     * After each drawn frame: the camera's input for the next one, the time
+     * of day now and then, and the chips and the canvas's name from the
+     * plot's frame, where the camera just drew it.
+     */
+    private framed(): void {
+        const scene = this.scene;
+        if (!scene) return;
+        const now = performance.now();
+        const dt = Math.min(0.1, Math.max(0, now - this.lastStepMs) / 1000);
+        this.lastStepMs = now;
+        const driving = this.driving();
+        const triggersFree = driving && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement);
+        this.controls?.step(dt, driving ? activeGamepad() : null, triggersFree);
+        if (now - this.phaseCheckedMs >= CAMP_3D.phaseCheckMs) {
+            this.phaseCheckedMs = now;
+            scene.setTimeOfDay(this.timeOfDay());
+        }
+        this.updateFrame(scene);
+    }
+
+    /** The leader's square and the prompt, in words; the prompt and the chat lines as chips over the canvas. */
+    private updateFrame(scene: Camp3dScene): void {
+        const frame = this.walk.plotFrame();
+        if (!frame) {
+            this.walkSaid = null;
+            this.walkPosition.set('');
+            this.promptChip.set(null);
+            if (this.chatChips().length) this.chatChips.set([]);
+            return;
+        }
+        const x = Math.floor(frame.leader.x / CELL_PX) + 1;
+        const y = Math.floor(frame.leader.y / CELL_PX) + 1;
+        const promptText = frame.prompt?.text ?? null;
+        const lang = this.trans.getCurrentLang();
+        const said = this.walkSaid;
+        if (!said || said.x !== x || said.y !== y || said.prompt !== promptText || said.lang !== lang) {
+            this.walkSaid = { x, y, prompt: promptText, lang };
+            this.walkPosition.set(this.t('story.home.view3d.walk-position', {
+                x, y, prompt: promptText ?? this.t('story.home.view3d.none'),
+            }));
+        }
+        const canvas = this.canvas().nativeElement;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+        const prompt = frame.prompt;
+        const at = prompt ? scene.plotToCanvas(prompt.x, prompt.y, CAMP_3D.promptLiftWorld, width, height) : null;
+        if (!prompt || !at) {
+            this.promptChip.set(null);
+        } else {
+            // Whole px: a camera easing to rest moves the point by fractions
+            // of one for many frames, and each would be a change-detection pass.
+            const chipX = Math.round(at.x);
+            const chipY = Math.round(at.y);
+            const chip = this.promptChip();
+            if (chip?.text !== prompt.text || chip.x !== chipX || chip.y !== chipY) this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
+        }
+        const chips: ChatChip[] = [];
+        for (const line of frame.chat) {
+            const body = line.speaker === 'self' ? frame.leader : frame.ghosts.find(ghost => ghost.id === line.speaker);
+            const spot = body ? scene.plotToCanvas(body.x, body.y, CAMP_3D.chatHeadWorld, width, height) : null;
+            if (!spot) continue;
+            const known = this.chatChips().find(chip => chip.speaker === line.speaker && chip.text === line.text);
+            chips.push({
+                speaker: line.speaker,
+                text: line.text,
+                // The ink rule the 2D bubble keeps (`ink-bounds.ts`): emoji on
+                // the capitals' middle. Measured once per line, not per frame.
+                runs: known?.runs ?? emojiInkSegments(line.text, this.chipFont()),
+                x: Math.round(spot.x),
+                y: Math.round(spot.y),
+            });
+        }
+        const current = this.chatChips();
+        const same = current.length === chips.length && current.every((chip, i) =>
+            chip.speaker === chips[i].speaker && chip.text === chips[i].text && chip.x === chips[i].x && chip.y === chips[i].y);
+        if (!same) this.chatChips.set(chips);
+    }
+
+    private chipFont(): string {
+        this.chipFontFamily ??= getComputedStyle(this.host.nativeElement).fontFamily || 'sans-serif';
+        return this.chipFontFamily;
+    }
+
+    /** Is the camera the thing input is for — the camp drawing, and nothing raised over it? */
+    private driving(): boolean {
+        return !!this.scene && !this.interrupted && !this.dialogs.hasOpenDialogs();
+    }
+
+    /** A lost context or a failed mount: free what is left, give the game its loop back, and say so. */
+    private interrupt(): void {
+        if (this.interrupted) return;
+        this.interrupted = true;
+        this.autoQuality.cancel();
+        this.scene?.dispose();
+        this.scene = null;
+        this.building.set(false);
+        this.releasePhaser();
+        if (!this.destroyed) this.lostContext.emit();
+    }
+
+    private releasePhaser(): void {
+        this.park.wake();
+        this.restoreCanvas();
+        this.restoreCanvas = () => undefined;
+    }
+
+    private fit(canvas: HTMLCanvasElement): void {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        this.scene?.resize(Math.round(rect.width * dpr), Math.round(rect.height * dpr), dpr);
+    }
+
+    /**
+     * `__pmdTestApi.camp3d`: what the live renderer drew, the camera's stop,
+     * and a bench — for the e2e seam and the PR's numbers.
+     */
+    private installProbe(): () => void {
+        const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
+        if (!api) return () => undefined;
+        const benchPark = new PhaserLoopPark();
+        const probe = {
+            state: () => ({
+                frames: this.scene?.frameCount() ?? 0,
+                quality: this.scene?.currentQuality ?? this.quality(),
+                interrupted: this.interrupted,
+                terrain: this.facts?.terrainId ?? null,
+                timeOfDay: this.scene?.timeOfDay ?? null,
+                camera: this.scene?.cameraState() ?? null,
+                stop: this.scene?.stageCamera.stop ?? null,
+                dist: this.scene?.stageCamera.goal.dist ?? null,
+                prompt: this.promptChip()?.text ?? null,
+                counts: this.scene?.counts() ?? null,
+            }),
+            /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
+            bench: async (ms = 500, phaserParked = false) => {
+                if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
+                try {
+                    return await (this.scene?.bench(ms) ?? Promise.resolve(null));
+                } finally {
+                    benchPark.wake();
+                }
+            },
+        };
+        api['camp3d'] = probe;
+        return () => {
+            benchPark.wake();
+            if (api['camp3d'] === probe) delete api['camp3d'];
+        };
+    }
+}

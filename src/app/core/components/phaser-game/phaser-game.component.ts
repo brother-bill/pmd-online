@@ -46,6 +46,8 @@ import { PondOverlayComponent } from '../../../shared/components/overlays/pond/p
 import { PondOverlayService } from '../../services/fishing/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../../shared/components/overlays/home-3d/home-3d-walk-host.component';
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
+import { Camp3dWalkHostComponent } from '../../../shared/components/overlays/camp-3d/camp-3d-walk-host.component';
+import { Camp3dWalkService } from '../../services/home/camp-3d-walk.service';
 import { Colosseum3dHostComponent } from '../../../shared/components/overlays/colosseum/colosseum-3d-host.component';
 import { Colosseum3dViewService } from '../../services/colosseum/colosseum-3d-view.service';
 import { Home3dOverlayComponent } from '../../../shared/components/overlays/home-3d/home-3d-overlay.component';
@@ -90,6 +92,7 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
         PondOverlayComponent,
         Home3dOverlayComponent,
         Home3dWalkHostComponent,
+        Camp3dWalkHostComponent,
         Colosseum3dHostComponent,
         IssueReportShortcutComponent,
     ],
@@ -99,6 +102,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly touchDevice = inject(TouchDeviceService);
     protected readonly pond = inject(PondOverlayService);
     protected readonly home3dWalk = inject(Home3dWalkService);
+    /** The camp's in-place 3D view and its dock toggle (#3303). */
+    protected readonly camp3dWalk = inject(Camp3dWalkService);
     /** colo3d lane: the Colosseum's in-place 3D view, under the HUD. */
     protected readonly colosseum3d = inject(Colosseum3dViewService);
     protected readonly home3d = inject(Home3dOverlayService);

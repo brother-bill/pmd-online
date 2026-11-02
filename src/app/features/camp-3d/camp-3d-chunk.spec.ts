@@ -1,0 +1,116 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+
+/**
+ * The camp's 3D view is a lazy chunk (ticket #3303, B3D-10), held by a spec
+ * rather than by care — the home's and the lake's boundary
+ * (`home-3d-chunk.spec.ts`, `lakeside-chunk.spec.ts`), for a third door:
+ *
+ * 1. **Its size.** Bundled as the app build does it, with everything the
+ *    main chunk already carries marked external, so what is measured is
+ *    what the first switch to 3D on a camp downloads: three.js,
+ *    `shared/lib/three`, the home pieces the camp builds on and this
+ *    folder. The post chain (`camp-3d-post.ts`, loaded the first time a
+ *    setting asks for AO or bloom) is its own chunk, a dynamic import, so
+ *    it is left out. Budget: `CAMP_3D.maxGzipBytes`, the measure rounded up
+ *    to the next 5 KB, never above 175 KB.
+ * 2. **No model loader.** `PmdModelLibrary` (GLTF, Draco) is for the tiered
+ *    prop models still to come; nothing in this chunk may pull it in.
+ * 3. **One door.** Only the camp's walk host imports the view, inside
+ *    @defer, so three.js stays out of the main chunk.
+ */
+
+const APP_ROOT = ['.', 'apps/pmd-online']
+    .map(path => join(process.cwd(), path))
+    .find(root => existsSync(join(root, 'src/app/features/camp-3d')))!;
+const FEATURE_DIR = join(APP_ROOT, 'src/app/features/camp-3d');
+const HOME_DIR = join(APP_ROOT, 'src/app/features/home-3d');
+const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
+const ENTRY = join(FEATURE_DIR, 'camp-3d-view.component.ts');
+const HOST = join('src', 'app', 'shared', 'components', 'overlays', 'camp-3d', 'camp-3d-walk-host.component.ts');
+
+const BUNDLE_SCRIPT = String.raw`
+const { createRequire } = require('node:module');
+const { join, sep } = require('node:path');
+const { gzipSync } = require('node:zlib');
+const { APP_ROOT, FEATURE_DIR, HOME_DIR, THREE_LIB_DIR, ENTRY } = process.env;
+const fromApp = createRequire(join(APP_ROOT, 'package.json'));
+const esbuild = createRequire(fromApp.resolve('@angular/build/package.json'))('esbuild');
+const own = [FEATURE_DIR, HOME_DIR, THREE_LIB_DIR];
+esbuild.build({
+    entryPoints: [ENTRY], bundle: true, write: false, minify: true, treeShaking: true, metafile: true,
+    format: 'esm', target: 'es2022', platform: 'browser', logLevel: 'silent',
+    tsconfig: join(APP_ROOT, 'tsconfig.app.json'),
+    plugins: [{ name: 'main-chunk-is-external', setup(build) {
+        build.onResolve({ filter: /.*/ }, args => {
+            if (args.kind === 'entry-point') return undefined;
+            // A dynamic import is a chunk of its own (the post chain).
+            if (args.kind === 'dynamic-import') return { path: args.path, external: true };
+            if (args.path === 'three' || args.path.startsWith('three/')) return undefined;
+            if (!args.path.startsWith('.')) return { path: args.path, external: true };
+            const resolved = join(args.resolveDir, args.path);
+            if (own.some(dir => resolved.startsWith(dir + sep))) return undefined;
+            return { path: args.path, external: true };
+        });
+    }}],
+}).then(result => {
+    const bytes = result.outputFiles[0].contents;
+    const inputs = Object.keys(result.metafile.inputs);
+    process.stdout.write(JSON.stringify({ raw: bytes.length, gzip: gzipSync(bytes, { level: 9 }).length, inputs }));
+}, error => { process.stderr.write(String(error)); process.exit(1); });
+`;
+
+function sources(dir: string): string[] {
+    return readdirSync(dir).flatMap(name => {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) return sources(path);
+        return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
+    });
+}
+
+describe('Camp 3D lazy chunk (ticket #3303, B3D-10)', () => {
+    const measured = (): { raw: number; gzip: number; inputs: string[] } =>
+        JSON.parse(
+            execFileSync(process.execPath, ['-e', BUNDLE_SCRIPT], {
+                env: { ...process.env, APP_ROOT, FEATURE_DIR, HOME_DIR, THREE_LIB_DIR, ENTRY },
+                encoding: 'utf-8',
+                timeout: 60_000,
+            }),
+        ) as { raw: number; gzip: number; inputs: string[] };
+
+    it('keeps three.js and the camp view within its measured budget, and carries no model loader', () => {
+        const { raw, gzip, inputs } = measured();
+        // Sanity: three and the scene really are in there, so a broken
+        // plugin cannot pass by measuring an empty file.
+        expect(raw).toBeGreaterThan(200 * 1024);
+        expect(inputs.some(input => input.endsWith('camp-3d-scene.ts'))).toBe(true);
+        expect(CAMP_3D.maxGzipBytes % (5 * 1024)).toBe(0);
+        expect(CAMP_3D.maxGzipBytes).toBeLessThanOrEqual(175 * 1024);
+        expect(gzip).toBeLessThanOrEqual(CAMP_3D.maxGzipBytes);
+        const loaders = inputs.filter(input => /pmd-model-library|GLTFLoader|DRACOLoader|camp-3d-post\.ts/.test(input));
+        expect(loaders).toEqual([]);
+    }, 60_000);
+
+    it('is imported only by the camp walk host, inside @defer', () => {
+        // The app's own code: `src/testing` builds specs' fixtures from the
+        // pure heightfield, and a spec is never in a chunk.
+        const imports = /from\s+['"][^'"]*features\/camp-3d\/|import\(\s*['"][^'"]*features\/camp-3d\//;
+        const importers = sources(join(APP_ROOT, 'src/app'))
+            .filter(path => !path.startsWith(FEATURE_DIR + sep))
+            .filter(path => imports.test(readFileSync(path, 'utf-8')))
+            .map(path => relative(APP_ROOT, path));
+        expect(importers).toEqual([HOST]);
+        const host = readFileSync(join(APP_ROOT, HOST), 'utf-8');
+        // Used in the template only inside the defer block: a second use
+        // outside it would make the compiler import it eagerly.
+        expect(host.match(/<app-camp-3d-view\b/g) ?? []).toHaveLength(1);
+        expect(host.indexOf('@defer')).toBeGreaterThan(-1);
+        expect(host.indexOf('@defer')).toBeLessThan(host.indexOf('<app-camp-3d-view'));
+        // …and by nothing else in the host: one import, the view's.
+        expect(host.match(/features\/camp-3d\/[\w-]+/g)).toEqual(['features/camp-3d/camp-3d-view']);
+    });
+});

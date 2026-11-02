@@ -1,5 +1,5 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { INPUT_ACTIONS, PAD_STICK } from '../../../config/input-bindings.config';
 import type { InputAction, InputActionGroupId } from '../../../config/input-bindings.config';
 
 /**
@@ -28,6 +28,8 @@ export const ACTION_LABEL_KEYS: Readonly<Record<InputAction, string>> = {
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]: 'story.controls.action.homeCameraZoomIn',
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT]: 'story.controls.action.homeCameraZoomOut',
     [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: 'story.controls.action.homeCameraRecentre',
+    [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT]: 'story.controls.action.campCameraTurnLeft',
+    [INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]: 'story.controls.action.campCameraTurnRight',
     [INPUT_ACTIONS.HOME_EDITOR]: 'story.controls.action.homeEditor',
     [INPUT_ACTIONS.HOME_VIEW_3D]: 'story.controls.action.homeView3d',
     [INPUT_ACTIONS.HOME_CONTROLS]: 'story.controls.action.homeControls',
@@ -55,6 +57,7 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
     walking: 'story.controls.group.walking',
     homeEditor: 'story.controls.group.homeEditor',
     home3d: 'story.controls.group.home3d',
+    camp3d: 'story.controls.group.camp3d',
     plot: 'story.controls.group.plot',
     dialogs: 'story.controls.group.dialogs',
     fishing: 'story.controls.group.fishing',
@@ -73,6 +76,7 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
 export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, readonly string[]>>> = {
     homeEditor: ['story.home.editor.how', 'story.controls.intro.homeTouch'],
     home3d: ['story.controls.intro.home3d'],
+    camp3d: ['story.controls.intro.camp3d'],
 };
 
 /** Keys whose `keyToken` is not already readable as written. */
@@ -95,6 +99,9 @@ const KEY_NAME_KEYS: Readonly<Record<string, string>> = {
     ctrl: 'story.controls.key.ctrl',
     alt: 'story.controls.key.alt',
     shift: 'story.controls.key.shift',
+    // Punctuation a screen reader may skip, or read as a pause.
+    ',': 'story.controls.key.comma',
+    '.': 'story.controls.key.period',
 };
 
 const PAD_NAME_KEYS: Readonly<Record<number, string>> = {
@@ -123,6 +130,15 @@ const PAD_NAME_KEYS: Readonly<Record<number, string>> = {
  */
 export const BINDABLE_PAD_BUTTONS: readonly number[] = Object.keys(PAD_NAME_KEYS).map(Number);
 
+/**
+ * The stick flicks a default may name (`PAD_STICK`): named like a button,
+ * but never bindable — the dialog's capture hears buttons, not sticks.
+ */
+const STICK_NAME_KEYS: Readonly<Record<number, string>> = {
+    [PAD_STICK.RIGHT_LEFT]: 'story.controls.pad.rightStickLeft',
+    [PAD_STICK.RIGHT_RIGHT]: 'story.controls.pad.rightStickRight',
+};
+
 type Translate = (key: string, params?: object) => string;
 
 /** `'shift+p'` → "Shift + P", `'arrowup'` → "Arrow Up", `'f5'` → "F5". */
@@ -139,6 +155,6 @@ export function keyName(token: string, t: Translate): string {
 }
 
 export function padButtonName(button: number, t: Translate): string {
-    const named = PAD_NAME_KEYS[button];
+    const named = PAD_NAME_KEYS[button] ?? STICK_NAME_KEYS[button];
     return named ? t(named) : t('story.controls.pad.other', { n: button + 1 });
 }

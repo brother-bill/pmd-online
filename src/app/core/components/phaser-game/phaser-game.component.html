@@ -5,6 +5,12 @@
     } @else if (home3dWalk.interrupted()) {
         <app-home-3d-walk-host />
     }
+    <!-- The camp's 3D view (#3303, B3D-10), in place under the HUD: up
+         while the camp is shown in 3D, interrupted, or merely offered (the
+         host then only declares the dock's "3D view (preview)"). -->
+    @if (camp3dWalk.isOpen() || camp3dWalk.interrupted() || camp3dWalk.offered()) {
+        <app-camp-3d-walk-host />
+    }
     <!-- colo3d lane: the Colosseum in 3D, in place under the HUD. -->
     @if (colosseum3d.isOpen() || colosseum3d.interrupted()) {
         <app-colosseum-3d-host />

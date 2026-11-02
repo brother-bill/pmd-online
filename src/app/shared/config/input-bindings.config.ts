@@ -72,6 +72,14 @@ export const INPUT_ACTIONS = {
     HOME_CAMERA_ZOOM_IN: 'home3d.camera-zoom-in',
     HOME_CAMERA_ZOOM_OUT: 'home3d.camera-zoom-out',
     HOME_CAMERA_RECENTRE: 'home3d.camera-recentre',
+    /**
+     * The camp's 3D view: the stage-set camera's stop turns (ticket #3303,
+     * `StageSetCamera.turn`). The room's camera never turns; the camp's
+     * leans round the set to one stop either side, so these are the camp's
+     * own, beside the room's zoom and recentre it shares.
+     */
+    CAMP_CAMERA_TURN_LEFT: 'camp3d.camera-turn-left',
+    CAMP_CAMERA_TURN_RIGHT: 'camp3d.camera-turn-right',
     /** Plot: open/close the editor (the overlay owns this, see §5.5). */
     HOME_EDITOR: 'home.editor',
     /** Plot: Chansey's resident form. */
@@ -140,6 +148,19 @@ export const INPUT_ACTIONS = {
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
 
+/**
+ * The right stick's two sideways flicks, bound as pad "buttons" past the
+ * standard mapping's last index (META, 16), so a binding, a conflict check
+ * and the Controls dialog treat them as any other route. Only
+ * `padRouteTravel` (`features/camp-3d/camp-3d-input.ts`) reads them; the
+ * Controls dialog cannot capture one (it hears buttons), so a remap moves
+ * the turn onto a real button and Reset puts the flick back.
+ */
+export const PAD_STICK = {
+    RIGHT_LEFT: 32,
+    RIGHT_RIGHT: 33,
+} as const;
+
 /** One action's routes: keyboard tokens (see `keyToken`) and pad indices. */
 export interface InputBinding {
     readonly keys: readonly string[];
@@ -197,6 +218,16 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]: { keys: ['='], buttons: [LibGamepadButton.RT] },
     [INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT]: { keys: ['-'], buttons: [LibGamepadButton.LT] },
     [INPUT_ACTIONS.HOME_CAMERA_RECENTRE]: { keys: ['c'], buttons: [LibGamepadButton.R3] },
+    // The camp's stop turns: comma and full stop, the keys under < and >,
+    // which nothing on the plot binds. On the pad, a flick of the RIGHT
+    // stick (`PAD_STICK`): every button is already live on the plot — the
+    // face buttons, L3/R3 and the triggers are its verbs and the camera's,
+    // LB holds the emote ring and RB opens Quick Chat (neither a binding
+    // here, both live outdoors), so a shoulder would turn the camera AND
+    // open a wheel. The right stick is read by nothing in town. A finger
+    // has the view's own Turn buttons.
+    [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT]: { keys: [','], buttons: [PAD_STICK.RIGHT_LEFT] },
+    [INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]: { keys: ['.'], buttons: [PAD_STICK.RIGHT_RIGHT] },
     [INPUT_ACTIONS.HOME_EDITOR]: { keys: ['f'], buttons: [LibGamepadButton.Y] },
     [INPUT_ACTIONS.HOME_RESIDENTS]: { keys: ['g'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_INTERACT]: { keys: ['e', ' '], buttons: [LibGamepadButton.X] },
@@ -293,6 +324,16 @@ export const HOME_3D_CAMERA_ACTIONS: readonly InputAction[] = [
 ];
 
 /**
+ * The camp's 3D camera, in the order its keyboard matcher resolves them: its
+ * own stop turns, then the room's zoom and recentre, which it shares.
+ */
+export const CAMP_3D_CAMERA_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT,
+    INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT,
+    ...HOME_3D_CAMERA_ACTIONS,
+];
+
+/**
  * The plot scene's house verbs (the Phaser half of doc 22 §5.5). The four
  * directions are here too because the scene owns the cursor while the editor
  * is CLOSED — visitors browsing a room, and the hand you point at a resident.
@@ -365,7 +406,7 @@ export const WALK_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
  */
 export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
 
-export type InputActionGroupId = 'walking' | 'homeEditor' | 'home3d' | 'plot' | 'dialogs' | 'fishing' | 'colosseum' | 'global';
+export type InputActionGroupId = 'walking' | 'homeEditor' | 'home3d' | 'camp3d' | 'plot' | 'dialogs' | 'fishing' | 'colosseum' | 'global';
 
 /** One surface's actions — the ones that are live at the same time. */
 export interface InputActionGroup {
@@ -403,6 +444,11 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
         id: 'home3d',
         actions: [...HOME_3D_CAMERA_ACTIONS, ...HOME_EDITOR_ACTIONS, ...DIALOG_TAB_ACTIONS, ...DIALOG_PAGE_ACTIONS],
     },
+    // The camp's 3D view (ticket #3303) is walked: its camera is live beside
+    // the plot's verbs and the sprint, never beside the editor (the editor
+    // closes the view). So a turn key is checked against those, and the
+    // zoom and recentre it shares are named here in a note.
+    { id: 'camp3d', actions: [...CAMP_3D_CAMERA_ACTIONS, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
     { id: 'fishing', actions: FISHING_ACTIONS },
     { id: 'colosseum', actions: [...COLOSSEUM_ACTIONS, ...COLOSSEUM_VIEW_ACTIONS] },
     { id: 'global', actions: GLOBAL_ACTIONS },

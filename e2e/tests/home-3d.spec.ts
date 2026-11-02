@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { openApp, playFromMenu } from '../helpers/boot';
 import { controlsUnderDock } from '../helpers/hud-dock';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
 
 /**
@@ -21,6 +22,11 @@ import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/wal
  * (`home-3d-chunk.spec.ts`), the pick mapping (`home-3d-pick.spec.ts`), the
  * keyboard / pad / touch / mouse matrix (`home-3d-input.matrix.spec.ts`)
  * and the names, live region and focus return (`home-3d-a11y.spec.ts`).
+ *
+ * Since B3D-10 (ticket #3303) the last test walks the Forest CAMP in 3D:
+ * the camp's own view, mounted in place over a simulating Phaser. Its unit
+ * twins are `features/camp-3d/` (the view, its input, its names, its chunk)
+ * and `overlays/camp-3d/` (the host and the dock's toggle).
  *
  * `BALANCE.home3dEnabled` ships on since step 3; the tests still call
  * `__pmdTestApi.home3dOverlay.enable()`, which is a no-op with it on and
@@ -429,4 +435,143 @@ test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `$
     await dialog.getByRole('button', { name: '2D view', exact: true }).press('Enter');
     await expect(dialog).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.homeEditor.state().roomId)).toBe('yard');
+});
+
+
+/**
+ * Put a Crafting Table in the YARD (`homeEditor.room(1)`) through the
+ * editor's own store: the first cell, right of the door and below its row,
+ * that the yard accepts. Returns that cell, or why none was taken.
+ */
+async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number; y: number } | string> {
+    return page.evaluate(async id => {
+        const api = (window as any).__pmdTestApi;
+        await api.addToBag(id, 1);
+        const editor = api.homeEditor;
+        if (!(await editor.open())) return 'editor refused to open';
+        editor.room(1);
+        const base = api.plotBase();
+        const door = { x: Math.floor((base.door.x - base.yard.origin.x) / 16), y: Math.floor((base.door.y - base.yard.origin.y) / 16) };
+        let refusal = 'no free yard cell right of the door';
+        for (const [dx, dy] of [[2, 2], [3, 2], [2, 3], [3, 3], [2, 1], [4, 2]]) {
+            const cell = { x: door.x + dx, y: door.y + dy };
+            if (cell.x >= base.yard.w || cell.y >= base.yard.h) continue;
+            editor.select(id);
+            editor.cursor(cell.x, cell.y);
+            if (await editor.place()) {
+                editor.close();
+                return cell;
+            }
+            refusal = editor.state().announcement ?? refusal;
+        }
+        editor.close();
+        return refusal;
+    }, furnitureId);
+}
+
+test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a yard table, a pickup, and back to 2D', async ({ game }, testInfo) => {
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        api.pickTerrain('forest');
+        await api.setHomeTier(1);
+        await api.openPlot();
+    });
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.houseDrawn,
+        undefined,
+        { timeout: 60_000 },
+    );
+    await waitForPlayerControl(page);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase().terrain)).toBe('forest');
+    const table = await placeInYard(page, 'crafting_table');
+    expect(typeof table === 'string' ? table : null, 'the Crafting Table found a yard cell').toBeNull();
+    const tableCell = table as { x: number; y: number };
+
+    // ── In 2D the camp is OFFERED in 3D: the dock's preview button, and
+    // nothing stored yet (the reset chose 2D for this device).
+    const prefs = () => page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state());
+    await expect.poll(prefs).toMatchObject({ renderer: '2d', offered: true, open: false });
+    const dock = page.locator('app-hud-dock');
+    await expect(dock.getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
+
+    // ── J: the configured binding, through the plot scene's real keyboard.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    const host = page.locator('app-camp-3d-walk-host');
+    const canvas = host.getByRole('img', { name: /Forest Clearing in three dimensions/ });
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    expect(await prefs()).toMatchObject({ renderer: '3d', open: true });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('3d');
+    // Phaser keeps stepping (the walker lives there) behind its hidden canvas.
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
+    await expect.poll(async () => distinctColours(page, await canvas.screenshot()), {
+        message: 'the camp draws a non-blank WebGL canvas',
+    }).toBeGreaterThan(32);
+    await expect(dock.getByRole('button', { name: '2D view', exact: true })).toBeVisible();
+
+    // ── The camera's stop turn, on its real key.
+    const turnKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['camp3d.camera-turn-right'].keys[0]);
+    const stop = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().stop);
+    await page.keyboard.press(turnKey);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().stop)).toBe(stop + 1);
+
+    // ── Real arrow keys into the house's foot: beside the doorway gap, Up
+    // stops on the house, and stays stopped. The 2D walker is the one
+    // simulation; the 3D view draws it.
+    const door = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().door);
+    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), { x: door.x - 18, y: door.y + 24 })).toBe(true);
+    const beside = await requirePlayerPos(page, 'beside the door');
+    const stopped = await leanInto(page, 'ArrowUp', 'walk into the house');
+    expect(stopped.y).toBeLessThan(beside.y);
+    expect(stopped.y).toBeGreaterThan(door.y - 16);
+    expect(await leanInto(page, 'ArrowUp', 'the house still holds')).toEqual(stopped);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('PlotScene');
+
+    // ── E at the yard's Crafting Table: walk up to it, then the real key.
+    const origin = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().yard.origin);
+    const below = { x: origin.x + tableCell.x * 16 + 8, y: origin.y + (tableCell.y + 3) * 16 + 8 };
+    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), below)).toBe(true);
+    await leanInto(page, 'ArrowUp', 'walk up to the Crafting Table');
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeInteract())).toMatchObject({
+        where: 'yard', furnitureId: 'crafting_table', verb: 'craft', adjacent: true, swallowed: false,
+    });
+    // The prompt the 2D scene raised is the 3D view's chip and the canvas's name.
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().prompt)).not.toBeNull();
+    await expect(canvas).toHaveAccessibleName(/Current prompt: (?!none)/);
+    await page.keyboard.press('e');
+    const crafting = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Craft/ }) });
+    await expect(crafting).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(crafting).toBeHidden();
+
+    // ── One ground pickup, through the scene's real press: gone from the
+    // camp, and its line read.
+    const pickups = await page.evaluate(() => (window as any).__pmdTestApi.campPickups());
+    expect(pickups.length, 'the Forest lays ground pickups').toBeGreaterThan(0);
+    const taken = await page.evaluate(id => (window as any).__pmdTestApi.takeCampPickup(id), pickups[0].id);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+    expect((await page.evaluate(() => (window as any).__pmdTestApi.campPickups())).map((p: any) => p.id)).not.toContain(pickups[0].id);
+
+    // The bench, for the PR: the camp at today's quality with Phaser
+    // stepping headless beside it.
+    const bench = await page.evaluate(async () => (window as any).__pmdTestApi.camp3d.bench(1000));
+    expect(bench.frames).toBeGreaterThan(0);
+    expect(bench.drawCalls).toBeGreaterThan(0);
+    testInfo.annotations.push({ type: 'camp3d-bench', description: JSON.stringify(bench) });
+
+    // ── "2D view": back to the painted camp, remembered, Phaser awake.
+    const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);
+    await dock.getByRole('button', { name: '2D view', exact: true }).click();
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
+    expect(await prefs()).toMatchObject({ renderer: '2d', open: false, offered: true });
+    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('2d');
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame)).toBeGreaterThan(frameBefore);
+    expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game-container > canvas')?.style.visibility ?? '')).not.toBe('hidden');
+    await expect(dock.getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
 });

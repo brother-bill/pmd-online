@@ -1,9 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import {
+    CAMP_3D_CAMERA_ACTIONS,
+    DEFAULT_INPUT_BINDINGS,
     HOME_EDITOR_ACTIONS,
     INPUT_ACTIONS,
+    INPUT_ACTION_GROUPS,
+    PAD_STICK,
     PLOT_ACTIONS,
+    WALK_ACTIONS,
+    findBindingConflict,
 } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from './input-bindings.service';
 
@@ -60,6 +66,38 @@ describe('InputBindingsService', () => {
         expect(bindings.buttonsFor(INPUT_ACTIONS.HOME_VIEW_3D)).toEqual([LibGamepadButton.L3]);
         bindings.reset(INPUT_ACTIONS.HOME_VIEW_3D);
         expect(freshService().keysFor(INPUT_ACTIONS.HOME_VIEW_3D)).toEqual(['j']);
+    });
+
+    it('turns the camp camera on comma and full stop and a right-stick flick, free of every walked-camp route (B3D-10)', () => {
+        const bindings = freshService();
+        expect(bindings.actionFor(keydown(','), CAMP_3D_CAMERA_ACTIONS)).toBe(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT);
+        expect(bindings.actionFor(keydown('.'), CAMP_3D_CAMERA_ACTIONS)).toBe(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT);
+        expect(bindings.buttonsFor(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT)).toEqual([PAD_STICK.RIGHT_LEFT]);
+        expect(bindings.buttonsFor(INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT)).toEqual([PAD_STICK.RIGHT_RIGHT]);
+        // The flicks sit past every button of the standard mapping (META is 16).
+        for (const flick of Object.values(PAD_STICK)) expect(flick).toBeGreaterThan(LibGamepadButton.META);
+        // The camp's 3D camera is live beside the plot's verbs and the walk:
+        // no key or pad route of theirs is a turn's, and a remap is checked
+        // against all of them.
+        expect(INPUT_ACTION_GROUPS.find(group => group.id === 'camp3d')?.actions).toEqual([
+            ...CAMP_3D_CAMERA_ACTIONS, ...PLOT_ACTIONS, ...WALK_ACTIONS,
+        ]);
+        for (const action of CAMP_3D_CAMERA_ACTIONS) {
+            for (const key of DEFAULT_INPUT_BINDINGS[action].keys) {
+                expect(bindings.actionFor(keydown(key), [...PLOT_ACTIONS, ...WALK_ACTIONS]), `${action}: ${key}`).toBeNull();
+                expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { key })).toBeNull();
+            }
+            for (const button of DEFAULT_INPUT_BINDINGS[action].buttons) {
+                expect(bindings.actionForButton(button, [...PLOT_ACTIONS, ...WALK_ACTIONS]), `${action}: ${button}`).toBeNull();
+                expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { button })).toBeNull();
+            }
+        }
+        // A remap survives a reload, and Reset puts the flick back.
+        bindings.setBinding(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { keys: ['['], buttons: [LibGamepadButton.DPAD_LEFT] });
+        const reloaded = freshService();
+        expect(reloaded.actionFor(keydown('['), CAMP_3D_CAMERA_ACTIONS)).toBe(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT);
+        reloaded.reset(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT);
+        expect(freshService().buttonsFor(INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT)).toEqual([PAD_STICK.RIGHT_LEFT]);
     });
 
     it('normalizes however the key was written', () => {

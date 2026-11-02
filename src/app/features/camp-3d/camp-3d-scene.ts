@@ -11,7 +11,7 @@ import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { StageSetCamera, type StageSetPoint } from '../../shared/lib/three/stage-set-camera';
-import type { ThreeQuality } from '../../shared/lib/three/three-quality.service';
+import type { ThreeQuality, ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
 import { Home3dActorBillboards } from '../home-3d/home-3d-scene';
@@ -40,6 +40,11 @@ export interface Camp3dSceneOptions {
      * and takes the same way out as a lost context; called once.
      */
     readonly onFrameError: (error: unknown) => void;
+    /**
+     * After every drawn frame, with the camera where it drew: the view
+     * floats its chips (`plotToCanvas`) and names the leader from here.
+     */
+    readonly framed?: () => void;
     readonly reducedMotion?: boolean;
     /** The two-step quality to start at, when no `graphics` is given; absent, Full. */
     readonly quality?: ThreeQuality;
@@ -54,6 +59,12 @@ export interface Camp3dSceneOptions {
     /** How much of the world to build; absent, all of it. A spec builds a sliver. */
     readonly foliage?: FoliageDetail;
     readonly ground?: CampGroundOptions;
+}
+
+/** What a bench saw: the shared Auto verdict's input, plus what the probe prints (`Home3dBench`'s shape). */
+export interface Camp3dBench extends ThreeQualityBench {
+    readonly bufferPx: { readonly width: number; readonly height: number };
+    readonly drawCalls: number;
 }
 
 export interface Camp3dCounts extends Camp3dPropsCounts {
@@ -133,6 +144,13 @@ export class Camp3dScene {
     private reducedMotion: boolean;
     private lastSize: [number, number, number] | null = null;
     private disposed = false;
+    /** Benches in flight: each counts the frames drawn until its timer ends. */
+    private readonly benches = new Map<ReturnType<typeof setTimeout>, {
+        frames: number;
+        readonly resolve: (bench: Camp3dBench | null) => void;
+    }>();
+    /** Scratch for `plotToCanvas`. */
+    private readonly projected = new THREE.Vector3();
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
@@ -286,11 +304,50 @@ export class Camp3dScene {
         return { x, y, z };
     }
 
+    /**
+     * A plot-world px, `lift` world units over the ground there, as CSS px
+     * on a `width` × `height` canvas — where the camera drew it last. Null
+     * behind the lens or past its far plane.
+     */
+    plotToCanvas(px: number, py: number, lift: number, width: number, height: number): { x: number; y: number } | null {
+        const ground = this.field.toWorld(px, py);
+        this.camera.updateMatrixWorld();
+        const at = this.projected.set(ground.x, ground.y + lift, ground.z).project(this.camera);
+        if (!(at.z > -1 && at.z < 1)) return null;
+        return { x: ((at.x + 1) / 2) * width, y: ((1 - at.y) / 2) * height };
+    }
+
+    /** Frame times against wall time, for Auto's verdict and the probe (`Home3dScene.bench`'s). */
+    bench(ms: number): Promise<Camp3dBench | null> {
+        if (this.disposed) return Promise.resolve(null);
+        const from = performance.now();
+        return new Promise(resolve => {
+            const sample = { frames: 0, resolve };
+            const timer = setTimeout(() => {
+                this.benches.delete(timer);
+                const wallMs = performance.now() - from;
+                const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+                resolve({
+                    frames: sample.frames,
+                    fps: wallMs > 0 ? Math.round((sample.frames * 10_000) / wallMs) / 10 : 0,
+                    bufferPx: { width: buffer.x, height: buffer.y },
+                    drawCalls: this.renderer.info.render.calls,
+                });
+            }, Math.max(0, ms));
+            this.benches.set(timer, sample);
+        });
+    }
+
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
         cancelAnimationFrame(this.raf);
         this.raf = 0;
+        for (const [timer, sample] of this.benches) {
+            clearTimeout(timer);
+            sample.resolve(null);
+        }
+        this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.actors.dispose();
         this.props.dispose();
@@ -454,6 +511,8 @@ export class Camp3dScene {
         if (this.post && this.postActive) this.post.render(dt);
         else this.renderer.render(this.scene, this.camera);
         this.frames += 1;
+        for (const sample of this.benches.values()) sample.frames += 1;
+        this.options.framed?.();
     }
 
     private readonly contextLost = (event: Event): void => {

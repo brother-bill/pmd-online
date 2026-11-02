@@ -90,6 +90,8 @@ import { PondOverlayService } from '../fishing/pond-overlay.service';
 import { Home3dOverlayService } from '../home/home-3d-overlay.service';
 import { Home3dWalkService } from '../home/home-3d-walk.service';
 import { HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
+import { Camp3dWalkService } from '../home/camp-3d-walk.service';
+import { CampRendererPreferenceService } from '../home/camp-renderer-preference.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../../shared/config/colosseum-3d.config';
 import { RhythmService } from '../rhythm/rhythm.service';
@@ -345,6 +347,8 @@ export class TestApiService {
     private readonly home3dOverlay = inject(Home3dOverlayService);
     private readonly home3dWalk = inject(Home3dWalkService);
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
+    private readonly camp3dWalk = inject(Camp3dWalkService);
+    private readonly campRenderer = inject(CampRendererPreferenceService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
     private readonly rhythm = inject(RhythmService);
@@ -1835,6 +1839,24 @@ export class TestApiService {
                 }),
             },
             /**
+             * The camp's 3D view (ticket #3303, B3D-10): this device's stored
+             * camp renderer and whether the view is offered, up or
+             * interrupted. Every reset chooses 2D, as it does for the room;
+             * a test opens 3D through the real J or the dock's button. The
+             * live renderer's probe is `camp3d` (state, bench), installed
+             * by the view once the camp is drawing.
+             */
+            campRendererPreference: {
+                clear: () => this.campRenderer.clearChoice(),
+                state: () => ({
+                    choice: this.campRenderer.choice(),
+                    renderer: this.campRenderer.renderer(),
+                    offered: this.camp3dWalk.offered(),
+                    open: this.camp3dWalk.isOpen(),
+                    interrupted: this.camp3dWalk.interrupted(),
+                }),
+            },
+            /**
              * The home editor's 3D view (ticket #1583). `enable()` turns the
              * feature on for THIS page — `BALANCE.home3dEnabled` ships off,
              * and the suite has to see the toggle without a build of its
@@ -2247,6 +2269,10 @@ export class TestApiService {
                     // otherwise its close can expose the walk view again.
                     // Production's fresh-device preference remains unchanged.
                     this.homeRenderer.setRenderer('2d');
+                    // …and the camp, which is opt-in anyway: a test that
+                    // walked the Forest in 3D does not hand the next one a
+                    // camp in 3D.
+                    this.campRenderer.setRenderer('2d');
                     // A test that opened the Colosseum's gate does not open it
                     // for the next one.
                     this.colosseumGate.useTestGate(false);
@@ -2280,6 +2306,10 @@ export class TestApiService {
                     // Its disposal restores Phaser's render callback; wake()
                     // alone only restarts the frame clock, not that callback.
                     await this.home3dWalk.leaveRoom();
+                    // The camp's view too: 2D was chosen above, so this waits
+                    // for its renderer to dispose and wake Phaser.
+                    await this.camp3dWalk.close();
+                    this.camp3dWalk.dismissInterruption();
                     // Disposal must restore any full view's callback BEFORE we
                     // capture it. Settlement and rebuild need scene updates (loaders,
                     // timers, transitions), but drawing the square competes with

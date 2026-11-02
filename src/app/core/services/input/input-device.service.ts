@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { DOCUMENT } from '@angular/common';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { InputAction } from '../../../shared/config/input-bindings.config';
+import { PAD_STICK, type InputAction } from '../../../shared/config/input-bindings.config';
 import { InputBindingsService } from './input-bindings.service';
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch';
@@ -18,6 +18,7 @@ export function padGlyph(button: number): string {
         [LibGamepadButton.L3]: 'L3', [LibGamepadButton.R3]: 'R3',
         [LibGamepadButton.DPAD_UP]: '↑', [LibGamepadButton.DPAD_DOWN]: '↓',
         [LibGamepadButton.DPAD_LEFT]: '←', [LibGamepadButton.DPAD_RIGHT]: '→',
+        [PAD_STICK.RIGHT_LEFT]: 'R←', [PAD_STICK.RIGHT_RIGHT]: 'R→',
     };
     return glyphs[button] ?? `#${button + 1}`;
 }
