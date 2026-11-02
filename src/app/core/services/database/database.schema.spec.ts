@@ -5,6 +5,7 @@ import {
     pmdStorageSchema,
     pmdRunStateSchema,
     pmdTradeSchema,
+    pmdInstallSchema,
 } from './database.schema';
 
 describe('pmdRunStateSchema', () => {
@@ -139,6 +140,18 @@ describe('pmdTradeSchema (doc 54 §4.1)', () => {
         for (const field of ['role', 'phase'] as const) {
             expect(pmdTradeSchema.properties[field]).toEqual({ type: 'string' });
         }
+    });
+});
+
+describe('pmdInstallSchema (#3524)', () => {
+    it('is a fresh collection at version 0 — nothing to migrate', () => {
+        expect(pmdInstallSchema.version).toBe(0);
+        expect(pmdInstallSchema.primaryKey).toBe('id');
+    });
+
+    it('requires the id and when it was minted, and lets sentAt be null until it is acknowledged', () => {
+        expect(pmdInstallSchema.required).toEqual(['id', 'installId', 'createdAt']);
+        expect(pmdInstallSchema.properties.sentAt).toEqual({ type: ['string', 'null'] });
     });
 });
 

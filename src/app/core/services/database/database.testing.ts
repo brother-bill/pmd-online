@@ -190,6 +190,7 @@ export function fakeDatabaseService(seed: {
     home?: Row[];
     furnitureTransfers?: Row[];
     trades?: Row[];
+    install?: Row[];
     unlockLedger?: Row[];
     /** What `DatabaseService.getProgress()` answers; absent = a fresh save. */
     progress?: Row;
@@ -206,6 +207,7 @@ export function fakeDatabaseService(seed: {
         pmdHome: new FakeCollection('id', seed.home ?? []),
         pmdFurnitureTransfers: new FakeCollection('id', seed.furnitureTransfers ?? []),
         pmdTrades: new FakeCollection('id', seed.trades ?? []),
+        pmdInstall: new FakeCollection('id', seed.install ?? []),
         pmdUnlockLedger: new FakeCollection('id', seed.unlockLedger ?? []),
     };
     return {

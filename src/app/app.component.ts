@@ -19,6 +19,8 @@ import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
 import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
 import { UI_SCALE_VARS, computeUiScaleVars } from './shared/config/ui-scale.config';
 import { UiSettingsService } from './core/services/ui-settings/ui-settings.service';
+import { InstallIdService } from './core/services/presence/install-id.service';
+import { PresenceHeartbeatService } from './core/services/presence/presence-heartbeat.service';
 
 @Component({
     imports: [RouterModule, ConnectionBannerComponent, BootNoticeComponent, AppUpdatePromptComponent],
@@ -75,6 +77,11 @@ export class AppComponent {
         // finished, and a gift waiting in the mailbox is announced, once the
         // same reconciliation has settled. The offer itself waits for the square.
         inject(GiftService).checkOnBoot();
+        // The player counter (#3524): this install's id, minted on the first
+        // save and sent once, and the tab's heartbeat once it is past the
+        // title screen.
+        inject(InstallIdService).start();
+        inject(PresenceHeartbeatService).start();
     }
 
     /**

@@ -31,6 +31,9 @@ import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamep
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { fadeCameraOut } from '../base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
+import { PopulationService } from '../../services/presence/population.service';
+import { populationLine } from '../../../shared/lib/presence/population';
+import type { Population } from '../../../shared/lib/presence/population';
 
 /** What the preloader or the intro says this screen should open from. */
 interface TitleData {
@@ -71,11 +74,17 @@ export class TitleScene extends BaseScene {
     private readonly music = inject(MusicService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly assets = inject(AssetService);
+    private readonly population = inject(PopulationService);
 
     private confirm = new OneShot<void>(() => {});
     private padWasDown = false;
     private prompt?: Phaser.GameObjects.Text;
     private fadeFrom: 'white' | 'black' = 'black';
+    private footer?: Phaser.GameObjects.Text;
+    /** The count the footer last drew (undefined: not drawn yet). */
+    private footerPopulation: Population | null | undefined;
+    private layoutLines: () => void = () => {};
+    private stopWatchingPopulation: () => void = () => {};
 
     constructor() {
         super(Scenes.Title);
@@ -140,7 +149,7 @@ export class TitleScene extends BaseScene {
             1,
             camera.centerX,
             FOOTER_Y,
-            String(this.trans.instant('title.footer')),
+            this.footerText(),
             TITLE_TEXT_PX.footer,
             { color: '#d8d8e4', align: 'center', stroke: '#1d1f3e', strokeThickness: 4 },
         ).setOrigin(0.5);
@@ -169,6 +178,13 @@ export class TitleScene extends BaseScene {
         this.scale.on('resize', layout);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', layout));
         layout();
+        this.footer = footer;
+        this.layoutLines = layout;
+
+        // "1,234 trainers · 37 online" over the legal line (#3524), read
+        // while this screen is up; `onUpdate` redraws it when a count lands.
+        this.stopWatchingPopulation = this.population.watch();
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stopWatchingPopulation());
 
         this.music.play(TITLE_BGM, { loop: true, fadeInMs: BALANCE.titleSequence.fadeMs });
 
@@ -193,6 +209,11 @@ export class TitleScene extends BaseScene {
         // including a pad plugged in while this screen is up.
         const text = this.promptText();
         if (this.prompt && this.prompt.text !== text) this.prompt.setText(text);
+
+        if (this.footer?.active && this.population.population() !== this.footerPopulation) {
+            this.footer.setText(this.footerText());
+            this.layoutLines();
+        }
 
         const pad = activeGamepad();
         const down =
@@ -242,6 +263,24 @@ export class TitleScene extends BaseScene {
         video.once(Phaser.GameObjects.Events.VIDEO_ERROR, () => video.destroy());
         video.once(Phaser.GameObjects.Events.VIDEO_UNSUPPORTED, () => video.destroy());
         video.play(true);
+    }
+
+    /**
+     * The legal line, with the player counter on its own line above it once
+     * a count has come back. Two lines grow the footer upward, which
+     * `titleLineYs` already makes room for.
+     */
+    private footerText(): string {
+        const population = this.population.population();
+        this.footerPopulation = population;
+        const legal = String(this.trans.instant('title.footer'));
+        const counter = populationLine(
+            population,
+            { town: false },
+            (key, params) => String(this.trans.instant(key, params)),
+            document.documentElement.lang,
+        );
+        return counter ? `${counter}\n${legal}` : legal;
     }
 
     private promptText(): string {
