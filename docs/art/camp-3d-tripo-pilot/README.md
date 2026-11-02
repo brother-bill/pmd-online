@@ -175,9 +175,18 @@ the whole look: terrain, foliage, lighting, post, fire, video settings, and the 
 tiered GLBs. **This section is the spec for the in-game Camp3dScene (#3338).** Every
 value below matches the code.
 
+**v2 (2026-11-02, after the owner's review):** opaque trees (the see-through look was an AO
+bug, below), the fishing game's water, taller and airier blue-violet trees with roots, a
+denser and more varied ground, pond reeds and lily pads, day and night life, ambient-sound
+hooks, crisper prop textures, a lower game camera, and stubs for the coming mechanics.
+Every changed value is in the tables below.
+
 Open `slice.html`. URL options: `?time=golden|day|night`, `?preset=auto|low|medium|high|ultra`,
 `?view=game|wide|drift`, and `?freeze=<seconds>`, which pins the animation clock for
-screenshots. The **H** key hides the panels. "Show the concept painting" puts the concept
+screenshots. Debug options: `?zones` shows the plantable zones, `?audio` logs the ambience
+hooks, `?cam=px;py;pz;tx;ty;tz` places the camera anywhere, `?aoout=3|5` shows the AO normal or
+AO buffer, `?aohull` paints the AO hulls red, and `?ao=0|1&bloom=0|1&shadow=&foliage=&draw=&scale=`
+override single settings. The **H** key hides the panels. "Show the concept painting" puts the concept
 in a corner for a side-by-side comparison.
 
 ### What makes it look like the concept (and what Tripo is used for)
@@ -190,10 +199,11 @@ the hero PROPS.
 |---|---|---|
 | Terrain | 220×220 heightmap, 260² segments: fbm hills (amp 2.8 + 0.35 detail) and a valley rim (`smoothstep(9, 46, r)^1.3 × 9`). The camp plateau is flattened to y=0 (radius 6.4→10.5, with a noisy edge). A winding path is cut 0.1 deep along a Catmull-Rom spline toward the camera. A pond bowl is 0.6 below the water. | No floating tile. Hills and forest continue into the fog, so the ground never ends at a visible edge. |
 | Ground colour | Vertex colours: grass (`#5c9e38`→`#8cc24c`, dry patches `#b6bf56`), dirt (`#dca46c`/`#c28652`) on the plateau and path with fbm-wobbled edges, rock `#b0a8b8` on slopes over 0.22, and sand/mud around the pond. Brightness is varied ±7 % by noise. | Painterly blends, no texture tiling. |
-| Water | A ShaderMaterial plane reading a baked 128² height texture. Colour runs from shallow `#7fd3c4` to deep `#2b6f8c` by depth (0→0.5). Foam where depth < 0.07, plus Fresnel sky tint and a sun glint. | Cheap: one draw. |
-| Oak-type trees | Procedural. The trunk is a tapered tube with a root flare and painted groove colours, plus 3–4 branches. The canopy is 6–8 clumps, each an opaque noisy icosphere core plus about 26×r² alpha-cut leaf cards using a canvas leaf-cluster texture. **Normals are spherized**, blended 55 % toward the canopy centre, so the canopy shades as one soft volume. Vertex colours run as a height gradient (dark teal → green → yellow-green). | The classic "fluffy stylized tree" technique. It matches the owner's reference trees, which Tripo can't make as solid meshes. |
-| Conifers | Procedural. 7–8 tiers of **overlapping drooping leaf petals** in two staggered rings (13→6 petals per tier). Normals are blended 50 % toward up from the tier axis. | The scalloped tiers of the concept. |
-| Bushes, ferns, grass, flowers | Procedural and instanced. Grass is 12-blade tufts with up-pointing normals, so they light like the ground they sit on, tinted per instance with the ground colour underneath. Flowers are 6-petal heads in 6 colours, in patches. | Thousands of instances in a handful of draw calls. |
+| Water | The fishing game's lake shader, ported (see "Water" below). | One draw, and it matches the lake the player already knows. |
+| Oak-type trees | Procedural, see "Trees" below. A tapered trunk with a root flare, 4–5 roots diving into the soil and 4–5 branches. The canopy is 7–9 clumps, each an opaque noisy icosphere core plus about 26×r² alpha-cut leaf cards. **Normals are spherized**, blended 55 % toward the canopy centre, so the canopy shades as one soft volume. Vertex colours run as a height gradient from a blue-violet dark to yellow-green. | The classic "fluffy stylized tree" technique. It matches the owner's reference trees, which Tripo can't make as solid meshes. |
+| Conifers | Procedural. 8–9 tiers of **overlapping drooping leaf petals** in two staggered rings (13→6 petals per tier). Normals are blended 50 % toward up from the tier axis. | The scalloped tiers of the concept. |
+| Bushes, ferns, grass, flowers | Procedural and instanced. Grass is 12-blade tufts with up-pointing normals, so they light like the ground they sit on, tinted per instance with the ground colour underneath. Flowers are 6-petal heads in 6 colours, in patches, with extra clusters crowding the plateau rim and both sides of the path. | Thousands of instances in a handful of draw calls. |
+| Ground dressing (v2) | Procedural and instanced: pebbles, mushrooms (4 variants), fallen leaves, stepping stones along the path, a worn `#9a8448` fringe where dirt meets grass, grass tufts at every near tree's base, reeds and lily pads on the pond. See "Ground dressing" below. | Detail where the eye goes (rim, path, tree bases, pond) at up to 9 extra draws. |
 | Rocks | A noise-displaced icosphere (detail 3) with lilac-grey vertex colour, a crisp moss cap where normal.y > 0.86, and darker undersides (baked AO). | Matches the concept's mossy boulders. |
 | Hero props | Tripo: crop the prop from the concept, redraw it with `image_to_image` (seedream_v5, white background), then `image_to_3d` (v3.1, geometry `detailed`, texture v3.5 + delight, texture `detailed`; `extreme` for the house). The output is the **master** (about 2M tris, 4K/8K texture), and tiers are derived from it (below). | Props need authored detail, and Tripo is good at it once the input is a clean redraw. |
 
@@ -244,9 +254,191 @@ dy    = −|sin(t·1.7 + ph)| · w · .12;   ph = dot(instancePos.xz, (.23, .17)
 - MSAA 4×, HalfFloat render target.
 - `GTAOPass`: radius 0.55, distanceExponent 1.5, thickness 1.2, 12 samples, blend 0.85.
   - Alpha-card foliage, grass, impostors, sprites, sky and water are hidden from its normal pass. Otherwise cards read as solid quads and leave dark halos.
+  - **Solid hulls stand in for the hidden canopies** (see "Why the trees looked see-through"). Its normal material is `DoubleSide`, so the single-sided conifer petals count.
 - `UnrealBloomPass`: strength 0.42, radius 0.55, threshold 0.92. Only the HDR fire and torch particles exceed it.
 - `OutputPass` applies tone mapping and colour space.
 - When both AO and bloom are off, the page renders straight to the canvas.
+
+### Why the trees looked see-through (fixed in v2)
+
+The canopies were never transparent. Two bugs made them look it.
+
+1. **AO saw through the canopy.** The oak and bush leaf cards are kept out of GTAO's
+   normal/depth pass, because alpha cards there read as solid quads. With nothing in that
+   pass where the canopy is, the AO computed occlusion for the trunk, the branches and the
+   trees *behind* the canopy, and the blend pass painted those dark shapes over the leaves.
+   That is the "ghost" branches and trunks in the owner's screenshot.
+   - Fix: every oak and bush canopy gets an **AO hull**, the clump cores (icospheres at
+     0.8 r, merged per variant). It is an `InstancedMesh` sharing the leaves' `instanceMatrix`,
+     invisible in the colour pass and shown only inside GTAO's `_overrideVisibility` /
+     `_restoreVisibility`.
+   - The hull copies its leaves' visibility **before** the leaves are hidden for the pass.
+     The first version did it after, so every hull was always off. `?aoout=5` shows the
+     AO buffer, and `?aohull` paints the hulls red to check them.
+   - Conifer petals are solid, so they go into the AO pass as they are.
+2. **The bark was inside out.** `barkTube` wound its triangles facing inward, so trunks,
+   branches and roots showed their back walls and came out of AO almost black. Those were
+   the dark stubs. The winding is now counter-clockwise from outside.
+
+The canopy material itself is an **opaque cutout** and stays one:
+
+| material | settings |
+|---|---|
+| `leafMat` (oak and bush cards) | `MeshLambertMaterial`, vertex colours, canvas leaf-cluster map, `alphaTest` 0.5, `alphaToCoverage` true (the composer target has MSAA 4×), `transparent` false, depth write on, `DoubleSide`. Wind amp 0.06, rim 0.55. |
+| canopy core | opaque icosphere at **0.8 r** (was 0.9) with ±18 % noise, inside each clump, so no gap between cards shows the sky |
+| `coniferMat` | `MeshLambertMaterial`, vertex colours, opaque, `DoubleSide`. Wind amp 0.05, rim 0.4. |
+| impostors | `MeshBasicMaterial`, `alphaTest` 0.45, `transparent` false |
+
+No fade or dither is used on any tree. If a later camera needs to see through trees that
+block the player, dither only those trees (screen-door on the instances between camera and
+player). Never fade the canopy material itself.
+
+Verified with no see-through from the game and wide cameras at golden and night, on Low
+and High, plus three close angles: under an oak (`ang_oak`), from the camp floor at eye
+height (`ang_ground`), and from outside the forest across the canopies (`ang_outside`).
+
+### Trees
+
+| | oak (4 variants) | conifer (4 variants) |
+|---|---|---|
+| height | 3.5–4.7 (was 2.7–3.6) | 5.2–7.6 (was 4.2–6.0) |
+| trunk | tube r 0.27→0.1, flare 1.1, lean ±0.25 | tube r 0.2→0.12, flare 0.5 |
+| roots | 4–5 tubes, r 0.11→0.03, 0.45–0.8 long, from the flare down to y −0.12 | none (flare only) |
+| branches | 4–5, length 0.95–1.55, r 0.07→0.03, from 40–85 % up the trunk | none |
+| canopy | top clump r 1.0–1.2, one clump per branch end r 0.72–1.02, 2 fill clumps r 0.7–0.95 | 8–9 tiers, 13→6 petals |
+| leaf cards | 26 × r² per clump, size 0.62–1.0 r, placed 0.62–1.12 r out (was 0.6–1.0), so the edge is leafy and airy | (petals) |
+
+Palettes are dark → mid → light, run up the canopy height. The darks are blue now, and
+undersides also lerp toward `#4a4f8c` by `(1 − up) × 0.28 × (1 − 0.6 t)`:
+
+| | variant 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| oak | `#2c4f66` `#4f9a3c` `#b4d65a` | `#33506a` `#5a9c3e` `#c7d75d` | `#353f6e` `#468a49` `#98c656` | `#36506a` `#6d9f3b` `#d1cf5a` |
+| conifer | `#24425e` `#3f7e45` `#86b24f` | `#2c3a6a` `#3f6a7a` `#6f9c8a` | `#2b4258` `#5b8a3e` `#b5c25a` | `#283a62` `#3c6f5a` `#7fae5c` |
+
+**Placement:** a 2.35 jittered grid out to r 95, density 0.85 / 0.75 / 0.62 (r < 14 / < 30 /
+beyond). New in v2, so the forest is not one flat carpet and the hills read:
+- **glades:** past r 16, a tree is skipped with probability `smoothstep(0.42, 0.56, fbm(x·0.05 + 7.1, z·0.05 − 3.3, 2))`.
+- **open slopes:** where the ground slope is over 0.28, 45 % of trees are skipped.
+
+**Game camera:** distance 18, pitch 1.1 rad from vertical (was 16.5 and 0.8), az 45°,
+target (−0.4, 0.3, −0.9). The lower angle shows trunks, the forest floor and the clearing
+edge instead of a wall of canopy tops.
+- The hills still don't show as a skyline from it. That needs a pitch near 1.3, which
+  flattens the camp too much. They read from `wide`, through the glades, and when orbiting.
+
+### Water (ported from the fishing game)
+
+The pond uses the lake shader from `src/app/features/fishing-3d/lakeside-shaders.ts`, with
+values from `lakeside-scene.ts` and `src/app/shared/config/fishing-3d.config.ts`.
+
+- **Same as the lake:**
+  - the `waves()` function: three summed swells, directions (0.8, 0.6), (−0.4, 0.9), (0.2, −1), frequency 0.35 / 0.6 / 1.1, speed 0.9 / 1.3 / 1.7, amplitude 0.10 / 0.06 / 0.03
+  - two-layer value-noise ripples, faded out between 25 and 70 units from the camera
+  - Schlick Fresnel `0.02 + 0.98 (1 − n·v)^5` onto the analytic `skyGradient` (no reflection pass)
+  - the far bank as a dark band in the reflection
+  - sun specular with shininess 180 and specular 1.4
+  - a shallow band and a broken foam line, read on a grid of `uTexels` cells
+  - the day / dusk / night palettes, in display sRGB
+- **Different for a pond:**
+  - The shore distance comes from the baked terrain height texture (depth), not the lake's `shoreZ(x)` curve.
+  - `uWaveAmp` is 0.18, because a pond has no swell.
+  - `uBankTop` is 0.32: the ring of trees stands far higher above a pond than a lake's far bank does.
+  - `uTexels` is 20, a finer grid than the lake's, because the camp isn't pixel-snapped.
+  - The geometry is a 48 × 36 segment plane over the pond rectangle.
+  - It is transparent with depth write on, and alpha is `smoothstep(0, 0.025, depth)`.
+
+| uniform | value |
+|---|---|
+| body colour | `mix(shallow, deep, smoothstep(0, 0.55, depth))` |
+| reflection mix | `fresnel × 0.85 + 0.12` |
+| bank band | `(1 − smoothstep(0.04, uBankTop, r.y)) × 0.8` |
+| shallow band | depth < 0.12 (±0.025 jitter per cell), mixed in at 0.35 |
+| foam | depth < 0.045 and `vnoise(cell × 2.5 + t × 0.3)` > 0.45, mixed in at 0.6 |
+| light | sun direction; colour = sun colour × min(1, sun intensity / 3) |
+| sky | zenith = the time's zenith, horizon = fog colour, fog colour × 0.8 below the horizon |
+
+| palette (sRGB) | deep | shallow | foam | specular | bank | glow |
+|---|---|---|---|---|---|---|
+| day | 0.04 0.20 0.33 | 0.14 0.46 0.50 | 0.95 0.97 1.00 | 1.4 | 0.20 0.34 0.32 | 0.06 |
+| golden (= half day, half dusk) | 0.055 0.15 0.265 | 0.19 0.35 0.41 | 0.965 0.885 0.83 | 1.55 | 0.16 0.26 0.22 | 0.3 |
+| night | 0.01 0.03 0.07 | 0.03 0.09 0.13 | 0.45 0.52 0.65 | 0.9 | 0.02 0.04 0.08 | 0.04 |
+
+**The game should SHARE one water module between the fishing lake and the camp.**
+Put `waves()`, `skyGradient()`, the fragment body and the palettes in one place, such as
+`shared/three/water/`. The only per-scene inputs are the shore source (a curve, or a depth
+texture), the wave amplitude, `uBankTop`, `uTexels` and the palette. The slice has the two
+GLSL chunks (`WATER_GLSL_WAVES`, `WATER_GLSL_SKY`) and a JS twin of `waves().x`
+(`waveHeight`, for floating lily pads), ready to lift out.
+
+### Ground dressing
+
+Everything is instanced and scales with the foliage-density setting (d). Counts in the
+table are the instances drawn.
+
+| layer | where | scales with d | Low (0.35) | Medium (0.6) | High (0.85) | Ultra (1.0) |
+|---|---|---|---|---|---|---|
+| grass tufts | everywhere (tree bases first) | × d | 6 888 | 11 808 | 16 728 | 19 680 |
+| flower heads | patches + rim/path clusters | × max(0.4, d) | 798 | 1 198 | 1 697 | 1 997 |
+| ferns | rim/path + ring | × d | 170 | 292 | 414 | 488 |
+| bushes | ring | × max(0.5, d) | 119 | 143 | 202 | 240 |
+| pebbles | rim, path, dirt edge | × max(0.4, d) | 108 | 162 | 229 | 270 |
+| stepping stones | path | fixed | ≤ 22 | ≤ 22 | ≤ 22 | ≤ 22 |
+| mushroom clusters | tree bases, rim | × max(0.5, d); 2 of 4 variants under 0.5 | 36 | 89 | 128 | 151 |
+| fallen leaves | tree bases, rim, path | × d | 1 033 | 1 772 | 2 510 | 2 954 |
+| reeds / lily pads | pond | fixed | 60 / 26 | 60 / 26 | 60 / 26 | 60 / 26 |
+| butterflies | flower beds | 16 × min(1, d + 0.15), off under 0.5 | 0 | 12 | 16 | 16 |
+| pollen, falling leaves | meadow, canopy ring | on or off | off | on | on | on |
+
+- **Edge band:** `max(1 − smoothstep(0.5, 2.0, |campR − (6.4 + 0.7)|), 1 − smoothstep(0.3, 1.2, |pathDist − 1.35|))`. The plateau rim and both path edges get 90 extra flower clusters (8–23 heads each), 240 extra ferns and most of the pebbles, mushrooms and leaves.
+- **Trunk bases:** 4 grass tufts per near tree (r < 40), at 0.32–0.77 × tree scale from the trunk. They go first in the grass list, so they survive Low. 28 % of near trees also get a mushroom cluster and every near tree gets 6 fallen leaves.
+- **Path:** a worn fringe colour `#9a8448` blends in where the dirt weight is 0.12–0.82, and up to 22 flat stepping stones sit every 0.95 along the path from the camp rim, alternating 0.16 left and right. Pebbles and stepping stones share one draw.
+- **Mushrooms:** 2–4 stems with domed caps. The 4 variants are red spotted `#d8402e`, brown `#b07a4a`, orange `#e3a33c` and red spotted `#c9452f`. Low draws 2 of the 4.
+- **Fallen leaves:** a folded oval leaf, in 5 colours (`#d9772f` `#e8a63a` `#b8542a` `#c9a24a` `#9a6a34`).
+- **Pond:** 60 reed clumps (9 blades each, 2 with cattail heads) where the pond field is 0.9–1.12. 26 lily pads (r 0.2, notched) where it is under 0.78, bobbing on `waveHeight`. 8 of the pads carry a small flower. All three meshes share one bounding sphere around the pond, so they cost no draws when the pond is off-screen.
+
+### Life and ambient sound
+
+| | what | count | when |
+|---|---|---|---|
+| butterflies | instanced wing pairs flapping (rate 26) in loops around 8 flower-bed centres, colours `#f39a2c` `#f6d84a` `#f7f3ea` `#6aa3ff` `#f08cc0` | 16 × min(1, d + 0.15) | day and golden, d ≥ 0.5 |
+| birds | dark gliders (size 0.45, flap 5) on straight 170-unit passes at y 14–17 | 7 | day and golden |
+| pollen | additive motes drifting over a 28 × 28 area, 0–1.2 up | 260 | day and golden, d ≥ 0.5 |
+| falling leaves | orange-gold flutter points falling out of the canopy ring | 70 | day and golden, d ≥ 0.5 |
+| fireflies | as before | 140 | night |
+
+All of them animate in the vertex shader, with no per-frame CPU work. The butterflies
+and birds use one tiny `ShaderMaterial` mesh each.
+
+**Ambient sound hooks** (stubbed: the slice plays no audio). `window.slice.ambience.on(fn)`
+gets `{ time, beds, emitters }` on every time-of-day change, and `?audio` logs it.
+
+| id | type | where / radius | when |
+|---|---|---|---|
+| `forest_day_birds`, `leaves_wind_soft` | bed | everywhere | day |
+| `forest_evening_birds`, `leaves_wind_soft` | bed | everywhere | golden |
+| `crickets_night`, `owl_far` | bed | everywhere | night |
+| `campfire_crackle` | emitter | fire (1.0, 0.3, 0.9), r 9 | always |
+| `pond_lapping` | emitter | pond centre, r 8 | always |
+| `pond_frogs` | emitter | pond centre, r 12 | golden, night |
+| `torch_hiss` | emitter | each torch, r 3 | golden, night |
+| `bird_call` | one-shot | every 8–20 s | day, golden |
+| `leaf_rustle` | one-shot | every 5–12 s | day, golden |
+
+### Mechanics hooks (data and helpers only, no gameplay)
+
+Coordinates are **floats**, with no tile grid and no tile collision (owner decision). A
+`step` only snaps for tidy rows, and 0 places freely. All of these are on `window.slice`.
+
+| hook | what it does |
+|---|---|
+| `ZONES` | `garden`: a crop bed, rect centre (2.9, −4.3), 2.3 × 1.4, yaw −0.62. `meadow`: flowers anywhere in the grass ring from camp radius 6.2 to 13.4 that `plantableAt` allows. |
+| `plantableAt(x, z, kind)` | 0..1 for `'crop'` or `'flower'`. 0 inside a blocker (props, hero rocks, near trees, forage spots), in the pond (field < 1.25), on the path (< 1.1) or, for flowers, in the garden. Falls off with slope (0.25→0.45) and at the ring's edges. |
+| `snapPlacement(x, z, { kind, step = 0.25, radius = 0.22 })` | snaps to `step` (in the bed's own rotated frame for crops), then returns `{ x, y, z, ok, reason }`. `ok` is false when the mask is under 0.5 or the spot overlaps something already in `PLACED`. |
+| `place(id, kind, x, z, r)` | `snapPlacement` + push to `PLACED` |
+| `showZones(on)` / `?zones` / the panel checkbox | overlay: green wash and a 0.5 grid where flowers may go, a gold wash and grid on the crop bed |
+| `highlight(obj, on)` | the interactable style: an inverted-hull outline `#fff1b8` (BackSide, 0.02 thick, pulsing ±25 % at 4 rad/s), an additive ring `#ffd76a` on the ground at 0.75 × the footprint, and 10 star glints that bloom |
+| `FORAGE` | one example, `golden_mushroom` at (−2.1, 5.7): a golden spotted mushroom cluster with an emissive tint, highlighted, `respawnDays: 2` |
 
 ### Video settings (the table the game copies)
 
@@ -270,13 +462,13 @@ dy    = −|sin(t·1.7 + ph)| · w · .12;   ph = dot(instancePos.xz, (.23, .17)
 
 ### Prop tiers (masters → `models/slice/<id>.<tier>.glb`)
 
-Each tier is derived from its master with gltf-transform: `weld` → `simplify` (meshoptimizer, error 0.002→0.06 until within 15 % of the target) → `dedup` / `prune` → `textureCompress` to WebP. The script is `tools/tiers.mjs`: `node --max-old-space-size=8192 tools/tiers.mjs <master.glb> models/slice <id> [triScale]`. It needs `@gltf-transform/core`, `@gltf-transform/functions`, `@gltf-transform/extensions`, `meshoptimizer@0.22.0` and `sharp`.
+Each tier is derived from its master with gltf-transform: `weld` → `simplify` (meshoptimizer, error 0.002→0.06 until within 15 % of the target) → `dedup` / `prune` → each texture is resized with lanczos3 and given an unsharp mask (sharp `sharpen({ sigma, m1: 0.6, m2: 1.4 })`) → `textureCompress` to WebP. The script is `tools/tiers.mjs`: `node --max-old-space-size=8192 tools/tiers.mjs <master.glb> models/slice <id> [triScale]`. It needs `@gltf-transform/core`, `@gltf-transform/functions`, `@gltf-transform/extensions`, `meshoptimizer@0.22.0` and `sharp`.
 
-| tier | triangles (hero) | triangles (small props: torch, barrel = ×0.3) | texture | WebP quality |
-|---|---|---|---|---|
-| `high` | 45 000 | 13 500 | 2048 | 88 |
-| `desktop` | 15 000 | 4 500 | 1024 | 85 |
-| `phone` | 4 000 | 1 200 | 512 | 80 |
+| tier | triangles (hero) | triangles (small props: torch, barrel = ×0.3) | texture | WebP quality | unsharp sigma |
+|---|---|---|---|---|---|
+| `high` | 45 000 | 13 500 | 2048 | 88 | none |
+| `desktop` | 15 000 | 4 500 | 1024 | 88 (was 85) | 0.7 (new) |
+| `phone` | 4 000 | 1 200 | 512 | 82 (was 80) | 0.55 (new) |
 
 The masters are **not in the repo**. Each is 30–62 MB, and git-lfs is not set up for
 pmd-online. They are kept in the operator scratchpad (`slice/masters/`) and can be
@@ -322,20 +514,25 @@ WebP decode, as shown in the HUD, on a local server (no network latency).
 | tier | files total | load (headless) | prop triangles on screen |
 |---|---|---|---|
 | `high` (Ultra) | 8.27 MB | 271 ms | 306k |
-| `desktop` (High) | 3.01 MB | 120–172 ms | 102k |
-| `phone` (Low, Medium) | 0.98 MB | 73–110 ms | 28k |
+| `desktop` (High) | 3.14 MB (was 3.01, +4 % for the sharper textures) | 120–310 ms | 102k |
+| `phone` (Low, Medium) | 1.01 MB (was 0.98) | 86–210 ms | 28k |
 
-Per file, desktop tier: house 0.49 MB, well 0.55, stump table 0.47, campfire 0.55,
-log 0.54, barrel 0.25, torch 0.16. Phone tier: 0.05–0.19 MB each.
+Per file, desktop tier: house 0.51 MB, well 0.57, stump table 0.48, campfire 0.58,
+log 0.56, barrel 0.28, torch 0.16. Phone tier: 0.05–0.19 MB each.
 
 ### Frame cost per preset (1184×864 viewport)
 
-| preset | draw calls | triangles (all passes) | near trees + impostors | grass tufts + flowers |
+| preset | draw calls (v1) | triangles, all passes (v1) | near trees + impostors | grass tufts + flowers |
 |---|---|---|---|---|
-| Low | 59 | 1.28M | 166 + 538 | 6 300 + 673 |
-| Medium | 108 | 3.16M | 318 + 1 145 | 10 800 + 1 009 |
-| High | 158–161 | 5.9M | 562 + 2 271 | 15 300 + 1 430 |
-| Ultra | 158 | 14.0M (at 1.5× scale) | 1 714 + 1 418 | 18 000 + 1 683 |
+| Low | 71 (57–59) | 1.42M (1.28M) | 143 + 403 | 6 888 + 798 |
+| Medium | 127 (108) | 3.28M (3.16M) | 253 + 1 047 | 11 808 + 1 198 |
+| High | 193–199 (155–161) | 8.15M (5.9M) | 420 + 2 180 | 16 728 + 1 697 |
+| Ultra | 196 (158) | 23.3M at 1.5× scale (14.0M) | 1 524 + 1 394 | 19 680 + 1 997 |
+
+Where the v2 cost went:
+- **Low, +12 draws:** pebbles and stones (1), 2 mushroom variants, fallen leaves, the birds, and the pond group (3) when it is on screen. The forage example costs 4 (mesh, outline, ring, glints); a real game shows a highlight only on what is near the player. Low turns butterflies, pollen and falling leaves off. Triangles rose 11 %.
+- **High and Ultra:** the AO pass now draws the conifers and the canopy hulls. Before, the trees were simply missing from it, which was the bug. That plus the taller trees is most of the extra triangles. The extra draws are the same dressing, the life layer, and the AO hulls (one per oak and bush variant).
+- Pebbles use a detail-1 icosphere (80 triangles). The first try used the boulder mesh (1 280) and cost 1.1M triangles.
 
 The shots were rendered in headless Chrome with **SwiftShader (CPU)**, so the fps in
 these shots (24–37) means nothing for real GPUs. The real check is on a phone: open
@@ -345,19 +542,26 @@ triangle count is mostly shadow-pass repeats of grass and foliage: Low turns sha
 
 ### Shots (`slice-shots/`)
 
+v1:
 - `golden_high.jpg`, `night_high.jpg`, `day_medium.jpg`: the game camera at each time of day
 - `wide_high.jpg`: the whole area (pond, path, forest)
 - `golden_low_phone.jpg`: the phone preset
 - `golden_high_ui.jpg`: the page with its panels
 - `sbs_golden.jpg`, `sbs_night.jpg`, `sbs_phone.jpg`: concept vs real-time, side by side
 
+v2 (`slice-shots/v2/`):
+- `game_{golden,night}_{low,high}.jpg`, `wide_{golden,night}_{low,high}.jpg`: both cameras, both times, both ends of the presets
+- `before_after_*.jpg`: v1 left, v2 right
+- `ang_oak.jpg`, `ang_ground.jpg`, `ang_outside.jpg`: the see-through check from three close angles
+- `pond.jpg`: the water, reeds and lily pads
+- `zones.jpg`: the plantable-zone overlay and the highlighted forage example
+
 ### Known gaps vs the concept
 
-- The concept's trees are taller, airier and bluer, with visible trunks between the clumps. Ours are denser and greener.
-- The props' textures are softer than the painting at the desktop tier. Ultra uses 2048 and closes most of that gap.
-- The concept frames a tight diorama. The game camera (distance 16.5, pitch 0.8 rad) sits close to that, and the `wide` camera (distance 62) shows the larger area the owner asked for.
-- The hills are visible from the `wide` camera and while orbiting, but the forest hides most of them from the game camera.
-- Flowers and ferns around the plateau edge are sparser than in the concept.
+- v2 closed most of the v1 list: the trees are taller, bluer and airier with trunks showing, the rim and path are dressed, and the prop textures are sharpened.
+- The hills don't show as a skyline from the game camera (see "Trees"). They read from `wide`, through the glades, and when orbiting.
+- The concept's painted light shafts and soft depth haze between trees are not in. A cheap fog-volume card pass could add them later.
+- The oak canopy cores are smooth icospheres. Close up (under a tree) they read as balls with leaves on them. From the game camera they read as leafy clumps.
 
 ## Dropped
 
