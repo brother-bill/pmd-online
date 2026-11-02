@@ -176,6 +176,12 @@ const SAMPLES: Record<string, Doc> = {
         createdAt: 1767585600000,
         settledAt: null,
     },
+    pmdInstall: {
+        id: 'main',
+        installId: '6f1c2a9e-0b7d-4d8e-9a3f-2c5e7b1d4a60',
+        createdAt: '2026-11-02T12:00:00.000Z',
+        sentAt: null,
+    },
     pmdHome: {
         id: 'main',
         tier: 1,

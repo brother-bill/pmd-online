@@ -5,7 +5,7 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { wrappedValidateAjvStorage } from 'rxdb/plugins/validate-ajv';
-import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedAcquisition,
@@ -327,6 +327,15 @@ export type PmdFurnitureTransferOutcome =
  * names a transfer that was interrupted between them; see
  * pmdFurnitureTransferSchema for why neither half can be assumed.
  */
+/** This install's id (#3524); see pmdInstallSchema. */
+export interface PmdInstall {
+    id: 'main';
+    installId: string;
+    createdAt: string;
+    /** When api-time acknowledged it; null until then. */
+    sentAt?: string | null;
+}
+
 export interface PmdFurnitureTransfer {
     /** `furniture:<direction>:<instanceId>` — one row per placement moved. */
     id: string;
@@ -667,6 +676,7 @@ interface DatabaseCollections {
     pmdUnlockLedger: RxCollection<PmdUnlockLedgerRow>;
     pmdFurnitureTransfers: RxCollection<PmdFurnitureTransfer>;
     pmdTrades: RxCollection<PmdTrade>;
+    pmdInstall: RxCollection<PmdInstall>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
     pmdTownRecords: RxCollection<PmdTownRecords>;
@@ -815,6 +825,11 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         // it had.
         pmdTrades: {
             schema: pmdTradeSchema,
+        },
+        // New at version 0 (#3524): a save that predates it mints its
+        // install id on its next boot.
+        pmdInstall: {
+            schema: pmdInstallSchema,
         },
         pmdHome: {
             schema: pmdHomeSchema,

@@ -849,6 +849,24 @@ export const BALANCE = {
         stepLimitMs: 180_000,
     },
 
+    /**
+     * The player counter (#3524): the heartbeat that says "I am playing",
+     * and the "1,234 trainers · 37 online" line on the title and in the
+     * square (`PresenceHeartbeatService`, `PopulationService`).
+     */
+    presence: {
+        /** One heartbeat this often after the title screen, and one at once. */
+        heartbeatIntervalMs: 60_000,
+        /** A tab hidden this long stops beating until it is shown or focused again. */
+        hiddenPauseAfterMs: 2 * 60_000,
+        /** The counter is re-read this often while it is on screen and the tab is visible. */
+        populationPollMs: 60_000,
+        /** A live count (online, in town) below this is left out of the line. */
+        liveCountShownFrom: 3,
+        /** A heartbeat, an install or a count that has not answered by then has failed. */
+        requestTimeoutMs: 8_000,
+    },
+
     /** The service worker's update checks (doc: CLAUDE.md "Offline app shell"). */
     appUpdate: {
         /** A long session asks for a new deploy this often, and on every return to the tab. */
