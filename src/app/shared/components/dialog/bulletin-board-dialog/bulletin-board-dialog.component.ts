@@ -69,7 +69,11 @@ import { missionBoardView } from '../../../lib/missions/mission-status';
 import { claimRewardScene } from '../../../lib/missions/claim-reward-scene';
 import { RewardSceneService } from '../../../../core/services/story/reward-scene.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibStackedSectionDirective,
+    LibStackedSectionsDirective,
+} from '@singularity/ngx-ui';
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -122,9 +126,29 @@ interface BoardRow {
  * paper over it — the action column moved BESIDE the text instead of under
  * it (a row is two stated lines against one button, not three stacked
  * blocks), and every line ellipses instead of wrapping. The pinned notes
- * above the list are prose and stay prose; they sit outside the list, yield
- * their space to it, and the list keeps a one-row floor through its `.pane`
- * wrapper so a board full of notices cannot squeeze it to nothing.
+ * above the list are prose and stay prose; they sit outside the list.
+ *
+ * ## Two sections, one stack (ngx-ui `libStackedSections`)
+ *
+ * The announcements and the jobs are two `[libStackedSection]`s in the tab
+ * panel's `[libStackedSections]` stack, and the LIBRARY owns the floor: each
+ * section keeps room for one of its own rows (the first pinned note, the
+ * first `.mission`), measured, and whichever section no longer fits scrolls
+ * inside itself, is a `role="region"` with a name, and is a tab stop only
+ * while it overflows (so arrows scroll it, and Escape still reaches the
+ * dialog, because the section handles no key). Until 2026-11-01 that floor
+ * was hand-built here (`min-height: calc(92px * …)` on the `.pane`, the
+ * notes clipped under `overflow: hidden`), which is what the design system
+ * now asks reviewers to refuse (guidelines/frontend/design-system.md,
+ * "Stacked scroll regions use the library's floor"). What stays app-side is
+ * the look — the parchment notes, the row chrome, the gold claim button —
+ * and the one layout fact the lib cannot know: the jobs section GROWS
+ * (`flex: 1 1 auto`), because the cursor list inside it measures its box.
+ *
+ * The frame still declares `scroll="none"`: the list windows its rows rather
+ * than scrolling them (doc 29), and the sections' own vertical scroll is
+ * declared in the lib's stylesheet, never in this source, which is what
+ * `dialog-scroll-ownership.spec.ts` audits.
  */
 @Component({
     selector: 'app-bulletin-board-dialog',
@@ -137,6 +161,8 @@ interface BoardRow {
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
+        LibStackedSectionsDirective,
+        LibStackedSectionDirective,
     ],
     template: `
         <app-pmd-dialog-frame label="Bulletin board" scroll="none">
@@ -151,22 +177,25 @@ interface BoardRow {
                 ariaLabel="Bulletin board sections" />
             <!-- One panel per tab, so the strip's aria-controls points at
                  something and a shoulder press can land focus back in the
-                 list. It is a flex COLUMN that takes the body's leftover
-                 height, because that height is what the list measures its
-                 window against (see .pane below). -->
+                 list. It is the lib's stacked-sections container: a flex
+                 COLUMN that takes the body's leftover height (which is what
+                 the list measures its window against, see .pane below) and
+                 never grows past it, so its two sections shrink to their
+                 floors instead of pushing the dialog. -->
             <div
                 class="tab-panel"
+                libStackedSections
                 role="tabpanel"
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())">
             <!-- The pinned notes are PROSE and stay prose: they are not
                  choosable, they wrap, and they sit outside the list so the
-                 window never has to measure one of them. They yield their
-                 space to the list (flex: 0 1 auto) and the list keeps a
-                 one-row floor, so a board full of announcements cannot
-                 squeeze the postings to nothing. -->
+                 window never has to measure one of them. As a lib section
+                 they keep a one-note floor (the first note is the measured
+                 row), scroll when the rest no longer fits, and are then a
+                 named tab stop the arrows scroll. -->
             @if (tab() === 'daily') {
-            <div class="notes">
+            <div class="notes" libStackedSection label="Announcements" containOverscroll>
                 <!-- Trade Post opening notice (doc 24 §5): the town learns about
                      the counter from the board, and regulation 7-C is stated where
                      everyone reads it. -->
@@ -200,8 +229,11 @@ interface BoardRow {
             <!-- ONE list for all five tabs. A posting is two stated lines and
                  one button, so this is a cursor list and not a grid (doc 29
                  §7a); the rows are uniform by arithmetic, which is what the
-                 measured window divides by. -->
-            <div class="pane">
+                 measured window divides by. The section's floor is one
+                 .mission row (rowSelector, since the rows sit inside the
+                 <ul>); the list windows to the box above that floor, so in
+                 practice only the announcements ever scroll. -->
+            <div class="pane" libStackedSection label="Jobs" rowSelector=".mission" containOverscroll>
                 <ul
                     class="missions"
                     [appPmdCursorList]="rows()"
@@ -281,39 +313,43 @@ interface BoardRow {
             /* Carries the frame body's leftover height through to the
                list, unchanged: the notes and the pane were direct flex
                children of the body before this wrapper existed, and the
-               measured window depends on their flex rules surviving it. */
+               measured window depends on their flex rules surviving it.
+               The column, its min-height: 0 and its overflow are the lib's
+               (.lib-stacked-sections); only the share of the body is
+               stated here. */
             .tab-panel {
-                display: flex;
-                flex-direction: column;
                 flex: 1 1 auto;
-                min-height: 0;
             }
 
             /* The pinned notes YIELD to the list. They are the one part of
                this dialog that is genuinely prose — they wrap, they vary in
                length, and nobody chooses them — so they keep their natural
-               height while there is room and give it back when there is not.
+               height while there is room and give it back when there is not,
+               down to the lib's floor of one note; past that they scroll.
                They are deliberately NOT in the list: a wrapped note among
                windowed rows is precisely the variable-height row that makes
-               one measured stride a lie. */
-            .notes {
-                flex: 0 1 auto;
-                min-height: 0;
-                overflow: hidden;
-            }
+               one measured stride a lie. No rule of their own: flex, floor
+               and scroll are .lib-stacked-section's. */
 
             /* The list's container, and the reason it is here rather than on
                the <ul>: PmdCursorListDirective host-binds flex: 1 1 0 and
                min-height: 0 on the list itself (an inline style, which beats
                anything stated in this sheet) so that the measured box is
-               "what the container had left". The one-row floor therefore has
-               to live one level up, or a daily tab full of notices could
-               squeeze the postings to a list with nothing in it. */
+               "what the container had left". The floor lives one level up
+               for the same reason, and it is the lib's: one measured
+               .mission row (rowSelector), so a daily tab full of notices
+               cannot squeeze the postings to a list with nothing in it.
+               What this sheet adds is the two things the lib leaves to a
+               consumer: the section is the list's flex column (the <ul>
+               and the rail stack inside it), and it GROWS. A lib section is
+               flex: 0 1 auto — content-sized — but a measured window's
+               content is whatever the box let it render, which is circular
+               and settles on the first paint; flex-grow: 1 gives the list
+               the body's leftover height instead. */
             .pane {
                 display: flex;
                 flex-direction: column;
                 flex: 1 1 auto;
-                min-height: calc(92px * var(--ui-font-scale, 1));
             }
 
             /* Trade Post notice: a pinned card, same paper family as the

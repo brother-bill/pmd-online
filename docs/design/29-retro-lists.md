@@ -1522,9 +1522,14 @@ instead, and the spec gained an assertion rather than losing one.
   Trade Post / wrongness / town notices — is the one thing that did not go
   into the list: a wrapped note among windowed rows IS the variable-height
   row that makes one measured stride a lie. They sit above it, yield their
-  space to it (`flex: 0 1 auto`), and the list keeps a one-row floor through
-  its `.pane` wrapper so a board full of announcements cannot squeeze the
-  postings to nothing.
+  space to it (`flex: 0 1 auto`), and the list keeps a one-row floor so a
+  board full of announcements cannot squeeze the postings to nothing. Since
+  2026-11-01 that floor is ngx-ui's: the tab panel is a `libStackedSections`
+  stack and the notes and the `.pane` are its two `libStackedSection`
+  regions ("Announcements", "Jobs"), each floored at one measured row, the
+  one that overflows scrolling inside itself as a tab stop. The `.pane`
+  still grows (`flex: 1 1 auto`), because the measured window needs the
+  body's leftover height rather than a content-sized box.
 - ~~`trade-post`~~ — **SHIPPED 2026-09-14, §7b, three tabs of five.** The
   `'▲'` collision this ticket was written around never fired: the assertion
   is scoped to `th[aria-sort]`, which the rail's chevrons are not, so the
