@@ -154,4 +154,18 @@ describe('plotFrame (ticket #3303, step 2)', () => {
         expect(frame.camera).toEqual(panned);
         expect(frame.camera).not.toBe(panned);
     });
+
+    it("carries a story's cast as copies of the frame's fields, none with no story on (B3D-12)", () => {
+        const actor = {
+            id: '2', species: 'Lopunny', variant: { shiny: true }, x: 210, y: 180, dir: 'left' as const, moving: true, alpha: 0.4,
+            // Anything else the stage holds stays the stage's.
+            sprite: {},
+        };
+        const frame = plotFrame(input({ stageActors: [actor] }));
+        expect(frame.stageActors).toEqual([
+            { id: '2', species: 'Lopunny', variant: { shiny: true }, x: 210, y: 180, dir: 'left', moving: true, alpha: 0.4 },
+        ]);
+        expect(frame.stageActors[0]).not.toBe(actor);
+        expect(plotFrame(input()).stageActors).toEqual([]);
+    });
 });

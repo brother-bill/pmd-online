@@ -220,6 +220,76 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
         });
     });
 
+    describe("a story on the camp (B3D-12)", () => {
+        const cast = { id: '1', species: 'Lopunny', variant: {}, x: 150, y: 140, dir: 'left' as const, moving: false, alpha: 1 };
+
+        it("hands the director's camera to the stage-set camera while it does not follow, and takes it back when it does", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const camera = rig.scene().stageCamera;
+            const field = campTestField();
+            rig.draw();
+            expect(camera.inCinematic).toBe(false);
+            rig.frame.set(campFrame({ camera: { x: 200, y: 120, following: false } }));
+            rig.draw();
+            expect(camera.inCinematic).toBe(true);
+            // Reduced motion (the harness's camera) snaps: one step and the pivot is there.
+            camera.step(1 / 60, { x: 0, z: 0 });
+            expect(camera.pivot.x).toBeCloseTo(200 * field.worldPerPx, 9);
+            expect(camera.pivot.z).toBeCloseTo(120 * field.worldPerPx, 9);
+            // The pan moves on: the cinematic follows it.
+            rig.frame.set(campFrame({ camera: { x: 240, y: 120, following: false } }));
+            rig.draw();
+            camera.step(1 / 60, { x: 0, z: 0 });
+            expect(camera.pivot.x).toBeCloseTo(240 * field.worldPerPx, 9);
+            // The follow resumes: released, and back on the walker.
+            rig.frame.set(campFrame());
+            rig.draw();
+            expect(camera.inCinematic).toBe(false);
+            const leader = field.toWorld(120, 136);
+            camera.step(1 / 60, { x: leader.x, z: leader.z });
+            expect(camera.isReleasing).toBe(false);
+            expect(camera.pivot.x).toBeCloseTo(leader.x, 9);
+        });
+
+        it('lets go of a cinematic when the plot has no frame', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            rig.frame.set(campFrame({ camera: { x: 200, y: 120, following: false } }));
+            rig.draw();
+            expect(rig.scene().stageCamera.inCinematic).toBe(true);
+            rig.frame.set(null);
+            rig.draw();
+            expect(rig.scene().stageCamera.inCinematic).toBe(false);
+        });
+
+        it('shows no prompt chip while the cast is on stage or the camera is away; the chat still floats', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const prompt = { text: '[E] Craft', x: 150, y: 120 };
+            const chat = [{ speaker: 'self', text: 'hi' }];
+            rig.frame.set(campFrame({ prompt, chat, stageActors: [cast] }));
+            rig.draw();
+            expect(rig.el.querySelector('.prompt-chip')).toBeNull();
+            expect(rig.el.querySelectorAll('.chat-chip')).toHaveLength(1);
+            expect(rig.el.querySelector('canvas')!.getAttribute('aria-label')).not.toContain('[E] Craft');
+            rig.frame.set(campFrame({ prompt, chat, camera: { x: 200, y: 120, following: false } }));
+            rig.draw();
+            expect(rig.el.querySelector('.prompt-chip')).toBeNull();
+            // The story over: the prompt is back.
+            rig.frame.set(campFrame({ prompt, chat }));
+            rig.draw();
+            expect(rig.el.querySelector('.prompt-chip')?.textContent).toBe('[E] Craft');
+        });
+
+        it("hands the stage's cast to the scene in the frame it draws", async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            rig.frame.set(campFrame({ stageActors: [cast] }));
+            expect(rig.scene().options.source.frame()?.stageActors).toEqual([cast]);
+        });
+    });
+
     describe('Auto quality', () => {
         it('benches the camp after its warm-up and records Light under 30 fps', async () => {
             vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });

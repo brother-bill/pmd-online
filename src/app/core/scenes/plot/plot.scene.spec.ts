@@ -221,7 +221,7 @@ function welcomeFixture(historic = false) {
     const auth = { accountVersion: 1, signedIn: true, isSignedIn: () => auth.signedIn };
     const beats = new Set(['act1.tutorial', 'square.plot', ...(historic ? [HOME_ARRIVAL_BEAT] : [])]);
     const profile = { storyFlags: { 'tutorial-skip-home-pending': true, unrelated: true } };
-    const visit = { operation: 1, foreign: false }, mode = { overlay: false, walk: false };
+    const visit = { operation: 1, foreign: false }, mode = { overlay: false, walk: false, camp: false };
     const script = new StoryScript({ instant: key => key }, { hero: { species: 'Charmander', dexNo: 4, name: 'Hero' }, partner: { species: 'Pikachu', dexNo: 25, name: 'Partner' } });
     const say = vi.fn(async (_lines: unknown[]) => ({}));
     const walkTo = vi.fn(async () => undefined);
@@ -236,7 +236,7 @@ function welcomeFixture(historic = false) {
         home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk, toggle: vi.fn() },
         // The camp pilot ships empty: the real `onDistrictReady` asks and attaches nothing.
         terrain: terrainFor('forest'),
-        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), toggle: vi.fn() },
+        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), toggle: vi.fn(), isOpen: () => mode.camp },
         bindings: { actionFor: vi.fn(() => undefined), buttonsFor: () => [] },
         isUiCaptured: () => false,
         save: { getStoryFlag: async () => profile.storyFlags['tutorial-skip-home-pending'], getHome: async () => ({ tier: 0 }), mutateProfile: mutate },
@@ -267,6 +267,24 @@ describe('the real unpaid 2D home welcome consumes only its owned pending presen
         if (reason === 'foreign') f.visit.foreign = true; if (reason === 'room') f.scene.roomScene = true;
         if (reason === 'overlay') f.mode.overlay = true; if (reason === 'walk') f.mode.walk = true;
         await f.play(); expect(f.say).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
+    });
+    it("plays with the camp's 3D view open, which draws its cast and its camera (B3D-12)", async () => {
+        const f = welcomeFixture();
+        f.mode.camp = true;
+        await f.play();
+        expect(f.say).toHaveBeenCalledTimes(2);
+        expect(f.beats.has(HOME_ARRIVAL_BEAT)).toBe(true);
+        expect(f.profile.storyFlags['tutorial-skip-home-pending']).toBe(false);
+    });
+    it.each(['overlay', 'walk'])("stops when a room's 3D view (%s) opens mid-welcome, even over the camp's", async reason => {
+        const f = welcomeFixture(); let release!: () => void;
+        f.mode.camp = true;
+        const held = new Promise<void>(resolve => { release = resolve; });
+        f.say.mockImplementationOnce(async () => { await held; return {}; });
+        const work = f.play(); await vi.waitFor(() => expect(f.say).toHaveBeenCalled());
+        if (reason === 'overlay') f.mode.overlay = true; else f.mode.walk = true;
+        release(); await expect(work).rejects.toThrow('Scene load visit cancelled');
+        expect(f.markBeat).not.toHaveBeenCalled(); expect(f.mutate).not.toHaveBeenCalled();
     });
     it.each(['visit', 'account', 'session', 'save', 'shutdown'])('leaves pending after %s interrupts actual welcome playback', async reason => {
         const f = welcomeFixture(); let release!: () => void;
@@ -531,7 +549,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             }] },
             visits: { plotKey: () => 'owner' },
             friendPlots: { lot: () => null },
-            cameras: { main: { midPoint: { x: 480, y: 300 }, _follow: sprite } },
+            cameras: { main: { scrollX: 160, scrollY: 120, width: 640, height: 360, _follow: sprite } },
         });
         // `chatBubbles` is the district's getter over its chat layer.
         Object.defineProperty(f.scene, 'chatBubbles', { value: { describe: () => [{ speakerId: 'self', text: 'hello', metrics: null }] } });
@@ -544,11 +562,20 @@ describe('the outdoor plot and the camp 3D view', () => {
             prompt: { text: '[E] Sign', x: 300, y: 200 },
             chat: [{ speaker: 'self', text: 'hello' }],
             pickups: [{ id: 'twig-pile', itemId: 'twigs', x: 160, y: 360 }],
+            stageActors: [],
             camera: { x: 480, y: 300, following: true },
         });
-        // A cutscene's pan: the camera has let go of the walker.
-        Object.assign(f.scene, { cameras: { main: { midPoint: { x: 100, y: 90 }, _follow: null } } });
+        // A cutscene's pan: the camera has let go of the walker. Its centre is
+        // read off the scroll the pan writes, not the `midPoint` only a
+        // rendered frame updates, which a headless step never runs.
+        Object.assign(f.scene, { cameras: { main: { midPoint: { x: 480, y: 300 }, scrollX: -220, scrollY: -90, width: 640, height: 360, _follow: null } } });
         expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene).camera).toEqual({ x: 100, y: 90, following: false });
+        // A story's cast on the stage, as copies.
+        const cast = { id: '1', species: 'Lopunny', variant: { shiny: false }, x: 200, y: 210, dir: 'left', moving: true, alpha: 0.5 };
+        Object.assign(f.scene, { sceneStage: { actorFrames: () => [cast] } });
+        const staged = Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene).stageActors;
+        expect(staged).toEqual([cast]);
+        expect(staged[0]).not.toBe(cast);
         // No walker: no frame.
         Object.assign(f.scene, { player: undefined });
         expect(Reflect.get(PlotScene.prototype, 'campFrame').call(f.scene)).toBeNull();

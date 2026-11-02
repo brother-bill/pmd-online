@@ -1530,3 +1530,14 @@ describe('a South resize refits the camera and leaves the walker where it stood'
         expect(body.setVelocity).not.toHaveBeenCalled();
     });
 });
+
+describe("a story's cast, for a renderer other than Phaser (ticket #3303, B3D-12)", () => {
+    it("is the stage's actors while a story holds it, and nobody without one", () => {
+        const scene = Object.create(DistrictScene.prototype) as DistrictScene;
+        const frames = Reflect.get(DistrictScene.prototype, 'stageActorFrames') as () => unknown[];
+        expect(frames.call(scene)).toEqual([]);
+        const cast = [{ id: '1', species: 'Pikachu', variant: {}, x: 4, y: 8, dir: 'down', moving: false, alpha: 1 }];
+        Object.assign(scene, { sceneStage: { actorFrames: () => cast } });
+        expect(frames.call(scene)).toBe(cast);
+    });
+});

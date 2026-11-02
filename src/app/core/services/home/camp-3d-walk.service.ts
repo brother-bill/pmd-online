@@ -9,7 +9,14 @@ import { HOME_3D_DEVICE } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import type { Home3dYardHouse } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
-import type { WalkChatLine, WalkKeyedActorFrame, WalkLeaderFrame, WalkPickupFrame, WalkPromptFrame } from './walk-frame';
+import type {
+    WalkChatLine,
+    WalkKeyedActorFrame,
+    WalkLeaderFrame,
+    WalkPickupFrame,
+    WalkPromptFrame,
+    WalkStageActorFrame,
+} from './walk-frame';
 
 /** A point in plot-world px: the camp painting's own pixels. */
 export interface PlotPoint {
@@ -63,6 +70,8 @@ export interface PlotFacts {
  *  - `chat`: the lines floating over the walker and the ghosts.
  *  - `pickups`: the ground pickups the 2D camp has drawn (step 6), each
  *    with its material, gone the frame after it is taken.
+ *  - `stageActors`: a story's cast on the plot's `CutsceneStage`, empty
+ *    with no story playing (B3D-12).
  *  - `camera`: Phaser's main camera — its centre, and whether it follows
  *    the walker or a cutscene has panned it away (B3D-12).
  */
@@ -74,6 +83,7 @@ export interface PlotFrame {
     readonly prompt: WalkPromptFrame | null;
     readonly chat: readonly WalkChatLine[];
     readonly pickups: readonly WalkPickupFrame[];
+    readonly stageActors: readonly WalkStageActorFrame[];
     readonly camera: PlotPoint & { readonly following: boolean };
 }
 

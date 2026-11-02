@@ -147,6 +147,7 @@ function plotFrame(): PlotFrame {
         prompt: null,
         chat: [],
         pickups: [],
+        stageActors: [],
         camera: { x: 0, y: 0, following: true },
     };
 }
@@ -365,6 +366,34 @@ describe('Camp3dScene — on the heightfield', () => {
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
         expect(scene.cameraState().y).toBeCloseTo(pivotY + STAGE_SET_CAMERA.startDistance * Math.cos(STAGE_SET_CAMERA.pitch), 6);
+        scene.dispose();
+    });
+});
+
+describe("Camp3dScene — a story's cast (B3D-12)", () => {
+    it('draws the stage actors on the ground beside everybody else, hides one faded out, and strikes them with the set', async () => {
+        const cast = (id: string, x: number, alpha: number) => ({ ...body, id, x, y: 300, alpha });
+        let stageActors = [cast('1', 40, 1), cast('2', 64, 0)];
+        const { scene, three } = build({ frame: () => ({ ...plotFrame(), stageActors }) });
+        await run(scene);
+        expect(scene.counts()).toMatchObject({ actors: 5, actorsShown: 5 });
+        const drawn = () => {
+            let shown = 0;
+            three.traverseVisible(object => {
+                if (object instanceof THREE.Mesh && object.material instanceof THREE.ShaderMaterial && 'uAnchor' in object.material.uniforms) shown++;
+            });
+            return shown;
+        };
+        // Loaded, but the faded-out one is not drawn.
+        expect(drawn()).toBe(4);
+        stageActors = [cast('1', 40, 1), cast('2', 64, 0.5)];
+        tick!(16 * 10);
+        expect(drawn()).toBe(5);
+        // The story ends: its cast goes, everybody else stays.
+        stageActors = [];
+        tick!(16 * 11);
+        expect(scene.counts()).toMatchObject({ actors: 3, actorsShown: 3 });
+        expect(drawn()).toBe(3);
         scene.dispose();
     });
 });
