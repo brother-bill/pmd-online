@@ -21,6 +21,7 @@ function frame(leader: { x: number; y: number }, ghosts: { id: string; x: number
         residents: residents.map(resident => ({ ...body, ...resident })),
         prompt: null,
         chat: [],
+        pickups: [],
         camera: { x: 0, y: 0, following: true },
     };
 }

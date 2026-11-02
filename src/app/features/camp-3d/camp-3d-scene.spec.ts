@@ -144,6 +144,7 @@ function plotFrame(): PlotFrame {
         residents: [{ ...body, id: 'resident', x: 150, y: 150 }],
         prompt: null,
         chat: [],
+        pickups: [],
         camera: { x: 0, y: 0, following: true },
     };
 }
