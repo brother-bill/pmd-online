@@ -31,8 +31,9 @@ const FEATURE_DIR = join(APP_ROOT, 'src/app/features/fishing-3d');
 const HOME_FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
 /**
  * Every lazy 3D feature: the only folders outside the lib that may hold
- * three. `camp-3d` is the camp's ground (ticket #3303): three.js too, so
- * it is lazy like the others and never reaches the main chunk.
+ * three. `camp-3d` is the camp's view (ticket #3303): three.js too, so it
+ * is lazy like the others and never reaches the main chunk; its one door
+ * is the camp walk host's @defer (`camp-3d-chunk.spec.ts`).
  */
 const LAZY_3D_DIRS = [
     FEATURE_DIR,
@@ -51,6 +52,12 @@ const MAIN_CHUNK_GATES = [
     join(APP_ROOT, 'src/app/core/services/home/home-3d-capability.ts'),
     join(APP_ROOT, 'src/app/core/services/colosseum/colosseum-3d-view.service.ts'),
 ];
+/**
+ * Spec-only helpers (`src/testing`): bundled into no chunk, so a fixture there
+ * may build a real three.js piece (the camp view's harness hands its fake
+ * scene a real `StageSetCamera`).
+ */
+const SPEC_HELPERS_DIR = join(APP_ROOT, 'src/testing');
 /** The three.js half of the shared lib (F3D-2): lazy with the view, never main. */
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'lakeside-view.component.ts');
@@ -142,6 +149,7 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         const importsThree = /from\s+['"]three(?:\/[^'"]*)?['"]|import\(\s*['"]three/;
         const offenders = sourceFiles(appDir)
             .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => !path.startsWith(SPEC_HELPERS_DIR + sep))
             .filter(path => importsThree.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(offenders).toEqual([]);
@@ -152,6 +160,7 @@ describe('Lakeside 3D lazy chunk (doc 44 §8)', () => {
         const importsLib = /from\s+['"][^'"]*\/lib\/three\/[^'"]*['"]|import\(\s*['"][^'"]*\/lib\/three\//;
         const offenders = sourceFiles(appDir)
             .filter(path => !LAZY_3D_DIRS.some(dir => path.startsWith(dir + sep)) && !path.startsWith(THREE_LIB_DIR + sep))
+            .filter(path => !path.startsWith(SPEC_HELPERS_DIR + sep))
             .filter(path => !MAIN_CHUNK_GATES.includes(path))
             .filter(path => importsLib.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));

@@ -5,6 +5,7 @@ vi.mock('phaser', async () =>
 );
 import Phaser from 'phaser';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
+import { CAMP_RENDERER_STORAGE_KEY, CampRendererPreferenceService } from '../home/camp-renderer-preference.service';
 import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
 import { Home3dWalkService } from '../home/home-3d-walk.service';
@@ -79,6 +80,9 @@ function setup() {
     };
     const homeRenderer = new HomeRendererPreferenceService();
     vi.spyOn(homeRenderer, 'setRenderer');
+    const campRenderer = new CampRendererPreferenceService();
+    vi.spyOn(campRenderer, 'setRenderer');
+    const camp3dWalk = { close: vi.fn(async () => { order.push('camp 3d closed'); }), dismissInterruption: vi.fn() };
     const service = Object.create(TestApiService.prototype) as TestApiService;
     Object.assign(service, {
         scenes: { getCurrentScene: () => current }, dialogs, save,
@@ -86,6 +90,8 @@ function setup() {
         db: { clearRunState: vi.fn(async () => {}) },
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,
+        campRenderer,
+        camp3dWalk,
         colosseumGate: { useTestGate: vi.fn() },
         colosseumView: { setChoice: vi.fn(), close: vi.fn(async () => {}) },
         mapPreview: { end: vi.fn() },
@@ -113,7 +119,7 @@ function setup() {
         (HubWorldScene.prototype as unknown as {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
-    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, service, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, service, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
@@ -135,6 +141,17 @@ describe('installed resetGame lifecycle', () => {
         await h.reset();
         expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+    });
+
+    it('walks the camp in 2D after every reset too, its 3D view closed before the wipe (ticket #3303)', async () => {
+        const h = setup();
+        await h.reset();
+        expect(h.campRenderer.setRenderer).toHaveBeenCalledExactlyOnceWith('2d');
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('2d');
+        expect(h.camp3dWalk.close).toHaveBeenCalledOnce();
+        expect(h.camp3dWalk.dismissInterruption).toHaveBeenCalledOnce();
+        expect(h.order.indexOf('camp 3d closed')).toBeLessThan(h.order.indexOf('wipe'));
+        localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
     });
 
     it('settles real story batches and staging before wiping, restoring input', async () => {
@@ -230,6 +247,7 @@ describe('installed resetGame lifecycle', () => {
         // event on a zero-delay task when real renderer storage changes.
         // Its task must not be mistaken for a leaked reset dialog timer.
         h.homeRenderer.setRenderer('2d');
+        h.campRenderer.setRenderer('2d');
         await vi.advanceTimersByTimeAsync(0);
         const failure = new Error('entry staging failed');
         Object.assign(h.scene, { maybePlayStoryCutscenes: async () => { throw failure; } });

@@ -533,3 +533,52 @@ describe('Camp3dScene — the look', () => {
         scene.dispose();
     });
 });
+
+describe('Camp3dScene — what the view reads (B3D-10)', () => {
+    it('calls `framed` after every drawn frame, with the camera where it drew', async () => {
+        const order: string[] = [];
+        const { scene } = build({ framed: () => order.push(`framed:${scene.frameCount()}`) });
+        await run(scene, 3);
+        expect(order).toEqual(['framed:1', 'framed:2', 'framed:3']);
+        scene.dispose();
+    });
+
+    it('projects a plot px to the canvas through the drawn camera: the leader near the middle, a point behind the lens nowhere', async () => {
+        const { scene } = build();
+        await run(scene);
+        scene.resize(640, 360, 1);
+        tick!(16 * 4);
+        const leader = plotFrame().leader;
+        const at = scene.plotToCanvas(leader.x, leader.y, 0, 640, 360)!;
+        // The camera follows the leader: its feet are on screen, and the
+        // point over its head stands higher on the canvas than its feet.
+        expect(at.x).toBeGreaterThan(0);
+        expect(at.x).toBeLessThan(640);
+        expect(at.y).toBeGreaterThan(0);
+        expect(at.y).toBeLessThan(360);
+        expect(scene.plotToCanvas(leader.x, leader.y, 1, 640, 360)!.y).toBeLessThan(at.y);
+        // Far behind the camera (it looks from +z): not on the canvas.
+        expect(scene.plotToCanvas(leader.x, leader.y + 100_000, 0, 640, 360)).toBeNull();
+        scene.dispose();
+    });
+
+    it('benches the frames drawn in a window, and a disposed scene resolves its benches to null', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const { scene } = build();
+            const internals = scene as unknown as { renderer: { info: unknown } };
+            internals.renderer.info = { render: { calls: 38 } };
+            scene.start();
+            const bench = scene.bench(500);
+            for (let n = 1; n <= 5; n++) tick!(16 * n);
+            await vi.advanceTimersByTimeAsync(500);
+            await expect(bench).resolves.toMatchObject({ frames: 5, drawCalls: 38, bufferPx: { width: 640, height: 360 } });
+            const pending = scene.bench(500);
+            scene.dispose();
+            await expect(pending).resolves.toBeNull();
+            await expect(scene.bench(10)).resolves.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+});

@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, effect, inject, signal, untracked } from '@angular/core';
+import { Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
@@ -89,8 +89,8 @@ export interface PlotSceneSource {
 
 /**
  * The camps in the pilot, as the service and the scene read them. A token
- * over `CAMP_3D_TERRAINS` (shipping empty), so a spec can put a camp in the
- * pilot without mocking the config module.
+ * over `CAMP_3D_TERRAINS` (Forest), so a spec can put a camp in or out of
+ * the pilot without mocking the config module.
  */
 export const CAMP_3D_PILOT_TERRAINS = new InjectionToken<readonly TerrainId[]>('CAMP_3D_PILOT_TERRAINS', {
     providedIn: 'root',
@@ -123,13 +123,22 @@ export class Camp3dWalkService extends FullViewHost {
     /** The lost-context alert is up. */
     readonly interrupted = signal(false);
 
+    /**
+     * Could the camp be shown in 3D right now — a pilot camp attached, a
+     * device that can draw it, the switch on and the editor closed? What
+     * the toggle checks, and while the 2D camp is up, what puts the dock's
+     * "3D view (preview)" button on screen (`Camp3dWalkOfferComponent`).
+     */
+    readonly offered = computed(() => {
+        const source = this.source();
+        return !!source && this.pilots(source.facts().terrainId) && this.capable()
+            && this.overlay.enabled() && !this.editor.open();
+    });
+
     constructor() {
         super();
         effect(() => {
-            const source = this.source();
-            const show = !!source && this.pilots(source.facts().terrainId) && this.capable()
-                && this.overlay.enabled() && this.preference.renderer() === '3d'
-                && !this.editor.open() && !this.lost();
+            const show = this.offered() && this.preference.renderer() === '3d' && !this.lost();
             untracked(() => {
                 if (show && !this.isOpen()) void this.open();
                 else if (!show && this.isOpen()) void this.close();
@@ -170,12 +179,17 @@ export class Camp3dWalkService extends FullViewHost {
 
     /** J / L3 outdoors: to the OTHER view than the one on screen, stored. After a lost context that is 3D. */
     toggle(): void {
-        const source = this.source();
-        if (!source || !this.pilots(source.facts().terrainId) || !this.capable()
-            || !this.overlay.enabled() || this.editor.open()) return;
+        if (!untracked(this.offered)) return;
         const showing3d = this.preference.renderer() === '3d' && !this.lost();
         this.recover();
         this.preference.setRenderer(showing3d ? '2d' : '3d');
+    }
+
+    /** The dock's "3D view (preview)": an explicit choice, so it is stored, and it clears a lost context's hold. */
+    to3d(): void {
+        if (!untracked(this.offered)) return;
+        this.recover();
+        this.preference.setRenderer('3d');
     }
 
     /** The walk chip's "2D view": an explicit choice, so it is stored. */

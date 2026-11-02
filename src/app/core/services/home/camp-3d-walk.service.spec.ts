@@ -48,25 +48,33 @@ function setup(opts: { block?: Home3dDeviceBlock | null; pilot?: readonly Terrai
 }
 
 describe('the camp pilot list (ticket #3303)', () => {
-    it('ships empty, so no camp attaches and nothing changes for a player', () => {
-        expect(CAMP_3D_TERRAINS).toEqual([]);
-        expect(isCamp3dTerrain('forest')).toBe(false);
-        expect(isCamp3dTerrain('forest', ['forest'])).toBe(true);
+    it('ships Forest on (B3D-10), and no other camp', () => {
+        expect(CAMP_3D_TERRAINS).toEqual(['forest']);
+        expect(isCamp3dTerrain('forest')).toBe(true);
+        expect(isCamp3dTerrain('cliff')).toBe(false);
+        expect(isCamp3dTerrain('forest', [])).toBe(false);
         expect(isCamp3dTerrain('cliff', ['forest'])).toBe(false);
     });
 
-    it('is what the service reads by default', () => {
+    it('is what the service reads by default: Forest is offered, and still opens nothing until chosen', () => {
+        localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
         TestBed.configureTestingModule({ providers: [
             { provide: HomeEditorStore, useValue: { open: signal(false) } },
             { provide: HOME_3D_DEVICE, useValue: () => null },
         ] });
         const walk = TestBed.inject(Camp3dWalkService);
-        expect(walk.pilots('forest')).toBe(false);
+        expect(walk.pilots('forest')).toBe(true);
+        expect(walk.pilots('cliff')).toBe(false);
         TestBed.inject(Home3dOverlayService).setForced(true);
-        TestBed.inject(CampRendererPreferenceService).setRenderer('3d');
         walk.attachSource(source('forest'));
         TestBed.tick();
+        expect(walk.offered()).toBe(true);
         expect(walk.isOpen()).toBe(false);
+        TestBed.inject(CampRendererPreferenceService).setRenderer('3d');
+        TestBed.tick();
+        expect(walk.isOpen()).toBe(true);
+        localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
+        TestBed.resetTestingModule();
     });
 });
 
@@ -292,6 +300,67 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         await walk.leavePlot();
         expect(walk.plotFacts()).toBeNull();
         expect(walk.plotFrame()).toBeNull();
+    });
+
+    it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on, the editor shut', () => {
+        const { walk, overlay, editorOpen, flush } = setup();
+        expect(walk.offered()).toBe(false);
+        walk.attachSource(source('cliff'));
+        flush();
+        expect(walk.offered()).toBe(false);
+        walk.attachSource(source('forest'));
+        flush();
+        expect(walk.offered()).toBe(true);
+        editorOpen.set(true);
+        expect(walk.offered()).toBe(false);
+        editorOpen.set(false);
+        overlay.setForced(false);
+        // The balance flag ships on, so the switch stays on without the force.
+        expect(walk.offered()).toBe(overlay.enabled());
+        overlay.setForced(true);
+        expect(walk.offered()).toBe(true);
+    });
+
+    it('is never offered on a device that cannot draw it', () => {
+        const { walk, flush } = setup({ block: 'no-webgl' });
+        walk.attachSource(source());
+        flush();
+        expect(walk.offered()).toBe(false);
+    });
+
+    it('the dock\'s "3D view (preview)" stores 3D and opens, and clears a lost context\'s hold', () => {
+        const { walk, preference, flush } = setup();
+        walk.attachSource(source());
+        flush();
+        walk.to3d();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
+        walk.contextLost();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(walk.interrupted()).toBe(true);
+        walk.to3d();
+        flush();
+        expect(walk.interrupted()).toBe(false);
+        expect(walk.isOpen()).toBe(true);
+        expect(preference.choice()).toBe('3d');
+    });
+
+    it('the dock\'s "3D view (preview)" does nothing off the pilot or with the editor open', () => {
+        const { walk, preference, editorOpen, flush } = setup();
+        walk.attachSource(source('cliff'));
+        flush();
+        walk.to3d();
+        flush();
+        expect(preference.choice()).toBeNull();
+        walk.attachSource(source('forest'));
+        editorOpen.set(true);
+        flush();
+        walk.to3d();
+        flush();
+        expect(preference.choice()).toBeNull();
+        expect(walk.isOpen()).toBe(false);
     });
 
     it('serves the facts and the frame the scene registered', () => {

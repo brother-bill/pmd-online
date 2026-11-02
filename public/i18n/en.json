@@ -4576,7 +4576,15 @@
                 "lot-sold": "Sold",
                 "walk-position": "Leader at column {{x}}, row {{y}}. Current prompt: {{prompt}}.",
                 "walk-controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact and {{view}} to return to 2D.",
-                "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control."
+                "controls-short": "Aim with {{aim}} or W A S D; {{place}} places. {{controls}} lists every control.",
+                "camp": {
+                    "description": "{{camp}} in three dimensions, a preview.",
+                    "loading": "Building the camp.",
+                    "to-3d": "3D view (preview)",
+                    "turn-left": "Turn camera left",
+                    "turn-right": "Turn camera right",
+                    "controls": "Walk with the arrow keys or W, A, S, D. Use {{interact}} to interact, {{turnLeft}} and {{turnRight}} to turn the camera, and {{view}} to return to 2D."
+                }
             }
         },
         "fishing": {
@@ -7674,7 +7682,8 @@
                 "fishing": "Fishing",
                 "global": "Everywhere",
                 "home3d": "Home in 3D",
-                "colosseum": "Colosseum"
+                "colosseum": "Colosseum",
+                "camp3d": "Camp in 3D"
             },
             "action": {
                 "homeUp": "Move up",
@@ -7711,7 +7720,9 @@
                 "colosseumControl": "Colosseum: take or hand back control",
                 "colosseumPause": "Colosseum: pause or resume the bout",
                 "colosseumView3d": "Colosseum: 2D or 3D view",
-                "colosseumItem": "Colosseum: use a seed or orb next turn"
+                "colosseumItem": "Colosseum: use a seed or orb next turn",
+                "campCameraTurnLeft": "3D camp camera: turn left",
+                "campCameraTurnRight": "3D camp camera: turn right"
             },
             "key": {
                 "arrowUp": "Up Arrow",
@@ -7731,7 +7742,9 @@
                 "insert": "Insert",
                 "ctrl": "Ctrl",
                 "alt": "Alt",
-                "shift": "Shift"
+                "shift": "Shift",
+                "comma": "Comma",
+                "period": "Full stop"
             },
             "pad": {
                 "a": "A button",
@@ -7750,11 +7763,14 @@
                 "dpadDown": "D-pad down",
                 "dpadLeft": "D-pad left",
                 "dpadRight": "D-pad right",
-                "other": "Button {{n}}"
+                "other": "Button {{n}}",
+                "rightStickLeft": "Right stick left",
+                "rightStickRight": "Right stick right"
             },
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
-                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too."
+                "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
+                "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recentre the camera too."
             }
         },
         "partner_select": {

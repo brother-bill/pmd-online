@@ -3691,7 +3691,15 @@
                 "lot-sold": "Vendida",
                 "walk-position": "Líder en la columna {{x}}, fila {{y}}. Indicación actual: {{prompt}}.",
                 "walk-controls": "Camina con las flechas o W, A, S, D. Usa {{interact}} para interactuar y {{view}} para volver a 2D.",
-                "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles."
+                "controls-short": "Apunta con {{aim}} o W A S D; {{place}} coloca. {{controls}} muestra todos los controles.",
+                "camp": {
+                    "description": "{{camp}} en tres dimensiones, una vista previa.",
+                    "loading": "Construyendo el campamento.",
+                    "to-3d": "Vista 3D (prueba)",
+                    "turn-left": "Girar la cámara a la izquierda",
+                    "turn-right": "Girar la cámara a la derecha",
+                    "controls": "Camina con las flechas o con W, A, S, D. Usa {{interact}} para interactuar, {{turnLeft}} y {{turnRight}} para girar la cámara, y {{view}} para volver a 2D."
+                }
             }
         },
         "fishing": {
@@ -6789,7 +6797,8 @@
                 "fishing": "Pesca",
                 "global": "En todas partes",
                 "home3d": "Casa en 3D",
-                "colosseum": "Coliseo"
+                "colosseum": "Coliseo",
+                "camp3d": "Campamento en 3D"
             },
             "action": {
                 "homeUp": "Mover arriba",
@@ -6826,7 +6835,9 @@
                 "colosseumControl": "Coliseo: tomar o devolver el control",
                 "colosseumPause": "Coliseo: pausar o reanudar el combate",
                 "colosseumView3d": "Coliseo: vista 2D o 3D",
-                "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno"
+                "colosseumItem": "Coliseo: usar una semilla u orbe el próximo turno",
+                "campCameraTurnLeft": "Cámara 3D del campamento: girar a la izquierda",
+                "campCameraTurnRight": "Cámara 3D del campamento: girar a la derecha"
             },
             "key": {
                 "arrowUp": "Flecha arriba",
@@ -6846,7 +6857,9 @@
                 "insert": "Insertar",
                 "ctrl": "Ctrl",
                 "alt": "Alt",
-                "shift": "Mayús"
+                "shift": "Mayús",
+                "comma": "Coma",
+                "period": "Punto"
             },
             "pad": {
                 "a": "Botón A",
@@ -6865,11 +6878,14 @@
                 "dpadDown": "Cruceta abajo",
                 "dpadLeft": "Cruceta izquierda",
                 "dpadRight": "Cruceta derecha",
-                "other": "Botón {{n}}"
+                "other": "Botón {{n}}",
+                "rightStickLeft": "Stick derecho a la izquierda",
+                "rightStickRight": "Stick derecho a la derecha"
             },
             "intro": {
                 "homeTouch": "En una pantalla táctil, toca una casilla para llevar el cursor allí y usa los botones con nombre del editor.",
-                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan."
+                "home3d": "Con el ratón o con el dedo: señala la habitación para apuntar, haz clic o toca para colocar, arrastra con el botón derecho o con dos dedos para deslizar la habitación de lado, y usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también acercan y alejan.",
+                "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara."
             }
         },
         "partner_select": {

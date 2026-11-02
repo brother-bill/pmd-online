@@ -3691,7 +3691,15 @@
                 "lot-sold": "売約済み",
                 "walk-position": "リーダーは{{x}}列、{{y}}行にいます。現在の案内: {{prompt}}。",
                 "walk-controls": "矢印キーかW、A、S、Dで歩きます。{{interact}}で調べ、{{view}}で2Dに戻ります。",
-                "controls-short": "ねらう: {{aim}}、W A S D。置く: {{place}}。{{controls}}ですべての操作を表示します。"
+                "controls-short": "ねらう: {{aim}}、W A S D。置く: {{place}}。{{controls}}ですべての操作を表示します。",
+                "camp": {
+                    "description": "{{camp}}の3D表示（おためし）。",
+                    "loading": "キャンプをつくっています。",
+                    "to-3d": "3D表示（おためし）",
+                    "turn-left": "カメラを左にまわす",
+                    "turn-right": "カメラを右にまわす",
+                    "controls": "矢印キーかW・A・S・Dで歩きます。{{interact}}で調べる、{{turnLeft}}と{{turnRight}}でカメラをまわす、{{view}}で2Dにもどります。"
+                }
             }
         },
         "fishing": {
@@ -6789,7 +6797,8 @@
                 "fishing": "つり",
                 "global": "どこでも",
                 "home3d": "3Dのハウス",
-                "colosseum": "コロシアム"
+                "colosseum": "コロシアム",
+                "camp3d": "3Dのキャンプ"
             },
             "action": {
                 "homeUp": "上に移動",
@@ -6826,7 +6835,9 @@
                 "colosseumControl": "コロシアム：操作する／AIに　もどす",
                 "colosseumPause": "コロシアム：試合を　一時停止／再開",
                 "colosseumView3d": "コロシアム：2D/3Dビュー切り替え",
-                "colosseumItem": "コロシアム：次のターンに　タネや　たまを　使う"
+                "colosseumItem": "コロシアム：次のターンに　タネや　たまを　使う",
+                "campCameraTurnLeft": "3Dキャンプのカメラ: 左にまわす",
+                "campCameraTurnRight": "3Dキャンプのカメラ: 右にまわす"
             },
             "key": {
                 "arrowUp": "上矢印",
@@ -6846,7 +6857,9 @@
                 "insert": "Insertキー",
                 "ctrl": "Ctrlキー",
                 "alt": "Altキー",
-                "shift": "Shiftキー"
+                "shift": "Shiftキー",
+                "comma": "カンマ",
+                "period": "ピリオド"
             },
             "pad": {
                 "a": "Aボタン",
@@ -6865,11 +6878,14 @@
                 "dpadDown": "十字キー下",
                 "dpadLeft": "十字キー左",
                 "dpadRight": "十字キー右",
-                "other": "ボタン{{n}}"
+                "other": "ボタン{{n}}",
+                "rightStickLeft": "右スティック左",
+                "rightStickRight": "右スティック右"
             },
             "intro": {
                 "homeTouch": "タッチ画面では、マスをタップしてカーソルを動かし、エディターの名前つきボタンを使ってください。",
-                "home3d": "マウスや指でも操作できます。部屋をさしてねらい、クリックかタップで置きます。右ボタンドラッグか2本指で部屋を横にずらし、ホイールかピンチでズームします。左上のカメラボタンでもズームイン・ズームアウトできます。"
+                "home3d": "マウスや指でも操作できます。部屋をさしてねらい、クリックかタップで置きます。右ボタンドラッグか2本指で部屋を横にずらし、ホイールかピンチでズームします。左上のカメラボタンでもズームイン・ズームアウトできます。",
+                "camp3d": "キャンプは2Dと同じように歩けます。マウスや指でも操作できます。ホイールかピンチでズームします。左上のカメラボタンでもカメラをまわす・ズーム・もどすができます。"
             }
         },
         "partner_select": {

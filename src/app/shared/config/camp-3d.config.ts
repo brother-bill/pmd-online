@@ -266,4 +266,47 @@ export const CAMP_3D = {
     houseCalls: 1,
     sceneryCalls: 2,
     worldCalls: 2 + 8 * 3 + 11,
+    /**
+     * The view (`Camp3dViewComponent`, B3D-10): the town's lighting phase
+     * (`lightingPhaseAtTime`) as the camp's time of day — dawn and night
+     * are the town's dark keyframes, evening and dusk its warm ones — and
+     * how often the view asks the clock again, in ms.
+     */
+    phaseTimes: {
+        dawn: 'night', morning: 'day', day: 'day', evening: 'golden', dusk: 'golden', night: 'night',
+    },
+    phaseCheckMs: 5_000,
+    /**
+     * The chips the view floats over the canvas, world units over the
+     * ground: a chat line over a speaker's head (the room's
+     * `HOME_3D.chatHeadWorld`, 28 px of sprite), the walk-up prompt a
+     * little above the point it anchors to.
+     */
+    chatHeadWorld: 28 * (0.5 / 16),
+    promptLiftWorld: 0.25,
+    /**
+     * The camera's input (`Camp3dControls`): the zoom keys' and triggers'
+     * rate in world units a second, the triggers' dead zone, and a right
+     * stick flick — past `stickFlick` along x is a turn, and it must come
+     * back under `stickRest` before the next one.
+     */
+    input: {
+        zoomPerSec: 6,
+        triggerDeadzone: 0.15,
+        stickFlick: 0.6,
+        stickRest: 0.3,
+    },
+    /** Auto's verdict (`ThreeAutoQuality`): bench the camp's first seconds at Full; under 30 fps is Light. */
+    autoQuality: {
+        warmupMs: 1_500,
+        sampleMs: 2_000,
+        minFps: 30,
+    },
+    /**
+     * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
+     * the home pieces the camp builds on and the camp view, gzip; the post
+     * chain is its own lazy chunk. Measured 126,136 B (2026-11-02), rounded
+     * up to the next 5 KB; never above 175 KB.
+     */
+    maxGzipBytes: 125 * 1024,
 } as const;

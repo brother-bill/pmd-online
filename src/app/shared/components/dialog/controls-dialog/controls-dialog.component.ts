@@ -9,6 +9,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { Home3dOverlayService } from '../../../../core/services/home/home-3d-overlay.service';
 import {
+    CAMP_3D_CAMERA_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
     HELD_ACTIONS,
     HOME_3D_CAMERA_ACTIONS,
@@ -23,6 +24,7 @@ import type {
     InputActionGroupId,
     InputRoute,
 } from '../../../config/input-bindings.config';
+import { CAMP_3D_TERRAINS } from '../../../config/camp-3d-pilot.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import {
     ACTION_LABEL_KEYS,
@@ -332,11 +334,15 @@ export class ControlsDialogComponent {
     /**
      * An action whose feature is switched off is not listed: a row for a
      * control that does nothing anywhere is a puzzle, not a setting. Today
-     * that is only the home's 2D/3D toggle and its camera
-     * (`BALANCE.home3dEnabled`).
+     * that is only the home's 2D/3D toggle and its camera, and the camp's
+     * camera (`BALANCE.home3dEnabled`, and a camp in `CAMP_3D_TERRAINS`).
      */
-    private readonly offered = (action: InputAction): boolean =>
-        (action !== INPUT_ACTIONS.HOME_VIEW_3D && !HOME_3D_CAMERA_ACTIONS.includes(action)) || this.home3d.enabled();
+    private readonly offered = (action: InputAction): boolean => {
+        if (CAMP_3D_CAMERA_ACTIONS.includes(action) && !HOME_3D_CAMERA_ACTIONS.includes(action)) {
+            return this.home3d.enabled() && CAMP_3D_TERRAINS.length > 0;
+        }
+        return (action !== INPUT_ACTIONS.HOME_VIEW_3D && !HOME_3D_CAMERA_ACTIONS.includes(action)) || this.home3d.enabled();
+    };
 
     protected readonly sections: readonly ControlsSection[] = INPUT_ACTION_GROUPS.map(
         (group, index) => {

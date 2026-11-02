@@ -151,6 +151,7 @@ describe('ControlsDialogComponent', () => {
             'Home plot',
             'Menus and dialogs',
             'Home in 3D',
+            'Camp in 3D',
             'Fishing',
             'Colosseum',
             'Everywhere',
@@ -173,6 +174,13 @@ describe('ControlsDialogComponent', () => {
         expect(h.row('3D camera: recentre').textContent).toContain('Keyboard: C');
         expect(names).not.toContain('3D camera: look left');
         expect(names).not.toContain('3D camera: look right');
+        // The camp's camera turns between its stops (ticket #3303, B3D-10):
+        // a key and a right-stick flick each way, listed under the camp.
+        const turnLeft = h.row('3D camp camera: turn left').textContent ?? '';
+        expect(turnLeft).toContain('Keyboard: Comma');
+        expect(turnLeft).toContain('Controller: Right stick left');
+        expect(h.row('3D camp camera: turn right').textContent).toContain('Keyboard: Full stop');
+        expect(h.row('3D camp camera: turn right').textContent).toContain('Controller: Right stick right');
         expect(h.reset('Rotate').getAttribute('aria-label')).toBe('Reset Rotate');
     });
 
@@ -191,6 +199,26 @@ describe('ControlsDialogComponent', () => {
         }
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.COLOSSEUM_ITEM, { key: 'u' })).toBeNull();
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.COLOSSEUM_ITEM, { button: LibGamepadButton.LB })).toBeNull();
+    });
+
+    it('lists the camp camera\'s turns under the camp, conflict-free beside the walked plot (ticket #3303, B3D-10)', () => {
+        h = render();
+        const section = h.el.querySelector('section[data-group="camp3d"]')!;
+        const rows = [...section.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
+        expect(rows).toEqual(['3D camp camera: turn left', '3D camp camera: turn right']);
+        const camp = INPUT_ACTION_GROUPS.find(group => group.id === 'camp3d')!;
+        for (const turn of [INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT]) {
+            const { keys, buttons } = DEFAULT_INPUT_BINDINGS[turn];
+            for (const key of keys) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, turn, { key })).toBeNull();
+            for (const button of buttons) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, turn, { button })).toBeNull();
+            // Live beside the plot's verbs, its walk and the room's zoom.
+            expect(camp.actions).toEqual(expect.arrayContaining([turn, INPUT_ACTIONS.HOME_INTERACT, INPUT_ACTIONS.HOME_VIEW_3D, INPUT_ACTIONS.SPRINT, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN]));
+        }
+        // A remap onto a key the walked camp already uses is refused, and says whose it is.
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_LEFT, { key: 'e' }))
+            .toEqual({ action: INPUT_ACTIONS.HOME_INTERACT, group: 'camp3d' });
+        expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, { button: LibGamepadButton.R3 }))
+            .toEqual({ action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE, group: 'camp3d' });
     });
 
     it('puts every action the service knows into some group', () => {

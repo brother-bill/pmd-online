@@ -17,8 +17,8 @@ import { HOME_3D } from '../../shared/config/home-3d.config';
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
  *    each inside @defer so three.js stays out of the main chunk. The
  *    camp's 3D view (`features/camp-3d`, ticket #3303) is three.js too and
- *    builds on this folder's pieces, so it may import them; its own door
- *    is held the same way when it gets one.
+ *    builds on this folder's pieces, so it may import them; its own door,
+ *    the camp walk host, is held the same way (`camp-3d-chunk.spec.ts`).
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']

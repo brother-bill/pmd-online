@@ -2,14 +2,17 @@ import type { TerrainId } from './terrain-registry';
 
 /**
  * The camps whose OUTDOOR plot offers the 3D view (ticket #3303, the camp
- * pilot). Empty ships the pilot dark: `PlotScene` attaches nothing to
- * `Camp3dWalkService` on a camp not listed here, so J / L3 outdoors does
- * nothing and no choice is stored. B3D-10 turns Forest on by adding it.
+ * pilot). `PlotScene` attaches nothing to `Camp3dWalkService` on a camp not
+ * listed here, so J / L3 outdoors does nothing there and no choice is
+ * stored. Forest is on since B3D-10, the step that mounts the view: the
+ * player still opts in (the camp's default stays 2D,
+ * `CampRendererPreferenceService`), by J / L3 or the dock's
+ * "3D view (preview)".
  *
  * A terrain is listed by its registry id, so a camp the registry drops
  * fails `tsc` here rather than silently leaving the pilot on nothing.
  */
-export const CAMP_3D_TERRAINS: readonly TerrainId[] = [];
+export const CAMP_3D_TERRAINS: readonly TerrainId[] = ['forest'];
 
 /** Is this camp in the pilot? `terrains` is the shipped list unless a test says otherwise. */
 export function isCamp3dTerrain(id: TerrainId, terrains: readonly TerrainId[] = CAMP_3D_TERRAINS): boolean {
