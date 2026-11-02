@@ -56,7 +56,7 @@ import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { RewardSceneStaging } from '../../../shared/lib/story/reward-scene';
 import type { RewardSceneHost } from '../../services/story/reward-scene.service';
-import type { CutsceneAnimationDecl } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { CutsceneAnimationDecl, StageActorFrame } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { StoryMoment } from '../../../shared/lib/story/campaign';
 import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
@@ -2461,6 +2461,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (this.player?.sprite) {
             this.cameras.main.startFollow(this.player.sprite, true, 0.1, 0.1);
         }
+    }
+
+    /**
+     * The story playing on this map, cast by cast, for a renderer other than
+     * Phaser (the camp's 3D view, ticket #3303): copies of the stage's
+     * actors, empty with no story on. Read-only — the stage stays this
+     * scene's.
+     */
+    protected stageActorFrames(): StageActorFrame[] {
+        return this.sceneStage?.actorFrames() ?? [];
     }
 
     /** Story scenes stage the cast as actors; the live player hides meanwhile. */

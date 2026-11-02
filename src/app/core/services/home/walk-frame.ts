@@ -28,6 +28,15 @@ export interface WalkKeyedActorFrame extends WalkActorFrame {
     readonly id: string;
 }
 
+/**
+ * A story's cast member on the stage this frame (`CutsceneStage.actorFrames`,
+ * ticket #3303): a keyed actor plus how opaque it is, 0 while hidden. Its
+ * id is unique on its stage only, so a view prefixes it as it does a ghost's.
+ */
+export interface WalkStageActorFrame extends WalkKeyedActorFrame {
+    readonly alpha: number;
+}
+
 /** Our walker: an actor plus the sprint and the seat verb. */
 export type WalkLeaderFrame = WalkActorFrame & { readonly running: boolean; readonly sitting: boolean };
 

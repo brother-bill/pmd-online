@@ -33,12 +33,39 @@ export function stageDirection(dx: number, dy: number): Direction8 {
 }
 
 /**
+ * Who a stage actor is, as `CutsceneStage.spawn` cast it: an id unique on
+ * its stage, the species as the script named it, and its coat.
+ */
+export interface StageActorCast {
+    readonly id: string;
+    readonly species: string;
+    readonly variant: SpriteVariant;
+}
+
+/**
+ * One stage actor as a renderer other than Phaser draws it (the camp's 3D
+ * view, ticket #3303): the cast, where its feet stand in the scene's world
+ * px, the way it faces, whether a walk is under way, and how opaque it is
+ * (0 while its sprite is hidden). A copy, read off the sprite: nothing
+ * here moves the actor.
+ */
+export interface StageActorFrame extends StageActorCast {
+    readonly x: number;
+    readonly y: number;
+    readonly dir: Direction8;
+    readonly moving: boolean;
+    readonly alpha: number;
+}
+
+/**
  * A cutscene-only pokemon (no turn-system entity, no physics body).
  * Every verb is awaitable so scripts read as beats; leave a walk
  * un-awaited to talk over it (`void actor.walkTo(...)` then `say(...)`).
  */
 export class StageActor {
     direction: Direction8 = 'down';
+    /** Walks under way: a walk left un-awaited may overlap the next one. */
+    private walks = 0;
 
     constructor(
         private readonly scene: Scene,
@@ -47,7 +74,26 @@ export class StageActor {
         readonly shadow: Phaser.GameObjects.Sprite,
         /** Default walk speed in world px/sec. */
         public walkSpeed = 72,
+        /** Who it is; absent, an anonymous actor no other renderer keys on. */
+        readonly cast: StageActorCast = { id: '', species: '', variant: {} },
     ) {}
+
+    /** Is a walk under way? */
+    get moving(): boolean {
+        return this.walks > 0;
+    }
+
+    /** This actor now, for a renderer other than Phaser (`CutsceneStage.actorFrames`). */
+    frame(): StageActorFrame {
+        return {
+            ...this.cast,
+            x: this.sprite.x,
+            y: this.sprite.y,
+            dir: this.direction,
+            moving: this.moving,
+            alpha: this.sprite.visible ? this.sprite.alpha : 0,
+        };
+    }
 
     face(direction: Direction8): void {
         this.direction = direction;
@@ -68,16 +114,21 @@ export class StageActor {
 
         this.direction = stageDirection(dx, dy);
         this.driver.playWalk(this.direction);
-        await new Promise<void>(resolve => {
-            this.scene.tweens.add({
-                targets: [this.sprite, this.shadow],
-                x: target.x,
-                y: target.y,
-                duration: (distance / speedPxPerSec) * 1000,
-                ease: 'Linear',
-                onComplete: () => resolve(),
+        this.walks += 1;
+        try {
+            await new Promise<void>(resolve => {
+                this.scene.tweens.add({
+                    targets: [this.sprite, this.shadow],
+                    x: target.x,
+                    y: target.y,
+                    duration: (distance / speedPxPerSec) * 1000,
+                    ease: 'Linear',
+                    onComplete: () => resolve(),
+                });
             });
-        });
+        } finally {
+            this.walks -= 1;
+        }
         this.driver.setIdle(this.direction);
     }
 
@@ -156,6 +207,8 @@ export class CutsceneStage {
      * `loadManager`), keyed `<species><spriteVariantKey>`.
      */
     private readonly managers = new Map<string, PokemonSpriteManager>();
+    /** The last actor id handed out; ids are never reused on one stage. */
+    private lastId = 0;
 
     constructor(
         private readonly scene: Scene,
@@ -233,10 +286,23 @@ export class CutsceneStage {
         driver.setIdle(opts.facing ?? 'down');
         if (opts.depth !== undefined) driver.pinDepth(opts.depth);
 
-        const actor = new StageActor(this.scene, driver, sprite, shadow, opts.walkSpeed);
+        const actor = new StageActor(this.scene, driver, sprite, shadow, opts.walkSpeed, {
+            id: String(++this.lastId),
+            species,
+            variant: { ...opts.variant },
+        });
         if (opts.facing) actor.direction = opts.facing;
         this.actors.add(actor);
         return actor;
+    }
+
+    /**
+     * The cast on stage now, in spawn order, as copies (ticket #3303): what
+     * the camp's 3D view draws while a story plays over it. Read-only — a
+     * renderer that holds this list moves nobody.
+     */
+    actorFrames(): StageActorFrame[] {
+        return [...this.actors].map(actor => actor.frame());
     }
 
     remove(actor: StageActor): void {

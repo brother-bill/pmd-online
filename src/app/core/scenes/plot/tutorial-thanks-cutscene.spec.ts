@@ -229,3 +229,61 @@ describe('tutorial thank-you at home', () => {
         expect(failedHandout.ctx.chime).not.toHaveBeenCalled();
     });
 });
+
+// ─── the plot's thank-you and the 3D views (ticket #3303, B3D-12) ───
+import { signal } from '@angular/core';
+import { PlotScene } from './plot.scene';
+import { DatabaseService } from '../../services/database/database.service';
+vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
+
+/**
+ * `PlotScene.maybeThankForRescue` on a bare scene: the child is found, the
+ * thanks not yet recorded, and the story stand-in completes at once. What
+ * varies is which 3D view is up.
+ */
+function rescueFixture() {
+    const db = Object.assign(Object.create(DatabaseService.prototype), { saveEpoch: signal(0), saveOperations: Promise.resolve() }) as DatabaseService;
+    const auth = { accountVersion: 1, isSignedIn: () => true };
+    const mode = { overlay: false, walk: false, camp: false };
+    const beats = new Set<string>();
+    const script = new StoryScript({ instant: (key: string) => key }, {
+        hero: { species: 'Charmander', dexNo: 4, name: 'Hero' },
+        partner: { species: 'Pikachu', dexNo: 25, name: 'Partner' },
+    });
+    const runStoryScene = vi.fn(async () => true);
+    const scene = Object.assign(Object.create(PlotScene.prototype), {
+        interactionDb: db, interactionAuth: auth, roomScene: false, scene: { isActive: () => true },
+        stagingGeneration: 1, visits: { operation: () => 1, readOnly: () => false },
+        home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk },
+        camp3dWalk: { isOpen: () => mode.camp },
+        save: { getStoryFlag: async (flag: string) => flag === 'tutorial-child-found' },
+        storyState: {
+            hasBeat: async (id: string) => beats.has(id),
+            markBeat: vi.fn(async (id: string, owned: () => boolean) => { if (owned()) beats.add(id); }),
+        },
+        buildStoryScript: async () => script,
+        player: { sprite: { x: 180, y: 180 } },
+        runStoryScene,
+    });
+    const play = () => Reflect.get(PlotScene.prototype, 'maybeThankForRescue').call(scene, { generation: 1, owner: 1 }) as Promise<boolean>;
+    return { mode, beats, runStoryScene, play };
+}
+
+describe("the plot's thank-you and the 3D views (B3D-12)", () => {
+    it("plays with the camp's 3D view open, and records the thanks", async () => {
+        const f = rescueFixture();
+        f.mode.camp = true;
+        expect(await f.play()).toBe(true);
+        expect(f.runStoryScene).toHaveBeenCalledOnce();
+        expect(f.beats.size).toBe(1);
+    });
+
+    it.each(['overlay', 'walk'] as const)("never plays with a room's 3D view (%s) up, and stays owed", async reason => {
+        const f = rescueFixture();
+        f.mode.camp = true;
+        f.mode[reason] = true;
+        expect(await f.play()).toBe(false);
+        expect(f.runStoryScene).not.toHaveBeenCalled();
+        expect(f.beats.size).toBe(0);
+    });
+});

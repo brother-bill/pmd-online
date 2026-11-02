@@ -99,9 +99,9 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
  *   frame, and the road sign as a card. Each has a model slot, asked of
  *   the scene's `PmdModelLibrary`; while a slot is a placeholder the
  *   library makes no request and the drawing above is what stands.
- * - **Actors.** The leader, the ghosts and the residents of the plot's
- *   frame, through `Home3dActorBillboards` and `PmdBillboard`, feet at the
- *   heightfield's height (`camp3dActors`).
+ * - **Actors.** The leader, the ghosts, the residents and a story's cast
+ *   (B3D-12) of the plot's frame, through `Home3dActorBillboards` and
+ *   `PmdBillboard`, feet at the heightfield's height (`camp3dActors`).
  * - **Camera.** `StageSetCamera`, following the leader, its pivot at the
  *   ground's height under it.
  *
@@ -471,6 +471,8 @@ export class Camp3dScene {
 
     /** One mounted actor, this draw: stand it on the ground, face it, animate it. */
     private readonly drawActor = (actor: Camp3dActor, billboard: PmdBillboard): void => {
+        billboard.mesh.visible = actor.visible;
+        if (!actor.visible) return;
         const clock = this.actorClock;
         billboard.setAnchor(this.anchor.set(actor.anchor.x, actor.feetY, actor.anchor.z));
         billboard.facing = actor.facing;

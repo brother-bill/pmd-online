@@ -233,6 +233,17 @@ function cameraFollowing(camera: Phaser.Cameras.Scene2D.Camera): boolean {
 }
 
 /**
+ * The world point at the centre of `camera`, as its scroll stands now. Not
+ * `midPoint`: Phaser sets that in `preRender`, which a headless step (the
+ * camp's 3D view simulating the plot, B3D-12) never runs, so mid-pan it
+ * would hold where the pan began. A pan writes the scroll every update, and
+ * the centre is the scroll plus half the viewport, as `preRender` adds it.
+ */
+function cameraCentre(camera: Phaser.Cameras.Scene2D.Camera): { x: number; y: number } {
+    return { x: camera.scrollX + camera.width / 2, y: camera.scrollY + camera.height / 2 };
+}
+
+/**
  * Where the west road goes before anybody has said (doc 33 §3, W5a).
  *
  * The scene is CONSTRUCTED with this — a Phaser scene needs a key and a
@@ -1160,6 +1171,17 @@ export class PlotScene extends DistrictScene {
         });
     }
 
+    /**
+     * Is a ROOM's 3D view up — the home overlay or the room walk? Either
+     * refuses the arrival stories, which are staged on the camp and would
+     * play behind it. The camp's own 3D view (`Camp3dWalkService`) is not
+     * asked, on purpose (ticket #3303, B3D-12): it draws the story's cast
+     * from the plot's frame and frames what the director's camera frames.
+     */
+    private roomIn3d(): boolean {
+        return this.home3d.isOpen() || this.home3dWalk.isOpen();
+    }
+
     /** Where the Partner stands for both arrival scenes: one cell below the hero. */
     private partnerMark(): MapPoint {
         return { x: this.player.sprite.x, y: this.player.sprite.y + CELL_PX };
@@ -1184,7 +1206,7 @@ export class PlotScene extends DistrictScene {
             const generation = this.interactionDb.saveGeneration, account = this.interactionAuth.accountVersion;
             const signedIn = this.interactionAuth.isSignedIn();
             const owned = () => this.rescueThanks === attempt && this.stageOwns(stage) && !this.roomScene &&
-                !this.visits.readOnly() && !this.home3d.isOpen() && !this.home3dWalk.isOpen() &&
+                !this.visits.readOnly() && !this.roomIn3d() &&
                 generation === this.interactionDb.saveGeneration && account === this.interactionAuth.accountVersion &&
                 signedIn === this.interactionAuth.isSignedIn();
             if (!owned()) return false;
@@ -1269,7 +1291,7 @@ export class PlotScene extends DistrictScene {
             const generation = this.interactionDb.saveGeneration, account = this.interactionAuth.accountVersion;
             const signedIn = this.interactionAuth.isSignedIn();
             const owned = () => this.homeWelcome === attempt && this.stageOwns(stage) && !this.roomScene && !this.visits.readOnly() &&
-                !this.home3d.isOpen() && !this.home3dWalk.isOpen() &&
+                !this.roomIn3d() &&
                 generation === this.interactionDb.saveGeneration && account === this.interactionAuth.accountVersion &&
                 signedIn === this.interactionAuth.isSignedIn();
             if (!owned()) return;
@@ -5091,7 +5113,9 @@ export class PlotScene extends DistrictScene {
     /**
      * The camp as the 3D view draws it this frame (`PlotFrame`): the same
      * walker, ghosts, prompt and chat the room frame reports, in the plot's
-     * own px, plus the main camera for B3D-12. Null with no walker.
+     * own px, plus a story's cast and the main camera for B3D-12: the view
+     * draws the cast and frames what the director's camera frames. Null
+     * with no walker.
      */
     private campFrame(): PlotFrame | null {
         const leader = this.leaderFrame();
@@ -5106,7 +5130,8 @@ export class PlotScene extends DistrictScene {
             prompt: this.promptFrameInput(),
             chat: this.chatLines(),
             pickups: this.drawnPickups(),
-            camera: { x: camera.midPoint.x, y: camera.midPoint.y, following: cameraFollowing(camera) },
+            stageActors: this.stageActorFrames(),
+            camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
         });
     }
 

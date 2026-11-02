@@ -71,6 +71,7 @@ export function campFrame(overrides: Partial<PlotFrame> = {}): PlotFrame {
         prompt: null,
         chat: [],
         pickups: [],
+        stageActors: [],
         camera: { x: 120, y: 136, following: true },
         ...overrides,
     };

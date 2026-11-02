@@ -19,7 +19,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../core/services/asset.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
-import { Camp3dWalkService, type PlotFacts, type PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
+import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
 import { GardenService } from '../../core/services/home/garden.service';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { SceneService } from '../../core/services/scene/scene.service';
@@ -38,6 +38,7 @@ import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
 import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
 import { home3dTriggersFree } from '../home-3d/home-3d-input';
+import { camp3dCinematic } from './camp-3d-actors';
 import {
     CAMP_3D_CAMERA_COMMANDS,
     Camp3dControls,
@@ -127,6 +128,13 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * The prompt and the chat lines are DOM chips projected over the canvas
  * from the frame, `aria-hidden`: the 2D text has no live region either, the
  * chat log already reads the lines, and the canvas's name says the prompt.
+ *
+ * A story plays here as it does in 2D (B3D-12): the plot's `CutsceneStage`
+ * cast is in the frame and the scene draws it, and while the director's
+ * camera has stopped following the walker the stage-set camera is handed
+ * its centre (`StageSetCamera.cinematic`), and handed back (`release`) the
+ * frame the follow resumes. Reduced motion snaps both, as it snaps every
+ * ease of that camera. No prompt chip is shown while a story is on.
  *
  * Accessibility: the canvas is an `img`, named by the camp and where the
  * leader stands, in squares, with the current prompt; it is described by
@@ -226,6 +234,8 @@ export class Camp3dViewComponent {
     private readonly autoQuality = new ThreeAutoQuality(this.qualityService, CAMP_3D.autoQuality);
     private restoreCanvas = (): void => undefined;
     private scene: Camp3dScene | null = null;
+    /** The camp's ground, once loaded: where the director's camera centre lands. */
+    private field: CampHeightfield | null = null;
     private controls: Camp3dControls | null = null;
     private destroyed = false;
     private interrupted = false;
@@ -399,6 +409,7 @@ export class Camp3dViewComponent {
             return false;
         }
         if (this.destroyed || this.interrupted) return false;
+        this.field = field;
         // The facts stay the ones the view opened on; the frame is live.
         const source: PlotSceneSource = { facts: () => facts, frame: () => this.walk.plotFrame() };
         try {
@@ -471,12 +482,24 @@ export class Camp3dViewComponent {
             this.phaseCheckedMs = now;
             scene.setTimeOfDay(this.timeOfDay());
         }
-        this.updateFrame(scene);
+        const frame = this.walk.plotFrame();
+        this.directCamera(scene, frame);
+        this.updateFrame(scene, frame);
+    }
+
+    /**
+     * The director's camera, for the next draw: its centre while it has
+     * stopped following the walker, and the player's framing back once it
+     * follows again (a release with no cinematic does nothing).
+     */
+    private directCamera(scene: Camp3dScene, frame: PlotFrame | null): void {
+        const goal = this.field ? camp3dCinematic(this.field, frame) : null;
+        if (goal) scene.stageCamera.cinematic(goal);
+        else scene.stageCamera.release();
     }
 
     /** The leader's square and the prompt, in words; the prompt and the chat lines as chips over the canvas. */
-    private updateFrame(scene: Camp3dScene): void {
-        const frame = this.walk.plotFrame();
+    private updateFrame(scene: Camp3dScene, frame: PlotFrame | null): void {
         if (!frame) {
             this.walkSaid = null;
             this.walkPosition.set('');
@@ -486,7 +509,10 @@ export class Camp3dViewComponent {
         }
         const x = Math.floor(frame.leader.x / CELL_PX) + 1;
         const y = Math.floor(frame.leader.y / CELL_PX) + 1;
-        const promptText = frame.prompt?.text ?? null;
+        // A story on (its cast on stage, or the director's camera away from
+        // the walker) shows no prompt: the 2D walker is not taking input.
+        const prompt = frame.stageActors.length || !frame.camera.following ? null : frame.prompt;
+        const promptText = prompt?.text ?? null;
         const lang = this.trans.getCurrentLang();
         const said = this.walkSaid;
         if (!said || said.x !== x || said.y !== y || said.prompt !== promptText || said.lang !== lang) {
@@ -498,7 +524,6 @@ export class Camp3dViewComponent {
         const canvas = this.canvas().nativeElement;
         const width = canvas.clientWidth;
         const height = canvas.clientHeight;
-        const prompt = frame.prompt;
         const at = prompt ? scene.plotToCanvas(prompt.x, prompt.y, CAMP_3D.promptLiftWorld, width, height) : null;
         if (!prompt || !at) {
             this.promptChip.set(null);

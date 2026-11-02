@@ -182,3 +182,54 @@ describe('StageActor.fadeTo', () => {
         expect(fake.tweenCalls.slice(before).map(t => t['duration'])).toEqual([300, 300]);
     });
 });
+
+describe('CutsceneStage.actorFrames (ticket #3303, B3D-12)', () => {
+    it('lists the cast in spawn order, as copies: id, species, coat, feet, facing, walk and alpha', async () => {
+        const { stage } = makeStage();
+        expect(stage.actorFrames()).toEqual([]);
+        const npc = (await stage.spawn(CAST, { x: 10, y: 20 }, { facing: 'left' }))!;
+        await stage.spawn(CAST, { x: 30, y: 40 }, { variant: { shiny: true } });
+        npc.setAlpha(0.5);
+        expect(stage.actorFrames()).toEqual([
+            { id: '1', species: CAST, variant: {}, x: 10, y: 20, dir: 'left', moving: false, alpha: 0.5 },
+            { id: '2', species: CAST, variant: { shiny: true }, x: 30, y: 40, dir: 'down', moving: false, alpha: 1 },
+        ]);
+        // A hidden sprite is not drawn, whatever its alpha.
+        npc.sprite.setVisible(false);
+        expect(stage.actorFrames()[0].alpha).toBe(0);
+        // Writing to a frame moves nobody.
+        const [frame] = stage.actorFrames();
+        (frame as { x: number }).x = 999;
+        expect(npc.sprite.x).toBe(10);
+    });
+
+    it('says an actor is moving only while a walk is under way, and where it has got to', async () => {
+        const { fake, stage } = makeStage();
+        const actor = (await stage.spawn(CAST, { x: 0, y: 0 }))!;
+        const tweens = fake.scene.tweens as unknown as { add: (config: { onComplete?: () => void }) => unknown };
+        const inline = tweens.add;
+        let arrive: () => void = () => undefined;
+        tweens.add = config => {
+            arrive = () => {
+                inline(config);
+            };
+            return config;
+        };
+        const walk = actor.walkTo({ x: 48, y: 0 });
+        expect(stage.actorFrames()[0]).toMatchObject({ moving: true, dir: 'right', x: 0 });
+        arrive();
+        await walk;
+        expect(stage.actorFrames()[0]).toMatchObject({ moving: false, dir: 'right', x: 48 });
+    });
+
+    it('never hands out an id twice, not after a removal nor after the set is struck', async () => {
+        const { stage } = makeStage();
+        const first = (await stage.spawn(CAST, { x: 0, y: 0 }))!;
+        stage.remove(first);
+        await stage.spawn(CAST, { x: 0, y: 0 });
+        stage.destroyAll();
+        await stage.spawn(CAST, { x: 0, y: 0 });
+        expect(stage.actorFrames().map(frame => frame.id)).toEqual(['3']);
+        expect(first.cast.id).toBe('1');
+    });
+});
