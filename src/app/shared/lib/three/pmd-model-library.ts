@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import { BALANCE } from '../../config/balance.config';
-import { MODEL_REGISTRY, type ModelRow } from '../../config/model-registry';
+import { MODEL_REGISTRY, modelFilePath, type ModelRow, type ModelTier } from '../../config/model-registry';
 
 /**
  * Turns a fetched `.glb` into a scene graph. The real one is
@@ -26,6 +26,12 @@ export interface PmdModelLibraryDeps {
     createParser?: () => Promise<ModelParser>;
     /** URLs that answered 404 or failed. Defaults to one set for the whole session. */
     misses?: Set<string>;
+    /**
+     * Which file a tiered row is fetched as (`modelFilePath`), for this
+     * library's whole life: the video preset's `modelTier` when the view
+     * opened. Absent, `desktop`.
+     */
+    tier?: ModelTier;
 }
 
 /** Where `angular.json` copies three's Draco decoder (`node_modules/three/examples/jsm/libs/draco/gltf`). */
@@ -106,7 +112,7 @@ export class PmdModelLibrary {
     }
 
     private async template(id: string, row: ModelRow): Promise<THREE.Object3D | null> {
-        const url = this.deps.resolveUrl(row.path);
+        const url = this.deps.resolveUrl(modelFilePath(row, this.deps.tier ?? 'desktop'));
         if (this.misses.has(url)) return null;
         const head = await this.request(url, 'HEAD', BALANCE.modelHeadTimeoutMs);
         if (head.outcome !== 'ok') return null;
@@ -122,6 +128,7 @@ export class PmdModelLibrary {
             this.misses.add(url);
             return null;
         }
+        smoothModel(scene);
         scene.scale.setScalar(row.scale);
         scene.position.y += row.yOffset;
         const root = new THREE.Group();
@@ -173,22 +180,50 @@ export class PmdModelLibrary {
     }
 }
 
-/** Every geometry, material and texture under `root`, each disposed once. */
-function freeModel(root: THREE.Object3D): void {
-    const geometries = new Set<THREE.BufferGeometry>();
+/**
+ * The owner's rule for every model (2026-11-02, the Tripo pilot): it
+ * renders SMOOTH. Each texture is linearly filtered and mipmapped and each
+ * material normal shaded, whatever the file's samplers or flags say, so a
+ * nearest-filtered export can never come out pixelated.
+ */
+export function smoothModel(root: THREE.Object3D): void {
+    for (const material of modelMaterials(root)) {
+        if ('flatShading' in material && material.flatShading) {
+            material.flatShading = false;
+            material.needsUpdate = true;
+        }
+        for (const texture of materialTextures(material)) {
+            texture.magFilter = THREE.LinearFilter;
+            texture.minFilter = THREE.LinearMipmapLinearFilter;
+            texture.generateMipmaps = true;
+            texture.needsUpdate = true;
+        }
+    }
+}
+
+function modelMaterials(root: THREE.Object3D): Set<THREE.Material> {
     const materials = new Set<THREE.Material>();
     root.traverse(child => {
         const mesh = child as Partial<THREE.Mesh>;
-        if (mesh.geometry) geometries.add(mesh.geometry);
         const own = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
         for (const material of own) materials.add(material);
     });
-    const textures = new Set<THREE.Texture>();
-    for (const material of materials) {
-        for (const value of Object.values(material)) {
-            if ((value as Partial<THREE.Texture> | null)?.isTexture) textures.add(value as THREE.Texture);
-        }
-    }
+    return materials;
+}
+
+function materialTextures(material: THREE.Material): THREE.Texture[] {
+    return Object.values(material).filter(value => (value as Partial<THREE.Texture> | null)?.isTexture) as THREE.Texture[];
+}
+
+/** Every geometry, material and texture under `root`, each disposed once. */
+function freeModel(root: THREE.Object3D): void {
+    const geometries = new Set<THREE.BufferGeometry>();
+    root.traverse(child => {
+        const mesh = child as Partial<THREE.Mesh>;
+        if (mesh.geometry) geometries.add(mesh.geometry);
+    });
+    const materials = modelMaterials(root);
+    const textures = new Set<THREE.Texture>([...materials].flatMap(materialTextures));
     for (const geometry of geometries) geometry.dispose();
     for (const material of materials) material.dispose();
     for (const texture of textures) texture.dispose();

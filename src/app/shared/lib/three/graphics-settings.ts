@@ -1,4 +1,5 @@
 import { GRAPHICS } from '../../config/graphics.config';
+import type { ModelTier } from '../../config/model-registry';
 import type { ThreeQuality } from './three-quality.service';
 
 /**
@@ -16,8 +17,8 @@ export type GraphicsPreset = keyof typeof GRAPHICS.presets;
 /** Low to Ultra: the order Auto's probe steps through. */
 export const GRAPHICS_PRESET_ORDER: readonly GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
 
-/** Which of a model's derived GLB tiers to load (`<id>.<tier>.glb`). */
-export type ModelTier = 'phone' | 'desktop' | 'high';
+/** Which of a model's derived GLB tiers to load (`<id>.<tier>.glb`): the model registry's. */
+export type { ModelTier } from '../../config/model-registry';
 
 export interface GraphicsSettings {
     readonly modelTier: ModelTier;

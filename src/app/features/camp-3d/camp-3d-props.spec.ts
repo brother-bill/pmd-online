@@ -13,7 +13,16 @@ import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../testing/ca
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import { home3dPieces, HOME_3D_WORLD_PER_PX, type Home3dDefLookup } from '../home-3d/home-3d-layout';
 import type { Home3dTextureSource } from '../home-3d/home-3d-room';
-import { Camp3dProps, camp3dHouseUpright, camp3dSignCard, camp3dYardPieces } from './camp-3d-props';
+import { getItemDef } from '../../shared/config/item-registry';
+import { asCrop, initialFlowerState } from '../../shared/lib/home/garden';
+import {
+    Camp3dProps,
+    camp3dHouseUpright,
+    camp3dPieceModelId,
+    camp3dSignCard,
+    camp3dYardPieces,
+    type Camp3dModelSource,
+} from './camp-3d-props';
 
 /**
  * What stands on the camp (ticket #3303): the yard's pieces moved from the
@@ -78,7 +87,7 @@ function facts(over: Partial<PlotFacts> = {}): PlotFacts {
         painting: { key: 'forest-below', image: null, w: 320, h: 320 },
         yardOrigin: FLAT_YARD_ORIGIN,
         yard: YARD,
-        house: { sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } },
+        house: { structure: 'house', sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } },
         // On the ramp, east of the flat square.
         sign: { x: 260, y: 150 },
         ...over,
@@ -230,9 +239,9 @@ describe('Camp3dProps', () => {
     });
 
     it('draws no house without art, no sign without a point, and no shadows without a yard', () => {
-        const props = new Camp3dProps(facts({ yard: null, sign: null, house: { sheet: 'Missing', w: 96, h: 112, door: { x: 144, y: 136 } } }),
+        const props = new Camp3dProps(facts({ yard: null, sign: null, house: { structure: 'house', sheet: 'Missing', w: 96, h: 112, door: { x: 144, y: 136 } } }),
             campTestField(), textures(), { sheets, defs });
-        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false });
+        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, pickups: 0, models: 0, modelMeshes: 0 });
         props.dispose();
     });
 
@@ -254,6 +263,233 @@ describe('Camp3dProps', () => {
         for (const spy of freed) expect(spy).toHaveBeenCalled();
         expect(props.group.parent).toBeNull();
         // A load landing after disposal touches nothing.
+        props.dispose();
+    });
+});
+
+/** A model of `meshes` boxes, as the library hands one back: a root over the file's scene. */
+function fakeModel(meshes: number): THREE.Group {
+    const root = new THREE.Group();
+    const scene = new THREE.Group();
+    for (let n = 0; n < meshes; n++) scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()));
+    root.add(scene);
+    return root;
+}
+
+/** A model source that has a model for the ids in `shipped` and the placeholder for every other. */
+function modelSource(shipped: Record<string, () => THREE.Object3D> = {}): Camp3dModelSource & { asked: string[]; made: THREE.Object3D[] } {
+    const asked: string[] = [];
+    const made: THREE.Object3D[] = [];
+    return {
+        asked,
+        made,
+        load: async (id, placeholder) => {
+            asked.push(id);
+            const make = shipped[id];
+            if (!make) return placeholder;
+            const model = make();
+            made.push(model);
+            return model;
+        },
+    };
+}
+
+/** An outdoor row that stands as a model, turned a quarter, and a crop bed. */
+const bench: PlacedItem = { ...item('bench', 3, 4), rot: 1 };
+const crop = plantedFlower(item('crop_bed_reviver', 5, 5), DAY);
+const MODEL_YARD: RoomLayout = { ...YARD, placed: [...YARD.placed, bench, crop] };
+
+const PICKUPS = [
+    { id: 'fallen-branch', itemId: 'wood', x: 260, y: 220 },
+    { id: 'twig-pile', itemId: 'twigs', x: 100, y: 230 },
+];
+
+describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
+    it('names a slot per placement: the flower at its look\'s stage, the crop at its rung, a standing row its own, a decal none', () => {
+        const look = flowerLook(flower, DAY)!;
+        expect(camp3dPieceModelId(flower, look, defs)).toBe('flower_daisy_sprout');
+        expect(asCrop(crop)!.state.stage).toBe(initialFlowerState('crop_bed_reviver', DAY)!.stage);
+        expect(camp3dPieceModelId(crop, null, defs)).toBe('crop_reviver_seed');
+        expect(camp3dPieceModelId(bench, null, defs)).toBe('bench');
+        expect(camp3dPieceModelId(item('flowerbed', 0, 0), null, defs)).toBeNull();
+        // An indoor row in the yard (a fixture) stands as its card only.
+        expect(camp3dPieceModelId(card, null, defs)).toBeNull();
+    });
+
+    it('stands a slot on the middle of its turned footprint, on the ground there', () => {
+        const field = campTestField();
+        const entry = camp3dYardPieces(MODEL_YARD, FLAT_YARD_ORIGIN, field, { defs }).find(each => each.piece.instanceId === bench.instanceId)!;
+        // A 2×1 bench turned a quarter covers 1×2 cells.
+        expect(entry.model).toEqual({
+            id: 'bench',
+            x: (FLAT_YARD_ORIGIN.x + (bench.x + 0.5) * CELL_PX) * field.worldPerPx,
+            y: flatHeight,
+            z: (FLAT_YARD_ORIGIN.y + (bench.y + 1) * CELL_PX) * field.worldPerPx,
+            rot: 1,
+        });
+    });
+
+    it('asks for every slot and keeps today\'s drawing while each is a placeholder', async () => {
+        const models = modelSource();
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        props.syncPickups(PICKUPS);
+        await settle();
+        expect([...models.asked].sort()).toEqual([
+            'bench', 'crop_reviver_seed', 'flower_daisy_sprout', 'house_house', 'pickup_twigs', 'pickup_wood',
+        ]);
+        expect(props.counts()).toMatchObject({ pieces: 5, house: true, pickups: 2, models: 0, modelMeshes: 0 });
+        expect(props.modelObjects()).toEqual([]);
+        props.dispose();
+    });
+
+    it('swaps a shipped slot\'s model in on the placeholder\'s feet, turned by the placement, and frees the placeholder', async () => {
+        const field = campTestField();
+        const models = modelSource({ bench: () => fakeModel(3), flower_daisy_sprout: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), field, textures(), { sheets, gardenDay: DAY, defs, models });
+        const placeholder = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === bench.instanceId)!;
+        const freed = [vi.spyOn(placeholder.geometry, 'dispose'), vi.spyOn(placeholder.material as THREE.Material, 'dispose')];
+        await settle();
+        const model = props.modelObjects().find(object => object.userData['model'] === 'bench')!;
+        expect(model.parent).toBe(props.group);
+        expect(model.name).toBe('camp-3d-model:bench');
+        expect(model.userData['instanceId']).toBe(bench.instanceId);
+        expect(model.position.x).toBeCloseTo((FLAT_YARD_ORIGIN.x + (bench.x + 0.5) * CELL_PX) * field.worldPerPx, 12);
+        expect(model.position.y).toBeCloseTo(flatHeight, 12);
+        expect(model.rotation.y).toBeCloseTo(-Math.PI / 2, 12);
+        // A flower's model carries the stage it was asked for.
+        expect(props.modelObjects().find(object => object.userData['model'] === 'flower_daisy_sprout')!.userData['flower']).toBe('sprout');
+        expect(placeholder.parent).toBeNull();
+        for (const spy of freed) expect(spy).toHaveBeenCalled();
+        expect(props.pieceMeshes()).not.toContain(placeholder);
+        model.traverse(child => {
+            if ((child as THREE.Mesh).isMesh) expect([child.castShadow, child.receiveShadow]).toEqual([true, true]);
+        });
+        // Still five pieces, two of them models of four meshes between them.
+        expect(props.counts()).toMatchObject({ pieces: 5, models: 2, modelMeshes: 4 });
+        props.dispose();
+    });
+
+    it('takes a model out on dispose but leaves its geometry and materials to the library', async () => {
+        const models = modelSource({ bench: () => fakeModel(2) });
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        const model = models.made[0];
+        const spies: ReturnType<typeof vi.spyOn>[] = [];
+        model.traverse(child => {
+            const mesh = child as THREE.Mesh;
+            if (mesh.isMesh) spies.push(vi.spyOn(mesh.geometry, 'dispose'), vi.spyOn(mesh.material as THREE.Material, 'dispose'));
+        });
+        props.dispose();
+        expect(model.parent).toBeNull();
+        for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('a model that lands after dispose is never added', async () => {
+        let release!: (model: THREE.Object3D) => void;
+        const models: Camp3dModelSource = {
+            load: (id, placeholder) => (id === 'house_house' ? new Promise(resolve => (release = resolve)) : Promise.resolve(placeholder)),
+        };
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, defs, models });
+        props.dispose();
+        const late = fakeModel(1);
+        release(late);
+        await settle();
+        expect(late.parent).toBeNull();
+    });
+
+    it('stands the house\'s model on its door, facing +Z, in the facade\'s place', async () => {
+        const field = campTestField();
+        const models = modelSource({ house_house: () => fakeModel(2) });
+        const props = new Camp3dProps(facts(), field, textures(), { sheets, defs, models });
+        await settle();
+        const house = props.group.getObjectByName('camp-3d-house')!;
+        expect(house).toBe(models.made[0]);
+        expect([house.position.x, house.position.y, house.position.z]).toEqual(Object.values(field.toWorld(144, 136)));
+        expect(house.rotation.y).toBe(0);
+        expect(props.counts()).toMatchObject({ house: true, models: 1, modelMeshes: 2 });
+        props.dispose();
+    });
+
+    it('stands a structure\'s model even when it has no picture to stand in for it', async () => {
+        const models = modelSource({ house_dome: () => fakeModel(1) });
+        const house = { structure: 'dome' as const, sheet: 'Missing', w: 112, h: 112, door: { x: 144, y: 136 } };
+        const props = new Camp3dProps(facts({ house }), campTestField(), textures(), { sheets, defs, models });
+        expect(props.counts().house).toBe(false);
+        await settle();
+        expect(props.counts().house).toBe(true);
+        expect(props.group.getObjectByName('camp-3d-house')).toBe(models.made[0]);
+        props.dispose();
+    });
+});
+
+describe('the camp\'s ground pickups (#3303, step 6)', () => {
+    it('stands each pickup as its material\'s item card at its own size, feet on the node, turned with the cards', async () => {
+        const field = campTestField();
+        const source = textures();
+        const props = new Camp3dProps(facts(), field, source, { sheets, defs });
+        props.syncPickups(PICKUPS);
+        await settle();
+        const branch = props.group.getObjectByName('camp-3d-pickup:fallen-branch') as THREE.Mesh;
+        expect(branch.visible).toBe(true);
+        expect([branch.position.x, branch.position.y, branch.position.z]).toEqual(Object.values(field.toWorld(260, 220)));
+        expect(source.loads).toContainEqual({ kind: 'image', image: `item/${getItemDef('wood')!.texture}.png`, region: null });
+        // The fixture texture is 32 px square.
+        expect(branch.scale.x).toBeCloseTo(32 * HOME_3D_WORLD_PER_PX, 12);
+        expect(props.cardMeshes()).toContain(branch);
+        props.faceView(0.7);
+        expect(branch.rotation.y).toBe(0.7);
+        expect(props.counts().pickups).toBe(2);
+        props.dispose();
+    });
+
+    it('a pickup whose picture never comes is the 2D stand-in\'s brown dot', async () => {
+        const props = new Camp3dProps(facts(), campTestField(), textures(art => art.kind === 'image' && art.image.startsWith('item/')), { sheets, defs });
+        props.syncPickups([{ id: 'odd', itemId: 'no_such_item', x: 100, y: 230 }, PICKUPS[0]]);
+        await settle();
+        for (const name of ['camp-3d-pickup:odd', 'camp-3d-pickup:fallen-branch']) {
+            const mesh = props.group.getObjectByName(name) as THREE.Mesh;
+            expect(mesh.visible, name).toBe(true);
+            expect((mesh.material as THREE.MeshBasicMaterial).color.getHex(), name).toBe(CAMP_3D.view.pickupStandIn.colour);
+            expect(mesh.scale.x).toBeCloseTo(CAMP_3D.view.pickupStandIn.px * HOME_3D_WORLD_PER_PX, 12);
+        }
+        props.dispose();
+    });
+
+    it('takes a pickup down when the plot stops drawing it, freeing its card, and stands it again when it is back', async () => {
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, defs });
+        props.syncPickups(PICKUPS);
+        const twigs = props.group.getObjectByName('camp-3d-pickup:twig-pile') as THREE.Mesh;
+        const freed = vi.spyOn(twigs.geometry, 'dispose');
+        props.syncPickups(PICKUPS);
+        expect(props.counts().pickups).toBe(2);
+        props.syncPickups([PICKUPS[0]]);
+        expect(twigs.parent).toBeNull();
+        expect(freed).toHaveBeenCalled();
+        expect(props.cardMeshes()).not.toContain(twigs);
+        props.syncPickups(PICKUPS);
+        expect(props.group.getObjectByName('camp-3d-pickup:twig-pile')).not.toBe(twigs);
+        expect(props.counts().pickups).toBe(2);
+        props.dispose();
+    });
+
+    it('swaps a pickup\'s model in on its feet, takes the model down when it is taken, and never adds one that lands too late', async () => {
+        const field = campTestField();
+        const models = modelSource({ pickup_wood: () => fakeModel(1), pickup_twigs: () => fakeModel(1) });
+        const props = new Camp3dProps(facts(), field, textures(), { sheets, defs, models });
+        props.syncPickups(PICKUPS);
+        // The twigs are taken before their model lands.
+        props.syncPickups([PICKUPS[0]]);
+        await settle();
+        expect(models.made).toHaveLength(2);
+        const [wood, twigs] = models.made;
+        expect(wood.parent).toBe(props.group);
+        expect([wood.position.x, wood.position.y, wood.position.z]).toEqual(Object.values(field.toWorld(260, 220)));
+        expect(props.group.getObjectByName('camp-3d-pickup:fallen-branch')).toBeUndefined();
+        expect(twigs.parent).toBeNull();
+        expect(props.counts()).toMatchObject({ pickups: 1, models: 1 });
+        props.syncPickups([]);
+        expect(wood.parent).toBeNull();
+        expect(props.counts()).toMatchObject({ pickups: 0, models: 0 });
         props.dispose();
     });
 });

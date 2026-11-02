@@ -487,7 +487,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             yardOrigin: { x: 200, y: 120 },
             anchors: { door: { x: 260, y: 180 }, sign: { x: 300, y: 200 } },
             spawnPoint: { x: 1, y: 1 },
-            viewStructure: () => ({ sheet: 'Tent.None', art: { w: 48, h: 48 } }),
+            viewStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
             sheetLoader: { exists: (_kind: string, key: string) => key === 'Tent.None' },
             loadedHouseVisual: () => null,
             yardRoom: () => yard,
@@ -498,7 +498,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             painting: { key: 'plot-forest-below', image: 'feature/district/forest.png', w: 480, h: 336 },
             yardOrigin: { x: 200, y: 120 },
             yard,
-            house: { sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 } },
+            house: { structure: 'tent', sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 } },
             sign: { x: 300, y: 200 },
         });
         // Copies of the scene's points, so the view cannot move the yard.

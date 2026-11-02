@@ -65,6 +65,12 @@ export const CAMP_3D = {
         pivotRise: 0.35,
         /** A contact shadow sits this far over the ground, off the painting. */
         shadowLift: 0.006,
+        /**
+         * A ground pickup whose `item/` picture is missing: the 2D plot's
+         * stand-in dot (`PICKUP_STAND_IN`, radius 5), as a square card of
+         * its width in painting px.
+         */
+        pickupStandIn: { px: 10, colour: 0x9a6b3f },
     },
     /**
      * The look (ticket #3338): the camp vertical slice's lighting, sky, fog
@@ -262,6 +268,9 @@ export const CAMP_3D = {
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
      * a near and a far draw per tree variant and its bark, and the ground
      * cover (grass, flower heads and stems, ferns, three bushes, four rocks).
+     * Each ground pickup is one more, like a yard piece. A slot drawn as its
+     * model (`MODEL_REGISTRY`) costs one call per mesh of the model in place
+     * of its placeholder's one: `Camp3dPropsCounts.modelMeshes` and `models`.
      */
     houseCalls: 1,
     sceneryCalls: 2,
@@ -305,8 +314,10 @@ export const CAMP_3D = {
     /**
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
-     * chain is its own lazy chunk. Measured 126,136 B (2026-11-02), rounded
-     * up to the next 5 KB; never above 175 KB.
+     * chain is its own lazy chunk, and so are the model loaders (GLTF and
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 128,279 B
+     * (2026-11-02, with the model library and the props' slots; 126,136 B
+     * before them), rounded up to the next 5 KB; never above 175 KB.
      */
-    maxGzipBytes: 125 * 1024,
+    maxGzipBytes: 130 * 1024,
 } as const;

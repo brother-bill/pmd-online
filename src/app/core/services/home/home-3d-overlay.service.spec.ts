@@ -32,7 +32,7 @@ describe('the yard house as the 3D view reads it', () => {
 
     it('carries the resolved visual as static, serialisable local facts', () => {
         const yard = home3dYardHouse(house, { x: 40, y: 72 }, visual);
-        expect(yard).toEqual({ sheet: 'House_Normal_V2.None', w: 112, h: 112, door: { x: 40, y: 72 }, visual });
+        expect(yard).toEqual({ structure: 'house', sheet: 'House_Normal_V2.None', w: 112, h: 112, door: { x: 40, y: 72 }, visual });
         // A copy: the view's facts never alias the plot's live state.
         expect(yard.visual).not.toBe(visual);
         expect(yard.visual?.doorRows).not.toBe(visual.doorRows);
@@ -58,7 +58,7 @@ describe('the yard house as the 3D view reads it', () => {
 
     it('omits the visual for a day-only or legacy house, and for a visual of another sheet', () => {
         const legacy = house.visual!.legacy;
-        expect(home3dYardHouse(legacy, { x: 0, y: 0 }, null)).toEqual({ sheet: 'House_Normal.None', w: 112, h: 112, door: { x: 0, y: 0 } });
+        expect(home3dYardHouse(legacy, { x: 0, y: 0 }, null)).toEqual({ structure: 'house', sheet: 'House_Normal.None', w: 112, h: 112, door: { x: 0, y: 0 } });
         expect(home3dYardHouse(legacy, { x: 0, y: 0 }, visual).visual).toBeUndefined();
         expect(home3dYardHouse(house, { x: 0, y: 0 }, { ...visual, night: null }).visual?.night).toBeNull();
         expect(home3dYardHouse(getHouse('tent')!, { x: 0, y: 0 }, null)).not.toHaveProperty('visual');

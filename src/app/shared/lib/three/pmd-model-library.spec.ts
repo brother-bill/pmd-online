@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 
 import { BALANCE } from '../../config/balance.config';
 import type { ModelRow } from '../../config/model-registry';
-import { createGltfParser, type ModelParser, PmdModelLibrary } from './pmd-model-library';
+import { createGltfParser, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
 
 const CDN = 'https://cdn.test/';
 const REGISTRY: Record<string, ModelRow> = {
@@ -169,6 +169,46 @@ describe('PmdModelLibrary', () => {
         expect(a.children[0].position.y).toBe(0.25);
         a.position.set(5, 0, 5);
         expect(b.position.x).toBe(0);
+    });
+
+    it('renders every model smooth: linear, mipmapped textures and normal shading, whatever the file said (owner, 2026-11-02)', async () => {
+        const fetch = cdn({ [`${CDN}models/tree.glb`]: 200 });
+        const { lib, texture, material } = library(fetch);
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        texture.generateMipmaps = false;
+        material.flatShading = true;
+        await lib.load('tree', new THREE.Object3D());
+        expect(texture.magFilter).toBe(THREE.LinearFilter);
+        expect(texture.minFilter).toBe(THREE.LinearMipmapLinearFilter);
+        expect(texture.generateMipmaps).toBe(true);
+        expect(material.flatShading).toBe(false);
+    });
+
+    it('smoothModel reaches every material of a multi-material mesh, and every texture slot', () => {
+        const maps = [new THREE.Texture(), new THREE.Texture(), new THREE.Texture()];
+        for (const map of maps) map.magFilter = THREE.NearestFilter;
+        const root = new THREE.Group();
+        root.add(new THREE.Mesh(new THREE.BoxGeometry(), [
+            new THREE.MeshStandardMaterial({ map: maps[0], normalMap: maps[1] }),
+            new THREE.MeshLambertMaterial({ map: maps[2], flatShading: true }),
+        ]));
+        smoothModel(root);
+        expect(maps.map(map => map.magFilter)).toEqual([THREE.LinearFilter, THREE.LinearFilter, THREE.LinearFilter]);
+        const lambert = ((root.children[0] as THREE.Mesh).material as THREE.Material[])[1] as THREE.MeshLambertMaterial;
+        expect(lambert.flatShading).toBe(false);
+    });
+
+    it('fetches a tiered row as its tier\'s file, and an untiered one as its own, whatever the tier', async () => {
+        const registry: Record<string, ModelRow> = { ...REGISTRY, tree: { ...REGISTRY['tree'], tiered: true } };
+        const fetch = cdn({ [`${CDN}models/tree.phone.glb`]: 200, [`${CDN}models/rock.glb`]: 200 });
+        const { lib } = library(fetch, { registry, tier: 'phone' });
+        const placeholder = new THREE.Object3D();
+        expect(await lib.load('tree', placeholder)).not.toBe(placeholder);
+        expect(await lib.load('rock', placeholder)).not.toBe(placeholder);
+        expect(fetch.mock.calls.map(call => (call as FetchArgs)[0])).toEqual([
+            `${CDN}models/tree.phone.glb`, `${CDN}models/tree.phone.glb`, `${CDN}models/rock.glb`, `${CDN}models/rock.glb`,
+        ]);
     });
 
     it('dispose frees every geometry, material and texture, and the parser, once', async () => {

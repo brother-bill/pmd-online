@@ -1,3 +1,7 @@
+import { CROPS, cropOf, type CropId } from './crops.config';
+import { FLOWER_SPECIES, FLOWER_STAGE_LADDER, isFlowerRow, type FlowerSpecies, type FlowerStage } from './flower-genetics';
+import type { FurnitureDef } from './furniture-registry';
+
 /**
  * The 3D models a view may ask `PmdModelLibrary` for (ticket #3303, step 5),
  * by id. A row says where its file is on the CDN and how it stands in the
@@ -14,8 +18,22 @@
  *
  * Deliberately free of three.js: the spec and any main-chunk reader take it
  * without pulling the renderer in.
+ *
+ * - `tiered: true` — the file ships as one GLB per video tier,
+ *   `models/<id>.<tier>.glb` (`phone`, `desktop`, `high`), derived from one
+ *   Tripo master as the pilot's `tools/tiers.mjs` does. A view loads the
+ *   tier its video preset names (`GraphicsSettings.modelTier`). The credit
+ *   row stays at `path`: one master, one credit.
+ *
+ * Every model renders SMOOTH (owner, 2026-11-02): linear texture filtering
+ * and normal shading, never nearest-filtered or pixelated, whatever the
+ * file's samplers say (`PmdModelLibrary` sets both). A file's front faces
+ * +Z, which is where the camp's camera looks from.
  */
 export type ModelStatus = 'placeholder' | 'shipped';
+
+/** Which of a tiered model's GLBs a view loads (`<id>.<tier>.glb`): a video preset's `modelTier`. */
+export type ModelTier = 'phone' | 'desktop' | 'high';
 
 export interface ModelRow {
     /** CDN-relative, always `models/<id>.glb`. */
@@ -25,6 +43,13 @@ export interface ModelRow {
     /** Lift (world units) so the model's base sits on the ground it is placed on. */
     readonly yOffset: number;
     readonly status: ModelStatus;
+    /** One file per tier, `<id>.<tier>.glb`, beside `path`; absent, the one file at `path`. */
+    readonly tiered?: boolean;
+}
+
+/** The file a view at `tier` fetches for a row: `path`, or its tier's beside it. */
+export function modelFilePath(row: ModelRow, tier: ModelTier): string {
+    return row.tiered ? row.path.replace(/\.glb$/, `.${tier}.glb`) : row.path;
 }
 
 function placeholder(id: string, scale = 1, yOffset = 0): ModelRow {
@@ -32,16 +57,211 @@ function placeholder(id: string, scale = 1, yOffset = 0): ModelRow {
 }
 
 /**
- * The forest camp's set dressing (#3303). Every row is a placeholder until
- * the operator uploads its model and adds its credit row.
+ * The forest camp's set dressing and its props (#3303, steps 5 and 6).
+ * Every row is a placeholder until the operator uploads its model (Tripo3D)
+ * and adds its credit row; shipping one is this one row's `status` and
+ * `scale`/`yOffset`, plus the credit. A slot's id is built by the helpers
+ * below, never by hand, and `model-registry.spec.ts` holds every family
+ * complete against the registry it is keyed off.
  */
 export const MODEL_REGISTRY = {
     'forest-tree': placeholder('forest-tree'),
     'forest-stump': placeholder('forest-stump'),
     'forest-rock': placeholder('forest-rock'),
     'camp-fire': placeholder('camp-fire'),
+    // The structures, one a house id (`house-registry.ts`).
+    'house_tent': placeholder('house_tent'),
+    'house_house': placeholder('house_house'),
+    'house_dome': placeholder('house_dome'),
+    'house_hut': placeholder('house_hut'),
+    'house_tent_bulbasaur': placeholder('house_tent_bulbasaur'),
+    'house_tent_charmander': placeholder('house_tent_charmander'),
+    'house_tent_squirtle': placeholder('house_tent_squirtle'),
+    'house_tent_pikachu': placeholder('house_tent_pikachu'),
+    'house_tent_chikorita': placeholder('house_tent_chikorita'),
+    'house_tent_cyndaquil': placeholder('house_tent_cyndaquil'),
+    'house_tent_totodile': placeholder('house_tent_totodile'),
+    'house_tent_treecko': placeholder('house_tent_treecko'),
+    'house_tent_torchic': placeholder('house_tent_torchic'),
+    'house_tent_mudkip': placeholder('house_tent_mudkip'),
+    'house_tent_turtwig': placeholder('house_tent_turtwig'),
+    'house_tent_chimchar': placeholder('house_tent_chimchar'),
+    'house_tent_piplup': placeholder('house_tent_piplup'),
+    'house_tent_shinx': placeholder('house_tent_shinx'),
+    'house_tent_riolu': placeholder('house_tent_riolu'),
+    'house_tent_phanpy': placeholder('house_tent_phanpy'),
+    // The yard's standing pieces, one an outdoor object-layer furniture row, by its id.
+    'sign': placeholder('sign'),
+    'pot': placeholder('pot'),
+    'tent': placeholder('tent'),
+    'fence': placeholder('fence'),
+    'campfire': placeholder('campfire'),
+    'flowerpot_pink': placeholder('flowerpot_pink'),
+    'flowerpot_white': placeholder('flowerpot_white'),
+    'hedge': placeholder('hedge'),
+    'stump_chair': placeholder('stump_chair'),
+    'stump_table': placeholder('stump_table'),
+    'logs_small': placeholder('logs_small'),
+    'logs_large': placeholder('logs_large'),
+    'logs_stacked': placeholder('logs_stacked'),
+    'trunk_small': placeholder('trunk_small'),
+    'trunk_large': placeholder('trunk_large'),
+    'tree_town': placeholder('tree_town'),
+    'berry_basket_blue': placeholder('berry_basket_blue'),
+    'berry_basket_red': placeholder('berry_basket_red'),
+    'block_blank': placeholder('block_blank'),
+    'block_guild': placeholder('block_guild'),
+    'block_vault': placeholder('block_vault'),
+    'chest_open': placeholder('chest_open'),
+    'mission_board': placeholder('mission_board'),
+    'sign_crossroads': placeholder('sign_crossroads'),
+    'tent_plain': placeholder('tent_plain'),
+    'house_normal': placeholder('house_normal'),
+    'statue_guild': placeholder('statue_guild'),
+    'statue_dungeon': placeholder('statue_dungeon'),
+    'statue_friend': placeholder('statue_friend'),
+    'plant_leafy': placeholder('plant_leafy'),
+    'plant_tall': placeholder('plant_tall'),
+    'crate': placeholder('crate'),
+    'barrel': placeholder('barrel'),
+    'bench': placeholder('bench'),
+    'mailbox': placeholder('mailbox'),
+    'well': placeholder('well'),
+    'bell': placeholder('bell'),
+    'lantern_paper': placeholder('lantern_paper'),
+    'lantern_stone': placeholder('lantern_stone'),
+    'campfire_set': placeholder('campfire_set'),
+    'fountain_stone': placeholder('fountain_stone'),
+    'hammock': placeholder('hammock'),
+    'hot_spring': placeholder('hot_spring'),
+    'market_stall': placeholder('market_stall'),
+    'tent_camping': placeholder('tent_camping'),
+    'beach_ball': placeholder('beach_ball'),
+    'beach_sandcastle': placeholder('beach_sandcastle'),
+    'beach_surfboard': placeholder('beach_surfboard'),
+    'beach_tiki_torch': placeholder('beach_tiki_torch'),
+    'cafe_herb_pot': placeholder('cafe_herb_pot'),
+    'cafe_menu_board': placeholder('cafe_menu_board'),
+    'cottage_birdhouse': placeholder('cottage_birdhouse'),
+    'cottage_fern': placeholder('cottage_fern'),
+    'cottage_honey_pot': placeholder('cottage_honey_pot'),
+    'cottage_log_stool': placeholder('cottage_log_stool'),
+    'cottage_mushroom_stool': placeholder('cottage_mushroom_stool'),
+    'craft_barrel_of_wood': placeholder('craft_barrel_of_wood'),
+    'crystal_cluster': placeholder('crystal_cluster'),
+    'crystal_glow_shroom': placeholder('crystal_glow_shroom'),
+    'extra_crates': placeholder('extra_crates'),
+    'extra_succulent': placeholder('extra_succulent'),
+    'festival_drum': placeholder('festival_drum'),
+    'festival_koi_flag': placeholder('festival_koi_flag'),
+    'festival_lantern_stand': placeholder('festival_lantern_stand'),
+    'garden_beehive': placeholder('garden_beehive'),
+    'garden_bird_bath': placeholder('garden_bird_bath'),
+    'garden_lantern_post': placeholder('garden_lantern_post'),
+    'garden_scarecrow': placeholder('garden_scarecrow'),
+    'garden_sunflower': placeholder('garden_sunflower'),
+    'garden_wheelbarrow': placeholder('garden_wheelbarrow'),
+    'spooky_cauldron': placeholder('spooky_cauldron'),
+    'spooky_gravestone': placeholder('spooky_gravestone'),
+    'spooky_pumpkin': placeholder('spooky_pumpkin'),
+    'toys_kite': placeholder('toys_kite'),
+    'winter_candy_cane': placeholder('winter_candy_cane'),
+    'winter_pine': placeholder('winter_pine'),
+    'winter_snowman': placeholder('winter_snowman'),
+    'crafting_table': placeholder('crafting_table'),
+    'anvil': placeholder('anvil'),
+    'potters_wheel': placeholder('potters_wheel'),
+    'rustic_stool': placeholder('rustic_stool'),
+    'plank_table': placeholder('plank_table'),
+    'woven_basket': placeholder('woven_basket'),
+    'iron_lantern': placeholder('iron_lantern'),
+    'clay_vase': placeholder('clay_vase'),
+    'clay_planter': placeholder('clay_planter'),
+    // The flower beds, one a species and stage.
+    'flower_daisy_seed': placeholder('flower_daisy_seed'),
+    'flower_daisy_sprout': placeholder('flower_daisy_sprout'),
+    'flower_daisy_bud': placeholder('flower_daisy_bud'),
+    'flower_daisy_bloom': placeholder('flower_daisy_bloom'),
+    'flower_daisy_wilted': placeholder('flower_daisy_wilted'),
+    'flower_tulip_seed': placeholder('flower_tulip_seed'),
+    'flower_tulip_sprout': placeholder('flower_tulip_sprout'),
+    'flower_tulip_bud': placeholder('flower_tulip_bud'),
+    'flower_tulip_bloom': placeholder('flower_tulip_bloom'),
+    'flower_tulip_wilted': placeholder('flower_tulip_wilted'),
+    'flower_pansy_seed': placeholder('flower_pansy_seed'),
+    'flower_pansy_sprout': placeholder('flower_pansy_sprout'),
+    'flower_pansy_bud': placeholder('flower_pansy_bud'),
+    'flower_pansy_bloom': placeholder('flower_pansy_bloom'),
+    'flower_pansy_wilted': placeholder('flower_pansy_wilted'),
+    'flower_hibiscus_seed': placeholder('flower_hibiscus_seed'),
+    'flower_hibiscus_sprout': placeholder('flower_hibiscus_sprout'),
+    'flower_hibiscus_bud': placeholder('flower_hibiscus_bud'),
+    'flower_hibiscus_bloom': placeholder('flower_hibiscus_bloom'),
+    'flower_hibiscus_wilted': placeholder('flower_hibiscus_wilted'),
+    'flower_lily_seed': placeholder('flower_lily_seed'),
+    'flower_lily_sprout': placeholder('flower_lily_sprout'),
+    'flower_lily_bud': placeholder('flower_lily_bud'),
+    'flower_lily_bloom': placeholder('flower_lily_bloom'),
+    'flower_lily_wilted': placeholder('flower_lily_wilted'),
+    // The crop beds, one a crop and stage (a crop never wilts).
+    'crop_reviver_seed': placeholder('crop_reviver_seed'),
+    'crop_reviver_sprout': placeholder('crop_reviver_sprout'),
+    'crop_reviver_bud': placeholder('crop_reviver_bud'),
+    'crop_reviver_bloom': placeholder('crop_reviver_bloom'),
+    // The ground pickups, one a material (`camp-pickups.config.ts`).
+    'pickup_wood': placeholder('pickup_wood'),
+    'pickup_twigs': placeholder('pickup_twigs'),
+    'pickup_plant_fiber': placeholder('pickup_plant_fiber'),
 } as const satisfies Readonly<Record<string, ModelRow>>;
 
 export type ModelId = keyof typeof MODEL_REGISTRY;
 
 export const MODEL_IDS = Object.keys(MODEL_REGISTRY) as readonly ModelId[];
+
+/** A structure's slot, by house id (`HouseDef.id`): `house_<structure>`. */
+export function houseModelId(structure: string): string {
+    return `house_${structure}`;
+}
+
+/**
+ * A standing yard piece's slot: its furniture id itself, as the pilot's
+ * files are named (`models/bench.glb`, `models/campfire.glb`).
+ */
+export function yardModelId(furnitureId: string): string {
+    return furnitureId;
+}
+
+/** A flower bed's slot at one stage of its look (`flowerLook().stage`): `flower_<species>_<stage>`. */
+export function flowerModelId(species: FlowerSpecies, stage: FlowerStage): string {
+    return `flower_${species}_${stage}`;
+}
+
+/** A crop bed's slot at one stage (`asCrop().state.stage`): `crop_<crop>_<stage>`. */
+export function cropModelId(crop: CropId, stage: FlowerStage): string {
+    return `crop_${crop}_${stage}`;
+}
+
+/** A ground pickup's slot, by its material's item id: `pickup_<itemId>`. */
+export function pickupModelId(itemId: string): string {
+    return `pickup_${itemId}`;
+}
+
+/**
+ * Does this furniture row stand in a yard as a model of its own? An
+ * outdoor row on the object layer: a floor or rug row is a decal flat on
+ * the ground, and a flower or crop bed has a slot per stage instead.
+ */
+export function hasYardModel(def: Pick<FurnitureDef, 'id' | 'layer' | 'outdoors' | 'yardOnly'>): boolean {
+    return (def.outdoors === true || def.yardOnly === true) && def.layer === 'object' && !isFlowerRow(def.id) && !cropOf(def.id);
+}
+
+/** Every flower stage a slot exists for: the ladder and the wilt. */
+export const FLOWER_MODEL_STAGES: readonly FlowerStage[] = [...FLOWER_STAGE_LADDER, 'wilted'];
+
+/** The flower and crop families' ids, for the spec's completeness check. */
+export function gardenModelIds(): string[] {
+    return [
+        ...FLOWER_SPECIES.flatMap(species => FLOWER_MODEL_STAGES.map(stage => flowerModelId(species, stage))),
+        ...(Object.keys(CROPS) as CropId[]).flatMap(crop => FLOWER_STAGE_LADDER.map(stage => cropModelId(crop, stage))),
+    ];
+}
