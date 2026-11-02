@@ -11,7 +11,9 @@ import {
     resolveHomeInteract,
     seatCell,
     stationsOnPlot,
+    visitorRefusal,
 } from './home-interact';
+import { CAMP_PICKUP_KEYS } from '../../config/camp-pickups.config';
 import { CRAFT_STATIONS } from '../../config/craft-recipes.config';
 import { EXTERIOR_ID } from './placement';
 import { YARD_GAME_IDS } from '../minigames/yard-games';
@@ -63,9 +65,15 @@ describe('HOME_INTERACT — the verb table', () => {
             expect(HOME_INTERACT[verb], `${verb} has no entry`).toBeDefined();
         }
         // Every entry is reachable from at least one row: a verb no piece
-        // offers is a handler nobody can ever run.
+        // offers is a handler nobody can ever run. The one exception is
+        // `pickup`, which the camp's walk-up anchors reach instead (#3303
+        // step 6), and which no row may offer.
         for (const [key, spec] of Object.entries(HOME_INTERACT)) {
             expect(spec.verb).toBe(key);
+            if (key === 'pickup') {
+                expect(declared.has(key), 'a row offers "pickup"').toBe(false);
+                continue;
+            }
             expect(declared.has(key as InteractVerb), `no row offers "${key}"`).toBe(true);
         }
     });
@@ -92,6 +100,28 @@ describe('HOME_INTERACT — the verb table', () => {
         expect(HOME_INTERACT.play.visitor).toBe(true);
         // A station spends and delivers into the crafter's own save (doc 53 §6).
         expect(HOME_INTERACT.craft.visitor).toBe(true);
+        // A pickup stamps the OWNER's camp (#3303 step 6).
+        expect(HOME_INTERACT.pickup.visitor).toBe(false);
+    });
+
+    it('carries the pickup row the camp anchors prompt with (#3303 step 6)', () => {
+        expect(HOME_INTERACT.pickup).toEqual({
+            verb: 'pickup',
+            nameKey: 'story.home.interact.verb.pickup',
+            visitor: false,
+        });
+        // The config's copy of the prompt key is the same literal.
+        expect(HOME_INTERACT.pickup.nameKey).toBe(CAMP_PICKUP_KEYS.verb);
+    });
+
+    it('refuses a visitor out loud on a verb with no piece behind it, and only a visitor', () => {
+        expect(visitorRefusal('pickup', true)).toBe(VISITOR_REFUSAL_KEY);
+        expect(visitorRefusal('pickup', false)).toBeUndefined();
+        // The same rule `resolveHomeInteract` applies to a piece.
+        for (const spec of Object.values(HOME_INTERACT)) {
+            expect(visitorRefusal(spec.verb, true), spec.verb).toBe(spec.visitor ? undefined : VISITOR_REFUSAL_KEY);
+            expect(visitorRefusal(spec.verb, false), spec.verb).toBeUndefined();
+        }
     });
 });
 

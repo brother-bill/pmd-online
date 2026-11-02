@@ -298,7 +298,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         const frame: PlotFrame = {
             terrainId: 'forest',
             leader: { species: 'Pikachu', variant: {}, x: 1, y: 2, dir: 'down', moving: false, running: false, sitting: false },
-            ghosts: [], residents: [], prompt: null, chat: [],
+            ghosts: [], residents: [], prompt: null, chat: [], pickups: [],
             camera: { x: 0, y: 0, following: true },
         };
         const { walk } = setup();

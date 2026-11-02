@@ -308,6 +308,7 @@ describe('plot lighting lifecycle', () => {
             refreshYardGeometry: () => { subject.yardOrigin = { x: 24, y: 48 }; subject.structure = subject.viewStructure(); },
             createStructure: vi.fn().mockResolvedValue(undefined), refreshYard: redraw,
             refreshPropColliders: vi.fn(), followLivePlots: vi.fn(),
+            syncPickups: vi.fn(),
             yardSize: () => ({ w: 8, h: 4 }),
             crashReports: { reportRejection: () => vi.fn() },
         };
@@ -317,6 +318,8 @@ describe('plot lighting lifecycle', () => {
         refresh();
         expect(subject.createStructure).toHaveBeenCalledOnce(); expect(redraw).toHaveBeenCalledTimes(2);
         expect(subject.visits.snapshot).toHaveBeenCalledTimes(2);
+        // A visit begun or ended on the same ground re-syncs the ground pickups too.
+        expect(subject.syncPickups).toHaveBeenCalledTimes(2);
         // The pilot camp's solid props follow the yard on every change (#3303 step 3).
         expect(subject.refreshPropColliders).toHaveBeenCalledTimes(2);
     });
