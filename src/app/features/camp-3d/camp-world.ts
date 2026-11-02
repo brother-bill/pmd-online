@@ -1,0 +1,218 @@
+import * as THREE from 'three';
+
+import type { PlotFacts } from '../../core/services/home/camp-3d-walk.service';
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { CELL_PX } from '../../shared/lib/home/furniture-draw';
+import type { CampHeightfield } from './camp-heightfield';
+import { fbm, lerp, smoothstep, valueNoise } from './camp-noise';
+
+/**
+ * The world round the camp (ticket #3338): one height and one ground colour
+ * for every world point, the camp vertical slice's terrain fitted to the
+ * game's camp.
+ *
+ * - **Inside the camp** the height IS the authored heightfield's
+ *   (`CampHeightfield`, B3D-3), which the walker, the yard and the actors
+ *   already stand on: the 3D view never moves the ground under the 2D game.
+ *   Float coordinates throughout; nothing here is a tile or a collider.
+ * - **Outside it** the ground eases out of the camp's edge over
+ *   `world.edgeBand` into fbm hills that climb to a valley rim, with a
+ *   winding path cut toward the camera and a pond bowl off the west edge,
+ *   so the ground never ends at a visible edge.
+ *
+ * World units: x east, y up, z south (toward the camera), painting px
+ * (0, 0) at world (0, 0) — the heightfield's `toWorld`. Noise is read about
+ * the camp's centre, so a camp of any size gets the slice's hills.
+ */
+
+export interface WorldRect {
+    readonly x0: number;
+    readonly z0: number;
+    readonly x1: number;
+    readonly z1: number;
+}
+
+export interface CampPond {
+    readonly x: number;
+    readonly z: number;
+    readonly rx: number;
+    readonly rz: number;
+}
+
+export type CampWorldConfig = typeof CAMP_3D.world;
+
+export interface CampWorld {
+    readonly field: CampHeightfield;
+    /** The heightfield's extent in world units. */
+    readonly camp: WorldRect;
+    readonly centre: { readonly x: number; readonly z: number };
+    /** The yard's square in world units, or null with no yard. */
+    readonly yard: WorldRect | null;
+    readonly pond: CampPond;
+    /** The pond's surface height. */
+    readonly waterY: number;
+    /** The ground's height at a world point. Equal to the heightfield's inside the camp; continuous across its edge. */
+    heightAt(x: number, z: number): number;
+    /** How far a world point is outside the camp: 0 on or inside it. */
+    campDistance(x: number, z: number): number;
+    /** How far a world point is from the path's centre line. */
+    pathDistance(x: number, z: number): number;
+    /** The pond's normalised radius at a point: under 1 is in the pond. */
+    pondField(x: number, z: number): number;
+    /** How much of the ground at a point is bare dirt (the yard and the path), 0..1. */
+    dirtWeight(x: number, z: number): number;
+    /** A camp point on the tree bank under the 2D map's edge trees: the forest may grow there. */
+    onBank(x: number, z: number): boolean;
+    /** The ground's colour at a point, given its slope (1 − normal.y). Linear, into `out`. */
+    groundColour(x: number, z: number, slope: number, out: THREE.Color): THREE.Color;
+    /** The grass's colour at a point (the tufts take it too). Linear, into `out`. */
+    grassColour(x: number, z: number, out: THREE.Color): THREE.Color;
+}
+
+const tmp = new THREE.Color();
+
+/** The ground colours as linear `THREE.Color`s, made once. */
+function palette(config: CampWorldConfig) {
+    const c = config.colours;
+    const col = (hex: number) => new THREE.Color(hex);
+    return {
+        grassA: col(c.grassA), grassB: col(c.grassB), grassDry: col(c.grassDry),
+        dirtA: col(c.dirtA), dirtB: col(c.dirtB), rock: col(c.rock), mud: col(c.mud), sand: col(c.sand),
+    };
+}
+
+/** The distance from a point to a polyline. */
+function polylineDistance(points: readonly (readonly [number, number])[], x: number, z: number): number {
+    let best = Infinity;
+    for (let i = 0; i < points.length - 1; i++) {
+        const [ax, az] = points[i];
+        const [bx, bz] = points[i + 1];
+        const dx = bx - ax;
+        const dz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const ex = ax + dx * t - x;
+        const ez = az + dz * t - z;
+        best = Math.min(best, ex * ex + ez * ez);
+    }
+    return Math.sqrt(best);
+}
+
+function rectDistance(rect: WorldRect, x: number, z: number): number {
+    const dx = Math.max(rect.x0 - x, 0, x - rect.x1);
+    const dz = Math.max(rect.z0 - z, 0, z - rect.z1);
+    return Math.hypot(dx, dz);
+}
+
+/** The yard's square in world units, from the plot's facts. */
+function yardRect(facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>, worldPerPx: number): WorldRect | null {
+    if (!facts.yard) return null;
+    const { x, y } = facts.yardOrigin;
+    return {
+        x0: x * worldPerPx,
+        z0: y * worldPerPx,
+        x1: (x + facts.yard.w * CELL_PX) * worldPerPx,
+        z1: (y + facts.yard.h * CELL_PX) * worldPerPx,
+    };
+}
+
+export function campWorld(
+    field: CampHeightfield,
+    facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>,
+    config: CampWorldConfig = CAMP_3D.world,
+): CampWorld {
+    const { worldPerPx } = field;
+    const camp: WorldRect = { x0: 0, z0: 0, x1: field.widthPx * worldPerPx, z1: field.heightPx * worldPerPx };
+    const centre = { x: (camp.x0 + camp.x1) / 2, z: (camp.z0 + camp.z1) / 2 };
+    const yard = yardRect(facts, worldPerPx);
+    const colours = palette(config);
+    const floorY = field.heightAt(field.widthPx / 2, field.heightPx / 2);
+    const waterY = floorY + config.pond.waterY;
+
+    const pondCfg = config.pond;
+    const pond: CampPond = { x: camp.x0 - pondCfg.fromWestEdge, z: centre.z + pondCfg.dz, rx: pondCfg.rx, rz: pondCfg.rz };
+
+    // The path: a Catmull-Rom spline from the camp's south edge, sampled
+    // evenly, plus a coarse copy to skip far-away segments quickly.
+    const start = { x: centre.x, z: camp.z1 };
+    const curve = new THREE.CatmullRomCurve3(
+        config.path.points.map(([dx, dz]) => new THREE.Vector3(start.x + dx, 0, start.z + dz)),
+    );
+    const pathFine = curve.getSpacedPoints(config.path.samples).map(p => [p.x, p.z] as const);
+    const pathCoarse = pathFine.filter((_, i) => i % 12 === 0 || i === pathFine.length - 1);
+
+    const local = (x: number, z: number) => [x - centre.x, z - centre.z] as const;
+    const fieldHeight = (x: number, z: number) => field.heightAt(x / worldPerPx, z / worldPerPx);
+
+    const campDistance = (x: number, z: number) => rectDistance(camp, x, z);
+
+    const pathDistance = (x: number, z: number): number => {
+        const coarse = polylineDistance(pathCoarse, x, z);
+        return coarse > 5 ? coarse : polylineDistance(pathFine, x, z);
+    };
+
+    const pondField = (x: number, z: number): number => {
+        const [lx, lz] = local(x, z);
+        return Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) + fbm(lx * 0.45, lz * 0.45, 2) * pondCfg.wobble;
+    };
+
+    /** The hills alone, before the camp, the path and the pond. */
+    const hills = (lx: number, lz: number, d: number): number => {
+        const { hills: h, rim } = config;
+        let y = floorY
+            + fbm(lx * h.scale + 3.1, lz * h.scale - 1.7, 4) * h.amplitude
+            + fbm(lx * h.detailScale, lz * h.detailScale, 2) * h.detailAmplitude;
+        y += Math.pow(smoothstep(rim.from, rim.to, d + rim.campRadius), rim.power) * rim.height;
+        return y;
+    };
+
+    const heightAt = (x: number, z: number): number => {
+        const d = campDistance(x, z);
+        if (d === 0) return fieldHeight(x, z);
+        const [lx, lz] = local(x, z);
+        // The camp's own edge height, held flat outward, is what the hills
+        // ease out of: 0 at the edge, so the ground is continuous there.
+        const edge = fieldHeight(Math.min(camp.x1, Math.max(camp.x0, x)), Math.min(camp.z1, Math.max(camp.z0, z)));
+        const wobble = 1 + config.edgeWobble * fbm(lx * 0.3 + 4, lz * 0.3, 2);
+        const blend = smoothstep(0, config.edgeBand, d * wobble);
+        let ground = hills(lx, lz, d);
+        ground -= (1 - smoothstep(config.path.innerHalfWidth, config.path.outerHalfWidth, pathDistance(x, z))) * config.path.depth;
+        ground = lerp(ground, waterY - pondCfg.bowlDepth, 1 - smoothstep(0.5, 1.35, pondField(x, z)));
+        return lerp(edge, ground, blend);
+    };
+
+    const dirtWeight = (x: number, z: number): number => {
+        const [lx, lz] = local(x, z);
+        const yardDirt = yard
+            ? 1 - smoothstep(-0.2, config.yardDirtMargin, rectDistance(yard, x, z) + fbm(lx * 0.9, lz * 0.9, 2) * 0.5)
+            : 0;
+        const pathDirt = 1 - smoothstep(0.55, 1.15, pathDistance(x, z) + fbm(lx * 0.8, lz * 0.8, 2) * 0.35);
+        return Math.max(yardDirt, pathDirt);
+    };
+
+    const onBank = (x: number, z: number): boolean => campDistance(x, z) === 0 && fieldHeight(x, z) > config.bankMinHeight;
+
+    const grassColour = (x: number, z: number, out: THREE.Color): THREE.Color => {
+        const [lx, lz] = local(x, z);
+        const t = smoothstep(-0.35, 0.45, fbm(lx * 0.11, lz * 0.11, 3));
+        out.copy(colours.grassA).lerp(colours.grassB, t);
+        out.lerp(colours.grassDry, smoothstep(0.2, 0.55, fbm(lx * 0.05 + 9, lz * 0.05, 2)) * 0.5);
+        return out;
+    };
+
+    const groundColour = (x: number, z: number, slope: number, out: THREE.Color): THREE.Color => {
+        const [lx, lz] = local(x, z);
+        grassColour(x, z, out);
+        tmp.copy(colours.dirtA).lerp(colours.dirtB, smoothstep(-0.3, 0.5, fbm(lx * 0.5, lz * 0.5, 3)));
+        out.lerp(tmp, dirtWeight(x, z));
+        out.lerp(colours.rock, smoothstep(config.rockSlope, config.rockSlope + 0.18, slope + fbm(lx * 0.3, lz * 0.3, 2) * 0.08) * 0.85);
+        const pf = pondField(x, z);
+        out.lerp(colours.sand, (1 - smoothstep(1.0, 1.25, pf)) * smoothstep(0.75, 0.95, pf));
+        out.lerp(colours.mud, 1 - smoothstep(0.6, 0.95, pf));
+        return out.multiplyScalar(1 - config.brightness + 2 * config.brightness * (valueNoise(lx * 0.7, lz * 0.7) * 0.5 + 0.5));
+    };
+
+    return {
+        field, camp, centre, yard, pond, waterY,
+        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour,
+    };
+}

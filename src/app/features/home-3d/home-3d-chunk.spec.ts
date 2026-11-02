@@ -15,13 +15,17 @@ import { HOME_3D } from '../../shared/config/home-3d.config';
  *    what the first switch to 3D downloads: three.js, `shared/lib/three`
  *    and this folder. Budget: `HOME_3D.maxGzipBytes`, 155 KB gzip.
  * 2. **Its two doors.** Only the editor and walk hosts import the view,
- *    each inside @defer so three.js stays out of the main chunk.
+ *    each inside @defer so three.js stays out of the main chunk. The
+ *    camp's 3D view (`features/camp-3d`, ticket #3303) is three.js too and
+ *    builds on this folder's pieces, so it may import them; its own door
+ *    is held the same way when it gets one.
  */
 
 const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
     .find(root => existsSync(join(root, 'src/app/features/home-3d')))!;
 const FEATURE_DIR = join(APP_ROOT, 'src/app/features/home-3d');
+const CAMP_DIR = join(APP_ROOT, 'src/app/features/camp-3d');
 const THREE_LIB_DIR = join(APP_ROOT, 'src/app/shared/lib/three');
 const ENTRY = join(FEATURE_DIR, 'home-3d-view.component.ts');
 const OVERLAY = join('src', 'app', 'shared', 'components', 'overlays', 'home-3d', 'home-3d-overlay.component.ts');
@@ -81,7 +85,7 @@ describe('Home 3D lazy chunk (ticket #1583)', () => {
 
     it('is imported only by the editor and walk hosts, inside @defer', () => {
         const importers = sources(join(APP_ROOT, 'src'))
-            .filter(path => !path.startsWith(FEATURE_DIR + sep))
+            .filter(path => !path.startsWith(FEATURE_DIR + sep) && !path.startsWith(CAMP_DIR + sep))
             .filter(path => /features\/home-3d\//.test(readFileSync(path, 'utf-8')))
             .map(path => relative(APP_ROOT, path));
         expect(importers.sort()).toEqual([OVERLAY, WALK_HOST].sort());

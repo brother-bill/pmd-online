@@ -21,6 +21,8 @@ import {
     parsePartyInviteReply,
 } from './parse';
 import type { PresenceBody } from './parse';
+import { parsePresenceStatuses } from './party-status';
+import { TEAM_NAME_MAX_LENGTH } from '../team/team-name';
 import type { FloorEventBody, FloorIntent } from './protocol';
 import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
 import { initialTableState } from './seq-table';
@@ -1192,6 +1194,26 @@ describe('parse gate — presence', () => {
 
     it('lets an older peer leave out every optional field', () => {
         expect(parsePresence(minimal)).toEqual(minimal);
+    });
+
+    it('filters a name and keeps an unknown status for the receiver to drop', () => {
+        const parsed = parsePresence({ ...minimal, name: 'Team b1tch', st: 'burn,zombified' });
+        expect(parsed?.name).toBe('Team ♪♪♪');
+        // `st` stays wire text: the readers drop what this build has no status for.
+        expect(parsed?.st).toBe('burn,zombified');
+        expect(parsePresenceStatuses(parsed?.st)).toEqual(['burn']);
+    });
+
+    it('bounds a name to TEAM_NAME_MAX_LENGTH, never splitting a surrogate pair', () => {
+        expect(parsePresence({ ...minimal, name: 'x'.repeat(128) })?.name).toBe('x'.repeat(TEAM_NAME_MAX_LENGTH));
+        // The filter judges the whole word before the cut, so no fragment of it survives.
+        const pad = 'x'.repeat(TEAM_NAME_MAX_LENGTH - 3);
+        expect(parsePresence({ ...minimal, name: `${pad} bitch` })?.name).toBe(`${pad} ♪♪`);
+        // An emoji straddling the cut goes whole, not as half a pair.
+        const straddled = `${'x'.repeat(TEAM_NAME_MAX_LENGTH - 1)}🦊`;
+        expect(parsePresence({ ...minimal, name: straddled })?.name).toBe('x'.repeat(TEAM_NAME_MAX_LENGTH - 1));
+        // An honest name is untouched.
+        expect(parsePresence(minimal)?.name).toBe('Rescue Team');
     });
 
     it('keeps a world peer id (wid) and a party tag (pt), and refuses malformed ones (doc 50 §7.2, §7a.3)', () => {

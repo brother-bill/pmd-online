@@ -3,8 +3,8 @@
  *
  * Reads `public/maps/<camp>.json` and writes `public/maps/heightmaps/<camp>.png`:
  * an 8-bit greyscale PNG, one texel per `CAMP_3D.texelPx` painting px, that
- * `features/camp-3d/camp-heightfield.ts` samples and `camp-terrain.ts`
- * drapes the painting over. Nothing here is the artefact: the PNG is, and it
+ * `features/camp-3d/camp-heightfield.ts` samples and `camp-3d-ground.ts`
+ * draws the camp's ground from. Nothing here is the artefact: the PNG is, and it
  * stays hand-editable, so the script REFUSES to overwrite one that exists
  * unless told `--force`.
  *

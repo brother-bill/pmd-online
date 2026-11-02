@@ -66,6 +66,11 @@ void main() {
     float inside = step(uUvRect.x, n.x) * step(n.x, uUvRect.z) * step(uUvRect.y, n.y) * step(n.y, uUvRect.w);
     float open = 1.0 - inside * step(0.5, texture2D(uMap, n).a);
     col += uRim * open;
+#ifdef PMD_LINEAR_OUTPUT
+    // Under a post chain whose OutputPass encodes sRGB, hand it the
+    // sprite's own colours in linear so they come out unconverted.
+    col = sRGBTransferEOTF(vec4(col, 1.0)).rgb;
+#endif
     gl_FragColor = vec4(col, 1.0);
 }
 `;

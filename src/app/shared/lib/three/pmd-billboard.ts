@@ -135,6 +135,20 @@ export class PmdBillboard {
         this.mesh.frustumCulled = false;
     }
 
+    /**
+     * Write linear colour instead of the sprite's display values: for a
+     * scene drawn through a post chain whose `OutputPass` encodes sRGB (the
+     * camp at Medium and up), which would otherwise encode them twice.
+     * Off by default; the colours reach the screen the same either way.
+     */
+    setLinearOutput(on: boolean): void {
+        const material = this.mesh.material as THREE.ShaderMaterial;
+        if (('PMD_LINEAR_OUTPUT' in material.defines) === on) return;
+        if (on) material.defines['PMD_LINEAR_OUTPUT'] = '';
+        else delete material.defines['PMD_LINEAR_OUTPUT'];
+        material.needsUpdate = true;
+    }
+
     /** The row the camera sees right now, by PMD name. */
     get directionName(): string {
         return PMD_DIRECTIONS[this.row];

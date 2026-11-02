@@ -32,6 +32,8 @@ import { DIR_ORDER } from '../dungeon/grid-util';
 import { DETOUR_WIRE_CODE } from '../dungeon/secret-room/dungeon-detour';
 import { trapDef } from '../../config/trap-table';
 import { STATUS_META } from '../dungeon/turn-system/status-engine';
+import { filterChatText } from '../chat/chat-filter';
+import { TEAM_NAME_MAX_LENGTH } from '../team/team-name';
 import type { MinigameOutcome } from '../minigames/minigame-def';
 import type { DojoMatchState } from './dojo-match';
 import { SPAR_NONCE_BYTES, SPAR_REFUSE_REASONS } from './dojo-seal';
@@ -2483,6 +2485,21 @@ const PRESENCE_OPTIONAL: {
 };
 
 /**
+ * A peer's team name as this client shows it: Team Talk's word filter, then
+ * `TEAM_NAME_MAX_LENGTH` UTF-16 units. `checkTeamName` holds an honest
+ * sender's name to both already, so this changes nothing for one; it is for
+ * a modified build, or a name saved before the rule, which would otherwise
+ * reach the sidebar, a nameplate and the party screen as sent. The filter
+ * runs first so it judges the words the sender wrote, not a fragment the
+ * cut left behind, and a cut landing between the halves of a surrogate pair
+ * drops the stranded half.
+ */
+function presenceName(name: string): string {
+    const bounded = filterChatText(name).slice(0, TEAM_NAME_MAX_LENGTH);
+    return /[\uD800-\uDBFF]$/.test(bounded) ? bounded.slice(0, -1) : bounded;
+}
+
+/**
  * A peer's presence heartbeat. Before this it was spread straight into
  * `PeerPresence`, so a peer could put a 10 MB name in our sidebar, NaN in a
  * mirror's HP, or any key at all into the record.
@@ -2503,7 +2520,7 @@ export function parsePresence(raw: unknown): PresenceBody | null {
     const y = coord(raw['y']);
     if (name === null || !species || badge === null || floor === null) return null;
     if (hp === null || maxHp === null || x === null || y === null) return null;
-    const out: PresenceBody = { name, species, badge, floor, hp, maxHp, x, y };
+    const out: PresenceBody = { name: presenceName(name), species, badge, floor, hp, maxHp, x, y };
     for (const key of Object.keys(PRESENCE_OPTIONAL) as OptionalPresenceKey[]) {
         const parse: (raw: unknown) => unknown = PRESENCE_OPTIONAL[key];
         const value = optional(raw[key], parse);

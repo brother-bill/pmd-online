@@ -11,57 +11,14 @@
  * Colour is authored in display (sRGB) values and written straight out: the
  * scene turns three's colour management off so a PMD sprite's pixels reach
  * the screen unconverted (doc 44 §5.3).
+ *
+ * The waves, the sky gradient and the ripples are the shared water
+ * (`shared/lib/three/water-shaders.ts`, which the camp's pond draws too);
+ * what stays here is the lake's own: its shore, its far bank and its
+ * stepped foam.
  */
 
-/**
- * Three summed directional sines: height and its analytic gradient.
- * Shared by the water's vertex shader (displacement) and fragment shader
- * (normal), and mirrored in JS by `waveHeight` for the bobber.
- */
-const WAVES = /* glsl */ `
-uniform float uTime;
-uniform float uWaveAmp;
-vec3 waves(vec2 p) {
-    vec3 r = vec3(0.0);
-    vec2 d; float f; float ph;
-    d = vec2(0.8, 0.6);  f = 0.35; ph = dot(d, p) * f + uTime * 0.9; r += vec3(sin(ph), cos(ph) * f * d) * 0.10;
-    d = vec2(-0.4, 0.9); f = 0.60; ph = dot(d, p) * f + uTime * 1.3; r += vec3(sin(ph), cos(ph) * f * d) * 0.06;
-    d = vec2(0.2, -1.0); f = 1.10; ph = dot(d, p) * f + uTime * 1.7; r += vec3(sin(ph), cos(ph) * f * d) * 0.03;
-    return r * uWaveAmp;
-}
-`;
-
-/** JS twin of the GLSL `waves().x`, for things that float on the water. */
-export function waveHeight(x: number, z: number, time: number, amp: number): number {
-    const w = (dx: number, dz: number, f: number, speed: number, a: number) =>
-        Math.sin((dx * x + dz * z) * f + time * speed) * a;
-    return (w(0.8, 0.6, 0.35, 0.9, 0.1) + w(-0.4, 0.9, 0.6, 1.3, 0.06) + w(0.2, -1, 1.1, 1.7, 0.03)) * amp;
-}
-
-/**
- * The sky gradient, shared by the dome and the water's reflection so the
- * two always agree — at night as well as by day. At dawn and dusk the band
- * of sky around a low sun warms (`uGlow`), hugging the horizon, and the
- * water reflects that too.
- */
-const SKY = /* glsl */ `
-uniform vec3 uZenith;
-uniform vec3 uHorizon;
-uniform vec3 uFogColor;
-uniform vec3 uLightDir;
-uniform vec3 uLightColor;
-uniform float uDiscSize;
-uniform float uGlow;
-vec3 skyGradient(vec3 d) {
-    float t = pow(clamp(d.y, 0.0, 1.0), 0.45);
-    vec3 up = mix(uHorizon, uZenith, t);
-    vec2 flatD = normalize(d.xz + vec2(1e-5));
-    vec2 flatL = normalize(uLightDir.xz + vec2(1e-5));
-    float around = pow(max(dot(flatD, flatL), 0.0), 3.0);
-    up += uLightColor * uGlow * around * (1.0 - smoothstep(0.0, 0.35, d.y));
-    return d.y >= 0.0 ? up : mix(uHorizon, uFogColor, clamp(-d.y * 4.0, 0.0, 1.0));
-}
-`;
+import { SKY_GRADIENT_GLSL, WATER_RIPPLES_GLSL, WATER_WAVES_GLSL } from '../../shared/lib/three/water-shaders';
 
 export const SKY_VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -73,7 +30,7 @@ void main() {
 `;
 
 export const SKY_FRAGMENT = /* glsl */ `
-${SKY}
+${SKY_GRADIENT_GLSL}
 uniform float uNight;
 uniform float uTwinkle;
 uniform float uTime;
@@ -106,7 +63,7 @@ void main() {
 `;
 
 export const WATER_VERTEX = /* glsl */ `
-${WAVES}
+${WATER_WAVES_GLSL}
 varying vec3 vWorld;
 void main() {
     vec4 world = modelMatrix * vec4(position, 1.0);
@@ -117,8 +74,8 @@ void main() {
 `;
 
 export const WATER_FRAGMENT = /* glsl */ `
-${WAVES}
-${SKY}
+${WATER_WAVES_GLSL}
+${SKY_GRADIENT_GLSL}
 uniform vec3 uDeep;
 uniform vec3 uShallow;
 uniform vec3 uFoam;
@@ -130,30 +87,7 @@ uniform float uFogFar;
 uniform vec3 uBank;
 uniform float uTexels;
 varying vec3 vWorld;
-
-float hash2(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
-}
-float vnoise(vec2 p) {
-    vec2 i = floor(p);
-    vec2 f = fract(p);
-    vec2 u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x),
-               mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-// Ripple gradient by forward differences: 3 noise taps per layer, 2 layers.
-vec2 rippleGrad(vec2 p) {
-    const float e = 0.08;
-    vec2 a = p * 1.7 + vec2(uTime * 0.35, uTime * 0.21);
-    vec2 b = p * 3.1 - vec2(uTime * 0.27, -uTime * 0.4);
-    float na = vnoise(a); float nb = vnoise(b);
-    vec2 ga = vec2(vnoise(a + vec2(e, 0.0)) - na, vnoise(a + vec2(0.0, e)) - na) / e;
-    vec2 gb = vec2(vnoise(b + vec2(e, 0.0)) - nb, vnoise(b + vec2(0.0, e)) - nb) / e;
-    return ga * 0.06 + gb * 0.035;
-}
-// Same curve as the JS shoreZ below, which the land mesh uses.
+${WATER_RIPPLES_GLSL}// Same curve as the JS shoreZ below, which the land mesh uses.
 float shoreZ(float x) {
     return 1.5 + 2.5 * sin(x * 0.07) + 1.2 * sin(x * 0.19 + 1.3);
 }

@@ -579,8 +579,8 @@ export class Home3dScene {
 }
 
 /** One actor's slot: the latest frame of it, its billboard once loaded, and the sync that last saw it. */
-interface ActorEntry {
-    actor: Home3dActor;
+interface ActorEntry<A extends Home3dActor> {
+    actor: A;
     billboard?: PmdBillboard;
     seen: number;
 }
@@ -591,9 +591,11 @@ interface ActorEntry {
  * scene adds its mesh then, not every frame); `dispose` takes it out again.
  * A failed load drops its entry, so a later sync asks again — after
  * `retryMs`, so a sheet that cannot load is not fetched every frame.
+ * `A` is the actor a view keys on: the room's, or the camp's, which adds
+ * the height of the ground under its feet.
  */
-export class Home3dActorBillboards {
-    private readonly entries = new Map<string, ActorEntry>();
+export class Home3dActorBillboards<A extends Home3dActor = Home3dActor> {
+    private readonly entries = new Map<string, ActorEntry<A>>();
     /** When each failed id may be asked for again (`sync`'s clock). */
     private readonly retryAt = new Map<string, number>();
     private generation = 0;
@@ -604,7 +606,7 @@ export class Home3dActorBillboards {
         private readonly retryMs: number = HOME_3D.actorRetryMs,
     ) {}
 
-    sync(actors: readonly Home3dActor[], load: (actor: Home3dActor) => Promise<PmdBillboard>, nowMs = 0): void {
+    sync(actors: readonly A[], load: (actor: A) => Promise<PmdBillboard>, nowMs = 0): void {
         if (this.disposed) return;
         const generation = ++this.generation;
         for (const actor of actors) {
@@ -620,7 +622,7 @@ export class Home3dActorBillboards {
             if (!previous && nowMs < (this.retryAt.get(actor.id) ?? -Infinity)) continue;
             previous?.billboard?.dispose();
             this.retryAt.delete(actor.id);
-            const entry: ActorEntry = { actor, seen: generation };
+            const entry: ActorEntry<A> = { actor, seen: generation };
             this.entries.set(actor.id, entry);
             void load(actor).then(billboard => {
                 if (this.disposed || this.entries.get(actor.id) !== entry) {
@@ -646,12 +648,12 @@ export class Home3dActorBillboards {
 
     ids(): string[] { return [...this.entries.keys()]; }
 
-    billboards(): { id: string; actor: Home3dActor; billboard: PmdBillboard }[] {
+    billboards(): { id: string; actor: A; billboard: PmdBillboard }[] {
         return [...this.entries].flatMap(([id, entry]) => entry.billboard ? [{ id, actor: entry.actor, billboard: entry.billboard }] : []);
     }
 
     /** Every loaded actor, without building a list: the draw loop's walk. */
-    each(visit: (actor: Home3dActor, billboard: PmdBillboard) => void): void {
+    each(visit: (actor: A, billboard: PmdBillboard) => void): void {
         for (const entry of this.entries.values()) if (entry.billboard) visit(entry.actor, entry.billboard);
     }
 
