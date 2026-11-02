@@ -197,9 +197,9 @@ const SEQ_READERS: Readonly<Record<string, (payload: Record<string, unknown>) =>
 /** The chat kinds (`ChatPayload.k`) the log may record. */
 const CHAT_KINDS: readonly unknown[] = ['q', 't', 'e'];
 
-export function payloadFacts(kind: string, payload: unknown): MpPayloadFacts {
+/** `bytes` is `payloadBytes(payload)`, passed in by a caller that has measured it already. */
+export function payloadFacts(kind: string, payload: unknown, bytes = payloadBytes(payload)): MpPayloadFacts {
     const facts: MpPayloadFacts = {};
-    const bytes = payloadBytes(payload);
     if (bytes !== undefined) facts.bytes = bytes;
     if (!isRecord(payload)) return facts;
     const seq = SEQ_READERS[kind]?.(payload);
@@ -208,7 +208,8 @@ export function payloadFacts(kind: string, payload: unknown): MpPayloadFacts {
     return facts;
 }
 
-function payloadBytes(payload: unknown): number | undefined {
+/** A payload's JSON length (byte length for binary); undefined when it does not serialise. */
+export function payloadBytes(payload: unknown): number | undefined {
     if (payload instanceof ArrayBuffer) return payload.byteLength;
     if (ArrayBuffer.isView(payload)) return payload.byteLength;
     try {

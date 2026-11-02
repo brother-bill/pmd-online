@@ -79,6 +79,18 @@ bound) or vendor the five-line check into a patched `action-wire.mjs` via pnpm `
 (a) alone cuts a second attempt, not the first; it is the part that ships without an
 upstream release.
 
+**Status (2026-11-02).** Both parts shipped. (a) `BALANCE.partyMaxInboundBytes` (1 MiB; the
+largest honest message is a full-roster spar `seal`, ~733 KB) gates `admittedOnly`: an
+oversize message reaches no handler, its sender joins `refusedPeers`, an admitted one is let
+go as if its link had left (`forgetPeer`), and the event log records `oversize`
+(`party-inbound-bound.spec.ts`). (b) The superproject's
+`patches/@trystero-p2p__core@0.25.2.patch` (`patchedDependencies` in `pnpm-workspace.yaml`)
+drops a transmission past 1 MiB, or a peer holding more than 4 MiB half-received across its
+transmissions, and ignores that peer until it disconnects; the same spec pins the patch's
+number to the BALANCE one. No upstream issue was filed: Trystero 0.26.0 already ships the fix
+(`maxReceiveBytes` on the room config, `maxPayloadBytes` per action, size declared up front,
+transfer timeouts). Moving to 0.26 and setting `maxReceiveBytes` retires the patch.
+
 ```
 FLEET_TICKET_BEGIN
 Bound inbound party payloads at the transport
