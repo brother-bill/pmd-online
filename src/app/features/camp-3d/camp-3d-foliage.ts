@@ -2,7 +2,7 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import type { GraphicsSettings } from '../../shared/lib/three/graphics-settings';
+import type { GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
 import {
     BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, grassTuft, leafClusterTexture,
     OAK_PALETTES, oak, rock, type TreeGeometry,

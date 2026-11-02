@@ -13,7 +13,7 @@ import {
     readGpuRenderer,
     type GraphicsLimits,
     type GraphicsSettings,
-} from '../../shared/lib/three/graphics-settings';
+} from '../../shared/lib/graphics/graphics-settings';
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';

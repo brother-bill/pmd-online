@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { GRAPHICS } from '../../shared/config/graphics.config';
-import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../shared/lib/three/graphics-settings';
+import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
 import { campTestField } from '../../../testing/camp-3d-field';
 import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../testing/camp-3d-view-harness';

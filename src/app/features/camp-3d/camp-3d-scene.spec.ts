@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
-import { GRAPHICS_PRESET_ORDER, graphicsPreset } from '../../shared/lib/three/graphics-settings';
+import { GRAPHICS_PRESET_ORDER, graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
 import { plantedFlower } from '../../shared/lib/home/garden';
 import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';

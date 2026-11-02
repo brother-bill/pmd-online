@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import { graphicsPreset } from '../../shared/lib/three/graphics-settings';
+import { graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { EXTERIOR_ID } from '../../shared/lib/home/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
 import { CampFoliage, type ImpostorRenderer } from './camp-3d-foliage';

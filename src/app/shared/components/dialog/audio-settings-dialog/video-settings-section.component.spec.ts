@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
 import { GRAPHICS } from '../../../config/graphics.config';
-import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../lib/three/graphics-settings';
+import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../lib/graphics/graphics-settings';
 import { enTranslation } from '../../../../../testing/fakes/translation';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 

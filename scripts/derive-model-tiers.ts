@@ -51,7 +51,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { GRAPHICS } from '../src/app/shared/config/graphics.config.ts';
 import type { ModelTier } from '../src/app/shared/config/model-registry.ts';
-import { MODEL_TIER_ORDER, parseModelManifest, type ModelManifest } from '../src/app/shared/lib/three/model-tiers.ts';
+import { MODEL_TIER_ORDER, parseModelManifest, type ModelManifest } from '../src/app/shared/lib/graphics/model-tiers.ts';
 
 export type TextureFormat = 'ktx2' | 'webp';
 

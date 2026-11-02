@@ -2,7 +2,6 @@ import { GRAPHICS } from '../../config/graphics.config';
 import type { ModelTier } from '../../config/model-registry';
 import { isSoftwareRenderer } from '../rendering/software-renderer';
 import { isRecord } from '../util/is-record';
-import type { ThreeQuality } from './three-quality.service';
 
 /**
  * The 3D views' video settings (#3531): what a scene is told to draw at,
@@ -42,14 +41,6 @@ export interface GraphicsSettings {
 
 export function graphicsPreset(preset: GraphicsPreset): GraphicsSettings {
     return GRAPHICS.presets[preset];
-}
-
-/**
- * The bridge from today's two-step quality setting (`ThreeQualitySettingService`)
- * until the presets have their own control: Full is High, Light is Low.
- */
-export function graphicsForQuality(quality: ThreeQuality): GraphicsSettings {
-    return graphicsPreset(quality === 'light' ? 'low' : 'high');
 }
 
 /**

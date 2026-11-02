@@ -21,7 +21,7 @@ import {
     type GraphicsNavigator,
     type GraphicsPreset,
     type GraphicsSettings,
-} from '../../../shared/lib/three/graphics-settings';
+} from '../../../shared/lib/graphics/graphics-settings';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 const STORAGE_KEY = 'pmd:graphics';

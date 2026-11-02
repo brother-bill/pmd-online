@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GRAPHICS } from '../../config/graphics.config';
 import {
     DEFAULT_GRAPHICS_LIMITS, GRAPHICS_MODES, GRAPHICS_PRESET_ORDER, GraphicsFpsWatchdog, GraphicsFrameCap, GraphicsFrameProbe,
-    detectGraphicsDevice, graphicsForQuality, graphicsPixelRatio, graphicsPreset, guessGraphicsPreset, parseGraphicsLimits,
+    detectGraphicsDevice, graphicsPixelRatio, graphicsPreset, guessGraphicsPreset, parseGraphicsLimits,
     parseGraphicsSettings, probeGraphicsPreset, readGpuRenderer, stepDownGraphicsPreset, tierForTextureSize, withGraphicsControl,
 } from './graphics-settings';
 
@@ -23,11 +23,6 @@ describe('graphics presets', () => {
         expect(row('high')).toEqual(['desktop', 1024, 2048, true, true, 0.85, 90, 1, 40]);
         expect(row('ultra')).toEqual(['high', 2048, 4096, true, true, 1, 130, 1.5, 70]);
         expect(GRAPHICS_PRESET_ORDER).toEqual(['low', 'medium', 'high', 'ultra']);
-    });
-
-    it('bridge today\'s two-step quality: Full is High, Light is Low', () => {
-        expect(graphicsForQuality('full')).toBe(graphicsPreset('high'));
-        expect(graphicsForQuality('light')).toBe(graphicsPreset('low'));
     });
 
     it('scale the device pixel ratio, clamped to 2 first', () => {

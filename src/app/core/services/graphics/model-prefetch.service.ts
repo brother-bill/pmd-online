@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { GRAPHICS } from '../../../shared/config/graphics.config';
 import { MODEL_REGISTRY, type ModelRow, type ModelTier } from '../../../shared/config/model-registry';
-import { MODEL_MANIFEST_PATH, modelFileCandidates, parseModelManifest, type ModelManifest } from '../../../shared/lib/three/model-tiers';
+import { MODEL_MANIFEST_PATH, modelFileCandidates, parseModelManifest, type ModelManifest } from '../../../shared/lib/graphics/model-tiers';
 import { AssetService } from '../asset.service';
 
 /**

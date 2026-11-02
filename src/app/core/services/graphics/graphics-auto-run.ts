@@ -1,4 +1,4 @@
-import { GraphicsFpsWatchdog, GraphicsFrameProbe, type GraphicsDevice } from '../../../shared/lib/three/graphics-settings';
+import { GraphicsFpsWatchdog, GraphicsFrameProbe, type GraphicsDevice } from '../../../shared/lib/graphics/graphics-settings';
 import type { GraphicsSettingsService, GraphicsStepDown } from './graphics-settings.service';
 
 /** The parts of the store a run reads and writes: a spec hands in its own. */

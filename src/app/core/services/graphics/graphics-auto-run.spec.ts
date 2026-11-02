@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GRAPHICS } from '../../../shared/config/graphics.config';
-import { DEFAULT_GRAPHICS_LIMITS, type GraphicsLimits, type GraphicsMode } from '../../../shared/lib/three/graphics-settings';
+import { DEFAULT_GRAPHICS_LIMITS, type GraphicsLimits, type GraphicsMode } from '../../../shared/lib/graphics/graphics-settings';
 import { GraphicsAutoRun, type GraphicsAutoStore } from './graphics-auto-run';
 
 /**

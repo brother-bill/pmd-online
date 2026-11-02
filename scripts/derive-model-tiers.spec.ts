@@ -6,7 +6,7 @@ import {
     DEFAULT_OUT, SIMPLIFY_ERRORS, UNSHARP, mergeManifest, parseArgs, tierFileName, tierPlan, uploadCommand, withinTarget,
 } from './derive-model-tiers.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
-import { parseModelManifest } from '../src/app/shared/lib/three/model-tiers.ts';
+import { parseModelManifest } from '../src/app/shared/lib/graphics/model-tiers.ts';
 
 test('the tier plan is the slice\'s table: largest first, a small prop at 0.3 of the triangles', () => {
     assert.deepEqual(tierPlan(false, null), [

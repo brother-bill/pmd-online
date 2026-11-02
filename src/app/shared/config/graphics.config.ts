@@ -3,7 +3,7 @@
  * to pick one. The numbers are the camp vertical slice's table
  * (`docs/art/camp-3d-tripo-pilot/README.md` on the pilot branch, "Video
  * settings"), which the slice was tuned against on real hardware. Types
- * and the rules that read this are `shared/lib/three/graphics-settings.ts`.
+ * and the rules that read this are `shared/lib/graphics/graphics-settings.ts`.
  *
  * Deliberately free of three.js: settings code and the main chunk may read it.
  */

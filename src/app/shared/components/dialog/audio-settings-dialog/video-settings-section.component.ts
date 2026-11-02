@@ -10,7 +10,7 @@ import {
     type GraphicsMode,
     type GraphicsPreset,
     type GraphicsSettings,
-} from '../../../lib/three/graphics-settings';
+} from '../../../lib/graphics/graphics-settings';
 
 /** The shadow map sizes' names, in `GRAPHICS.controls.shadowMapSizes` order. Literal keys, for `i18n-keys.spec.ts`. */
 const SHADOW_KEYS: Readonly<Record<number, string>> = {

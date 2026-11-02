@@ -24,7 +24,7 @@ import {
     type GraphicsLimits,
     type GraphicsPreset,
     type GraphicsSettings,
-} from '../app/shared/lib/three/graphics-settings';
+} from '../app/shared/lib/graphics/graphics-settings';
 import type { PmdModelLibraryStats } from '../app/shared/lib/three/pmd-model-library';
 import { campTestField } from './camp-3d-field';
 import { fakeDialogService } from './fakes/dialog';

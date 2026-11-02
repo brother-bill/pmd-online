@@ -2,7 +2,7 @@ import { MediaMatcher } from '@angular/cdk/layout';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../shared/lib/three/graphics-settings';
+import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../shared/lib/graphics/graphics-settings';
 import { GraphicsSettingsService } from './graphics-settings.service';
 
 /**
