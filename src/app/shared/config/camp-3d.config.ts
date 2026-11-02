@@ -245,10 +245,9 @@ export const CAMP_3D = {
         /** Leaf cards' cutout: opaque above, discarded below. Never a transparent sort. */
         alphaTest: 0.5,
     },
-    /** Ground cover, scattered once at full density; a setting shows a share of it. */
+    /** Ground cover, scattered once at full density; a setting shows a share of it. The grass is its own (`grass`). */
     cover: {
         reach: 34,
-        grass: 18000,
         flowerPatches: 70,
         flowerPatchWithin: 26,
         ferns: 420,
@@ -261,20 +260,58 @@ export const CAMP_3D = {
         flowerColours: [0xe8433f, 0xf5c53a, 0x5a7fe0, 0xf4f1ea, 0xb16ad8, 0xff8a4a],
     },
     /**
+     * The grass (`camp-3d-grass.ts`, #3303 step 7): one instanced draw of
+     * 12-blade tufts, `tufts` of them scattered once within `reach` of the
+     * camp's centre, seeded by the camp, on grass ground only (never the
+     * yard's dirt, the path, the pond or the camp's tree bank).
+     *
+     * It is the phone tier's biggest single saving, so it is Full's alone:
+     * a setting draws its share of the tufts only from `fromDensity` of
+     * cover up. Low (Light, 0.35) draws none; Medium (0.6), High (Full)
+     * and Ultra draw theirs. A tuft is 96 triangles. Measured on the
+     * budget's case below (2026-11-02): High draws 15,300 tufts, 1.47M of
+     * the camp's 3.43M triangles; Light draws 0.70M, and Low's share of
+     * the tufts would have put 0.60M more on top of it.
+     */
+    grass: {
+        tufts: 18000,
+        reach: 34,
+        fromDensity: 0.5,
+    },
+    /**
      * The draw-call budget (`camp-3d-scene.spec.ts`): the terrain is one,
      * the house at most `houseCalls` (one unlit plane for both of its
      * sheets), each yard piece and each actor one, and `sceneryCalls` for
      * the rest: the road sign, and every contact shadow as ONE instanced
      * draw. `worldCalls` is the world round it at most: the sky, the pond,
-     * a near and a far draw per tree variant and its bark, and the ground
-     * cover (grass, flower heads and stems, ferns, three bushes, four rocks).
-     * Each ground pickup is one more, like a yard piece. A slot drawn as its
-     * model (`MODEL_REGISTRY`) costs one call per mesh of the model in place
-     * of its placeholder's one: `Camp3dPropsCounts.modelMeshes` and `models`.
+     * a near and a far draw per tree variant and its bark, the ground
+     * cover (flower heads and stems, ferns, three bushes, four rocks) and
+     * the grass. Each ground pickup is one more, like a yard piece. A slot
+     * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
+     * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
+     * and `models`.
      */
     houseCalls: 1,
     sceneryCalls: 2,
-    worldCalls: 2 + 8 * 3 + 11,
+    worldCalls: 2 + 8 * 3 + 10 + 1,
+    /**
+     * The phone tiers' measured budget (#3303 step 7, doc 58 §1.7), held
+     * EXACTLY by `camp-3d-scene.spec.ts`, so a new draw is a decision that
+     * re-measures, never a drift. The case: the whole world at full detail,
+     * the largest tier's yard (13×13) holding its slot cap of 12 pieces,
+     * a full party of 8 (the leader and 7 ghosts), the tier's 8 residents
+     * and the Forest's 3 ground pickups. `main` is the scene's own pass;
+     * `shadow` the sun's shadow map (every shadow caster, so at most);
+     * `ao` GTAO's normal pass (everything not hidden from it). Full is
+     * High, Light is Low. Light's main pass is Full's count by a swap:
+     * it drops the grass and shows the contact blobs, which stand in for
+     * the shadow map it has not got. Measured 2026-11-02 on placeholder
+     * props: a shipped model adds its meshes less one, as above.
+     */
+    drawBudget: {
+        full: { main: 71, shadow: 41, ao: 18 },
+        light: { main: 71, shadow: 0, ao: 0 },
+    },
     /**
      * The view (`Camp3dViewComponent`, B3D-10): the town's lighting phase
      * (`lightingPhaseAtTime`) as the camp's time of day — dawn and night
@@ -315,9 +352,12 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 128,279 B
-     * (2026-11-02, with the model library and the props' slots; 126,136 B
-     * before them), rounded up to the next 5 KB; never above 175 KB.
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 129,226 B
+     * (2026-11-02, #3303 step 7: the grass as its own module and the
+     * bench's memory; 128,664 B before, with B3D-12's cutscenes, and
+     * 126,136 B before the model library), rounded up to the next 5 KB;
+     * never above 175 KB. The spec holds it to that rounding both ways,
+     * so a chunk that shrinks a whole step re-records it too.
      */
     maxGzipBytes: 130 * 1024,
 } as const;

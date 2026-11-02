@@ -18,6 +18,7 @@ import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
 import { Home3dActorBillboards } from '../home-3d/home-3d-scene';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
+import { CampGrass } from './camp-3d-grass';
 import { buildCampGround, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook, type CampTimeOfDay } from './camp-3d-look';
 import { foliageUniforms } from './camp-3d-materials';
@@ -68,16 +69,33 @@ export interface Camp3dSceneOptions {
     readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl'>;
 }
 
-/** What a bench saw: the shared Auto verdict's input, plus what the probe prints (`Home3dBench`'s shape). */
+/**
+ * What a bench saw: the shared Auto verdict's input, plus what the probe
+ * prints (`Home3dBench`'s shape) and the phone budget's memory (doc 58
+ * §1.7): the renderer's live textures and geometries, and the highest JS
+ * heap read at any frame of the window, where the browser tells
+ * (`performance.memory`, Chromium; null elsewhere).
+ */
 export interface Camp3dBench extends ThreeQualityBench {
     readonly bufferPx: { readonly width: number; readonly height: number };
     readonly drawCalls: number;
+    readonly textures: number;
+    readonly geometries: number;
+    readonly peakHeapBytes: number | null;
 }
 
 export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly actors: number;
     readonly actorsShown: number;
     readonly foliage: FoliageCounts;
+    /** Grass tufts drawn now: none on Light. */
+    readonly grass: number;
+}
+
+/** The JS heap in use, where the browser tells (Chromium's `performance.memory`); null elsewhere. */
+function heapBytes(): number | null {
+    const memory = (performance as Performance & { memory?: { usedJSHeapSize?: unknown } }).memory;
+    return typeof memory?.usedJSHeapSize === 'number' ? memory.usedJSHeapSize : null;
 }
 
 /**
@@ -90,9 +108,9 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
  *   pond bowl round it, vertex coloured. One draw.
  * - **World.** `CampFoliage`: instanced oaks and conifers (opaque cut-out
  *   canopies, never a transparent sort) with baked billboards past the
- *   impostor distance, grass, flowers, ferns, bushes and rocks, all in one
- *   wind; `CampPond`, the shared water; `CampLook`, the sky, sun, fill, fog
- *   and tone per time of day.
+ *   impostor distance, flowers, ferns, bushes and rocks, and `CampGrass`,
+ *   the tufts, all in one wind; `CampPond`, the shared water; `CampLook`,
+ *   the sky, sun, fill, fog and tone per time of day.
  * - **Props.** `Camp3dProps`: the house through `Home3dHouseFacade`, the
  *   yard's pieces through the room's own layout and builders, laid at
  *   `yardOrigin` on the flat yard square, the ground pickups of the plot's
@@ -112,9 +130,10 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
  *
  * Settings (`setGraphics`, #3531's presets): the pixel ratio, the sun's
  * shadow map (the yard's contact blobs stand in for it when there is none),
- * the cover's density, the draw and impostor distances, and AO and bloom
- * through a lazily loaded post chain. Nothing here adds a rule or a
- * collider: the camp's mechanics are the 2D plot's.
+ * the cover's density, the grass (Full's alone, `campGrassShown`), the draw
+ * and impostor distances, and AO and bloom through a lazily loaded post
+ * chain. Nothing here adds a rule or a collider: the camp's mechanics are
+ * the 2D plot's.
  */
 export class Camp3dScene {
     private readonly renderer: THREE.WebGLRenderer;
@@ -135,6 +154,7 @@ export class Camp3dScene {
     private readonly ground: CampGround;
     private readonly pond: CampPond;
     private readonly foliage: CampFoliage;
+    private readonly grass: CampGrass;
     private readonly props: Camp3dProps;
     private readonly models: PmdModelLibrary;
     /** The stage set's camera: the view maps its keys, pad and wheel onto it. */
@@ -158,6 +178,7 @@ export class Camp3dScene {
     /** Benches in flight: each counts the frames drawn until its timer ends. */
     private readonly benches = new Map<ReturnType<typeof setTimeout>, {
         frames: number;
+        peakHeapBytes: number | null;
         readonly resolve: (bench: Camp3dBench | null) => void;
     }>();
     /** Scratch for `plotToCanvas`. */
@@ -197,6 +218,12 @@ export class Camp3dScene {
             this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE);
             built.push(this.foliage);
             this.scene.add(this.foliage.group);
+            this.grass = new CampGrass(this.world, this.uniforms, {
+                seed: this.facts.terrainId,
+                share: (options.foliage ?? FULL_FOLIAGE).cover,
+            });
+            built.push(this.grass);
+            this.scene.add(this.grass.mesh);
 
             this.props = new Camp3dProps(this.facts, this.field, { load: art => this.loadArt(art) }, {
                 sheets: options.sheets,
@@ -311,6 +338,7 @@ export class Camp3dScene {
             actors: this.actors.ids().length,
             actorsShown: this.actors.billboards().length,
             foliage: this.foliage.counts(),
+            grass: this.grass.count,
         };
     }
 
@@ -338,16 +366,20 @@ export class Camp3dScene {
         if (this.disposed) return Promise.resolve(null);
         const from = performance.now();
         return new Promise(resolve => {
-            const sample = { frames: 0, resolve };
+            const sample = { frames: 0, peakHeapBytes: heapBytes(), resolve };
             const timer = setTimeout(() => {
                 this.benches.delete(timer);
                 const wallMs = performance.now() - from;
                 const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+                const { render, memory } = this.renderer.info;
                 resolve({
                     frames: sample.frames,
                     fps: wallMs > 0 ? Math.round((sample.frames * 10_000) / wallMs) / 10 : 0,
                     bufferPx: { width: buffer.x, height: buffer.y },
-                    drawCalls: this.renderer.info.render.calls,
+                    drawCalls: render.calls,
+                    textures: memory.textures,
+                    geometries: memory.geometries,
+                    peakHeapBytes: sample.peakHeapBytes,
                 });
             }, Math.max(0, ms));
             this.benches.set(timer, sample);
@@ -369,6 +401,7 @@ export class Camp3dScene {
         this.props.dispose();
         this.models.dispose();
         this.foliage.dispose();
+        this.grass.dispose();
         this.pond.dispose();
         this.ground.dispose();
         this.look.dispose();
@@ -393,6 +426,7 @@ export class Camp3dScene {
             this.look.sky,
             this.pond.mesh,
             ...this.foliage.hiddenFromAo,
+            this.grass.mesh,
             ...this.props.cardMeshes(),
             ...this.actors.billboards().map(entry => entry.billboard.mesh),
         ];
@@ -423,6 +457,7 @@ export class Camp3dScene {
         this.props.setShadowsVisible(!shadows);
         this.look.setDrawDistance(settings.drawDistance);
         this.foliage.applyGraphics(settings);
+        this.grass.applyGraphics(settings);
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
@@ -532,7 +567,13 @@ export class Camp3dScene {
         if (this.post && this.postActive) this.post.render(dt);
         else this.renderer.render(this.scene, this.camera);
         this.frames += 1;
-        for (const sample of this.benches.values()) sample.frames += 1;
+        if (this.benches.size > 0) {
+            const heap = heapBytes();
+            for (const sample of this.benches.values()) {
+                sample.frames += 1;
+                if (heap !== null) sample.peakHeapBytes = Math.max(sample.peakHeapBytes ?? 0, heap);
+            }
+        }
         this.options.framed?.();
     }
 

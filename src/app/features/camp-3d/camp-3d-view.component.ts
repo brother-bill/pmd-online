@@ -593,7 +593,12 @@ export class Camp3dViewComponent {
 
     /**
      * `__pmdTestApi.camp3d`: what the live renderer drew, the camera's stop,
-     * and a bench — for the e2e seam and the PR's numbers.
+     * and a bench — for the e2e seam and the PR's numbers. The bench is
+     * doc 58 §1.7's: fps, buffer px, draw calls, live textures and the
+     * window's peak JS heap, taken with Phaser stepping headless beside the
+     * camp (as the walk runs) or, with `phaserParked`, asleep; the result
+     * says which, and at what quality, so a pasted row stands on its own.
+     * `e2e/probes/camp-3d-bench.spec.ts` takes it at the phone profile.
      */
     private installProbe(): () => void {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
@@ -616,11 +621,14 @@ export class Camp3dViewComponent {
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
                 try {
-                    return await (this.scene?.bench(ms) ?? Promise.resolve(null));
+                    const bench = await (this.scene?.bench(ms) ?? Promise.resolve(null));
+                    return bench && { ...bench, phaser: phaserParked ? 'parked' : 'headless', quality: this.scene?.currentQuality ?? null };
                 } finally {
                     benchPark.wake();
                 }
             },
+            /** Pin a quality (or 'auto') as the settings row would: the probe benches each tier in one boot. */
+            setQuality: (mode: ThreeQuality | 'auto') => this.qualityService.setMode(mode),
         };
         api['camp3d'] = probe;
         return () => {
