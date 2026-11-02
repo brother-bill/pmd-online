@@ -395,6 +395,42 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Draco 3D decoder (Google), the glTF build three.js ships in examples/jsm/libs/draco/gltf/, served by the game at /draco/"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Licence",
+                                    "value": [
+                                        {
+                                            "text": "Apache-2.0"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "https://github.com/google/draco",
+                                            "href": "https://github.com/google/draco"
+                                        },
+                                        {
+                                            "text": " ("
+                                        },
+                                        {
+                                            "text": "licence",
+                                            "href": "https://github.com/google/draco/blob/main/LICENSE"
+                                        },
+                                        {
+                                            "text": ")"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Trystero 0.25"
                                 }
                             ],

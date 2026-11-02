@@ -116,6 +116,14 @@ export const BALANCE = {
     spriteRequestTimeoutMs: 20_000,
     spriteRequestMaxRetries: 0,
     /**
+     * `PmdModelLibrary`'s HEAD check of a shipped model on the CDN, then the
+     * `.glb` download it found. Past either bound the view shows the
+     * placeholder and the timeout is reported to the connection banner (a
+     * slow edge, not a missing file: it is not remembered as a miss).
+     */
+    modelHeadTimeoutMs: 8_000,
+    modelFileTimeoutMs: 30_000,
+    /**
      * Two dungeon pickup sounds (`pickup-sfx.config.ts`) closer together
      * than this play as one. Several pickups can land on the same frame (two
      * allies with Pickup on floor entry, a teammate's claims replayed after
