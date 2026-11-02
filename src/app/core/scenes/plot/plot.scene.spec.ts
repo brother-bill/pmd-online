@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlotScene } from './plot.scene';
 import { readDistrictMap } from '../district/district-map';
 import { GROUND_TIMBER } from '../district/district-ground-surfaces';
@@ -518,6 +518,10 @@ describe('the outdoor plot and the camp 3D view', () => {
             residentSprites: new Map(),
             interactPrompt: { text: '[E] Sign', visible: true },
             promptAnchor: { x: 300, y: 200 },
+            pickupSprites: new Map([['twig-pile', {
+                node: { id: 'twig-pile', itemId: 'twigs', qty: 2, x: 160, y: 360 },
+                sprite: {},
+            }]]),
             session: { selfId: 'me', peers: () => [{
                 peerId: 'mate', name: 'Mate', species: 'Eevee', badge: '', floor: 0, hp: 1, maxHp: 1,
                 x: 340, y: 264, location: 'plot', homeOwner: 'owner', homeRoom: '', dir: 'left', mv: 1, lastSeen: 0,
@@ -539,6 +543,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             residents: [],
             prompt: { text: '[E] Sign', x: 300, y: 200 },
             chat: [{ speaker: 'self', text: 'hello' }],
+            pickups: [{ id: 'twig-pile', itemId: 'twigs', x: 160, y: 360 }],
             camera: { x: 480, y: 300, following: true },
         });
         // A cutscene's pan: the camera has let go of the walker.
@@ -639,5 +644,235 @@ describe('the outdoor plot and the camp 3D view', () => {
         visuals.play.mockImplementation(async () => { order.push('door'); return 'open'; });
         await Reflect.get(PlotScene.prototype, 'enterInterior').call(f.scene);
         expect(order).toEqual(['door', 'leave', 'handoff']);
+    });
+});
+
+
+// ─── ground pickups (ticket #3303, step 6) ───
+import { TestBed } from '@angular/core/testing';
+import { CampPickupsService } from '../../services/home/camp-pickups.service';
+import { GardenService } from '../../services/home/garden.service';
+import { HomeTerrainService } from '../../services/home/home-terrain.service';
+import { HomeVisitStore } from '../../services/home/home-visit.store';
+import { ItemGrantService } from '../../services/grant/item-grant.service';
+import { SaveService } from '../../services/save/save.service';
+import { ServerClock } from '../../services/clock/server-clock.service';
+import { TownRecordsService } from '../../services/town-records/town-records.service';
+import { campPickupsFor, CAMP_PICKUP_KEYS } from '../../../shared/config/camp-pickups.config';
+import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
+import { getItemDef } from '../../../shared/config/item-registry';
+import { HOME_INTERACT, VISITOR_REFUSAL_KEY } from '../../../shared/lib/home/home-interact';
+import { yardWalkerDepth } from './yard-set';
+import type { HomeInteraction } from '../../../shared/lib/home/home-interact';
+
+describe('ground pickups on the plot (#3303 step 6)', () => {
+    const forest = campPickupsFor('forest');
+    const twigs = forest.find(node => node.itemId === 'twigs')!;
+    const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+    /**
+     * The scene over the REAL `CampPickupsService` and its real rules, with
+     * the save, the garden's day and the grant faked: so "gone after the
+     * take, back after the roll" is the service's own answer, not a stub's.
+     */
+    function pickupFixture() {
+        let records: Record<string, unknown> = {};
+        let day = '2026-11-02';
+        let rolledDay = day;
+        const visiting = signal(false);
+        const grant = vi.fn(async () => 'bag' as const);
+        const garden = {
+            today: async () => day,
+            rollToToday: vi.fn(async () => {
+                const rolled = rolledDay !== day;
+                rolledDay = day;
+                return { rolled, dayKey: day, events: [], firstBlooms: [], tickets: 0, completed: [], rained: false };
+            }),
+        };
+        const visits = { readOnly: visiting, plotKey: () => 'me' };
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ providers: [
+            CampPickupsService,
+            TownRecordsService,
+            { provide: ServerClock, useValue: { now: () => new Date(`${day}T12:00:00Z`) } },
+            { provide: SaveService, useValue: {
+                getTownRecords: async () => copy(records),
+                mutateTownRecords: async <T>(fn: (current: typeof records) => { patch: typeof records; result: T }) => {
+                    const next = fn(copy(records));
+                    records = { ...records, ...copy(next.patch) };
+                    return next.result;
+                },
+            } },
+            { provide: GardenService, useValue: garden },
+            { provide: HomeTerrainService, useValue: { terrain: signal<TerrainId>('forest') } },
+            { provide: HomeVisitStore, useValue: visits },
+            { provide: ItemGrantService, useValue: { grant } },
+        ] });
+        const campPickups = TestBed.inject(CampPickupsService);
+
+        const sprites: { x: number; y: number; texture: string; depth: number; destroy: ReturnType<typeof vi.fn> }[] = [];
+        const image = vi.fn((x: number, y: number, texture: string) => {
+            const sprite = { x, y, texture, depth: 0, destroy: vi.fn(), setDepth(depth: number) { sprite.depth = depth; return sprite; } };
+            sprites.push(sprite);
+            return sprite;
+        });
+        const say = vi.fn(async (_lines: string[]) => ({}));
+        const play = vi.fn(async () => undefined);
+        const scene = Object.create(PlotScene.prototype) as PlotScene;
+        Object.assign(scene, {
+            roomScene: false,
+            terrain: terrainFor('forest'),
+            scene: { isActive: () => true },
+            stagingGeneration: 1,
+            mapPreview: { active: () => false },
+            campPickups,
+            garden,
+            visits,
+            pickupSprites: new Map(),
+            pickupBusy: false,
+            anchors: { door: { x: 260, y: 180 } },
+            plotSigns: new Map(),
+            yardOrigin: { x: 200, y: 120 },
+            add: { image, circle: vi.fn() },
+            textures: { exists: () => true },
+            trans: { instant: (key: string, params?: Record<string, string>) => (params ? `${key} ${JSON.stringify(params)}` : key) },
+            storySay: { say },
+            battleSfx: { play },
+            crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
+            refreshInterior: vi.fn(),
+            refreshYard: vi.fn(async () => undefined),
+        });
+        const call = <T>(name: string, ...args: unknown[]): T => Reflect.get(PlotScene.prototype, name).call(scene, ...args) as T;
+        const targets = () => call<{ key: string; x: number; y: number }[]>('promptTargets');
+        const pickupKeys = () => targets().map(target => target.key).filter(key => key.startsWith('pickup:'));
+        return {
+            scene, call, targets, pickupKeys, sprites, image, say, play, grant, garden, visiting,
+            records: () => records,
+            nextDay: () => { day = '2026-11-03'; },
+        };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('draws every available node with its item sprite, and offers each as a walk-up anchor', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+
+        expect(f.sprites.map(({ x, y, texture }) => ({ x, y, texture }))).toEqual(forest.map(node => ({
+            x: node.x, y: node.y, texture: getItemDef(node.itemId)!.texture,
+        })));
+        // Y-sorted with the walker, just under one standing on the same row.
+        expect(f.sprites[0].depth).toBeLessThan(yardWalkerDepth(120, forest[0].y));
+        expect(f.sprites[0].depth).toBeCloseTo(yardWalkerDepth(120, forest[0].y) - 0.001, 6);
+        // The camp's own anchors stay, and each node is one more at its own point.
+        expect(f.targets()).toEqual([
+            { key: 'door', x: 260, y: 180 },
+            ...forest.map(node => ({ key: `pickup:${node.id}`, x: node.x, y: node.y })),
+        ]);
+        // A second read draws nothing twice.
+        await f.call('refreshPickups');
+        expect(f.image).toHaveBeenCalledTimes(forest.length);
+    });
+
+    it('draws a stand-in disc where the item sprite did not load, rather than nothing', async () => {
+        const f = pickupFixture();
+        const disc = { setDepth: () => disc, destroy: vi.fn() };
+        const circle = vi.fn(() => disc);
+        Object.assign(f.scene, { textures: { exists: () => false }, add: { image: f.image, circle } });
+        await f.call('refreshPickups');
+        expect(f.image).not.toHaveBeenCalled();
+        expect(circle).toHaveBeenCalledTimes(forest.length);
+        expect(f.pickupKeys()).toHaveLength(forest.length);
+    });
+
+    it("prompts with HOME_INTERACT.pickup's verb name", async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        expect(f.call('promptLabel', `pickup:${twigs.id}`)).toBe(HOME_INTERACT.pickup.nameKey);
+        expect(f.call('promptLabel', `pickup:${twigs.id}`)).toBe('story.home.interact.verb.pickup');
+    });
+
+    it('a press takes the node: the grant, its sound, the line, and the sprite goes', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        const drawn = f.sprites.find(sprite => sprite.x === twigs.x && sprite.y === twigs.y)!;
+
+        const result = await f.call<Promise<unknown>>('debugTakePickup', twigs.id);
+
+        expect(result).toMatchObject({ ok: true, node: twigs, dayKey: '2026-11-02', regrowsOn: '2026-11-03', grant: 'bag' });
+        expect(f.grant).toHaveBeenCalledWith({
+            id: `pickup:forest:${twigs.id}:2026-11-02`, itemId: 'twigs', qty: twigs.qty, source: 'pickup',
+        });
+        expect(f.play).toHaveBeenCalledExactlyOnceWith(PICKUP_SFX.item.key, { volume: PICKUP_SFX.item.volume });
+        expect(f.say).toHaveBeenCalledOnce();
+        expect(f.say.mock.calls[0][0]).toEqual([
+            `${CAMP_PICKUP_KEYS.taken} ${JSON.stringify({ item: 'Twigs', qty: String(twigs.qty) })}`,
+        ]);
+        expect(drawn.destroy).toHaveBeenCalledOnce();
+        expect(f.pickupKeys()).not.toContain(`pickup:${twigs.id}`);
+        expect(f.pickupKeys()).toHaveLength(forest.length - 1);
+        expect(f.call<{ id: string }[]>('debugPickups').map(node => node.id)).not.toContain(twigs.id);
+    });
+
+    it('the walk-up anchor is the same press, and a second one the same day says the node is regrowing', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        expect(f.call('openAnchor', `pickup:${twigs.id}`)).toBe(true);
+        await vi.waitFor(() => expect(f.grant).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+
+        const again = await f.call<Promise<unknown>>('debugTakePickup', twigs.id);
+        expect(again).toEqual({ ok: false, reason: 'regrowing', regrowsOn: '2026-11-03' });
+        expect(f.grant).toHaveBeenCalledOnce();
+        expect(f.play).toHaveBeenCalledOnce();
+        expect(f.say.mock.calls[1][0]).toEqual([CAMP_PICKUP_KEYS.regrowing]);
+    });
+
+    it('refuses a visitor OUT LOUD, takes nothing, and draws no pickup on somebody else\'s camp', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        f.visiting.set(true);
+        // A visit begun on this same ground: the yard watcher re-syncs.
+        f.call('syncPickups');
+        expect(f.pickupKeys()).toEqual([]);
+        expect(f.sprites.every(sprite => sprite.destroy.mock.calls.length === 1)).toBe(true);
+
+        expect(f.call('openAnchor', `pickup:${twigs.id}`)).toBe(true);
+        await vi.waitFor(() => expect(f.say).toHaveBeenCalledOnce());
+        expect(f.say.mock.calls[0][0]).toEqual([VISITOR_REFUSAL_KEY]);
+        await expect(f.call<Promise<unknown>>('debugTakePickup', twigs.id)).resolves.toBeNull();
+        expect(f.grant).not.toHaveBeenCalled();
+        expect(f.play).not.toHaveBeenCalled();
+        expect(f.records()).toEqual({});
+    });
+
+    it('is gone after the take and back after the next day roll', async () => {
+        const f = pickupFixture();
+        await f.call('refreshPickups');
+        await f.call('debugTakePickup', twigs.id);
+        expect(f.pickupKeys()).not.toContain(`pickup:${twigs.id}`);
+
+        // The day timer's roll on the same day: nothing moved, nothing re-read.
+        await f.call('rollGardenDay');
+        expect(f.pickupKeys()).not.toContain(`pickup:${twigs.id}`);
+
+        f.nextDay();
+        await f.call('rollGardenDay');
+        expect(f.garden.rollToToday).toHaveBeenCalled();
+        expect(f.pickupKeys()).toContain(`pickup:${twigs.id}`);
+        expect(f.pickupKeys()).toHaveLength(forest.length);
+        // Drawn again: a fresh sprite at the node, alongside the others' first.
+        expect(f.image).toHaveBeenCalledTimes(forest.length + 1);
+        expect(f.image).toHaveBeenLastCalledWith(twigs.x, twigs.y, getItemDef('twigs')!.texture);
+    });
+
+    it('no furniture verb dispatches to pickup: the case exists and spends nothing', () => {
+        const f = pickupFixture();
+        const interaction = {
+            kind: 'verb',
+            target: { verb: HOME_INTERACT.pickup },
+        } as unknown as HomeInteraction;
+        expect(f.call('dispatch', interaction, { x: 0, y: 0 })).toBe(false);
+        expect(f.say).not.toHaveBeenCalled();
     });
 });

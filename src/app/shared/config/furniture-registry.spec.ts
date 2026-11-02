@@ -338,6 +338,11 @@ describe('furniture registry (doc 22 §5.1/§8)', () => {
         }
     });
 
+    it('lets no row declare `pickup`: a ground pickup is a camp anchor, never furniture (#3303 step 6)', () => {
+        const declaring = all.filter(def => def.interact === 'pickup').map(def => def.id);
+        expect(declaring).toEqual([]);
+    });
+
     it('only lets surface pieces sit on something and only tables be tables', () => {
         for (const def of all) {
             if (def.surfaceSlots !== undefined) {

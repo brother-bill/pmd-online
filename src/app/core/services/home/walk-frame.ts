@@ -47,3 +47,16 @@ export interface WalkChatLine {
     readonly speaker: string;
     readonly text: string;
 }
+
+/**
+ * A ground pickup lying on the camp this frame (ticket #3303, step 6): the
+ * node's id, the material it pays, and where it lies, in the frame's px.
+ * Only nodes the 2D camp has drawn are listed, so a taken one is gone from
+ * the next frame.
+ */
+export interface WalkPickupFrame {
+    readonly id: string;
+    readonly itemId: string;
+    readonly x: number;
+    readonly y: number;
+}

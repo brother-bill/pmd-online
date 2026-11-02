@@ -41,6 +41,8 @@ function subject(visit: Record<string, unknown> | null = null) {
         editor: { tier: () => 1, plotView: () => null },
         anchors: {} as Record<string, { x: number; y: number }>,
         plotSigns: new Map(),
+        // No ground pickups drawn: the walk-ups here are the signs' alone.
+        pickupSprites: new Map(),
         plotRead: null as FriendPlotsRead | null,
         plotReadTicket: 0,
         plotArrivalOperation: -1,

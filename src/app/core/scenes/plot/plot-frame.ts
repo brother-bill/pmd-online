@@ -1,5 +1,5 @@
 import type { PlotFrame } from '../../services/home/camp-3d-walk.service';
-import type { WalkChatLine, WalkKeyedActorFrame } from '../../services/home/walk-frame';
+import type { WalkChatLine, WalkKeyedActorFrame, WalkPickupFrame } from '../../services/home/walk-frame';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { peerGhostFrame, roomPeers } from './room-frame';
@@ -23,6 +23,8 @@ export interface PlotFrameInput extends RoomPeerFilter {
     } | null;
     /** The plot's chat bubbles as its layer floats them (`ChatBubbleManager.describe`). */
     readonly chat?: readonly WalkChatLine[];
+    /** The ground pickups the plot has drawn (`CampPickupsService.available()`, ticket #3303 step 6). */
+    readonly pickups?: readonly WalkPickupFrame[];
     /** Phaser's main camera: its centre in world px, and whether it is following the walker. */
     readonly camera: { readonly x: number; readonly y: number; readonly following: boolean };
 }
@@ -47,6 +49,9 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
             ? { text: prompt.text, x: anchor.x, y: anchor.y }
             : null,
         chat: input.chat ?? [],
+        // Only what the frame names, and copies: a node is authored config,
+        // and its qty is the take's business, not the renderer's.
+        pickups: (input.pickups ?? []).map(({ id, itemId, x, y }) => ({ id, itemId, x, y })),
         camera: { x: input.camera.x, y: input.camera.y, following: input.camera.following },
     };
 }
