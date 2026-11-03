@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { enInstant } from '../../../../../testing/en-pack';
 import '../../../lib/story/campaigns';
 import { StoryDevService } from '../../../../core/services/story-dev/story-dev.service';
 import type {
@@ -77,6 +79,8 @@ function mount(opts: { tab?: 'story' | 'flags' | 'overview'; point?: number | nu
             { provide: StoryDevService, useValue: dev },
             { provide: DialogRef, useValue: dialogRef },
             { provide: DIALOG_DATA, useValue: { tab: opts.tab ?? 'story' } },
+            // The frame's header X is named through it.
+            { provide: TranslationService, useValue: { instant: enInstant } },
         ],
     });
     const fixture = TestBed.createComponent(StoryDevDialogComponent);

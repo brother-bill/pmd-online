@@ -68,7 +68,8 @@ async function render(conflict: SaveConflict) {
     await TestBed.configureTestingModule({
         imports: [SaveConflictDialogComponent],
         providers: [
-            { provide: DialogRef, useValue: { close } },
+            // As SaveConflictHostService opens it: disableClose, so no X.
+            { provide: DialogRef, useValue: { close, config: { disableClose: true } } },
             { provide: DIALOG_DATA, useValue: conflict },
         ],
     }).compileComponents();
