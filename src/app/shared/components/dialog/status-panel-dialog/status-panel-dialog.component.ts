@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -11,7 +11,6 @@ import type {
     StatusSubject,
     StatusWeather,
 } from '../../../lib/status/describe-status';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** What the opener hands the panel: who, and what the floor's sky is doing. */
 export interface StatusPanelData {
@@ -51,14 +50,17 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
  * A raised stage reads "+2", a lowered one "-2", and the arrow glyph beside
  * them is `aria-hidden` decoration — shape and text carry the direction, never
  * the colour (WCAG 1.4.1). The frame supplies the dialog role, its accessible
- * name and the focus trap; `DialogService` supplies the pad and the roving
- * arrow walk, so keyboard, gamepad and touch all reach the one control.
+ * name, the focus trap and the X; `DialogService` supplies the pad. The
+ * panel has no control of its own: B, Escape and the X close it (#3392).
+ * Focus opens parked on the first heading (`cdkFocusInitial`, no ring),
+ * because the X is the only other stop and a panel opened to be read
+ * should not open with its dismissal under the cursor.
  */
 @Component({
     selector: 'app-status-panel-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.status.aria')"
@@ -66,7 +68,9 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
             [subtitle]="subtitle()">
             <div class="content">
                 <section class="block">
-                    <h3 class="block-title">{{ t('story.status.section.stats') }}</h3>
+                    <h3 class="block-title" tabindex="-1" data-lib-focus-target cdkFocusInitial>
+                        {{ t('story.status.section.stats') }}
+                    </h3>
                     <p class="hp">
                         {{ t('story.status.hp', { hp: report().hp, max: report().maxHp }) }}
                     </p>
@@ -131,10 +135,6 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
                     }
                 </section>
             </div>
-
-            <button type="button" libGameBtn variant="secondary" class="close" pmdDialogFooter (click)="close()">
-                {{ t('story.status.close') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -267,17 +267,11 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
                 margin: 0;
                 font-size: 12px;
             }
-
-            .close {
-                margin-top: 8px;
-                align-self: flex-end;
-            }
         `,
     ],
 })
 export class StatusPanelDialogComponent {
     private readonly trans = inject(TranslationService);
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly data = inject<StatusPanelData>(DIALOG_DATA);
 
     protected readonly report = computed(() =>
@@ -332,10 +326,6 @@ export class StatusPanelDialogComponent {
 
     protected turnsText(turns: number): string {
         return this.t(turns === 1 ? 'story.status.turns-one' : 'story.status.turns', { turns });
-    }
-
-    protected close(): void {
-        this.dialogRef.close();
     }
 }
 

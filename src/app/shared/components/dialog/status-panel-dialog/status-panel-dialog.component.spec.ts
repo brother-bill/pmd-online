@@ -166,4 +166,24 @@ describe('the Status panel', () => {
             fixture.destroy();
         }
     });
+
+    /**
+     * Close is the frame's X (#3392), and the X is not focused on open: with
+     * no other control, CDK's first-tabbable would put the cursor on the
+     * dismissal. The first heading takes it instead, with no ring.
+     */
+    it('has no control of its own and parks focus on its first heading', () => {
+        const { fixture } = render(LEADER);
+        try {
+            const el = fixture.nativeElement as HTMLElement;
+            expect(el.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(0);
+            const initial = el.querySelectorAll('[cdkFocusInitial]');
+            expect(initial).toHaveLength(1);
+            expect(initial[0].tagName).toBe('H3');
+            expect(initial[0].getAttribute('tabindex')).toBe('-1');
+            expect(initial[0].hasAttribute('data-lib-focus-target')).toBe(true);
+        } finally {
+            fixture.destroy();
+        }
+    });
 });

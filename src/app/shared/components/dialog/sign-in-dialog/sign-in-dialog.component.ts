@@ -109,13 +109,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 <p class="notice" role="status">{{ notice() | translate }}</p>
                 }
             </div>
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="action close"
-                (click)="dialogRef.close()">
-                {{ 'authSignIn.close' | translate }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -200,11 +193,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             .action {
                 padding: 8px 14px;
-            }
-
-            .action.close {
-                align-self: flex-end;
-                margin-top: 10px;
             }
 
             .notice {
