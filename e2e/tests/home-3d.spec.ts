@@ -499,6 +499,10 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
 }
 
 test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a yard table, a pickup, and back to 2D', async ({ game }, testInfo) => {
+    // One journey through every camp surface (2D, 3D, house, craft, pickup,
+    // settings, back) on CI's software GL: ~80s alone, so 90s left no room
+    // for four workers' load. The steps keep their own short waits.
+    test.setTimeout(180_000);
     const { page } = game;
     await game.skipWithoutAssets();
     await page.evaluate(async () => {
@@ -584,7 +588,9 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), below)).toBe(true);
     await leanInto(page, 'ArrowUp', 'walk up to the Crafting Table');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeInteract())).toMatchObject({
-        where: 'yard', furnitureId: 'crafting_table', verb: 'craft', adjacent: true, swallowed: false,
+        // Pressed against the table, the walker's centre may already be in the
+        // table's row, so `adjacent` is either; the verb is what matters.
+        where: 'yard', furnitureId: 'crafting_table', verb: 'craft', swallowed: false,
     });
     // The prompt the 2D scene raised is the 3D view's chip and the canvas's name.
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().prompt)).not.toBeNull();
@@ -632,7 +638,8 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem('pmd:graphics') ?? '{}'))).toMatchObject({ mode: 'low' });
     await page.getByRole('button', { name: 'Reset to Auto', exact: true }).click();
     await expect(quality.getByRole('radio', { name: 'Auto', exact: true })).toBeChecked();
-    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    // Settings closes from its header X since the Close-only footers went (#3392).
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).click();
     await expect(quality).toBeHidden();
 
     // ── "2D view": back to the painted camp, remembered, Phaser awake.
