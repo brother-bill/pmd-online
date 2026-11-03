@@ -104,13 +104,6 @@ const BAZAAR_STYLES = `
                 }
             </div>
             </app-pmd-scroll-shell>
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="action"
-                (click)="dialogRef.close(null)">
-                {{ t('story.bazaar.leave') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     // Two ARRAY entries rather than one concatenation: each is a plain

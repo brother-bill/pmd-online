@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 import { milestoneKey } from '../summary/restaurant-summary.model';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { RecordsBoardView } from './restaurant-records-board.model';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Spinda's records board (doc 45 §16.5) — the café's walk-up station of
@@ -14,19 +13,24 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * completed, and the milestones as a trophy grid. It reports what
  * `recordsBoardOf` read off the save and computes nothing.
  *
- * A CDK dialog in the `PmdDialogFrame` chrome (screen space); its one
- * control is Close, so the pad's A, B, Escape and a tap all end it. Stars
- * are drawn AND counted in words (1.4.1), like the results dialog's.
+ * A CDK dialog in the `PmdDialogFrame` chrome (screen space). It has no
+ * control of its own: B, Escape and the frame's X end it (#3392). Focus
+ * opens parked on the title (`cdkFocusInitial`, no ring), because the X is
+ * the only other stop and a board opened to be read should not open with
+ * its dismissal under the cursor. Stars are drawn AND counted in words
+ * (1.4.1), like the results dialog's.
  */
 @Component({
     selector: 'app-restaurant-records-board',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.restaurant.records.title')">
             <p class="cafe-name" pmdDialogHeader>{{ cafeName() }}</p>
-            <h2 class="title" pmdDialogHeader>{{ t('story.restaurant.records.title') }}</h2>
+            <h2 class="title" pmdDialogHeader tabindex="-1" data-lib-focus-target cdkFocusInitial>
+                {{ t('story.restaurant.records.title') }}
+            </h2>
             <div class="body">
                 <p class="level">
                     {{ t('story.restaurant.records.level', { level: v.level, stars: v.xp }) }}
@@ -82,11 +86,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         <p class="none">{{ t('story.restaurant.records.noTrophies') }}</p>
                     }
                 </section>
-            </div>
-            <div class="actions" pmdDialogFooter>
-                <button type="button" libGameBtn variant="secondary" cdkFocusInitial (click)="close()">
-                    {{ t('story.restaurant.records.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -177,15 +176,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .cup {
                 line-height: 1.2;
             }
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-            }
         `,
     ],
 })
 export class RestaurantRecordsBoardComponent {
-    private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly v = inject<RecordsBoardView>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
     private readonly records = inject(RestaurantRecordsService);
@@ -211,10 +205,6 @@ export class RestaurantRecordsBoardComponent {
         const key = milestoneKey(id);
         const name = this.t(key);
         return name === key ? id.replace(/[_-]+/g, ' ') : name;
-    }
-
-    protected close(): void {
-        this.dialogRef.close();
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

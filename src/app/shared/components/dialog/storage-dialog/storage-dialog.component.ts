@@ -11,7 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -511,14 +511,17 @@ interface StorageCell {
             <div class="footer" pmdDialogFooter>
                 <!-- One ROW, not two stacked blocks. Every authored pixel of
                      chrome is a pixel of grid, and at the desktop pane zoom
-                     of 3 the dialog only has ~331 of them to spend. -->
+                     of 3 the dialog only has ~331 of them to spend. Close is
+                     the frame's X (#3392), so a row with neither the info
+                     pane nor the bag button is no row at all. -->
+                @if ((!nearDetail() && !pokemonSide()) || side() === 'bag') {
                 <div class="foot-row">
                     @if (!nearDetail() && !pokemonSide()) {
                     <div class="info" role="note">{{ infoText() }}</div>
                     }
                     <!-- Unpack the bag in one go (owner playtest 2026-09-27).
-                         In the footer, beside Close, because every row of
-                         chrome above the grid is a row of icons fewer. -->
+                         In the footer, because every row of chrome above the
+                         grid is a row of icons fewer. -->
                     @if (side() === 'bag') {
                     <button
                         type="button"
@@ -528,10 +531,8 @@ interface StorageCell {
                         {{ t(voice.bulkButton) }}
                     </button>
                     }
-                    <button type="button" libGameBtn variant="secondary" class="close" (click)="dialogRef.close()">
-                        Close
-                    </button>
                 </div>
+                }
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
@@ -904,8 +905,8 @@ interface StorageCell {
             .foot-row {
                 display: flex;
                 align-items: center;
-                /* Portrait moves the "info" pane out of this row, leaving one button
-                   — which belongs at the end, where Close always was. With
+                /* Portrait moves the "info" pane out of this row, leaving the
+                   bag button — which belongs at the end, under the X. With
                    the pane present its "flex: 1 1 auto" fills the row and
                    this has nothing to do. */
                 justify-content: flex-end;
@@ -943,13 +944,9 @@ interface StorageCell {
                 border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
-            .close,
             .deposit-bag {
                 flex: 0 0 auto;
                 padding: 6px 14px;
-            }
-
-            .deposit-bag {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
@@ -995,7 +992,6 @@ interface StorageCell {
     ],
 })
 export class StorageDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly data = inject<StorageDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);

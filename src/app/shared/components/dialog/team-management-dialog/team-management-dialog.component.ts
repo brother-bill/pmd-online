@@ -14,7 +14,6 @@ import {
 } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -687,12 +686,6 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         (click)="setFree()">
                         {{ t('story.register.free.button_count', { count: selected().size }) }}
                     </button>
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="action close"
-                        (click)="dialogRef.close()">
-                        Close
-                    </button>
                 </div>
 
                 <p class="live" role="status" aria-live="polite">{{ announcement() }}</p>
@@ -1261,7 +1254,6 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 })
 
 export class TeamManagementDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);

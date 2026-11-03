@@ -7,7 +7,6 @@ import {
     isDevMode,
     signal,
 } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     MARKET_CONFIG,
@@ -660,9 +659,6 @@ function resolveItemId(text: string): string {
                     }}</p>
                     }
                 </div>
-                <button type="button" libGameBtn variant="secondary" class="action close" (click)="dialogRef.close()">
-                    {{ t('story.market.action.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -947,12 +943,6 @@ function resolveItemId(text: string): string {
                 padding: 6px 10px;
             }
 
-            .action.close {
-                align-self: flex-end;
-                font: inherit;
-                padding: 6px 14px;
-            }
-
             .sr-only {
                 position: absolute;
                 width: 1px;
@@ -965,7 +955,6 @@ function resolveItemId(text: string): string {
     ],
 })
 export class TradePostDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly market = inject(MarketService);
     private readonly save = inject(SaveService);
     private readonly withdrawals = inject(VaultWithdrawalService);
