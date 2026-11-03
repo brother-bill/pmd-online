@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { expectReadableAtZoom, expectReadableWorldText } from '../helpers/readable-text';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
@@ -54,29 +55,6 @@ function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
-/**
- * Advance a story box by a line, and wait for the LINE rather than the clock.
- *
- * Each press either finishes the typing or moves on, so the state that says
- * the press landed is the box's own text — or the box going away. This
- * replaced `waitForTimeout(250)` between presses, which on a loaded box was
- * short enough to press into a line that had not started yet (the press is
- * then swallowed and the loop spends another round) and on an idle one was
- * pure waiting.
- */
-async function advanceLine(page: Page, box: Locator, press: () => Promise<void>): Promise<void> {
-    const line = await box.textContent().catch(() => null);
-    await press();
-    await expect
-        .poll(
-            async () =>
-                !(await box.isVisible().catch(() => false)) ||
-                (await box.textContent().catch(() => null)) !== line,
-            { timeout: 5_000 },
-        )
-        .toBeTruthy();
-}
-
 test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
     // Not @smoke since 2026-10-26: `colosseum-solo` took the tier's Guild
     // Grounds slot (it walks this road and opens this dojo, then goes on).
@@ -86,13 +64,18 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
 
         // Act 1's opening beat owns the input on hub entry, and a probe
         // pressing into a cutscene stands still exactly like one pressing into
-        // a wall (the pit spec, #606).
-        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-
-        // Open the dojo's Gate before we get there (doc 19 §3.1 row 5 — Act 1,
-        // or Silver rank). Otherwise the walk-up is the closed line, which is
-        // also correct behaviour but proves less: we want the mat list.
-        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.lugia'));
+        // a wall (the pit spec, #606). And the dojo's Gate open before we get
+        // there (doc 19 §3.1 row 5 — Act 1, or Silver rank). Otherwise the
+        // walk-up is the closed line, which is also correct behaviour but
+        // proves less: we want the mat list. Both inside one `arrange`, with
+        // the square's loop asleep for the writes.
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.arrange(async () => {
+                await api.markStoryBeat('act1.awakening');
+                await api.markStoryBeat('act1.lugia');
+            });
+        });
 
         // ── up the north road ──────────────────────────────────────────────
         await enterNorth(page);
@@ -124,19 +107,19 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         await page.evaluate(() => {
             void (window as any).__pmdTestApi.openDistrictStation('dojo');
         });
-        const story = page.locator('app-story-text-dialog');
-        await expect(story).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('app-story-text-dialog')).toBeVisible({ timeout: 30_000 });
         // He is sweeping a wall of empty name-plates — the FIRST-visit line,
         // which is the dojo's "open" branch talking (the closed branch says
-        // so and stops). Advance until he is done, the way the other story
-        // e2e do: a line can wrap to more than one box.
-        await expect(async () => {
-            if (await story.isVisible()) {
-                await advanceLine(page, story, () => page.keyboard.press('Enter'));
-            }
-            expect(await story.isVisible()).toBe(false);
-        }).toPass({ timeout: 30_000 });
-        await expect(page.locator('app-dojo-dialog')).toBeVisible({ timeout: 30_000 });
+        // so and stops). Read until he is done and the mat list is up, the
+        // way the other story e2e do: a line can wrap to more than one box.
+        // `advanceReadyLine` presses only a Continue it captured and focused
+        // in the page. The loop it replaced pressed Enter whenever the box
+        // looked visible, and a press that landed after the last line closed
+        // went to the dojo dialog opening behind it.
+        for (let line = 0; line < 12; line++) {
+            if ((await advanceReadyLine(page, { opens: 'app-dojo-dialog' })) === 'settled') break;
+        }
+        await expect(page.locator('app-dojo-dialog')).toBeVisible();
 
         // Out of the dojo the way a player backs out of it.
         await page.keyboard.press('Escape');

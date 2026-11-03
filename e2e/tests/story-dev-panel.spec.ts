@@ -1,5 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import { advanceReadyLine, readUntilBeat } from '../helpers/tutorial-story';
+import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Locator, Page } from '@playwright/test';
 
 /**
@@ -66,12 +67,8 @@ async function setDevQuery(page: Page, on: boolean): Promise<void> {
 }
 
 async function openStoryBrowser(page: Page): Promise<Locator> {
-    const settings = page.locator('app-hub-menu button.menu-item', { hasText: /^\s*Settings\s*$/ });
-    await expect(async () => {
-        if (!(await settings.isVisible())) await page.keyboard.press('Tab');
-        await expect(settings).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await settings.click();
+    await openHubMenu(page);
+    await hubMenuRow(page, 'Settings').click();
     await page.getByTestId('open-story-browser').click();
     const panel = page.locator('app-story-dev-dialog');
     await expect(panel).toBeVisible();
