@@ -32,6 +32,11 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    wall), so the sibling `./*.component` imports are read with it. The
  *    one named exception is a chooser beside kept prose (doc 29 §8,
  *    `CHOOSER_BESIDE_PROSE`), which declares its single scroller instead.
+ *    A windowed dialog MAY keep ONE prose region beside its list (the
+ *    bulletin board's pinned notes, #3392 step 4): marked
+ *    `appPmdDialogScroll`, its overflow set by `appAutoScrollOverflow`'s
+ *    host binding on the y axis, inside an `app-pmd-scroll-shell` — never
+ *    a literal `overflow-y: auto`, and never two.
  * 4. The one scroller is a keyboard stop (WCAG 2.1.1): the frame binds
  *    `appPmdDialogScroll` to its own body, and a `scroll="child"` dialog — whose
  *    scroller the frame cannot see — marks it itself. One that forgets is a
@@ -75,6 +80,9 @@ const MARKS_SCROLL_REGION = /<[a-z][^>]*\sappPmdDialogScroll[\s>]/;
  * was retired on 2026-10-12).
  */
 const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdIconGrid/;
+
+/** Every opening tag that marks a scroll region, attributes included. */
+const MARKED_REGION_TAG = /<[a-z][\w-]*\s[^>]*?\bappPmdDialogScroll\b[^>]*>/g;
 
 /**
  * Doc 29 §8's chooser/transcript split inside ONE framed dialog: a windowed
@@ -223,6 +231,18 @@ describe('dialog scroll ownership', () => {
                     expect(embedded.filter(child => VERTICAL_SCROLLER.test(child))).toEqual([]);
                     expect(DECLARES_NO_SCROLL.test(source)).toBe(true);
                 });
+                const marked = source.match(MARKED_REGION_TAG) ?? [];
+                if (marked.length > 0) {
+                    it(`${name}: a windowed dialog keeps at most ONE prose region, scrolled by the directive in a scroll shell`, () => {
+                        expect(marked).toHaveLength(1);
+                        const tag = marked[0] ?? '';
+                        expect(tag).toMatch(/\sappAutoScrollOverflow[\s>]/);
+                        expect(tag).toMatch(/\sautoScrollAxis="y"/);
+                        const shellOpen = source.lastIndexOf('<app-pmd-scroll-shell', source.indexOf(tag));
+                        expect(shellOpen).toBeGreaterThan(-1);
+                        expect(source.slice(shellOpen, source.indexOf(tag))).not.toContain('</app-pmd-scroll-shell>');
+                    });
+                }
                 continue;
             }
 

@@ -11,7 +11,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
 import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
-import { LibStackedSectionDirective } from '@singularity/ngx-ui';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { By } from '@angular/platform-browser';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
@@ -253,78 +255,125 @@ describe('BulletinBoardDialogComponent', () => {
     });
 
     /**
-     * The floor under the two sections is the lib's, not a hand-built
-     * `min-height` (guidelines/frontend/design-system.md, "Stacked scroll
-     * regions use the library's floor"): the tab panel is the
-     * `libStackedSections` stack, the notes and the jobs are its two named
-     * `libStackedSection` regions, and the jobs' measured row is a `.mission`
-     * inside the `<ul>` rather than the `<ul>` itself.
+     * The two stacked sections (#3392 step 4, and the component doc's
+     * findings): the notes YIELD and scroll as the one marked prose region,
+     * the list HOLDS. Structure here; jsdom lays nothing out, so the floors'
+     * numbers are read from the source below and the layout itself was
+     * measured in a browser (the PR's screenshots).
      */
-    it('stacks the announcements and the jobs as two named lib sections', async () => {
+    it('stacks the notes as the yielding scroll region over the list that holds its floor', async () => {
         const el = await render();
         const panel = el.querySelector('.tab-panel')!;
-        expect(panel.classList.contains('lib-stacked-sections')).toBe(true);
+        const [shell, pane, ...rest] = Array.from(panel.children);
+        expect(rest).toEqual([]);
 
-        const notes = el.querySelector('.notes')!;
-        const pane = el.querySelector('.pane')!;
-        for (const [section, label] of [[notes, 'Announcements'], [pane, 'Jobs']] as const) {
-            expect(section.parentElement).toBe(panel);
-            expect(section.classList.contains('lib-stacked-section')).toBe(true);
-            expect(section.getAttribute('role')).toBe('region');
-            expect(section.getAttribute('aria-label')).toBe(label);
-            // A section that fits is not a tab stop (WCAG 2.4.3): jsdom lays
-            // nothing out, so nothing overflows here.
-            expect(section.hasAttribute('tabindex')).toBe(false);
-        }
-        expect(pane.querySelector('.missions')).not.toBeNull();
-        expect(pane.querySelector('app-pmd-cursor-rail')).not.toBeNull();
+        // The notes: a scroll shell around the one appPmdDialogScroll region,
+        // scrolled by the directive on the y axis, named.
+        expect(shell.tagName.toLowerCase()).toBe('app-pmd-scroll-shell');
+        expect(shell.classList.contains('stacked-section')).toBe(true);
+        expect(shell.classList.contains('stacked-section--floor')).toBe(false);
+        const notes = shell.querySelector<HTMLElement>(':scope > .notes')!;
+        expect(notes.hasAttribute('data-pmd-scroll-region')).toBe(true);
+        expect(notes.classList.contains('pmd-autoscroll-y')).toBe(true);
+        expect(notes.style.overflowY).toBe('auto');
+        expect(notes.getAttribute('role')).toBe('region');
+        expect(notes.getAttribute('aria-label')).toBe('Announcements');
+        expect(el.querySelectorAll('[data-pmd-scroll-region]')).toHaveLength(1);
 
-        const jobs = fixture.debugElement.query(By.css('.pane')).injector.get(LibStackedSectionDirective);
-        expect(jobs.rowSelector()).toBe('.mission');
-        expect(fixture.debugElement.query(By.css('.notes')).injector.get(LibStackedSectionDirective).rowSelector()).toBeUndefined();
+        // The list: the section that holds, with the window and the rail
+        // as its two children, so its floor is one row plus the rail.
+        expect(pane.classList.contains('pane')).toBe(true);
+        expect(pane.classList.contains('stacked-section')).toBe(true);
+        expect(pane.classList.contains('stacked-section--floor')).toBe(true);
+        expect(Array.from(pane.children).map(child => child.tagName.toLowerCase() + (child.className ? `.${child.className}` : '')))
+            .toEqual(['div.window', 'app-pmd-cursor-rail']);
+        expect(pane.querySelector(':scope > .window > .missions')).not.toBeNull();
+        expect(pane.hasAttribute('data-pmd-scroll-region')).toBe(false);
 
-        // The other tabs have no announcements: the stack is the one jobs section.
+        // The other tabs have no announcements: the stack is the list alone.
         clickTab(el, 'Story');
         expect(el.querySelector('.notes')).toBeNull();
-        expect(el.querySelectorAll('.tab-panel > .lib-stacked-section')).toHaveLength(1);
+        expect(Array.from(el.querySelector('.tab-panel')!.children).map(child => child.className))
+            .toEqual(['pane stacked-section stacked-section--floor']);
     });
 
     /**
-     * The keyboard contract is the lib's: the section that overflows becomes
-     * a tab stop, arrows scroll it as the browser's own scroll keys (the
-     * directive handles none), and Escape is left alone on its way up to
-     * the CDK dialog, which is what closes the board. jsdom has no layout,
-     * so the overflow is pretended, the way the lib's own spec does it.
+     * The floors are arithmetic, the same way a row's height is: the notes
+     * keep one line of their first note and never more than half the panel,
+     * and the list's window keeps exactly one .mission stride — the row's
+     * own min-height plus its margin — so a change to the row that is not
+     * carried to the floor fails here rather than clipping the last row.
      */
-    it('an overflowing section is a tab stop that swallows no key, so arrows scroll it and Escape still closes the dialog', async () => {
+    it('floors the notes at one note line under a cap, and the list at one row stride', () => {
+        const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+        const source = readFileSync(join(nodeProcess?.cwd() ?? '',
+            'src/app/shared/components/dialog/bulletin-board-dialog/bulletin-board-dialog.component.ts'), 'utf8');
+        const rule = (selector: string) => {
+            const match = new RegExp(`\\n\\s*${selector.replace(/[.-]/g, m => `\\${m}`)} \\{([^}]*)\\}`).exec(source);
+            expect(match, selector).not.toBeNull();
+            return match![1];
+        };
+        const decl = (body: string, property: string) => new RegExp(`(?:^|;|\\s)${property}:\\s*([^;]+);`).exec(body)?.[1].trim();
+
+        const yielding = rule('.stacked-section');
+        expect(decl(yielding, 'flex')).toBe('0 1 auto');
+        expect(decl(yielding, 'min-height')).toBe('calc(11px * var(--ui-font-scale, 1) * 1.45 + 14px)');
+        expect(decl(yielding, 'max-height')).toBe('50%');
+        // The notes' line: the floor's 11px and 1.45 are the first note's.
+        const firstNote = rule('.post-notice');
+        expect(decl(firstNote, 'font-size')).toBe('calc(11px * var(--ui-font-scale, 1))');
+        expect(decl(firstNote, 'line-height')).toBe('1.45');
+        expect(decl(firstNote, 'padding')).toBe('6px 8px');
+
+        const holding = rule('.stacked-section--floor');
+        expect(decl(holding, 'flex')).toBe('1 1 auto');
+        expect(decl(holding, 'min-height')).toBe('auto');
+        expect(decl(holding, 'max-height')).toBe('none');
+
+        const row = rule('.mission');
+        expect(decl(row, 'min-height')).toBe('calc(38px * var(--ui-font-scale, 1))');
+        expect(decl(row, 'margin-bottom')).toBe('4px');
+        expect(decl(rule('.window'), 'min-height')).toBe('calc(38px * var(--ui-font-scale, 1) + 4px)');
+        // Nothing in the board states its own scroller: the notes' overflow
+        // is the directive's host binding (dialog-scroll-ownership.spec.ts).
+        expect(source.slice(source.indexOf('styles: ['))).not.toMatch(/overflow(?:-y)?\s*:\s*(?:auto|hidden)/);
+    });
+
+    /**
+     * Once the notes overflow, the scroll shell's bar is their keyboard and
+     * pad stop: a real scrollbar control naming the notes, which
+     * DialogService scrolls on Up/Down. jsdom has no layout, so the
+     * overflow is stubbed and the region re-measured, as the region's own
+     * spec does.
+     */
+    it('gives overflowing notes a named scrollbar stop', async () => {
         const el = await render();
         const notes = el.querySelector<HTMLElement>('.notes')!;
-        // The directive re-checks overflow after every render. A zoneless
-        // tick with nothing dirty renders nothing, so the view is marked the
-        // way a content change would mark it before each detectChanges.
-        const rerender = () => {
-            fixture.changeDetectorRef.markForCheck();
-            fixture.detectChanges();
-        };
+        expect(el.querySelector('[data-pmd-scrollbar-control]')).toBeNull();
         Object.defineProperty(notes, 'scrollHeight', { configurable: true, get: () => 300 });
-        Object.defineProperty(notes, 'clientHeight', { configurable: true, get: () => 120 });
-        rerender();
-        expect(notes.getAttribute('tabindex')).toBe('0');
+        Object.defineProperty(notes, 'clientHeight', { configurable: true, get: () => 60 });
+        fixture.debugElement.query(By.css('.notes')).injector.get(PmdDialogScrollDirective).remeasure();
+        fixture.detectChanges();
+        const bar = el.querySelector<HTMLElement>('app-pmd-scroll-shell.stacked-section [data-pmd-scrollbar-control]')!;
+        expect(bar).not.toBeNull();
+        expect(bar.getAttribute('role')).toBe('scrollbar');
+        expect(bar.getAttribute('tabindex')).toBe('0');
+        expect(bar.getAttribute('aria-controls')).toBe(notes.id);
+        expect(bar.getAttribute('aria-label')).toBe('Announcements');
+    });
 
-        notes.focus();
-        expect(document.activeElement).toBe(notes);
-        const reachedDialog: string[] = [];
-        el.addEventListener('keydown', event => reachedDialog.push(event.key));
-        for (const key of ['ArrowDown', 'ArrowUp', 'PageDown', 'Escape']) {
-            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-            notes.dispatchEvent(event);
-            expect(event.defaultPrevented).toBe(false);
-        }
-        expect(reachedDialog).toEqual(['ArrowDown', 'ArrowUp', 'PageDown', 'Escape']);
-
-        Object.defineProperty(notes, 'scrollHeight', { configurable: true, get: () => 120 });
-        rerender();
-        expect(notes.hasAttribute('tabindex')).toBe(false);
+    /**
+     * The frame's header X is the board's one Close (#3392): no footer
+     * button, so the footer collapses and nothing on the board is named
+     * Close but the X.
+     */
+    it('has no footer Close; the frame X is the one Close', async () => {
+        const el = await render();
+        expect(el.querySelector('[pmdDialogFooter]')).toBeNull();
+        expect(el.querySelector('.action.close')).toBeNull();
+        const closes = Array.from(el.querySelectorAll('button')).filter(button =>
+            (button.getAttribute('aria-label') ?? button.textContent ?? '').trim().toLowerCase().includes('close'));
+        expect(closes).toEqual([el.querySelector('[data-pmd-frame-close]')]);
     });
 
     const rescueJob = (extra: Partial<RescueJob> = {}): RescueJob => ({
