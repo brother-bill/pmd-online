@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -33,6 +35,16 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 class FramedDialogComponent {
     readonly closable = input(true);
 }
+
+// Specs are bundled for the browser but execute in Node, so reach process
+// via globalThis — a bare `process` fails the bundle step.
+const FRAME_SOURCE = readFileSync(
+    join(
+        (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
+        'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts',
+    ),
+    'utf8',
+);
 
 const translation = { provide: TranslationService, useValue: { instant: enInstant } };
 
@@ -110,6 +122,22 @@ describe('dialog frame: the header X', () => {
             expect(frame.lastElementChild).toBe(x);
             const controls = Array.from(frame.querySelectorAll('button'));
             expect(controls.at(-1)).toBe(x);
+        });
+
+        it('keeps a title clear of it, and the body’s own bar too when the head is empty', () => {
+            // Source-level: jsdom lays nothing out. The head pads its end by
+            // the X's column; an EMPTY head (a dialog titled in its body)
+            // takes the X's drop only while the body's scrollbar shows,
+            // which is where the X covered the bar (Controls, 2026-11-03).
+            expect(FRAME_SOURCE).toMatch(
+                /:host\(\.closable\) \.frame-head \{\s*padding-inline-end: var\(--pmd-frame-close-size\);/,
+            );
+            expect(FRAME_SOURCE).toMatch(
+                /:host\(\.closable\.body-bar\) \.frame-head:empty \{\s*min-height: calc\(var\(--pmd-frame-close-size\) - 6px\);/,
+            );
+            // A body with nothing to scroll leaves the head collapsed.
+            const { frame } = render({ ref: { close: vi.fn() } });
+            expect(frame.classList.contains('body-bar')).toBe(false);
         });
 
         it('closes on a press', () => {

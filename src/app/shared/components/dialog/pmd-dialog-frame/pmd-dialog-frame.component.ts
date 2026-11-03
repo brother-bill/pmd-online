@@ -9,6 +9,7 @@ import {
     effect,
     inject,
     input,
+    viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -66,8 +67,11 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  *   closed). The press re-checks `disableClose` anyway, because
  *   `DialogRef.close()` itself ignores it.
  * - The head pads its inline end by the X's column while the X is up, so a
- *   title never runs under it. A body with no head above it is not padded:
- *   such a dialog puts its heading in `[pmdDialogHeader]`.
+ *   title never runs under it. A dialog that titles itself in the body has
+ *   an EMPTY head, and its title row sits beside the X; but while the body's
+ *   own scrollbar shows, that empty head takes the X's height so the bar
+ *   starts below it. A dialog moving its heading into `[pmdDialogHeader]`
+ *   gets those pixels back.
  *
  * ## Who gets the height
  *
@@ -85,8 +89,9 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * reservation, and nothing in the app reaches it today.
  *
  * The X is no part of that budget: it is positioned out of flow over the
- * corner and takes no row of its own, so moving a dialog's Close out of
- * its footer and into the X gives the body that footer's height back.
+ * corner and takes no row of its own (bar an empty head over the body's
+ * scrollbar, above: 18px), so moving a dialog's Close out of its footer
+ * and into the X gives the body that footer's height back.
  *
  * The corollary for consumers: a footer must not reserve a fixed block for
  * text it does not currently hold. Size it to its content (a `max-height`
@@ -228,6 +233,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         '[class.scroll-none]': "scroll() === 'none'",
         '[class.size-full]': "size() === 'full'",
         '[class.closable]': 'showClose()',
+        '[class.body-bar]': 'bodyBarShown()',
     },
     template: `
         <div class="frame-head">
@@ -431,6 +437,23 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 padding-inline-end: var(--pmd-frame-close-size);
             }
 
+            /* …and with NOTHING in the head, the X sits beside the body's
+               first line, which is fine for a title written in the body (the
+               party dialog's) but not for the body's own scrollbar: in the
+               Controls dialog the X covered the top of the bar and its thumb
+               (measured 2026-11-03). So while that bar shows, an empty head
+               holds the X's drop: the X ends 6px + its size down, the body
+               starts 14px (6px at size="full") + the head down. :empty
+               ignores the comment anchors the template leaves, so a used
+               head is untouched. */
+            :host(.closable.body-bar) .frame-head:empty {
+                min-height: calc(var(--pmd-frame-close-size) - 6px);
+            }
+
+            :host(.closable.body-bar.size-full) .frame-head:empty {
+                min-height: calc(var(--pmd-frame-close-size) + 2px);
+            }
+
             /* The X (see "The X: the one Close"). Out of flow over the
                corner, so it takes no row from the body. The look is the lib
                ghost button's and the focus ring is the lib's; nothing here
@@ -597,6 +620,13 @@ export class PmdDialogFrameComponent {
      */
     protected readonly showClose = computed(
         () => !!this.dialogRef && this.closable() && !this.dialogRef.config?.disableClose,
+    );
+
+    /** The body's own scroll region (scroll="body"; disabled otherwise). */
+    private readonly bodyScroll = viewChild(PmdDialogScrollDirective);
+    /** The frame body's own scrollbar is showing: the X must clear it. */
+    protected readonly bodyBarShown = computed(
+        () => this.scroll() === 'body' && !!this.bodyScroll()?.overflowing(),
     );
 
     /**
