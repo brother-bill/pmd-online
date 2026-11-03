@@ -191,9 +191,8 @@ test.describe.serial('base camps (doc 65)', () => {
         await page.keyboard.press('Escape');
         await expect(areas).toBeHidden();
         // Focus comes home to the Friend Areas cell, whose hover card an
-        // Escape would close first; Leave is the counter's own way out.
-        await wares.getByRole('button', { name: 'Leave', exact: true }).click();
-        await expect(wares).toBeHidden();
+        // Escape would close first; the frame's X is the counter's way out.
+        await closeDialog(wares);
 
         // ─── now the Register lets it join (left resting, to meet it at home) ───
         await api(page, 'openHubStation', 'team');

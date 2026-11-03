@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     Injector,
     afterNextRender,
     computed,
@@ -8,8 +9,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import type { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import type { FeedbackOutcome } from '../../../../core/services/crash-report/crash-report.service';
@@ -37,6 +37,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
  * keyboard (Tab, typing) and touch (the OS keyboard) need nothing extra, and
  * `DialogService` walks them on the pad. A pad cannot type, so the message is
  * optional — Send works with an empty box and carries the log alone.
+ * Closing is the frame's X (and B, and Escape), never a footer button.
  * Focus is moved by hand only when the control that had it goes away (Send,
  * once the report is sent).
  */
@@ -114,9 +115,6 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                     }}
                 </button>
                 }
-                <button #closeButton type="button" libGameBtn variant="secondary" class="close" (click)="close()">
-                    {{ t('story.issueReport.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -185,6 +183,11 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                 gap: 8px;
                 margin-top: 8px;
             }
+
+            /* Sent: nothing left to do but close, and that is the X's. */
+            .actions:empty {
+                display: none;
+            }
         `,
     ],
 })
@@ -192,7 +195,6 @@ export class IssueReportDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly reports = inject(IssueReportService);
     private readonly injector = inject(Injector);
-    protected readonly dialogRef = inject<DialogRef<FeedbackOutcome>>(DialogRef);
 
     protected readonly maxChars = BALANCE.issueReportMaxChars;
     protected readonly message = signal('');
@@ -201,7 +203,7 @@ export class IssueReportDialogComponent {
     protected readonly report = signal<IssueReport | null>(null);
     protected readonly copyState = signal<'idle' | 'copied' | 'manual'>('idle');
 
-    private readonly closeButton = viewChild<ElementRef<HTMLButtonElement>>('closeButton');
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly copyButton = viewChild<ElementRef<HTMLButtonElement>>('copyButton');
 
     protected readonly failed = computed(() => this.phase() === 'blocked' || this.phase() === 'unavailable');
@@ -249,8 +251,9 @@ export class IssueReportDialogComponent {
         }
         this.phase.set(outcome);
         // Send is gone in both of these; hand focus to what took its place.
-        if (outcome === 'sent') this.focusAfterRender(this.closeButton);
-        else if (outcome === 'unavailable') this.focusAfterRender(this.copyButton);
+        // Sent leaves no action of its own, so focus goes to the frame's X.
+        if (outcome === 'sent') this.focusAfterRender(() => this.host.querySelector<HTMLElement>('[data-pmd-frame-close]'));
+        else if (outcome === 'unavailable') this.focusAfterRender(() => this.copyButton()?.nativeElement);
     }
 
     /** The clipboard first; a box to select from when it refuses. */
@@ -267,20 +270,16 @@ export class IssueReportDialogComponent {
         }
     }
 
-    protected close(): void {
-        const phase = this.phase();
-        this.dialogRef.close(phase === 'editing' || phase === 'sending' ? undefined : phase);
-    }
-
-    private focusAfterRender(target: () => ElementRef<HTMLElement> | undefined): void {
-        afterNextRender(() => target()?.nativeElement.focus(), { injector: this.injector });
+    private focusAfterRender(target: () => HTMLElement | null | undefined): void {
+        afterNextRender(() => target()?.focus(), { injector: this.injector });
     }
 }
 
 /**
- * The one way in: the Options dialog and Party Status both open it. `closed`
- * emits how the send ended, or undefined when the player left without one.
+ * The one way in: the Options dialog and Party Status both open it. The
+ * dialog says how the send ended itself; it is closed by the frame's X, B or
+ * Escape, so `closed` emits nothing.
  */
-export function openIssueReport(dialogService: DialogService): Pick<DialogRef<FeedbackOutcome>, 'closed'> {
-    return dialogService.open<IssueReportDialogComponent, never, FeedbackOutcome>(IssueReportDialogComponent);
+export function openIssueReport(dialogService: DialogService): Pick<DialogRef<void>, 'closed'> {
+    return dialogService.open<IssueReportDialogComponent, never, void>(IssueReportDialogComponent);
 }

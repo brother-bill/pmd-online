@@ -4,6 +4,7 @@ import { takeTurn } from './dungeon-turn';
 import { testBudgetSpent, testTimeLeft, waitBudget } from './test-clock';
 import { awaitStoryLine, lineState, storyTurnState, type EncounterEnd } from './story-line-state';
 import EN from '../../public/i18n/en.json';
+import { closeDialog } from './close-dialog';
 
 /**
  * The coach's Wiki tip as the box renders it. Its replies (Keep going /
@@ -210,8 +211,7 @@ export async function readStory(page: Page, journalRead: { value: boolean }): Pr
             await expect(journal.getByRole('heading', { name: 'Recruitment & IQ', exact: true })).toBeVisible();
             expect(page.url()).toBe(originalUrl);
             expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('DungeonScene');
-            await journal.getByRole('button', { name: EN.story.journal.close, exact: true }).click();
-            await expect(journal).toBeHidden();
+            await closeDialog(journal);
             journalRead.value = true;
         }
     }

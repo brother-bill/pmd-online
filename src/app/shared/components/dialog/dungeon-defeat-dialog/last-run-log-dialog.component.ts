@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     DungeonRunService,
@@ -8,7 +7,6 @@ import {
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent, injectLanguageChanges } from './dungeon-log-pages.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The hub's "Last Expedition" page: the previous run's combat log, opened
@@ -22,15 +20,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * stream: switching language with the page open re-translates it in place.
  *
  * Reachability: the menu row is a plain button (click / tap, Enter, pad A)
- * and inside the dialog the shared roving walk moves between Older, Newer
- * and Close. With no run behind it yet the page still opens and says so,
+ * and inside the dialog the shared roving walk moves between Older and
+ * Newer; the frame's X (and B, and Escape) closes it. With no run behind it yet the page still opens and says so,
  * rather than being a row that silently does nothing.
  */
 @Component({
     selector: 'app-last-run-log-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, DungeonLogPagesComponent],
+    imports: [PmdDialogFrameComponent, DungeonLogPagesComponent],
     template: `
         <app-pmd-dialog-frame [label]="text().title" [title]="text().title" [subtitle]="text().subtitle">
             @if (log(); as run) {
@@ -47,22 +45,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             } @else {
                 <p class="empty">{{ text().empty }}</p>
             }
-            <div pmdDialogFooter class="actions">
-                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">
-                    {{ text().close }}
-                </button>
-            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [`
         app-pmd-dialog-frame { width: 520px; }
         p { font-size: calc(13px * var(--ui-font-scale, 1)); line-height: 1.3; margin: 0 0 12px; }
         .note, .empty { color: var(--pmd-gold); }
-        .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     `],
 })
 export class LastRunLogDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly lang = injectLanguageChanges();
     protected readonly log = inject(DungeonRunService).lastRunLog;
@@ -83,7 +74,6 @@ export class LastRunLogDialogComponent {
             log: this.t('story.dungeon.lastLog.log'),
             noLines: this.t('story.dungeon.lastLog.noLines'),
             empty: this.t('story.dungeon.lastLog.empty'),
-            close: this.t('story.dungeon.lastLog.close'),
         };
     });
 

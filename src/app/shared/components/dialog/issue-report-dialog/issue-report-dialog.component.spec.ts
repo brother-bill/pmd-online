@@ -124,7 +124,7 @@ describe('issue report dialog', () => {
         expect(button('copy-report')).toBeNull();
     });
 
-    it('sent: sends what was typed, says so, and hands focus to Close', async () => {
+    it('sent: sends what was typed, says so, and hands focus to the frame\'s X', async () => {
         const { root, reports, button, type, sendAndSettle, close } = render('sent');
         type('It froze on B4F');
         expect(root.querySelector('#issue-report-count')?.textContent).toContain('15 / 1000');
@@ -137,10 +137,12 @@ describe('issue report dialog', () => {
         expect(status.textContent).toContain('Report sent');
         expect(button('send-report')).toBeNull();
         expect(button('copy-report')).toBeNull();
-        expect(document.activeElement).toBe(button('close'));
+        // Sent leaves nothing to do but close, and closing is the X's.
+        expect(root.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(0);
+        expect(document.activeElement).toBe(button('frame-close'));
 
-        button('close')!.click();
-        expect(close).toHaveBeenCalledWith('sent');
+        button('frame-close')!.click();
+        expect(close).toHaveBeenCalledWith();
     });
 
     it('blocked: says it was not sent, offers a retry and the copy, never "sent"', async () => {
@@ -190,8 +192,8 @@ describe('issue report dialog', () => {
             expect(fallback.value).toBe('REPORT:');
             expect(root.querySelector('label[for="issue-report-text"]')).not.toBeNull();
 
-            button('close')!.click();
-            expect(close).toHaveBeenCalledWith('unavailable');
+            button('frame-close')!.click();
+            expect(close).toHaveBeenCalledWith();
         } finally {
             restore();
         }
