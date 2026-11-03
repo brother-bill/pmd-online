@@ -2,7 +2,7 @@ import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import type { GraphicsSettings } from '../../shared/lib/three/graphics-settings';
+import type { GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
 import { compose, instanced, show } from './camp-3d-foliage';
 import { grassTuft } from './camp-3d-foliage-geometry';
 import { grassMaterial, type FoliageUniforms } from './camp-3d-materials';

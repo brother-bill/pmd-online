@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import { readGpuRenderer } from './graphics-settings';
+import { readGpuRenderer } from '../graphics/graphics-settings';
 import type { ThreeQuality, ThreeQualityBench } from './three-quality.service';
 
 /** The longest step one frame may hand its draw, seconds: a tab back from the background does not lurch the world. */

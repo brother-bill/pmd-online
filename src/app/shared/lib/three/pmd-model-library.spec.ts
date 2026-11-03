@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vite
 
 import { BALANCE } from '../../config/balance.config';
 import type { ModelRow } from '../../config/model-registry';
-import { createGltfParser, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
+import { createGltfParser, MODEL_FILE, type ModelParser, PmdModelLibrary, smoothModel } from './pmd-model-library';
 
 const CDN = 'https://cdn.test/';
 const REGISTRY: Record<string, ModelRow> = {
@@ -209,6 +209,105 @@ describe('PmdModelLibrary', () => {
         expect(fetch.mock.calls.map(call => (call as FetchArgs)[0])).toEqual([
             `${CDN}models/tree.phone.glb`, `${CDN}models/tree.phone.glb`, `${CDN}models/rock.glb`, `${CDN}models/rock.glb`,
         ]);
+    });
+
+    describe('tiers (#3531)', () => {
+        const TIERED: Record<string, ModelRow> = { ...REGISTRY, tree: { ...REGISTRY['tree'], tiered: true } };
+        const urls = (fetch: ReturnType<typeof cdn>) => fetch.mock.calls.map(call => `${(call as FetchArgs)[1].method} ${(call as FetchArgs)[0]}`);
+
+        it('downloads a file the manifest lists with no HEAD, and says which tier and size it got', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.desktop.glb`]: 200, [`${CDN}models/tree.phone.glb`]: 200 });
+            const manifest = vi.fn(async () => ({ models: { tree: { phone: 100, desktop: 400 } } }));
+            const { lib } = library(fetch, { registry: TIERED, tier: 'desktop', manifest });
+            expect(await lib.load('tree', new THREE.Object3D())).not.toBeUndefined();
+            expect(urls(fetch)).toEqual([`GET ${CDN}models/tree.desktop.glb`]);
+            expect(lib.stats()).toEqual({ tier: 'desktop', files: [{ id: 'tree', tier: 'desktop', url: `${CDN}models/tree.desktop.glb`, bytes: 400 }] });
+            // The manifest is read once per library, whatever asks next.
+            lib.setTier('phone');
+            await lib.load('tree', new THREE.Object3D());
+            expect(manifest).toHaveBeenCalledTimes(1);
+        });
+
+        it('falls back a tier when the higher one is missing from the manifest, or from the CDN', async () => {
+            const listed = cdn({ [`${CDN}models/tree.phone.glb`]: 200 });
+            const a = library(listed, { registry: TIERED, tier: 'high', manifest: async () => ({ models: { tree: { phone: 100 } } }) });
+            expect(await a.lib.load('tree', new THREE.Object3D())).not.toBeUndefined();
+            expect(urls(listed)).toEqual([`GET ${CDN}models/tree.phone.glb`]);
+            expect(a.lib.stats().files[0].tier).toBe('phone');
+
+            // No manifest: HEAD each tier from the one asked for, down.
+            const probing = cdn({ [`${CDN}models/tree.high.glb`]: 404, [`${CDN}models/tree.desktop.glb`]: 200 });
+            const b = library(probing, { registry: TIERED, tier: 'high' });
+            const placeholder = new THREE.Object3D();
+            expect(await b.lib.load('tree', placeholder)).not.toBe(placeholder);
+            expect(urls(probing)).toEqual([
+                `HEAD ${CDN}models/tree.high.glb`, `HEAD ${CDN}models/tree.desktop.glb`, `GET ${CDN}models/tree.desktop.glb`,
+            ]);
+            expect(b.misses.has(`${CDN}models/tree.high.glb`)).toBe(true);
+
+            // A listed file the CDN does not have after all is a miss, and the next tier is tried.
+            const stale = cdn({ [`${CDN}models/tree.desktop.glb`]: 404, [`${CDN}models/tree.phone.glb`]: 200 });
+            const c = library(stale, { registry: TIERED, tier: 'desktop', manifest: async () => ({ models: { tree: { phone: 1, desktop: 4 } } }) });
+            expect(await c.lib.load('tree', placeholder)).not.toBe(placeholder);
+            expect(urls(stale)).toEqual([`GET ${CDN}models/tree.desktop.glb`, `GET ${CDN}models/tree.phone.glb`]);
+        });
+
+        it('stays the placeholder when no tier at or below the one asked for exists', async () => {
+            const fetch = cdn({});
+            const { lib, createParser } = library(fetch, { registry: TIERED, tier: 'phone', manifest: async () => ({ models: { tree: { high: 900 } } }) });
+            const placeholder = new THREE.Object3D();
+            expect(await lib.load('tree', placeholder)).toBe(placeholder);
+            expect(fetch).not.toHaveBeenCalled();
+            expect(createParser).not.toHaveBeenCalled();
+        });
+
+        it('a manifest that fails to arrive is no manifest', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.phone.glb`]: 200 });
+            const { lib } = library(fetch, { registry: TIERED, tier: 'phone', manifest: () => Promise.reject(new Error('offline')) });
+            expect(await lib.load('tree', new THREE.Object3D())).not.toBeUndefined();
+            expect(urls(fetch)).toEqual([`HEAD ${CDN}models/tree.phone.glb`, `GET ${CDN}models/tree.phone.glb`]);
+        });
+
+        it('takes a prefetched file instead of downloading it', async () => {
+            const fetch = cdn({});
+            const take = vi.fn((url: string) => (url === `${CDN}models/tree.phone.glb` ? Promise.resolve(new ArrayBuffer(8)) : null));
+            const { lib, parser } = library(fetch, {
+                registry: TIERED, tier: 'phone', manifest: async () => ({ models: { tree: { phone: 8 } } }), prefetched: { take },
+            });
+            const placeholder = new THREE.Object3D();
+            expect(await lib.load('tree', placeholder)).not.toBe(placeholder);
+            expect(fetch).not.toHaveBeenCalled();
+            expect(parser.parse).toHaveBeenCalledTimes(1);
+        });
+
+        it('setTier moves later loads; releaseUnused frees the files nothing stands as', async () => {
+            const fetch = cdn({ [`${CDN}models/tree.desktop.glb`]: 200, [`${CDN}models/tree.phone.glb`]: 200 });
+            const { lib, parser } = library(fetch, { registry: TIERED, tier: 'desktop', manifest: async () => ({ models: { tree: { phone: 1, desktop: 4 } } }) });
+            const geometries: THREE.BufferGeometry[] = [];
+            parser.parse.mockImplementation(async () => {
+                const geometry = new THREE.BoxGeometry();
+                geometries.push(geometry);
+                const scene = new THREE.Group();
+                scene.add(new THREE.Mesh(geometry, new THREE.MeshStandardMaterial()));
+                return scene;
+            });
+            const desktop = await lib.load('tree', new THREE.Object3D());
+            expect(desktop.userData[MODEL_FILE]).toBe(`${CDN}models/tree.desktop.glb`);
+            lib.setTier('phone');
+            expect(lib.currentTier).toBe('phone');
+            const phone = await lib.load('tree', new THREE.Object3D());
+            expect(phone.userData[MODEL_FILE]).toBe(`${CDN}models/tree.phone.glb`);
+            const freed = geometries.map(geometry => vi.spyOn(geometry, 'dispose'));
+            lib.releaseUnused([phone]);
+            expect(freed[0]).toHaveBeenCalledTimes(1);
+            expect(freed[1]).not.toHaveBeenCalled();
+            // The kept file is not fetched again; dispose frees it once.
+            await lib.load('tree', new THREE.Object3D());
+            expect(urls(fetch)).toEqual([`GET ${CDN}models/tree.desktop.glb`, `GET ${CDN}models/tree.phone.glb`]);
+            lib.dispose();
+            expect(freed[1]).toHaveBeenCalledTimes(1);
+            expect(freed[0]).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('dispose frees every geometry, material and texture, and the parser, once', async () => {

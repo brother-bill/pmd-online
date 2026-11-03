@@ -5,6 +5,7 @@ import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dia
 import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
+import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
@@ -43,7 +44,8 @@ import {
  * Main menu → Settings. Every control applies live (music reacts while you
  * drag, the interface resizes under the dialog itself) and persists to
  * localStorage — audio via AudioSettingsService, UI size via
- * UiSettingsService. The one exception is Language: it persists at once but
+ * UiSettingsService, Video via GraphicsSettingsService
+ * (`VideoSettingsSectionComponent`). The one exception is Language: it persists at once but
  * applies on the next boot, which "Restart now" starts.
  *
  * All three input worlds reach the sliders without anything extra here:
@@ -55,7 +57,7 @@ import {
     selector: 'app-audio-settings-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibGameRangeDirective, PmdDialogFrameComponent, MinecraftLinkRowComponent],
+    imports: [LibGameButtonDirective, LibGameRangeDirective, PmdDialogFrameComponent, MinecraftLinkRowComponent, VideoSettingsSectionComponent],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
              has held audio, chat and the control reference for a while, and
@@ -220,6 +222,9 @@ import {
                     </button>
                 </div>
             }
+
+            <!-- Video (#3531): the 3D views' quality, per device. -->
+            <app-video-settings-section />
 
             <!-- Developer settings (owner, 2026-10-20): previews of work that
                  is not the default yet, for an admin under ?dev only

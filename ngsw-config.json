@@ -25,7 +25,7 @@
             "installMode": "lazy",
             "updateMode": "prefetch",
             "resources": {
-                "files": ["/maps/**", "/beatmaps/**", "/colosseum/**", "/zone-ambience/**", "/draco/**"]
+                "files": ["/maps/**", "/beatmaps/**", "/colosseum/**", "/zone-ambience/**", "/draco/**", "/basis/**"]
             }
         }
     ],

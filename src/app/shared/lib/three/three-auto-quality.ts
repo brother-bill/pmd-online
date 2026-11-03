@@ -1,4 +1,4 @@
-import { isSoftwareGpu } from './graphics-settings';
+import { isSoftwareRenderer } from '../rendering/software-renderer';
 import { autoThreeQuality, type ThreeQuality, type ThreeQualityBench, type ThreeQualitySettingService } from './three-quality.service';
 
 /** A scene that can time its own frames for a while (`LakesideScene.bench`). */
@@ -44,7 +44,7 @@ export class ThreeAutoQuality {
         // (`guessGraphicsPreset`'s first rule): CI's `--disable-gpu`
         // SwiftShader drew the Forest camp's first Full frame and no second
         // one in ten seconds (build-sites 41583704764).
-        if (isSoftwareGpu(now.gpuRenderer?.() ?? '')) {
+        if (isSoftwareRenderer({ canvasFallback: false, rendererName: now.gpuRenderer?.() ?? '' })) {
             this.setting.recordAuto('light');
             return;
         }

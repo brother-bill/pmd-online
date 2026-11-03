@@ -27,7 +27,11 @@ import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry'
  * Since B3D-10 (ticket #3303) the last test walks the Forest CAMP in 3D:
  * the camp's own view, mounted in place over a simulating Phaser. Its unit
  * twins are `features/camp-3d/` (the view, its input, its names, its chunk)
- * and `overlays/camp-3d/` (the host and the dock's toggle).
+ * and `overlays/camp-3d/` (the host and the dock's toggle). Since #3531 it
+ * also switches Settings → Video from High to Low through the real menu
+ * and watches the open camp swap its model tier; the presets, Auto and the
+ * tier fallback are `graphics-settings.spec.ts`, `graphics-settings.service.spec.ts`,
+ * `model-tiers.spec.ts` and `pmd-model-library.spec.ts`.
  *
  * `BALANCE.home3dEnabled` ships on since step 3; the tests still call
  * `__pmdTestApi.home3dOverlay.enable()`, which is a no-op with it on and
@@ -518,8 +522,8 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
         // view, or a renderer drawing too slowly, and at what quality.
         throw new Error(`the camp drew no second frame: ${JSON.stringify(await camp3dState())}\n${String(error)}`);
     });
-    // Auto on a software rasteriser is Light before it draws at Full
-    // (`ThreeAutoQuality`). At Full, CI's `--disable-gpu` SwiftShader drew
+    // Auto on a software rasteriser is Low before it draws at all
+    // (`guessGraphicsPreset`), which the probe reports as Light. At Full, CI's `--disable-gpu` SwiftShader drew
     // the camp's first frame (3.43M triangles, a shadow map, the AO pass)
     // and no second one in ten seconds (build-sites 41583704764).
     const drawn = await camp3dState();
@@ -583,6 +587,30 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(bench.frames).toBeGreaterThan(0);
     expect(bench.drawCalls).toBeGreaterThan(0);
     testInfo.annotations.push({ type: 'camp3d-bench', description: JSON.stringify(bench) });
+
+    // ── Settings → Video (#3531), through the real menu: High, then Low,
+    // and the open camp swaps its model tier live, desktop to phone. Then
+    // Reset to Auto, so the device is left as the reset found it.
+    const graphics = () => page.evaluate(() => {
+        const state = (window as any).__pmdTestApi.camp3d.state();
+        return { preset: state.graphics.preset, tier: state.graphics.settings?.modelTier, libraryTier: state.models?.tier };
+    });
+    const settingsRow = page.locator('app-hub-menu button.menu-item', { hasText: /^\s*Settings\s*$/ });
+    await expect(async () => {
+        if (!(await settingsRow.isVisible())) await page.keyboard.press('Tab');
+        await expect(settingsRow).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await settingsRow.click();
+    const quality = page.getByRole('radiogroup', { name: 'Quality' });
+    await quality.getByRole('radio', { name: 'High', exact: true }).check();
+    await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
+    await quality.getByRole('radio', { name: 'Low', exact: true }).check();
+    await expect.poll(graphics).toEqual({ preset: 'low', tier: 'phone', libraryTier: 'phone' });
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem('pmd:graphics') ?? '{}'))).toMatchObject({ mode: 'low' });
+    await page.getByRole('button', { name: 'Reset to Auto', exact: true }).click();
+    await expect(quality.getByRole('radio', { name: 'Auto', exact: true })).toBeChecked();
+    await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(quality).toBeHidden();
 
     // ── "2D view": back to the painted camp, remembered, Phaser awake.
     const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);

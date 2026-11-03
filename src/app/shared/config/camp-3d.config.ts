@@ -342,12 +342,6 @@ export const CAMP_3D = {
         stickFlick: 0.6,
         stickRest: 0.3,
     },
-    /** Auto's verdict (`ThreeAutoQuality`): bench the camp's first seconds at Full; under 30 fps is Light. */
-    autoQuality: {
-        warmupMs: 1_500,
-        sampleMs: 2_000,
-        minFps: 30,
-    },
     /**
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
