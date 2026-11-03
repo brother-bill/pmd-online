@@ -21,7 +21,12 @@ it('names the room choices, disables the current room, and offers room, outside 
     }).compileComponents();
     const fixture = TestBed.createComponent(HomeRoomsDialogComponent);
     fixture.detectChanges();
-    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    // The dialog's own buttons; the frame's header X is not one of them.
+    const buttons = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+            'button:not([data-pmd-frame-close])',
+        ),
+    ];
     expect(buttons).toHaveLength(4);
     expect(buttons[0].disabled).toBe(true);
     expect(buttons[1].textContent).toContain('story.home.room.ext');

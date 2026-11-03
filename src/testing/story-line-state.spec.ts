@@ -166,4 +166,16 @@ describe('awaitStoryLine (one call: wait, capture, focus, read)', () => {
         api.encounter.outcome = null;
         expect(await encounterWait('outcome')).toBe('waiting');
     });
+
+    it('ends once the dialog a talk opens is in the page, and not before', async () => {
+        const opensWait = () =>
+            awaitStoryLine({ token: 't', beat: null, sliceMs: 0, shows: null, opens: 'app-dojo-dialog' });
+        renderBox('Welcome to my dojo.', false);
+        expect(await opensWait()).toBe('typing');
+        // Between the last line and the dialog: nothing to press, nothing ended.
+        document.body.replaceChildren();
+        expect(await opensWait()).toBe('waiting');
+        document.body.append(document.createElement('app-dojo-dialog'));
+        expect(await opensWait()).toBe('settled');
+    });
 });

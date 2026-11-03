@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import EN from '../../public/i18n/en.json';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * Friend Areas as base camps (doc 65), as a player meets them.
@@ -54,10 +55,22 @@ async function sceneIs(page: Page, name: string): Promise<void> {
  * Read the open story box line by line: advance each line once it has
  * finished typing, pick `choose` when a line offers it, stop when the box
  * closes. Returns every line it read, so the caller can assert the words.
+ *
+ * `until`: the interaction the box belongs to, when it can say more after a
+ * box closes. A camp resident's talk is two boxes with two save writes
+ * between them (the offer and its choice, then "joined the team!", after
+ * `moveToStorage` and `moveToParty`, ~0.5s each on a standing scene). A read
+ * that stopped at the first moment no box was up missed the second one, and
+ * nobody pressed through it. So with `until` a closed box waits for the next
+ * box or for the interaction to end, whichever comes first.
  */
-async function readStory(page: Page, opts: { expect?: RegExp[]; choose?: string } = {}): Promise<string[]> {
+async function readStory(page: Page, opts: { expect?: RegExp[]; choose?: string; until?: Promise<unknown> } = {}): Promise<string[]> {
     const dialog = page.locator('app-story-text-dialog');
-    await expect(dialog).toBeVisible();
+    // A box that follows a scene rebuild (the plea) or a walk-up can take
+    // longer than the 10s expect default on a loaded runner.
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    let ended = opts.until === undefined;
+    opts.until?.then(() => { ended = true; }, () => { ended = true; });
     const seen: string[] = [];
     const next = dialog.getByRole('button', { name: EN.story.box.advance, exact: true });
     for (let i = 0; i < 16; i++) {
@@ -73,7 +86,11 @@ async function readStory(page: Page, opts: { expect?: RegExp[]; choose?: string 
             return null;
         }, { advance: EN.story.box.advance, choose: opts.choose ?? null }, { timeout: 30_000 });
         const step = await handle.jsonValue() as { state: string; text: string };
-        if (step.state === 'gone') break;
+        if (step.state === 'gone') {
+            if (ended) break;
+            await Promise.race([opts.until, dialog.waitFor({ state: 'attached', timeout: 30_000 })]);
+            continue;
+        }
         if (seen[seen.length - 1] !== step.text) seen.push(step.text);
         if (step.state === 'choice') {
             await dialog.locator('.choice-option', { hasText: opts.choose! }).click();
@@ -144,8 +161,7 @@ test.describe.serial('base camps (doc 65)', () => {
         expect((await api<RosterRow[]>(page, 'getRoster')).find(row => row.id === onix.id)!.partySlot).toBe(-1);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menuitem', { name: /Join the party/ })).toBeHidden();
-        await register.getByRole('button', { name: 'Close', exact: true }).click();
-        await expect(register).toBeHidden();
+        await closeDialog(register);
 
         // ─── Sudowoodo's Wares sells the camp ───
         await api(page, 'openHubStation', 'wareshop');
@@ -187,8 +203,7 @@ test.describe.serial('base camps (doc 65)', () => {
         await expect(page.getByRole('menuitem', { name: /Join the party/ })).not.toHaveAttribute('aria-disabled', 'true');
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menuitem', { name: /Join the party/ })).toBeHidden();
-        await register.getByRole('button', { name: 'Close', exact: true }).click();
-        await expect(register).toBeHidden();
+        await closeDialog(register);
 
         // ─── the plot's sign walks to the camp ───
         expect(await api<boolean>(page, 'openPlot')).toBe(true);
@@ -209,7 +224,7 @@ test.describe.serial('base camps (doc 65)', () => {
 
         // ─── talking to it swaps it in for the ally ───
         const talking = api(page, 'openDistrictStation', `camp-resident:${onix.id}`);
-        await readStory(page, { choose: 'Swap in for Pikachu', expect: [/Are we going somewhere/, /Onix joined the team!/] });
+        await readStory(page, { choose: 'Swap in for Pikachu', expect: [/Are we going somewhere/, /Onix joined the team!/], until: talking });
         await talking;
         const roster = await api<RosterRow[]>(page, 'getRoster');
         expect(roster.find(row => row.id === onix.id)!.partySlot).toBe(1);

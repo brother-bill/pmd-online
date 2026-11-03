@@ -35,8 +35,8 @@ which the view's `scene.start()` sits outside of on purpose).
 - **The renderer** (§3): `Camp3dScene` composes the authored heightfield, a
   procedural world round it, the house and yard drawn by the home view's own
   builders, billboarded actors, `StageSetCamera` and `PmdModelLibrary`.
-  `ThreeStage` (B3D-1) was never built: the camp scene owns its renderer
-  the way `Home3dScene` does.
+  `ThreeStage` (B3D-1) landed after the camp (§3.1): `Home3dScene` composes
+  it, and the camp scene still owns its renderer.
 - **The ground** (§4) is an 8-bit PNG, `public/maps/heightmaps/forest.png`,
   one texel per 8 painting px, written once by a script and edited by hand
   after that.
@@ -147,11 +147,19 @@ context has been lost on this visit.
 
 ## §3 The renderer
 
-### 3.1 `ThreeStage` (B3D-1) — never built
+### 3.1 `ThreeStage` (B3D-1) — extracted from the home, 2026-11-03
+
+**Update 2026-11-03:** `ThreeStage` now exists
+(`shared/lib/three/three-stage.ts`, spec beside it), extracted from
+`Home3dScene` with no behaviour change, and `Home3dScene` composes it. The
+billboard registry moved with it, as `PmdActorBillboards`
+(`shared/lib/three/pmd-actor-billboards.ts`), which the camp already uses.
+`Camp3dScene` and `LakesideScene` are not on the stage yet; the rest of
+this section is what was true before, and still is for those two.
 
 #3303's plan had a B3D-1, `ThreeStage`: a shared renderer, loop and
-lifecycle that `Camp3dScene` would compose. **It never landed.** No branch
-has the class (searched 2026-11-02). #1250's handoff says the scene took
+lifecycle that `Camp3dScene` would compose. **It never landed** before the
+camp shipped (searched 2026-11-02). #1250's handoff says the scene took
 `Home3dScene`'s lifecycle "because B3D-1's ThreeStage has not landed", and
 nothing replaced it later. What a `ThreeStage` would have shared lives in
 each scene today, in the same shape:
@@ -286,7 +294,7 @@ settings"). Every number is in `CAMP_3D` (`shared/config/camp-3d.config.ts`).
   heightfield. It also draws the frame's ground pickups (`syncPickups`) and
   the road sign as a card. Each prop asks its model slot first (§7).
 - **Actors.** The leader, ghosts, residents and a story's cast come from
-  `camp3dActors()` (`camp-3d-actors.ts`), drawn through `Home3dActorBillboards`
+  `camp3dActors()` (`camp-3d-actors.ts`), drawn through `PmdActorBillboards`
   and `PmdBillboard` with their feet at the heightfield's height. Their ids
   are the room's (`leader`, `peer:<id>`, `roster:<id>`), plus `stage:<id>`
   for a cast member.
@@ -770,7 +778,7 @@ The B3D ids are #3303's children. The PR numbers are pmd-online's.
 
 | Id | Ticket | PR | What landed |
 |---|---|---|---|
-| B3D-1 | — | — | `ThreeStage`: **never built** (§3.1). `Camp3dScene` owns its renderer as `Home3dScene` does |
+| B3D-1 | — | — | `ThreeStage`: not built before the camp; extracted from `Home3dScene` on 2026-11-03 (§3.1). `Camp3dScene` still owns its renderer |
 | B3D-2 | #3331 | #1237 | `PlotFrame`, `PlotFacts`, `PlotSceneSource`, `plotFrame()`, `walk-frame.ts`; `Camp3dWalkService`, `CampRendererPreferenceService`, `CAMP_3D_TERRAINS` (shipped empty) |
 | B3D-3 | #3332 | #1241 | `forest.png`, `author:camp-heightmap`, `camp-heightfield.ts`, `src/testing/gray-png.ts`; a painting-drape terrain, replaced in #1250 |
 | B3D-4 | #3333 | #1244 | `StageSetCamera`, `STAGE_SET_CAMERA` |
@@ -791,7 +799,8 @@ the superproject's `docs/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).
 
 ## §13 Found while writing
 
-1. **`ThreeStage` is a gap, not a helper.** `Home3dScene` and
+1. **`ThreeStage` is a gap, not a helper.** (Closed for the home on
+   2026-11-03, §3.1; the camp and the lake are still to move.) `Home3dScene` and
    `Camp3dScene` carry the same renderer lifecycle, and `LakesideScene` a
    looser one (§3.1). The CLAUDE.md helper list names `StageSetCamera` and
    `PmdModelLibrary`, and says `ThreeStage` does not exist, so nobody

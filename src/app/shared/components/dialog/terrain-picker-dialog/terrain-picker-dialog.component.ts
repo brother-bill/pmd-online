@@ -189,9 +189,6 @@ interface HabitatRow {
 
             <div class="footer" pmdDialogFooter>
                 <p class="notice" role="status">{{ notice() }}</p>
-                <button type="button" libGameBtn variant="secondary" class="action" (click)="dialogRef.close()">
-                    {{ t('story.home.terrain.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -332,11 +329,6 @@ interface HabitatRow {
                 margin: 0;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.3;
-            }
-
-            .action {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 6px 10px;
             }
         `,
     ],

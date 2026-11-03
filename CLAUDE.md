@@ -32,6 +32,7 @@ pnpm run lint                             # eslint (cached) + eslint-rules tests
 pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
 pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
 pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
+pnpm run e2e:build                        # the e2e build; Playwright only SERVES it (below)
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
@@ -309,7 +310,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     with one worker.** build-sites-site.yml's e2e job has a 60-minute
     `timeout-minutes`, and run 38877084250 hit it: the job was killed with
     the suite still running. The budget is a third of that limit, and the
-    same job also builds the app and installs the browser. hub-eu-1 grants 2 CPUs and
+    same job also builds the app (`e2e:build`, a step before Playwright) and
+    installs the browser. hub-eu-1 grants 2 CPUs and
     `scripts/test-concurrency.mjs --e2e` gives pmd-online one worker per
     two, so one worker is what CI runs. The whole suite no longer fits that
     budget in one job. Run 39254168907 (2026-10-19, after #1071 and #1072)
@@ -383,13 +385,32 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     A fleet job cannot run Playwright at all: `config/fleet-e2e-guard.mjs`
     refuses at config load, so a budget question there is answered from a
     CI run's table.
-- **The e2e suite runs against a BUILT app, not `ng serve`.** Playwright's
-  `webServer` is `pnpm run e2e:serve` — `ng build --configuration e2e` into
+- **The e2e suite runs against a BUILT app, not `ng serve`.**
+  `pnpm run e2e:build` is `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
-  deploy workflow publishes), then `http-server` on 4201 with a self-proxy
-  as the SPA fallback. A dev build shipped 34.7 MB of JavaScript over 100
-  requests per page load; the e2e build ships 7.4 MB over 44, and there are
-  ~120 page loads in a run.
+  deploy workflow publishes), and Playwright's `webServer` is
+  `pnpm run e2e:serve`: `http-server` over that build on 4201, with a
+  self-proxy as the SPA fallback. A dev build shipped 34.7 MB of JavaScript
+  over 100 requests per page load; the e2e build ships 7.4 MB over 44, and
+  there are ~120 page loads in a run.
+  - **The build is its own step, before Playwright; the webServer never
+    builds** (2026-11-03). It used to be `ng build && http-server`, and when
+    #1241's esbuild 0.28 left `ng build` running after its work was done (a
+    ref'd `esbuild --service` child, #3563) http-server never started: the
+    nightly died on "Timed out waiting 300000ms from config.webServer",
+    saying nothing about the build. Now `e2e:serve` fails at once, naming
+    `pnpm run e2e:build`, when there is no build on disk, and prints which
+    build it serves and how old it is. A build left over from another
+    branch is served without complaint, so build after changing `src/`.
+    `e2e:build` runs ng build under `scripts/e2e-build.mjs`: once ng build
+    has printed its output location (or that the bundle failed) it has 60s
+    to exit, then its process group is killed and the build is judged by
+    what it printed ("Application bundle generation complete." and an
+    `index.html` pass). Every workflow that runs pmd-online's e2e has a
+    "Build pmd-online for e2e" step before Playwright (staged in the
+    superproject's `deploy/github/`, README row "e2e build as its own
+    step"). Its tests are `pnpm run test:e2e-config`, part of `pnpm run
+    test`.
   - That build is optimised, so **`isDevMode()` is false inside it** — the
     builder defines `ngDevMode: false` whenever script optimisation is on and
     its own comment forbids defining it back. `environment.debugHooks` (only
@@ -454,8 +475,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`
     (two equal position reads, which a moving body cannot produce),
     `nextFrame`, `waitForFloor`, `waitForPlayerControl`,
-    `__pmdTestApi.chatReady()`, and for a story box `advanceReadyLine`
-    (`helpers/tutorial-story.ts`), which waits in the page
+    `__pmdTestApi.chatReady()`, `openHubMenu` (`helpers/hub-menu.ts`: Tab
+    TOGGLES the menu, so it presses once on `__pmdTestApi.hubMenu().canOpen`
+    and never again because the menu had not painted yet), and for a story
+    box `advanceReadyLine` (`opens: <selector>` when the talk ends in a
+    dialog rather than a beat) (`helpers/tutorial-story.ts`), which waits in the page
     (`waitForFunction`) rather than with an `expect.poll` a line, whose
     backoff (100/250/500/1000ms) a press could wait out twice a line. Two
     tutorial tests ran out their 90s in that wait in run 39570418331. A
@@ -761,13 +785,16 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `models/manifest.json`, falling back DOWN). Tiers are derived with
     `pnpm run models:tiers` (doc 67 §9.1). Only the camp reads it yet; the
     home, Colosseum and lake still read `ThreeQualitySettingService`.
-  - **There is no `ThreeStage`.** B3D-1 was never built (doc 67 §3.1), so
-    `Home3dScene` and `Camp3dScene` each carry the same renderer
-    lifecycle: `createRenderer`, a RAF loop that hands a throw to
-    `onFrameError`, `bench`, and a `dispose` that ends in
-    `forceContextLoss()` (`LakesideScene` has its own looser one). The
-    next view is the point to extract it into `shared/lib/three`, not to
-    write a third copy.
+  - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
+    doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
+    seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
+    `bench`, `resize` with a density cap per quality, the context-loss
+    listener and a `dispose` that ends in `forceContextLoss()`. The owner
+    fills `stage.scene`, places its camera in `draw`, and frees what it
+    built before `stage.dispose()`. `Home3dScene` composes it; `Camp3dScene`
+    and `LakesideScene` still carry their own copies, and move onto it
+    next. Never write another one. Live actors as billboards are
+    `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
   literals; `--pmd-menu-border` is a border-IMAGE value, never a colour

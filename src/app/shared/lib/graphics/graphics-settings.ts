@@ -44,6 +44,23 @@ export function graphicsPreset(preset: GraphicsPreset): GraphicsSettings {
 }
 
 /**
+ * The two-step names the camp's phone budget and probe are measured in
+ * (`CAMP_3D.drawBudget`, `e2e/probes/camp-3d-bench.spec.ts`): Full is the
+ * High preset and Light the Low one. The same strings as `ThreeQuality`,
+ * declared here so the main chunk need not reach into `shared/lib/three`.
+ */
+export type GraphicsQuality = 'full' | 'light';
+
+export function graphicsForQuality(quality: GraphicsQuality): GraphicsSettings {
+    return graphicsPreset(quality === 'light' ? 'low' : 'high');
+}
+
+/** A preset as the two-step names say it: High is Full, Low is Light, anything else none. */
+export function qualityOfPreset(preset: GraphicsPreset | null): GraphicsQuality | null {
+    return preset === 'high' ? 'full' : preset === 'low' ? 'light' : null;
+}
+
+/**
  * The renderer's pixel ratio: the device's, clamped to the player's cap
  * (absent, `GRAPHICS.maxDevicePixelRatio`), times the render scale.
  */

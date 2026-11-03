@@ -95,7 +95,6 @@ export interface FoliageMaterials {
     readonly leaves: THREE.MeshLambertMaterial;
     readonly conifer: THREE.MeshLambertMaterial;
     readonly bark: THREE.MeshLambertMaterial;
-    readonly grass: THREE.MeshLambertMaterial;
     /** Flowers and ferns. */
     readonly plants: THREE.MeshLambertMaterial;
     readonly rock: THREE.MeshLambertMaterial;
@@ -116,18 +115,22 @@ export function foliageMaterials(uniforms: FoliageUniforms, leafTexture: THREE.T
         amp: wind.conifer, rim: wind.rim.conifer, key: 'conifer',
     });
     const bark = stylize(new THREE.MeshLambertMaterial({ vertexColors: true }), uniforms, { amp: wind.bark, key: 'bark' });
-    const grass = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
-        amp: wind.grass, rim: wind.rim.grass, key: 'grass',
-    });
     const plants = stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
         amp: wind.plants, rim: wind.rim.plants, key: 'plants',
     });
     const rock = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const all = [leaves, conifer, bark, grass, plants, rock];
+    const all = [leaves, conifer, bark, plants, rock];
     return {
-        leaves, conifer, bark, grass, plants, rock, all,
+        leaves, conifer, bark, plants, rock, all,
         dispose: () => {
             for (const material of all) material.dispose();
         },
     };
+}
+
+/** The grass tufts' material (`CampGrass`): the forest's wind and rim, on its own so the grass can be built apart. */
+export function grassMaterial(uniforms: FoliageUniforms): THREE.MeshLambertMaterial {
+    return stylize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), uniforms, {
+        amp: CAMP_3D.wind.grass, rim: CAMP_3D.wind.rim.grass, key: 'grass',
+    });
 }

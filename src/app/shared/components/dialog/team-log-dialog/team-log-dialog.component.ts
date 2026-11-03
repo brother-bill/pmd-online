@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
@@ -12,7 +11,6 @@ import { ledgerRows, speciesComplete } from '../../../lib/home/garden';
 import type { LedgerRow } from '../../../lib/home/garden';
 import { flowerColourKey, flowerSpeciesKey } from '../../../config/flower-genetics';
 import type { FlowerSpecies } from '../../../config/flower-genetics';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The Team Log (doc 19; doc 14 §2 item 8): the book the team keeps about
@@ -60,7 +58,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-team-log-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.square.log.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
@@ -186,13 +184,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 </ul>
                 } }
             </div>
-            <button
-                type="button"
-                libGameBtn variant="secondary" class="close"
-                pmdDialogFooter
-                (click)="dialogRef.close()">
-                {{ t('story.square.log.close') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -354,18 +345,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 line-height: 1.45;
                 opacity: 0.9;
             }
-
-            .close {
-                margin-top: 10px;
-                align-self: flex-end;
-                font: inherit;
-                padding: 6px 14px;
-            }
         `,
     ],
 })
 export class TeamLogDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly gates = inject(FeatureGateService);
     private readonly chatter = inject(HubChatterService);

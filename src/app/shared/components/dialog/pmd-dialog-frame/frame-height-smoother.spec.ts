@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { By } from '@angular/platform-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TranslationService } from '@singularity/ngx-utils';
+import { enInstant } from '../../../../../testing/en-pack';
 
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from './pmd-dialog-scroll.directive';
@@ -130,7 +132,11 @@ describe('PmdDialogFrameComponent — height changes are held, then eased once',
         });
 
         TestBed.configureTestingModule({
-            providers: [{ provide: DialogRef, useValue: {} }],
+            providers: [
+                { provide: DialogRef, useValue: {} },
+                // The frame's header X is named through it.
+                { provide: TranslationService, useValue: { instant: enInstant } },
+            ],
         });
     });
 

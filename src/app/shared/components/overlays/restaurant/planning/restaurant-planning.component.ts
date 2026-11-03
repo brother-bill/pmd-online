@@ -77,7 +77,10 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
     },
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdTabStripComponent, RestaurantSignFieldComponent],
     template: `
-        <app-pmd-dialog-frame [label]="t('story.restaurant.planning.title')" scroll="body">
+        <app-pmd-dialog-frame
+            [label]="t('story.restaurant.planning.title')"
+            [closable]="!planning.draft()"
+            scroll="body">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"

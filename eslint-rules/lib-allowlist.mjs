@@ -48,10 +48,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component.ts': {
-            count: 9,
-            reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
-        },
         'src/app/shared/components/dialog/sign-in-dialog/sign-in-dialog.component.ts': {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
@@ -101,8 +97,8 @@ export const LIB_ALLOWLIST = {
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
         'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts': {
-            count: 23,
-            reason: 'Ground/Tab menus with their own .selected cursor (pmd-menu-panel.scss); migrate onto app-pmd-row-menu.',
+            count: 1,
+            reason: 'Rows are lib-game-menu, the bag\'s libGameBtn (2026-11-01); left is the aria-hidden pointer backdrop\'s (click) close, which Escape / B mirror. Goes with the hub menu\'s backdrop.',
         },
         'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts': {
             count: 1,
@@ -190,10 +186,6 @@ export const LIB_ALLOWLIST = {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
-        'src/app/shared/components/dialog/pokemon-selector-dialog/pokemon-selector-dialog.component.ts': {
-            count: 8,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
         'src/app/shared/components/dialog/rescue-reward-dialog/rescue-reward-dialog.component.ts': {
             count: 2,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
@@ -246,17 +238,13 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts': {
-            count: 2,
-            reason: 'Ground/Tab menus with their own .selected cursor (pmd-menu-panel.scss); migrate onto app-pmd-row-menu.',
-        },
         'src/app/shared/components/overlays/home-editor/home-editor.component.ts': {
             count: 1,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
         'src/app/shared/components/overlays/pmd-menu-panel.scss': {
             count: 1,
-            reason: 'Ground/Tab menus with their own .selected cursor (pmd-menu-panel.scss); migrate onto app-pmd-row-menu.',
+            reason: 'The town Tab menu\'s rows and the ground menu\'s bag rows still draw their own .selected cursor; the ground menu\'s list pages moved onto lib-game-menu (2026-11-01). Goes when the hub menu does.',
         },
         'src/app/shared/components/overlays/restaurant/planning/restaurant-planning.component.ts': {
             count: 1,

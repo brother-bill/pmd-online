@@ -1063,8 +1063,8 @@ export class RestaurantScene extends DistrictScene {
     private async openSpinda(): Promise<void> {
         if (await this.offerTutorialFirst()) return;
         this.dialogBusy = true;
-        const ref = this.dialogService.open<SpindaShopComponent>(SpindaShopComponent, {});
-        const choice = (await firstValueFrom(ref.closed)) as SpindaShopChoice | undefined;
+        const ref = this.dialogService.open<SpindaShopComponent, never, SpindaShopChoice>(SpindaShopComponent);
+        const choice = await firstValueFrom(ref.closed);
         this.dialogBusy = false;
         if (!this.scene.isActive()) return;
         // A tablecloth bought or worn at her board shows on the tables at once.

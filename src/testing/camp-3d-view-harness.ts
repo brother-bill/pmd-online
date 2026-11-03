@@ -13,7 +13,7 @@ import { InputBindingsService } from '../app/core/services/input/input-bindings.
 import { SceneService } from '../app/core/services/scene/scene.service';
 import { TownLightingService } from '../app/core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../app/core/services/ui-settings/ui-settings.service';
-import type { Camp3dScene, Camp3dSceneOptions } from '../app/features/camp-3d/camp-3d-scene';
+import type { Camp3dBench, Camp3dScene, Camp3dSceneOptions } from '../app/features/camp-3d/camp-3d-scene';
 import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from '../app/features/camp-3d/camp-3d-view.component';
 import type { CampHeightfield } from '../app/features/camp-3d/camp-heightfield';
 import { SheetLoaderService } from '../app/shared/lib/dungeon/sheets/sheet-loader.service';
@@ -47,7 +47,10 @@ export class FakeCamp3dScene {
     readonly setReducedMotion: Mock<(on: boolean) => void> = vi.fn();
     readonly setTimeOfDay: Mock<(time: string) => void> = vi.fn();
     readonly dispose: Mock<() => void> = vi.fn();
-    readonly bench = vi.fn(async (ms: number) => ({ frames: Math.round(ms / 50), fps: 20, bufferPx: { width: 640, height: 360 }, drawCalls: 41 }));
+    readonly bench = vi.fn(async (ms: number): Promise<Camp3dBench> => ({
+        frames: Math.round(ms / 50), fps: 20, bufferPx: { width: 640, height: 360 }, drawCalls: 41,
+        textures: 9, geometries: 60, peakHeapBytes: null,
+    }));
     /** Where a plot px lands on the canvas: x as is, y lifted by 100 px a world unit. */
     readonly plotToCanvas = vi.fn((px: number, py: number, lift: number) => ({ x: px + 0.4, y: py - lift * 100 }));
     timeOfDay = 'golden';
@@ -101,7 +104,11 @@ export interface Camp3dViewRig {
     readonly detach: ReturnType<typeof vi.fn>;
     readonly attach: ReturnType<typeof vi.fn>;
     readonly reported: ReturnType<typeof vi.fn>;
-    readonly game: { canvas: HTMLCanvasElement; loop: { callback: (time: number, delta: number) => void }; headlessStep: ReturnType<typeof vi.fn> };
+    readonly game: {
+        canvas: HTMLCanvasElement;
+        loop: { callback: (time: number, delta: number) => void; sleep: ReturnType<typeof vi.fn>; wake: ReturnType<typeof vi.fn> };
+        headlessStep: ReturnType<typeof vi.fn>;
+    };
     readonly ownStep: ReturnType<typeof vi.fn>;
     /** Settings → Video's store, the real one (localStorage is reset per test). */
     readonly graphics: GraphicsSettingsService;
@@ -129,7 +136,11 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const attach = vi.fn(() => detach);
     const reported = vi.fn();
     const ownStep = vi.fn();
-    const game = { canvas: document.createElement('canvas'), loop: { callback: ownStep as (time: number, delta: number) => void }, headlessStep: vi.fn() };
+    const game = {
+        canvas: document.createElement('canvas'),
+        loop: { callback: ownStep as (time: number, delta: number) => void, sleep: vi.fn(), wake: vi.fn() },
+        headlessStep: vi.fn(),
+    };
     game.canvas.style.visibility = 'visible';
     let made: FakeCamp3dScene | null = null;
     const createScene = vi.fn((canvas: HTMLCanvasElement, sceneOptions: Camp3dSceneOptions) => {

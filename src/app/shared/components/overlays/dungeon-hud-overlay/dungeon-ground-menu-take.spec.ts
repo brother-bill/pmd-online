@@ -115,9 +115,9 @@ function render(arrange: Arrange = {}) {
         fixture.detectChanges();
     };
     const info = () => host().querySelector('.menu-info')?.textContent?.trim() ?? '';
-    const selected = () => host().querySelector('.menu-item.selected')?.textContent?.trim();
+    const selected = () => host().querySelector('.menu-item.selected, .lib-game-menu-item.active')?.textContent?.trim();
     const rowLabels = () =>
-        [...host().querySelectorAll<HTMLElement>('.menu-item')].map(b =>
+        [...host().querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')].map(b =>
             (b.querySelector('.item-name') ?? b).textContent?.trim(),
         );
     return { store, fixture, submitAction, key, press, row, click, info, selected, rowLabels };
@@ -197,7 +197,6 @@ describe('ground menu — Party → member → Take', () => {
         const take = view.row('Take the Power Band')!;
         expect(take.getAttribute('aria-disabled')).toBe('true');
         expect(take.hasAttribute('disabled')).toBe(false);
-        expect(take.classList).toContain('refused');
         expect(take.getAttribute('aria-label')).toContain('The bag is full (1/1)');
 
         // The cursor on the row says why, pointing at Give to swap.

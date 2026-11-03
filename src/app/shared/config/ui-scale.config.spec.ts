@@ -949,9 +949,12 @@ describe('UI magnification — the device matrix, and the quiz dock inside it', 
             /--lib-game-menu-item-min-height:\s*calc\(([\d.]+)px \/ var\(--ui-scale/,
             'option min-height',
         ),
+        // The border token's lib default. The main menu does not set its
+        // own; if it ever does, this reads nothing and fails loudly, so the
+        // pattern moves to its stylesheet with it.
         panelBorder: number1(
-            LIB_MENU_SCSS,
-            /\.lib-game-menu-panel\s*\{[^}]*border:\s*(\d+)px solid transparent/,
+            /--lib-game-menu-border-width:/.test(MENU_SCSS) ? '' : LIB_MENU_SCSS,
+            /\.lib-game-menu-panel\s*\{[^}]*border:\s*var\(--lib-game-menu-border-width,\s*(\d+)px\)\s*solid transparent/,
             'menu panel border',
         ),
     };

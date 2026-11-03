@@ -29,7 +29,9 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    `[scroll]=` binding falls into the "no scroller ⇒ must not declare"
  *    branch below and fails for exactly the wrong reason. The list may live
  *    in a sibling component the dialog embeds (the table dialog's prize
- *    wall), so the sibling `./*.component` imports are read with it.
+ *    wall), so the sibling `./*.component` imports are read with it. The
+ *    one named exception is a chooser beside kept prose (doc 29 §8,
+ *    `CHOOSER_BESIDE_PROSE`), which declares its single scroller instead.
  * 4. The one scroller is a keyboard stop (WCAG 2.1.1): the frame binds
  *    `appPmdDialogScroll` to its own body, and a `scroll="child"` dialog — whose
  *    scroller the frame cannot see — marks it itself. One that forgets is a
@@ -73,6 +75,20 @@ const MARKS_SCROLL_REGION = /<[a-z][^>]*\sappPmdDialogScroll[\s>]/;
  * was retired on 2026-10-12).
  */
 const WINDOWS_ITS_ROWS = /appPmdCursorList|appPmdIconGrid/;
+
+/**
+ * Doc 29 §8's chooser/transcript split inside ONE framed dialog: a windowed
+ * chooser beside a prose pane that keeps its bar (the chat widget's shape).
+ * Such a dialog is windowed AND has a scroller, so the windowed branch below
+ * would fail it; instead it must hand the frame that one scroller the
+ * ordinary way (static `scroll="child"`, marked `appPmdDialogScroll`).
+ * Named rather than inferred, so a windowed dialog that grows a scroller by
+ * accident still fails the windowed rule.
+ */
+const CHOOSER_BESIDE_PROSE = new Set([
+    // The ?debug species list beside the chosen Pokémon's details.
+    'pokemon-selector-dialog/pokemon-selector-dialog.component.ts',
+]);
 
 /**
  * The sources of the sibling components a dialog imports that window rows
@@ -192,6 +208,15 @@ describe('dialog scroll ownership', () => {
             // fire on its `[scroll]=` binding (DECLARES_CHILD_SCROLL matches
             // the bound form too, since the bound value isn't readable here).
             const embedded = embeddedWindowedSources(file, source);
+            if (CHOOSER_BESIDE_PROSE.has(name)) {
+                it(`${name}: a windowed chooser beside kept prose (doc 29 §8) hands the frame its ONE scroller`, () => {
+                    expect(WINDOWS_ITS_ROWS.test(source)).toBe(true);
+                    expect(source.match(new RegExp(VERTICAL_SCROLLER.source, 'g'))?.length).toBe(1);
+                    expect(STATIC_CHILD_SCROLL.test(source)).toBe(true);
+                    expect(MARKS_SCROLL_REGION.test(source)).toBe(true);
+                });
+                continue;
+            }
             if (WINDOWS_ITS_ROWS.test(source) || embedded.length > 0) {
                 it(`${name}: a windowed list replaces scrolling, so nothing in the dialog may scroll`, () => {
                     expect(hasOwnScroller).toBe(false);

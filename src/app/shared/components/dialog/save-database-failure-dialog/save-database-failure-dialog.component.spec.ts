@@ -39,7 +39,8 @@ async function render(
     await TestBed.configureTestingModule({
         imports: [SaveDatabaseFailureDialogComponent],
         providers: [
-            { provide: DialogRef, useValue: { close: vi.fn() } },
+            // As SaveDatabaseFailureHostService opens it: disableClose, so no X.
+            { provide: DialogRef, useValue: { close: vi.fn(), config: { disableClose: true } } },
             { provide: DIALOG_DATA, useValue: options.failure ?? FAILURE },
             { provide: PAGE_RELOAD, useValue: reload },
             { provide: SyncService, useValue: { pullSnapshot, restoreIntoRecreatedDatabase } },

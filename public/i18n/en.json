@@ -9043,6 +9043,9 @@
         "r": "R button: hold to open the move wheel",
         "start": "Start button: toggle menu"
     },
+    "dialog_frame": {
+        "close": "Close"
+    },
     "list_nav": {
         "page": "Page {{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",

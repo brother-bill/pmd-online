@@ -28,8 +28,12 @@ import {
 } from '../summary/restaurant-summary.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
-/** How Spinda's board closes: nothing more, or "show me the records" (the scene's dialog). */
-export type SpindaShopChoice = 'close' | 'records';
+/**
+ * How Spinda's board closes when it asks for more: "show me the records"
+ * (the scene's dialog). Nothing more is the frame's X or Escape, which
+ * close with undefined (#3392).
+ */
+export type SpindaShopChoice = 'records';
 
 type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
 
@@ -151,9 +155,6 @@ type SpindaTab = 'quests' | 'milestones' | 'cosmetics';
             <div class="actions" pmdDialogFooter>
                 <button type="button" libGameBtn variant="secondary" (click)="close('records')">
                     {{ t('story.restaurant.reward.records') }}
-                </button>
-                <button type="button" libGameBtn variant="secondary" (click)="close('close')">
-                    {{ t('story.restaurant.spinda.close') }}
                 </button>
             </div>
         </app-pmd-dialog-frame>

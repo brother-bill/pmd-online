@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -104,9 +103,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 <p class="notice">{{ t('story.zosma.roster.not-in') }}</p>
                 }
             </div>
-            <button type="button" libGameBtn variant="secondary" class="close" pmdDialogFooter (click)="dialogRef.close()">
-                {{ t('story.status.close') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -217,11 +213,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .mute[aria-pressed='true'] {
                 border-style: dashed;
             }
-
-            .close {
-                margin-top: 8px;
-                align-self: flex-end;
-            }
         `,
     ],
 })
@@ -229,7 +220,6 @@ export class WorldRosterDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly chat = inject(ChatService);
     protected readonly session = inject(PartySessionService);
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly invites = inject(PartyInviteService);
     private readonly crashReports = inject(CrashReportService);
 

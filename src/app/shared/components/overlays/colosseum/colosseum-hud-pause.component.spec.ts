@@ -118,6 +118,31 @@ describe('ColosseumHudComponent — pausing a bout', () => {
         expect(asked).toEqual([true, false]);
     });
 
+    it('while paused the scoreboard\'s speed buttons still ask for a speed, and the bout stays held', () => {
+        // colosseum-solo's e2e holds bout 1 on P before it looks at the
+        // scoreboard, so the click on a speed is this spec's.
+        const { fixture, store, root } = mount();
+        const speeds: number[] = [];
+        store.bind({
+            setPaused: (paused: boolean) => store.setPaused(paused),
+            setSpeed: (speed: 1 | 2 | 3) => {
+                speeds.push(speed);
+                store.setWatch({ ...WATCH, speed });
+            },
+        } as Partial<ColosseumHudActions> as ColosseumHudActions);
+        key('p');
+        fixture.detectChanges();
+        const speed = (n: number) => root.querySelector<HTMLButtonElement>(`[data-testid=colosseum-speed-${n}]`)!;
+        expect(speed(1).getAttribute('aria-pressed')).toBe('true');
+        speed(3).click();
+        fixture.detectChanges();
+        expect(speeds).toEqual([3]);
+        expect(speed(3).getAttribute('aria-pressed')).toBe('true');
+        expect(speed(1).getAttribute('aria-pressed')).toBe('false');
+        expect(store.paused()).toBe(true);
+        expect(card(root)).not.toBeNull();
+    });
+
     it('between bouts there is no Pause, and P asks nothing', () => {
         const { fixture, store, asked, root } = mount();
         // Placing the backed side (the bout has not begun).

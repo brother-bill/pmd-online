@@ -99,6 +99,11 @@ export interface PmdDialogOptions {
  * its next arrow moves from somewhere the player was not — and for the
  * register that is ~300 phantom stops between the list and the footer.
  * Keyboard Tab already honours this; the walk has to agree with it.
+ *
+ * The frame's header X (`data-pmd-frame-close`) is excluded too, and that
+ * one IS a Tab stop: B and Escape already close, so the walk never parks
+ * the pad on the X, while Tab, Shift+Tab and a pointer still reach it
+ * (`PmdDialogFrameComponent`, "The X: the one Close").
  */
 const FOCUSABLE_SELECTOR = [
     'button:not([disabled])',
@@ -108,7 +113,7 @@ const FOCUSABLE_SELECTOR = [
     'textarea:not([disabled])',
     '[tabindex]',
 ]
-    .map(part => `${part}:not([tabindex="-1"])`)
+    .map(part => `${part}:not([tabindex="-1"]):not([data-pmd-frame-close])`)
     .join(', ');
 
 /** Widgets that handle the arrow keys themselves — see `arrowOwner`. */

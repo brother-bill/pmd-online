@@ -56,7 +56,8 @@ describe('CampFoliage', () => {
     };
 
     it('draws everything as named instanced meshes, opaque, culled by setting rather than by frustum', () => {
-        expect(all).toHaveLength(CAMP_3D.worldCalls - 2);
+        // The world's draws less the sky, the pond and the grass (`CampGrass`).
+        expect(all).toHaveLength(CAMP_3D.worldCalls - 3);
         expect([named('tree-bark').length, named('tree-leaves').length, named('tree-far').length]).toEqual([variants, variants, variants]);
         expect([named('bush').length, named('rock').length]).toEqual([3, 4]);
         for (const mesh of all) {
@@ -69,8 +70,7 @@ describe('CampFoliage', () => {
     it('lets canopies cast shadows but not take them, and keeps cut-out cards from the AO pass', () => {
         for (const mesh of named('tree-leaves')) expect([mesh.castShadow, mesh.receiveShadow]).toEqual([true, false]);
         for (const mesh of named('tree-bark')) expect([mesh.castShadow, mesh.receiveShadow]).toEqual([true, true]);
-        for (const mesh of named('grass')) expect(mesh.castShadow).toBe(false);
-        for (const mesh of [...named('tree-leaves'), ...named('tree-far'), ...named('grass'), ...named('bush')]) {
+        for (const mesh of [...named('tree-leaves'), ...named('tree-far'), ...named('bush')]) {
             expect(foliage.hiddenFromAo).toContain(mesh);
         }
         for (const mesh of [...named('tree-bark'), ...named('rock')]) expect(foliage.hiddenFromAo).not.toContain(mesh);
@@ -100,7 +100,7 @@ describe('CampFoliage', () => {
         const full = foliage.counts();
         expect(full.nearTrees).toBeGreaterThan(0);
         foliage.applyGraphics({ ...graphicsPreset('ultra'), foliageDensity: 0.5 });
-        expect(foliage.counts().grass).toBe(Math.floor(full.grass * 0.5));
+        expect(foliage.counts().ferns).toBe(Math.floor(full.ferns * 0.5));
         foliage.applyGraphics({ ...graphicsPreset('ultra'), impostorFrom: 0 });
         expect(foliage.counts().nearTrees).toBe(0);
         expect(foliage.counts().farTrees).toBe(full.nearTrees + full.farTrees);
@@ -109,7 +109,7 @@ describe('CampFoliage', () => {
         // Flowers and bushes never thin below their floors.
         foliage.applyGraphics({ ...graphicsPreset('ultra'), foliageDensity: 0 });
         expect(foliage.counts().flowers).toBe(Math.floor(full.flowers * CAMP_3D.cover.flowerFloor));
-        expect(foliage.counts().grass).toBe(0);
+        expect(foliage.counts().ferns).toBe(0);
         foliage.applyGraphics(graphicsPreset('ultra'));
     });
 

@@ -37,6 +37,7 @@ import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { lightingPhaseAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { qualityOfPreset, type GraphicsQuality } from '../../shared/lib/graphics/graphics-settings';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { home3dTriggersFree } from '../home-3d/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
@@ -629,7 +630,12 @@ export class Camp3dViewComponent {
 
     /**
      * `__pmdTestApi.camp3d`: what the live renderer drew, the camera's stop,
-     * and a bench — for the e2e seam and the PR's numbers.
+     * and a bench — for the e2e seam and the PR's numbers. The bench is
+     * doc 58 §1.7's: fps, buffer px, draw calls, live textures and the
+     * window's peak JS heap, taken with Phaser stepping headless beside the
+     * camp (as the walk runs) or, with `phaserParked`, asleep; the result
+     * says which, and at what quality, so a pasted row stands on its own.
+     * `e2e/probes/camp-3d-bench.spec.ts` takes it at the phone profile.
      */
     private installProbe(): () => void {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
@@ -638,6 +644,7 @@ export class Camp3dViewComponent {
         const probe = {
             state: () => ({
                 frames: this.scene?.frameCount() ?? 0,
+                quality: qualityOfPreset(this.graphics.preset()),
                 graphics: {
                     mode: this.graphics.mode(),
                     preset: this.graphics.preset(),
@@ -658,11 +665,18 @@ export class Camp3dViewComponent {
             bench: async (ms = 500, phaserParked = false) => {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
                 try {
-                    return await (this.scene?.bench(ms) ?? Promise.resolve(null));
+                    const bench = await (this.scene?.bench(ms) ?? Promise.resolve(null));
+                    const preset = this.graphics.preset();
+                    return bench && { ...bench, phaser: phaserParked ? 'parked' : 'headless', preset, quality: qualityOfPreset(preset) };
                 } finally {
                     benchPark.wake();
                 }
             },
+            /**
+             * Pin a quality (or 'auto') as Settings → Video would: Full is the
+             * High preset, Light the Low one. The phone probe benches both in one boot.
+             */
+            setQuality: (mode: GraphicsQuality | 'auto') => this.graphics.setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
         };
         api['camp3d'] = probe;
         return () => {

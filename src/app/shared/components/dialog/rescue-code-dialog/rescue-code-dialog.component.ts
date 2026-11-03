@@ -314,10 +314,6 @@ const KEYS_PER_ROW = 8;
                 </ul>
             </section>
             }
-
-            <button type="button" libGameBtn variant="secondary" class="close" pmdDialogFooter (click)="dialogRef.close(null)">
-                Close
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -436,10 +432,6 @@ const KEYS_PER_ROW = 8;
             .mono {
                 font-family: ui-monospace, "Courier New", monospace;
                 letter-spacing: 0.06em;
-            }
-
-            .close {
-                align-self: flex-end;
             }
 
             .stepper {

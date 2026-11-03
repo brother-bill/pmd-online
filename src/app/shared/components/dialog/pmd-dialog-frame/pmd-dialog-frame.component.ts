@@ -3,12 +3,17 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
     afterNextRender,
+    computed,
     effect,
     inject,
     input,
+    viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogLists } from '../../cursor-list/pmd-dialog-lists';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
@@ -38,6 +43,36 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  *   fixed-height dialog scrolls its content while the frame stays put.
  * - `[pmdDialogFooter]` — pinned below the body (confirm rows, hints).
  *
+ * ## The X: the one Close
+ *
+ * Inside a CDK dialog the frame draws its own close button, an X in the
+ * top-right corner (`data-pmd-frame-close`, named by `dialog_frame.close`).
+ * So a consumer no longer projects a footer whose only job is "Close": that
+ * is the X's, and two buttons named Close in one dialog is one too many for
+ * a screen reader and for a Playwright locator alike (#3392). A footer
+ * keeps the actions that DO something (Confirm, Buy, Leave the dungeon).
+ *
+ * - It renders LAST in the template, after the foot, and is positioned
+ *   over the corner. DOM order is what keeps it out of the way: the CDK's
+ *   `first-tabbable` autofocus and every `cdkFocusInitial` land where they
+ *   always did, and Tab reaches the X after the footer.
+ * - The d-pad and arrow walk skip it (`FOCUSABLE_SELECTOR` in
+ *   `dialog.service.ts`): B and Escape already close, so a pad player never
+ *   needs to stand on it. Tab, Shift+Tab and a pointer reach it.
+ * - It shows only under a `DialogRef`, with `closable` true and the
+ *   dialog not opened with `disableClose`. A dialog that switches
+ *   `disableClose` at runtime binds `[closable]` to the same state, because
+ *   `DialogRef.disableClose` is no signal (the dungeon gate's entry step,
+ *   the restaurant's editor, the story box, which is advanced, never
+ *   closed). The press re-checks `disableClose` anyway, because
+ *   `DialogRef.close()` itself ignores it.
+ * - The head pads its inline end by the X's column while the X is up, so a
+ *   title never runs under it. A dialog that titles itself in the body has
+ *   an EMPTY head, and its title row sits beside the X; but while the body's
+ *   own scrollbar shows, that empty head takes the X's height so the bar
+ *   starts below it. A dialog moving its heading into `[pmdDialogHeader]`
+ *   gets those pixels back.
+ *
  * ## Who gets the height
  *
  * The body does. The chrome yields. That is a rule with teeth here, not a
@@ -52,6 +87,11 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * its vault list showed ZERO rows (probe, 2026-09-12). A consumer that
  * wants a taller header still gets it — the cap is a ceiling, not a
  * reservation, and nothing in the app reaches it today.
+ *
+ * The X is no part of that budget: it is positioned out of flow over the
+ * corner and takes no row of its own (bar an empty head over the body's
+ * scrollbar, above: 18px), so moving a dialog's Close out of its footer
+ * and into the X gives the body that footer's height back.
  *
  * The corollary for consumers: a footer must not reserve a fixed block for
  * text it does not currently hold. Size it to its content (a `max-height`
@@ -184,6 +224,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         AutoScrollOverflowDirective,
         PmdDialogScrollDirective,
         PmdScrollShellComponent,
+        LibGameButtonDirective,
     ],
     providers: [PmdDialogLists, PmdDialogFrameName, PmdDialogFrameMotion],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -191,6 +232,8 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         '[class.scroll-child]': "scroll() === 'child'",
         '[class.scroll-none]': "scroll() === 'none'",
         '[class.size-full]': "size() === 'full'",
+        '[class.closable]': 'showClose()',
+        '[class.body-bar]': 'bodyBarShown()',
     },
     template: `
         <div class="frame-head">
@@ -221,6 +264,25 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
             }
             <ng-content select="[pmdDialogFooter]" />
         </div>
+        @if (showClose()) {
+            <button
+                type="button"
+                libGameBtn
+                variant="ghost"
+                class="frame-close"
+                data-pmd-frame-close
+                [attr.aria-label]="closeLabel()"
+                (click)="closeFromX()">
+                <svg class="frame-close-glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+                    <path
+                        d="M2 2 10 10M10 2 2 10"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="square" />
+                </svg>
+            </button>
+        }
     `,
     styles: [
         `
@@ -267,6 +329,16 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 image-rendering: pixelated;
+                /* The X's square: the WCAG 2.5.8 minimum target, compensated
+                   for design space like the rail's chevrons. */
+                --pmd-frame-close-size: calc(24px * var(--ui-font-scale, 1));
+            }
+
+            /* A finger gets the full 44px (2.5.5), not the 24px minimum. */
+            @media (pointer: coarse) {
+                :host {
+                    --pmd-frame-close-size: 44px;
+                }
             }
 
             /* size="full": claim the caps above instead of sizing to the
@@ -356,6 +428,56 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 );
                 overflow: clip;
                 overflow-clip-margin: 4px;
+            }
+
+            /* The X's column, only while there is an X: a title must never
+               run under it. Inline padding adds no height, so an empty head
+               still collapses. */
+            :host(.closable) .frame-head {
+                padding-inline-end: var(--pmd-frame-close-size);
+            }
+
+            /* …and with NOTHING in the head, the X sits beside the body's
+               first line, which is fine for a title written in the body (the
+               party dialog's) but not for the body's own scrollbar: in the
+               Controls dialog the X covered the top of the bar and its thumb
+               (measured 2026-11-03). So while that bar shows, an empty head
+               holds the X's drop: the X ends 6px + its size down, the body
+               starts 14px (6px at size="full") + the head down. :empty
+               ignores the comment anchors the template leaves, so a used
+               head is untouched. */
+            :host(.closable.body-bar) .frame-head:empty {
+                min-height: calc(var(--pmd-frame-close-size) - 6px);
+            }
+
+            :host(.closable.body-bar.size-full) .frame-head:empty {
+                min-height: calc(var(--pmd-frame-close-size) + 2px);
+            }
+
+            /* The X (see "The X: the one Close"). Out of flow over the
+               corner, so it takes no row from the body. The look is the lib
+               ghost button's and the focus ring is the lib's; nothing here
+               styles a state. The padding is only the inset ring's room, so
+               the ring is never painted on the glyph. */
+            .frame-close {
+                position: absolute;
+                top: 6px;
+                inset-inline-end: 6px;
+                z-index: 1;
+                width: var(--pmd-frame-close-size);
+                height: var(--pmd-frame-close-size);
+                min-height: 0;
+                box-sizing: border-box;
+                padding: var(--lib-game-ring-clearance);
+                color: inherit;
+            }
+
+            /* The glyph fills the content box, so it grows with the button
+               at every scale (Pokemon-MD has no multiplication sign). */
+            .frame-close-glyph {
+                display: block;
+                width: 100%;
+                height: 100%;
             }
 
             .frame-title {
@@ -475,6 +597,12 @@ export class PmdDialogFrameComponent {
      * rather than a column of controls. See the class doc.
      */
     readonly size = input<'auto' | 'full'>('auto');
+    /**
+     * Whether the header X may show. A dialog that switches `disableClose`
+     * at runtime binds this to the same state; one opened with
+     * `disableClose` needs nothing. See "The X: the one Close".
+     */
+    readonly closable = input(true);
 
     private readonly regionName = inject(PmdDialogFrameName);
     private readonly motion = inject(PmdDialogFrameMotion);
@@ -484,6 +612,37 @@ export class PmdDialogFrameComponent {
     private readonly dialogRef = inject<DialogRef<unknown> | null>(DialogRef, {
         optional: true,
     });
+    private readonly injector = inject(Injector);
+
+    /**
+     * `config` is read defensively: most dialog specs stand a DialogRef in
+     * as `{ close: vi.fn() }`.
+     */
+    protected readonly showClose = computed(
+        () => !!this.dialogRef && this.closable() && !this.dialogRef.config?.disableClose,
+    );
+
+    /** The body's own scroll region (scroll="body"; disabled otherwise). */
+    private readonly bodyScroll = viewChild(PmdDialogScrollDirective);
+    /** The frame body's own scrollbar is showing: the X must clear it. */
+    protected readonly bodyBarShown = computed(
+        () => this.scroll() === 'body' && !!this.bodyScroll()?.overflowing(),
+    );
+
+    /**
+     * Resolved only when the X renders, so a bare frame (the home editor's
+     * palette, a layout spec) needs no translation provider.
+     */
+    protected closeLabel(): string {
+        return this.injector.get(TranslationService).instant('dialog_frame.close') as string;
+    }
+
+    /** `DialogRef.close()` ignores `disableClose`, so the X asks first. */
+    protected closeFromX(): void {
+        const ref = this.dialogRef;
+        if (!ref || ref.disableClose) return;
+        ref.close();
+    }
 
     constructor() {
         // An effect, not a one-shot: the name is usually an i18n lookup or a

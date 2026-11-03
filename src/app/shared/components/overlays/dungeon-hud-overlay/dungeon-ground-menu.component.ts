@@ -6,17 +6,23 @@ import {
     computed,
     DestroyRef,
     effect,
+    ElementRef,
     inject,
     signal,
     untracked,
     viewChild,
 } from '@angular/core';
-import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Listbox, Option } from '@angular/aria/listbox';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameMenuComponent,
+    LibGameMenuRowDirective,
+    LibGamepadService,
+    LibGamepadButton,
+} from '@singularity/ngx-ui';
+import type { LibGameMenuOption, LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 import {
     ALLY_TACTICS,
     allyTacticHintKey,
@@ -149,6 +155,37 @@ type MemberAction = 'tactics' | 'switch' | 'take';
 /** One step of the cursor, from whichever of the four inputs sent it. */
 type MenuDirection = 'up' | 'down' | 'left' | 'right';
 
+/**
+ * One row of a list page (every page but the bag's): what it reads beside
+ * its label, and what choosing it does. Click, Enter/Space and the pad's A
+ * all run `run`, so a row cannot be reachable by one input and dead to
+ * another. A refused row runs it too: each action answers its own refusal.
+ */
+interface GroundRow {
+    readonly run: () => void;
+    /** The right-hand column: a count, a cooldown, what a member holds, PP. */
+    readonly fact?: string;
+    readonly factClass?: 'item-count' | 'move-pp';
+    /** A fact that reads as empty (a move out of PP). */
+    readonly factEmpty?: boolean;
+    /** A glyph before the label: the chain bracket, or the standing order. */
+    readonly mark?: string;
+    /** A room-wide move: listed, or armed (someone is in the blast now). */
+    readonly allyWarn?: 'listed' | 'armed';
+}
+
+type GroundOption = LibGameMenuOption<GroundRow>;
+
+/** A list page's row, in one call. */
+function groundRow(
+    label: string,
+    run: () => void,
+    extra: Omit<GroundOption, 'label' | 'value'> & Omit<GroundRow, 'run'> = {},
+): GroundOption {
+    const { disabled, refused, ariaLabel, description, ...row } = extra;
+    return { label, disabled, refused, ariaLabel, description, value: { run, ...row } };
+}
+
 @Component({
     selector: 'app-dungeon-ground-menu',
     standalone: true,
@@ -156,318 +193,28 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
     host: {
         '(document:keydown)': 'onGlobalKeydown($event)',
     },
-    imports: [Listbox, Option, PmdCursorListDirective, PmdCursorRailComponent, PmdCursorRowDirective],
+    imports: [
+        LibGameButtonDirective,
+        LibGameMenuComponent,
+        LibGameMenuRowDirective,
+        PmdCursorListDirective,
+        PmdCursorRailComponent,
+        PmdCursorRowDirective,
+    ],
     template: `
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
-        <div class="ground-menu">
-            @switch (menuState()) { @case ('main') {
-            <div class="menu-title">{{ t('dungeon.hud.menu.actions') }}</div>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 0"
-                (mouseenter)="selectIndex(0)"
-                (click)="openMoves()">
-                Moves
-            </button>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 1"
-                (mouseenter)="selectIndex(1)"
-                (click)="openItems()"
-                [disabled]="store.inventory().length === 0">
-                Items
-            </button>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 2"
-                (mouseenter)="selectIndex(2)"
-                (click)="openThrow()"
-                [disabled]="store.inventory().length === 0">
-                Throw
-            </button>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 3"
-                (mouseenter)="selectIndex(3)"
-                (click)="doWait()">
-                Wait
-            </button>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 4"
-                (mouseenter)="selectIndex(4)"
-                (click)="openAudioSettings()">
-                Options
-            </button>
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 5"
-                (mouseenter)="selectIndex(5)"
-                (click)="openParty()">
-                Party
-            </button>
-            <!-- The numbers behind the HUD's two arrows (doc 30 §3.1): every
-                 stage, the action-speed rule in words, and each active
-                 modifier with what it contributes. -->
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 6"
-                (mouseenter)="selectIndex(6)"
-                (click)="openStatus()">
-                {{ t('story.status.open') }}
-            </button>
-            <!-- Co-op party status: human teammates' HP, conditions and the
-                 measured ping to each. "Party" above is the recruited team;
-                 this is the online one, hence its own word. -->
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 7"
-                (mouseenter)="selectIndex(7)"
-                (click)="openPartyStatus()">
-                {{ t('story.party.status.open') }}
-            </button>
-            <!-- Unstuck (co-op ticket 2026-10-06): frees the controls when the
-                 game stops answering — never a turn, never a step. Cooling
-                 down it stays readable (aria-disabled, never the disabled
-                 attribute) and says how long is left. -->
-            <button type="button"
-                class="menu-item item-entry"
-                [class.selected]="selectedIndex() === 8"
-                [class.refused]="unstuckWaitSecs() > 0"
-                [attr.aria-disabled]="unstuckWaitSecs() > 0"
-                (mouseenter)="selectIndex(8)"
-                (click)="doUnstuck()">
-                <span class="item-name">{{ t('dungeon.hud.menu.unstuck') }}</span>
-                @if (unstuckWaitSecs() > 0) {
-                <span class="item-count">{{
-                    t('dungeon.hud.unstuck.cooldown', { seconds: unstuckWaitSecs() })
-                }}</span>
-                }
-            </button>
-            @if (canRest()) {
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === 9"
-                (mouseenter)="selectIndex(9)"
-                (click)="doRest()">
-                Rest (save & leave)
-            </button>
-            }
-            @if (canMega()) {
-            <button type="button"
-                class="menu-item mega-item"
-                [class.selected]="selectedIndex() === megaIndex()"
-                (mouseenter)="selectIndex(megaIndex())"
-                (click)="doMegaEvolve()">
-                ⚡ Mega Evolve
-            </button>
-            }
-            @if (tutorialSkip.eligible()) {
-                <button type="button" class="menu-item" [class.selected]="selectedIndex() === skipIndex()"
-                    [disabled]="tutorialSkip.busy()" (mouseenter)="selectIndex(skipIndex())"
-                    (click)="skipTutorial()">{{ t('story.tutorial.skip.label') }}</button>
-            }
-            } @case ('party') {
-            <div class="menu-title">{{ t('story.party.menu.title') }}</div>
-            <!-- The leader is row 0, so a solo run still has a row: their
-                 held item (or a dash) where an ally shows its order. -->
-            @for (member of partyMembers(); track member.id; let i = $index) {
-            <button type="button"
-                class="menu-item item-entry"
-                [class.selected]="selectedIndex() === i"
-                [attr.aria-label]="member.aria"
-                (mouseenter)="selectIndex(i)"
-                (click)="openMember(member.id)">
-                <span class="item-name">{{ member.label }}</span>
-                <span class="item-count">{{ member.fact }}</span>
-            </button>
-            } } @case ('party-member') {
-            <div class="menu-title">{{ selectedMemberName() }}</div>
-            <!-- ONE row model (memberActions): Tactics / Switch / Take for an
-                 ally, Take alone for the leader. A refused row is
-                 aria-disabled, never the disabled attribute: the reason (a
-                 foe is next to you, the bag is full) is exactly what the
-                 player needs to read, and a disabled button hides the row
-                 from the screen reader that would have announced it
-                 (doc 29 §3.2, same call). -->
-            @for (action of memberActions(); track action.id; let i = $index) {
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === i"
-                [class.refused]="action.refused"
-                [attr.aria-disabled]="action.refused ? 'true' : null"
-                [attr.aria-label]="action.aria"
-                (mouseenter)="selectIndex(i)"
-                (click)="selectMemberAction(action.id)">
-                {{ action.label }}
-            </button>
-            }
-            } @case ('tactics') {
-            <div class="menu-title">{{ t('story.party.tactics.title') }}</div>
-            <!-- @angular/aria Listbox: roving tabindex (ONE tab stop), arrows
-                 + Home/End + typeahead from the library, follow-selection so
-                 the cursor IS the answer — the radio-list read. The pad d-pad
-                 is re-dispatched onto the focused option as a real keydown
-                 (doc 29 §3.3), so pad and keyboard are one code path. -->
-            <div
-                #tacticList
-                ngListbox
-                class="tactic-list"
-                focusMode="roving"
-                selectionMode="follow"
-                orientation="vertical"
-                [values]="tacticValues()"
-                (valuesChange)="onTacticValues($event)"
-                [attr.aria-label]="t('story.party.tactics.aria', { name: selectedMemberName() })">
-                @for (tactic of tactics; track tactic) {
-                <button
-                    ngOption
-                    type="button"
-                    class="menu-item tactic-option"
-                    [value]="tactic"
-                    [label]="t(labelKey(tactic))">
-                    <span class="item-name">{{ t(labelKey(tactic)) }}</span>
-                </button>
-                }
-            </div>
-            } @case ('moves') {
-            <div class="menu-title">{{ t('dungeon.hud.menu.moves') }}</div>
-            @for (slot of moveSlots(); track slot.name; let i = $index) {
-            <button type="button"
-                class="menu-item move-item"
-                [class.selected]="selectedIndex() === i"
-                [attr.aria-label]="moveAriaLabel(i)"
-                (mouseenter)="selectIndex(i)"
-                (click)="selectMove(slot.name)"
-                [disabled]="slot.currentPp <= 0 || slot.sealed">
-                <span class="move-name">
-                    <!-- The chain bracket, EoS-style: a glyph on every slot a
-                         link passes through, so a three-link reads as one
-                         block rather than three unrelated rows. Marker AND
-                         word (the aria-label above), never colour alone
-                         (WCAG 1.4.1) — the same call the sticky-item mark
-                         below makes. -->
-                    @if (linkGlyph(i); as glyph) {
-                    <span class="link-mark" aria-hidden="true">{{ glyph }}</span>
-                    }
-                    {{ slot.name }}{{ slot.sealed ? ' (sealed)' : '' }}
-                    @if (slot.hitsAllies) {
-                    <span class="ally-warn" [class.armed]="(slot.alliesInBlast ?? 0) > 0">
-                        · hits allies
-                    </span>
-                    }
-                </span>
-                <span class="move-pp" [class.empty]="slot.currentPp <= 0">
-                    {{ slot.currentPp }}/{{ slot.maxPp }}
-                </span>
-            </button>
-            } @if (canArrangeLinks()) {
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === moveSlots().length"
-                (mouseenter)="selectIndex(moveSlots().length)"
-                (click)="openLinkMoves()">
-                {{ t('story.moves.link.open') }}
-            </button>
-            } } @case ('link-moves') {
-            <div class="menu-title">{{ t('story.moves.link.title') }}</div>
-            @for (gap of linkGaps(); track gap.index; let i = $index) {
-            <button type="button"
-                class="menu-item item-entry"
-                [class.selected]="selectedIndex() === i"
-                [class.refused]="!gap.linked && (!gap.canLink || gap.needsBox)"
-                [attr.aria-pressed]="gap.linked"
-                [attr.aria-disabled]="
-                    !gap.linked && (!gap.canLink || gap.needsBox) ? 'true' : null
-                "
-                [attr.aria-label]="gap.aria"
-                (mouseenter)="selectIndex(i)"
-                (click)="toggleLink(i)">
-                <span class="item-name">{{ gap.label }}</span>
-                <span class="item-count">{{ gap.state }}</span>
-            </button>
-            } } @case ('items') {
+        <div class="ground-menu lib-game-focus-strong">
+            @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
-                {{ t('dungeon.hud.menu.items') }}
+                {{ t(menuState() === 'items' ? 'dungeon.hud.menu.items' : 'dungeon.hud.menu.throw') }}
                 <!-- Slots, not rows: one per stack, which is what bagCap limits -->
                 <span class="capacity">
                     <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
                     <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
                 </span>
             </div>
-            } @case ('throw') {
-            <div class="menu-title counted">
-                {{ t('dungeon.hud.menu.throw') }}
-                <span class="capacity">
-                    <span aria-hidden="true">{{ t('capacity.bag', bagCapacity()) }}</span>
-                    <span class="sr-only">{{ t('capacity.aria.bag', bagCapacity()) }}</span>
-                </span>
-            </div>
-            } @case ('item-action') {
-            <div class="menu-title">{{ getItemName(pendingItemKey()) }}</div>
-            @for (action of itemActions(); track action; let i = $index) {
-            <button type="button"
-                class="menu-item"
-                [class.selected]="selectedIndex() === i"
-                (mouseenter)="selectIndex(i)"
-                (click)="selectItemAction(action)">
-                {{ action }}
-            </button>
-            }
-            } @case ('use-target') {
-            <!-- Body rows are never greyed out and never range-gated (doc 10
-                 §5, owner 2026-09-21 — "use and choose a teammate"): their
-                 fact carries WHERE the teammate fell and how far that is,
-                 which is information, not a refusal. -->
-            <div class="menu-title">{{ useTargetTitle() }}</div>
-            @for (row of useTargets(); track row.id; let i = $index) {
-            <button type="button"
-                class="menu-item item-entry"
-                [class.selected]="selectedIndex() === i"
-                [class.refused]="row.disabled"
-                [attr.aria-disabled]="row.disabled ? 'true' : null"
-                [attr.aria-label]="targetAriaLabel(row)"
-                (mouseenter)="selectIndex(i)"
-                (click)="useOnTarget(row.id)">
-                <span class="item-name">{{ targetName(row) }}</span>
-                <span class="item-count">{{ targetFact(row) }}</span>
-            </button>
-            }
-            } @case ('restore-move') {
-            <!-- One row per move slot, in slot order — the same four rows the
-                 Moves page shows, with the PP column that matters here. A full
-                 slot is aria-disabled rather than removed (doc 29 §3.2): the
-                 PP a move already has is exactly what a player is comparing. -->
-            <div class="menu-title">{{ t('story.bag.restore.title') }}</div>
-            @for (row of restoreRows(); track row.name; let i = $index) {
-            <button type="button"
-                class="menu-item move-item"
-                [class.selected]="selectedIndex() === i"
-                [class.refused]="row.disabled"
-                [attr.aria-disabled]="row.disabled ? 'true' : null"
-                [attr.aria-label]="restoreAriaLabel(row)"
-                (mouseenter)="selectIndex(i)"
-                (click)="restoreMove(row.name)">
-                <span class="item-name">{{ row.name }}</span>
-                <span class="move-pp">{{ targetFact(row) }}</span>
-            </button>
-            } } @case ('give-target') {
-            <div class="menu-title">{{ t('dungeon.hud.menu.give_to') }}</div>
-            @for (member of giveTargets(); track member.id; let i = $index) {
-            <button type="button"
-                class="menu-item item-entry"
-                [class.selected]="selectedIndex() === i"
-                [class.stuck]="member.stuck"
-                [attr.aria-disabled]="member.stuck ? 'true' : null"
-                (mouseenter)="selectIndex(i)"
-                (click)="giveToTarget(member.id)">
-                <span class="item-name">{{ member.name }}</span>
-                <span class="item-count">{{ member.holding }}</span>
-            </button>
-            } } }
-            @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="pane">
                 <ul
                     class="menu-scroll"
@@ -480,8 +227,13 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                     @for (slot of itemList.window(); track slot.index) {
                     @let item = slot.item;
                     <li [appPmdCursorRow]="slot">
+                        <!-- The bag's own cursor list (it pages), so its rows
+                             are game buttons the list hands DOM focus to: the
+                             cursor row wears the global ring. -->
                         <button
                             type="button"
+                            libGameBtn
+                            variant="ghost"
                             class="menu-item item-entry"
                             [class.selected]="slot.active"
                             [class.stuck]="item.sticky"
@@ -505,6 +257,50 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 </ul>
                 <app-pmd-cursor-rail [list]="itemList" />
             </div>
+            } @else {
+            <div class="menu-title">{{ listTitle() }}</div>
+            <!-- Every other page is ONE lib-game-menu (@angular/aria Listbox):
+                 the cursor row holds DOM focus, so it wears the global ring;
+                 arrows, Home/End and typeahead are the listbox's, Enter/Space
+                 the focused row's own click. The pad stays this component's
+                 (gamepadEnabled off): its d-pad Left/Right turn the bag's page
+                 and nothing else, so the menu's cross-axis aliases are off
+                 too. A refused row (aria-disabled, never disabled) is still
+                 focusable, read out, and answers its press with the reason
+                 (doc 29 §3.2). The Tactics page is the radio-style list: the
+                 standing order is the chosen row, and a keyboard or pad step
+                 chooses (doc 30 §1.5). -->
+            <lib-game-menu
+                #rowList
+                class="ground-rows"
+                [options]="rows()"
+                [ariaLabel]="listLabel()"
+                [activeIndex]="selectedIndex()"
+                (activeIndexChange)="onCursor($event)"
+                [chosenIndex]="chosenTactic()"
+                (chosenIndexChange)="onTacticChosen($event)"
+                [followCursor]="menuState() === 'tactics'"
+                [autoFocus]="ownsInput()"
+                [crossAxisNav]="false"
+                [gamepadEnabled]="false"
+                [soundsEnabled]="false"
+                (selected)="onRowSelected($event)">
+                <!-- The mark is the chain bracket, EoS-style (a glyph on every
+                     slot a link passes through), or the standing order's.
+                     Marker AND words (the row's aria-label, or aria-selected),
+                     never colour alone (WCAG 1.4.1). Written tight, so the
+                     row reads "name" and not " name ". -->
+                <ng-template [libGameMenuRow]="rows()" let-row>
+                    <span class="item-name">@if (row.value?.mark; as mark) {<span
+                        class="link-mark" aria-hidden="true">{{ mark }}</span>}{{ row.label }}@if (row.value?.allyWarn; as warn) {<span
+                        class="ally-warn" [class.armed]="warn === 'armed'"> · hits allies</span>}</span>
+                    @if (row.value?.fact; as fact) {
+                    <span
+                        [class]="row.value?.factClass ?? 'item-count'"
+                        [class.empty]="row.value?.factEmpty === true">{{ fact }}</span>
+                    }
+                </ng-template>
+            </lib-game-menu>
             }
             @if (menuState() !== 'main') {
             <!-- Fixed-height slot: hover swaps the text without resizing the
@@ -519,6 +315,32 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
     styles: [
         `
             /* Ground-menu-only additions over the shared pmd-menu-panel rules */
+
+            /* lib-game-menu wears the panel's row look through its tokens
+               (it renders its own rows, which this component's styles cannot
+               reach): the .menu-item size and padding, no frame of its own,
+               no blinking cursor glyph, and the .menu-item.selected wash for
+               the cursor row, so the panel's contrast arithmetic
+               (menu-panel.layout.spec) holds for both. The cursor is DOM
+               focus, so the ring is the global one (styles.scss). A refused
+               or disabled row keeps the old 0.55 dim's colour. */
+            .ground-menu {
+                --lib-game-menu-bg: transparent;
+                --lib-game-menu-color: currentColor;
+                --lib-game-menu-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                --lib-game-menu-font-size: calc(14px * var(--ui-font-scale, 1));
+                --lib-game-menu-border-width: 0;
+                --lib-game-menu-radius: 0;
+                --lib-game-menu-item-padding: 6px 16px;
+                --lib-game-menu-item-min-height: calc(24.5px / var(--ui-scale, 1));
+                --lib-game-menu-item-active-bg: rgba(255, 255, 255, 0.15);
+                --lib-game-menu-item-disabled-color: rgba(255, 255, 255, 0.55);
+                --lib-game-menu-cursor-content: '';
+            }
+
+            .ground-rows {
+                display: block;
+            }
             /* The bag window owns a definite design-space box so its
                pageSize="auto" list can measure available rows rather than
                measuring its own content. */
@@ -538,30 +360,6 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
                 box-sizing: border-box;
                 min-height: calc(26px * var(--ui-font-scale, 1));
                 line-height: 1;
-            }
-
-            .move-item {
-                gap: 16px;
-            }
-
-            /* Roving focus marks the CURSOR row; aria-selected marks the
-               standing ORDER. Two different facts, two different cues, and
-               neither is colour alone (WCAG 1.4.1): the order gets a ▶
-               glyph, the cursor the same wash every other menu row uses
-               plus a real focus ring (pmd-menu-panel's focus-visible). */
-            .tactic-option[aria-selected='true'] .item-name::before {
-                content: '▶ ';
-            }
-
-            .tactic-option:focus {
-                background: rgba(255, 255, 255, 0.15);
-            }
-
-            /* A refused row (Switch, Take, a link) stays focusable and
-               readable (aria-disabled, never disabled) — the info line says
-               why. */
-            .menu-item.refused {
-                opacity: 0.55;
             }
 
             /* Room-wide moves hit teammates too (canon) — flag it in the
@@ -617,7 +415,6 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
 })
 export class DungeonGroundMenuComponent {
     protected readonly tutorialSkip = inject(TutorialSkipControlsService);
-    protected skipIndex(): number { return (this.canRest() ? 10 : 9) + (this.canMega() ? 1 : 0); }
     protected skipTutorial(): void { this.closeMenu(); void this.tutorialSkip.request(); }
 
     protected readonly store = inject(DungeonTurnStore);
@@ -663,10 +460,6 @@ export class DungeonGroundMenuComponent {
             !!megaEligibility(p.speciesName, p.heldItem, p.moves)
         );
     });
-    /** Menu index of the Mega Evolve entry (after Co-op Status, Unstuck and the optional Rest). */
-    protected megaIndex(): number {
-        return this.canRest() ? 10 : 9;
-    }
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
     private readonly pageInput = inject(DialogPageInputService);
@@ -946,7 +739,219 @@ export class DungeonGroundMenuComponent {
         return `${row.name}, ${this.targetFact(row)}`;
     }
 
-    private readonly tacticList = viewChild<ElementRef<HTMLElement>>('tacticList');
+    // ─── The list pages: one row model, one lib-game-menu ───
+
+    /** The open list page's rows (empty on the bag's pages and when shut). */
+    protected readonly rows = computed((): GroundOption[] => {
+        switch (this.menuState()) {
+            case 'main':
+                return this.mainRows();
+            case 'party':
+                return this.partyMembers().map(member =>
+                    groundRow(member.label, () => this.openMember(member.id), {
+                        fact: member.fact,
+                        ariaLabel: member.aria ?? undefined,
+                    }),
+                );
+            // ONE row model (memberActions): Tactics / Switch / Take for an
+            // ally, Take alone for the leader. A refused row is aria-disabled,
+            // never the disabled attribute: the reason (a foe is next to you,
+            // the bag is full) is exactly what the player needs to read, and
+            // a disabled button hides the row from the screen reader that
+            // would have announced it (doc 29 §3.2, same call).
+            case 'party-member':
+                return this.memberActions().map(action =>
+                    groundRow(action.label, () => this.selectMemberAction(action.id), {
+                        refused: action.refused,
+                        ariaLabel: action.aria ?? undefined,
+                    }),
+                );
+            // The order is chosen by the list itself (chosenIndex), so a row
+            // has nothing more to run; the marker is the standing order.
+            case 'tactics': {
+                const order = this.tacticValues()[0];
+                return this.tactics.map(tactic =>
+                    groundRow(this.t(this.labelKey(tactic)), () => undefined, {
+                        mark: tactic === order ? '▶' : undefined,
+                    }),
+                );
+            }
+            case 'moves':
+                return this.moveRows();
+            case 'link-moves':
+                return this.linkGaps().map((gap, i) => {
+                    const refused = !gap.linked && (!gap.canLink || gap.needsBox);
+                    return groundRow(gap.label, () => this.toggleLink(i), {
+                        fact: gap.state,
+                        refused,
+                        ariaLabel: gap.aria,
+                    });
+                });
+            case 'item-action':
+                return this.itemActions().map(action =>
+                    groundRow(action, () => this.selectItemAction(action)),
+                );
+            // Body rows are never greyed out and never range-gated (doc 10 §5,
+            // owner 2026-09-21 — "use and choose a teammate"): their fact
+            // carries WHERE the teammate fell and how far that is, which is
+            // information, not a refusal.
+            case 'use-target':
+                return this.useTargets().map(row =>
+                    groundRow(this.targetName(row), () => this.useOnTarget(row.id), {
+                        fact: this.targetFact(row),
+                        refused: row.disabled,
+                        ariaLabel: this.targetAriaLabel(row),
+                    }),
+                );
+            // One row per move slot, in slot order — the same rows the Moves
+            // page shows, with the PP column that matters here. A full slot is
+            // refused rather than removed (doc 29 §3.2): the PP a move already
+            // has is exactly what a player is comparing.
+            case 'restore-move':
+                return this.restoreRows().map(row =>
+                    groundRow(row.name, () => this.restoreMove(row.name), {
+                        fact: this.targetFact(row),
+                        factClass: 'move-pp',
+                        refused: row.disabled,
+                        ariaLabel: this.restoreAriaLabel(row),
+                    }),
+                );
+            case 'give-target':
+                return this.giveTargets().map(member =>
+                    groundRow(member.name, () => this.giveToTarget(member.id), {
+                        fact: member.holding,
+                        refused: member.stuck,
+                    }),
+                );
+            default:
+                return [];
+        }
+    });
+
+    /** The top page. Rest, Mega and the tutorial skip come and go. */
+    private readonly mainRows = computed((): GroundOption[] => {
+        const bagEmpty = this.store.inventory().length === 0;
+        const unstuckWait = this.unstuckWaitSecs();
+        const rows = [
+            groundRow('Moves', () => this.openMoves()),
+            groundRow('Items', () => this.openItems(), { disabled: bagEmpty }),
+            groundRow('Throw', () => this.openThrow(), { disabled: bagEmpty }),
+            groundRow('Wait', () => this.doWait()),
+            groundRow('Options', () => this.openAudioSettings()),
+            groundRow('Party', () => this.openParty()),
+            // The numbers behind the HUD's two arrows (doc 30 §3.1): every
+            // stage, the action-speed rule in words, and each active modifier
+            // with what it contributes.
+            groundRow(this.t('story.status.open'), () => this.openStatus()),
+            // Co-op party status: human teammates' HP, conditions and the
+            // measured ping to each. "Party" above is the recruited team;
+            // this is the online one, hence its own word.
+            groundRow(this.t('story.party.status.open'), () => this.openPartyStatus()),
+            // Unstuck (co-op ticket 2026-10-06): frees the controls when the
+            // game stops answering — never a turn, never a step. Cooling down
+            // it stays readable (refused, never disabled) and says how long
+            // is left.
+            groundRow(this.t('dungeon.hud.menu.unstuck'), () => this.doUnstuck(), {
+                refused: unstuckWait > 0,
+                fact:
+                    unstuckWait > 0
+                        ? this.t('dungeon.hud.unstuck.cooldown', { seconds: unstuckWait })
+                        : undefined,
+            }),
+        ];
+        if (this.canRest()) rows.push(groundRow('Rest (save & leave)', () => this.doRest()));
+        if (this.canMega()) rows.push(groundRow('⚡ Mega Evolve', () => this.doMegaEvolve()));
+        if (this.tutorialSkip.eligible()) {
+            rows.push(
+                groundRow(this.t('story.tutorial.skip.label'), () => this.skipTutorial(), {
+                    disabled: this.tutorialSkip.busy(),
+                }),
+            );
+        }
+        return rows;
+    });
+
+    /** The leader's moves, then the row that opens Link Moves. */
+    private readonly moveRows = computed((): GroundOption[] => {
+        const rows = this.moveSlots().map((slot, i) =>
+            groundRow(`${slot.name}${slot.sealed ? ' (sealed)' : ''}`, () => this.selectMove(slot.name), {
+                disabled: slot.currentPp <= 0 || slot.sealed,
+                ariaLabel: this.moveAriaLabel(i),
+                mark: this.linkGlyph(i) || undefined,
+                // Room-wide moves hit teammates too (canon) — flagged in the
+                // list, and brighter when someone is in the blast right now.
+                allyWarn: slot.hitsAllies
+                    ? (slot.alliesInBlast ?? 0) > 0
+                        ? 'armed'
+                        : 'listed'
+                    : undefined,
+                fact: `${slot.currentPp}/${slot.maxPp}`,
+                factClass: 'move-pp',
+                factEmpty: slot.currentPp <= 0,
+            }),
+        );
+        if (this.canArrangeLinks()) {
+            rows.push(groundRow(this.t('story.moves.link.open'), () => this.openLinkMoves()));
+        }
+        return rows;
+    });
+
+    /** The open list page's title. */
+    protected readonly listTitle = computed(() => {
+        switch (this.menuState()) {
+            case 'main': return this.t('dungeon.hud.menu.actions');
+            case 'party': return this.t('story.party.menu.title');
+            case 'party-member': return this.selectedMemberName();
+            case 'tactics': return this.t('story.party.tactics.title');
+            case 'moves': return this.t('dungeon.hud.menu.moves');
+            case 'link-moves': return this.t('story.moves.link.title');
+            case 'item-action': return this.getItemName(this.pendingItemKey());
+            case 'use-target': return this.useTargetTitle();
+            case 'restore-move': return this.t('story.bag.restore.title');
+            case 'give-target': return this.t('dungeon.hud.menu.give_to');
+            default: return '';
+        }
+    });
+
+    /** The list's accessible name: its title, or who the orders are for. */
+    protected readonly listLabel = computed(() =>
+        this.menuState() === 'tactics'
+            ? this.t('story.party.tactics.aria', { name: this.selectedMemberName() })
+            : this.listTitle(),
+    );
+
+    /** The standing order's row on the Tactics page; null on every other. */
+    protected readonly chosenTactic = computed(() =>
+        this.menuState() === 'tactics' ? this.tactics.indexOf(this.tacticValues()[0]) : null,
+    );
+
+    /**
+     * Nothing is stacked over the menu, so the list may hold DOM focus.
+     * While a dialog or the move wheel is up, the list must not pull focus
+     * back from it when a row re-renders (the Unstuck countdown ticks).
+     */
+    protected ownsInput(): boolean {
+        return !this.dialogService.hasOpenDialogs() && !this.store.moveWheelOpen();
+    }
+
+    /** The list moved its cursor itself (a key, the typeahead, a hover). */
+    protected onCursor(index: number): void {
+        if (index === this.selectedIndex()) return;
+        this.selectedIndex.set(index);
+        this.playSound('menuSelect');
+    }
+
+    /** A row was chosen by click or Enter/Space on the focused row. */
+    protected onRowSelected(event: LibGameMenuSelectEvent<GroundRow>): void {
+        event.option.value?.run();
+    }
+
+    protected onTacticChosen(index: number | null): void {
+        const tactic = index === null ? undefined : this.tactics[index];
+        if (tactic) this.onTacticValues([tactic]);
+    }
+
+    private readonly rowList = viewChild('rowList', { read: ElementRef });
     private readonly itemList = viewChild<PmdCursorListDirective<InventoryItem>>('itemList');
     private readonly browseRestore = signal<number | null>(null);
 
@@ -956,13 +961,18 @@ export class DungeonGroundMenuComponent {
         // while the menu owns input.
         effect(() => this.store.setGroundMenuOpen(this.menuState() !== 'closed'));
 
-        // Roving tabindex only works once focus is INSIDE the list: the rest
-        // of this menu never takes DOM focus (it draws its own cursor), so
-        // entering the tactics page has to hand focus over explicitly, after
-        // render — the row to focus does not exist when the key is pressed.
+        // The bag's cursor row holds DOM focus like every other page's (the
+        // list pages' lib-game-menu takes it itself): on entry, and on the
+        // way back from an item's submenu, whose page took it away. Never
+        // while something is stacked over the menu.
         afterRenderEffect(() => {
-            if (this.menuState() !== 'tactics') return;
-            untracked(() => this.focusTacticCursor());
+            const state = this.menuState();
+            if (state !== 'items' && state !== 'throw') return;
+            const list = this.itemList();
+            if (!list || !this.ownsInput()) return;
+            untracked(() => {
+                if (!list.holdsFocus()) list.focusCursor();
+            });
         });
 
         // The list directive is destroyed while the item-action submenu is
@@ -1105,10 +1115,6 @@ export class DungeonGroundMenuComponent {
         // as a REAL keydown (doc 29 §3.3), so the listbox's own navigation
         // serves pad and keyboard from one code path and a pad binding can
         // never drift from its key.
-        if (this.menuState() === 'tactics' && (direction === 'up' || direction === 'down')) {
-            this.forwardToTacticList(direction === 'up' ? 'ArrowUp' : 'ArrowDown');
-            return;
-        }
         if (direction === 'up') this.navigateUp();
         else if (direction === 'down') this.navigateDown();
         else this.turnPage(direction === 'right' ? 1 : -1);
@@ -1192,12 +1198,14 @@ export class DungeonGroundMenuComponent {
 
         if (this.menuState() === 'closed') return;
 
-        // The tactics listbox owns its own axis: ArrowUp/Down, Home/End,
-        // Enter/Space and typeahead are the ngListbox pattern's, and the
-        // menu's own walk must stand down rather than run a second cursor
-        // over the same rows. Backspace/Escape are still ours, which is
-        // what leaves a way out (no 2.1.1 keyboard trap).
-        if (this.menuState() === 'tactics' && this.tacticListOwns(event)) return;
+        // A key that came from the focused row of the list pages' listbox
+        // is its own: ArrowUp/Down, Home/End and the typeahead move its
+        // cursor, Enter/Space are the row's click. The menu's walk stands
+        // down rather than run a second cursor over the same rows.
+        // Backspace/Escape are still ours, which is what leaves a way out
+        // (no 2.1.1 keyboard trap); Left/Right too, which the list leaves
+        // alone (crossAxisNav off).
+        if (this.rowListOwns(event)) return;
 
         // The page keys come from the binding the bag's page cue is labelled
         // from (DIALOG_PAGE_*), so a remap cannot make the cue lie. Left
@@ -1242,30 +1250,24 @@ export class DungeonGroundMenuComponent {
         }
     }
 
-    /** Put DOM focus on the tactics row the ally is currently ordered to. */
-    private focusTacticCursor(): void {
-        const host = this.tacticList()?.nativeElement;
-        if (!host || host.contains(this.doc.activeElement)) return;
-        const row =
-            host.querySelector<HTMLElement>('[aria-selected="true"]') ??
-            host.querySelector<HTMLElement>('[ngOption]');
-        row?.focus();
-    }
-
-    /** Re-dispatch a d-pad press as a keydown on the focused option. */
-    private forwardToTacticList(key: 'ArrowUp' | 'ArrowDown'): void {
-        this.focusTacticCursor();
-        const host = this.tacticList()?.nativeElement;
-        const target = host?.contains(this.doc.activeElement)
-            ? (this.doc.activeElement as HTMLElement)
-            : host;
+    /**
+     * Re-dispatch a step on the Tactics page as a REAL keydown on its focused
+     * row (doc 29 §3.3): the listbox's own step is the one that chooses
+     * there (`followCursor`), so the pad and a key a spec sends to the
+     * document take the same path as a key pressed on the row.
+     */
+    private forwardToRowList(key: 'ArrowUp' | 'ArrowDown'): void {
+        const host = this.rowList()?.nativeElement as HTMLElement | undefined;
+        const listbox = host?.querySelector<HTMLElement>('[role="listbox"]');
+        const active = this.doc.activeElement;
+        const target = active instanceof HTMLElement && listbox?.contains(active) ? active : listbox;
         target?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     }
 
-    /** Keys the open tactics listbox handles itself (see onGlobalKeydown). */
-    private tacticListOwns(event: KeyboardEvent): boolean {
-        const host = this.tacticList()?.nativeElement;
-        if (!host || !host.contains(this.doc.activeElement)) return false;
+    /** Keys the list pages' listbox handles itself (see onGlobalKeydown). */
+    private rowListOwns(event: KeyboardEvent): boolean {
+        const host = this.rowList()?.nativeElement as HTMLElement | undefined;
+        if (!host || !(event.target instanceof Node) || !host.contains(event.target)) return false;
         return (
             event.key === 'ArrowUp' ||
             event.key === 'ArrowDown' ||
@@ -1274,11 +1276,6 @@ export class DungeonGroundMenuComponent {
             event.key === 'Enter' ||
             event.key === ' '
         );
-    }
-
-    protected selectIndex(index: number): void {
-        this.selectedIndex.set(index);
-        this.playSound('menuSelect');
     }
 
     /** Keep the bag cursor and the menu's submenu return point in one place. */
@@ -1291,7 +1288,10 @@ export class DungeonGroundMenuComponent {
         // different row on pointerenter before the tap (the cursor-list
         // contract used by the town menu makes the same distinction).
         if (event.pointerType !== 'mouse') return;
+        if (index === list.cursor()) return;
         list.pointTo(index);
+        // Focus is the cursor here too, so it follows the pointer's row.
+        if (list.holdsFocus()) list.focusCursor();
         this.playSound('menuSelect');
     }
 
@@ -1645,12 +1645,15 @@ export class DungeonGroundMenuComponent {
 
     protected openTactics(): void {
         this.pushMenu('tactics');
+        // The cursor opens on the order the ally is already under.
+        this.selectedIndex.set(Math.max(0, this.tactics.indexOf(this.tacticValues()[0])));
     }
 
     /**
-     * `selectionMode="follow"`: moving the cursor IS choosing the order, the
-     * radio-list read. Committed straight to the store — the menu stays open
-     * so the player can compare, and Back/B is how you leave.
+     * `followCursor`: a keyboard or pad step IS choosing the order, the
+     * radio-list read (a hover only moves the cursor; a click chooses).
+     * Committed straight to the store — the menu stays open so the player
+     * can compare, and Back/B is how you leave.
      */
     protected onTacticValues(values: AllyTactic[]): void {
         const tactic = values[0];
@@ -2068,6 +2071,10 @@ export class DungeonGroundMenuComponent {
                 return;
             }
         }
+        if (this.menuState() === 'tactics') {
+            this.forwardToRowList('ArrowUp');
+            return;
+        }
         const max = this.getItemCount();
         if (max === 0) return;
         this.selectedIndex.set((this.selectedIndex() - 1 + max) % max);
@@ -2081,6 +2088,10 @@ export class DungeonGroundMenuComponent {
                 list.moveCursor(1);
                 return;
             }
+        }
+        if (this.menuState() === 'tactics') {
+            this.forwardToRowList('ArrowDown');
+            return;
         }
         const max = this.getItemCount();
         if (max === 0) return;
@@ -2099,46 +2110,10 @@ export class DungeonGroundMenuComponent {
         const idx = this.currentIndex();
 
         switch (state) {
-            case 'main':
-                if (this.tutorialSkip.eligible() && idx === this.skipIndex()) this.skipTutorial();
-                else if (idx === 0) this.openMoves();
-                else if (idx === 1) this.openItems();
-                else if (idx === 2) this.openThrow();
-                else if (idx === 3) this.doWait();
-                else if (idx === 4) this.openAudioSettings();
-                else if (idx === 5) this.openParty();
-                else if (idx === 6) this.openStatus();
-                else if (idx === 7) this.openPartyStatus();
-                else if (idx === 8) this.doUnstuck();
-                else if (idx === 9 && this.canRest()) this.doRest();
-                else if (idx === this.megaIndex() && this.canMega()) this.doMegaEvolve();
-                break;
-            case 'party': {
-                const member = this.partyMembers()[idx];
-                if (member) this.openMember(member.id);
-                break;
-            }
-            case 'party-member': {
-                const action = this.memberActions()[idx];
-                if (action) this.selectMemberAction(action.id);
-                break;
-            }
             case 'tactics':
-                // The listbox's own Enter/Space already committed the order
-                // (selection follows focus) — confirming means "done here".
+                // A step already chose the order (followCursor) — confirming
+                // means "done here".
                 this.goBack();
-                break;
-            case 'moves': {
-                const slots = this.moveSlots();
-                if (slots[idx] && slots[idx].currentPp > 0) {
-                    this.selectMove(slots[idx].name);
-                } else if (idx === slots.length && this.canArrangeLinks()) {
-                    this.openLinkMoves();
-                }
-                break;
-            }
-            case 'link-moves':
-                this.toggleLink(idx);
                 break;
             case 'items':
                 this.selectItem(idx);
@@ -2146,25 +2121,12 @@ export class DungeonGroundMenuComponent {
             case 'throw':
                 this.throwSlot(idx);
                 break;
-            case 'item-action':
-                if (this.itemActions()[idx]) this.selectItemAction(this.itemActions()[idx]);
-                break;
-            case 'use-target': {
-                const rows = this.useTargets();
-                if (rows[idx]) this.useOnTarget(rows[idx].id);
-                break;
-            }
-            case 'restore-move': {
-                const rows = this.restoreRows();
-                if (rows[idx]) this.restoreMove(rows[idx].name);
-                break;
-            }
-            case 'give-target': {
-                const targets = this.giveTargets();
-                if (targets[idx]) {
-                    this.giveToTarget(targets[idx].id);
-                }
-                break;
+            default: {
+                // The row's own action, the one its click runs. A disabled
+                // row (an empty bag's Items, a move out of PP) does nothing;
+                // a refused one answers with its reason.
+                const row = this.rows()[idx];
+                if (row && !row.disabled) row.value?.run();
             }
         }
     }
@@ -2187,35 +2149,9 @@ export class DungeonGroundMenuComponent {
     }
 
     private getItemCount(): number {
-        switch (this.menuState()) {
-            case 'main':
-                return this.skipIndex() + (this.tutorialSkip.eligible() ? 1 : 0);
-            case 'moves':
-                return this.moveSlots().length + (this.canArrangeLinks() ? 1 : 0);
-            case 'link-moves':
-                return this.linkGaps().length;
-            case 'items':
-            case 'throw':
-                return this.inventoryItems().length;
-            case 'item-action':
-                return this.itemActions().length;
-            case 'party':
-                return this.partyMembers().length;
-            case 'party-member':
-                return this.memberActions().length;
-            // The ngListbox owns its own cursor — the menu's walk is parked
-            // while it is open, so it has no row count of its own.
-            case 'tactics':
-                return 0;
-            case 'use-target':
-                return this.useTargets().length;
-            case 'restore-move':
-                return this.restoreRows().length;
-            case 'give-target':
-                return this.giveTargets().length;
-            default:
-                return 0;
-        }
+        const state = this.menuState();
+        if (state === 'items' || state === 'throw') return this.inventoryItems().length;
+        return this.rows().length;
     }
 
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {

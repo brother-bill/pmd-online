@@ -386,6 +386,41 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
     });
 
     describe('the probe', () => {
+        it('benches with Phaser parked when asked, says so, and wakes it after', async () => {
+            const api: Record<string, unknown> = {};
+            (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const probe = api['camp3d'] as { bench(ms: number, phaserParked: boolean): Promise<unknown> };
+            const scene = rig.scene();
+            scene.bench.mockImplementationOnce(async () => {
+                // Asleep for the whole window.
+                expect(rig!.game.loop.sleep).toHaveBeenCalledOnce();
+                expect(rig!.game.loop.wake).not.toHaveBeenCalled();
+                return { frames: 6, fps: 20, bufferPx: { width: 640, height: 360 }, drawCalls: 41, textures: 9, geometries: 60, peakHeapBytes: 5e7 };
+            });
+            await expect(probe.bench(300, true)).resolves.toMatchObject({ phaser: 'parked', peakHeapBytes: 5e7 });
+            expect(rig.game.loop.wake).toHaveBeenCalledOnce();
+        });
+
+        it('pins a quality as the settings row does, and the scene follows it', async () => {
+            const api: Record<string, unknown> = {};
+            (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const probe = api['camp3d'] as { setQuality(mode: string): void; state(): Record<string, unknown> };
+            // Light is the Low preset, through Settings → Video's own store.
+            probe.setQuality('light');
+            expect(rig.graphics.mode()).toBe('low');
+            await rig.settle();
+            expect(rig.scene().setGraphics).toHaveBeenLastCalledWith(graphicsPreset('low'));
+            expect(probe.state()).toMatchObject({ quality: 'light', graphics: { mode: 'low', preset: 'low' } });
+            probe.setQuality('full');
+            expect(rig.graphics.mode()).toBe('high');
+            probe.setQuality('auto');
+            expect(rig.graphics.mode()).toBe('auto');
+        });
+
         it('installs __pmdTestApi.camp3d with the live state and a bench, and takes it away', async () => {
             const api: Record<string, unknown> = {};
             (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
@@ -393,7 +428,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             await rig.settle();
             const probe = api['camp3d'] as { state(): Record<string, unknown>; bench(ms: number): Promise<unknown> };
             expect(probe.state()).toMatchObject({ frames: 7, terrain: 'forest', stop: start, interrupted: false });
-            await expect(probe.bench(300)).resolves.toMatchObject({ drawCalls: 41 });
+            await expect(probe.bench(300)).resolves.toMatchObject({ drawCalls: 41, textures: 9, phaser: 'headless', preset: 'high', quality: 'full' });
+            expect(rig.game.loop.sleep).not.toHaveBeenCalled();
             destroyCamp3dView(rig);
             rig = undefined;
             expect(api['camp3d']).toBeUndefined();

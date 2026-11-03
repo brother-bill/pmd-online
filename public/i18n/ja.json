@@ -8961,6 +8961,9 @@
             "species": "そして あなたは... {{species}} として めざめる! これが いまの あなた。"
         }
     },
+    "dialog_frame": {
+        "close": "閉じる"
+    },
     "list_nav": {
         "page": "Page {{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",

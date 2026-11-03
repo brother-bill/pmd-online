@@ -102,13 +102,14 @@ function render() {
         button!.click();
         fixture.detectChanges();
     };
-    const listbox = () => host().querySelector<HTMLElement>('[role="listbox"]');
+    /** The Tactics page's listbox (every list page is one; this is named for the ally). */
+    const listbox = () => host().querySelector<HTMLElement>('[role="listbox"][aria-label^="Tactics"]');
     const option = (name: RegExp) =>
         [...host().querySelectorAll<HTMLElement>('[role="option"]')].find(o =>
             name.test(o.textContent ?? ''),
         );
     const rowLabels = () =>
-        [...host().querySelectorAll<HTMLElement>('.menu-item')].map(b =>
+        [...host().querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')].map(b =>
             (b.querySelector('.item-name') ?? b).textContent?.trim(),
         );
     return { store, fixture, host, key, click, listbox, option, rowLabels };
@@ -175,9 +176,9 @@ describe('ground menu — Party → Tactics writes the order the AI reads', () =
         // The cursor opens on the order the ally is already under.
         expect(view.option(/let's go together/i)!.getAttribute('aria-selected')).toBe('true');
 
-        // What a pointer click delivers: the ngListbox pattern selects on
-        // `pointerdown` (jsdom has no PointerEvent, and the pattern only
-        // reads `button` and the modifiers), then the click follows.
+        // What a pointer click delivers: the ngListbox pattern moves its
+        // cursor on `pointerdown` (jsdom has no PointerEvent, and the pattern
+        // only reads `button` and the modifiers), then the click chooses.
         const waitThere = view.option(/wait there/i)!;
         waitThere.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
         waitThere.click();
@@ -188,9 +189,10 @@ describe('ground menu — Party → Tactics writes the order the AI reads', () =
         expect(view.option(/let's go together/i)!.getAttribute('aria-selected')).toBe('false');
         expect(view.store.allyTacticFor(PARTNER)).toBe('wait-there');
 
-        // Escape leaves the menu with the order standing.
+        // Escape leaves the page with the order standing.
         view.key('Escape');
         expect(view.listbox()).toBeNull();
+        expect(view.rowLabels()).toEqual(['Tactics', 'Switch to Charmander', 'Take a held item']);
         expect(view.store.allyTacticFor(PARTNER)).toBe('wait-there');
     });
 });

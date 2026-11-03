@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
+import { BALANCE } from '../../shared/config/balance.config';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { campPickupsFor } from '../../shared/config/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
-import { GRAPHICS_PRESET_ORDER, graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
+import { HOME_TIER_COUNT } from '../../shared/config/home.config';
+import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
 import { plantedFlower } from '../../shared/lib/home/garden';
-import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
+import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { MODEL_REGISTRY, type ModelRow } from '../../shared/config/model-registry';
@@ -16,6 +19,7 @@ import { ObjectFrameType } from '../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
 import type { Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
+import { FULL_FOLIAGE } from './camp-3d-foliage';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 
@@ -468,6 +472,114 @@ describe('Camp3dScene — draw-call budget and quality', () => {
     });
 });
 
+describe('Camp3dScene — the bench\'s memory (doc 58 §1.7)', () => {
+    it('reports the highest JS heap read at any frame of the window, where the browser tells', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        let heap = 40e6;
+        Object.defineProperty(performance, 'memory', { configurable: true, get: () => ({ usedJSHeapSize: heap }) });
+        try {
+            const { scene } = build();
+            (scene as unknown as { renderer: { info: unknown } }).renderer.info = { render: { calls: 1 }, memory: { textures: 3, geometries: 4 } };
+            scene.start();
+            const bench = scene.bench(200);
+            for (const [n, used] of [[1, 41e6], [2, 57e6], [3, 44e6]] as const) {
+                heap = used;
+                tick!(16 * n);
+            }
+            await vi.advanceTimersByTimeAsync(200);
+            await expect(bench).resolves.toMatchObject({ frames: 3, peakHeapBytes: 57e6, textures: 3 });
+            scene.dispose();
+        } finally {
+            delete (performance as { memory?: unknown }).memory;
+            vi.useRealTimers();
+        }
+    });
+});
+
+/** The largest tier's yard holding its slot cap: cards, two tables and two flower beds. */
+function fullestYard(): RoomLayout {
+    const tier = HOME_TIER_COUNT - 1;
+    const cap = BALANCE.homeExteriorSlotsByTier[tier];
+    const cards = Array.from({ length: cap - 4 }, (_, n) => item(CARD.id, n, 0));
+    return {
+        id: EXTERIOR_ID, ...exteriorSize(tier), placed: [
+            ...cards,
+            item('table', 0, 2), item('table', 3, 2),
+            plantedFlower(item('flowers_town_1', 0, 4), DAY),
+            plantedFlower(item('flowers_town_1', 2, 4), DAY),
+        ],
+    };
+}
+
+/** A full party, the largest tier's residents and the Forest's ground pickups. */
+function fullestFrame(): PlotFrame {
+    const tier = HOME_TIER_COUNT - 1;
+    return {
+        ...plotFrame(),
+        ghosts: Array.from({ length: BALANCE.partyMaxPlayers - 1 }, (_, n) => ({ ...body, id: `peer-${n}`, x: 40 + n * 12, y: 300 })),
+        residents: Array.from({ length: BALANCE.homeResidentsByTier[tier] }, (_, n) => ({ ...body, id: `resident-${n}`, x: 110 + n * 10, y: 230 })),
+        pickups: campPickupsFor('forest').map(({ id, itemId, x, y }) => ({ id, itemId, x, y })),
+    };
+}
+
+/**
+ * Draws per frame, by pass: the scene's own (`drawCalls`), the sun's shadow
+ * map (every visible caster) and GTAO's normal pass (every visible mesh it
+ * is not kept from), each only while its setting is on.
+ */
+function passes(three: THREE.Scene, hiddenFromAo: readonly THREE.Object3D[], settings: GraphicsSettings) {
+    let shadow = 0;
+    let ao = 0;
+    three.traverseVisible(object => {
+        if (!(object instanceof THREE.Mesh)) return;
+        if (settings.shadowMapSize > 0 && object.castShadow) shadow++;
+        if (settings.ambientOcclusion && !hiddenFromAo.includes(object)) ao++;
+    });
+    return { main: drawCalls(three), shadow, ao };
+}
+
+describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
+    it('keeps the measured budget at Full and Light: the whole world, a full largest-tier yard, a full party', async () => {
+        const fullest = fullestYard();
+        expect([fullest.w, fullest.h, fullest.placed.length]).toEqual([13, 13, 12]);
+        const { scene, three } = build({ yard: fullest, frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world });
+        await run(scene);
+        const counts = scene.counts();
+        expect([counts.pieces, counts.pickups, counts.actorsShown, counts.models]).toEqual([12, 3, 16, 0]);
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        for (const quality of ['full', 'light'] as const) {
+            scene.setGraphics(graphicsForQuality(quality));
+            expect(passes(three, hidden, graphicsForQuality(quality)), quality).toEqual(CAMP_3D.drawBudget[quality]);
+        }
+        scene.dispose();
+    });
+
+    it('draws the grass on Full only: its share at High, none at Low, back at Full', async () => {
+        const { scene, three } = build({ graphics: graphicsForQuality('light') });
+        await run(scene, 1);
+        const grass = three.getObjectByName('camp-3d-grass') as THREE.InstancedMesh;
+        expect([scene.counts().grass, grass.visible]).toEqual([0, false]);
+        scene.setGraphics(graphicsForQuality('full'));
+        expect(scene.counts().grass).toBeGreaterThan(0);
+        expect(grass.visible).toBe(true);
+        // One draw, casting nothing into the shadow map, and kept from the AO pass.
+        expect(grass.castShadow).toBe(false);
+        expect((scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo()).toContain(grass);
+        scene.setGraphics(graphicsForQuality('light'));
+        expect([scene.counts().grass, grass.visible]).toEqual([0, false]);
+        scene.dispose();
+    });
+
+    it('never turns the shadow map on at Light, and Light never loads the post chain', async () => {
+        const { scene } = build({ graphics: graphicsForQuality('light') });
+        await run(scene, 2);
+        expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(false);
+        expect(scene.currentGraphics.shadowMapSize).toBe(0);
+        expect(HeadlessCamp3dScene.post.render).not.toHaveBeenCalled();
+        scene.dispose();
+    });
+});
+
 describe('Camp3dScene — video settings (#3531)', () => {
     it('applies a preset: render scale, fog at the draw distance, the cover\'s share and the trees\' split', async () => {
         const { scene, three } = build({ graphics: graphicsPreset('ultra') });
@@ -477,13 +589,18 @@ describe('Camp3dScene — video settings (#3531)', () => {
         expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(true);
         const fog = three.fog as THREE.Fog;
         expect([fog.near, fog.far]).toEqual([Math.min(26, 130 * 0.42), 130 * 1.1]);
-        const ultra = scene.counts().foliage;
+        const ultra = scene.counts();
+        expect(ultra.grass).toBeGreaterThan(0);
+
+        scene.setGraphics(graphicsPreset('high'));
+        expect(scene.counts().grass).toBe(Math.floor(ultra.grass * 0.85));
+        expect(scene.counts().foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.85));
 
         scene.setGraphics(graphicsPreset('low'));
         expect([fog.near, fog.far]).toEqual([45 * 0.42, 45 * 1.1]);
-        const low = scene.counts().foliage;
-        expect(low.grass).toBe(Math.floor(ultra.grass * 0.35));
-        expect(low.nearTrees + low.farTrees).toBeLessThanOrEqual(ultra.nearTrees + ultra.farTrees);
+        const low = scene.counts();
+        expect(low.foliage.ferns).toBe(Math.floor(ultra.foliage.ferns * 0.35));
+        expect(low.foliage.nearTrees + low.foliage.farTrees).toBeLessThanOrEqual(ultra.foliage.nearTrees + ultra.foliage.farTrees);
         scene.dispose();
     });
 
@@ -572,14 +689,13 @@ describe('Camp3dScene — the look', () => {
 
     it('draws every plant opaque: cut-out leaves, never a transparent sort', () => {
         const { scene, three } = build();
-        const foliage = three.getObjectByName('camp-3d-foliage')!;
-        foliage.traverse(child => {
-            if (!(child instanceof THREE.Mesh)) return;
-            for (const material of [child.material].flat() as THREE.Material[]) {
+        for (const child of [...three.getObjectByName('camp-3d-foliage')!.children, three.getObjectByName('camp-3d-grass')!]) {
+            expect(child).toBeInstanceOf(THREE.Mesh);
+            for (const material of [(child as THREE.Mesh).material].flat()) {
                 expect(material.transparent, child.name).toBe(false);
                 expect(material.depthWrite).toBe(true);
             }
-        });
+        }
         scene.dispose();
     });
 
@@ -630,12 +746,16 @@ describe('Camp3dScene — what the view reads (B3D-10)', () => {
         try {
             const { scene } = build();
             const internals = scene as unknown as { renderer: { info: unknown } };
-            internals.renderer.info = { render: { calls: 38 } };
+            internals.renderer.info = { render: { calls: 38 }, memory: { textures: 12, geometries: 61 } };
             scene.start();
             const bench = scene.bench(500);
             for (let n = 1; n <= 5; n++) tick!(16 * n);
             await vi.advanceTimersByTimeAsync(500);
-            await expect(bench).resolves.toMatchObject({ frames: 5, drawCalls: 38, bufferPx: { width: 640, height: 360 } });
+            // jsdom's performance tells no heap: the bench says so rather than guessing.
+            await expect(bench).resolves.toEqual({
+                frames: 5, fps: expect.any(Number), drawCalls: 38, bufferPx: { width: 640, height: 360 },
+                textures: 12, geometries: 61, peakHeapBytes: null,
+            });
             const pending = scene.bench(500);
             scene.dispose();
             await expect(pending).resolves.toBeNull();
