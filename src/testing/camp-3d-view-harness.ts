@@ -42,8 +42,8 @@ export class FakeCamp3dScene {
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
-    /** The GPU string the context tells: Auto's first input. A hardware GPU, so Auto benches as it does on a player's device. */
-    readonly gpuRenderer: Mock<() => string> = vi.fn(() => 'ANGLE (Test GPU)');
+    /** The GPU string the context tells: Auto's first input. A hardware GPU unless a spec says otherwise, so Auto benches as it does on a player's device. */
+    readonly gpuRenderer: Mock<() => string> = vi.fn(() => this.gpu);
     readonly setReducedMotion: Mock<(on: boolean) => void> = vi.fn();
     readonly setTimeOfDay: Mock<(time: string) => void> = vi.fn();
     readonly dispose: Mock<() => void> = vi.fn();
@@ -61,7 +61,13 @@ export class FakeCamp3dScene {
     cameraState = () => ({ x: 0, y: 4, z: 6 });
     counts = () => ({ actors: 1, actorsShown: 1 });
 
-    constructor(readonly canvas: HTMLCanvasElement, readonly options: Camp3dSceneOptions) {}
+    constructor(readonly canvas: HTMLCanvasElement, readonly options: Camp3dSceneOptions, private readonly gpu = 'ANGLE (Test GPU)') {
+        // The real scene's order: the settings are resolved once, from the
+        // new context's GPU string, before anything is built.
+        const graphics = options.graphics;
+        if (typeof graphics === 'function') this.currentGraphics = graphics(this.gpuRenderer());
+        else if (graphics) this.currentGraphics = graphics;
+    }
 
     /** One drawn frame: what the scene's RAF loop does after it renders. */
     frame(): void {
@@ -127,6 +133,8 @@ export interface Camp3dViewOptions {
     readonly phaseHour?: number;
     /** Settings → Video's choice as the view opens; absent, High, so Auto measures nothing unless a spec asks. */
     readonly graphicsMode?: GraphicsPreset | 'auto';
+    /** The GPU string the fake context tells; absent, a hardware GPU. */
+    readonly gpu?: string;
 }
 
 /** Configure TestBed and create the view (not yet rendered: call `settle`). */
@@ -144,7 +152,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     game.canvas.style.visibility = 'visible';
     let made: FakeCamp3dScene | null = null;
     const createScene = vi.fn((canvas: HTMLCanvasElement, sceneOptions: Camp3dSceneOptions) => {
-        made = new FakeCamp3dScene(canvas, sceneOptions);
+        made = new FakeCamp3dScene(canvas, sceneOptions, options.gpu);
         return made as unknown as Camp3dScene;
     });
     const loadField = vi.fn(options.field ?? (() => Promise.resolve(campTestField())));

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { openApp, playFromMenu } from '../helpers/boot';
 import { controlsUnderDock } from '../helpers/hud-dock';
@@ -76,6 +76,21 @@ async function distinctColours(page: Page, shot: Buffer): Promise<number> {
         for (let i = 0; i < pixels.length; i += 4) colours.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
         return colours.size;
     }, shot.toString('base64'));
+}
+
+/**
+ * The canvas as the page composites it: a page screenshot clipped to its
+ * box. Not `locator.screenshot()`, which first waits for the element to
+ * hold still over animation frames (Playwright's stability check) and then
+ * for a frame to capture. Each of those is one whole camp frame, and on
+ * CI's software rasteriser a camp frame is seconds: build-sites 41593141075's
+ * first element screenshot did not come back in the poll's ten seconds, so
+ * the poll never saw a colour count at all.
+ */
+async function canvasShot(page: Page, canvas: Locator): Promise<Buffer> {
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('the canvas has no box');
+    return page.screenshot({ clip: box });
 }
 
 test('a fresh renderer preference survives reload and opens a real 3D canvas on house entry', async ({ game }) => {
@@ -532,9 +547,17 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('3d');
     // Phaser keeps stepping (the walker lives there) behind its hidden canvas.
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
-    await expect.poll(async () => distinctColours(page, await canvas.screenshot()), {
+    const shotFrom = { at: Date.now(), frames: drawn?.frames ?? 0 };
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
         message: 'the camp draws a non-blank WebGL canvas',
-    }).toBeGreaterThan(32);
+        // The canvas's own wait above is 30s for the same reason: the camp
+        // on a software rasteriser draws in seconds a frame, not ms.
+        timeout: 30_000,
+    }).toBeGreaterThan(32).catch(async error => {
+        // Blank, or slow? How many frames the camp drew while we waited says which.
+        const now = await camp3dState();
+        throw new Error(`the camp drew ${(now?.frames ?? 0) - shotFrom.frames} frames in ${Date.now() - shotFrom.at}ms of screenshots: ${JSON.stringify(now)}\n${String(error)}`);
+    });
     await expect(dock.getByRole('button', { name: '2D view', exact: true })).toBeVisible();
 
     // ── The camera's stop turn, on its real key.

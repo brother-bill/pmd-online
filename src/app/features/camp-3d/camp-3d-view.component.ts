@@ -457,7 +457,13 @@ export class Camp3dViewComponent {
                 },
                 framed: () => this.framed(),
                 reducedMotion: this.ui.reduceMotion(),
-                graphics: this.graphics.settings(),
+                // Auto guesses from the new context's GPU before the camp is
+                // built, so its first frame, its models' tier and its post
+                // chain are the guess's: on a software rasteriser, Low's.
+                graphics: gpu => {
+                    this.autoRun.begin(gpu);
+                    return this.graphics.settings();
+                },
                 limits: this.graphics.limits(),
                 timeOfDay: this.timeOfDay(),
                 gardenDay,
@@ -490,7 +496,6 @@ export class Camp3dViewComponent {
         this.lastStepMs = performance.now();
         this.scene.start();
         this.building.set(false);
-        this.autoRun.begin(this.scene.gpuRenderer());
         return true;
     }
 

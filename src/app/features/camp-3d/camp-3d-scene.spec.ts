@@ -35,6 +35,8 @@ class HeadlessCamp3dScene extends Camp3dScene {
     /** Field initialisers run after `super()`, so the GPU fake lives on the class, for a constructor that throws. */
     static gpu = HeadlessCamp3dScene.fakeGpu();
     static post = fakePost();
+    /** The GPU string the fake context tells; '' is a browser that hides it. */
+    static gpuName = '';
 
     static fakeGpu() {
         return {
@@ -67,6 +69,10 @@ class HeadlessCamp3dScene extends Camp3dScene {
             setClearColor: () => undefined,
             clear: () => undefined,
             shadowMap: gpu.shadowMap,
+            getContext: () => ({
+                getExtension: () => (HeadlessCamp3dScene.gpuName ? { UNMASKED_RENDERER_WEBGL: 1 } : null),
+                getParameter: () => HeadlessCamp3dScene.gpuName,
+            }),
             get toneMapping() { return gpu.toneMapping; },
             set toneMapping(value: THREE.ToneMapping) { gpu.toneMapping = value; },
             get toneMappingExposure() { return gpu.toneMappingExposure; },
@@ -187,6 +193,7 @@ let cancel: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
     HeadlessCamp3dScene.gpu = HeadlessCamp3dScene.fakeGpu();
     HeadlessCamp3dScene.post = fakePost();
+    HeadlessCamp3dScene.gpuName = '';
     tick = undefined;
     raf = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(next => {
         tick = next;
@@ -864,6 +871,30 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
         await vi.waitFor(() => expect(scene.counts().models).toBe(1));
         expect(graphicsPreset('low').modelTier).toBe('phone');
         expect(fetch.mock.calls.map(call => (call as unknown[])[0])).toEqual(['models/bench.phone.glb', 'models/bench.phone.glb']);
+        scene.dispose();
+    });
+
+    it('asks a settings function once, with its own context\'s GPU, before it builds: models, shadows and post are that row\'s', async () => {
+        HeadlessCamp3dScene.gpuName = 'Google SwiftShader';
+        const { fetch, createParser } = shippedModels(1);
+        const registry = registryWith('bench');
+        registry['bench'] = { ...registry['bench'], tiered: true };
+        const resolve = vi.fn((gpu: string) => graphicsPreset(gpu.includes('SwiftShader') ? 'low' : 'high'));
+        const load = vi.spyOn(HeadlessCamp3dScene.prototype as unknown as { loadPost(): Promise<CampPost> }, 'loadPost');
+        const { scene } = build({
+            yard: slotYard(),
+            graphics: resolve,
+            models: { registry, fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        expect(resolve).toHaveBeenCalledExactlyOnceWith('Google SwiftShader');
+        expect(scene.currentGraphics).toEqual(graphicsPreset('low'));
+        await run(scene);
+        await vi.waitFor(() => expect(scene.counts().models).toBe(1));
+        // Only the phone file is ever asked for, and High's shadow map and post chain never start.
+        expect(fetch.mock.calls.map(call => (call as unknown[])[0])).toEqual(['models/bench.phone.glb', 'models/bench.phone.glb']);
+        expect(HeadlessCamp3dScene.gpu.shadowMap.enabled).toBe(false);
+        expect(load).not.toHaveBeenCalled();
+        expect(HeadlessCamp3dScene.post.setEffects).not.toHaveBeenCalled();
         scene.dispose();
     });
 
