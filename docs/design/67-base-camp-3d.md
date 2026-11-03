@@ -605,7 +605,13 @@ The camp draws at the row `GraphicsSettingsService.settings` holds
   on this device, it guesses from the view's own context's GPU string,
   `navigator.deviceMemory` (8 GB where hidden) and whether the screen is a
   phone (`UI_PHONE_LAYOUT_QUERY`), by the slice's rule (`guessGraphicsPreset`;
-  any software renderer the graphics notice knows is Low). It then times
+  any software renderer the graphics notice knows is Low). The guess is
+  made as the context is created, before the camp is built
+  (`Camp3dSceneOptions.graphics` as a function of the GPU string), so the
+  first frame, the model tier and the post chain are the guess's, never the
+  blind High's. The camp's canvas has no MSAA of its own: from Medium up the
+  post chain's 4x target is the anti-aliasing, and Low draws aliased, as
+  the room and the lake do (build-sites 41593141075). It then times
   frames 20 to 80 once (`GraphicsFrameProbe`): under 38 fps one preset down,
   over 58 fps on 8 GB or more one up. The verdict is stored, so later visits
   open straight at it. After that a watch (`GraphicsFpsWatchdog`) steps Auto

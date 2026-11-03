@@ -56,8 +56,14 @@ export interface Camp3dSceneOptions {
      */
     readonly framed?: () => void;
     readonly reducedMotion?: boolean;
-    /** The video settings to start at (#3531, `GraphicsSettingsService.settings`); absent, the High preset. */
-    readonly graphics?: GraphicsSettings;
+    /**
+     * The video settings to start at (#3531, `GraphicsSettingsService.settings`);
+     * absent, the High preset. A function is asked once, with the GPU string
+     * the new context tells, before anything is built or drawn: that is where
+     * Auto makes its first guess, so a software rasteriser starts at Low
+     * rather than drawing, fetching and loading High's first.
+     */
+    readonly graphics?: GraphicsSettings | ((gpu: string) => GraphicsSettings);
     /** The pixel ratio and fps caps beside them; absent, `DEFAULT_GRAPHICS_LIMITS`. */
     readonly limits?: GraphicsLimits;
     /** Absent, `CAMP_3D.look.defaultTime` (golden hour). */
@@ -199,7 +205,6 @@ export class Camp3dScene {
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
-        this.graphics = options.graphics ?? graphicsPreset('high');
         this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
         this.frameCap.setFps(this.limits.fpsCap);
         this.field = options.field;
@@ -207,6 +212,9 @@ export class Camp3dScene {
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
         this.renderer = this.createRenderer(canvas);
+        // The settings, once the context can say which GPU it runs on.
+        const graphics = options.graphics;
+        this.graphics = typeof graphics === 'function' ? graphics(webglGpuRenderer(this.renderer)) : graphics ?? graphicsPreset('high');
         // A tiered model is fetched at the preset's tier; `setGraphics` swaps it live.
         this.models = new PmdModelLibrary({
             ...options.models,
@@ -276,9 +284,20 @@ export class Camp3dScene {
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
 
-    /** The GPU boundary; headless tests keep the real camp, frame loop and camera. */
+    /**
+     * The GPU boundary; headless tests keep the real camp, frame loop and camera.
+     *
+     * No multisampled canvas (`antialias: false`, the room's and the lake's
+     * choice too). Every preset from Medium up draws through the post chain,
+     * whose own target is 4x MSAA (`CAMP_3D.post.msaaSamples`), so the
+     * canvas's samples were paid for and thrown away there. That left Low,
+     * the preset for the weakest devices, as the only one they ever showed
+     * in, and on a software rasteriser four samples a pixel is most of a
+     * frame (build-sites 41593141075: CI's SwiftShader drew the camp at Low
+     * too slowly for one screenshot in ten seconds).
+     */
     protected createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-        return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+        return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     }
 
     /** The post chain's own lazy chunk; a spec hands in its own. */

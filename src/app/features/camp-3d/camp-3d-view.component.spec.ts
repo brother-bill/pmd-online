@@ -51,7 +51,8 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(options.source.frame()).toEqual(campFrame());
             expect(options.field.cols).toBe(campTestField().cols);
             expect(options.gardenDay).toBe('2026-11-02');
-            expect(options.graphics).toEqual(graphicsPreset('high'));
+            // The settings are asked for once the context exists (High is the chosen preset here).
+            expect(rig.scene().currentGraphics).toEqual(graphicsPreset('high'));
             expect(options.limits).toEqual(DEFAULT_GRAPHICS_LIMITS);
             // The library reads the tier manifest and the 2D camp's prefetched bytes through the shared service.
             expect(typeof options.models?.manifest).toBe('function');
@@ -332,6 +333,19 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
             TestBed.tick();
             expect(scene().setGraphics).toHaveBeenLastCalledWith(graphicsPreset('medium'));
+        });
+
+        it('builds the camp at the guess: a software rasteriser\'s first frame, models and post chain are Low\'s, never High\'s', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto', gpu: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)' });
+            // Before any 3D view, a desktop's blind guess is High.
+            expect(rig.graphics.preset()).toBe('high');
+            await rig.settle();
+            expect(rig.scene().gpuRenderer).toHaveBeenCalledOnce();
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'low', probed: false });
+            // The scene was built at Low (its model tier with it), not told afterwards.
+            expect(rig.scene().currentGraphics).toEqual(graphicsPreset('low'));
+            TestBed.tick();
+            expect(rig.scene().setGraphics).not.toHaveBeenCalledWith(graphicsPreset('high'));
         });
 
         it('measures nothing while a preset is chosen', async () => {
