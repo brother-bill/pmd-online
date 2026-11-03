@@ -126,6 +126,12 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 `pnpm run probe:signaling` runs a related probe that lives with its audit,
 [`docs/audit/probe-signaling-relays.mjs`](../docs/audit/probe-signaling-relays.mjs).
 
+## The e2e build (`e2e-build.mjs`)
+
+| File | `pnpm run` | Job |
+|---|---|---|
+| [`e2e-build.mjs`](e2e-build.mjs) | `e2e:build`, and `e2e:serve`'s `--check-built` | `ng build --configuration e2e` with an exit watchdog: a build that printed its output location and has not exited 60s later is killed and judged by what it printed (#3563). `--check-built` fails at once when there is no build for Playwright's webServer to serve |
+
 ## Title film (`title-film/`, `title-capture/`)
 
 The title screen's intro video, trailer and wordmark. Neither has a
@@ -162,5 +168,6 @@ P4-1). No `package.json` script.
 | [`author-zone-collision.spec.ts`](author-zone-collision.spec.ts) | `test:dir scripts` |
 | [`assets/*.spec.ts`](assets/) | `test:asset-attribution`, and `test:dir scripts` |
 | [`patch-notes/patch-notes.test.mjs`](patch-notes/patch-notes.test.mjs) | `test:patch-notes` |
-| [`playwright-ci-policy.test.mjs`](playwright-ci-policy.test.mjs) | — (`node --test scripts/playwright-ci-policy.test.mjs`) |
+| [`playwright-ci-policy.test.mjs`](playwright-ci-policy.test.mjs) | `test:e2e-config` (also a step of `pnpm run test`) |
+| [`e2e-build.test.mjs`](e2e-build.test.mjs) | `test:e2e-config` (also a step of `pnpm run test`) |
 | [`beatmap_test.py`](beatmap_test.py) | — (`python3 -m unittest discover -s scripts -p beatmap_test.py`; needs numpy) |
