@@ -141,6 +141,8 @@ interface LiveScene {
     leaveDebugRun?: () => void;
     /** `DungeonScene.floorLiveForDebug`: built as `floor` (when named), the engine at the leader's prompt. */
     floorLiveForDebug?: (floor?: number) => boolean;
+    /** `BaseScene.rebuildDebugScene`: restart this scene and resolve once the new visit's `onCreate` has settled. */
+    rebuildDebugScene?: () => Promise<void>;
 }
 
 /** Who the dev slot's team is: the real save's leader, nature and Partner when it has them. */
@@ -782,8 +784,15 @@ export class StoryDevService {
     async enterScene(key: MapPreviewSceneKey): Promise<boolean> {
         const current = this.currentScene();
         if (!current) return false;
-        if (current.scene.key === key) current.scene.restart({});
-        else await current.transitionTo(key as Scenes, await this.loadScene(key), {});
+        // A restart keeps the key and the instance, so polling either says
+        // "arrived" while the old visit is still standing, and a station
+        // opened then belongs to a visit about to end: the board's posting
+        // showed and its beat was never written (build-sites 41583704764).
+        // Wait for the NEW visit's create instead, as `resetGame` does.
+        if (current.scene.key === key) {
+            if (current.rebuildDebugScene) await current.rebuildDebugScene();
+            else current.scene.restart({});
+        } else await current.transitionTo(key as Scenes, await this.loadScene(key), {});
         return this.waitFor(() => this.currentScene()?.scene.key === key);
     }
 

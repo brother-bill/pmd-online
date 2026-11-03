@@ -1,4 +1,4 @@
-import { autoThreeQuality, type ThreeQualityBench, type ThreeQualitySettingService } from './three-quality.service';
+import { autoThreeQuality, type ThreeQuality, type ThreeQualityBench, type ThreeQualitySettingService } from './three-quality.service';
 
 /** A scene that can time its own frames for a while (`LakesideScene.bench`). */
 export interface BenchableScene {
@@ -44,10 +44,12 @@ export class ThreeAutoQuality {
                 this.measuring = false;
                 return;
             }
+            const wasHidden = watchHidden();
             void current.bench(this.config.sampleMs).then(bench => {
                 this.measuring = false;
+                const hidden = wasHidden();
                 if (bench && this.setting.mode() === 'auto') {
-                    this.setting.recordAuto(autoThreeQuality(bench, this.config.minFps));
+                    this.setting.recordAuto(autoVerdict(bench, this.config.minFps, hidden));
                 }
             });
         }, this.config.warmupMs);
@@ -63,4 +65,33 @@ export class ThreeAutoQuality {
     private wanted(): boolean {
         return this.setting.mode() === 'auto' && this.setting.autoPicked() === null;
     }
+}
+
+/**
+ * Auto's verdict on one bench window. `autoThreeQuality` reads a window with
+ * no frame as no measurement and keeps Full, which is right for a hidden tab
+ * (the browser stops animation frames there). On a page that stayed VISIBLE,
+ * a whole window without one frame is a device under half a frame a second
+ * at Full, and it steps down like any other under `minFps`. Before, the
+ * slowest devices were the ones Auto never stepped down: CI's software GL
+ * (`--disable-gpu`) drew the Forest camp's first Full frame and no second
+ * one in ten seconds (build-sites 41583704764).
+ */
+export function autoVerdict(bench: ThreeQualityBench, minFps: number, hidden: boolean): ThreeQuality {
+    if (bench.frames === 0 && !hidden) return 'light';
+    return autoThreeQuality(bench, minFps);
+}
+
+/** Watch the page from now on; the returned read says whether it was hidden at any point, and stops watching. */
+function watchHidden(doc: Document | undefined = globalThis.document): () => boolean {
+    if (!doc) return () => false;
+    let hidden = doc.visibilityState === 'hidden';
+    const seen = (): void => {
+        if (doc.visibilityState === 'hidden') hidden = true;
+    };
+    doc.addEventListener('visibilitychange', seen);
+    return () => {
+        doc.removeEventListener('visibilitychange', seen);
+        return hidden || doc.visibilityState === 'hidden';
+    };
 }

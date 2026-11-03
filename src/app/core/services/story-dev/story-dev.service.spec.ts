@@ -44,7 +44,10 @@ import { StoryDevStateService } from './story-dev-state.service';
  *   the write, with the browser's "applying" flag already down, so the
  *   entry flow's `hub-enter` moment runs on the new save.
  * - an interaction (A1-8a, the job board): the square restarted, then the
- *   board station opened once the walker has control and no dialog is up.
+ *   board station opened once the NEW visit is created, the walker has
+ *   control and no dialog is up. A restart keeps the scene's key and its
+ *   old walker, so a board opened before the new visit belonged to the old
+ *   one and never wrote its beat.
  *
  * A jump that throws is a refusal the panel shows ('failed'), reported to
  * the crash reports; it used to leave the panel closed and nothing on
@@ -88,6 +91,13 @@ function make(opts: { origin?: Scenes; throwOnWrite?: boolean } = {}) {
                 }, 3 * POLL_MS);
             }),
         },
+        // `BaseScene.rebuildDebugScene`: the restart, then the new visit's
+        // create a beat later. Until then the OLD walker still reads as free.
+        rebuildDebugScene: vi.fn(async () => {
+            scene.scene.restart({});
+            await new Promise(resolve => setTimeout(resolve, 5 * POLL_MS));
+            calls.push('square rebuilt');
+        }),
         player: { inputLocked: false },
         cutsceneActive: false,
         transitionTo: vi.fn(async (key: Scenes) => {
@@ -386,7 +396,7 @@ describe('StoryDevService — Play travels where the point plays', () => {
         expect(calls).not.toContain('beat act1.vignette-bell');
     });
 
-    it('an interaction point restarts the square, then opens the board once the walker has control', async () => {
+    it('an interaction point restarts the square, then opens the board on the NEW visit once the walker has control', async () => {
         const fixture = make();
         dispose = fixture.dispose;
         const { service, scene, calls, pointIndex } = fixture;
@@ -395,7 +405,7 @@ describe('StoryDevService — Play travels where the point plays', () => {
 
         expect(result).toBeNull();
         expect(scene.openStation).toHaveBeenCalledWith('board');
-        expect(calls.slice(calls.indexOf('restart {}'))).toEqual(['restart {}', 'dialogs closed', 'station board']);
+        expect(calls.slice(calls.indexOf('restart {}'))).toEqual(['restart {}', 'dialogs closed', 'square rebuilt', 'station board']);
         expect(calls).toContain('beat act1.vignette-bell');
     });
 

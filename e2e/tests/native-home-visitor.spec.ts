@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import { test, expect } from '../helpers/fixtures';
-import { openApp } from '../helpers/boot';
+import { enterPlot, openApp } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
 import EN from '../../public/i18n/en.json';
 
@@ -149,7 +149,11 @@ test('an anonymous account-home visit renders native geometry and preserves the 
         await test.info().attach('Native account-home render facts', { contentType: 'application/json',
             body: JSON.stringify({ own, guest, owner: response.owner, rooms: response.layout.rooms, requests }) });
         await openApp(page); await page.getByRole('option', { name: /^play$/i }).press('Enter');
-        await page.waitForFunction(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.currentScene() === 'PlotScene');
+        // Since #1228 a welcomed owner's Play stands in the square's plaza
+        // (`HomeArrivalService.coldStartAtHome`); the owned plot is one road west.
+        await page.waitForFunction(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.currentScene() === 'HubWorldScene');
+        await waitForPlayerControl(page);
+        await enterPlot(page);
         await waitForPlayerControl(page);
         await readyBase(page, 'energetic-forest', 5, 5); await nativePainting(page, 'energetic-forest', 480, 336);
     } finally {
