@@ -75,10 +75,11 @@ export type LineOutcome = 'read' | 'scene' | 'choice' | 'settled';
  * asserted before the press that acknowledges it, i.e. on the rendered line
  * the player reads (the box holds only typed text). `encounter`: stop
  * without reading once a boss encounter reaches that step or its outcome
- * (`awaitStoryLine`).
+ * (`awaitStoryLine`). `opens`: stop without reading once an element matching
+ * this selector is in the page, the dialog a talk opens after its last line.
  */
 export async function advanceReadyLine(page: Page,
-    options: { beat?: string; shows?: string; encounter?: EncounterEnd } = {}): Promise<LineOutcome> {
+    options: { beat?: string; shows?: string; encounter?: EncounterEnd; opens?: string } = {}): Promise<LineOutcome> {
     // The beach cutscene can close its story box while actors are staged. Wait
     // on the rendered owner or scene transition; the test's existing 90s case
     // budget remains the outer bound. `beat` is the caller's "the scene is
@@ -89,7 +90,7 @@ export async function advanceReadyLine(page: Page,
     while (true) {
         found = await page.evaluate(awaitStoryLine, { token, beat: options.beat ?? null,
             sliceMs: boundedByBudget(BOX_WAIT_SLICE_MS), shows: options.shows ?? null,
-            encounter: options.encounter ?? null });
+            encounter: options.encounter ?? null, opens: options.opens ?? null });
         if (found !== 'waiting') break;
         await throwIfOutOfTime(page, 'waiting for the next story line');
     }

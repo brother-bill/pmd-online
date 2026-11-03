@@ -179,16 +179,25 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
         // Back in the arena the sealed bout plays again — the same seed, the
         // same use, the token still spent — and settles on the winner the
         // receipt sealed.
-        await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
+        const scoreboard = page.getByTestId('colosseum-scoreboard');
+        await expect(scoreboard).toBeVisible({ timeout: 30_000 });
+        // Held on P while it is read: the replay is bout 1 at 3x, over in
+        // seconds, and the scoreboard (with its speed buttons) and the sealed
+        // record are gone the moment it settles. Read after an end, the speed
+        // check waited out its 10s and the record read `sealed: null`.
+        await page.keyboard.press('p');
+        await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         const replay = (await colosseum(page))!;
         expect(replay.run).toMatchObject({ id, rev, items: [], sealed: { seed, uses } });
         // The starter picked before the reload is still the army.
         expect(replay.run!.army).toEqual([{ species: starter, from: 'starter' }]);
         expect(replay.sealedWinner).toBe(before.sealedWinner);
-        await expect(page.getByTestId('colosseum-speed-3')).toHaveAttribute('aria-pressed', 'true');
+        await expect(scoreboard.getByTestId('colosseum-speed-3')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.getByTestId('colosseum-3d-canvas')).toBeHidden();
-        // The use is replayed, never asked for again: the bout plays through
-        // to its result with no item panel in its way.
+        // The use is replayed, never asked for again: P plays the bout on
+        // through to its result with no item panel in its way.
+        await page.keyboard.press('p');
+        await expect(page.getByTestId('colosseum-paused')).toHaveCount(0);
         await expect(page.getByTestId('colosseum-result')).toBeVisible({ timeout: 60_000 });
         await expect(items).toHaveCount(0);
 

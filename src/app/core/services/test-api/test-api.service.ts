@@ -40,6 +40,7 @@ import { StoryStateService } from '../story/story-state.service';
 import { DungeonRunService } from '../dungeon-run/dungeon-run.service';
 import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import type { DarknessLevel } from '../../../shared/config/dungeon-registry';
+import { sceneHasHubMenu } from '../../../shared/config/scene-registry';
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
@@ -55,6 +56,7 @@ import type { IDungeonAnimationDriver } from '../../../shared/lib/dungeon/dungeo
 import { SceneService } from '../scene/scene.service';
 import { Scenes } from '../../../shared/enums/scenes';
 import { DialogService } from '../dialog/dialog.service';
+import { HubMenuService } from '../hub-menu/hub-menu.service';
 import { KecleonShopDialogComponent } from '../../../shared/components/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { StorageDialogComponent } from '../../../shared/components/dialog/storage-dialog/storage-dialog.component';
 import { TeamManagementDialogComponent } from '../../../shared/components/dialog/team-management-dialog/team-management-dialog.component';
@@ -329,6 +331,7 @@ export class TestApiService {
     private readonly assets = inject(AssetService);
     private readonly scenes = inject(SceneService);
     private readonly dialogs = inject(DialogService);
+    private readonly hubMenu = inject(HubMenuService);
     private readonly camps = inject(CampsService);
     private readonly homes = inject(HomeService);
     private readonly homeVisits = inject(HomeVisitStore);
@@ -1095,6 +1098,28 @@ export class TestApiService {
 
             /** Active Phaser scene key (e.g. 'HubWorldScene') — routing asserts. */
             currentScene: () => this.scenes.getCurrentScene()?.scene.key ?? null,
+
+            /**
+             * The Tab / START menu: is it up, and would Tab open it now?
+             * `canOpen` is the component's own gate (the scene has the menu,
+             * no dialog is open, the scene's veto is quiet) and is false
+             * while the menu is up. Tab TOGGLES, so a spec waits on
+             * `canOpen` and presses once: pressing again because the menu
+             * had not painted within a second closed it on a slow runner
+             * (`e2e/helpers/hub-menu.ts`).
+             */
+            hubMenu: () => {
+                const open = this.hubMenu.open();
+                const key = this.scenes.getCurrentScene()?.scene.key;
+                return {
+                    open,
+                    canOpen:
+                        !open &&
+                        sceneHasHubMenu(key) &&
+                        !this.dialogs.hasOpenDialogs() &&
+                        this.hubMenu.sceneAllows(),
+                };
+            },
 
             // ─── party orders + leader switch (doc 30 §1.5) ───
             /**

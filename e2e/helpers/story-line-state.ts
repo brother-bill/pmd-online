@@ -82,7 +82,8 @@ export function lineState({ owner, want, shows }: { owner?: LineOwner; want: Lin
  *  - 'scene': the scene changed since this wait (`token`) began;
  *  - 'choice': the box is showing replies, which no press here may pick
  *    (a prompt line still typing, `data-prompt`, is waited on until then);
- *  - 'settled': `beat` is recorded (asked first, then once a slice);
+ *  - 'settled': `beat` is recorded (asked first, then once a slice), or
+ *    `encounter` / `opens` answered (below);
  *  - 'waiting': the slice ran out with none of these;
  *  - 'lineless': a Continue with no line text, which a reader must not press;
  *  - 'typing' / 'ready': a line was captured onto the window (box, line, its
@@ -96,12 +97,18 @@ export function lineState({ owner, want, shows }: { owner?: LineOwner; want: Lin
  * has no beat to wait for, and a gap between two of its batches is not its
  * end (`boss-encounters`, `boss-arena-ambience`).
  *
+ * `opens` ends the wait with 'settled', each frame and before any box, once
+ * an element matching that selector is in the page: the dialog a talk opens
+ * when its last line closes (Marowak's line, then `app-dojo-dialog`). A talk
+ * that ends in a dialog records no beat either, and without it the wait for
+ * a next line ran on until the test's own budget.
+ *
  * One call replaces the scene read, the box wait, the capture, the handle
  * read and the state read that each cost a trip of their own a line.
  */
-export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = null }:
+export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = null, opens = null }:
     { token: string; beat: string | null; sliceMs: number; shows: string | null;
-        encounter?: EncounterEnd | null }): Promise<string> {
+        encounter?: EncounterEnd | null; opens?: string | null }): Promise<string> {
     const w = window as any;
     const api = w.__pmdTestApi;
     if (w.__pmdStoryWait?.token !== token) w.__pmdStoryWait = { token, scene: api.currentScene() };
@@ -115,6 +122,7 @@ export async function awaitStoryLine({ token, beat, sliceMs, shows, encounter = 
                 ? !document.querySelector('app-story-text-dialog') && !!state?.outcome
                 : state?.step === encounter.step) return 'settled';
         }
+        if (opens !== null && document.querySelector(opens)) return 'settled';
         if (api.currentScene() !== scene) return 'scene';
         const box = document.querySelector('app-story-text-dialog');
         if (box?.querySelector('.choice-option')) return 'choice';

@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
+import { advanceReadyLine } from '../helpers/tutorial-story';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 
 /**
@@ -26,7 +27,7 @@ import { BALANCE } from '@pmd-app/shared/config/balance.config';
  *   (the pick by Enter and surviving a reload are `colosseum-reload`'s,
  *   the arrows' and the pad's walk `colosseum-hud-run.component.spec`'s);
  * - To the sand opens the placement, and its Start seals a bout the arena
- *   plays out at 3×;
+ *   plays out at 3×, held on the pause key (P) while it is looked at;
  * - the settle is the sealed winner, once: a win's prize into the purse, a
  *   loss's heart, carried Poké untouched; Continue moves the run on to the
  *   recruit, and the one new Pokémon joins the army;
@@ -121,12 +122,16 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         await page.evaluate(() => {
             void (window as any).__pmdTestApi.openDistrictStation('dojo');
         });
+        // Marowak's returning line, if he has one, then the mat list. Read
+        // with `advanceReadyLine`, which presses only a Continue it captured
+        // and focused in the page: the loop it replaced pressed Enter
+        // whenever the box looked visible, and a press that landed after
+        // the line closed went to the dojo dialog opening behind it.
         const dojo = page.locator('app-dojo-dialog');
-        await expect(async () => {
-            const story = page.locator('app-story-text-dialog');
-            if (await story.isVisible()) await page.keyboard.press('Enter');
-            await expect(dojo).toBeVisible({ timeout: 1500 });
-        }).toPass({ timeout: 30_000 });
+        for (let line = 0; line < 12; line++) {
+            if ((await advanceReadyLine(page, { opens: 'app-dojo-dialog' })) === 'settled') break;
+        }
+        await expect(dojo).toBeVisible();
         await expect(dojo.getByRole('tab', { name: 'Mazes' })).toBeVisible();
         await expect(dojo.getByRole('tab', { name: 'Colosseum' })).toHaveCount(0);
         await page.keyboard.press('Escape');
@@ -189,11 +194,21 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         await page.getByTestId('colosseum-to-sand').click();
         const placement = page.getByTestId('colosseum-placement');
         await placement.getByRole('button', { name: 'Start the bout' }).click();
-        await expect(page.getByTestId('colosseum-scoreboard')).toBeVisible({ timeout: 30_000 });
+        const scoreboard = page.getByTestId('colosseum-scoreboard');
+        await expect(scoreboard).toBeVisible({ timeout: 30_000 });
+        // Held on its key (P) at once: bout 1 is a 1v1 the army is tuned to
+        // win and can be over in seconds at 3x (`colosseum-reload`'s header).
+        // The scoreboard and its speed buttons exist only while the bout
+        // plays, so a click on 3x that came after the end waited out the
+        // test's 90s. Paused, the bout waits for every assertion below.
+        await page.keyboard.press('p');
+        await expect(page.getByTestId('colosseum-paused')).toBeVisible();
         const sealed = (await colosseum(page))!;
         expect(sealed.phase).toBe('bout');
         expect(sealed.run!.sealed).toMatchObject({ bout: 0 });
-        await page.getByTestId('colosseum-speed-3').click();
+        // 3x is the solo default: the scoreboard says so rather than being
+        // clicked (the buttons' clicks are `colosseum-hud`'s unit spec's).
+        await expect(scoreboard.getByTestId('colosseum-speed-3')).toHaveAttribute('aria-pressed', 'true');
 
         // ── the 3D view, on its key, mid-bout, and back: one bout, two pictures ──
         // (the settle below is still the sealed winner, so the switch changed
@@ -205,6 +220,10 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
         await page.keyboard.press('j');
         await expect(page.getByTestId('colosseum-3d-canvas')).toBeHidden();
         await expect(view).toHaveAttribute('aria-pressed', 'false');
+        // Still the same bout, still held; P plays it on.
+        await expect(scoreboard).toBeVisible();
+        await page.keyboard.press('p');
+        await expect(page.getByTestId('colosseum-paused')).toHaveCount(0);
 
         // ── the settle ──
         const result = page.getByTestId('colosseum-result');
