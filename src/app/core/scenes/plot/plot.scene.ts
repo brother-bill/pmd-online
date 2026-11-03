@@ -2245,9 +2245,9 @@ export class PlotScene extends DistrictScene {
      *
      * The yard's own furniture is deliberately NOT in this list. Its verbs are
      * a FALLBACK, not a competitor: the door and the sign are the way into the
-     * house and off the plot, and a stump stool standing a few px closer must
-     * never bury either (doc 31 §2.3). Precedence, not distance — so it hangs
-     * off the end of the shared pass below rather than inside it.
+     * house and off the plot (doc 31 §2.3), so an anchor in reach keeps the
+     * key unless the walker is nearer the piece than the anchor — standing
+     * at the door always gives the door (`yardPieceNearerThanAnchor`).
      */
     protected override promptTargets(): DistrictPromptTarget[] {
         return (Object.entries(this.anchors) as [PlotAnchorKey, MapPoint][])
@@ -2315,13 +2315,23 @@ export class PlotScene extends DistrictScene {
 
         // Outside: the shared nearest-within-radius pass over the anchors.
         super.updatePrompt();
+        const yard = this.yardInteractionAt(sprite.x, sprite.y);
         if (this.nearestTarget) {
-            this.yardInteraction = undefined;
-            return;
+            // An anchor in reach keeps the key — unless the walker is plainly
+            // at a yard piece instead. A tier-1 yard (5x5, door in the middle)
+            // lies almost wholly inside the door's walkUpPromptRadiusPx, so
+            // "anchor always wins" left every yard piece dead there (#3590).
+            // Standing nearer the door than the piece still gives the door.
+            if (!yard || !this.yardPieceNearerThanAnchor(yard, sprite.x, sprite.y)) {
+                this.yardInteraction = undefined;
+                return;
+            }
+            this.nearestTarget = null;
+            this.promptAnchor = null;
         }
-        // Nothing authored within reach: the yard's own furniture can answer
-        // for the key.
-        this.yardInteraction = this.yardInteractionAt(sprite.x, sprite.y);
+        // Nothing authored within reach, or a yard piece nearer than it: the
+        // yard's own furniture answers for the key.
+        this.yardInteraction = yard;
         if (this.yardInteraction) {
             this.interactPrompt
                 .setText(this.interactionPrompt(this.interactionLabel(this.yardInteraction)))
@@ -3206,6 +3216,22 @@ export class PlotScene extends DistrictScene {
     }
 
     /** The same question in the yard, asked from where the leader stands. */
+    /**
+     * Whether the yard piece `interaction` hit is nearer the walker than the
+     * anchor the shared pass chose — the one case a piece outranks an anchor
+     * (see `updatePrompt`). Measured to the centre of the cell the search hit.
+     */
+    private yardPieceNearerThanAnchor(interaction: HomeInteraction, worldX: number, worldY: number): boolean {
+        const anchor = this.promptTargets().find(target => target.key === this.nearestTarget);
+        if (!anchor) return true;
+        const { cell } = interaction.target;
+        const topLeft = cellToWorld(this.yardOrigin, cell.x, cell.y);
+        const bottomRight = cellToWorld(this.yardOrigin, cell.x + 1, cell.y + 1);
+        const pieceX = (topLeft.x + bottomRight.x) / 2;
+        const pieceY = (topLeft.y + bottomRight.y) / 2;
+        return Math.hypot(pieceX - worldX, pieceY - worldY) < Math.hypot(anchor.x - worldX, anchor.y - worldY);
+    }
+
     private yardInteractionAt(worldX: number, worldY: number): HomeInteraction | undefined {
         const room = this.yardRoom();
         if (!room || !this.yardSet) return undefined;
