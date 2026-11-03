@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { TranslationService } from '@singularity/ngx-utils';
+import { enInstant } from '../../../../../testing/en-pack';
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 
 /**
@@ -62,7 +64,10 @@ describe('dialog accessible name', () => {
     }
 
     beforeEach(() => {
-        TestBed.configureTestingModule({});
+        TestBed.configureTestingModule({
+            // The frame's header X is named through it.
+            providers: [{ provide: TranslationService, useValue: { instant: enInstant } }],
+        });
         service = TestBed.inject(DialogService);
     });
 

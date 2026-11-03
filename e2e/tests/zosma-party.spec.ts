@@ -13,6 +13,7 @@ import {
     waitForHub,
 } from '../helpers/boot';
 import { waitForPlayerControl } from '../helpers/walk';
+import { closeDialog } from '../helpers/close-dialog';
 import { mirrorAssets } from '../helpers/asset-mirror';
 import { routeTickets, startWorldRelay } from '../helpers/world-relay';
 import type { WorldRelay } from '../helpers/world-relay';
@@ -191,8 +192,7 @@ async function openRoster(page: Page): Promise<Locator> {
 }
 
 async function closeRoster(roster: Locator): Promise<void> {
-    await roster.getByRole('button', { name: /^close$/i }).click();
-    await expect(roster).toBeHidden();
+    await closeDialog(roster);
 }
 
 /**

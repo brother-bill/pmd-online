@@ -83,7 +83,8 @@ describe('GraphicsNoticeDialogComponent', () => {
         expect(text).toContain('Use graphics acceleration when available');
         expect(text).toContain('Firefox');
         expect(root.querySelector('.warn')).toBeNull();
-        const buttons = root.querySelectorAll('button');
+        // Its own button; the frame's header X is the dialog-wide Close.
+        const buttons = root.querySelectorAll<HTMLButtonElement>('button:not([data-pmd-frame-close])');
         expect(buttons).toHaveLength(1);
         buttons[0].click();
         expect(close).toHaveBeenCalled();

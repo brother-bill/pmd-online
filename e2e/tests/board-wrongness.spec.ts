@@ -1,6 +1,7 @@
 import type { Page, Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { waitForPlayerControl } from '../helpers/walk';
+import { closeDialog } from '../helpers/close-dialog';
 import EN from '../../public/i18n/en.json';
 
 const COPY = EN.story.act1.wrongness1;
@@ -43,8 +44,7 @@ async function openBoard(page: Page): Promise<Locator> {
 }
 
 async function closeBoard(page: Page, board: Locator): Promise<void> {
-    await board.getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(board).toBeHidden();
+    await closeDialog(board);
     await waitForPlayerControl(page);
 }
 
