@@ -51,8 +51,8 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
 export default class SuiteBudgetReporter implements Reporter {
     private readonly budgetMs = budgetMinutes(process.env) * 60_000;
     /**
-     * Playwright builds its reporters before the webServer build and global
-     * setup, so the gap from here to `onBegin` is that setup.
+     * Playwright builds its reporters before the webServer starts and global
+     * setup runs, so the gap from here to `onBegin` is that setup.
      */
     private readonly createdAt = Date.now();
     private beganAt = 0;
@@ -70,7 +70,7 @@ export default class SuiteBudgetReporter implements Reporter {
     }
 
     /**
-     * A whole-run timeout during the webServer build still lands here:
+     * A whole-run timeout during the webServer's start still lands here:
      * Playwright 1.60's InternalReporter calls `onBegin` with an empty root
      * suite just before `onEnd` when the run never began.
      */
