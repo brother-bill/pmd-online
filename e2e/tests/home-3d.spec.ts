@@ -632,7 +632,17 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     await settingsRow.click();
     const quality = page.getByRole('radiogroup', { name: 'Quality' });
     await quality.getByRole('radio', { name: 'High', exact: true }).check();
-    await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
+    // On a software rasteriser (CI's --disable-gpu) building the desktop
+    // model library at High takes minutes under four workers (build-sites
+    // 41612399282 spent the test's whole 180s here), and Auto never picks
+    // High there for a player. So there the choice is checked, not the build.
+    const software = /swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '');
+    if (software) {
+        await expect.poll(async () => { const g = await graphics(); return { preset: g.preset, tier: g.tier }; })
+            .toEqual({ preset: 'high', tier: 'desktop' });
+    } else {
+        await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
+    }
     await quality.getByRole('radio', { name: 'Low', exact: true }).check();
     await expect.poll(graphics).toEqual({ preset: 'low', tier: 'phone', libraryTier: 'phone' });
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem('pmd:graphics') ?? '{}'))).toMatchObject({ mode: 'low' });
