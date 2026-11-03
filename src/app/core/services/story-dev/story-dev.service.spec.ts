@@ -409,6 +409,19 @@ describe('StoryDevService — Play travels where the point plays', () => {
         expect(calls).toContain('beat act1.vignette-bell');
     });
 
+    it('a square whose rebuild never settles is the travel refusal, and no board opens on the old visit', async () => {
+        const fixture = make();
+        dispose = fixture.dispose;
+        const { service, scene, pointIndex } = fixture;
+        scene.rebuildDebugScene.mockImplementation(() => new Promise<void>(() => undefined));
+
+        const result = await settle(service.jumpTo(pointIndex('act1.wrongness-posted'), { travel: true }), 70_000);
+
+        expect(result).toBe('travel');
+        expect(scene.openStation).not.toHaveBeenCalled();
+        expect(service.busy()).toBe(false);
+    });
+
     it('a point reached from a district enters the square instead of restarting it', async () => {
         const fixture = make({ origin: Scenes.DistrictNorth });
         dispose = fixture.dispose;

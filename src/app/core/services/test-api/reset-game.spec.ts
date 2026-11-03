@@ -6,7 +6,6 @@ vi.mock('phaser', async () =>
 import Phaser from 'phaser';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { CAMP_RENDERER_STORAGE_KEY, CampRendererPreferenceService } from '../home/camp-renderer-preference.service';
-import { ThreeQualitySettingService } from '../../../shared/lib/three/three-quality.service';
 import { Subject } from 'rxjs';
 import { signal } from '@angular/core';
 import { Home3dWalkService } from '../home/home-3d-walk.service';
@@ -32,10 +31,6 @@ const testWindow = window as unknown as {
         homeRendererPreference: {
             clear(): void;
             state(): { choice: '2d' | '3d' | null; renderer: '2d' | '3d' };
-        };
-        threeQuality: {
-            set(mode: 'auto' | 'full' | 'light'): void;
-            state(): { mode: 'auto' | 'full' | 'light'; autoPicked: 'full' | 'light' | null };
         };
     };
 };
@@ -87,8 +82,6 @@ function setup() {
     vi.spyOn(homeRenderer, 'setRenderer');
     const campRenderer = new CampRendererPreferenceService();
     vi.spyOn(campRenderer, 'setRenderer');
-    const threeQuality = new ThreeQualitySettingService();
-    vi.spyOn(threeQuality, 'setMode');
     const camp3dWalk = { close: vi.fn(async () => { order.push('camp 3d closed'); }), dismissInterruption: vi.fn() };
     const service = Object.create(TestApiService.prototype) as TestApiService;
     Object.assign(service, {
@@ -98,7 +91,6 @@ function setup() {
         run: { clearLastRunLog: vi.fn(), endRun: vi.fn() },
         homeRenderer,
         campRenderer,
-        threeQuality,
         camp3dWalk,
         colosseumGate: { useTestGate: vi.fn() },
         colosseumView: { setChoice: vi.fn(), close: vi.fn(async () => {}) },
@@ -127,7 +119,7 @@ function setup() {
         (HubWorldScene.prototype as unknown as {
             runStoryScene(this: HubWorldScene, script: StoryScript, portraits: number[], body: () => Promise<void>): Promise<void>;
         }).runStoryScene.call(hub, {} as StoryScript, [], script);
-    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, threeQuality, camp3dWalk, service, setCurrent: (value: unknown) => { current = value; } };
+    return { api, reset, hub, scene, loop, render, order, save, story, batch, afterOpened, homeRenderer, campRenderer, camp3dWalk, service, setCurrent: (value: unknown) => { current = value; } };
 }
 
 async function drain() { await vi.runAllTimersAsync(); }
@@ -160,20 +152,6 @@ describe('installed resetGame lifecycle', () => {
         expect(h.camp3dWalk.dismissInterruption).toHaveBeenCalledOnce();
         expect(h.order.indexOf('camp 3d closed')).toBeLessThan(h.order.indexOf('wipe'));
         localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
-    });
-
-    it('puts a 3D quality a test pinned back to Auto, and leaves an unpinned one and its verdict alone', async () => {
-        const h = setup();
-        h.threeQuality.recordAuto('light');
-        await h.reset();
-        expect(h.threeQuality.setMode).not.toHaveBeenCalled();
-        expect(h.threeQuality.autoPicked()).toBe('light');
-
-        h.api.threeQuality.set('light');
-        expect(h.api.threeQuality.state()).toEqual({ mode: 'light', autoPicked: 'light' });
-        await h.reset();
-        expect(h.api.threeQuality.state()).toEqual({ mode: 'auto', autoPicked: null });
-        localStorage.removeItem('pmd:3d-quality');
     });
 
     it('settles real story batches and staging before wiping, restoring input', async () => {

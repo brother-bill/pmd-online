@@ -68,6 +68,23 @@ describe('ThreeAutoQuality', () => {
         expect(view.bench).not.toHaveBeenCalled();
     });
 
+    it('records Light at once on a software rasteriser, without a bench at Full', async () => {
+        const s = setting();
+        const view = { ...scene({ fps: 60, frames: 120 }), gpuRenderer: () => 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)' };
+        new ThreeAutoQuality(s, CONFIG).measure(() => view);
+        expect(s.recordAuto).toHaveBeenCalledWith('light');
+        await vi.advanceTimersByTimeAsync(CONFIG.warmupMs);
+        expect(view.bench).not.toHaveBeenCalled();
+
+        // A real GPU, or one the browser hides, is benched as before.
+        const hardware = setting();
+        const gpu = { ...scene({ fps: 60, frames: 120 }), gpuRenderer: () => 'ANGLE (NVIDIA GeForce RTX 3070)' };
+        new ThreeAutoQuality(hardware, CONFIG).measure(() => gpu);
+        await vi.advanceTimersByTimeAsync(CONFIG.warmupMs);
+        expect(gpu.bench).toHaveBeenCalledOnce();
+        expect(hardware.recordAuto).toHaveBeenCalledWith('full');
+    });
+
     it('steps down when a visible page drew no frame in the window, and keeps Full when the page was hidden', async () => {
         const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
         try {

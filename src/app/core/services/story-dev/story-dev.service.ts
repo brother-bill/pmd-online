@@ -788,10 +788,13 @@ export class StoryDevService {
         // "arrived" while the old visit is still standing, and a station
         // opened then belongs to a visit about to end: the board's posting
         // showed and its beat was never written (build-sites 41583704764).
-        // Wait for the NEW visit's create instead, as `resetGame` does.
+        // Wait for the NEW visit's create instead, as `resetGame` does, and
+        // no longer than any other arrival: an old visit whose work never
+        // settles is the `travel` refusal, not a panel left busy forever.
         if (current.scene.key === key) {
-            if (current.rebuildDebugScene) await current.rebuildDebugScene();
-            else current.scene.restart({});
+            if (current.rebuildDebugScene) {
+                if (!(await this.within(current.rebuildDebugScene()))) return false;
+            } else current.scene.restart({});
         } else await current.transitionTo(key as Scenes, await this.loadScene(key), {});
         return this.waitFor(() => this.currentScene()?.scene.key === key);
     }
@@ -940,6 +943,19 @@ export class StoryDevService {
             const scene = this.currentScene();
             return !!scene?.player && !scene.player.inputLocked && !scene.cutsceneActive && !this.dialogs.hasOpenDialogs();
         });
+    }
+
+    /** True once `work` settles within `ms`; false at the bound (the work is left to finish on its own). */
+    private async within(work: Promise<void>, ms = SCENE_WAIT_MS): Promise<boolean> {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+            return await Promise.race([
+                work.then(() => true),
+                new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), ms); }),
+            ]);
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     private async waitFor(test: () => boolean, ms = SCENE_WAIT_MS): Promise<boolean> {

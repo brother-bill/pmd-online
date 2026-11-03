@@ -78,13 +78,18 @@ function memoryOf(device: Pick<GraphicsDevice, 'memoryGb'>): number {
 export function guessGraphicsPreset(device: GraphicsDevice): GraphicsPreset {
     const gpu = device.gpu.toLowerCase();
     const memory = memoryOf(device);
-    if (/swiftshader|llvmpipe|software/.test(gpu)) return 'low';
+    if (isSoftwareGpu(gpu)) return 'low';
     if (device.mobile || /mali|adreno|powervr|apple gpu/.test(gpu)) {
         return memory >= GRAPHICS.auto.mobileMediumMinGb ? 'medium' : 'low';
     }
     if (/intel|uhd|iris/.test(gpu)) return 'medium';
     if (memory >= GRAPHICS.auto.ultraMinGb && /rtx|radeon rx|geforce gtx 1[6-9]|apple m[2-9]/.test(gpu)) return 'ultra';
     return 'high';
+}
+
+/** A software rasteriser (SwiftShader, llvmpipe): no GPU behind the context at all. */
+export function isSoftwareGpu(gpu: string): boolean {
+    return /swiftshader|llvmpipe|software/i.test(gpu);
 }
 
 /** Auto's one correction after its probe: a step down when slow, up when fast on a big device. */

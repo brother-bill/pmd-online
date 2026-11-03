@@ -94,7 +94,6 @@ import { Home3dWalkService } from '../home/home-3d-walk.service';
 import { HomeRendererPreferenceService } from '../home/home-renderer-preference.service';
 import { Camp3dWalkService } from '../home/camp-3d-walk.service';
 import { CampRendererPreferenceService } from '../home/camp-renderer-preference.service';
-import { ThreeQualitySettingService, type ThreeQualityMode } from '../../../shared/lib/three/three-quality.service';
 import { FISHING_JUNK } from '../../../shared/config/fishing.config';
 import { COLOSSEUM_RENDERER_STORAGE_KEY } from '../../../shared/config/colosseum-3d.config';
 import { RhythmService } from '../rhythm/rhythm.service';
@@ -353,7 +352,6 @@ export class TestApiService {
     private readonly homeRenderer = inject(HomeRendererPreferenceService);
     private readonly camp3dWalk = inject(Camp3dWalkService);
     private readonly campRenderer = inject(CampRendererPreferenceService);
-    private readonly threeQuality = inject(ThreeQualitySettingService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly storyDev = inject(StoryDevStateService);
     private readonly rhythm = inject(RhythmService);
@@ -1873,17 +1871,6 @@ export class TestApiService {
              * live renderer's probe is `camp3d` (state, bench), installed
              * by the view once the camp is drawing.
              */
-            /**
-             * The 3D views' shared detail setting (Settings → Video), as its
-             * row would set it: 'auto', 'full' or 'light'. The suite's floor
-             * is software GL (`--disable-gpu` under CI), where doc 58 §1.7's
-             * target is Light; a test whose subject is not the quality pins
-             * it before the view opens. Every reset puts it back to Auto.
-             */
-            threeQuality: {
-                set: (mode: ThreeQualityMode) => this.threeQuality.setMode(mode),
-                state: () => ({ mode: this.threeQuality.mode(), autoPicked: this.threeQuality.autoPicked() }),
-            },
             campRendererPreference: {
                 clear: () => this.campRenderer.clearChoice(),
                 state: () => ({
@@ -2311,10 +2298,6 @@ export class TestApiService {
                     // walked the Forest in 3D does not hand the next one a
                     // camp in 3D.
                     this.campRenderer.setRenderer('2d');
-                    // …and a pinned 3D quality (`threeQuality.set`) goes back
-                    // to Auto. Only when pinned: re-setting Auto also drops
-                    // the session's verdict, which the page keeps otherwise.
-                    if (this.threeQuality.mode() !== 'auto') this.threeQuality.setMode('auto');
                     // A test that opened the Colosseum's gate does not open it
                     // for the next one.
                     this.colosseumGate.useTestGate(false);

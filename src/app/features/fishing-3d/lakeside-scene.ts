@@ -12,6 +12,7 @@ import { PmdBillboard, type BillboardView } from '../../shared/lib/three/pmd-bil
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { rimBacklight, rimTexelStep } from '../../shared/lib/three/pmd-billboard-math';
 import { orbitPosition } from '../../shared/lib/three/orbit-placement';
+import { webglGpuRenderer } from '../../shared/lib/three/three-stage';
 import { type LakeBench, summariseBench } from './lake-bench';
 import { lakePaletteLeg, lakeStarWeight, stepNightBlend, type LakePaletteStop, type LakeTwilight } from './lake-time';
 import type { OrbitPose } from './lakeside-camera';
@@ -550,6 +551,11 @@ export class LakesideScene {
 
     stop(): void {
         if (!this.disposed) this.renderer.setAnimationLoop(null);
+    }
+
+    /** The GPU behind the lake, for Auto's first guess. */
+    gpuRenderer(): string {
+        return webglGpuRenderer(this.renderer);
     }
 
     /**

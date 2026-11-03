@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { readGpuRenderer } from './graphics-settings';
 import type { ThreeQuality, ThreeQualityBench } from './three-quality.service';
 
 /** The longest step one frame may hand its draw, seconds: a tab back from the background does not lurch the world. */
@@ -23,6 +24,15 @@ export interface ThreeStageSize {
 /** The stage's renderer: antialias off, no alpha, the fast GPU asked for. A headless spec replaces it. */
 export function createStageRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
     return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+}
+
+/** The GPU a renderer's context runs on (`readGpuRenderer`), for Auto's first guess; '' where hidden or the context is gone. */
+export function webglGpuRenderer(renderer: Pick<THREE.WebGLRenderer, 'getContext'>): string {
+    try {
+        return readGpuRenderer(renderer.getContext());
+    } catch {
+        return '';
+    }
 }
 
 export interface ThreeStageOptions<Q extends string = ThreeQuality> {
@@ -145,6 +155,11 @@ export class ThreeStage<Q extends string = ThreeQuality> {
 
     frameCount(): number {
         return this.frames;
+    }
+
+    /** `webglGpuRenderer` of this stage's renderer. */
+    gpuRenderer(): string {
+        return webglGpuRenderer(this.renderer);
     }
 
     /** Frame times against wall time, for Auto's verdict and the probe. Renderer-only. */
