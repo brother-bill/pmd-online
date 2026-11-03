@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -97,19 +96,11 @@ interface BoxRow {
             @if (outcome()) {
             <p class="note" role="status">{{ outcome() }}</p>
             }
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="action"
-                (click)="dialogRef.close()">
-                {{ t('story.square.appraisal.close') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [APPRAISAL_STYLES],
 })
 export class AppraisalDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
 

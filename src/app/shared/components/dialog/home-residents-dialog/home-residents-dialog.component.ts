@@ -9,7 +9,6 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
@@ -262,26 +261,19 @@ type ResidentSide = 'here' | 'waiting';
             } }
 
             <div class="footer" pmdDialogFooter>
-                <!-- One ROW, not three stacked blocks. Every authored pixel
-                     of chrome is a pixel of grid, and at the desktop pane
-                     zoom of 3 the dialog only has ~331 of them to spend: the
-                     preview line and Close beside each other rather than
-                     above each other is a whole extra row of icons. -->
+                <!-- The cursor's name and details, in words. role="note",
+                     not a live region: position is carried by the focused
+                     cell's own label, and a region that spoke on every
+                     arrow press would be a torrent (doc 29 §4). Every
+                     authored pixel of chrome is a pixel of grid, so the row
+                     is only the preview line: closing is the frame's X, and
+                     in portrait the line moves above the grid and the row
+                     goes with it. -->
+                @if (!nearDetail()) {
                 <div class="foot-row">
-                    <!-- The cursor's name and details, in words. role="note",
-                         not a live region: position is carried by the focused
-                         cell's own label, and a region that spoke on every
-                         arrow press would be a torrent (doc 29 §4). -->
-                    @if (!nearDetail()) {
                     <p class="info" role="note">{{ infoText() }}</p>
-                    }
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="action close"
-                        (click)="dialogRef.close()">
-                        {{ t('story.home.residents.done') }}
-                    </button>
                 </div>
+                }
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
@@ -551,12 +543,6 @@ type ResidentSide = 'here' | 'waiting';
             .foot-row {
                 display: flex;
                 align-items: center;
-                /* Portrait moves the "info" pane out of this row; what is
-                   left belongs at the end, where it always was. With the
-                   pane present its "flex: 1 1 auto" fills the row and this
-                   has nothing to do. */
-                justify-content: flex-end;
-                gap: 8px;
                 margin-top: 4px;
                 padding-top: 4px;
                 border-top: 1px solid rgba(255, 255, 255, 0.25);
@@ -605,10 +591,6 @@ type ResidentSide = 'here' | 'waiting';
                 cursor: not-allowed;
             }
 
-            .close {
-                flex: 0 0 auto;
-            }
-
             .notice {
                 margin: 6px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -619,7 +601,6 @@ type ResidentSide = 'here' | 'waiting';
     ],
 })
 export class HomeResidentsDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly service = inject(HomeResidentsService);
     private readonly trans = inject(TranslationService);
     private readonly dialog = inject(DialogService);

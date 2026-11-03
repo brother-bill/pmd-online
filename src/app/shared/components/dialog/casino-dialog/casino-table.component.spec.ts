@@ -353,13 +353,11 @@ it('reaches double/split with the shared keyboard and gamepad bridge and confirm
                 get: () => el.parentElement,
                 configurable: true,
             });
-        // The commands are in the frame's footer, ahead of Leave.
+        // The commands are the frame's whole footer: leaving is the X.
         const buttons = pane.querySelectorAll<HTMLButtonElement>('.frame-foot .actions button');
         expect(buttons).toHaveLength(4);
         expect(table.querySelector('button')).toBeNull();
-        expect([...pane.querySelectorAll('.frame-foot button')].at(-1)?.textContent).toContain(
-            'leave',
-        );
+        expect(pane.querySelectorAll('.frame-foot button')).toHaveLength(4);
         buttons[1].focus();
         buttons[1].dispatchEvent(
             new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),

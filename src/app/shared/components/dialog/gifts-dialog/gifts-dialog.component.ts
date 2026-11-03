@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
+import type { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { GIFT_LIMITS, type PlayerGift } from '@singularity/pmd-contracts';
+import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { GiftService } from '../../../../core/services/grant/gift.service';
 import { giftRefusalKey, refusalEndsGift } from '../../../../core/services/grant/gift-rules';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
@@ -16,6 +18,23 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *   declined gift, re-read as it opens.
  */
 export type GiftsDialogData = { readonly mode: 'arrival'; readonly gifts: readonly PlayerGift[] } | { readonly mode: 'mailbox' };
+
+/**
+ * Open the gifts dialog on its title. The CDK's first-tabbable default would
+ * land on the first card's Accept, which is final, and the dialog is opened
+ * unasked: an unread press must find nothing to take.
+ */
+export function openGiftsDialog(
+    dialogs: DialogService,
+    data: GiftsDialogData,
+    options: { readonly restoreFocus?: boolean } = {},
+): DialogRef<void, GiftsDialogComponent> {
+    return dialogs.open<GiftsDialogComponent, GiftsDialogData, void>(GiftsDialogComponent, {
+        data,
+        autoFocus: 'first-heading',
+        ...options,
+    });
+}
 
 /** What a gift's card says under it after a press, and whether its buttons are done. */
 interface CardResult {
@@ -49,10 +68,11 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
  * reply box once accepted; the reply goes once, and then reads back on the
  * card, as does a reply written before.
  *
- * Opened unasked, so first focus is Close, never Accept: a button press
+ * Opened unasked, so first focus is the title, never Accept: a button press
  * that reaches it unread (a held A from walking in) must not take a final
- * action. Esc and B close it with nothing decided, which leaves an arrival
- * pending — it is offered again on the next load.
+ * action, and A or Enter on a heading does nothing (`openGiftsDialog`). The
+ * frame's X, Esc and B close it with nothing decided, which leaves an
+ * arrival pending — it is offered again on the next load.
  */
 @Component({
     selector: 'app-gifts-dialog',
@@ -192,11 +212,6 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
             }
             }
             }
-            <div class="footer" pmdDialogFooter>
-                <button type="button" libGameBtn variant="secondary" class="close" cdkFocusInitial (click)="dialogRef.close()">
-                    {{ t('story.gift.close') }}
-                </button>
-            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -352,15 +367,10 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                 color: var(--pmd-info);
             }
 
-            .actions,
-            .footer {
+            .actions {
                 display: flex;
                 gap: 8px;
                 margin-top: 6px;
-            }
-
-            .footer {
-                justify-content: flex-end;
             }
         `,
     ],
@@ -371,7 +381,6 @@ export class GiftsDialogComponent {
     private readonly story = inject(StoryStateService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<GiftsDialogData>(DIALOG_DATA);
     protected readonly replyMax = GIFT_LIMITS.replyMax;
     protected readonly emptyDraft = EMPTY_DRAFT;

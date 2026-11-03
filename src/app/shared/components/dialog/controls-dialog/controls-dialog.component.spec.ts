@@ -540,6 +540,7 @@ describe('ControlsDialogComponent', () => {
         h.fixture.detectChanges();
         expect(h.bindings.bindings()).toEqual(DEFAULT_INPUT_BINDINGS);
         expect(resetAll.disabled).toBe(true);
+        expect(document.activeElement).toBe(h.el.querySelector('.binding-actions button'));
         expect(h.notice()).toBe('All controls are back to their defaults.');
     });
 

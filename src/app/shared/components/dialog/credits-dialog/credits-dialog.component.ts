@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, InjectionToken, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { environment } from '../../../../../environments/environment';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -8,7 +7,6 @@ import { GAME_AUTHOR } from '../../../config/credits.config';
 import { CREDITS } from '../../../lib/credits/credits.generated';
 import type { CreditsData } from '../../../lib/credits/notice-credits';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The game's public source repository. Empty (every build until it exists)
@@ -26,7 +24,7 @@ export const CREDITS_DATA = new InjectionToken<CreditsData>('CREDITS_DATA', {
     factory: () => CREDITS,
 });
 
-/** Settings → Credits, stacked over Settings so Done lands back in it. */
+/** Settings → Credits, stacked over Settings so closing it lands back in it. */
 export function openCredits(dialogs: DialogService): void {
     // The heading, not the first link: the first link sits a screen down,
     // and focusing it would open the roll already scrolled past the author.
@@ -53,7 +51,7 @@ export function openCredits(dialogs: DialogService): void {
     selector: 'app-credits-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, NgTemplateOutlet],
+    imports: [PmdDialogFrameComponent, NgTemplateOutlet],
     template: `
         <!-- Each span is the only thing in its branch, wrapped in an element,
              so the template's own indentation never reaches the text: a bare
@@ -152,12 +150,6 @@ export function openCredits(dialogs: DialogService): void {
                     </dl>
                 </section>
             }
-
-            <div class="actions" pmdDialogFooter>
-                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">
-                    {{ t('story.settings.credits.done') }}
-                </button>
-            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -265,12 +257,6 @@ export function openCredits(dialogs: DialogService): void {
                 overflow-wrap: anywhere;
             }
 
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-                margin-top: 6px;
-            }
-
             .sr-only {
                 position: absolute;
                 width: 1px;
@@ -286,7 +272,6 @@ export function openCredits(dialogs: DialogService): void {
     ],
 })
 export class CreditsDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly repositoryUrl = inject(REPOSITORY_URL);
     protected readonly credits = inject(CREDITS_DATA);
     private readonly trans = inject(TranslationService);

@@ -143,7 +143,7 @@ describe('CreditsDialogComponent', () => {
         expect(document.activeElement?.classList).toContain('frame-title');
     });
 
-    it('walks its links on the d-pad and closes on Done', async () => {
+    it('walks its links on the d-pad, never onto the X, and closes on B', async () => {
         const host = await open('https://github.com/example/pmd-online');
         const pad = (which: number): void => {
             const registration = registerAction.mock.calls.find(([, binding]) =>
@@ -160,10 +160,14 @@ describe('CreditsDialogComponent', () => {
         expect(document.activeElement).toBe(links[1]);
         expect(document.activeElement?.getAttribute('href')).toBe('https://x.test/tool');
 
-        const done = [...host.querySelectorAll<HTMLButtonElement>('.actions button')].at(-1)!;
-        expect(done.textContent?.trim()).toBe('story.settings.credits.done');
-        done.focus();
-        pad(LibGamepadButton.A);
+        // Closing is the frame's X (and B / Escape); the footer holds nothing.
+        const close = host.querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!;
+        expect(close).not.toBeNull();
+        expect(host.querySelector('.frame-foot button')).toBeNull();
+        links.filter(el => el !== close).at(-1)!.focus();
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).not.toBe(close);
+        pad(LibGamepadButton.B);
         await TestBed.inject(ApplicationRef).whenStable();
         expect(document.querySelector('app-credits-dialog')).toBeNull();
     });

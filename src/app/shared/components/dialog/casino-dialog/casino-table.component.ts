@@ -63,8 +63,8 @@ import { AssetService } from '../../../../core/services/asset.service';
  * `actions` is a template the dialog stamps into `[pmdDialogFooter]`, so Hit,
  * Stand and the bets stay on screen even where a portrait body scrolls. It
  * is declared HERE because every binding in it is this table's state; the
- * DOM order (tabs, rules, stake slider, commands, Leave) is the one the
- * dialog walk and Tab always followed.
+ * DOM order (tabs, rules, stake slider, commands) is the one the dialog
+ * walk and Tab always followed; Tab then reaches the frame's X.
  *
  * ## Stakes (owner, 2026-09-29: "bet a lot more pokedollars")
  *

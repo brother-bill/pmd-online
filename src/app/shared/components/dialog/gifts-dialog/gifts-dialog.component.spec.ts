@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Subject } from 'rxjs';
@@ -14,12 +15,12 @@ import type {
     MailboxState,
 } from '../../../../core/services/grant/gift.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
-import { GiftsDialogComponent, type GiftsDialogData } from './gifts-dialog.component';
+import { GiftsDialogComponent, openGiftsDialog, type GiftsDialogData } from './gifts-dialog.component';
 
 /**
  * The gifts dialog (#2662): each gift as a card — who, what it knows, the
  * admin's note — with Accept (final) and Decline (pending only), the outcome
- * said under the card it answers, and first focus on Close so an unread
+ * said under the card it answers, and first focus on the title so an unread
  * press takes no final action. A message-only gift (#3380) is a card from
  * the developer with "Got it", and one that asked for a reply grows a
  * labelled reply box once accepted. What accept, decline and reply DO is
@@ -114,12 +115,40 @@ describe('GiftsDialogComponent', () => {
         expect(button('button.decline')).not.toBeNull();
     });
 
-    it('starts focus on Close, never on a final action', async () => {
-        const { button, close } = await setup({ mode: 'arrival', gifts: [gift()] });
-        expect(button('button.close')!.hasAttribute('cdkFocusInitial')).toBe(true);
-        expect(button('button.accept')!.hasAttribute('cdkFocusInitial')).toBe(false);
-        button('button.close')!.click();
-        expect(close).toHaveBeenCalledTimes(1);
+    it('has no Close of its own (that is the frame X) and nothing claims first focus', async () => {
+        const { root } = await setup({ mode: 'arrival', gifts: [gift()] });
+        expect(root.querySelector('.frame-foot button')).toBeNull();
+        expect(root.querySelector('[cdkFocusInitial]')).toBeNull();
+    });
+
+    it('opens on its title, never on a final action, and an unread press takes nothing', async () => {
+        const accept = vi.fn<(id: string) => Promise<GiftAcceptOutcome>>();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: GiftService, useValue: { gifts: signal([]), refresh: vi.fn(), recoverAccepts: vi.fn(async () => []), accept } },
+                { provide: StoryStateService, useValue: { speciesName: (species: string) => species } },
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: LibSoundFxService, useValue: { play: vi.fn() } },
+                {
+                    provide: LibGamepadService,
+                    useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => new Subject() },
+                },
+            ],
+        });
+        const dialogs = TestBed.inject(DialogService);
+        openGiftsDialog(dialogs, { mode: 'arrival', gifts: [gift()] });
+        try {
+            await TestBed.inject(ApplicationRef).whenStable();
+            const focused = document.activeElement as HTMLElement;
+            expect(focused.matches('app-gifts-dialog h2.title')).toBe(true);
+            focused.click();
+            focused.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            await settle();
+            expect(accept).not.toHaveBeenCalled();
+            expect(document.querySelector('app-gifts-dialog button.accept')).not.toBeNull();
+        } finally {
+            dialogs.closeAll();
+        }
     });
 
     it('says the arrival under its card once accepted, and offers nothing more', async () => {

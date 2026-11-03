@@ -468,12 +468,12 @@ describe('Settings Credits', () => {
         expect(button.textContent?.trim()).toBe('story.settings.credits.open');
     });
 
-    it('opens the Credits screen over Settings, which Done lands back in', async () => {
+    it('opens the Credits screen over Settings, which its X lands back in', async () => {
         button.click();
         await TestBed.inject(ApplicationRef).whenStable();
         expect(document.querySelector('app-credits-dialog')).not.toBeNull();
         expect(document.querySelectorAll('.pmd-dialog-pane')).toHaveLength(2);
-        document.querySelector<HTMLButtonElement>('app-credits-dialog .actions button')!.click();
+        document.querySelector<HTMLButtonElement>('app-credits-dialog [data-pmd-frame-close]')!.click();
         await TestBed.inject(ApplicationRef).whenStable();
         expect(document.querySelector('app-credits-dialog')).toBeNull();
         expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();

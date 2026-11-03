@@ -179,7 +179,7 @@ import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { RescueThanksService } from '../../services/rescue/rescue-thanks.service';
 import { GiftService } from '../../services/grant/gift.service';
 import {
-    GiftsDialogComponent,
+    openGiftsDialog,
     type GiftsDialogData,
 } from '../../../shared/components/dialog/gifts-dialog/gifts-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -1083,7 +1083,7 @@ export class HubWorldScene extends DistrictScene {
     private async openGifts(data: GiftsDialogData): Promise<void> {
         this.dialogBusy = true;
         try {
-            const ref = this.dialogService.open<GiftsDialogComponent, GiftsDialogData, void>(GiftsDialogComponent, { data });
+            const ref = openGiftsDialog(this.dialogService, data);
             await firstValueFrom(ref.closed);
         } finally {
             this.dialogBusy = false;
