@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import { enterPlot } from '../helpers/boot';
 import { playerPos } from '../helpers/walk';
+import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * Sudowoodo Wares: the counter on the square, its shelves, and a bought prop
@@ -188,7 +189,7 @@ test.describe('Sudowoodo Wares on the square, after doc 31 D1', () => {
         );
         expect(moneyAfter, `${boughtName} cost nothing`).toBeLessThan(moneyBefore);
 
-        await dialog.getByRole('button', { name: 'Leave' }).click();
+        await closeDialog(dialog);
         await expect(dialog).toHaveCount(0);
 
         // ─── (2) the prop ───

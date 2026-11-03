@@ -1,4 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
+import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * Hub stations e2e (doc 11 §4): shop buy/sell, storage deposit/withdraw,
@@ -87,7 +88,7 @@ test.describe('hub stations (doc 08)', () => {
             bag.find((e: { itemId: string }) => e.itemId === 'oran_berry')?.qty ?? 0;
         expect(oranAfterSell).toBe(oranBeforeSell - 1);
 
-        await shop.getByRole('button', { name: 'Leave' }).click();
+        await closeDialog(shop);
         await expect(shop).toHaveCount(0);
 
         // ── the purple brother stocks only TMs ──

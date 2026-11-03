@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -213,9 +213,6 @@ let nextDialogId = 0;
                 <button type="button" libGameBtn variant="secondary" class="issue-report" (click)="openIssueReport()">
                     {{ t('story.issueReport.open') }}
                 </button>
-                <button type="button" libGameBtn variant="secondary" class="close" (click)="close()">
-                    {{ t('story.status.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -424,10 +421,6 @@ let nextDialogId = 0;
                 width: 1.2em;
                 text-align: center;
             }
-
-            .close {
-                margin: 0;
-            }
         `,
     ],
 })
@@ -435,7 +428,6 @@ export class PartyStatusDialogComponent {
     private readonly trans = inject(TranslationService);
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly dialogs = inject(DialogService);
     private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
     private readonly portraits = inject(PortraitLoaderService);
@@ -597,10 +589,6 @@ export class PartyStatusDialogComponent {
 
     protected openIssueReport(): void {
         openIssueReport(this.dialogs);
-    }
-
-    protected close(): void {
-        this.dialogRef.close();
     }
 }
 

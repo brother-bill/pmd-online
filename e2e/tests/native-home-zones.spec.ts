@@ -1,6 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import EN from '../../public/i18n/en.json';
+import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * The twenty native home zones (doc 33 §3) as a player gets one, and as the
@@ -107,7 +108,7 @@ test(`${JOURNEY}: Ground picker saves, native home lights by day and night, east
     await walkTo('ul.rows', 'button.card', terrain.name);
     await page.keyboard.press('Enter');
     await expect(picker).toBeHidden();
-    await wares.getByRole('button', { name: 'Leave', exact: true }).click();
+    await closeDialog(wares);
     expect(hasSavedTerrain(await page.context().storageState({ indexedDB: true }), zone)).toBe(true);
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
     await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');

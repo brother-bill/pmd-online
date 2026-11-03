@@ -22,7 +22,8 @@ export type PartyInviteDialogData =
  * anybody out of their party.
  *
  * The same pane says "that party is full" when an Accept comes back
- * refused, so the invitee is told where they were asked.
+ * refused, so the invitee is told where they were asked. That one has no
+ * button of its own: the frame's X (and B, and Escape) closes it.
  */
 @Component({
     selector: 'app-party-invite-dialog',
@@ -52,11 +53,6 @@ export type PartyInviteDialogData =
             <app-pmd-dialog-frame [label]="t('story.zosma.invite.title')">
                 <h2 class="title" pmdDialogHeader>{{ t('story.zosma.invite.title') }}</h2>
                 <p class="body">{{ fullMessage }}</p>
-                <div class="actions" pmdDialogFooter>
-                    <button type="button" libGameBtn variant="secondary" class="close" (click)="dialogRef.close()">
-                        {{ t('story.status.close') }}
-                    </button>
-                </div>
             </app-pmd-dialog-frame>
             }
         }

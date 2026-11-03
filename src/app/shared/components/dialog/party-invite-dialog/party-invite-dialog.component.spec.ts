@@ -69,9 +69,9 @@ describe('PartyInviteDialogComponent', () => {
     it('says the party was full, with one way out', async () => {
         const { root, close } = await setup({ kind: 'full', message: 'Party QK7PW3 is full' });
         expect(root.textContent).toContain('Party QK7PW3 is full');
-        // One way out of its own; the frame's header X is the dialog-wide Close.
-        expect(root.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(1);
-        root.querySelector<HTMLButtonElement>('button.close')!.click();
+        // The frame's header X is the one way out; nothing of its own.
+        expect(root.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(0);
+        root.querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!.click();
         expect(close).toHaveBeenCalledWith();
     });
 });

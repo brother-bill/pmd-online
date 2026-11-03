@@ -1,7 +1,6 @@
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import {
     PartySessionService,
     type PeerPresence,
@@ -220,9 +219,6 @@ let nextPartyDialogId = 0;
             </div>
             }
             </div>
-            <button type="button" libGameBtn variant="secondary" class="close" pmdDialogFooter (click)="dialogRef.close()">
-                Close
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -369,11 +365,6 @@ let nextPartyDialogId = 0;
                 width: 120px;
             }
 
-            .close {
-                margin-top: 8px;
-                align-self: flex-end;
-            }
-
             .notice {
                 margin: 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -406,7 +397,6 @@ export class PartyDialogComponent {
         return this.trans.instant('story.party.full', { code, max: this.session.maxPlayers });
     }
 
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly session = inject(PartySessionService);
     private readonly dojo = inject(DojoSessionService);
     protected readonly trades = inject(TradePromptService);

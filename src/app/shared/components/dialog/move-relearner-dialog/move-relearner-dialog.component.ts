@@ -81,15 +81,14 @@ type Step = 'member' | 'page' | 'move' | 'forget';
             <p class="notice" role="status">{{ notice() }}</p>
             }
 
+            <!-- Leaving is the frame's X; Back walks the deeper pages up. -->
             <div pmdDialogFooter class="foot">
                 <span class="purse">{{ t('story.relearner.purse', { money: money() }) }}</span>
+                @if (step() !== 'member') {
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="goBack()">
-                    {{
-                        step() === 'member'
-                            ? t('story.relearner.leave')
-                            : t('story.relearner.back')
-                    }}
+                    {{ t('story.relearner.back') }}
                 </button>
+                }
             </div>
         </app-pmd-dialog-frame>
     `,

@@ -153,9 +153,10 @@ describe('PartyDialogComponent — Create a party', () => {
         expect(ui.button('Create a party')).toBeUndefined();
     });
 
-    it('closes from its own Close button', async () => {
+    it('closes from the frame\'s X, its one Close', async () => {
         const ui = await setup();
-        ui.button('Close')!.click();
+        expect(ui.button('Close')).toBeUndefined();
+        ui.root.querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!.click();
         expect(ui.close).toHaveBeenCalledTimes(1);
     });
 });

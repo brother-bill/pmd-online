@@ -1,6 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 import { playerPos, waitForPlayerControl } from '../helpers/walk';
+import { closeDialog } from '../helpers/close-dialog';
 
 
 /** Exact unscaled Wiki dialog/frame contracts, not an arbitrary readable-area threshold. */
@@ -59,12 +60,12 @@ test('Wiki chapters and Close retain the live game route and restore player cont
     await expect(journal).toBeHidden();
     await waitForPlayerControl(page);
     expect(page.url()).toBe(originalUrl);
-    // Reopen at a phone width: the close stays outside the scrolling handbook.
+    // Reopen at a phone width: the frame's X stays outside the scrolling handbook.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.keyboard.press('Tab');
     await page.getByRole('button', { name: 'Wiki', exact: true }).click();
     await expect(journal).toBeVisible();
-    const close = journal.getByRole('button', { name: 'Close Wiki', exact: true });
+    const close = journal.locator('[data-pmd-frame-close]');
     await expect(close).toBeInViewport();
     await expectJournalBounds(journal);
     await journal.screenshot({ path: test.info().outputPath('journal-phone.png') });
@@ -78,8 +79,7 @@ test('Wiki chapters and Close retain the live game route and restore player cont
         return { regions: regions.length, wikiOwnsScroll: getComputedStyle(wiki).overflowY === 'auto', wikiLang: wiki.lang };
     });
     expect(ownership).toEqual({ regions: 1, wikiOwnsScroll: false, wikiLang: 'en' });
-    await close.click();
-    await expect(journal).toBeHidden();
+    await closeDialog(journal);
     await waitForPlayerControl(page);
     expect(page.url()).toBe(originalUrl);
 });

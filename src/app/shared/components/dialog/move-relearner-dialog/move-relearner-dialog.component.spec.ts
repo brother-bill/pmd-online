@@ -156,6 +156,19 @@ describe('the counter opens on the team', () => {
             'partner',
         ]);
     });
+
+    it('leaves by the frame\'s X: Back only on a deeper page, the purse on every page', async () => {
+        const ui = await open(makeSave());
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const footButtons = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('.foot button')].map(b => b.textContent?.trim());
+        expect(footButtons()).toEqual([]);
+        expect(root.querySelector('.foot .purse')).not.toBeNull();
+
+        await ui.pick('roster-1');
+        expect(footButtons()).toEqual([enText('story.relearner.back')]);
+        expect(root.querySelector('.foot .purse')).not.toBeNull();
+    });
 });
 
 describe('the relearn page', () => {

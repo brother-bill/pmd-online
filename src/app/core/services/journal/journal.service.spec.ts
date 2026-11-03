@@ -61,7 +61,7 @@ describe('Journal visit ownership', () => {
         const opening = h.journal.openJournal('multiplayer');
         expect(h.journal.openJournal('battle')).toBe(opening);
         await settle(); expect(h.open).toHaveBeenCalledTimes(1);
-        expect(h.open.mock.calls[0][1]).toMatchObject({ data: { section: 'multiplayer' }, autoFocus: '[data-journal-close]' });
+        expect(h.open.mock.calls[0][1]).toMatchObject({ data: { section: 'multiplayer' }, autoFocus: '[data-pmd-frame-close]' });
         expect(h.scenes()).toBe(h.owner);
         h.closed.next(); await opening;
         const second = h.journal.openJournal('recruitment');
