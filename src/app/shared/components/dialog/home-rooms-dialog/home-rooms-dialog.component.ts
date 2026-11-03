@@ -28,9 +28,6 @@ export interface HomeRoomsData {
             <button type="button" libGameBtn variant="secondary" (click)="ref.close('outside')">
                 {{ t('story.home.plot.leave') }}
             </button>
-            <button type="button" libGameBtn variant="secondary" pmdDialogFooter (click)="ref.close()">
-                {{ t('story.home.residents.done') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [`

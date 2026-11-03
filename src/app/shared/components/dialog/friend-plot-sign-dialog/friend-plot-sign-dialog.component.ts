@@ -32,7 +32,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * Every irreversible verb asks first through `DialogService.confirm` with
  * Cancel focused, and every outcome is spoken in the one polite live region.
  * The sign closes with `changed: true` after anything that moved the server,
- * which is the scene's cue to read the three slots again.
+ * which is the scene's cue to read the three slots again. Closing it is the
+ * frame's X (or B / Escape), which carries no result, so the scene also asks
+ * the sign itself (`changed`).
  */
 
 /** Whose road the sign stands on. */
@@ -128,14 +130,9 @@ type SignView =
 
             <p class="notice" role="status" aria-live="polite">{{ notice() }}</p>
 
-            <div class="actions" pmdDialogFooter>
-                <button type="button" libGameBtn variant="secondary" class="action" (click)="enter()">
-                    {{ t(owner() === null ? 'story.home.plots.sign.tour' : 'story.home.plots.sign.look') }}
-                </button>
-                <button type="button" libGameBtn variant="secondary" class="action" (click)="close()">
-                    {{ t('story.home.plots.sign.close') }}
-                </button>
-            </div>
+            <button type="button" libGameBtn variant="secondary" class="action enter" pmdDialogFooter (click)="enter()">
+                {{ t(owner() === null ? 'story.home.plots.sign.tour' : 'story.home.plots.sign.look') }}
+            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [`
@@ -162,7 +159,7 @@ type SignView =
             line-height: 1.2;
             color: var(--pmd-info);
         }
-        .actions { display: flex; justify-content: flex-end; gap: 6px; }
+        .enter { align-self: flex-end; }
     `],
 })
 export class FriendPlotSignDialogComponent {
@@ -179,7 +176,7 @@ export class FriendPlotSignDialogComponent {
 
     protected readonly notice = signal('');
     protected readonly busy = signal(false);
-    private changed = false;
+    private moved = false;
     private destroyed = false;
 
     private readonly plot = this.data.read?.ok
@@ -330,7 +327,7 @@ export class FriendPlotSignDialogComponent {
             const result = await action();
             if (this.destroyed || result.code === 'stale') return null;
             if (result.code === 'success') {
-                this.changed = true;
+                this.moved = true;
                 if (doneKey) {
                     this.ref.close({ changed: true, doneKey });
                     return result;
@@ -344,8 +341,12 @@ export class FriendPlotSignDialogComponent {
         }
     }
 
-    protected close(): void {
-        this.ref.close({ changed: this.changed });
+    /**
+     * Whether anything moved the server while the sign was up. The X, B and
+     * Escape close with no result, so the scene reads this off the sign.
+     */
+    get changed(): boolean {
+        return this.moved;
     }
 
     /** Look around the slot — read-only for everyone, the deed holder included. */

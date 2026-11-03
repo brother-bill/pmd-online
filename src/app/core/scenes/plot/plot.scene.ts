@@ -2998,10 +2998,13 @@ export class PlotScene extends DistrictScene {
                 FriendPlotSignDialogComponent,
                 { data: { host, slot, read: this.plotRead }, backdropClass: 'cdk-overlay-transparent-backdrop' },
             );
+            // The X, B and Escape close with no result, and the CDK drops its
+            // instance on close: hold the sign to ask it what moved.
+            const sign = ref.componentInstance;
             const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
-            if (!result || !this.scene.isActive()) return;
-            if (result.changed) await this.loadFriendPlots();
             if (!this.scene.isActive()) return;
+            if (result?.changed || sign?.changed) await this.loadFriendPlots();
+            if (!result || !this.scene.isActive()) return;
             if (result.doneKey) await this.sayLines([result.doneKey]);
             else if (result.enter) {
                 this.dialogBusy = false;

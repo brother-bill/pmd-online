@@ -347,16 +347,13 @@ interface VisitRow {
 
                 <p class="notice" role="status">{{ notice() }}</p>
 
+                @if (visiting()) {
                 <div class="actions">
-                    @if (visiting()) {
                     <button type="button" libGameBtn variant="secondary" class="action" (click)="goHome()">
                         {{ t('story.home.visit.go-home') }}
                     </button>
-                    }
-                    <button type="button" libGameBtn variant="secondary" class="action" (click)="dialogRef.close()">
-                        {{ t('story.home.visit.close') }}
-                    </button>
                 </div>
+                }
             </div>
         </app-pmd-dialog-frame>
     `,

@@ -213,10 +213,6 @@ export type DojoChoice = DojoBoutChoice;
                 </ul>
                 }
             </div>
-
-            <button type="button" libGameBtn variant="secondary" pmdDialogFooter (click)="dialogRef.close()">
-                {{ t('story.dojo.leave') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -395,11 +391,6 @@ export type DojoChoice = DojoBoutChoice;
             .locked {
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.75;
-            }
-
-            [pmdDialogFooter] {
-                align-self: flex-end;
-                margin-left: auto;
             }
         `,
     ],

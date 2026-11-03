@@ -1,10 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { getItemDef } from '../../../config/item-registry';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import type { ExpeditionResultsData } from '../expedition-results-dialog/expedition-results-dialog.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 export interface DojoResultsData {
     boutId: string;
@@ -38,7 +37,7 @@ export interface DojoResultsData {
     selector: 'app-dojo-results-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.dojo.results.title')"
@@ -89,9 +88,6 @@ export interface DojoResultsData {
                 }
             </div>
             }
-            <button type="button" libGameBtn variant="secondary" pmdDialogFooter (click)="dialogRef.close()">
-                {{ t('story.dojo.results.leave') }}
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -141,16 +137,10 @@ export interface DojoResultsData {
                 opacity: 0.7;
                 margin-left: 6px;
             }
-
-            [pmdDialogFooter] {
-                align-self: flex-end;
-                margin-left: auto;
-            }
         `,
     ],
 })
 export class DojoResultsDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<DojoResultsData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
 

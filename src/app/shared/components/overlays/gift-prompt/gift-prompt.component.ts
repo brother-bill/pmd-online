@@ -7,7 +7,7 @@ import { GiftService } from '../../../../core/services/grant/gift.service';
 import { InputDeviceService, padGlyph } from '../../../../core/services/input/input-device.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../enums/scenes';
-import { GiftsDialogComponent, type GiftsDialogData } from '../../dialog/gifts-dialog/gifts-dialog.component';
+import { openGiftsDialog } from '../../dialog/gifts-dialog/gifts-dialog.component';
 
 /** The prompt's pad actions, namespaced. */
 const PAD = {
@@ -193,17 +193,14 @@ export class GiftPromptComponent {
 
     /**
      * The gifts it named, in the dialog the square opens for an arrival: the
-     * same cards, first focus on Close. When it closes the menu takes focus
+     * same cards, first focus on the title. When it closes the menu takes focus
      * back itself (its keyboard comes back on with the last dialog gone).
      */
     protected open(): void {
         const gifts = this.gifts.takeMenuPrompt();
         this.returnFocus = null;
         if (gifts.length === 0) return;
-        this.dialogs.open<GiftsDialogComponent, GiftsDialogData, void>(GiftsDialogComponent, {
-            data: { mode: 'arrival', gifts },
-            restoreFocus: false,
-        });
+        openGiftsDialog(this.dialogs, { mode: 'arrival', gifts }, { restoreFocus: false });
     }
 
     protected dismiss(): void {

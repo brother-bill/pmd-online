@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
@@ -223,12 +223,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 </div>
             </div>
 
-            <div class="footer" pmdDialogFooter>
-                <p class="announce" role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
-                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">
-                    {{ t('story.crafting.close') }}
-                </button>
-            </div>
+            <p class="announce" pmdDialogFooter role="status" aria-live="polite" aria-atomic="true">{{ announcement() }}</p>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -445,14 +440,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
                 cursor: not-allowed;
             }
 
-            .footer {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-            }
-
             .announce {
-                flex: 1;
                 margin: 0;
                 min-height: 1.2em;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -464,7 +452,6 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 })
 export class CraftingDialogComponent {
     protected readonly data = inject<CraftingDialogData>(DIALOG_DATA);
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly trans = inject(TranslationService);
     private readonly crafting = inject(CraftingService);
     private readonly save = inject(SaveService);

@@ -176,6 +176,20 @@ describe('friend-plot signs on the plot scene', () => {
         expect(scene.dialogBusy).toBe(false);
     });
 
+    it('a sign closed by its X after a change still reads the slots back', async () => {
+        const { scene, closed } = subject();
+        const ref = { closed, componentInstance: { changed: true } };
+        scene.dialogService.open.mockImplementationOnce(() => ref);
+        call(scene, 'onMapRead', map());
+        await call(scene, 'loadFriendPlots');
+        call(scene, 'openAnchor', 'plot-0');
+        await vi.waitFor(() => expect(scene.dialogService.open).toHaveBeenCalled());
+        closed.complete();
+        await vi.waitFor(() => expect(scene.dialogBusy).toBe(false));
+        expect(scene.friendPlots.plots).toHaveBeenCalledTimes(2);
+        expect(scene.sayLines).not.toHaveBeenCalled();
+    });
+
     it('a sign closed with nothing changed reads nothing and says nothing', async () => {
         const { scene, closed } = subject();
         call(scene, 'onMapRead', map());

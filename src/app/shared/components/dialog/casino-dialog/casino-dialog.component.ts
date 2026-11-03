@@ -1,13 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
 import type { PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { CasinoTableComponent } from './casino-table.component';
 import { DailyDigComponent } from './daily-dig.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** The three things Meowth's counter actually offers. */
 const GAMES = ['blackjack', 'coin', 'dig'] as const;
@@ -78,16 +76,18 @@ type CasinoGame = (typeof GAMES)[number];
  * ## The footer is the table's command row
  *
  * The paid table's buttons (Deal, Hit/Stand/Double/Split, heads/tails) are
- * rendered in `[pmdDialogFooter]` next to Leave, from the `actions` template
+ * rendered in `[pmdDialogFooter]`, from the `actions` template
  * `CasinoTableComponent` exposes — so they are always on screen and the body
  * only has to hold the table (owner, 2026-09-23: at 1440p "the coin-toss
- * button needs scrolling"). The Dig keeps its controls in its own panel.
+ * button needs scrolling"). The Dig keeps its controls in its own panel, so
+ * on its tab the footer is empty and collapses. Leaving is the frame's X
+ * (and B / Escape), not a footer button (#3392).
  */
 @Component({
     selector: 'app-casino-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, 
+    imports: [
         NgTemplateOutlet,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
@@ -131,9 +131,6 @@ type CasinoGame = (typeof GAMES)[number];
                 @if (table(); as paid) {
                 <ng-container [ngTemplateOutlet]="paid.actions()" />
                 }
-                <button type="button" libGameBtn variant="secondary" class="leave" (click)="dialogRef.close()">
-                    {{ t('leave') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -153,8 +150,8 @@ type CasinoGame = (typeof GAMES)[number];
                 margin-bottom: 4px;
             }
 
-            /* One row: the table's commands, then Leave at the far end. It
-               wraps (Leave first to go) rather than clip on a narrow pane. */
+            /* One row: the table's commands. It wraps rather than clip on a
+               narrow pane, and with no table (the Dig) it takes no room. */
             .foot {
                 display: flex;
                 flex-wrap: wrap;
@@ -165,14 +162,13 @@ type CasinoGame = (typeof GAMES)[number];
                 line-height: 1.2;
             }
 
-            .leave {
-                margin-left: auto;
+            .foot:empty {
+                display: none;
             }
         `,
     ],
 })
 export class CasinoDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly trans = inject(TranslationService);
 
     protected readonly game = signal<CasinoGame>('blackjack');

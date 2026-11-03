@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import type { ElementRef } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
+import type { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -200,13 +201,6 @@ interface ControlsSection {
                         (click)="resetAll()">
                         {{ t('story.controls.resetAll.button') }}
                     </button>
-                    <button
-                        #done
-                        type="button"
-                        libGameBtn variant="secondary"
-                        (click)="dialogRef.close()">
-                        {{ t('story.controls.done') }}
-                    </button>
                 </div>
             </div>
         </app-pmd-dialog-frame>
@@ -319,7 +313,6 @@ interface ControlsSection {
 })
 export class ControlsDialogComponent {
     protected readonly bindings = inject(InputBindingsService);
-    protected readonly dialogRef = inject(DialogRef);
     private readonly dialogService = inject(DialogService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly trans = inject(TranslationService);
@@ -362,7 +355,6 @@ export class ControlsDialogComponent {
     protected readonly notice = signal('');
 
     private readonly statusLine = viewChild.required<ElementRef<HTMLElement>>('status');
-    private readonly doneButton = viewChild.required<ElementRef<HTMLButtonElement>>('done');
 
     /** Releases the pad claim and the capture action; null while not held. */
     private releasePad: (() => void) | null = null;
@@ -498,7 +490,10 @@ export class ControlsDialogComponent {
         if (!confirmed) return;
         this.bindings.reset();
         this.notice.set(this.t('story.controls.resetAll.done'));
-        this.doneButton().nativeElement.focus();
+        // Reset all just disabled itself under the focus; hand focus to the
+        // first row's Change rather than dropping it on the body.
+        const root = this.statusLine().nativeElement.closest('app-controls-dialog') ?? this.document;
+        root.querySelector<HTMLButtonElement>('.binding-actions button')?.focus();
     }
 
     /**
