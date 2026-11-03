@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
 import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,7 @@ import { ConfirmDialogComponent } from '../../../shared/components/dialog/confir
 import { BALANCE } from '../../../shared/config/balance.config';
 import { allyRevivePrompt } from '../../scenes/dungeon/ally-revive-prompt';
 import { DialogService } from './dialog.service';
+import { enInstant } from '../../../../testing/en-pack';
 
 /**
  * A yes/no prompt that opens in the middle of play cannot be answered by the
@@ -95,6 +97,8 @@ describe('DialogService.confirm — safe default and input grace', () => {
                     },
                 },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
+                // A dialog opened without disableClose draws the frame's X.
+                { provide: TranslationService, useValue: { instant: enInstant } },
             ],
         });
         service = TestBed.inject(DialogService);

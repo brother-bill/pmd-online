@@ -32,6 +32,7 @@ pnpm run lint                             # eslint (cached) + eslint-rules tests
 pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
 pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
 pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
+pnpm run e2e:build                        # the e2e build; Playwright only SERVES it (below)
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
@@ -309,7 +310,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     with one worker.** build-sites-site.yml's e2e job has a 60-minute
     `timeout-minutes`, and run 38877084250 hit it: the job was killed with
     the suite still running. The budget is a third of that limit, and the
-    same job also builds the app and installs the browser. hub-eu-1 grants 2 CPUs and
+    same job also builds the app (`e2e:build`, a step before Playwright) and
+    installs the browser. hub-eu-1 grants 2 CPUs and
     `scripts/test-concurrency.mjs --e2e` gives pmd-online one worker per
     two, so one worker is what CI runs. The whole suite no longer fits that
     budget in one job. Run 39254168907 (2026-10-19, after #1071 and #1072)
@@ -383,13 +385,32 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     A fleet job cannot run Playwright at all: `config/fleet-e2e-guard.mjs`
     refuses at config load, so a budget question there is answered from a
     CI run's table.
-- **The e2e suite runs against a BUILT app, not `ng serve`.** Playwright's
-  `webServer` is `pnpm run e2e:serve` — `ng build --configuration e2e` into
+- **The e2e suite runs against a BUILT app, not `ng serve`.**
+  `pnpm run e2e:build` is `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
-  deploy workflow publishes), then `http-server` on 4201 with a self-proxy
-  as the SPA fallback. A dev build shipped 34.7 MB of JavaScript over 100
-  requests per page load; the e2e build ships 7.4 MB over 44, and there are
-  ~120 page loads in a run.
+  deploy workflow publishes), and Playwright's `webServer` is
+  `pnpm run e2e:serve`: `http-server` over that build on 4201, with a
+  self-proxy as the SPA fallback. A dev build shipped 34.7 MB of JavaScript
+  over 100 requests per page load; the e2e build ships 7.4 MB over 44, and
+  there are ~120 page loads in a run.
+  - **The build is its own step, before Playwright; the webServer never
+    builds** (2026-11-03). It used to be `ng build && http-server`, and when
+    #1241's esbuild 0.28 left `ng build` running after its work was done (a
+    ref'd `esbuild --service` child, #3563) http-server never started: the
+    nightly died on "Timed out waiting 300000ms from config.webServer",
+    saying nothing about the build. Now `e2e:serve` fails at once, naming
+    `pnpm run e2e:build`, when there is no build on disk, and prints which
+    build it serves and how old it is. A build left over from another
+    branch is served without complaint, so build after changing `src/`.
+    `e2e:build` runs ng build under `scripts/e2e-build.mjs`: once ng build
+    has printed its output location (or that the bundle failed) it has 60s
+    to exit, then its process group is killed and the build is judged by
+    what it printed ("Application bundle generation complete." and an
+    `index.html` pass). Every workflow that runs pmd-online's e2e has a
+    "Build pmd-online for e2e" step before Playwright (staged in the
+    superproject's `deploy/github/`, README row "e2e build as its own
+    step"). Its tests are `pnpm run test:e2e-config`, part of `pnpm run
+    test`.
   - That build is optimised, so **`isDevMode()` is false inside it** — the
     builder defines `ngDevMode: false` whenever script optimisation is on and
     its own comment forbids defining it back. `environment.debugHooks` (only

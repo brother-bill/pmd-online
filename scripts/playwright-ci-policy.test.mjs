@@ -130,8 +130,20 @@ test('main: retain attempt-zero diagnostics even if a diagnostic retry passes', 
     assert.equal(value(property(use, 'video')), 'off');
 });
 
-test('main: server budget and parallelism stay unchanged', () => {
-    assert.equal(value(property(property(main.config, 'webServer'), 'timeout')), 300_000);
+test('main: the webServer only serves; the e2e build is a step of its own', () => {
+    const webServer = property(main.config, 'webServer');
+    assert.equal(value(property(webServer, 'command')), 'npm run e2e:serve');
+    // A start, not a build: http-server listens in about a second.
+    assert.equal(value(property(webServer, 'timeout')), 60_000);
+    const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    // Fails fast without a build, then serves; never builds (#3563: a build that
+    // never exited kept http-server from starting until the webServer timed out).
+    assert.match(scripts['e2e:serve'], /^node scripts\/e2e-build\.mjs --check-built && http-server \.\.\/\.\.\/dist\/apps\/pmd-online-e2e\/browser /);
+    assert.doesNotMatch(scripts['e2e:serve'], /ng build|e2e:build/);
+    assert.match(scripts['e2e:build'], /node scripts\/e2e-build\.mjs$/);
+});
+
+test('main: parallelism stays unchanged', () => {
     assert.equal(value(property(main.config, 'fullyParallel')), true);
     const workers = property(main.config, 'workers');
     assert.ok(ts.isConditionalExpression(workers));
@@ -165,7 +177,7 @@ test('main: CI stops the whole run before the job limit; locally it is unbounded
     const globalTimeout = property(main.config, 'globalTimeout');
     assert.equal(value(globalTimeout, true, budget), 45 * 60_000);
     assert.equal(value(globalTimeout, false, budget), 0);
-    // Above the webServer's own 5-minute build allowance, which it contains.
+    // Above the webServer's own start allowance, which it contains.
     assert.ok(value(globalTimeout, true, budget) > value(property(property(main.config, 'webServer'), 'timeout')));
 });
 

@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { replayAfterReload, bootPlayer, diagnose, logClock, readLifecycleLog, readParty, recordStep, test } from '../helpers/party-pair';
 import type { Diagnosis, Player, PlayerSpec } from '../helpers/party-pair';
 import { startWorldRelay } from '../helpers/world-relay';
+import { closeDialog } from '../helpers/close-dialog';
 import type { WorldRelay } from '../helpers/world-relay';
 
 /**
@@ -81,11 +82,6 @@ async function openPlayTogether(page: Page): Promise<Locator> {
     const dialog = page.locator('app-party-dialog');
     await expect(dialog).toBeVisible();
     return dialog;
-}
-
-async function closeDialog(dialog: Locator): Promise<void> {
-    await dialog.getByRole('button', { name: /^close$/i }).click();
-    await expect(dialog).toBeHidden();
 }
 
 /** Play Together → type the code → Join, the way a player does. */

@@ -73,7 +73,8 @@ export default defineConfig({
      * limit (run 39024848147) never reaches a reporter's `onEnd` and skips the
      * upload, which is gated on `!cancelled()`; a run that stops here runs
      * every `onEnd`, exits non-zero, and the failed step's report, traces and
-     * timings still upload. The clock includes the webServer build. The
+     * timings still upload. The e2e build is a step before Playwright, so it
+     * is not on this clock (the webServer below only serves). The
      * arithmetic is `CI_GLOBAL_TIMEOUT_MINUTES` in reporters/suite-budget-core.ts.
      * Locally 0: no limit.
      */
@@ -133,32 +134,39 @@ export default defineConfig({
     ],
 
     /*
-     * A BUILT app, served statically — not `ng serve`.
+     * A BUILT app, served statically — not `ng serve`, and not built here.
      *
      * The suite used to boot the development configuration (`optimization:
      * false`, `sourceMap: true`), so all ~120 page loads in a run re-parsed
-     * an unminified Phaser bundle. `e2e:serve` builds once (the `e2e`
-     * configuration: production optimisation, `environment.debugHooks` so
-     * `__pmdTestApi` and the F3 menu still install — see
-     * `src/environments/environment.e2e.ts`) and then serves `dist/` on the
-     * same port, with http-server's self-proxy as the SPA fallback.
+     * an unminified Phaser bundle. The `e2e` configuration is production
+     * optimisation plus `environment.debugHooks`, so `__pmdTestApi` and the F3
+     * menu still install (see `src/environments/environment.e2e.ts`). It
+     * builds into `dist/apps/pmd-online-e2e`, deliberately NOT the production
+     * output the deploy workflow publishes.
      *
-     * It builds into `dist/apps/pmd-online-e2e`, deliberately NOT the
-     * production output the deploy workflow publishes.
+     * The build is its own step, BEFORE Playwright: `pnpm run e2e:build`
+     * (scripts/e2e-build.mjs). Until 2026-11-03 this command was
+     * `ng build && http-server`, and when ng build finished but never exited
+     * (a leaked esbuild service, #3563) http-server never started and the
+     * nightly died on "Timed out waiting 300000ms from config.webServer",
+     * saying nothing about the build. The build step now kills a build that
+     * printed its output location and has not exited a minute later, and
+     * judges it by what it printed. `e2e:serve` only serves, and fails at
+     * once, naming the command, when there is no build on disk.
      *
      * `reuseExistingServer` outside CI is what keeps `ng serve --port 4201`
      * working for anyone debugging a spec against a live-reloading app: if
-     * something already answers on 4201, Playwright uses it and never builds.
+     * something already answers on 4201, Playwright uses it and serves
+     * nothing.
      *
-     * The timeout has to cover the BUILD, not just the listen: 27s cold
-     * (empty `.angular/cache`) on a 24-core developer box, so leave room for
-     * a 2-core runner doing the same work.
+     * http-server listens in about a second; the timeout is for a loaded
+     * runner, and is no longer a build's allowance.
      */
     webServer: {
         command: 'npm run e2e:serve',
         url: 'http://localhost:4201',
         reuseExistingServer: !CI,
-        timeout: 300 * 1000,
+        timeout: 60 * 1000,
         stdout: 'pipe',
         stderr: 'pipe',
     },
