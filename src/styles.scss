@@ -576,6 +576,35 @@ select option:disabled {
     color: var(--pmd-option-disabled-fg);
 }
 
+// ngx-ui's <lib-select>, the shared lib's select (first used by the ?debug
+// Pokémon selector, 2026-11-03). It colours itself from ngx-ui's --ui-*
+// roles, and this page declares none of them, because it has no look class
+// (see the game buttons above). Without the block below, the open list was
+// see-through over the dialog behind it. So the roles it reads are given
+// here, from the native popups' tokens above, so both kinds of select open
+// the same opaque navy list. They are scoped to the select and to the
+// overlay pane its open panel is lifted into (`lib-select-overlay`).
+// The keyboard cursor in the open list is an
+// aria-activedescendant highlight (focus stays on the trigger), drawn in
+// the game ring's width and gold through the lib's own token. The trigger
+// takes the ring's clearance so the ring never lands on its first letter
+// (two classes: the lib's own trigger rule is injected after this sheet).
+.lib-select,
+.lib-select-overlay {
+    --ui-surface-container: var(--pmd-option-bg);
+    --ui-surface-container-high: var(--pmd-option-checked-bg);
+    --ui-surface-container-highest: var(--pmd-option-checked-bg);
+    --ui-on-surface: var(--pmd-option-fg);
+    --ui-on-surface-variant: var(--pmd-option-disabled-fg);
+    --ui-outline-variant: var(--pmd-option-disabled-fg);
+    --ui-primary: var(--pmd-gold);
+    --lib-select-option-active-outline: var(--lib-game-ring-width, 2px) solid var(--lib-game-ring-color);
+}
+
+.lib-select .lib-select__trigger {
+    padding-inline-start: var(--lib-game-ring-clearance);
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // Overflowing text scrolls itself — see shared/directives/
 // auto-scroll-overflow.directive.ts and shared/config/auto-scroll.config.ts.
