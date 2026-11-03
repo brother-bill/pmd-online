@@ -7,10 +7,11 @@ import { parsePopulation } from '../../../shared/lib/presence/population';
 import type { Population } from '../../../shared/lib/presence/population';
 
 /**
- * "1,234 trainers · 37 online" (#3524): `GET /api/pmd/population`, read
- * while something is showing it.
+ * "1,234 rescue teams · 37 players online" (#3524): `GET /api/pmd/population`,
+ * read while something is showing it.
  *
- * The title screen and the square's corner each `watch()` while they are up
+ * The title screen and the Zosma row (Play Together, the world roster) each
+ * `watch()` while they are up
  * and call what it returns when they go. With at least one watcher and the
  * tab visible, the count is read at once and every
  * `BALANCE.presence.populationPollMs`; a hidden tab stops reading at once
@@ -20,8 +21,8 @@ import type { Population } from '../../../shared/lib/presence/population';
  *
  * A public route: no token, so a guest and a signed-in player ask the same
  * question. A failed or malformed read keeps the last good count rather
- * than blanking the line on one dropped request; there being none yet is
- * `null`, and the line is then not drawn at all.
+ * than blanking the counts on one dropped request; there being none yet is
+ * `null`, and the counts are then not drawn at all.
  */
 @Injectable({ providedIn: 'root' })
 export class PopulationService {

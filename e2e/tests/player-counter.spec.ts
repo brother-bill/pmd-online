@@ -2,18 +2,23 @@ import type { Route } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
 
 /**
- * The player counter (#3524): "1,234 trainers · 37 online" over the title
- * screen's legal line, and the same with "· 12 in town" under the square's
- * clock, from `GET /api/pmd/population` answered here by a stub.
+ * The player counter (#3524): "1,234 rescue teams · 37 players online" over
+ * the title screen's legal line, and the square's "37 online" badge under
+ * its clock on arrival, which fades away after a few seconds (owner
+ * 2026-11-03), from `GET /api/pmd/population` answered here by a stub. The
+ * two stats in the Zosma row are asserted in `zosma-party.spec.ts`, the one
+ * spec with a world to show them.
  *
  * What only a browser shows is the seam: the real fetch reaching the route,
  * the count landing in the title's canvas footer (a readable world label,
  * redrawn by `TitleScene.onUpdate` when the count arrives) and in the
- * square's DOM corner. The rules (which parts show, the floor of three,
- * plural and number format, the poll and its visibility pause, the
- * heartbeat and the install id) are unit-pinned in `population.spec.ts`,
- * `population.service.spec.ts`, `heartbeat-scheduler.spec.ts`,
- * `presence-heartbeat.service.spec.ts` and `install-id.service.spec.ts`.
+ * square's DOM badge once the loading curtain lifts. The rules (which parts
+ * show, the floor of three, plural and number format, the badge's timing and
+ * its reduced-motion path, the poll and its visibility pause, the heartbeat
+ * and the install id) are unit-pinned in `population.spec.ts`,
+ * `hub-online-badge.component.spec.ts`, `population.service.spec.ts`,
+ * `heartbeat-scheduler.spec.ts`, `presence-heartbeat.service.spec.ts` and
+ * `install-id.service.spec.ts`.
  *
  * Not tagged @smoke: the tier is a fixed twelve, and a new smoke test
  * replaces one rather than joining them (CLAUDE.md, "Two tiers"). One test
@@ -28,7 +33,7 @@ const POPULATION = { online: 37, inTown: 12, totalPlayers: 900, totalTrainers: 1
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via a Node-scope helper.
 
-test('the title footer and the square corner show the trainer and online counts', async ({ game }) => {
+test('the title footer shows rescue teams and players online, and the square flashes the online count', async ({ game }) => {
     await game.skipWithoutAssets();
     const { page } = game;
 
@@ -46,11 +51,11 @@ test('the title footer and the square corner show the trainer and online counts'
                 async () => {
                     const report = await page.evaluate(() => (window as any).__pmdTestApi.worldTextSizes());
                     const texts = (report?.texts ?? []) as { text: string; visible: boolean; readable: boolean }[];
-                    return texts.find(t => t.text.includes('trainers')) ?? null;
+                    return texts.find(t => t.text.includes('rescue teams')) ?? null;
                 },
                 { message: 'the title footer never drew the counter', timeout: 15_000 },
             )
-            .toMatchObject({ visible: true, readable: true, text: expect.stringMatching(/^1,234 trainers · 37 online\n/) });
+            .toMatchObject({ visible: true, readable: true, text: expect.stringMatching(/^1,234 rescue teams · 37 players online\n/) });
 
         await page.keyboard.press('Enter');
         await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'MainMenuScene', undefined, {
@@ -61,10 +66,12 @@ test('the title footer and the square corner show the trainer and online counts'
             timeout: 30_000,
         });
 
-        // The square adds the town count, under the clock.
-        const corner = page.getByTestId('hub-population');
-        await expect(corner).toHaveText('1,234 trainers · 37 online · 12 in town');
-        await expect(corner).toBeVisible();
+        // The square shows the live count alone, under the clock, then
+        // lets it go: the badge fades and leaves the DOM.
+        const badge = page.getByTestId('hub-online');
+        await expect(badge).toHaveText('37 online');
+        await expect(badge).toBeVisible();
+        await expect(badge).toBeHidden({ timeout: 15_000 });
     } finally {
         await page.unroute('**/api/pmd/population', answer);
     }

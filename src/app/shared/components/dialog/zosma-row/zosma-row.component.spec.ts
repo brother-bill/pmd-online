@@ -10,6 +10,8 @@ import {
 } from '../../../../core/services/party/party-session.service';
 import { WorldDirectoryService } from '../../../../core/services/world/world-directory.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { PopulationService } from '../../../../core/services/presence/population.service';
+import type { Population } from '../../../lib/presence/population';
 import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
 import { ZosmaRowComponent } from './zosma-row.component';
 
@@ -35,9 +37,16 @@ class FakeSession {
     leaveWorld = vi.fn(() => this.worldState.set({ state: 'off' }));
 }
 
-async function setup(options: { worldUrl?: string; signedIn?: boolean; directory?: WorldDirectory | null } = {}) {
+async function setup(
+    options: { worldUrl?: string; signedIn?: boolean; directory?: WorldDirectory | null; population?: Population | null } = {},
+) {
     environment.worldUrl = options.worldUrl ?? 'wss://world.test';
     const session = new FakeSession();
+    const population = signal<Population | null>(
+        options.population === undefined ? { rescueTeams: 1234, online: 37 } : options.population,
+    );
+    const stopWatching = vi.fn();
+    const watch = vi.fn(() => stopWatching);
     const open = vi.fn();
     const load = vi.fn(async () => options.directory ?? [{ ...ZOSMA, population: 23 }]);
     await TestBed.configureTestingModule({
@@ -47,6 +56,7 @@ async function setup(options: { worldUrl?: string; signedIn?: boolean; directory
             { provide: WorldDirectoryService, useValue: { load } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(options.signedIn ?? true) } },
             { provide: DialogService, useValue: { open } },
+            { provide: PopulationService, useValue: { population, watch } },
             {
                 provide: TranslationService,
                 useValue: {
@@ -66,7 +76,8 @@ async function setup(options: { worldUrl?: string; signedIn?: boolean; directory
     const root: HTMLElement = fixture.nativeElement;
     const status = () => root.querySelector('.status')?.textContent?.trim() ?? '';
     const button = (cls: string) => root.querySelector<HTMLButtonElement>(`button.${cls}`);
-    return { fixture, root, session, open, load, settle, status, button };
+    const stats = () => Array.from(root.querySelectorAll('.stats li'), li => li.textContent?.trim());
+    return { fixture, root, session, open, load, settle, status, button, population, watch, stopWatching, stats };
 }
 
 describe('ZosmaRowComponent', () => {
@@ -77,9 +88,63 @@ describe('ZosmaRowComponent', () => {
     });
 
     it('renders nothing, and asks the relay nothing, when no world is configured', async () => {
-        const { root, load } = await setup({ worldUrl: '' });
+        const { root, load, watch } = await setup({ worldUrl: '' });
         expect(root.querySelector('.zosma')).toBeNull();
         expect(load).not.toHaveBeenCalled();
+        expect(watch).not.toHaveBeenCalled();
+    });
+
+    it('shows rescue teams and players online as two stats, never "trainers"', async () => {
+        const { stats, root } = await setup();
+        expect(stats()).toEqual([
+            'population.rescueTeams.other {"count":"1,234"}',
+            'population.playersOnline.other {"count":"37"}',
+        ]);
+        expect(root.querySelector('.stats')!.getAttribute('aria-label')).toBe('story.zosma.row.stats');
+    });
+
+    it('drops the online stat under the floor, and shows no list before a count', async () => {
+        const { stats, population, settle, root } = await setup({ population: null });
+        expect(root.querySelector('.stats')).toBeNull();
+        population.set({ rescueTeams: 40, online: 1 });
+        await settle();
+        expect(stats()).toEqual(['population.rescueTeams.other {"count":"40"}']);
+    });
+
+    it('watches the counts while the row is up, and lets go when it is hidden', async () => {
+        const { watch, stopWatching, session, settle } = await setup();
+        expect(watch).toHaveBeenCalledTimes(1);
+        session.worldState.set({ state: 'refused', reason: 'closed' });
+        await settle();
+        expect(stopWatching).toHaveBeenCalledTimes(1);
+    });
+
+    it('explains Zosma in a disclosure a keyboard and the pad can reach, closed until asked', async () => {
+        const { root, settle } = await setup();
+        const details = root.querySelector<HTMLDetailsElement>('details.about')!;
+        expect(details.classList).toContain('lib-disclosure');
+        expect(details.open).toBe(false);
+        const summary = details.querySelector('summary')!;
+        expect(summary.textContent?.trim()).toBe('story.zosma.row.about.summary');
+        // The dialog's pad walk stops only on a tabindex (`FOCUSABLE_SELECTOR`).
+        expect(summary.getAttribute('tabindex')).toBe('0');
+        expect(Array.from(details.querySelectorAll('p'), p => p.textContent?.trim())).toEqual([
+            'story.zosma.row.about.town',
+            'story.zosma.row.about.names',
+            'story.zosma.row.about.safe',
+            'story.zosma.row.about.leave',
+        ]);
+        summary.click();
+        await settle();
+        expect(details.open).toBe(true);
+    });
+
+    it('keeps the explainer on every face, in or out of the world', async () => {
+        const { root, session, settle } = await setup({ signedIn: false });
+        expect(root.querySelector('details.about')).not.toBeNull();
+        session.worldState.set({ state: 'in' });
+        await settle();
+        expect(root.querySelector('details.about')).not.toBeNull();
     });
 
     it('shows "Zosma 23/50" and joins the world auto would pick', async () => {

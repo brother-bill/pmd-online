@@ -18,7 +18,7 @@ import { ColosseumPlacementComponent } from '../../../../shared/components/overl
 import { DebugMenuComponent } from '../../../../shared/components/overlays/debug-menu/debug-menu.component';
 import { HomeEditorComponent } from '../../../../shared/components/overlays/home-editor/home-editor.component';
 import { HubClockComponent } from '../../../../shared/components/overlays/hub-clock/hub-clock.component';
-import { HubPopulationComponent } from '../../../../shared/components/overlays/hub-population/hub-population.component';
+import { HubOnlineBadgeComponent } from '../../../../shared/components/overlays/hub-online-badge/hub-online-badge.component';
 import { WorldMapOverlayComponent } from '../../../../shared/components/overlays/world-map/world-map-overlay.component';
 import { UI_SCALE_VARS, computeUiScaleVars } from '../../../../shared/config/ui-scale.config';
 import { UiSettingsService } from '../../../services/ui-settings/ui-settings.service';
@@ -45,7 +45,7 @@ import { SceneLoadingCurtainComponent } from '../../../../shared/components/over
         WorldMapOverlayComponent,
         TutorialSkipComponent,
         HubClockComponent,
-        HubPopulationComponent,
+        HubOnlineBadgeComponent,
         SceneLoadingCurtainComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,

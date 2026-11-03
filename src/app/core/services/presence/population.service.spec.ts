@@ -48,7 +48,7 @@ describe('PopulationService (#3524)', () => {
         const stop = service.watch();
         await vi.advanceTimersByTimeAsync(0);
         expect(reads).toBe(1);
-        expect(service.population()).toEqual({ trainers: 1234, online: 37, inTown: 12 });
+        expect(service.population()).toEqual({ rescueTeams: 1234, online: 37 });
         await vi.advanceTimersByTimeAsync(populationPollMs);
         expect(reads).toBe(2);
 
@@ -97,7 +97,7 @@ describe('PopulationService (#3524)', () => {
         };
         await vi.advanceTimersByTimeAsync(populationPollMs);
         expect(reads).toBe(4);
-        expect(service.population()).toEqual({ trainers: 1234, online: 37, inTown: 12 });
+        expect(service.population()).toEqual({ rescueTeams: 1234, online: 37 });
     });
 
     it('a second watcher reads at once while there is no count yet, and only then', async () => {
