@@ -7,6 +7,7 @@ import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
 import { graphicsForQuality, graphicsPixelRatio, type GraphicsSettings } from '../../shared/lib/three/graphics-settings';
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
+import { PmdActorBillboards } from '../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../shared/lib/three/pmd-model-library';
@@ -15,7 +16,6 @@ import { StageSetCamera, type StageSetPoint } from '../../shared/lib/three/stage
 import type { ThreeQuality, ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
-import { Home3dActorBillboards } from '../home-3d/home-3d-scene';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
@@ -71,7 +71,7 @@ export interface Camp3dSceneOptions {
 
 /**
  * What a bench saw: the shared Auto verdict's input, plus what the probe
- * prints (`Home3dBench`'s shape) and the phone budget's memory (doc 58
+ * prints (`ThreeStageBench`'s shape) and the phone budget's memory (doc 58
  * §1.7): the renderer's live textures and geometries, and the highest JS
  * heap read at any frame of the window, where the browser tells
  * (`performance.memory`, Chromium; null elsewhere).
@@ -118,7 +118,7 @@ function heapBytes(): number | null {
  *   the scene's `PmdModelLibrary`; while a slot is a placeholder the
  *   library makes no request and the drawing above is what stands.
  * - **Actors.** The leader, the ghosts, the residents and a story's cast
- *   (B3D-12) of the plot's frame, through `Home3dActorBillboards` and
+ *   (B3D-12) of the plot's frame, through `PmdActorBillboards` and
  *   `PmdBillboard`, feet at the heightfield's height (`camp3dActors`).
  * - **Camera.** `StageSetCamera`, following the leader, its pivot at the
  *   ground's height under it.
@@ -160,7 +160,7 @@ export class Camp3dScene {
     /** The stage set's camera: the view maps its keys, pad and wheel onto it. */
     readonly stageCamera: StageSetCamera;
     /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
-    private readonly actors = new Home3dActorBillboards<Camp3dActor>(billboard => this.scene.add(billboard.mesh));
+    private readonly actors = new PmdActorBillboards<Camp3dActor>(billboard => this.scene.add(billboard.mesh));
     /** Scratch for an actor's feet: `setAnchor` copies it. */
     private readonly anchor = new THREE.Vector3();
     /** This draw's animation clock, for `drawActor`. */

@@ -1,0 +1,220 @@
+import * as THREE from 'three';
+
+import type { ThreeQuality, ThreeQualityBench } from './three-quality.service';
+
+/** The longest step one frame may hand its draw, seconds: a tab back from the background does not lurch the world. */
+const MAX_FRAME_SEC = 0.1;
+
+/** What a bench saw: the shared Auto verdict's input, plus what the probe prints. */
+export interface ThreeStageBench extends ThreeQualityBench {
+    readonly bufferPx: { readonly width: number; readonly height: number };
+    readonly drawCalls: number;
+}
+
+/** The last size the stage was given: device px, the density it was read at, and the CSS px the canvas is laid out at. */
+export interface ThreeStageSize {
+    readonly width: number;
+    readonly height: number;
+    readonly dpr: number;
+    readonly cssWidth: number;
+    readonly cssHeight: number;
+}
+
+/** The stage's renderer: antialias off, no alpha, the fast GPU asked for. A headless spec replaces it. */
+export function createStageRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+    return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+}
+
+export interface ThreeStageOptions<Q extends string = ThreeQuality> {
+    /** The lens each frame renders through; the owner places it in `draw`. */
+    readonly camera: THREE.Camera;
+    /**
+     * One frame's work before the render: `dtSec` is the time since the last
+     * frame, clamped to 0.1 s, and `nowMs` the RAF clock.
+     */
+    readonly draw: (dtSec: number, nowMs: number) => void;
+    /**
+     * A frame threw. The loop has already stopped (no next frame is asked
+     * for), so the owner reports it and takes the same way out as a lost
+     * context; called once.
+     */
+    readonly onFrameError: (error: unknown) => void;
+    /** The browser took the context; its default (no restore) is already prevented. */
+    readonly onContextLost: () => void;
+    /** The device pixel ratio each quality may draw at, at most. */
+    readonly maxDevicePixelRatio: Readonly<Record<Q, number>>;
+    readonly quality: Q;
+    /**
+     * The owner's own GPU boundary, when it keeps one for its headless specs;
+     * otherwise `createRenderer` is the seam.
+     */
+    readonly createRenderer?: (canvas: HTMLCanvasElement) => THREE.WebGLRenderer;
+}
+
+/**
+ * The renderer lifecycle every 3D view shares (doc 67 §3.1, B3D-1): one
+ * `WebGLRenderer` on the view's own canvas, a RAF loop while it is up, the
+ * bench Auto and the probe read, the density cap per quality, and
+ * `dispose()` that frees the renderer and then `forceContextLoss()`es, so a
+ * phone that opens a view ten times does not keep ten contexts.
+ *
+ * It owns the `scene` it renders; the owner fills it, places its camera in
+ * `draw`, and frees what it built before it disposes the stage.
+ */
+export class ThreeStage<Q extends string = ThreeQuality> {
+    readonly renderer: THREE.WebGLRenderer;
+    readonly scene = new THREE.Scene();
+    /** The drawing buffer, device px, as of the last resize: a billboard's `viewportPx`. */
+    readonly viewport = new THREE.Vector2(1, 1);
+    private raf = 0;
+    private lastMs = 0;
+    private frames = 0;
+    /** Auto and probes each own a window, removed on completion or disposal. */
+    private readonly benches = new Map<ReturnType<typeof setTimeout>, {
+        frames: number;
+        readonly resolve: (bench: ThreeStageBench | null) => void;
+    }>();
+    private _quality: Q;
+    private lastSize: ThreeStageSize | null = null;
+    private disposed = false;
+
+    constructor(
+        private readonly canvas: HTMLCanvasElement,
+        private readonly options: ThreeStageOptions<Q>,
+    ) {
+        this._quality = options.quality;
+        this.renderer = options.createRenderer ? options.createRenderer(canvas) : this.createRenderer(canvas);
+        // The context exists from here: free it before rethrowing.
+        try {
+            this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        } catch (error) {
+            this.dispose();
+            throw error;
+        }
+        canvas.addEventListener('webglcontextlost', this.contextLost, false);
+    }
+
+    /** The GPU boundary; headless specs keep the real frame loop, bench and sizing. */
+    protected createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+        return createStageRenderer(canvas);
+    }
+
+    get isDisposed(): boolean {
+        return this.disposed;
+    }
+
+    get quality(): Q {
+        return this._quality;
+    }
+
+    /** The last size `resize` took, or null before the first. */
+    get size(): ThreeStageSize | null {
+        return this.lastSize;
+    }
+
+    start(): void {
+        if (this.raf || this.disposed) return;
+        this.lastMs = performance.now();
+        this.raf = requestAnimationFrame(this.frame);
+    }
+
+    /**
+     * `width`/`height` in device pixels; the density cap is the quality's.
+     * The size taken, or null when nothing was sized (disposed, or an empty box).
+     */
+    resize(width: number, height: number, dpr: number): ThreeStageSize | null {
+        if (this.disposed || width <= 0 || height <= 0) return null;
+        const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
+        const cssWidth = Math.max(1, width / devicePixelRatio);
+        const cssHeight = Math.max(1, height / devicePixelRatio);
+        const size: ThreeStageSize = { width, height, dpr: devicePixelRatio, cssWidth, cssHeight };
+        this.lastSize = size;
+        this.renderer.setPixelRatio(Math.min(this.options.maxDevicePixelRatio[this._quality], devicePixelRatio));
+        this.renderer.setSize(cssWidth, cssHeight, false);
+        this.renderer.getDrawingBufferSize(this.viewport);
+        return size;
+    }
+
+    /** A new quality re-sizes the drawing buffer at its cap; the owner changes what the scene draws. */
+    setQuality(quality: Q): void {
+        if (this.disposed || quality === this._quality) return;
+        this._quality = quality;
+        const size = this.lastSize;
+        if (size) this.resize(size.width, size.height, size.dpr);
+    }
+
+    frameCount(): number {
+        return this.frames;
+    }
+
+    /** Frame times against wall time, for Auto's verdict and the probe. Renderer-only. */
+    bench(ms: number): Promise<ThreeStageBench | null> {
+        if (this.disposed) return Promise.resolve(null);
+        const from = performance.now();
+        return new Promise(resolve => {
+            const sample = { frames: 0, resolve };
+            const timer = setTimeout(() => {
+                this.benches.delete(timer);
+                const wallMs = performance.now() - from;
+                const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+                resolve({
+                    frames: sample.frames,
+                    fps: wallMs > 0 ? Math.round((sample.frames * 10_000) / wallMs) / 10 : 0,
+                    bufferPx: { width: buffer.x, height: buffer.y },
+                    drawCalls: this.renderer.info.render.calls,
+                });
+            }, Math.max(0, ms));
+            this.benches.set(timer, sample);
+        });
+    }
+
+    /** Stops the loop, settles every open bench with null, and frees the renderer and its context. */
+    dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
+        cancelAnimationFrame(this.raf);
+        this.raf = 0;
+        for (const [timer, sample] of this.benches) {
+            clearTimeout(timer);
+            sample.resolve(null);
+        }
+        this.benches.clear();
+        this.canvas.removeEventListener('webglcontextlost', this.contextLost);
+        this.renderer.dispose();
+        this.renderer.renderLists.dispose();
+        this.renderer.forceContextLoss();
+        this.scene.clear();
+    }
+
+    /**
+     * One animation frame. The next one is asked for only after this one
+     * drew, and a throw is handed to `onFrameError` rather than escaping:
+     * an uncaught throw here used to end the loop in silence, with Phaser
+     * still headless and hidden behind a frozen room.
+     */
+    private readonly frame = (nowMs: number): void => {
+        if (this.disposed) return;
+        this.raf = 0;
+        try {
+            this.tick(nowMs);
+        } catch (error) {
+            this.options.onFrameError(error);
+            return;
+        }
+        if (!this.disposed) this.raf = requestAnimationFrame(this.frame);
+    };
+
+    private tick(nowMs: number): void {
+        const dt = Math.min(MAX_FRAME_SEC, Math.max(0, nowMs - this.lastMs) / 1000);
+        this.lastMs = nowMs;
+        for (const sample of this.benches.values()) sample.frames += 1;
+        this.options.draw(dt, nowMs);
+        this.renderer.render(this.scene, this.options.camera);
+        this.frames += 1;
+    }
+
+    private readonly contextLost = (event: Event): void => {
+        event.preventDefault();
+        this.options.onContextLost();
+    };
+}

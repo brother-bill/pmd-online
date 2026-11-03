@@ -3,7 +3,7 @@ import { GROUND_TIMBER } from '../../shared/lib/home/yard-ground';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
-import { Home3dActorBillboards, Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
+import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -667,93 +667,6 @@ describe('Home3dRoom — the yard is outdoors (owner playtest 2026-10-07)', () =
     });
 });
 
-describe('Home3dActorBillboards — live room actors', () => {
-    it('loads once per id, updates in place, disposes departures and frees every remaining actor', async () => {
-        const actors = home3dActors(ROOM, actorFrame());
-        const registry = new Home3dActorBillboards();
-        const load = vi.fn(async () => ({ dispose: vi.fn() }) as unknown as PmdBillboard);
-        registry.sync(actors, load);
-        await Promise.resolve();
-        const mounted = registry.billboards();
-        expect(load).toHaveBeenCalledTimes(3);
-        registry.sync(actors.map(actor => ({ ...actor, moving: true, animation: 'Walk' })), load);
-        expect(load).toHaveBeenCalledTimes(3);
-        expect(registry.billboards()[0].billboard).toBe(mounted[0].billboard);
-        expect(registry.billboards()[0].actor.animation).toBe('Walk');
-        registry.sync(actors.slice(1), load);
-        expect(mounted[0].billboard.dispose).toHaveBeenCalledOnce();
-        registry.dispose();
-        registry.dispose();
-        for (const entry of mounted) expect(entry.billboard.dispose).toHaveBeenCalledOnce();
-        expect(registry.ids()).toEqual([]);
-    });
-
-    it('disposes a late load after leaving, replacing a coat or disposing the scene', async () => {
-        const actor = home3dActors(ROOM, actorFrame())[0];
-        for (const action of ['leave', 'coat', 'dispose']) {
-            const registry = new Home3dActorBillboards();
-            let finish!: (billboard: PmdBillboard) => void;
-            registry.sync([actor], () => new Promise(resolve => { finish = resolve; }));
-            if (action === 'leave') registry.sync([], () => Promise.reject(new Error('unused')));
-            else if (action === 'coat') registry.sync([{ ...actor, variant: {} }], () => Promise.reject(new Error('missing')));
-            else registry.dispose();
-            const billboard = { dispose: vi.fn() } as unknown as PmdBillboard;
-            finish(billboard);
-            await Promise.resolve();
-            expect(billboard.dispose).toHaveBeenCalledOnce();
-            expect(registry.billboards()).toEqual([]);
-            registry.dispose();
-        }
-    });
-});
-
-describe('Home3dActorBillboards — a failed load', () => {
-    it('drops its entry, so a later sync asks again — after the retry delay, not every frame', async () => {
-        const actor = home3dActors(ROOM, actorFrame())[0];
-        const attach = vi.fn();
-        const registry = new Home3dActorBillboards(attach, 2000);
-        const billboard = { dispose: vi.fn() } as unknown as PmdBillboard;
-        const load = vi.fn<(actor: unknown) => Promise<PmdBillboard>>()
-            .mockRejectedValueOnce(new Error('offline'))
-            .mockResolvedValue(billboard);
-        registry.sync([actor], load, 0);
-        await settle();
-        expect(registry.ids()).toEqual([]);
-        registry.sync([actor], load, 1000);
-        expect(load).toHaveBeenCalledOnce();
-        registry.sync([actor], load, 2000);
-        expect(load).toHaveBeenCalledTimes(2);
-        await settle();
-        expect(attach).toHaveBeenCalledExactlyOnceWith(billboard);
-        expect(registry.billboards().map(entry => entry.billboard)).toEqual([billboard]);
-        registry.dispose();
-    });
-
-    it('with no delay, the very next sync retries', async () => {
-        const actor = home3dActors(ROOM, actorFrame())[0];
-        const registry = new Home3dActorBillboards(undefined, 0);
-        const load = vi.fn<(actor: unknown) => Promise<PmdBillboard>>().mockRejectedValue(new Error('404'));
-        registry.sync([actor], load);
-        await settle();
-        registry.sync([actor], load);
-        expect(load).toHaveBeenCalledTimes(2);
-        registry.dispose();
-    });
-
-    it('a failure that lands after the actor was replaced leaves the replacement alone', async () => {
-        const actor = home3dActors(ROOM, actorFrame())[0];
-        const registry = new Home3dActorBillboards(undefined, 0);
-        let fail!: (error: Error) => void;
-        registry.sync([actor], () => new Promise((_, reject) => { fail = reject; }));
-        const coat = { dispose: vi.fn() } as unknown as PmdBillboard;
-        registry.sync([{ ...actor, variant: {} }], async () => coat);
-        fail(new Error('late'));
-        await settle();
-        expect(registry.billboards().map(entry => entry.billboard)).toEqual([coat]);
-        registry.dispose();
-    });
-});
-
 describe('Home3dScene — one room frame and stable billboards per tick', () => {
     const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
     const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance };
@@ -792,9 +705,9 @@ describe('Home3dScene — one room frame and stable billboards per tick', () => 
             onFrameError: vi.fn(),
             art,
         });
-        const internals = scene as unknown as { scene: THREE.Scene; sprites: { load(): Promise<unknown> } };
+        const internals = scene as unknown as { stage: { scene: THREE.Scene }; sprites: { load(): Promise<unknown> } };
         const load = vi.spyOn(internals.sprites, 'load').mockImplementation(async () => sheet());
-        const add = vi.spyOn(internals.scene, 'add');
+        const add = vi.spyOn(internals.stage.scene, 'add');
         try {
             scene.start();
             callback!(16);
@@ -810,7 +723,7 @@ describe('Home3dScene — one room frame and stable billboards per tick', () => 
             const meshes = add.mock.calls.flat();
             expect(meshes).toHaveLength(3);
             expect(new Set(meshes).size).toBe(3);
-            for (const mesh of meshes) expect(mesh.parent).toBe(internals.scene);
+            for (const mesh of meshes) expect(mesh.parent).toBe(internals.stage.scene);
             expect(scene.counts().residentsShown).toBe(1);
         } finally {
             scene.dispose();
@@ -1210,6 +1123,7 @@ describe('Home3dScene — a failure never strands the renderer', () => {
         HeadlessHome3dScene.gpu.forceContextLoss.mockClear();
         const canvas = document.createElement('canvas');
         const listen = vi.spyOn(canvas, 'addEventListener');
+        const unlisten = vi.spyOn(canvas, 'removeEventListener');
         try {
             expect(() => new HeadlessHome3dScene(canvas, { ...ROOM, placed: [] }, {
                 camera: { step: () => pose },
@@ -1221,7 +1135,9 @@ describe('Home3dScene — a failure never strands the renderer', () => {
             expect(HeadlessHome3dScene.gpu.dispose).toHaveBeenCalledOnce();
             expect(HeadlessHome3dScene.gpu.forceContextLoss).toHaveBeenCalledOnce();
             expect(roomDispose).toHaveBeenCalledOnce();
-            expect(listen).not.toHaveBeenCalled();
+            // The stage listened for a lost context; the failure took it off again.
+            expect(listen.mock.calls.map(([type, handler]) => [type, handler]))
+                .toEqual(unlisten.mock.calls.map(([type, handler]) => [type, handler]));
         } finally {
             buildCursor.mockRestore();
             roomDispose.mockRestore();

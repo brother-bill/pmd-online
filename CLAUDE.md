@@ -752,13 +752,16 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     timeout to `ConnectionHealthService.record`, never as a 404. GLTF and
     Draco stay dynamic imports (`pmd-model-library-chunk.spec.ts`), and
     models render smooth (owner). Never a bare `GLTFLoader`.
-  - **There is no `ThreeStage`.** B3D-1 was never built (doc 67 §3.1), so
-    `Home3dScene` and `Camp3dScene` each carry the same renderer
-    lifecycle: `createRenderer`, a RAF loop that hands a throw to
-    `onFrameError`, `bench`, and a `dispose` that ends in
-    `forceContextLoss()` (`LakesideScene` has its own looser one). The
-    next view is the point to extract it into `shared/lib/three`, not to
-    write a third copy.
+  - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
+    doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
+    seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
+    `bench`, `resize` with a density cap per quality, the context-loss
+    listener and a `dispose` that ends in `forceContextLoss()`. The owner
+    fills `stage.scene`, places its camera in `draw`, and frees what it
+    built before `stage.dispose()`. `Home3dScene` composes it; `Camp3dScene`
+    and `LakesideScene` still carry their own copies, and move onto it
+    next. Never write another one. Live actors as billboards are
+    `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
   literals; `--pmd-menu-border` is a border-IMAGE value, never a colour
