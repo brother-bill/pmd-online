@@ -475,8 +475,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `takeTurn` (the engine's turn counter), `walkerRested` / `walkerSettled`
     (two equal position reads, which a moving body cannot produce),
     `nextFrame`, `waitForFloor`, `waitForPlayerControl`,
-    `__pmdTestApi.chatReady()`, and for a story box `advanceReadyLine`
-    (`helpers/tutorial-story.ts`), which waits in the page
+    `__pmdTestApi.chatReady()`, `openHubMenu` (`helpers/hub-menu.ts`: Tab
+    TOGGLES the menu, so it presses once on `__pmdTestApi.hubMenu().canOpen`
+    and never again because the menu had not painted yet), and for a story
+    box `advanceReadyLine` (`opens: <selector>` when the talk ends in a
+    dialog rather than a beat) (`helpers/tutorial-story.ts`), which waits in the page
     (`waitForFunction`) rather than with an `expect.poll` a line, whose
     backoff (100/250/500/1000ms) a press could wait out twice a line. Two
     tutorial tests ran out their 90s in that wait in run 39570418331. A

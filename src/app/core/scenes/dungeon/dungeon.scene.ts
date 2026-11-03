@@ -6856,7 +6856,9 @@ export class DungeonScene extends BaseScene {
             SecretBazaarDialogComponent,
             typeof sheet,
             string | null
-        >(SecretBazaarDialogComponent, { data: sheet, role: 'alertdialog', disableClose: true });
+        >(SecretBazaarDialogComponent, { data: sheet, role: 'alertdialog' });
+        // Leaving the stall is the frame's X or Escape (#3392): no offer
+        // taken, nothing spent, so either close is the old "Leave the stall".
         const chosen = await firstValueFrom(ref.closed);
         if (!chosen) return;
 

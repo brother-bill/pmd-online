@@ -1,4 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
+import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Page } from '@playwright/test';
 
 /**
@@ -51,12 +52,8 @@ async function setDevQuery(page: Page, on: boolean): Promise<void> {
 }
 
 async function openSettingsMapBrowser(page: Page): Promise<void> {
-    const settings = page.locator('app-hub-menu button.menu-item', { hasText: /^\s*Settings\s*$/ });
-    await expect(async () => {
-        if (!(await settings.isVisible())) await page.keyboard.press('Tab');
-        await expect(settings).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await settings.click();
+    await openHubMenu(page);
+    await hubMenuRow(page, 'Settings').click();
     await page.getByTestId('open-map-browser').click();
     await expect(page.locator('app-map-browser-dialog')).toBeVisible();
 }

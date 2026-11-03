@@ -26,42 +26,52 @@ import { vitestWorkers } from '../../config/test-workers.mjs';
 const MiB = 1024 ** 2;
 
 /**
- * What this suite's run costs in memory, for the memory cap.
+ * What this suite's run costs in memory, for the memory cap and for the
+ * refusal below it.
  *
- * Re-measured 2026-10-24 (1065 spec files, Node 22, vitest 4.1.8 forks), by
- * sampling the RSS of `pnpm run test`'s whole process tree every second, at
- * 3–7 workers (`VITEST_MAX_WORKERS`, `taskset -c 0-7`). Peak tree RSS:
+ * Re-measured 2026-11-03 (1065 spec files, Node 22, vitest 4.1.12 forks, the
+ * Angular toolchain held at 21.2.13 / esbuild 0.27.3 by #1324) with
+ * `node scripts/measure-suite-memory.mjs 1 2 3 4`: one full `pnpm run test`
+ * per `VITEST_MAX_WORKERS`, sampling every second the PSS (+ SwapPss) of each
+ * process under it. PSS, not RSS: summed RSS counts every page the forks
+ * share once per process, and is what made the 2026-10-24 table read high for
+ * workers and low for the builder. In GiB, two passes where there are two
+ * numbers, in a 4-CPU, 8 GiB cgroup with swap:
  *
- *   workers   3     4     5     6     7
- *   GiB      8.2   9.2   8.9  10.4  10.5–11.2
+ *   workers                1           2      3           4
+ *   tree peak              6.71 6.75   8.56   9.55 9.41   9.89
+ *   build, no worker yet   6.75               6.39        7.11
+ *   main while testing     3.44               4.00        4.07
+ *   heaviest worker        3.06 3.14   2.58   2.42 1.90   1.73
  *
- * The builder side holds ~4 GiB for the whole run (`ng test` ~2.3 GiB, its
- * esbuild service ~1.6 GiB). A worker starts at ~250 MiB and ends at
- * 0.8–1.1 GiB at 7 workers (up to 1.8 GiB at 4): under `isolate: false`
- * vitest never resets a worker's module cache, so each worker keeps every
- * module it has loaded, source text twice (~190 MiB of strings in a heap
- * snapshot at 140 files) plus each module's data. That load is split across
- * workers, so fewer workers are heavier each and the total does not fall in
- * step: `main + n × worker` only fits the table with a larger main. 6 GiB +
- * 832 MiB per worker is at or above every measured peak (3: 8.4, 4: 9.3,
- * 7: 11.7). The previous figures (4 GiB + 512 MiB, measured 2026-10-05 at
- * 684 files) put 7 workers at 7.5 GiB when they took 11.
+ * Two phases, and the first is the one a bare `main + worker` misses. The
+ * build (`ng test` compiling the spec program, ~4.5 GiB, beside its esbuild
+ * service) peaks at 6.4–7.1 GiB before vitest forks anything. Then `ng test`
+ * lets most of that go, main holds ~3.5–4 GiB, and the workers share the
+ * suite's modules: under `isolate: false` each keeps every module it loaded,
+ * so one worker carries ~3 GiB and four carry ~1.5 each. The total grows by
+ * less with each worker (+2.1, +0.9, +0.4 GiB).
  *
- * Why it matters: the mc1 gate runner's slice is 12 GiB with no swap, and
- * already holds ~1.4 GiB before the suite starts. Sized by CPU alone the
- * suite got 7 workers and ran into that ceiling in its last 30 seconds;
- * every worker then stalled at once (four unrelated synchronous specs each
- * took ~16.5s and finished in the same second, 40–400× their usual time),
- * and the gate held on 5s timeouts (build-sites run 40062461930). In a
- * container capped the same way (8 CPUs, 12 GiB, no swap, 1.4 GiB held) the
- * 7-worker run peaked at the 12 GiB limit; with 2.2 GiB held it was
- * OOM-killed and a fishing spec failed. With these figures that box gets 4.
+ * So `mainBytes` is not the main process at any one moment. It is set so
+ * that main + ONE worker covers the build's peak (7.75 ≥ 7.11), which is the
+ * smallest run there is, and `workerBytes` so that main + n × worker is at or
+ * above every measured tree peak (8.75 ≥ 8.56, 9.75 ≥ 9.55, 10.75 ≥ 9.89).
+ * The line is conservative past 4 workers, where each worker costs less.
  *
- * The helper reads the config inside `ng test`, after the build, and counts
- * what the run already holds (~4 GiB then) as the run's, so main is the
- * whole cost here. An idle 32 GB box still gets its CPU workers. Re-measure
- * when the suite has grown a lot: run it at a few `VITEST_MAX_WORKERS`
- * values and take the peak of the tree's summed RSS.
+ * The previous figures (6 GiB + 832 MiB, 2026-10-24, RSS) gave brobot-mc1's
+ * 12 GiB slice 4 workers. These give it 2 (peak 8.6 GiB with the runner's own
+ * ~1.4 GiB beside it). Under #1241's toolchain (esbuild 0.28) the same suite
+ * peaked at 13.8 GiB with 4 workers and the slice thrashed until the runner
+ * dropped. Re-measure after any Angular or esbuild bump, or when the suite
+ * has grown a lot, and keep both rules above true.
+ *
+ * Below `mainBytes + workerBytes` no worker count fits, and a run there
+ * swaps for a quarter of an hour and then fails as if a test had. So when the
+ * cgroup's memory LIMIT is under it, `vitestWorkers` exits 10 with
+ * `[vitest.config] refusing to start: …` (the need and the limit) instead.
+ * hub-eu-1's 5 GiB runner unit is that case. `VITEST_IGNORE_MEMORY_LIMIT=1`
+ * runs it anyway. The bump gate's `scripts/unit-memory-fit.mjs` reads these
+ * two numbers from this file to refuse the same box before it typechecks.
  *
  * Not a cost to chase: the summary's "environment" figure (~350–410 s on a
  * ~65 s run). Under `isolate: false` jsdom is set up once per WORKER, but
@@ -69,7 +79,7 @@ const MiB = 1024 ** 2;
  * files sum to minutes that were really ~1.5 s (timing report PU-5,
  * `guidelines/workflow/test-and-deploy-timing-2026-10.md`).
  */
-const SUITE_MEMORY = { mainBytes: 6144 * MiB, workerBytes: 832 * MiB };
+const SUITE_MEMORY = { mainBytes: 6912 * MiB, workerBytes: 1024 * MiB };
 
 export default defineConfig({
     test: { maxWorkers: vitestWorkers({ memory: SUITE_MEMORY }) },
