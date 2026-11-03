@@ -631,16 +631,14 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     }).toPass({ timeout: 30_000 });
     await settingsRow.click();
     const quality = page.getByRole('radiogroup', { name: 'Quality' });
-    await quality.getByRole('radio', { name: 'High', exact: true }).check();
-    // On a software rasteriser (CI's --disable-gpu) building the desktop
-    // model library at High takes minutes under four workers (build-sites
-    // 41612399282 spent the test's whole 180s here), and Auto never picks
-    // High there for a player. So there the choice is checked, not the build.
+    // High builds the desktop model library, which on a software rasteriser
+    // (CI's --disable-gpu) blocks the page for minutes under four workers —
+    // build-sites 41612399282 and 41617192317 timed out there, the second
+    // unable even to click Low afterwards. Auto never picks High on software
+    // GL, so a player there never sees that build; check High with a GPU only.
     const software = /swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '');
-    if (software) {
-        await expect.poll(async () => { const g = await graphics(); return { preset: g.preset, tier: g.tier }; })
-            .toEqual({ preset: 'high', tier: 'desktop' });
-    } else {
+    if (!software) {
+        await quality.getByRole('radio', { name: 'High', exact: true }).check();
         await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
     }
     await quality.getByRole('radio', { name: 'Low', exact: true }).check();
