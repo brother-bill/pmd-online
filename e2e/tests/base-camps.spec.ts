@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import EN from '../../public/i18n/en.json';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * Friend Areas as base camps (doc 65), as a player meets them.
@@ -144,8 +145,7 @@ test.describe.serial('base camps (doc 65)', () => {
         expect((await api<RosterRow[]>(page, 'getRoster')).find(row => row.id === onix.id)!.partySlot).toBe(-1);
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menuitem', { name: /Join the party/ })).toBeHidden();
-        await register.getByRole('button', { name: 'Close', exact: true }).click();
-        await expect(register).toBeHidden();
+        await closeDialog(register);
 
         // ─── Sudowoodo's Wares sells the camp ───
         await api(page, 'openHubStation', 'wareshop');
@@ -187,8 +187,7 @@ test.describe.serial('base camps (doc 65)', () => {
         await expect(page.getByRole('menuitem', { name: /Join the party/ })).not.toHaveAttribute('aria-disabled', 'true');
         await page.keyboard.press('Escape');
         await expect(page.getByRole('menuitem', { name: /Join the party/ })).toBeHidden();
-        await register.getByRole('button', { name: 'Close', exact: true }).click();
-        await expect(register).toBeHidden();
+        await closeDialog(register);
 
         // ─── the plot's sign walks to the camp ───
         expect(await api<boolean>(page, 'openPlot')).toBe(true);

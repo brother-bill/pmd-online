@@ -22,10 +22,13 @@ export const JOB_LIMIT_MINUTES = 60;
 
 /**
  * What the job spends before `playwright test` starts: checkout, install,
- * contracts, the library build, and the browser install and apt steps on a
- * GitHub-hosted runner. They run outside Playwright, so nothing here can
- * measure them; this is an allowance, not a reading. Raise it if a run's
- * step list shows them taking longer.
+ * contracts, the library build, the app's own e2e build (`e2e:build`, its
+ * own step since 2026-11-03; it was inside Playwright's webServer before),
+ * and the browser install and apt steps on a GitHub-hosted runner. They run
+ * outside Playwright, so nothing here can measure them; this is an
+ * allowance, not a reading. The whole setup, e2e build included, took ~4-6
+ * minutes a job (deploy/github/README.md, "pmd-online's suite in parts").
+ * Raise it if a run's step list shows them taking longer.
  */
 export const PRE_PLAYWRIGHT_MINUTES = 10;
 
@@ -44,10 +47,11 @@ export const UPLOAD_MARGIN_MINUTES = 5;
  * timings. With this, Playwright stops first, runs every reporter's `onEnd`
  * and exits non-zero, so the step FAILS instead and the upload still runs.
  *
- * The webServer build is not subtracted: Playwright 1.60 starts this clock
- * before the webServer plugin's setup (`runTasks` takes its deadline before
- * the first task), so the build is already inside it. That build is the
- * `setupMs` the timings record.
+ * Playwright 1.60 starts this clock before the webServer plugin's setup
+ * (`runTasks` takes its deadline before the first task), so the webServer's
+ * start is inside it, and is the `setupMs` the timings record. Since
+ * 2026-11-03 that is http-server's start alone: the e2e build is a step of
+ * its own before Playwright, counted in PRE_PLAYWRIGHT_MINUTES.
  */
 export const CI_GLOBAL_TIMEOUT_MINUTES = JOB_LIMIT_MINUTES - PRE_PLAYWRIGHT_MINUTES - UPLOAD_MARGIN_MINUTES;
 
@@ -99,7 +103,7 @@ export interface SuiteTimings {
     budgetMs: number;
     /** Wall clock from `onBegin` to `onEnd`. */
     totalMs: number;
-    /** Wall clock before `onBegin`: the webServer build and global setup. */
+    /** Wall clock before `onBegin`: the webServer's start and global setup. */
     setupMs: number;
     overBudget: boolean;
     /** Playwright's overall status: passed, failed, timedout, interrupted. */

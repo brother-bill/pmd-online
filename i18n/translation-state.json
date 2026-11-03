@@ -79,6 +79,7 @@
         "connection_health.status_link": ["91c063b961c86912","91c063b961c86912"],
         "connection_health.unreachable_description": ["9918dcdcd7b2dc93","9918dcdcd7b2dc93"],
         "connection_health.unreachable_title": ["609c45cd5a27550d","609c45cd5a27550d"],
+        "dialog_frame.close": ["7d9eb7acb13e2462","7d9eb7acb13e2462"],
         "dungeon.hud.ally_hp_aria": ["d465e6370444c449","d465e6370444c449"],
         "dungeon.hud.belly": ["763503a6c964a73d","763503a6c964a73d"],
         "dungeon.hud.belly_aria": ["e23c61fa78fe87b3","e23c61fa78fe87b3"],

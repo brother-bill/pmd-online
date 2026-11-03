@@ -247,6 +247,7 @@ export type StoryTextResult = Record<string, string>;
             class="story-box"
             [class.compact]="compact()"
             [label]="t('story.box.label')"
+            [closable]="false"
             aria-live="polite"
             (click)="advance()">
             <!-- The portrait's placement (above / docked / stacked) is a

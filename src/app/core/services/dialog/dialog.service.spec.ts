@@ -27,6 +27,20 @@ class GridDialogComponent {}
 })
 class PlainDialogComponent {}
 
+/**
+ * The frame's header X, standing last in DOM order as the frame renders it.
+ * A plain button carrying the marker, so this spec needs no frame.
+ */
+@Component({
+    standalone: true,
+    template: `
+        <button type="button" class="one">one</button>
+        <button type="button" class="two">two</button>
+        <button type="button" class="x" data-pmd-frame-close aria-label="Close">x</button>
+    `,
+})
+class FrameCloseDialogComponent {}
+
 /** A one-dimensional arrow owner — what an `appPmdCursorList` looks like here. */
 @Component({
     standalone: true,
@@ -166,6 +180,26 @@ describe('DialogService', () => {
             (first as HTMLElement).focus();
             const event = press(first, 'ArrowDown');
             expect(event.defaultPrevented).toBe(true);
+        });
+
+        it('never walks onto the frame’s header X, in either direction', () => {
+            // B and Escape already close, so the walk keeps the pad on the
+            // controls; Tab and a pointer still reach the X.
+            makeElementsVisible();
+            service.open(FrameCloseDialogComponent);
+            const one = document.querySelector<HTMLElement>('.one')!;
+            const two = document.querySelector<HTMLElement>('.two')!;
+            two.focus();
+            press(two, 'ArrowDown');
+            expect(document.activeElement).toBe(one);
+            press(one, 'ArrowUp');
+            expect(document.activeElement).toBe(two);
+            // Even from the X itself (a Tab put it there), the walk lands on
+            // a control rather than counting the X as a stop.
+            const x = document.querySelector<HTMLElement>('.x')!;
+            x.focus();
+            press(x, 'ArrowDown');
+            expect(document.activeElement).toBe(one);
         });
 
         it('does not steal arrows from a control outside the grid in the same dialog', () => {

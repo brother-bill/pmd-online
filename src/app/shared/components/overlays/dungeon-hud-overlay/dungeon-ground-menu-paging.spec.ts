@@ -182,7 +182,12 @@ function render(items: readonly string[] = ITEMS) {
         fixture, store, actions, submitted, key, press, stick, pull, rows, cursor, title,
         counter, cues, openBag,
         open: () => store.groundMenuOpen(),
-        coverWithDialog: () => (dialogOpen = true),
+        coverWithDialog: () => {
+            dialogOpen = true;
+            // A real dialog takes focus as it opens (CDK autoFocus), so the
+            // bag row that held it is no longer the page owner.
+            (document.activeElement as HTMLElement | null)?.blur();
+        },
     };
 }
 

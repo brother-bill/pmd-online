@@ -9,6 +9,7 @@ refuseE2eInFleetAgentJob();
  * The WebRTC network matrix (`network/webrtc-matrix.spec.ts`, tag
  * `@network`) and nothing else:
  *
+ *   pnpm run e2e:build   # from apps/pmd-online/; the webServer only serves
  *   cd e2e && npx playwright test --config=network.config.ts
  *
  * Not in the ordinary suite (`playwright.config.ts` reads `tests/`) and not
@@ -44,5 +45,7 @@ export default defineConfig({
         screenshot: 'only-on-failure',
         video: 'off',
     },
+    // The main config's: http-server over the e2e build, which a step before
+    // Playwright made (e2e-network-nightly.yml's "Build pmd-online for e2e").
     webServer: base.webServer,
 });

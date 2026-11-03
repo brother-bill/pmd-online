@@ -80,7 +80,8 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
             imports: [ConfirmDialogComponent],
             providers: [
                 { provide: DIALOG_DATA, useValue: data },
-                { provide: DialogRef, useValue: { close: vi.fn() } },
+                // As DialogService.confirm opens it: disableClose, so no X.
+                { provide: DialogRef, useValue: { close: vi.fn(), config: { disableClose: true } } },
             ],
         });
         const fixture = TestBed.createComponent(ConfirmDialogComponent);

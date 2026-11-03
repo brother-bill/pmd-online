@@ -8961,6 +8961,9 @@
             "species": "Y así, despiertas como... ¡{{species}}! Esto es lo que eres ahora."
         }
     },
+    "dialog_frame": {
+        "close": "Cerrar"
+    },
     "list_nav": {
         "page": "Page {{page}} / {{pages}}",
         "page_announce": "Page {{page}} of {{pages}}",

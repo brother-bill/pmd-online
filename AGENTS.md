@@ -499,6 +499,7 @@ pnpm run lint                             # eslint (cached) + eslint-rules tests
 pnpm run typecheck                        # tsc --noEmit, all five projects (incremental): ~33s warm
 pnpm run test:dir <dir>                   # WHILE ITERATING: the specs under <dir>, seconds not minutes
 pnpm run test                             # ONCE, at the end: every unit spec, incl. the combat goldens
+pnpm run e2e:build                        # the e2e build; Playwright only SERVES it (below)
 cd e2e && npx playwright test             # MUST run from e2e/ — from the app root,
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
@@ -721,6 +722,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is missing a row fails with the reason and never skips. The
     nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
     keeps the loopback relay.
+  - **The suite reads the asset CDN through a disk mirror** (2026-10-29,
+    after a Cloudflare wobble failed 47 and 65 specs at boot in build-sites
+    runs 40656350368 and 40667441749). `e2e/helpers/asset-mirror-core.ts`:
+    the first request for a file in a worker goes to `assets.tahatime.com`
+    and is written to `~/.cache/pmd-online-e2e-assets`
+    (`PMD_E2E_ASSET_CACHE`). Every later request in that worker is replayed
+    from disk. A timeout, network error or 5xx gets the disk copy, and a 4xx
+    passes through as itself. Both fixture contexts (`{ game }` and
+    `{ page }`) carry it. A spec that calls `browser.newContext` adds
+    `await mirrorAssets(context)` itself (`dojo-seal`, `zosma-party`).
+    `dungeon-run`'s @smoke test is the one that reads the live CDN
+    (`test.use({ assetSource: 'live' })`), and `PMD_E2E_ASSETS=live` turns
+    the mirror off for a whole run. Unit spec:
+    `src/testing/asset-mirror.spec.ts`.
   - **A real DPR needs its own BROWSER, not just a context.** In
     chrome-headless-shell, CDP's `Emulation.setDeviceMetricsOverride` and
     Playwright's `deviceScaleFactor` (the same call) change
@@ -762,7 +777,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     with one worker.** build-sites-site.yml's e2e job has a 60-minute
     `timeout-minutes`, and run 38877084250 hit it: the job was killed with
     the suite still running. The budget is a third of that limit, and the
-    same job also builds the app and installs the browser. hub-eu-1 grants 2 CPUs and
+    same job also builds the app (`e2e:build`, a step before Playwright) and
+    installs the browser. hub-eu-1 grants 2 CPUs and
     `scripts/test-concurrency.mjs --e2e` gives pmd-online one worker per
     two, so one worker is what CI runs. The whole suite no longer fits that
     budget in one job. Run 39254168907 (2026-10-19, after #1071 and #1072)
@@ -836,13 +852,32 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     A fleet job cannot run Playwright at all: `config/fleet-e2e-guard.mjs`
     refuses at config load, so a budget question there is answered from a
     CI run's table.
-- **The e2e suite runs against a BUILT app, not `ng serve`.** Playwright's
-  `webServer` is `pnpm run e2e:serve` — `ng build --configuration e2e` into
+- **The e2e suite runs against a BUILT app, not `ng serve`.**
+  `pnpm run e2e:build` is `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
-  deploy workflow publishes), then `http-server` on 4201 with a self-proxy
-  as the SPA fallback. A dev build shipped 34.7 MB of JavaScript over 100
-  requests per page load; the e2e build ships 7.4 MB over 44, and there are
-  ~120 page loads in a run.
+  deploy workflow publishes), and Playwright's `webServer` is
+  `pnpm run e2e:serve`: `http-server` over that build on 4201, with a
+  self-proxy as the SPA fallback. A dev build shipped 34.7 MB of JavaScript
+  over 100 requests per page load; the e2e build ships 7.4 MB over 44, and
+  there are ~120 page loads in a run.
+  - **The build is its own step, before Playwright; the webServer never
+    builds** (2026-11-03). It used to be `ng build && http-server`, and when
+    #1241's esbuild 0.28 left `ng build` running after its work was done (a
+    ref'd `esbuild --service` child, #3563) http-server never started: the
+    nightly died on "Timed out waiting 300000ms from config.webServer",
+    saying nothing about the build. Now `e2e:serve` fails at once, naming
+    `pnpm run e2e:build`, when there is no build on disk, and prints which
+    build it serves and how old it is. A build left over from another
+    branch is served without complaint, so build after changing `src/`.
+    `e2e:build` runs ng build under `scripts/e2e-build.mjs`: once ng build
+    has printed its output location (or that the bundle failed) it has 60s
+    to exit, then its process group is killed and the build is judged by
+    what it printed ("Application bundle generation complete." and an
+    `index.html` pass). Every workflow that runs pmd-online's e2e has a
+    "Build pmd-online for e2e" step before Playwright (staged in the
+    superproject's `deploy/github/`, README row "e2e build as its own
+    step"). Its tests are `pnpm run test:e2e-config`, part of `pnpm run
+    test`.
   - That build is optimised, so **`isDevMode()` is false inside it** — the
     builder defines `ngDevMode: false` whenever script optimisation is on and
     its own comment forbids defining it back. `environment.debugHooks` (only
@@ -1062,6 +1097,31 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `sentryInitOptions` keeps tracing and replay at an explicit 0 and drops
   the SDK's own window/timer capture, so the dedupe and per-session cap
   stay the only gate. Never install `@sentry/angular`; never `setUser`.
+- Slow or failing links (2026-10-28, after an edge took 5-20s per file for
+  a day and the game sat on its loading screen saying nothing). Three parts,
+  each with one home:
+  - **The banner** is ngx-ui's `ConnectionHealthService` + `lib-connection-health-banner`
+    (`provideConnectionHealth` in `app.config.ts`; pmd's
+    `ConnectionBannerComponent` adds the pad's Y → `ConnectionStatusDialogComponent`).
+    It hears HttpClient (`connectionHealthInterceptor`), fetch to the API,
+    Resource Timing for the page and the CDN, failed scripts and chunks, and
+    `record()` from the game. Thresholds are `connection-health.ts`'s
+    (median over 3s: amber; three failures in a row: red); a new loader
+    reports a TIMEOUT through `record`, never a 404.
+  - **The boot watchdog**: `index.html`'s inline notice until Angular is up
+    (`window.__pmdBoot`), then `BootWatchService` + `BootNoticeComponent`.
+    Its numbers are `BALANCE.bootWatch`; `boot-watch.spec.ts` holds the
+    inline copies (and `main.ts`'s chunk retry delays) equal. A new boot
+    step needs its own bound (`BootStep.limitMs` is the backstop), and
+    anything retryable registers with `BootWatchService.setRetry`.
+  - **The offline shell**: `@angular/service-worker`, production build only
+    (`ngsw-config.json`, `environment.serviceWorker`). `AppUpdateService`
+    checks for deploys and prompts; a version that fails to install, or
+    an unrecoverable worker, gets the worker unregistered. Nothing reloads
+    by itself. Kill switch: deploy without `ngsw.json` (a 404) and every
+    worker deletes its caches and unregisters. Never put `version.json` (the
+    deploy stamps it after the build) or `/api` in a group;
+    `ngsw-config.spec.ts` says why.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
@@ -1164,6 +1224,32 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   maps: `BALANCE.walkUpPromptRadiusPx`. Map collision fixtures come from
   `pnpm run emit:map-obstacles <map>`, and `src/testing/station-reach.ts`
   is what proves a station can actually be walked to.
+- 3D views (three.js, doc 67): a view draws the 2D scene's frame
+  (`PlotFrame`, `Home3dRoomFrame`, both built from `walk-frame.ts`), and the
+  Phaser scene keeps simulating behind it — never a second simulation.
+  - **Camera:** `StageSetCamera` (`shared/lib/three/stage-set-camera.ts`,
+    numbers in `STAGE_SET_CAMERA`). It has a fixed pitch, azimuth stops that
+    can never reach the set's unpainted back (±π/4 at most), damped zoom and
+    follow, `cinematic()` / `release()` for a story's director, and reduced
+    motion snaps every ease. Map keys onto it; never write a new orbit for a
+    stage set.
+  - **Models:** `PmdModelLibrary` (`shared/lib/three/pmd-model-library.ts`)
+    over `MODEL_REGISTRY` (`shared/config/model-registry.ts`). A
+    `placeholder` row returns the caller's own drawing with no request. A
+    `shipped` row is HEAD-checked, falls back on a miss, and reports a
+    timeout to `ConnectionHealthService.record`, never as a 404. GLTF and
+    Draco stay dynamic imports (`pmd-model-library-chunk.spec.ts`), and
+    models render smooth (owner). Never a bare `GLTFLoader`.
+  - **Renderer lifecycle:** `ThreeStage` (`shared/lib/three/three-stage.ts`,
+    doc 67 §3.1): the `WebGLRenderer` behind a protected `createRenderer`
+    seam, the RAF loop (dt clamped to 0.1 s, a throw to `onFrameError`),
+    `bench`, `resize` with a density cap per quality, the context-loss
+    listener and a `dispose` that ends in `forceContextLoss()`. The owner
+    fills `stage.scene`, places its camera in `draw`, and frees what it
+    built before `stage.dispose()`. `Home3dScene` composes it; `Camp3dScene`
+    and `LakesideScene` still carry their own copies, and move onto it
+    next. Never write another one. Live actors as billboards are
+    `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
   literals; `--pmd-menu-border` is a border-IMAGE value, never a colour
@@ -1178,10 +1264,24 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     multiply **font sizes only** by `--ui-font-scale`. Never reference
     `--ui-scale` (the wrapper transform already applied it — you'd square
     it) and never use `vh`/`vw` (measure `--ui-box-w/h` instead).
-  - *screen space* — CDK panes and the overlay's siblings in
-    `phaser-game.component.html`: author real px, `--ui-font-scale` is 1,
-    and viewport units inside a pane multiply by `--ui-dialog-zoom-inv`.
-  `ui-scale.config.spec.ts` locks HUD/dialog parity; don't add a second
+  - *screen space, zoomed* — CDK panes (`.pmd-dialog-pane`) and the full
+    view (`app-full-view`): the box carries `zoom: var(--ui-magnification)`,
+    so author real px, `--ui-font-scale` is 1, and viewport units inside a
+    pane multiply by `--ui-dialog-zoom-inv`.
+  - *screen space, canvas siblings* — every other `<app-*>` in
+    `phaser-game.component.html` and `app.component.html` (banners, toasts,
+    wheels, the touch deck). NOTHING scales them, so `--ui-font-scale` is an
+    inert `:root` 1 there and a plain px size renders 1080p-sized on a big
+    or dense screen. Magnify ONE font size off `--ui-magnification` itself,
+    `font-size: max(12px, calc(12px * var(--ui-magnification, 3)))` on the
+    host (`chat-widget`, `hud-dock`), and author every other length in `em`
+    off it. Real px only for physical lengths: `env(safe-area-inset-*)` and
+    the screen-edge margins around it, and tap-target floors (44px, 24px).
+    No `zoom` (it multiplies `env()`, which nothing undoes), and no
+    `vmin`/`vw` font clamps (they ignore the player's setting and stop at
+    their caps — the move wheel's "very tiny on my screen").
+  `ui-scale.config.spec.ts` locks HUD/dialog parity and sweeps every canvas
+  sibling (a new one fails it until it magnifies); don't add a second
   scale, multiplier or floor without it going red.
 - Line boxes in screen space: `zoom` multiplies the *used* font size, and
   `line-height: normal` is re-resolved — and re-rounded to whole **device**
@@ -1229,6 +1329,30 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   the hole takes: the registry's own list when there is one, otherwise a
   `members<Union>()` list, which `tsc -p tsconfig.spec.json` holds to the
   union. An unregistered template fails the spec.
+- **Translation state** (`i18n/translation-state.json`, beside `public/`,
+  never inside it: it is not a site asset). Per key and per locale it
+  records the hash of the ENGLISH each es and ja string was written
+  against, by the rules of `translation-state` in `@singularity/pmd-contracts`
+  (never a local copy; api-time's translation endpoints read the same
+  module). `scripts/i18n-state.ts` maintains it:
+  - Editing `en.json` needs nothing. The translations of that line go
+    STALE by computation; `pnpm run i18n:state -- --report` counts them
+    per locale (`--verbose` lists the keys), and nothing fails on a stale
+    count, ever.
+  - Adding a translation to `es.json` or `ja.json` needs
+    `pnpm run i18n:state`: it records today's English hash for it (and
+    drops the record of a key removed from `en.json`).
+  - Catching an es or ja string up by hand needs
+    `pnpm run i18n:state -- --mark <locale> <key...>` (or
+    `--mark-all <locale>` for every stale key), because the string
+    already has a record and reconciling never overwrites one.
+  - `pnpm run i18n:state -- --check` fails when the manifest would change,
+    or when a pack is not byte for byte `serializePack` of itself (four-space
+    JSON, integer-like keys first in an object, which is where `JSON.parse`
+    puts them anyway; api-time refuses to write a pack that is not). It is
+    chained in `validate:content`, and `src/app/i18n-keys.spec.ts` asserts
+    the same two things in the unit suite, so the deploy's test job runs it
+    twice. Both fixes are `pnpm run i18n:state`, then commit.
 - The packs load as `i18n/<lang>.json?v=<version.json version>`
   (`build-stamped-translate-loader.ts`, listed after `provideTranslation`
   in `app.config.ts`). The host sends no Cache-Control for them, and a pack

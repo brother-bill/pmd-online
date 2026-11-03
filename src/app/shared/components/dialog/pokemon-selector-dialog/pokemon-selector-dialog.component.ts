@@ -7,9 +7,9 @@ import {
     inject,
     viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { AsyncPipe } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { LibGameButtonDirective, LibOptionComponent, LibSelectComponent } from '@singularity/ngx-ui';
 import { BehaviorSubject, Subject } from 'rxjs';
 import type { PokemonVariant } from '../../../lib/dungeon/dungeon-player/pokemon-sprite-manager';
 import { variantTraits } from '../../../lib/dungeon/dungeon-player/sprite-variant';
@@ -25,6 +25,9 @@ import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.direct
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
+import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 
 export interface DialogPokemonSelectorData {
     currentPokemonId: string;
@@ -50,15 +53,45 @@ interface PokemonDisplay {
     };
 }
 
+/** The eight facings the live preview can play an animation in. */
+export const PREVIEW_DIRECTIONS = [
+    { value: 'down', label: 'Down' },
+    { value: 'down-right', label: 'Down-Right' },
+    { value: 'right', label: 'Right' },
+    { value: 'up-right', label: 'Up-Right' },
+    { value: 'up', label: 'Up' },
+    { value: 'up-left', label: 'Up-Left' },
+    { value: 'left', label: 'Left' },
+    { value: 'down-left', label: 'Down-Left' },
+] as const;
+
+type PreviewDirection = (typeof PREVIEW_DIRECTIONS)[number]['value'];
+
+/**
+ * The `?debug` Pokémon picker (F-key in a dungeon): swap the leader's
+ * species, coat and dungeon tileset, and play any animation or particle on
+ * the live sprite.
+ *
+ * A WINDOW rather than a modal panel: it opens unscaled (`scaled: false`,
+ * real px) at the full viewport, and the header drags it while the corner
+ * grip resizes it, with both persisted. The retro chrome is still the one
+ * frame (`app-pmd-dialog-frame`), filling that window; see the styles for
+ * the two places the frame's own sizing is overridden to let it.
+ */
 @Component({
     selector: 'app-dialog-pokemon-selector',
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: true,
     imports: [
-        CommonModule,
-        FormsModule,
+        AsyncPipe,
         CdkDrag,
         CdkDragHandle,
+        LibGameButtonDirective,
+        LibSelectComponent,
+        LibOptionComponent,
+        PmdDialogFrameComponent,
+        PmdDialogScrollDirective,
+        PmdScrollShellComponent,
         PmdCursorListDirective,
         PmdCursorRowDirective,
         PmdCursorRailComponent,
@@ -72,350 +105,289 @@ interface PokemonDisplay {
             [cdkDragRootElement]="'.cdk-overlay-pane'"
             [cdkDragFreeDragPosition]="savedPos"
             (cdkDragEnded)="onDragEnd($event)">
-            <div class="dialog-header" cdkDragHandle>
-                <h2>Pokemon Selector</h2>
-                <div class="header-actions">
-                    <button type="button"
-                        class="close-btn"
-                        (click)="toggleMaximize()"
-                        [attr.aria-label]="maximized ? 'Restore window size' : 'Maximize'"
-                        [title]="maximized ? 'Restore' : 'Maximize'">
-                        {{ maximized ? '❐' : '⛶' }}
-                    </button>
-                    <button type="button" class="close-btn" (click)="close()" aria-label="Close">✕</button>
-                </div>
-            </div>
-            <details class="variants-section dungeon-details">
-                <summary>
-                    <h4>Dungeon: {{ selectedMapName }}</h4>
-                </summary>
-
-                <div class="dungeon-picker">
-                    <!-- optional search -->
-                    <input
-                        class="dungeon-search"
-                        type="text"
-                        [(ngModel)]="mapQuery"
-                        (input)="filterMaps()"
-                        placeholder="Search maps..." />
-
-                    <!-- full list, scrollable -->
-                    <select
-                        class="dungeon-select"
-                        [(ngModel)]="selectedMapName"
-                        (change)="verifyMap()"
-                        size="8">
-                        <option *ngFor="let m of filteredMaps" [value]="m">
-                            {{ m }}
-                        </option>
-                    </select>
-
-                    <div class="status">
-                        <span *ngIf="mapCheck.state === 'checking'">Checking…</span>
-                        <span *ngIf="mapCheck.state === 'ok'">✓ available</span>
-                        <span *ngIf="mapCheck.state === 'missing'">✗ missing</span>
+            <!-- scroll="child": the details pane is the one scroller. The
+                 species list beside it windows its rows instead (a cursor
+                 list), which is doc 29 §8's chooser/transcript split. -->
+            <app-pmd-dialog-frame label="Pokemon Selector" scroll="child" size="full">
+                <div class="dialog-header" pmdDialogHeader cdkDragHandle>
+                    <h2 class="title">Pokemon Selector</h2>
+                    <div class="header-actions">
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="window-btn"
+                            (click)="toggleMaximize()"
+                            [attr.aria-label]="maximized ? 'Restore window size' : 'Maximize'"
+                            [title]="maximized ? 'Restore' : 'Maximize'">
+                            {{ maximized ? '❐' : '⛶' }}
+                        </button>
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="window-btn"
+                            (click)="close()"
+                            aria-label="Close">
+                            ✕
+                        </button>
                     </div>
                 </div>
-            </details>
 
-            <div class="dialog-content" *ngIf="(loading$ | async) === false">
-                <div class="pokemon-grid">
-                    <div class="pokemon-list">
-                        <h3>Available Pokemon</h3>
-                        <!-- The chooser half is a cursor list (doc 29 §7a):
-                             one control a row, so a window and a rail rather
-                             than a scrollbar. The details pane beside it is
-                             PROSE and keeps scrolling — §8's rule, and the
-                             reason this dialog ends up with one of each. -->
-                        <ul
-                            class="pokemon-items"
-                            [appPmdCursorList]="availablePokemon"
-                            pageSize="auto"
-                            #list="appPmdCursorList"
-                            ariaLabel="Available Pokemon">
-                            @for (slot of list.window(); track slot.item.id) {
-                            <li [appPmdCursorRow]="slot">
-                                <button type="button"
-                                    class="pokemon-item"
-                                    [class.selected]="selectedPokemon?.id === slot.item.id"
-                                    [attr.aria-current]="slot.active ? 'true' : null"
-                                    [attr.tabindex]="slot.active ? 0 : -1"
-                                    (focus)="list.pointTo(slot.index)"
-                                    (click)="selectPokemon(slot.item)">
-                                    <span class="pokemon-id" appAutoScrollLine>#{{ slot.item.id }}</span>
-                                    <span class="pokemon-name" appAutoScrollLine>{{ slot.item.name }}</span>
-                                    <span
-                                        *ngIf="slot.item.isLoading"
-                                        class="mini-spinner"
-                                        aria-label="Loading…"></span>
-                                </button>
-                            </li>
+                <details class="panel dungeon-details">
+                    <summary>
+                        <h4>Dungeon: {{ selectedMapName }}</h4>
+                    </summary>
+
+                    <div class="dungeon-picker">
+                        <!-- Narrows the map list below; a plain text field,
+                             which the lib rules leave native. -->
+                        <input
+                            #mapSearch
+                            class="dungeon-search"
+                            type="text"
+                            aria-label="Search maps"
+                            placeholder="Search maps..."
+                            [value]="mapQuery"
+                            (input)="onMapQuery(mapSearch.value)" />
+
+                        <lib-select
+                            class="dungeon-select"
+                            aria-label="Dungeon map"
+                            placeholder="Pick a map"
+                            [value]="selectedMapName"
+                            (valueChange)="onMapChosen($event)">
+                            @for (m of filteredMaps; track m) {
+                                <lib-option [value]="m">{{ m }}</lib-option>
                             }
-                        </ul>
-                        <app-pmd-cursor-rail [list]="list" />
-                    </div>
+                        </lib-select>
 
-                    <div class="pokemon-details" *ngIf="selectedPokemon">
-                        <div class="details-header">
-                            <h3>{{ selectedPokemon.name }} Details</h3>
-                            <button type="button"
-                                class="apply-btn"
-                                (click)="applySelection()"
-                                [disabled]="selectedPokemon.isLoading">
-                                Apply to Game
-                            </button>
-                        </div>
-
-                        <div class="variants-section" *ngIf="selectedPokemon.variants.length > 0">
-                            <h4>Variants</h4>
-                            <div class="variant-buttons">
-                                <button type="button"
-                                    *ngFor="let variant of selectedPokemon.variants"
-                                    class="variant-btn"
-                                    [class.active]="selectedPokemon.currentVariant === variant.id"
-                                    (click)="selectVariant(variant.id)"
-                                    [disabled]="selectedPokemon.isLoading">
-                                    {{ getVariantLabel(variant) }}
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="animations-section">
-                            <h4>Animations</h4>
-                            <div class="animation-grid">
-                                <button type="button"
-                                    *ngFor="let anim of selectedPokemon.animations"
-                                    class="animation-btn"
-                                    (click)="playAnimation(anim)"
-                                    [disabled]="selectedPokemon.isLoading">
-                                    {{ anim }}
-                                </button>
-                            </div>
-                            <h4>Particles</h4>
-                            <div class="particle-grid">
-                                <div class="particle-item" *ngFor="let p of allParticles">
-                                    <span class="particle-name">{{ p.key }}</span>
-                                    <div class="particle-actions">
-                                        <button type="button" class="mini-btn" (click)="playParticleOnce(p.key)">
-                                            Once
-                                        </button>
-                                        <button type="button"
-                                            class="mini-btn"
-                                            (click)="playParticleTimed(p.key, 2000)">
-                                            2s
-                                        </button>
-                                        <button type="button" class="mini-btn" (click)="playParticleTo(p.key)">
-                                            To(3)
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="animation-preview">
-                            <h4>Live Preview</h4>
-                            <div class="preview-info">
-                                <p>
-                                    The selected animation will play on your character in the game.
-                                </p>
-                                <div class="preview-controls">
-                                    <select
-                                        [(ngModel)]="currentDirection"
-                                        (change)="updatePreviewDirection()">
-                                        <option value="down">Down</option>
-                                        <option value="down-right">Down-Right</option>
-                                        <option value="right">Right</option>
-                                        <option value="up-right">Up-Right</option>
-                                        <option value="up">Up</option>
-                                        <option value="up-left">Up-Left</option>
-                                        <option value="left">Left</option>
-                                        <option value="down-left">Down-Left</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div
-                            class="portraits-section"
-                            *ngIf="selectedPokemon && selectedPokemon.portraits?.traits?.length">
-                            <h4>Portraits</h4>
-
-                            <div class="portrait-grid">
-                                <button type="button"
-                                    *ngFor="let trait of selectedPokemon.portraits!.traits"
-                                    class="portrait-btn"
-                                    [class.active]="
-                                        selectedPokemon.portraits!.selectedTrait === trait
-                                    "
-                                    (click)="selectPortraitTrait(trait)"
-                                    [disabled]="selectedPokemon.isLoading"
-                                    [title]="trait">
-                                    <img
-                                        [src]="portraitImgUrl(selectedPokemon, trait)!"
-                                        [alt]="trait"
-                                        width="40"
-                                        height="40"
-                                        loading="lazy" />
-                                    <span class="trait-label" appAutoScrollLine>{{ trait }}</span>
-                                </button>
-                            </div>
-
-                            <!-- Optional: show which variant portraits are coming from (useful when fallback kicked in) -->
-                            <div class="portrait-variant-hint" *ngIf="selectedPokemon.portraits">
-                                <small
-                                    >From variant: {{ selectedPokemon.portraits.variantId }}</small
-                                >
-                            </div>
+                        <div class="status" role="status">
+                            @switch (mapCheck.state) {
+                                @case ('checking') {
+                                    <span class="checking">Checking…</span>
+                                }
+                                @case ('ok') {
+                                    <span class="ok">✓ available</span>
+                                }
+                                @case ('missing') {
+                                    <span class="missing">✗ missing</span>
+                                }
+                            }
                         </div>
                     </div>
-                </div>
-            </div>
+                </details>
 
-            <div class="loading-overlay" *ngIf="loading$ | async">
-                <div class="spinner"></div>
-                <p>Loading Pokemon data...</p>
-            </div>
+                @if ((loading$ | async) === false) {
+                    <div class="dialog-content">
+                        <div class="pokemon-grid">
+                            <div class="pokemon-list">
+                                <h3>Available Pokemon</h3>
+                                <!-- The chooser half is a cursor list (doc 29 §7a):
+                                     one control a row, so a window and a rail rather
+                                     than a scrollbar. The details pane beside it is
+                                     PROSE and keeps scrolling — §8's rule, and the
+                                     reason this dialog ends up with one of each. -->
+                                <ul
+                                    class="panel pokemon-items"
+                                    [appPmdCursorList]="availablePokemon"
+                                    pageSize="auto"
+                                    #list="appPmdCursorList"
+                                    ariaLabel="Available Pokemon">
+                                    @for (slot of list.window(); track slot.item.id) {
+                                        <li [appPmdCursorRow]="slot">
+                                            <button
+                                                type="button"
+                                                libGameBtn
+                                                variant="secondary"
+                                                class="pokemon-item"
+                                                [attr.aria-pressed]="selectedPokemon?.id === slot.item.id"
+                                                [attr.aria-current]="slot.active ? 'true' : null"
+                                                [attr.tabindex]="slot.active ? 0 : -1"
+                                                (focus)="list.pointTo(slot.index)"
+                                                (click)="selectPokemon(slot.item)">
+                                                <span class="pokemon-id" appAutoScrollLine>#{{ slot.item.id }}</span>
+                                                <span class="pokemon-name" appAutoScrollLine>{{ slot.item.name }}</span>
+                                                @if (slot.item.isLoading) {
+                                                    <span class="mini-spinner" aria-label="Loading…"></span>
+                                                }
+                                            </button>
+                                        </li>
+                                    }
+                                </ul>
+                                <app-pmd-cursor-rail [list]="list" />
+                            </div>
+
+                            <app-pmd-scroll-shell>
+                                <div class="pokemon-details" appPmdDialogScroll>
+                                    @if (selectedPokemon; as pokemon) {
+                                        <div class="details-header">
+                                            <h3>{{ pokemon.name }} Details</h3>
+                                            <button
+                                                type="button"
+                                                libGameBtn
+                                                class="apply-btn"
+                                                (click)="applySelection()"
+                                                [disabled]="pokemon.isLoading">
+                                                Apply to Game
+                                            </button>
+                                        </div>
+
+                                        @if (pokemon.variants.length > 0) {
+                                            <div class="panel">
+                                                <h4>Variants</h4>
+                                                <div class="variant-buttons">
+                                                    @for (variant of pokemon.variants; track variant.id) {
+                                                        <button
+                                                            type="button"
+                                                            libGameBtn
+                                                            variant="secondary"
+                                                            class="variant-btn"
+                                                            [attr.aria-pressed]="pokemon.currentVariant === variant.id"
+                                                            (click)="selectVariant(variant.id)"
+                                                            [disabled]="pokemon.isLoading">
+                                                            {{ getVariantLabel(variant) }}
+                                                        </button>
+                                                    }
+                                                </div>
+                                            </div>
+                                        }
+
+                                        <div class="panel">
+                                            <h4>Animations</h4>
+                                            <div class="animation-grid">
+                                                @for (anim of pokemon.animations; track anim) {
+                                                    <button
+                                                        type="button"
+                                                        libGameBtn
+                                                        variant="secondary"
+                                                        class="animation-btn"
+                                                        (click)="playAnimation(anim)"
+                                                        [disabled]="pokemon.isLoading">
+                                                        {{ anim }}
+                                                    </button>
+                                                }
+                                            </div>
+                                            <h4>Particles</h4>
+                                            <div class="particle-grid">
+                                                @for (p of allParticles; track p.key) {
+                                                    <div class="particle-item">
+                                                        <span class="particle-name">{{ p.key }}</span>
+                                                        <div class="particle-actions">
+                                                            <button
+                                                                type="button"
+                                                                libGameBtn
+                                                                variant="secondary"
+                                                                class="mini-btn"
+                                                                (click)="playParticleOnce(p.key)">
+                                                                Once
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                libGameBtn
+                                                                variant="secondary"
+                                                                class="mini-btn"
+                                                                (click)="playParticleTimed(p.key, 2000)">
+                                                                2s
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                libGameBtn
+                                                                variant="secondary"
+                                                                class="mini-btn"
+                                                                (click)="playParticleTo(p.key)">
+                                                                To(3)
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                        </div>
+
+                                        <div class="panel">
+                                            <h4>Live Preview</h4>
+                                            <div class="preview-info">
+                                                <p>
+                                                    The selected animation will play on your character in the game.
+                                                </p>
+                                                <div class="preview-controls">
+                                                    <lib-select
+                                                        class="direction-select"
+                                                        aria-label="Facing"
+                                                        [value]="currentDirection"
+                                                        (valueChange)="onDirectionChosen($event)">
+                                                        @for (d of directions; track d.value) {
+                                                            <lib-option [value]="d.value">{{ d.label }}</lib-option>
+                                                        }
+                                                    </lib-select>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        @if (pokemon.portraits; as portraits) {
+                                            @if (portraits.traits.length) {
+                                                <div class="panel">
+                                                    <h4>Portraits</h4>
+
+                                                    <div class="portrait-grid">
+                                                        @for (trait of portraits.traits; track trait) {
+                                                            <button
+                                                                type="button"
+                                                                libGameBtn
+                                                                variant="card"
+                                                                class="portrait-btn"
+                                                                [attr.aria-pressed]="portraits.selectedTrait === trait"
+                                                                (click)="selectPortraitTrait(trait)"
+                                                                [disabled]="pokemon.isLoading"
+                                                                [title]="trait">
+                                                                <img
+                                                                    [src]="portraitImgUrl(pokemon, trait)!"
+                                                                    [alt]="trait"
+                                                                    width="40"
+                                                                    height="40"
+                                                                    loading="lazy" />
+                                                                <span class="trait-label" appAutoScrollLine>{{ trait }}</span>
+                                                            </button>
+                                                        }
+                                                    </div>
+
+                                                    <!-- Which variant the portraits come from (useful when fallback kicked in) -->
+                                                    <div class="portrait-variant-hint">
+                                                        <small>From variant: {{ portraits.variantId }}</small>
+                                                    </div>
+                                                </div>
+                                            }
+                                        }
+                                    }
+                                </div>
+                            </app-pmd-scroll-shell>
+                        </div>
+                    </div>
+                }
+
+                @if (loading$ | async) {
+                    <div class="loading-overlay">
+                        <div class="spinner"></div>
+                        <p>Loading Pokemon data...</p>
+                    </div>
+                }
+            </app-pmd-dialog-frame>
         </div>
     `,
     styles: [
         `
-            .particle-grid {
-                display: grid;
-                grid-template-columns: 1fr;
-                gap: 6px;
-            }
-            .particle-item {
-                display: grid;
-                grid-template-columns: 1fr auto;
-                align-items: center;
-                gap: 8px;
-                background: #1e1829;
-                border: 1px solid #463956;
-                border-radius: 6px;
-                padding: 6px 8px;
-            }
-            .particle-name {
-                color: #fff;
-                font-size: 12px;
-            }
-            .particle-actions {
-                display: flex;
-                gap: 6px;
-            }
-            .mini-btn {
-                padding: 6px 8px;
-                background: #2a2438;
-                border: 1px solid #463956;
-                border-radius: 4px;
-                color: #fff;
-                font-size: 11px;
-                cursor: pointer;
-            }
-            .mini-btn:hover {
-                background: #3a3448;
-                border-color: #5e4d7a;
-            }
+            /* Colours are tokens throughout (styles.scss): the frame's navy
+               and white text, --hud-panel-* for the inset wells and rules,
+               --pmd-gold for headings, the status accents for the map check.
+               Focus, hover and selected are the lib's (libGameBtn with
+               aria-pressed, the global gold ring), never restyled here. */
 
-            .portraits-section {
-                background: #1e1829;
-                border-radius: 6px;
-                padding: 12px;
-            }
-
-            .portrait-grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-                gap: 8px;
-            }
-
-            .portrait-btn {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 6px;
-                padding: 8px;
-                background: #2a2438;
-                border: 1px solid #463956;
-                border-radius: 6px;
-                color: #fff;
-                cursor: pointer;
-                transition: all 0.15s ease;
-            }
-
-            .portrait-btn:hover:not(:disabled) {
-                background: #3a3448;
-                border-color: #5e4d7a;
-                transform: translateY(-1px);
-            }
-
-            .portrait-btn.active {
-                background: #5e4d7a;
-                border-color: #9b7dd4;
-            }
-
-            .portrait-btn:disabled {
-                opacity: 0.6;
-                cursor: not-allowed;
-            }
-
-            .portrait-btn img {
-                image-rendering: pixelated;
-                width: 40px;
-                height: 40px;
-            }
-
-            /* A variant's name under its portrait: one line inside a 72px
-               box, panned rather than ellipsed (appAutoScrollLine, which
-               owns the overflow) — the trait name is what the button means,
-               and "shiny_fem…" and "shiny_fema…" are the same button. */
-            .trait-label {
-                font-size: 11px;
-                color: #b8b0c8;
-                max-width: 72px;
-                white-space: nowrap;
-            }
-
-            .portrait-variant-hint {
-                margin-top: 8px;
-                color: #8a7d9a;
-            }
-
-            .dungeon-picker {
-                display: grid;
-                grid-template-columns: 1fr auto;
-                grid-template-rows: auto 1fr auto;
-                gap: 8px 12px;
-                align-items: start;
-            }
-
-            .dungeon-search {
-                grid-column: 1 / 2;
-                grid-row: 1;
-                padding: 6px 10px;
-                background: #2a2438;
-                border: 1px solid #463956;
-                border-radius: 4px;
-                color: #fff;
-            }
-
-            .dungeon-select {
-                grid-column: 1 / 2;
-                grid-row: 2;
-                width: 100%;
-                background: #1e1829;
-                border: 1px solid #463956;
-                border-radius: 6px;
-                color: #fff;
-            }
-
-            .status {
-                grid-column: 2 / 3;
-                grid-row: 2;
-                display: flex;
-                align-items: flex-start;
-                padding-top: 6px;
-                gap: 8px;
-                color: #b8b0c8;
+            /* An unscaled pane (scaled: false), so no zoom to undo: the
+               frame's viewport-relative caps (its head and foot, in dvh)
+               must read the real viewport. */
+            :host {
+                display: block;
+                --ui-dialog-zoom-inv: 1;
             }
 
             /* Screen-space dialog (scaled:false — no --ui-magnification, so no
@@ -426,9 +398,6 @@ interface PokemonDisplay {
                dialog's own width — so shrinking the window (or a phone
                screen) reflows the same way. */
             .pokemon-selector-dialog {
-                background: #2a2438;
-                border-radius: 8px;
-                color: #ffffff;
                 width: 100vw;
                 height: 100dvh;
                 max-width: 100vw;
@@ -445,9 +414,66 @@ interface PokemonDisplay {
                 container-type: inline-size;
             }
 
+            /* The frame fills the window instead of sizing itself. Its caps
+               (96dvw x 92dvh) are lifted because the window IS the cap here,
+               and the height is important because the frame holds an inline
+               height while its content settles (FrameHeightSmoother): that
+               hold would otherwise pin it where it was when the grip resizes
+               the window around it. */
+            app-pmd-dialog-frame.size-full {
+                flex: 1;
+                width: 100%;
+                height: 100% !important;
+                max-width: none;
+                max-height: none;
+            }
+
+            .dialog-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+                padding: 4px 4px 8px;
+                border-bottom: var(--hud-panel-border);
+                cursor: move;
+            }
+
+            .dialog-header .title {
+                margin: 0;
+                font-size: 20px;
+                font-weight: normal;
+            }
+
             .header-actions {
                 display: flex;
                 gap: 4px;
+            }
+
+            .window-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 36px;
+                height: 36px;
+                padding: 6px;
+                font-size: 18px;
+            }
+
+            /* The inset well every section sits in. */
+            .panel {
+                background: var(--hud-panel-bg);
+                border-radius: 6px;
+                padding: 12px;
+            }
+
+            h3,
+            h4 {
+                color: var(--pmd-gold);
+                font-weight: normal;
+            }
+
+            .dungeon-details {
+                margin-top: 8px;
             }
 
             .dungeon-details > summary {
@@ -459,11 +485,60 @@ interface PokemonDisplay {
                 display: inline;
                 margin: 0;
                 font-size: 14px;
-                color: #b8b0c8;
             }
 
             .dungeon-details[open] > summary {
                 margin-bottom: 8px;
+            }
+
+            .dungeon-picker {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                gap: 8px 12px;
+                align-items: center;
+            }
+
+            .dungeon-search,
+            .dungeon-select,
+            .direction-select {
+                box-sizing: border-box;
+                background: var(--hud-panel-bg);
+                border: var(--hud-panel-border);
+                border-radius: 4px;
+                color: inherit;
+                font: inherit;
+            }
+
+            .dungeon-search {
+                grid-column: 1 / -1;
+                padding: 6px 10px;
+            }
+
+            .dungeon-select {
+                grid-column: 1 / 2;
+            }
+
+            .direction-select {
+                width: 200px;
+                max-width: 100%;
+            }
+
+            .status {
+                grid-column: 2 / 3;
+                display: flex;
+                gap: 8px;
+            }
+
+            .status .checking {
+                color: var(--pmd-info);
+            }
+
+            .status .ok {
+                color: var(--pmd-ok);
+            }
+
+            .status .missing {
+                color: var(--pmd-warn);
             }
 
             /* Narrow window/phone: the two-column grid stacks — list on top
@@ -476,69 +551,16 @@ interface PokemonDisplay {
                     grid-template-rows: minmax(120px, 30%) 1fr;
                 }
 
-                .pokemon-selector-dialog .dialog-content {
-                    padding: 10px;
-                }
-
                 .pokemon-details .details-header {
                     flex-wrap: wrap;
                 }
             }
 
-            .dialog-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                padding: 16px 20px;
-                border-bottom: 1px solid #463956;
-            }
-
-            .dialog-header h2 {
-                margin: 0;
-                font-size: 20px;
-                color: #ffffff;
-            }
-
-            .close-btn {
-                background: none;
-                border: none;
-                color: #ffffff;
-                font-size: 24px;
-                cursor: pointer;
-                padding: 6px;
-                width: 32px;
-                height: 32px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                border-radius: 4px;
-                transition: background-color 0.2s;
-            }
-
-            .close-btn:hover {
-                background-color: rgba(255, 255, 255, 0.1);
-            }
-
-            .mini-spinner {
-                margin-left: 8px;
-                width: 12px;
-                height: 12px;
-                border: 2px solid #463956;
-                border-top-color: #9b7dd4;
-                border-radius: 50%;
-                display: inline-block;
-                animation: spin 0.8s linear infinite;
-            }
-            @keyframes spin {
-                to {
-                    transform: rotate(360deg);
-                }
-            }
-
             .dialog-content {
                 flex: 1;
+                min-height: 0;
                 overflow: hidden;
-                padding: 20px;
+                padding-top: 12px;
             }
 
             .pokemon-grid {
@@ -548,19 +570,19 @@ interface PokemonDisplay {
                 height: 100%;
             }
 
-            /* The items list below owns the scroll; this column must not be
+            /* The items list below owns the rows; this column must not be
                a scroller itself or the two stack into double scrollbars. */
             .pokemon-list {
                 display: flex;
                 flex-direction: column;
                 height: 100%;
+                min-height: 0;
                 overflow: hidden;
             }
 
             .pokemon-list h3 {
                 margin: 0 0 12px 0;
                 font-size: 16px;
-                color: #b8b0c8;
             }
 
             /* No scroller: the cursor list host-binds overflow: hidden plus
@@ -571,34 +593,22 @@ interface PokemonDisplay {
             .pokemon-items {
                 list-style: none;
                 margin: 0;
-                background: #1e1829;
-                border-radius: 6px;
                 padding: 8px;
             }
 
-            /* Uniform by arithmetic (doc 29 §6.1): 14 x 1 + 16 padding = 30,
-               plus the 4px margin gives a 34px stride. Nothing wraps — one
-               taller row desynchronises the measured window from what it
-               measured. */
+            /* Uniform by arithmetic (doc 29 §6.1): 14 x 1 + 16 padding + 2
+               border = 32, plus the 4px margin gives a 36px stride. Nothing
+               wraps — one taller row desynchronises the measured window from
+               what it measured. */
             .pokemon-item {
                 display: flex;
                 align-items: center;
                 width: 100%;
                 box-sizing: border-box;
-                min-height: 30px;
+                min-height: 32px;
                 padding: 8px 12px;
                 margin-bottom: 4px;
-                background: #2a2438;
-                border: 0;
-                border-radius: 4px;
-                cursor: pointer;
                 text-align: left;
-                transition: all 0.2s;
-            }
-
-            .pokemon-item.pmd-cursor-active,
-            li.pmd-cursor-active .pokemon-item {
-                background: #4a4060;
             }
 
             /* One line each, panned rather than ellipsed
@@ -611,32 +621,24 @@ interface PokemonDisplay {
                 line-height: 1;
             }
 
-            .pokemon-item:hover {
-                background: #3a3448;
-                transform: translateX(4px);
-            }
-
-            .pokemon-item.selected {
-                background: #5e4d7a;
-                border-left: 3px solid #9b7dd4;
-            }
-
             .pokemon-id {
-                color: #8a7d9a;
+                opacity: 0.75;
                 font-size: 12px;
                 margin-right: 12px;
                 font-family: monospace;
             }
 
             .pokemon-name {
-                color: #ffffff;
                 font-size: 14px;
             }
 
+            /* The one scroller (marked appPmdDialogScroll; its bar is the
+               shell's). */
             .pokemon-details {
                 display: flex;
                 flex-direction: column;
                 gap: 16px;
+                min-height: 0;
                 overflow-y: auto;
             }
 
@@ -650,20 +652,16 @@ interface PokemonDisplay {
             .pokemon-details h3 {
                 margin: 0;
                 font-size: 18px;
-                color: #ffffff;
             }
 
             .pokemon-details h4 {
                 margin: 0 0 8px 0;
                 font-size: 14px;
-                color: #b8b0c8;
             }
 
-            .variants-section,
-            .animations-section {
-                background: #1e1829;
-                border-radius: 6px;
-                padding: 12px;
+            .apply-btn {
+                padding: 10px 24px;
+                font-size: 14px;
             }
 
             .variant-buttons {
@@ -674,73 +672,58 @@ interface PokemonDisplay {
 
             .variant-btn {
                 padding: 6px 12px;
-                background: #2a2438;
-                border: 1px solid #463956;
-                border-radius: 4px;
-                color: #ffffff;
                 font-size: 12px;
-                cursor: pointer;
-                transition: all 0.2s;
-            }
-
-            .variant-btn:hover:not(:disabled) {
-                background: #3a3448;
-                border-color: #5e4d7a;
-            }
-
-            .variant-btn.active {
-                background: #5e4d7a;
-                border-color: #9b7dd4;
-            }
-
-            .variant-btn:disabled {
-                opacity: 0.5;
-                cursor: not-allowed;
             }
 
             .animation-grid {
                 display: grid;
                 grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
                 gap: 8px;
+                margin-bottom: 12px;
             }
 
             .animation-btn {
                 padding: 8px;
-                background: #2a2438;
-                border: 1px solid #463956;
-                border-radius: 4px;
-                color: #ffffff;
                 font-size: 12px;
-                cursor: pointer;
-                transition: all 0.2s;
-                text-align: center;
             }
 
-            .animation-btn:hover:not(:disabled) {
-                background: #3a3448;
-                border-color: #5e4d7a;
-                transform: translateY(-2px);
+            .particle-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 6px;
             }
 
-            .animation-btn:disabled {
-                opacity: 0.5;
-                cursor: not-allowed;
-            }
-
-            .animation-preview {
-                background: #1e1829;
+            .particle-item {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                align-items: center;
+                gap: 8px;
+                border: var(--hud-panel-border);
                 border-radius: 6px;
-                padding: 12px;
+                padding: 6px 8px;
+            }
+
+            .particle-name {
+                font-size: 12px;
+            }
+
+            .particle-actions {
+                display: flex;
+                gap: 6px;
+            }
+
+            .mini-btn {
+                padding: 6px 8px;
+                font-size: 11px;
             }
 
             .preview-info {
-                color: #b8b0c8;
                 font-size: 13px;
-                margin-bottom: 12px;
             }
 
             .preview-info p {
                 margin: 0 0 12px 0;
+                opacity: 0.75;
             }
 
             .preview-controls {
@@ -749,64 +732,74 @@ interface PokemonDisplay {
                 align-items: center;
             }
 
-            .preview-controls select {
-                padding: 6px 12px;
-                background: #2a2438;
-                border: 1px solid #463956;
-                border-radius: 4px;
-                color: #ffffff;
-                cursor: pointer;
+            .portrait-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+                gap: 8px;
             }
 
-            .action-buttons {
+            .portrait-btn {
                 display: flex;
-                justify-content: flex-end;
-                gap: 12px;
-                margin-top: auto;
+                flex-direction: column;
+                align-items: center;
+                gap: 6px;
+                padding: 8px;
             }
 
-            .apply-btn {
-                padding: 10px 24px;
-                background: #5e4d7a;
-                border: none;
-                border-radius: 4px;
-                color: #ffffff;
-                font-size: 14px;
-                font-weight: 500;
-                cursor: pointer;
-                transition: all 0.2s;
+            .portrait-btn img {
+                image-rendering: pixelated;
+                width: 40px;
+                height: 40px;
             }
 
-            .apply-btn:hover:not(:disabled) {
-                background: #6e5d8a;
-                transform: translateY(-2px);
+            /* A variant's name under its portrait: one line inside a 72px
+               box, panned rather than ellipsed (appAutoScrollLine, which
+               owns the overflow) — the trait name is what the button means,
+               and "shiny_fem…" and "shiny_fema…" are the same button. */
+            .trait-label {
+                font-size: 11px;
+                opacity: 0.75;
+                max-width: 72px;
+                white-space: nowrap;
             }
 
-            .apply-btn:disabled {
-                opacity: 0.5;
-                cursor: not-allowed;
+            .portrait-variant-hint {
+                margin-top: 8px;
+                opacity: 0.75;
+            }
+
+            /* Both spinners: a gold arc, no track. */
+            .mini-spinner,
+            .spinner {
+                border-style: solid;
+                border-color: transparent;
+                border-top-color: var(--pmd-gold);
+                border-radius: 50%;
+                display: inline-block;
+            }
+
+            .mini-spinner {
+                margin-left: 8px;
+                width: 12px;
+                height: 12px;
+                border-width: 2px;
+                animation: spin 0.8s linear infinite;
             }
 
             .loading-overlay {
                 position: absolute;
-                top: 0;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                background: rgba(0, 0, 0, 0.8);
+                inset: 0;
+                background: var(--hud-panel-bg);
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                border-radius: 8px;
             }
 
             .spinner {
                 width: 48px;
                 height: 48px;
-                border: 4px solid #463956;
-                border-top-color: #9b7dd4;
-                border-radius: 50%;
+                border-width: 4px;
                 animation: spin 1s linear infinite;
             }
 
@@ -829,15 +822,8 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
     loading$ = new BehaviorSubject(true);
     availablePokemon: PokemonDisplay[] = [];
     selectedPokemon: PokemonDisplay | null = null;
-    currentDirection:
-        | 'down'
-        | 'down-right'
-        | 'right'
-        | 'up-right'
-        | 'up'
-        | 'up-left'
-        | 'left'
-        | 'down-left' = 'down';
+    readonly directions = PREVIEW_DIRECTIONS;
+    currentDirection: PreviewDirection = 'down';
     currentAnimation = 'Walk';
     mapQuery = '';
     filteredMaps: string[] = [];
@@ -1000,7 +986,7 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
         'ZeroIsleSouth2',
     ];
     mapCheck: { state: 'idle' | 'checking' | 'ok' | 'missing'; msg?: string } = { state: 'idle' };
-    selectedMapName;
+    selectedMapName: string;
     private ro?: ResizeObserver;
     allParticles: { key: string; dirs: string[] }[] = [];
 
@@ -1031,6 +1017,7 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
         // last time) → keep the full-screen CSS default.
         if (this.savedSize) this.applySize(el, this.savedSize.w, this.savedSize.h);
 
+        if (typeof ResizeObserver === 'undefined') return; // jsdom
         this.ro = new ResizeObserver(entries => {
             const r = entries[0].contentRect;
             if (r.width === 0 || r.height === 0) return;
@@ -1146,6 +1133,25 @@ export class DialogPokemonSelectorComponent implements OnInit, OnDestroy, AfterV
             key,
             direction: this.currentDirection,
         });
+    }
+
+    onMapQuery(query: string) {
+        this.mapQuery = query;
+        this.filterMaps();
+    }
+
+    /** The map list's pick; `lib-select` emits its option's value untyped. */
+    onMapChosen(value: unknown) {
+        if (typeof value !== 'string' || value === this.selectedMapName) return;
+        this.selectedMapName = value;
+        void this.verifyMap();
+    }
+
+    onDirectionChosen(value: unknown) {
+        const direction = PREVIEW_DIRECTIONS.find(d => d.value === value)?.value;
+        if (!direction || direction === this.currentDirection) return;
+        this.currentDirection = direction;
+        this.updatePreviewDirection();
     }
 
     filterMaps() {

@@ -247,6 +247,7 @@ interface EntryInfo {
         <app-pmd-dialog-frame
             [label]="t('dungeon_select.dialog_label')"
             [class.confirming]="!!info()"
+            [closable]="!entry()"
             [scroll]="info() ? 'body' : 'none'">
             @if (!info()) {
             <!-- The heading and the pinned-content caption share ONE line
@@ -1147,7 +1148,7 @@ export class DungeonSelectDialogComponent {
     /** dungeonId → accepted-mission count, loaded once on open. */
     private readonly missionCounts = signal<Record<string, number>>({});
     /** The entry whose info pane is open, or null for the list. */
-    private readonly entry = signal<EntryTarget | null>(null);
+    protected readonly entry = signal<EntryTarget | null>(null);
     /** Story missions that can be taken now, refreshed from the unlock web. */
     private readonly storyQuests = signal<StoryQuestDef[]>([]);
     protected readonly acceptingStoryQuests = signal(false);

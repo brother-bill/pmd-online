@@ -2,6 +2,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { enInstant } from '../../../../../testing/en-pack';
 import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
 
 /**
@@ -23,6 +26,9 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    arithmetic: 30dvh + 30dvh of chrome against the frame's own 92dvh
  *    leaves the body ~32dvh whatever a consumer projects.
  * 3. The body keeps the zero flex-basis that makes it take all of the rest.
+ * 4. Inside a dialog the header X is a fourth child, after the foot and in
+ *    neither chrome region: it is positioned over the corner, so it costs
+ *    the body nothing.
  *
  * The measured before/after that motivated this is in the job handoff; the
  * short version is Kangaskhan storage on a landscape phone, where a 91px
@@ -94,18 +100,25 @@ describe('dialog chrome budget', () => {
             shell: frame.querySelector<HTMLElement>('app-pmd-scroll-shell')!,
             body: frame.querySelector<HTMLElement>('.frame-body')!,
             foot: frame.querySelector<HTMLElement>('.frame-foot')!,
+            close: frame.querySelector<HTMLElement>('[data-pmd-frame-close]'),
         };
     }
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             imports: [HostComponent, BareHostComponent],
+            // Inside a dialog, as every consumer is, so the X renders too.
+            providers: [
+                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: TranslationService, useValue: { instant: enInstant } },
+            ],
         }).compileComponents();
     });
 
-    it('projects chrome into frame-owned regions, head then body then foot', () => {
-        const { frame, head, shell, body, foot } = render();
-        expect(Array.from(frame.children)).toEqual([head, shell, foot]);
+    it('projects chrome into frame-owned regions, head then body then foot, then the X', () => {
+        const { frame, head, shell, body, foot, close } = render();
+        expect(close).not.toBeNull();
+        expect(Array.from(frame.children)).toEqual([head, shell, foot, close]);
         expect(shell.contains(body)).toBe(true);
         // The title the frame renders itself and the projected header share
         // one region…
@@ -117,6 +130,10 @@ describe('dialog chrome budget', () => {
         // …and every footer node lands in the foot, not just the first.
         expect(foot.querySelector('.hint')).not.toBeNull();
         expect(foot.querySelector('.leave')).not.toBeNull();
+        // The X is in neither chrome region, and out of flow over the corner.
+        expect(head.contains(close)).toBe(false);
+        expect(foot.contains(close)).toBe(false);
+        expect(FRAME_SOURCE).toMatch(/\.frame-close\s*\{[^}]*position:\s*absolute;/);
     });
 
     it('an unused region holds nothing at all, so it collapses on its own', () => {

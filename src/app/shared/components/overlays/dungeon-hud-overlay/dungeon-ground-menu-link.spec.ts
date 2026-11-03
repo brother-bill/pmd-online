@@ -108,7 +108,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
         click,
         openLinkPage: () => click('story.moves.link.open'),
         /** One row per gap, in order. */
-        gapRows: () => [...host().querySelectorAll<HTMLElement>('.item-entry')],
+        gapRows: () => [...host().querySelectorAll<HTMLElement>('.lib-game-menu-item')],
         info: () => host().querySelector('.menu-info')?.textContent?.trim() ?? '',
         hasRow: (label: string) =>
             [...host().querySelectorAll('button')].some(b =>
@@ -135,8 +135,7 @@ describe('the Link Moves page needs a Link Box to CHAIN', () => {
         view.openLinkPage();
         const [gap] = view.gapRows();
         expect(gap.textContent).toContain('story.moves.link.unlinked');
-        expect(gap.classList.contains('refused')).toBe(false);
-        expect(gap.getAttribute('aria-disabled')).toBeNull();
+        expect(gap.getAttribute('aria-disabled')).not.toBe('true');
 
         gap.click();
         view.fixture.detectChanges();
@@ -151,7 +150,6 @@ describe('the Link Moves page needs a Link Box to CHAIN', () => {
         // replaces the row's content for a screen reader), never the dimming.
         expect(gap.textContent).toContain('story.moves.link.needs-box');
         expect(gap.getAttribute('aria-label')).toBe('story.moves.link.aria.needs-box');
-        expect(gap.classList.contains('refused')).toBe(true);
         expect(gap.getAttribute('aria-disabled')).toBe('true');
 
         gap.click();
@@ -168,7 +166,7 @@ describe('the Link Moves page needs a Link Box to CHAIN', () => {
         view.openLinkPage();
         const [gap] = view.gapRows();
         expect(gap.textContent).toContain('story.moves.link.linked');
-        expect(gap.classList.contains('refused')).toBe(false);
+        expect(gap.getAttribute('aria-disabled')).not.toBe('true');
 
         gap.click();
         view.fixture.detectChanges();
@@ -182,7 +180,7 @@ describe('the Link Moves page needs a Link Box to CHAIN', () => {
         const view = render(['Ember', 'Scratch', 'Growl', 'Smokescreen'], [true, true, false], 5);
         view.openLinkPage();
         const last = view.gapRows()[2];
-        expect(last.classList.contains('refused')).toBe(true);
+        expect(last.getAttribute('aria-disabled')).toBe('true');
         last.click();
         view.fixture.detectChanges();
         expect(emitted).toEqual([]);
@@ -205,7 +203,7 @@ describe('the Link Moves page needs a Link Box to CHAIN', () => {
             expect(free.info()).not.toContain('story.moves.link.cost');
             const [gap] = free.gapRows();
             expect(gap.textContent).toContain('story.moves.link.unlinked');
-            expect(gap.classList.contains('refused')).toBe(false);
+            expect(gap.getAttribute('aria-disabled')).not.toBe('true');
         } finally {
             flags.linkBoxRequiredInDungeon = original;
         }
