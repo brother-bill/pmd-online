@@ -97,10 +97,10 @@ function render(
     click('Items');
     key('Enter');
     return { fixture, key, click, pad, submitAction, addMessage,
-        labels: () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.menu-item')]
+        labels: () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.menu-item, .lib-game-menu-item')]
             .map(b => b.textContent?.trim()),
         rows: () => [
-            ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.menu-item'),
+            ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item'),
         ],
         /** The learnset read the TM picker kicks off (see `tmProbe`'s doc). */
         settle: async () => {
@@ -135,7 +135,7 @@ describe('ground item actions', () => {
         expect(view.rows()).toHaveLength(2);
         const list = view.rows()[0].closest('[role="list"]')!;
         expect(list.querySelectorAll('.pmd-cursor-placeholder')).toHaveLength(4);
-        const last = view.rows().find(row => row.classList.contains('selected'));
+        const last = view.rows().find(row => row.matches('.selected, .active'));
         expect(last?.getAttribute('aria-label')).toBe('Oran Berry, 1');
         expect(last?.parentElement?.getAttribute('aria-posinset')).toBe('8');
 
@@ -221,7 +221,7 @@ describe('ground menu — Use on… (the item target picker)', () => {
             'Charmander story.bag.target.youstory.bag.target.pp',
             'Bulbasaurstory.bag.target.pp-full',
         ]);
-        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.rows()[0].matches('.selected, .active')).toBe(true);
 
         // …and Enter takes the row the cursor is already on, which for a
         // single-move PP item is the WHO half — "which move?" follows.
@@ -279,7 +279,7 @@ describe('ground menu — Use on… (the item target picker)', () => {
         view.key('Enter');
         view.key('Backspace');
         expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
-        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
     });
 
@@ -294,7 +294,7 @@ describe('ground menu — Use on… (the item target picker)', () => {
             'Bulbasaurstory.bag.target.tm-can',
         ]);
         expect(view.rows()[0].getAttribute('aria-disabled')).toBe('true');
-        expect(view.rows()[1].getAttribute('aria-disabled')).toBeNull();
+        expect(view.rows()[1].getAttribute('aria-disabled')).not.toBe('true');
 
         view.key('ArrowDown');
         view.key('Enter');
@@ -363,7 +363,7 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
             'Scratchstory.bag.target.pp',
             'Emberstory.bag.target.pp-full',
         ]);
-        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
 
         view.key('Enter');
@@ -430,7 +430,7 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         view.key('Enter');
         view.key('Backspace');
         expect(view.labels()).toEqual(['Use', 'Give', 'Throw']);
-        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
     });
 
@@ -522,7 +522,7 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
         const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY] });
         view.key('Enter');
         expect(view.labels()).toEqual(['💀 Totodilestory.party.revive.where']);
-        expect(view.rows()[0].classList.contains('selected')).toBe(true);
+        expect(view.rows()[0].matches('.selected, .active')).toBe(true);
     });
 
     it('asks even with one body — spending it on somebody else is a choice', () => {
@@ -549,7 +549,7 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
         const view = render('reviver_seed', false, { leader: LEADER, downed: [BODY, far] });
         view.key('Enter');
         for (const row of view.rows()) {
-            expect(row.getAttribute('aria-disabled')).toBeNull();
+            expect(row.getAttribute('aria-disabled')).not.toBe('true');
         }
         // …and the skull stays out of what a reader hears; the fact says it.
         expect(view.rows()[0].getAttribute('aria-label')).toBe(

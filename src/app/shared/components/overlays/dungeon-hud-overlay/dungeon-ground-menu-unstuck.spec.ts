@@ -74,9 +74,9 @@ function render(opts: { canRest?: boolean } = {}) {
     return {
         fixture, actions, unstuck, runner, key, press,
         open: () => host.querySelector('.ground-menu') !== null,
-        rows: () => [...host.querySelectorAll<HTMLElement>('.menu-item')],
+        rows: () => [...host.querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')],
         unstuckRow: () =>
-            [...host.querySelectorAll<HTMLElement>('.menu-item')].find(row =>
+            [...host.querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')].find(row =>
                 row.textContent?.includes('dungeon.hud.menu.unstuck'),
             ),
     };
@@ -133,7 +133,7 @@ describe('Unstuck in the ground menu', () => {
         // Rest is still reachable, one row further down.
         view.key('Tab');
         for (let i = 0; i < 9; i++) view.key('ArrowDown');
-        expect(view.rows()[9].classList.contains('selected')).toBe(true);
+        expect(view.rows()[9].matches('.selected, .active')).toBe(true);
     });
 
     it('cools down: readable, aria-disabled, says how long, refuses, then is ready again', async () => {
