@@ -6,11 +6,12 @@ import { home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
 import type { Cell, RoomLayout } from '../../shared/lib/home/placement';
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
+import { PmdActorBillboards } from '../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
-import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
+import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../shared/lib/three/three-stage';
 import type { Home3dArt } from './home-3d-art';
 import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
@@ -64,18 +65,10 @@ export interface Home3dSceneResident {
     readonly y: number;
 }
 
-/** What a bench saw: the shared Auto verdict's input, plus what the probe prints. */
-export interface Home3dBench extends ThreeQualityBench {
-    readonly bufferPx: { readonly width: number; readonly height: number };
-    readonly drawCalls: number;
-}
-
 /**
- * The home's 3D renderer (ticket #1583) — the lake's lifecycle (docs 44, 48):
- * one `WebGLRenderer` on the view's own canvas, a RAF loop while it is up,
- * and `dispose()` that frees every geometry, material and texture and then
- * `forceContextLoss()`es, so a phone that opens it ten times does not keep
- * ten contexts.
+ * The home's 3D renderer (ticket #1583), on a `ThreeStage`: the stage owns
+ * the `WebGLRenderer`, the RAF loop, the bench and the context, and
+ * `dispose()` frees every geometry, material and texture before it.
  *
  * Step 3 edits through it without it writing anything: the view hands it
  * the editor's room whenever the room changes (`showRoom`) and the
@@ -83,10 +76,8 @@ export interface Home3dBench extends ThreeQualityBench {
  * cell a pointer is over (`pick`). The answer goes to `HomeEditorStore`.
  */
 export class Home3dScene {
-    private readonly renderer: THREE.WebGLRenderer;
-    private readonly scene = new THREE.Scene();
+    private readonly stage: ThreeStage<Home3dQuality>;
     private readonly camera = new THREE.PerspectiveCamera(HOME_3D.cameraFovDeg, 1, HOME_3D.cameraNear, HOME_3D.cameraFar);
-    private readonly viewport = new THREE.Vector2(1, 1);
     private readonly pivot = new THREE.Vector3();
     private readonly tint = new THREE.Color(0xffffff);
     private readonly ambient = new THREE.AmbientLight();
@@ -112,7 +103,7 @@ export class Home3dScene {
     /** The selection highlight's piece, carried into a rebuilt room. */
     private highlight: string | null = null;
     /** A loaded billboard joins the scene once, when its sheet lands; `dispose` takes it out. */
-    private readonly actors = new Home3dActorBillboards(billboard => this.scene.add(billboard.mesh));
+    private readonly actors = new PmdActorBillboards<Home3dActor>(billboard => this.stage.scene.add(billboard.mesh));
     /** Scratch for an actor's feet: `setAnchor` copies it. */
     private readonly anchor = new THREE.Vector3();
     /** This draw's animation clock, for `drawActor`. */
@@ -120,21 +111,11 @@ export class Home3dScene {
     private cssHeight = 1;
     /** The share of the canvas's width, on the right, the room is framed clear of (`setFrameInset`). */
     private inset = 0;
-    private raf = 0;
-    private lastMs = 0;
-    private frames = 0;
-    /** Auto and probes each own a window, removed on completion or disposal. */
-    private readonly benches = new Map<ReturnType<typeof setTimeout>, {
-        frames: number;
-        readonly resolve: (bench: Home3dBench | null) => void;
-    }>();
-    private quality: Home3dQuality = 'full';
     private reducedMotion: boolean;
-    private lastSize: [number, number, number] | null = null;
     private disposed = false;
 
     constructor(
-        private readonly canvas: HTMLCanvasElement,
+        canvas: HTMLCanvasElement,
         layout: RoomLayout,
         private readonly options: Home3dSceneOptions,
         /** Changes when the room's shell must be rebuilt rather than its pieces synced (`showRoom`). */
@@ -143,17 +124,24 @@ export class Home3dScene {
         this.reducedMotion = options.reducedMotion ?? false;
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
-        this.renderer = this.createRenderer(canvas);
+        this.stage = new ThreeStage<Home3dQuality>(canvas, {
+            camera: this.camera,
+            draw: (dt, nowMs) => this.draw(dt, nowMs),
+            onFrameError: error => options.onFrameError(error),
+            onContextLost: () => options.onContextLost(),
+            maxDevicePixelRatio: { full: HOME_3D.maxDevicePixelRatio, light: HOME_3D.light.maxDevicePixelRatio },
+            quality: 'full',
+            createRenderer: next => this.createRenderer(next),
+        });
         // The context exists from here: a throw while the room is built
         // would leave the view no scene to dispose, so free it before rethrowing.
         let room: Home3dRoom | null = null;
         try {
-            this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-            this.scene.background = new THREE.Color(HOME_3D.fallback.background);
+            this.stage.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
             const { keyPosition } = HOME_3D.lighting;
             this.key.position.set(keyPosition.x, keyPosition.y, keyPosition.z);
-            this.scene.add(this.ambient, this.key);
+            this.stage.scene.add(this.ambient, this.key);
 
             this.layout = layout;
             this.surfaceKey = surfaceKey;
@@ -166,19 +154,14 @@ export class Home3dScene {
             room?.dispose();
             this.sprites.dispose();
             this.textures.dispose();
-            this.renderer.dispose();
-            this.renderer.renderLists.dispose();
-            this.renderer.forceContextLoss();
-            this.scene.clear();
+            this.stage.dispose();
             throw error;
         }
-
-        canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
 
     /** The GPU boundary; headless tests keep the real room, frame loop and camera. */
     protected createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-        return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+        return createStageRenderer(canvas);
     }
 
     /** Retired rooms settle false; only the current room may finish the current visit. */
@@ -195,9 +178,8 @@ export class Home3dScene {
     }
 
     start(): void {
-        if (this.raf || this.disposed) return;
-        this.lastMs = performance.now();
-        this.raf = requestAnimationFrame(this.frame);
+        if (this.disposed) return;
+        this.stage.start();
     }
 
     /**
@@ -362,16 +344,11 @@ export class Home3dScene {
 
     /** `width`/`height` in device pixels; the density cap is the quality's. */
     resize(width: number, height: number, dpr: number): void {
-        if (this.disposed || width <= 0 || height <= 0) return;
-        const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
-        this.cssHeight = Math.max(1, height / devicePixelRatio);
-        this.lastSize = [width, height, devicePixelRatio];
-        const maxRatio = this.quality === 'light' ? HOME_3D.light.maxDevicePixelRatio : HOME_3D.maxDevicePixelRatio;
-        this.renderer.setPixelRatio(Math.min(maxRatio, devicePixelRatio));
-        this.renderer.setSize(Math.max(1, width / devicePixelRatio), Math.max(1, height / devicePixelRatio), false);
+        const size = this.disposed ? null : this.stage.resize(width, height, dpr);
+        if (!size) return;
+        this.cssHeight = size.cssHeight;
         this.camera.aspect = width / Math.max(1, height);
         this.project(width, height);
-        this.renderer.getDrawingBufferSize(this.viewport);
     }
 
     /**
@@ -385,19 +362,19 @@ export class Home3dScene {
         const inset = Number.isFinite(fraction) ? Math.min(1, Math.max(0, fraction)) : 0;
         if (this.disposed || inset === this.inset) return;
         this.inset = inset;
-        if (this.lastSize) this.project(this.lastSize[0], this.lastSize[1]);
+        const size = this.stage.size;
+        if (size) this.project(size.width, size.height);
     }
 
     /** Light: one pixel per CSS pixel and no contact shadows. The room itself is the same. */
     setQuality(quality: Home3dQuality): void {
-        if (this.disposed || quality === this.quality) return;
-        this.quality = quality;
+        if (this.disposed || quality === this.stage.quality) return;
+        this.stage.setQuality(quality);
         this.room.setShadowsVisible(quality === 'full' || HOME_3D.light.showShadows);
-        if (this.lastSize) this.resize(...this.lastSize);
     }
 
     get currentQuality(): Home3dQuality {
-        return this.quality;
+        return this.stage.quality;
     }
 
     setReducedMotion(on: boolean): void {
@@ -405,7 +382,7 @@ export class Home3dScene {
     }
 
     frameCount(): number {
-        return this.frames;
+        return this.stage.frameCount();
     }
 
     counts(): Home3dRoomCounts & { readonly residents: number; readonly residentsShown: number } {
@@ -419,46 +396,19 @@ export class Home3dScene {
     }
 
     /** Frame times against wall time, for Auto's verdict and the probe. Renderer-only. */
-    bench(ms: number): Promise<Home3dBench | null> {
-        if (this.disposed) return Promise.resolve(null);
-        const from = performance.now();
-        return new Promise(resolve => {
-            const sample = { frames: 0, resolve };
-            const timer = setTimeout(() => {
-                this.benches.delete(timer);
-                const wallMs = performance.now() - from;
-                const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());
-                resolve({
-                    frames: sample.frames,
-                    fps: wallMs > 0 ? Math.round((sample.frames * 10_000) / wallMs) / 10 : 0,
-                    bufferPx: { width: buffer.x, height: buffer.y },
-                    drawCalls: this.renderer.info.render.calls,
-                });
-            }, Math.max(0, ms));
-            this.benches.set(timer, sample);
-        });
+    bench(ms: number): Promise<ThreeStageBench | null> {
+        return this.stage.bench(ms);
     }
 
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
-        cancelAnimationFrame(this.raf);
-        this.raf = 0;
-        for (const [timer, sample] of this.benches) {
-            clearTimeout(timer);
-            sample.resolve(null);
-        }
-        this.benches.clear();
-        this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.actors.dispose();
         this.cursor.dispose();
         this.room.dispose();
         this.sprites.dispose();
         this.textures.dispose();
-        this.renderer.dispose();
-        this.renderer.renderLists.dispose();
-        this.renderer.forceContextLoss();
-        this.scene.clear();
+        this.stage.dispose();
     }
 
     /** The projection: the camera's aspect, shifted left by half the inset. */
@@ -472,7 +422,7 @@ export class Home3dScene {
         const shell = home3dShell(layout);
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
         const room = new Home3dRoom(shell, home3dPieces(layout), art, { load: next => this.loadArt(next) });
-        this.scene.add(room.group);
+        this.stage.scene.add(room.group);
         return room;
     }
 
@@ -496,7 +446,7 @@ export class Home3dScene {
 
     private buildCursor(layout: RoomLayout): Home3dCursor {
         const cursor = new Home3dCursor(layout, { load: art => this.loadArt(art) });
-        this.scene.add(cursor.group);
+        this.stage.scene.add(cursor.group);
         return cursor;
     }
 
@@ -518,35 +468,14 @@ export class Home3dScene {
         if (billboard.animationName !== actor.animation) billboard.play(actor.animation, clock);
         billboard.update(clock, {
             camera: this.camera,
-            viewportPx: this.viewport,
+            viewportPx: this.stage.viewport,
             tint: this.tint,
             worldPerTexel: HOME_3D.worldPerTexel,
         });
     };
 
-    /**
-     * One animation frame. The next one is asked for only after this one
-     * drew, and a throw is handed to `onFrameError` rather than escaping:
-     * an uncaught throw here used to end the loop in silence, with Phaser
-     * still headless and hidden behind a frozen room.
-     */
-    private readonly frame = (nowMs: number): void => {
-        if (this.disposed) return;
-        this.raf = 0;
-        try {
-            this.draw(nowMs);
-        } catch (error) {
-            this.options.onFrameError(error);
-            return;
-        }
-        if (!this.disposed) this.raf = requestAnimationFrame(this.frame);
-    };
-
-    private draw(nowMs: number): void {
-        const frameMs = Math.max(0, nowMs - this.lastMs);
-        const dt = Math.min(0.1, frameMs / 1000);
-        this.lastMs = nowMs;
-        for (const sample of this.benches.values()) sample.frames += 1;
+    /** One frame's placing, before the stage renders it. */
+    private draw(dt: number, nowMs: number): void {
         // The room frame, once: the camera follows its walker, the view
         // places its prompt from it, and its actors are drawn from it.
         const roomFrame = this.options.frame?.() ?? null;
@@ -568,99 +497,5 @@ export class Home3dScene {
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;
         this.actors.each(this.drawActor);
-        this.renderer.render(this.scene, this.camera);
-        this.frames += 1;
-    }
-
-    private readonly contextLost = (event: Event): void => {
-        event.preventDefault();
-        this.options.onContextLost();
-    };
-}
-
-/** One actor's slot: the latest frame of it, its billboard once loaded, and the sync that last saw it. */
-interface ActorEntry<A extends Home3dActor> {
-    actor: A;
-    billboard?: PmdBillboard;
-    seen: number;
-}
-
-/**
- * Async loads belong to an id's current entry; departed actors can never
- * reappear. A billboard is handed to `attach` once, when its load lands (the
- * scene adds its mesh then, not every frame); `dispose` takes it out again.
- * A failed load drops its entry, so a later sync asks again — after
- * `retryMs`, so a sheet that cannot load is not fetched every frame.
- * `A` is the actor a view keys on: the room's, or the camp's, which adds
- * the height of the ground under its feet.
- */
-export class Home3dActorBillboards<A extends Home3dActor = Home3dActor> {
-    private readonly entries = new Map<string, ActorEntry<A>>();
-    /** When each failed id may be asked for again (`sync`'s clock). */
-    private readonly retryAt = new Map<string, number>();
-    private generation = 0;
-    private disposed = false;
-
-    constructor(
-        private readonly attach: (billboard: PmdBillboard) => void = () => undefined,
-        private readonly retryMs: number = HOME_3D.actorRetryMs,
-    ) {}
-
-    sync(actors: readonly A[], load: (actor: A) => Promise<PmdBillboard>, nowMs = 0): void {
-        if (this.disposed) return;
-        const generation = ++this.generation;
-        for (const actor of actors) {
-            const previous = this.entries.get(actor.id);
-            if (previous && previous.actor.species === actor.species &&
-                previous.actor.variant.shiny === actor.variant.shiny &&
-                previous.actor.variant.mega === actor.variant.mega &&
-                previous.actor.variant.variantId === actor.variant.variantId) {
-                previous.actor = actor;
-                previous.seen = generation;
-                continue;
-            }
-            if (!previous && nowMs < (this.retryAt.get(actor.id) ?? -Infinity)) continue;
-            previous?.billboard?.dispose();
-            this.retryAt.delete(actor.id);
-            const entry: ActorEntry<A> = { actor, seen: generation };
-            this.entries.set(actor.id, entry);
-            void load(actor).then(billboard => {
-                if (this.disposed || this.entries.get(actor.id) !== entry) {
-                    billboard.dispose();
-                    return;
-                }
-                entry.billboard = billboard;
-                this.attach(billboard);
-            }).catch(() => {
-                // A missing sheet leaves this actor absent, as in the 2D
-                // room, until a later sync asks for it again.
-                if (this.disposed || this.entries.get(actor.id) !== entry) return;
-                this.entries.delete(actor.id);
-                this.retryAt.set(actor.id, nowMs + this.retryMs);
-            });
-        }
-        for (const [id, entry] of this.entries) {
-            if (entry.seen === generation) continue;
-            entry.billboard?.dispose();
-            this.entries.delete(id);
-        }
-    }
-
-    ids(): string[] { return [...this.entries.keys()]; }
-
-    billboards(): { id: string; actor: A; billboard: PmdBillboard }[] {
-        return [...this.entries].flatMap(([id, entry]) => entry.billboard ? [{ id, actor: entry.actor, billboard: entry.billboard }] : []);
-    }
-
-    /** Every loaded actor, without building a list: the draw loop's walk. */
-    each(visit: (actor: A, billboard: PmdBillboard) => void): void {
-        for (const entry of this.entries.values()) if (entry.billboard) visit(entry.actor, entry.billboard);
-    }
-
-    dispose(): void {
-        this.disposed = true;
-        for (const entry of this.entries.values()) entry.billboard?.dispose();
-        this.entries.clear();
-        this.retryAt.clear();
     }
 }

@@ -133,7 +133,7 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         };
         // The scene's own three.js scene: what it would hand the renderer.
         const drawn = (name: string) =>
-            (view.scene as unknown as { scene: THREE.Scene } | null)?.scene.getObjectByName(name) ?? null;
+            (view.scene as unknown as { stage: { scene: THREE.Scene } } | null)?.stage.scene.getObjectByName(name) ?? null;
         return { fixture, el, canvas, view, drawn };
     }
 

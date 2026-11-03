@@ -8,7 +8,7 @@ import type { CampHeightfield } from './camp-heightfield';
 
 /**
  * A body in the camp, as the scene stands it: the room's actor
- * (`Home3dActor`, so `Home3dActorBillboards` keys and loads it the same
+ * (`Home3dActor`, so `PmdActorBillboards` keys and loads it the same
  * way), with its feet on the heightfield. `x`/`y` stay the frame's
  * plot-world px; `anchor` and `feetY` are world units.
  */
