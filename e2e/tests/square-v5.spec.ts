@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { HUB_ENTRY_BEATS } from '../helpers/boot';
 import { test, expect } from '../helpers/fixtures';
 import { leanInto } from '../helpers/walk';
+import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * Square v5, every player's square (owner 2026-10-23), as a player meets it.
@@ -195,7 +196,7 @@ test.describe('square v5, the default square', () => {
         expect(await page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('wareshop'))).toBe(true);
         const wares = page.getByRole('dialog', { name: 'Sudowoodo Wares' });
         await expect(wares).toBeVisible();
-        await wares.getByRole('button', { name: 'Leave' }).click();
+        await closeDialog(wares);
         await expect(wares).toHaveCount(0);
     });
 });

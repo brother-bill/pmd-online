@@ -385,6 +385,11 @@ export class Home3dScene {
         return this.stage.frameCount();
     }
 
+    /** The GPU behind the stage, for Auto's first guess. */
+    gpuRenderer(): string {
+        return this.stage.gpuRenderer();
+    }
+
     counts(): Home3dRoomCounts & { readonly residents: number; readonly residentsShown: number } {
         return { ...this.room.counts(), residents: this.actors.ids().filter(id => id.startsWith('roster:')).length, residentsShown: this.actors.billboards().filter(entry => entry.id.startsWith('roster:')).length };
     }

@@ -148,7 +148,8 @@ the same lines and use the packs' existing names (Almacén de Kangaskhan,
   Playwright. Once #2668 is on a dev api-time, e2e should confirm:
   1. A signed-in boot with a pending gift (a `page.route` stub of
      `GET /api/pmd/gifts`) shows the banner. `enterSquare` then opens the
-     arrival dialog with focus on Close.
+     arrival dialog with focus on its title (`openGiftsDialog`; the footer
+     Close went in #3392 step 2, and closing is the frame's X).
   2. Accept, with an accept stub that returns a register row, puts the
      Pokémon in Kangaskhan Storage as sealed with origin `gift`.
   3. Decline, then `openDistrictStation('poi:HubWorldScene:mailbox')`,

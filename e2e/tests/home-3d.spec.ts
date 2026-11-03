@@ -4,6 +4,7 @@ import { openApp, playFromMenu } from '../helpers/boot';
 import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
+import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
 
 /**
  * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the
@@ -446,9 +447,18 @@ test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `$
  * Put a Crafting Table in the YARD (`homeEditor.room(1)`) through the
  * editor's own store: the first cell, right of the door and below its row,
  * that the yard accepts. Returns that cell, or why none was taken.
+ *
+ * The nearest cells come first, and a cell whose footprint would hang off
+ * the grid is never offered: at tier 1 the yard is 5x5 with the door in the
+ * middle (`yardRadiusByTier`), so a two-wide table two cells right of the
+ * door is out of bounds and every candidate the search used to start from
+ * was. One cell right is also off the doorway's column, which is what keeps
+ * the table solid on the pilot camp (a box on the door's column cuts the
+ * route out of the house, and `plotPropColliders` leaves it walk-through).
  */
 async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number; y: number } | string> {
-    return page.evaluate(async id => {
+    const footprint = getFurnitureDef(furnitureId)?.footprint ?? { w: 1, h: 1 };
+    return page.evaluate(async ({ id, footprint }) => {
         const api = (window as any).__pmdTestApi;
         await api.addToBag(id, 1);
         const editor = api.homeEditor;
@@ -457,9 +467,9 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
         const base = api.plotBase();
         const door = { x: Math.floor((base.door.x - base.yard.origin.x) / 16), y: Math.floor((base.door.y - base.yard.origin.y) / 16) };
         let refusal = 'no free yard cell right of the door';
-        for (const [dx, dy] of [[2, 2], [3, 2], [2, 3], [3, 3], [2, 1], [4, 2]]) {
+        for (const [dx, dy] of [[1, 1], [1, 2], [2, 1], [2, 2], [3, 2], [2, 3]]) {
             const cell = { x: door.x + dx, y: door.y + dy };
-            if (cell.x >= base.yard.w || cell.y >= base.yard.h) continue;
+            if (cell.x + footprint.w > base.yard.w || cell.y + footprint.h > base.yard.h) continue;
             editor.select(id);
             editor.cursor(cell.x, cell.y);
             if (await editor.place()) {
@@ -470,7 +480,7 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
         }
         editor.close();
         return refusal;
-    }, furnitureId);
+    }, { id: furnitureId, footprint });
 }
 
 test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a yard table, a pickup, and back to 2D', async ({ game }, testInfo) => {
@@ -506,7 +516,18 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     const host = page.locator('app-camp-3d-walk-host');
     const canvas = host.getByRole('img', { name: /Forest Clearing in three dimensions/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
+    await expect.poll(async () => (await camp3dState())?.frames ?? 0).toBeGreaterThan(1).catch(async error => {
+        // Which it was: no probe (the mount never finished), an interrupted
+        // view, or a renderer drawing too slowly, and at what quality.
+        throw new Error(`the camp drew no second frame: ${JSON.stringify(await camp3dState())}\n${String(error)}`);
+    });
+    // Auto on a software rasteriser is Low before it draws at all
+    // (`guessGraphicsPreset`), which the probe reports as Light. At Full, CI's `--disable-gpu` SwiftShader drew
+    // the camp's first frame (3.43M triangles, a shadow map, the AO pass)
+    // and no second one in ten seconds (build-sites 41583704764).
+    const drawn = await camp3dState();
+    if (/swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '')) expect(drawn?.quality, `Auto on ${drawn?.gpu}`).toBe('light');
     expect(await prefs()).toMatchObject({ renderer: '3d', open: true });
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('3d');
     // Phaser keeps stepping (the walker lives there) behind its hidden canvas.

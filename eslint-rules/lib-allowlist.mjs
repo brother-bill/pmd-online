@@ -44,10 +44,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/dialog/journal-dialog/journal-dialog.component.ts': {
-            count: 1,
-            reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
-        },
         'src/app/shared/components/dialog/sign-in-dialog/sign-in-dialog.component.ts': {
             count: 1,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',

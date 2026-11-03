@@ -389,10 +389,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `pnpm run e2e:build` is `ng build --configuration e2e` into
   `dist/apps/pmd-online-e2e` (deliberately not the production output the
   deploy workflow publishes), and Playwright's `webServer` is
-  `pnpm run e2e:serve`: `http-server` over that build on 4201, with a
-  self-proxy as the SPA fallback. A dev build shipped 34.7 MB of JavaScript
-  over 100 requests per page load; the e2e build ships 7.4 MB over 44, and
-  there are ~120 page loads in a run.
+  `pnpm run e2e:serve` (`scripts/e2e-serve.mjs`): `http-server` over that
+  build on 4201, with a self-proxy as the SPA fallback. A dev build shipped
+  34.7 MB of JavaScript over 100 requests per page load; the e2e build ships
+  7.4 MB over 44, and there are ~120 page loads in a run.
+  - **It answers GET and HEAD only; any other method is a 405 at once**
+    (2026-11-03). The e2e build's `apiBaseUrl` is `/api`, and a bare
+    `http-server --proxy` hands a POST it will not serve to its fallback,
+    which is itself: one POST held ~8,000 loopback connections open for ~7s
+    before a 431. Since #1249 every boot POSTs a presence heartbeat and its
+    install id, so at four workers the host's ~28,000 ephemeral ports ran
+    out. That is build-sites run 41575993168's `net::ERR_ADDRESS_INVALID` on
+    `page.goto`, and api-time's lost port-0 binds on mc1 beside it. A spec
+    that wants an API answer routes it (`page.route('**/api/**')`); never
+    serve the build with the bare CLI again.
   - **The build is its own step, before Playwright; the webServer never
     builds** (2026-11-03). It used to be `ng build && http-server`, and when
     #1241's esbuild 0.28 left `ng build` running after its work was done (a

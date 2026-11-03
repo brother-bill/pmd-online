@@ -11,7 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -426,18 +426,22 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                      3 the dialog only has ~331 of them to spend (doc 29 §6c).
                      The info line is what the CURSOR is on, so nobody buys
                      blind — written by focus as well as by hover. -->
+                <!-- Leaving is the frame's X (and B, and Escape). The Mega
+                     counter on a portrait screen has neither the info line
+                     nor Refresh here, so it draws no empty row. -->
+                @if (!nearDetail() || kind !== 'megas') {
                 <div class="foot-row">
                     @if (!nearDetail()) {
                     <div class="info" role="note">{{ infoText() }}</div>
                     }
+                    <!-- Never disabled and never removed: at the daily cap
+                         it says so, and pressing it gets Kecleon's own
+                         answer in the notice. A button that vanished
+                         under the player's focus after the last refresh
+                         would drop focus to the page, and a dead one
+                         states no reason (doc 29 §6c). -->
+                    @if (kind !== 'megas') {
                     <div class="actions">
-                        <!-- Never disabled and never removed: at the daily cap
-                             it says so, and pressing it gets Kecleon's own
-                             answer in the notice. A button that vanished
-                             under the player's focus after the last refresh
-                             would drop focus to the page, and a dead one
-                             states no reason (doc 29 §6c). -->
-                        @if (kind !== 'megas') {
                         <button
                             type="button"
                             libGameBtn variant="secondary" class="refresh"
@@ -446,12 +450,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                             [title]="refreshAria()">
                             {{ refreshLabel() }}
                         </button>
-                        }
-                        <button type="button" libGameBtn variant="secondary" class="close" (click)="dialogRef.close()">
-                            Leave
-                        </button>
                     </div>
+                    }
                 </div>
+                }
                 @if (notice()) {
                 <p class="notice" role="status">{{ notice() }}</p>
                 }
@@ -852,7 +854,6 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
     ],
 })
 export class KecleonShopDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);

@@ -164,7 +164,11 @@ describe('Auto\'s inputs', () => {
     });
 
     it('takes every software renderer the graphics notice knows as Low', () => {
-        for (const gpu of ['Google SwiftShader', 'llvmpipe', 'softpipe', 'Microsoft Basic Render Driver']) {
+        // The last is Chromium's own name for its software GL, under `--disable-gpu`.
+        for (const gpu of [
+            'Google SwiftShader', 'llvmpipe', 'softpipe', 'Microsoft Basic Render Driver',
+            'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)',
+        ]) {
             expect(guessGraphicsPreset({ gpu, mobile: false }), gpu).toBe('low');
         }
     });

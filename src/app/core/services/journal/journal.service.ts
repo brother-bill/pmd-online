@@ -69,7 +69,7 @@ export class JournalService {
             if (opening.retired || this.scenes.getCurrentScene() !== owner) return;
             const ref = this.dialogs.open(JournalDialogComponent, {
                 data: { section },
-                autoFocus: '[data-journal-close]',
+                autoFocus: '[data-pmd-frame-close]',
                 ariaLabel: this.translation.instant('story.journal.title'),
             }, { scaled: false });
             close = () => {

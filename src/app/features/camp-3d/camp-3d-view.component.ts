@@ -652,6 +652,8 @@ export class Camp3dViewComponent {
                     limits: this.scene?.currentLimits ?? null,
                 },
                 models: this.scene?.modelStats() ?? null,
+                /** The GPU string Auto read (SwiftShader under CI's `--disable-gpu`). */
+                gpu: this.scene?.gpuRenderer() ?? null,
                 interrupted: this.interrupted,
                 terrain: this.facts?.terrainId ?? null,
                 timeOfDay: this.scene?.timeOfDay ?? null,

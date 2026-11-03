@@ -10,7 +10,6 @@ import {
     GraphicsFrameCap,
     graphicsPixelRatio,
     graphicsPreset,
-    readGpuRenderer,
     type GraphicsLimits,
     type GraphicsSettings,
 } from '../../shared/lib/graphics/graphics-settings';
@@ -21,6 +20,7 @@ import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { StageSetCamera, type StageSetPoint } from '../../shared/lib/three/stage-set-camera';
+import { webglGpuRenderer } from '../../shared/lib/three/three-stage';
 import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
@@ -348,15 +348,6 @@ export class Camp3dScene {
         return this.models.stats();
     }
 
-    /** The GPU string this view's context tells (Auto's first input), or '' where it is hidden. */
-    gpuRenderer(): string {
-        try {
-            return readGpuRenderer(this.renderer.getContext());
-        } catch {
-            return '';
-        }
-    }
-
     setTimeOfDay(time: CampTimeOfDay): void {
         if (this.disposed || time === this.look.time) return;
         this.applyTime(time);
@@ -373,6 +364,11 @@ export class Camp3dScene {
 
     frameCount(): number {
         return this.frames;
+    }
+
+    /** The GPU string this view's context tells (Auto's first input); '' where the browser hides it or the context is gone. */
+    gpuRenderer(): string {
+        return webglGpuRenderer(this.renderer);
     }
 
     /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */

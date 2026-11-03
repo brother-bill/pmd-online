@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
 import { leanInto, requirePlayerPos, waitForPlayerControl, walkRoute } from '../helpers/walk';
 import { enterStallAlcove } from '../helpers/stall-alcove';
+import { closeDialog } from '../helpers/close-dialog';
 
 /**
  * Two Kecleons behind one counter, and Chansey back by the gate (doc 32 §3,
@@ -144,7 +145,7 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         await page.keyboard.press('KeyE');
         const kecleon = page.getByRole('dialog', { name: 'Kecleon Shop' });
         await expect(kecleon).toBeVisible({ timeout: 20_000 });
-        await kecleon.getByRole('button', { name: 'Leave' }).click();
+        await closeDialog(kecleon);
         await expect(kecleon).toHaveCount(0);
         await waitForPlayerControl(page, 30_000);
 
@@ -161,7 +162,7 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         await page.keyboard.press('KeyE');
         const tmShop = page.getByRole('dialog', { name: 'Kecleon TM Shop' });
         await expect(tmShop).toBeVisible({ timeout: 20_000 });
-        await tmShop.getByRole('button', { name: 'Leave' }).click();
+        await closeDialog(tmShop);
         await expect(tmShop).toHaveCount(0);
     });
 

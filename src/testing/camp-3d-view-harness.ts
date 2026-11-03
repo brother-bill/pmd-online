@@ -42,8 +42,8 @@ export class FakeCamp3dScene {
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
-    /** The GPU string the context tells: Auto's first input. */
-    readonly gpuRenderer: Mock<() => string> = vi.fn(() => '');
+    /** The GPU string the context tells: Auto's first input. A hardware GPU, so Auto benches as it does on a player's device. */
+    readonly gpuRenderer: Mock<() => string> = vi.fn(() => 'ANGLE (Test GPU)');
     readonly setReducedMotion: Mock<(on: boolean) => void> = vi.fn();
     readonly setTimeOfDay: Mock<(time: string) => void> = vi.fn();
     readonly dispose: Mock<() => void> = vi.fn();

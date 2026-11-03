@@ -1,7 +1,6 @@
 import { HomeService } from '../../../../core/services/home/home.service';
 import { roomsForTier, exteriorSize } from '../../../lib/home/placement';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -114,9 +113,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button type="button" libGameBtn variant="secondary" class="action close" pmdDialogFooter (click)="dialogRef.close()">
-                Leave
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -184,11 +180,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 padding: 6px 12px;
             }
 
-            .close {
-                margin-top: 10px;
-                align-self: flex-end;
-            }
-
             .notice {
                 margin: 8px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
@@ -231,7 +222,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class PersianBankDialogComponent {
-    protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly deedsService = inject(HomeDeedsService);

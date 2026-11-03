@@ -1522,14 +1522,23 @@ instead, and the spec gained an assertion rather than losing one.
   Trade Post / wrongness / town notices — is the one thing that did not go
   into the list: a wrapped note among windowed rows IS the variable-height
   row that makes one measured stride a lie. They sit above it, yield their
-  space to it (`flex: 0 1 auto`), and the list keeps a one-row floor so a
-  board full of announcements cannot squeeze the postings to nothing. Since
-  2026-11-01 that floor is ngx-ui's: the tab panel is a `libStackedSections`
-  stack and the notes and the `.pane` are its two `libStackedSection`
-  regions ("Announcements", "Jobs"), each floored at one measured row, the
-  one that overflows scrolling inside itself as a tab stop. The `.pane`
-  still grows (`flex: 1 1 auto`), because the measured window needs the
-  body's leftover height rather than a content-sized box.
+  space to it, and the list keeps a floor so a board full of announcements
+  cannot squeeze the postings to nothing. Since 2026-11-03 (#3392 step 4)
+  that is two stacked sections, hooks `stacked-section` and
+  `stacked-section--floor`. The notes YIELD: a floor of one note line, a
+  cap of half the panel, and past that they scroll as the one prose region
+  a windowed dialog may mark (`appAutoScrollOverflow` on y, marked
+  `appPmdDialogScroll`, in an `app-pmd-scroll-shell`), so the custom bar is
+  the keyboard and pad stop and the talk button scrolls into view when
+  focused. The list HOLDS: it grows into what the notes leave, and its
+  floor is one `.mission` stride on the list's own box plus the rail. The
+  frame stays `scroll="none"`, and `dialog-scroll-ownership.spec.ts` admits
+  exactly that one marked region. The 2026-11-01 `libStackedSections`
+  version never laid out here: ngx-ui emits its section rules under
+  `html.look-retro`, a class this page never carries, so in a browser the
+  notes ran past the frame and no job row was visible at all. The
+  component doc has the measurements. The hooks go back to the lib once it
+  emits that sheet at root scope and gives its section a pad stop.
 - ~~`trade-post`~~ — **SHIPPED 2026-09-14, §7b, three tabs of five.** The
   `'▲'` collision this ticket was written around never fired: the assertion
   is scoped to `th[aria-sort]`, which the rail's chevrons are not, so the
@@ -1792,7 +1801,8 @@ role. It is unverified, not verified-green.
       retired in favour of the list's cursor
 - [x] `bulletin-board-dialog` — five tabs, ONE list; the cards stopped being
       variable-height (the action column moved beside the text), and the
-      pinned notes stayed prose outside it
+      pinned notes stayed prose outside it, as the one scroll region beside
+      the window (2026-11-03)
 - [x] `rescue-reward-dialog` — the bounded-`.pane` idiom, so a small pick
       does not get a 92dvh panel
 - [x] `dojo-dialog` — the ladder windows, Belts & Prizes keeps the body

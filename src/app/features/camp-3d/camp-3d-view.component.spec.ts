@@ -325,7 +325,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             const scene = () => rig!.scene();
             await rig.settle();
             expect(scene().gpuRenderer).toHaveBeenCalledOnce();
-            // An empty GPU string on a desktop (no deviceMemory in jsdom, so 8 GB) guesses High.
+            // A desktop GPU string with no family it knows (no deviceMemory in jsdom, so 8 GB) guesses High.
             expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: false });
             // 20 fps through the probe's window: under 38, so one step down.
             drawAt(rig, clock, GRAPHICS.probe.toFrame, 50);
@@ -427,7 +427,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
             const probe = api['camp3d'] as { state(): Record<string, unknown>; bench(ms: number): Promise<unknown> };
-            expect(probe.state()).toMatchObject({ frames: 7, terrain: 'forest', stop: start, interrupted: false });
+            expect(probe.state()).toMatchObject({ frames: 7, gpu: 'ANGLE (Test GPU)', terrain: 'forest', stop: start, interrupted: false });
             await expect(probe.bench(300)).resolves.toMatchObject({ drawCalls: 41, textures: 9, phaser: 'headless', preset: 'high', quality: 'full' });
             expect(rig.game.loop.sleep).not.toHaveBeenCalled();
             destroyCamp3dView(rig);

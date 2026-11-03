@@ -22,11 +22,11 @@ import { ColosseumHudComponent } from './colosseum-hud.component';
 const SIDE = { standing: 3, total: 3, hp: 90, maxHp: 90 };
 const WATCH: ColosseumWatch = { title: 'Bout 1', turn: 4, turnLimit: 40, backed: 'red', red: SIDE, blue: SIDE, speed: 1, exhibition: false };
 
-/** The Journal's stand-in: a dialog with its Close, as the real one has. */
+/** The Journal's stand-in: a dialog with its Close, the frame's X in the real one. */
 @Component({
     selector: 'app-fake-journal',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    template: `<button type="button" data-journal-close (click)="ref.close()">Close</button>`,
+    template: `<button type="button" data-pmd-frame-close (click)="ref.close()">Close</button>`,
 })
 class FakeJournalComponent {
     protected readonly ref = inject(DialogRef);
@@ -135,7 +135,7 @@ describe('ColosseumHudComponent — How to play', () => {
         howTo(root).click();
         await settle();
         fixture.detectChanges();
-        const close = document.querySelector<HTMLElement>('[data-journal-close]')!;
+        const close = document.querySelector<HTMLElement>('[data-pmd-frame-close]')!;
         expect(close).not.toBeNull();
         expect(dialogs.hasOpenDialogs()).toBe(true);
         // The dialog opened after the claim, so it is on top: the HUD under it is inert.

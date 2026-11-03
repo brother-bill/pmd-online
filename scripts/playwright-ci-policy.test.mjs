@@ -138,7 +138,12 @@ test('main: the webServer only serves; the e2e build is a step of its own', () =
     const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     // Fails fast without a build, then serves; never builds (#3563: a build that
     // never exited kept http-server from starting until the webServer timed out).
-    assert.match(scripts['e2e:serve'], /^node scripts\/e2e-build\.mjs --check-built && http-server \.\.\/\.\.\/dist\/apps\/pmd-online-e2e\/browser /);
+    // Served through e2e-serve.mjs, never a bare `http-server --proxy`: that one
+    // proxied every POST to itself until ~8,000 connections later (run 41575993168).
+    assert.equal(scripts['e2e:serve'], 'node scripts/e2e-serve.mjs');
+    const serve = readFileSync(new URL('./e2e-serve.mjs', import.meta.url), 'utf8');
+    assert.match(serve, /checkBuilt\(\)/);
+    assert.match(serve, /before: \[refuseUnservedMethods\]/);
     assert.doesNotMatch(scripts['e2e:serve'], /ng build|e2e:build/);
     assert.match(scripts['e2e:build'], /node scripts\/e2e-build\.mjs$/);
 });

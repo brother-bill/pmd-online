@@ -86,12 +86,14 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
         await page.setViewportSize({ width: 844, height: 390 });
     });
 
-    // Welcomed home once: Play after the reload goes straight to the plot,
-    // with no welcome and no skip offered again. It was a third page load of
-    // this test's own until 2026-10-18; the next reset walks home from here.
+    // Welcomed home once: Play after the reload stands in the square's plaza
+    // (#1228: only the tutorial's own seam starts on the plot, and this
+    // welcome has played), with no welcome and no skip offered again. It was
+    // a third page load of this test's own until 2026-10-18; the next reset
+    // walks home from here.
     const page = game.page;
     await page.getByRole('option', { name: /^play$/i }).press('Enter');
-    await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await waitInPage(page, 'waiting for HubWorldScene', () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene');
     await waitForPlayerControl(page);
     await expect(story).toBeHidden();
     await expect(page.locator('app-tutorial-skip button')).toHaveCount(0);

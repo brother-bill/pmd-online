@@ -76,13 +76,6 @@ interface EvolutionRow {
             @if (notice()) {
             <p class="notice" role="status">{{ notice() }}</p>
             }
-            <button
-                pmdDialogFooter
-                type="button"
-                libGameBtn variant="secondary" class="action close"
-                (click)="dialogRef.close()">
-                Leave
-            </button>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -148,11 +141,6 @@ interface EvolutionRow {
             .cost {
                 color: var(--pmd-gold-bright);
                 margin-left: 4px;
-            }
-
-            .close {
-                margin-top: 10px;
-                align-self: flex-end;
             }
 
             .notice {

@@ -368,7 +368,7 @@ import {
                 <li><span class="ctrl">Message history</span><span class="desc">{{ inputDevice.choose('T', '', '') }}</span></li>
             </ul>
             <!-- The remap screen, opened over this dialog like the issue
-                 report below, so its Done comes back here. -->
+                 report below, so closing it comes back here. -->
             <div class="report-row">
                 <button type="button" libGameBtn variant="secondary" class="change-controls" (click)="openControls()">
                     {{ t('story.settings.controls.change') }}
@@ -389,7 +389,7 @@ import {
             </p>
 
             <!-- Doc 51 §6: the player's issue report, opened over this
-                 dialog so Done still leads back to where they were. -->
+                 dialog so closing it still leads back to where they were. -->
             <div class="report-row">
                 <button type="button" libGameBtn variant="secondary" class="issue-report" (click)="openIssueReport()">
                     {{ t('story.issueReport.open') }}
@@ -402,10 +402,6 @@ import {
                 <button type="button" libGameBtn variant="secondary" class="credits-open" (click)="openCredits()">
                     {{ t('story.settings.credits.open') }}
                 </button>
-            </div>
-
-            <div class="actions" pmdDialogFooter>
-                <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close()">Done</button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -494,12 +490,6 @@ import {
             .pct {
                 text-align: right;
                 font-variant-numeric: tabular-nums;
-            }
-
-            .actions {
-                display: flex;
-                justify-content: flex-end;
-                margin-top: 6px;
             }
 
             .chat-row input[type='checkbox'] {
@@ -862,7 +852,7 @@ export class AudioSettingsDialogComponent {
         openIssueReport(this.dialogs);
     }
 
-    /** The Credits screen, stacked over Settings so its Done lands back here. */
+    /** The Credits screen, stacked over Settings so closing it lands back here. */
     protected openCredits(): void {
         openCredits(this.dialogs);
     }

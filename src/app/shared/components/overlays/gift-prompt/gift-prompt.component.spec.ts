@@ -121,6 +121,7 @@ describe('GiftPromptComponent', () => {
         expect(gifts.takeMenuPrompt).toHaveBeenCalledOnce();
         expect(open).toHaveBeenCalledWith(GiftsDialogComponent, {
             data: { mode: 'arrival', gifts: [GIFT] },
+            autoFocus: 'first-heading',
             restoreFocus: false,
         });
         expect(root.querySelector('section')).toBeNull();

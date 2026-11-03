@@ -27,7 +27,9 @@ async function waitForDungeonLive(page: Page): Promise<void> {
 
 async function restToHub(page: Page): Promise<void> {
     await page.keyboard.press('Tab');
-    await page.getByRole('button', { name: /rest \(save & leave\)/i }).click();
+    // The ground menu is a lib-game-menu listbox (#1261): its rows are
+    // options, so a button lookup waits out the test's 90s.
+    await page.getByRole('option', { name: /rest \(save & leave\)/i }).click();
     await page.waitForFunction(
         () => (window as any).__pmdTestApi.currentScene() === 'HubWorldScene',
         undefined,

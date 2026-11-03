@@ -102,9 +102,6 @@ interface CampRow {
                 @if (mode === 'shop') {
                 <p class="money">{{ t('story.camp.list.money', { money: money() }) }}</p>
                 }
-                <button type="button" libGameBtn variant="secondary" class="action" (click)="dialogRef.close()">
-                    {{ t('story.camp.list.close') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -220,11 +217,6 @@ interface CampRow {
                 margin: 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 white-space: nowrap;
-            }
-
-            .action {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                padding: 6px 10px;
             }
         `,
     ],

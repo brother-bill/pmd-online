@@ -132,7 +132,7 @@ describe('the hub "Last Expedition" log', () => {
         expect(pane().querySelector('h2')?.textContent?.trim()).toBe('Last Expedition');
         expect(pane().textContent).toContain('No expedition log yet.');
         expect(pane().querySelector('ol')).toBeNull();
-        named('Close').click();
+        pane().querySelector<HTMLButtonElement>('[data-pmd-frame-close]')!.click();
         tick();
         expect(dialogs.hasOpenDialogs()).toBe(false);
     });
@@ -208,7 +208,6 @@ describe('the hub "Last Expedition" log', () => {
         expect(items()).toEqual(['Turno 1: Pikachu se libró de la pesadilla.']);
         expect(pane().querySelector('h2')?.textContent?.trim()).toBe('Última expedición');
         expect(pane().textContent).toContain('Huida desde el piso S3.');
-        expect(named('Cerrar')).toBeTruthy();
         expect(named('Anteriores')).toBeTruthy();
     });
 
