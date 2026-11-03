@@ -54,6 +54,8 @@ describe('Auto', () => {
         // A browser that hides its memory counts as 8 GB.
         expect(guessGraphicsPreset({ gpu: 'AMD Radeon RX 6600', mobile: false })).toBe('ultra');
         expect(guessGraphicsPreset({ gpu: 'ANGLE (Unknown)', mobile: false })).toBe('high');
+        // Chromium's own name for its software GL, under `--disable-gpu`.
+        expect(guessGraphicsPreset({ gpu: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)', mobile: false })).toBe('low');
     });
 
     it('steps once after its probe: down under 38 fps, up over 58 on 8 GB, never past the ends', () => {

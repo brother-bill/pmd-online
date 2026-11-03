@@ -45,6 +45,8 @@ export class FakeCamp3dScene {
     timeOfDay = 'golden';
     currentQuality: ThreeQuality = 'full';
     frameCount = () => 7;
+    /** A hardware GPU, so Auto benches as it does on a player's device. */
+    gpuRenderer = () => 'ANGLE (Test GPU)';
     cameraState = () => ({ x: 0, y: 4, z: 6 });
     counts = () => ({ actors: 1, actorsShown: 1 });
 

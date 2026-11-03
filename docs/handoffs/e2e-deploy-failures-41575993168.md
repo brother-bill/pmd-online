@@ -8,6 +8,13 @@ reproduced without a browser where I could.
 
 ## What was wrong, and the fix
 
+> **Correction (2026-11-03, build-sites 41583704764):** rows 5 and 6 were
+> wrong. Both still failed with the server fixed. Their cause is #1228:
+> Play now starts a welcomed save in the square's plaza, not on its plot.
+> Both specs still waited for `PlotScene` after a reload. Row 1's and
+> row 2's fixes were right but incomplete. See
+> `e2e-deploy-failures-41583704764.md`.
+
 | # | Test | Cause | Fix |
 |---|---|---|---|
 | 1 | `story-dev-panel.spec.ts:186` | `.wrongness-note` is also the class of every town-feature notice on the board, so the locator matched 6 notes and strict mode refused it. | Find the note by role and by the posting's own text (`EN.story.act1.wrongness1.post`). |

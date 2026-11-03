@@ -512,7 +512,18 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     const host = page.locator('app-camp-3d-walk-host');
     const canvas = host.getByRole('img', { name: /Forest Clearing in three dimensions/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
+    await expect.poll(async () => (await camp3dState())?.frames ?? 0).toBeGreaterThan(1).catch(async error => {
+        // Which it was: no probe (the mount never finished), an interrupted
+        // view, or a renderer drawing too slowly, and at what quality.
+        throw new Error(`the camp drew no second frame: ${JSON.stringify(await camp3dState())}\n${String(error)}`);
+    });
+    // Auto on a software rasteriser is Light before it draws at Full
+    // (`ThreeAutoQuality`). At Full, CI's `--disable-gpu` SwiftShader drew
+    // the camp's first frame (3.43M triangles, a shadow map, the AO pass)
+    // and no second one in ten seconds (build-sites 41583704764).
+    const drawn = await camp3dState();
+    if (/swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '')) expect(drawn?.quality, `Auto on ${drawn?.gpu}`).toBe('light');
     expect(await prefs()).toMatchObject({ renderer: '3d', open: true });
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('3d');
     // Phaser keeps stepping (the walker lives there) behind its hidden canvas.

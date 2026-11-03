@@ -13,6 +13,7 @@ import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
 import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { StageSetCamera, type StageSetPoint } from '../../shared/lib/three/stage-set-camera';
+import { webglGpuRenderer } from '../../shared/lib/three/three-stage';
 import type { ThreeQuality, ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
@@ -329,6 +330,11 @@ export class Camp3dScene {
 
     frameCount(): number {
         return this.frames;
+    }
+
+    /** The GPU its context runs on, for Auto's first guess; '' where the browser hides it or the context is gone. */
+    gpuRenderer(): string {
+        return webglGpuRenderer(this.renderer);
     }
 
     /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */
