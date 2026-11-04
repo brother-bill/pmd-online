@@ -1,0 +1,236 @@
+import { MediaMatcher } from '@angular/cdk/layout';
+import { Injectable, computed, inject, signal } from '@angular/core';
+
+import { UI_PHONE_LAYOUT_QUERY } from '../../../shared/config/ui-scale.config';
+import {
+    DEFAULT_GRAPHICS_LIMITS,
+    detectGraphicsDevice,
+    graphicsPreset,
+    guessGraphicsPreset,
+    isGraphicsMode,
+    isGraphicsPreset,
+    parseGraphicsLimits,
+    parseGraphicsSettings,
+    probeGraphicsPreset,
+    stepDownGraphicsPreset,
+    withGraphicsControl,
+    type GraphicsControl,
+    type GraphicsDevice,
+    type GraphicsLimits,
+    type GraphicsMode,
+    type GraphicsNavigator,
+    type GraphicsPreset,
+    type GraphicsSettings,
+} from '../../../shared/lib/graphics/graphics-settings';
+import { isRecord } from '../../../shared/lib/util/is-record';
+
+const STORAGE_KEY = 'pmd:graphics';
+/** The two-step setting this one replaces for the camp: its pinned choice seeds a first visit. */
+const LEGACY_QUALITY_KEY = 'pmd:3d-quality';
+const SETTINGS_VERSION = 1;
+
+interface StoredGraphics {
+    readonly v: number;
+    readonly mode: GraphicsMode;
+    /** The Custom row; kept while a preset is chosen, so going back to Custom finds it. */
+    readonly custom?: GraphicsSettings;
+    readonly limits: GraphicsLimits;
+    /** Auto's verdict on this device: its guess, then its probe's step. */
+    readonly auto?: { readonly preset: GraphicsPreset; readonly probed: boolean };
+    /** The watchdog's step down has been told to the player (once per device). */
+    readonly stepDownTold?: boolean;
+}
+
+/** What `autoStepDown` did: the preset Auto moved to, and whether the player is to be told. */
+export interface GraphicsStepDown {
+    readonly preset: GraphicsPreset;
+    readonly tell: boolean;
+}
+
+/**
+ * Settings → Video (#3531): THE store every 3D view reads its video
+ * settings from. One signal, `settings`, is the row a scene draws at
+ * (`Camp3dScene.setGraphics`), and `limits` the caps beside it
+ * (`setLimits`); a view applies both live.
+ *
+ * Per device and never synced: localStorage (`pmd:graphics`), shaped as
+ * `UiSettingsService` is — a versioned blob, every value held to its
+ * control on read, defaults when storage is corrupt or blocked. It never
+ * enters the save.
+ *
+ * **Auto** is a verdict this device earns once, on its first 3D camp
+ * (`GraphicsAutoRun`): a guess from the GPU string, the memory and the
+ * screen (`guessGraphicsPreset`), then one step from the slice's fps probe
+ * (`probeGraphicsPreset`). Both are kept, so later visits open straight at
+ * it. After that the watchdog may step it down (`autoStepDown`), and the
+ * player is told the first time. Choosing Auto again, or "Reset to Auto",
+ * forgets the verdict, so the next 3D camp measures afresh.
+ *
+ * Before any verdict, Auto stands at what can be guessed without a GPU
+ * string (the memory and the screen), which is High on a desktop.
+ */
+@Injectable({ providedIn: 'root' })
+export class GraphicsSettingsService {
+    private readonly media = inject(MediaMatcher);
+
+    private readonly _mode = signal<GraphicsMode>('auto');
+    private readonly _custom = signal<GraphicsSettings>(graphicsPreset('high'));
+    private readonly _limits = signal<GraphicsLimits>(DEFAULT_GRAPHICS_LIMITS);
+    private readonly _auto = signal<{ readonly preset: GraphicsPreset; readonly probed: boolean } | null>(null);
+    private stepDownTold = false;
+
+    /** What the player chose: Auto, a preset, or Custom. */
+    readonly mode = this._mode.asReadonly();
+    readonly limits = this._limits.asReadonly();
+    /** Auto's verdict on this device, or null before its first 3D camp. */
+    readonly autoVerdict = this._auto.asReadonly();
+
+    /** The preset the settings are now: Auto's, or the chosen one; null for Custom. */
+    readonly preset = computed<GraphicsPreset | null>(() => {
+        const mode = this._mode();
+        if (mode === 'custom') return null;
+        if (mode === 'auto') return this._auto()?.preset ?? this.blindGuess();
+        return mode;
+    });
+
+    /** The row a 3D view draws at. */
+    readonly settings = computed<GraphicsSettings>(() => {
+        const preset = this.preset();
+        return preset ? graphicsPreset(preset) : this._custom();
+    });
+
+    constructor() {
+        this.restore();
+    }
+
+    /** Auto or a preset. Auto forgets this device's verdict, so the next 3D camp measures again. */
+    setMode(mode: GraphicsPreset | 'auto'): void {
+        if (mode === 'auto') this._auto.set(null);
+        this._mode.set(mode);
+        this.save();
+    }
+
+    /** One Advanced control: the settings become Custom, from the row in force now. */
+    setControl<K extends GraphicsControl>(control: K, value: GraphicsSettings[K]): void {
+        this._custom.set(withGraphicsControl(this.settings(), control, value));
+        this._mode.set('custom');
+        this.save();
+    }
+
+    /** One of the caps beside the preset; the preset stays what it is. */
+    setLimit<K extends keyof GraphicsLimits>(limit: K, value: GraphicsLimits[K]): void {
+        this._limits.set(parseGraphicsLimits({ ...this._limits(), [limit]: value }));
+        this.save();
+    }
+
+    /** "Reset to Auto": Auto, its verdict forgotten, and both caps at their defaults. */
+    resetToAuto(): void {
+        this._limits.set(DEFAULT_GRAPHICS_LIMITS);
+        this.setMode('auto');
+    }
+
+    /** Does Auto still want its guess or its probe on this device? */
+    autoWanted(): boolean {
+        return this._mode() === 'auto' && !this._auto()?.probed;
+    }
+
+    /** What Auto reads off this device, given the GPU string a 3D view's context tells. */
+    device(gpu: string): GraphicsDevice {
+        const nav = typeof navigator === 'undefined' ? undefined : (navigator as GraphicsNavigator);
+        return detectGraphicsDevice(gpu, nav, this.phoneScreen());
+    }
+
+    /** Auto's guess, made once per verdict: a guess already standing is kept. */
+    recordAutoGuess(device: GraphicsDevice): void {
+        if (this._mode() !== 'auto' || this._auto()) return;
+        this._auto.set({ preset: guessGraphicsPreset(device), probed: false });
+        this.save();
+    }
+
+    /** Auto's probe: one step from its guess, and the verdict is final until the watchdog or a reset. */
+    recordAutoProbe(fps: number, device: GraphicsDevice): void {
+        if (this._mode() !== 'auto') return;
+        const guess = this._auto()?.preset ?? guessGraphicsPreset(device);
+        this._auto.set({ preset: probeGraphicsPreset(guess, fps, device), probed: true });
+        this.save();
+    }
+
+    /**
+     * The watchdog saw the view hold under its threshold: Auto drops one
+     * preset. Null when there is nothing to do (not Auto, or Low already).
+     * `tell` is true the first time on this device.
+     */
+    autoStepDown(): GraphicsStepDown | null {
+        const current = this.preset();
+        if (this._mode() !== 'auto' || !current || current === 'low') return null;
+        const preset = stepDownGraphicsPreset(current);
+        const tell = !this.stepDownTold;
+        this.stepDownTold = true;
+        this._auto.set({ preset, probed: true });
+        this.save();
+        return { preset, tell };
+    }
+
+    /** Auto's stand-in before a 3D view has told it the GPU: the memory and the screen. */
+    private blindGuess(): GraphicsPreset {
+        return guessGraphicsPreset(this.device(''));
+    }
+
+    private phoneScreen(): boolean {
+        try {
+            return this.media.matchMedia(UI_PHONE_LAYOUT_QUERY).matches;
+        } catch {
+            return false;
+        }
+    }
+
+    private restore(): void {
+        let raw: string | null = null;
+        let legacy: string | null = null;
+        try {
+            raw = localStorage.getItem(STORAGE_KEY);
+            if (raw === null) legacy = localStorage.getItem(LEGACY_QUALITY_KEY);
+        } catch {
+            /* Storage blocked: Auto, measured for this session. */
+        }
+        if (raw === null) {
+            // A pinned two-step choice carries over: Light is Low, Full is High.
+            if (legacy === 'light') this._mode.set('low');
+            else if (legacy === 'full') this._mode.set('high');
+            return;
+        }
+        let stored: unknown;
+        try {
+            stored = JSON.parse(raw);
+        } catch {
+            return;
+        }
+        if (!isRecord(stored)) return;
+        if (isGraphicsMode(stored['mode'])) this._mode.set(stored['mode']);
+        const custom = parseGraphicsSettings(stored['custom'], graphicsPreset('high'));
+        if (custom) this._custom.set(custom);
+        this._limits.set(parseGraphicsLimits(stored['limits']));
+        const auto = stored['auto'];
+        if (isRecord(auto) && isGraphicsPreset(auto['preset'])) {
+            this._auto.set({ preset: auto['preset'], probed: auto['probed'] === true });
+        }
+        this.stepDownTold = stored['stepDownTold'] === true;
+    }
+
+    private save(): void {
+        const auto = this._auto();
+        const stored: StoredGraphics = {
+            v: SETTINGS_VERSION,
+            mode: this._mode(),
+            custom: this._custom(),
+            limits: this._limits(),
+            ...(auto ? { auto } : {}),
+            ...(this.stepDownTold ? { stepDownTold: true } : {}),
+        };
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+        } catch {
+            /* Storage full or blocked: the choice lasts for this session. */
+        }
+    }
+}

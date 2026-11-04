@@ -8,6 +8,7 @@ import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
 import { SaveSlotsDevRowComponent } from './save-slots-dev-row.component';
 import { UnstuckRowComponent } from '../../overlays/dungeon-hud-overlay/unstuck-row.component';
+import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { UiSettingsService, type ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
@@ -46,7 +47,8 @@ import {
  * Main menu → Settings. Every control applies live (music reacts while you
  * drag, the interface resizes under the dialog itself) and persists to
  * localStorage — audio via AudioSettingsService, UI size via
- * UiSettingsService. The one exception is Language: it persists at once but
+ * UiSettingsService, Video via GraphicsSettingsService
+ * (`VideoSettingsSectionComponent`). The one exception is Language: it persists at once but
  * applies on the next boot, which "Restart now" starts.
  *
  * The rows are a grid, driven by DialogService's roving walk for every
@@ -68,6 +70,7 @@ import {
         SaveSlotsSectionComponent,
         SaveSlotsDevRowComponent,
         UnstuckRowComponent,
+        VideoSettingsSectionComponent,
     ],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
@@ -265,6 +268,8 @@ import {
             <!-- Unstuck (moved here from the dungeon menu, owner 2026-11-03):
                  renders only while a floor is live. -->
             <app-unstuck-row />
+            <!-- Video (#3531): the 3D views' quality, per device. -->
+            <app-video-settings-section />
 
             <!-- Developer settings (owner, 2026-10-20): previews of work that
                  is not the default yet, for an admin under ?dev only

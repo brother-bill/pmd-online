@@ -4,23 +4,26 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * GLTFLoader and DRACOLoader are a lazy chunk of their own (#3303 step 5),
+ * GLTFLoader, DRACOLoader and KTX2Loader are lazy chunks of their own
+ * (#3303 step 5; KTX2 since #3531, for the tiers' compressed textures),
  * fetched the first time a view asks `PmdModelLibrary` for a SHIPPED model
  * and never for a view whose models are all placeholders.
  *
  * 1. **Only ever dynamic imports.** A static import anywhere would pull
- *    both into whichever 3D chunk holds the importer.
- * 2. **The split chunk's size.** The library is bundled the way the app
+ *    them into whichever 3D chunk holds the importer.
+ * 2. **The split chunks' size.** The library is bundled the way the app
  *    build does it (esbuild, minified, ES2022) with code splitting on, and
  *    with three itself and the app external: the 3D view's chunk already
  *    carries three, so what is measured is what the first shipped model
- *    downloads on top of it. Measured 16,790 B gzip on 2026-11-02
- *    (GLTFLoader 13,764, DRACOLoader 3,026, three 0.185.1). The Draco
- *    decoder itself is not in it: it is the app's own `/draco/` asset.
+ *    downloads on top of it. Measured 16,790 B gzip on 2026-11-02 for
+ *    GLTFLoader and DRACOLoader (13,764 and 3,026, three 0.185.1), and
+ *    41,092 B with KTX2Loader added the same day (its zstd decoder and
+ *    worker pool). Neither decoder is in it: Draco's and Basis's are the
+ *    app's own `/draco/` and `/basis/` assets.
  */
 
-/** The loaders' chunks together, gzip level 9. */
-const MAX_LOADER_GZIP_BYTES = 20 * 1024;
+/** The loaders' chunks together, gzip level 9: the measure rounded up to the next 5 KB. */
+const MAX_LOADER_GZIP_BYTES = 45 * 1024;
 
 const APP_ROOT = ['.', 'apps/pmd-online']
     .map(path => join(process.cwd(), path))
@@ -85,10 +88,10 @@ function sources(dir: string): string[] {
     });
 }
 
-const LOADER = String.raw`three/(?:addons|examples/jsm)/loaders/(?:GLTF|DRACO)Loader(?:\.js)?`;
+const LOADER = String.raw`three/(?:addons|examples/jsm)/loaders/(?:GLTF|DRACO|KTX2)Loader(?:\.js)?`;
 
 describe('PmdModelLibrary loader chunk', () => {
-    it('GLTFLoader and DRACOLoader are only ever dynamic imports, in the model library alone', () => {
+    it('GLTFLoader, DRACOLoader and KTX2Loader are only ever dynamic imports, in the model library alone', () => {
         const mentions = new RegExp(`['"]${LOADER}['"]`, 'g');
         const dynamic = new RegExp(`import\\(\\s*['"]${LOADER}['"]\\s*\\)`, 'g');
         const barrel = /['"]three\/(?:addons|examples\/jsm\/Addons(?:\.js)?)['"]/;
@@ -104,7 +107,7 @@ describe('PmdModelLibrary loader chunk', () => {
         }
         expect(offenders).toEqual([]);
         const library = readFileSync(LIBRARY, 'utf-8');
-        expect(library.match(dynamic)).toHaveLength(2);
+        expect(library.match(dynamic)).toHaveLength(3);
     });
 
     it('the loaders split off the library into their own chunk, under the gzip budget', () => {
@@ -127,6 +130,7 @@ describe('PmdModelLibrary loader chunk', () => {
         const lazyInputs = lazy.flatMap(output => output.inputs);
         expect(lazyInputs.some(input => input.endsWith('loaders/GLTFLoader.js'))).toBe(true);
         expect(lazyInputs.some(input => input.endsWith('loaders/DRACOLoader.js'))).toBe(true);
+        expect(lazyInputs.some(input => input.endsWith('loaders/KTX2Loader.js'))).toBe(true);
         const gzip = lazy.reduce((sum, output) => sum + output.gzip, 0);
         expect(gzip).toBeGreaterThan(8 * 1024);
         expect(gzip).toBeLessThan(MAX_LOADER_GZIP_BYTES);

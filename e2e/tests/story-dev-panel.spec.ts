@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import { advanceReadyLine, readUntilBeat } from '../helpers/tutorial-story';
 import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Locator, Page } from '@playwright/test';
+import EN from '../../public/i18n/en.json';
 
 /**
  * Settings → Developer → Story browser (owner, 2026-10-26): the panel opens
@@ -232,7 +233,9 @@ test.describe('the developer story browser', () => {
             await expect(panel).toHaveCount(0);
             const board = page.locator('app-bulletin-board-dialog');
             await expect(board).toBeVisible({ timeout: 60_000 });
-            await expect(board.locator('.wrongness-note')).toBeVisible();
+            // The posting itself: the board's town-feature notices share its
+            // note class, so the class alone matches every pinned note.
+            await expect(board.getByRole('note').filter({ hasText: EN.story.act1.wrongness1.post })).toBeVisible();
             await expect.poll(() => beatsPlayed(page)).toContain('act1.wrongness-posted');
 
             // Restore from the banner once the board is away.

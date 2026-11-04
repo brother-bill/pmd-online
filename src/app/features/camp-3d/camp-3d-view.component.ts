@@ -18,6 +18,9 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../core/services/asset.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
+import { GraphicsAutoRun } from '../../core/services/graphics/graphics-auto-run';
+import { GraphicsSettingsService, type GraphicsStepDown } from '../../core/services/graphics/graphics-settings.service';
+import { ModelPrefetchService } from '../../core/services/graphics/model-prefetch.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
 import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
 import { GardenService } from '../../core/services/home/garden.service';
@@ -34,9 +37,8 @@ import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { lightingPhaseAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
+import { qualityOfPreset, type GraphicsQuality } from '../../shared/lib/graphics/graphics-settings';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
-import { ThreeAutoQuality } from '../../shared/lib/three/three-auto-quality';
-import { ThreeQualitySettingService, type ThreeQuality } from '../../shared/lib/three/three-quality.service';
 import { home3dTriggersFree } from '../home-3d/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
 import {
@@ -189,6 +191,15 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         @if (building()) {
             <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
         }
+        <!-- Auto's step down (#3531), said once on this device. The line's
+             region is always in the DOM, so it is announced as it appears;
+             its button sits outside it, so the button is not read twice. -->
+        <div class="graphics-notice" [class.shown]="stepDownNotice() !== null">
+            <p role="status">{{ stepDownText() }}</p>
+            @if (stepDownNotice() !== null) {
+                <button type="button" libGameBtn variant="secondary" (click)="dismissStepDown()">{{ t('story.settings.video.stepDown.dismiss') }}</button>
+            }
+        </div>
         <p id="camp3d-controls" hidden>{{ t('story.home.view3d.camp.controls', controlsParams()) }}</p>
     `,
     styles: [`
@@ -207,6 +218,11 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         /* An emoji run moved onto the capitals' middle (emojiInkSegments): relative, so the line box stays put. */
         .chat-chip .ink-shift { position: relative; }
         .status { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; color: #fff; pointer-events: none; }
+        /* Bottom left, clear of the HUD dock (bottom right) and the camera buttons (top left). */
+        .graphics-notice { position: absolute; left: 0.65em; bottom: 0.65em; z-index: 3; max-width: 45%; display: none; align-items: center; gap: 0.6em; padding: 0.5em 0.8em; background: var(--hud-panel-bg); border: var(--hud-panel-border); color: #fff; }
+        .graphics-notice.shown { display: flex; }
+        .graphics-notice p { margin: 0; }
+        .graphics-notice .lib-game-btn { flex: none; min-width: max(44px, 2.2em); min-height: max(44px, 2.2em); }
     `],
 })
 export class Camp3dViewComponent {
@@ -223,7 +239,8 @@ export class Camp3dViewComponent {
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
     private readonly ui = inject(UiSettingsService);
-    private readonly qualityService = inject(ThreeQualitySettingService);
+    private readonly graphics = inject(GraphicsSettingsService);
+    private readonly prefetch = inject(ModelPrefetchService);
     private readonly townLighting = inject(TownLightingService);
     private readonly connectionHealth = inject(ConnectionHealthService, { optional: true });
     private readonly createScene = inject(CAMP_3D_SCENE_FACTORY);
@@ -231,7 +248,7 @@ export class Camp3dViewComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly park = new PhaserLoopPark();
-    private readonly autoQuality = new ThreeAutoQuality(this.qualityService, CAMP_3D.autoQuality);
+    private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
     private restoreCanvas = (): void => undefined;
     private scene: Camp3dScene | null = null;
     /** The camp's ground, once loaded: where the director's camera centre lands. */
@@ -259,9 +276,12 @@ export class Camp3dViewComponent {
     /** What `walkPosition` was last worded from, so a still frame does not word it again. */
     private walkSaid: { x: number; y: number; prompt: string | null; lang: string } | null = null;
 
-    private readonly quality = computed<ThreeQuality>(() => {
-        const mode = this.qualityService.mode();
-        return mode === 'auto' ? (this.qualityService.autoPicked() ?? 'full') : mode;
+    /** The preset Auto stepped down to, while its once-a-device notice is up. */
+    protected readonly stepDownNotice = signal<GraphicsStepDown['preset'] | null>(null);
+    /** The notice's line; empty with none, so the always-present status region reads nothing. */
+    protected readonly stepDownText = computed(() => {
+        const preset = this.stepDownNotice();
+        return preset ? this.t('story.settings.video.stepDown.line', { preset: this.t(`story.settings.video.preset.${preset}.name`) }) : '';
     });
 
     /** The first key of an action, as `aria-keyshortcuts` spells it, or null with none bound. */
@@ -334,18 +354,18 @@ export class Camp3dViewComponent {
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
 
+        // Settings → Video applies live: the store's row and caps, whoever moved them.
         effect(() => {
-            const quality = this.quality();
-            untracked(() => this.scene?.setQuality(quality));
+            const settings = this.graphics.settings();
+            untracked(() => this.scene?.setGraphics(settings));
+        });
+        effect(() => {
+            const limits = this.graphics.limits();
+            untracked(() => this.scene?.setLimits(limits));
         });
         effect(() => {
             const reducedMotion = this.ui.reduceMotion();
             untracked(() => this.scene?.setReducedMotion(reducedMotion));
-        });
-        effect(() => {
-            if (this.qualityService.mode() === 'auto' && this.qualityService.autoPicked() === null) {
-                untracked(() => this.autoQuality.measure(() => this.scene));
-            }
         });
 
         afterNextRender(() => {
@@ -365,13 +385,23 @@ export class Camp3dViewComponent {
             this.destroyed = true;
             unbind();
             observer?.disconnect();
-            this.autoQuality.cancel();
+            this.autoRun.stop();
             uninstallProbe();
             this.scene?.dispose();
             this.scene = null;
             this.releasePhaser();
             detach();
         });
+    }
+
+    /** The step-down notice's button: it has been read, and it goes. */
+    protected dismissStepDown(): void {
+        this.stepDownNotice.set(null);
+    }
+
+    /** Auto stepped down: say so, the first time on this device. */
+    private onAutoStepDown(step: GraphicsStepDown): void {
+        if (step.tell) this.stepDownNotice.set(step.preset);
     }
 
     /** A camera button: one step of the gesture it stands for. */
@@ -427,11 +457,23 @@ export class Camp3dViewComponent {
                 },
                 framed: () => this.framed(),
                 reducedMotion: this.ui.reduceMotion(),
-                quality: this.quality(),
+                // Auto guesses from the new context's GPU before the camp is
+                // built, so its first frame, its models' tier and its post
+                // chain are the guess's: on a software rasteriser, Low's.
+                graphics: gpu => {
+                    this.autoRun.begin(gpu);
+                    return this.graphics.settings();
+                },
+                limits: this.graphics.limits(),
                 timeOfDay: this.timeOfDay(),
                 gardenDay,
-                // A model's HEAD or download past its bound is a slow edge: the banner's business.
-                models: { onTimeout: (_url, elapsedMs) => this.connectionHealth?.record('timeout', elapsedMs) },
+                models: {
+                    // A model's HEAD or download past its bound is a slow edge: the banner's business.
+                    onTimeout: (_url, elapsedMs) => this.connectionHealth?.record('timeout', elapsedMs),
+                    // The tier manifest, and whatever the 2D camp fetched ahead.
+                    manifest: () => this.prefetch.manifest(),
+                    prefetched: this.prefetch,
+                },
             });
         } catch (error) {
             console.error('[Camp3D] renderer could not start', error);
@@ -454,7 +496,6 @@ export class Camp3dViewComponent {
         this.lastStepMs = performance.now();
         this.scene.start();
         this.building.set(false);
-        this.autoQuality.measure(() => this.scene);
         return true;
     }
 
@@ -475,6 +516,7 @@ export class Camp3dViewComponent {
         const now = performance.now();
         const dt = Math.min(0.1, Math.max(0, now - this.lastStepMs) / 1000);
         this.lastStepMs = now;
+        this.autoRun.frame(now);
         const driving = this.driving();
         const triggersFree = driving && home3dTriggersFree(this.host.nativeElement.ownerDocument.activeElement);
         this.controls?.step(dt, driving ? activeGamepad() : null, triggersFree);
@@ -571,7 +613,7 @@ export class Camp3dViewComponent {
     private interrupt(): void {
         if (this.interrupted) return;
         this.interrupted = true;
-        this.autoQuality.cancel();
+        this.autoRun.stop();
         this.scene?.dispose();
         this.scene = null;
         this.building.set(false);
@@ -607,7 +649,16 @@ export class Camp3dViewComponent {
         const probe = {
             state: () => ({
                 frames: this.scene?.frameCount() ?? 0,
-                quality: this.scene?.currentQuality ?? this.quality(),
+                quality: qualityOfPreset(this.graphics.preset()),
+                graphics: {
+                    mode: this.graphics.mode(),
+                    preset: this.graphics.preset(),
+                    settings: this.scene?.currentGraphics ?? null,
+                    limits: this.scene?.currentLimits ?? null,
+                },
+                models: this.scene?.modelStats() ?? null,
+                /** The GPU string Auto read (SwiftShader under CI's `--disable-gpu`). */
+                gpu: this.scene?.gpuRenderer() ?? null,
                 interrupted: this.interrupted,
                 terrain: this.facts?.terrainId ?? null,
                 timeOfDay: this.scene?.timeOfDay ?? null,
@@ -622,13 +673,17 @@ export class Camp3dViewComponent {
                 if (phaserParked) benchPark.park(this.scenes.getCurrentScene()?.game);
                 try {
                     const bench = await (this.scene?.bench(ms) ?? Promise.resolve(null));
-                    return bench && { ...bench, phaser: phaserParked ? 'parked' : 'headless', quality: this.scene?.currentQuality ?? null };
+                    const preset = this.graphics.preset();
+                    return bench && { ...bench, phaser: phaserParked ? 'parked' : 'headless', preset, quality: qualityOfPreset(preset) };
                 } finally {
                     benchPark.wake();
                 }
             },
-            /** Pin a quality (or 'auto') as the settings row would: the probe benches each tier in one boot. */
-            setQuality: (mode: ThreeQuality | 'auto') => this.qualityService.setMode(mode),
+            /**
+             * Pin a quality (or 'auto') as Settings → Video would: Full is the
+             * High preset, Light the Low one. The phone probe benches both in one boot.
+             */
+            setQuality: (mode: GraphicsQuality | 'auto') => this.graphics.setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
         };
         api['camp3d'] = probe;
         return () => {

@@ -1,4 +1,5 @@
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
+import { WorldMapService } from '../world-map/world-map.service';
 import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
@@ -353,6 +354,7 @@ export class TestApiService {
     private readonly camp3dWalk = inject(Camp3dWalkService);
     private readonly campRenderer = inject(CampRendererPreferenceService);
     private readonly mapPreview = inject(MapPreviewStateService);
+    private readonly worldMap = inject(WorldMapService);
     private readonly storyDev = inject(StoryDevStateService);
     private readonly rhythm = inject(RhythmService);
     private readonly chat = inject(ChatService);
@@ -2322,6 +2324,11 @@ export class TestApiService {
                     // below replaces it anyway.
                     this.storyDev.clearBackup();
                     this.gallery.setOpen(false);
+                    // The gate's world map is an overlay, not a dialog, so the
+                    // dialog sweep never closes it: a test that left it up
+                    // handed the next one a square whose hub menu could not
+                    // open (story-dev-panel, build-sites 41622249864).
+                    if (this.worldMap.isOpen()) this.worldMap.close();
                     this.homeEditor.close();
                     // The pond and the home view are AWAITED: each 3D view wakes
                     // Phaser's loop as it is destroyed, a change detection after

@@ -1,9 +1,10 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { openApp, playFromMenu } from '../helpers/boot';
 import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
+import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry';
 
 /**
  * The home editor's 2D/3D toggle (ticket #1583) — its browser seams: the
@@ -26,7 +27,11 @@ import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/wal
  * Since B3D-10 (ticket #3303) the last test walks the Forest CAMP in 3D:
  * the camp's own view, mounted in place over a simulating Phaser. Its unit
  * twins are `features/camp-3d/` (the view, its input, its names, its chunk)
- * and `overlays/camp-3d/` (the host and the dock's toggle).
+ * and `overlays/camp-3d/` (the host and the dock's toggle). Since #3531 it
+ * also switches Settings → Video from High to Low through the real menu
+ * and watches the open camp swap its model tier; the presets, Auto and the
+ * tier fallback are `graphics-settings.spec.ts`, `graphics-settings.service.spec.ts`,
+ * `model-tiers.spec.ts` and `pmd-model-library.spec.ts`.
  *
  * `BALANCE.home3dEnabled` ships on since step 3; the tests still call
  * `__pmdTestApi.home3dOverlay.enable()`, which is a no-op with it on and
@@ -71,6 +76,21 @@ async function distinctColours(page: Page, shot: Buffer): Promise<number> {
         for (let i = 0; i < pixels.length; i += 4) colours.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
         return colours.size;
     }, shot.toString('base64'));
+}
+
+/**
+ * The canvas as the page composites it: a page screenshot clipped to its
+ * box. Not `locator.screenshot()`, which first waits for the element to
+ * hold still over animation frames (Playwright's stability check) and then
+ * for a frame to capture. Each of those is one whole camp frame, and on
+ * CI's software rasteriser a camp frame is seconds: build-sites 41593141075's
+ * first element screenshot did not come back in the poll's ten seconds, so
+ * the poll never saw a colour count at all.
+ */
+async function canvasShot(page: Page, canvas: Locator): Promise<Buffer> {
+    const box = await canvas.boundingBox();
+    if (!box) throw new Error('the canvas has no box');
+    return page.screenshot({ clip: box });
 }
 
 test('a fresh renderer preference survives reload and opens a real 3D canvas on house entry', async ({ game }) => {
@@ -442,9 +462,18 @@ test(`native yard stays beside the usable editor at ${YARD_VIEWPORTS.map(v => `$
  * Put a Crafting Table in the YARD (`homeEditor.room(1)`) through the
  * editor's own store: the first cell, right of the door and below its row,
  * that the yard accepts. Returns that cell, or why none was taken.
+ *
+ * The nearest cells come first, and a cell whose footprint would hang off
+ * the grid is never offered: at tier 1 the yard is 5x5 with the door in the
+ * middle (`yardRadiusByTier`), so a two-wide table two cells right of the
+ * door is out of bounds and every candidate the search used to start from
+ * was. One cell right is also off the doorway's column, which is what keeps
+ * the table solid on the pilot camp (a box on the door's column cuts the
+ * route out of the house, and `plotPropColliders` leaves it walk-through).
  */
 async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number; y: number } | string> {
-    return page.evaluate(async id => {
+    const footprint = getFurnitureDef(furnitureId)?.footprint ?? { w: 1, h: 1 };
+    return page.evaluate(async ({ id, footprint }) => {
         const api = (window as any).__pmdTestApi;
         await api.addToBag(id, 1);
         const editor = api.homeEditor;
@@ -453,9 +482,9 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
         const base = api.plotBase();
         const door = { x: Math.floor((base.door.x - base.yard.origin.x) / 16), y: Math.floor((base.door.y - base.yard.origin.y) / 16) };
         let refusal = 'no free yard cell right of the door';
-        for (const [dx, dy] of [[2, 2], [3, 2], [2, 3], [3, 3], [2, 1], [4, 2]]) {
+        for (const [dx, dy] of [[1, 1], [1, 2], [2, 1], [2, 2], [3, 2], [2, 3]]) {
             const cell = { x: door.x + dx, y: door.y + dy };
-            if (cell.x >= base.yard.w || cell.y >= base.yard.h) continue;
+            if (cell.x + footprint.w > base.yard.w || cell.y + footprint.h > base.yard.h) continue;
             editor.select(id);
             editor.cursor(cell.x, cell.y);
             if (await editor.place()) {
@@ -466,10 +495,14 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
         }
         editor.close();
         return refusal;
-    }, furnitureId);
+    }, { id: furnitureId, footprint });
 }
 
 test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a yard table, a pickup, and back to 2D', async ({ game }, testInfo) => {
+    // One journey through every camp surface (2D, 3D, house, craft, pickup,
+    // settings, back) on CI's software GL: ~80s alone, so 90s left no room
+    // for four workers' load. The steps keep their own short waits.
+    test.setTimeout(180_000);
     const { page } = game;
     await game.skipWithoutAssets();
     await page.evaluate(async () => {
@@ -502,14 +535,33 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     const host = page.locator('app-camp-3d-walk-host');
     const canvas = host.getByRole('img', { name: /Forest Clearing in three dimensions/ });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state().frames ?? 0)).toBeGreaterThan(1);
+    const camp3dState = () => page.evaluate(() => (window as any).__pmdTestApi.camp3d?.state() ?? null);
+    await expect.poll(async () => (await camp3dState())?.frames ?? 0).toBeGreaterThan(1).catch(async error => {
+        // Which it was: no probe (the mount never finished), an interrupted
+        // view, or a renderer drawing too slowly, and at what quality.
+        throw new Error(`the camp drew no second frame: ${JSON.stringify(await camp3dState())}\n${String(error)}`);
+    });
+    // Auto on a software rasteriser is Low before it draws at all
+    // (`guessGraphicsPreset`), which the probe reports as Light. At Full, CI's `--disable-gpu` SwiftShader drew
+    // the camp's first frame (3.43M triangles, a shadow map, the AO pass)
+    // and no second one in ten seconds (build-sites 41583704764).
+    const drawn = await camp3dState();
+    if (/swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '')) expect(drawn?.quality, `Auto on ${drawn?.gpu}`).toBe('light');
     expect(await prefs()).toMatchObject({ renderer: '3d', open: true });
     expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('3d');
     // Phaser keeps stepping (the walker lives there) behind its hidden canvas.
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
-    await expect.poll(async () => distinctColours(page, await canvas.screenshot()), {
+    const shotFrom = { at: Date.now(), frames: drawn?.frames ?? 0 };
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
         message: 'the camp draws a non-blank WebGL canvas',
-    }).toBeGreaterThan(32);
+        // The canvas's own wait above is 30s for the same reason: the camp
+        // on a software rasteriser draws in seconds a frame, not ms.
+        timeout: 30_000,
+    }).toBeGreaterThan(32).catch(async error => {
+        // Blank, or slow? How many frames the camp drew while we waited says which.
+        const now = await camp3dState();
+        throw new Error(`the camp drew ${(now?.frames ?? 0) - shotFrom.frames} frames in ${Date.now() - shotFrom.at}ms of screenshots: ${JSON.stringify(now)}\n${String(error)}`);
+    });
     await expect(dock.getByRole('button', { name: '2D view', exact: true })).toBeVisible();
 
     // ── The camera's stop turn, on its real key.
@@ -536,7 +588,9 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), below)).toBe(true);
     await leanInto(page, 'ArrowUp', 'walk up to the Crafting Table');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeInteract())).toMatchObject({
-        where: 'yard', furnitureId: 'crafting_table', verb: 'craft', adjacent: true, swallowed: false,
+        // Pressed against the table, the walker's centre may already be in the
+        // table's row, so `adjacent` is either; the verb is what matters.
+        where: 'yard', furnitureId: 'crafting_table', verb: 'craft', swallowed: false,
     });
     // The prompt the 2D scene raised is the 3D view's chip and the canvas's name.
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().prompt)).not.toBeNull();
@@ -562,6 +616,39 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(bench.frames).toBeGreaterThan(0);
     expect(bench.drawCalls).toBeGreaterThan(0);
     testInfo.annotations.push({ type: 'camp3d-bench', description: JSON.stringify(bench) });
+
+    // ── Settings → Video (#3531), through the real menu: High, then Low,
+    // and the open camp swaps its model tier live, desktop to phone. Then
+    // Reset to Auto, so the device is left as the reset found it.
+    const graphics = () => page.evaluate(() => {
+        const state = (window as any).__pmdTestApi.camp3d.state();
+        return { preset: state.graphics.preset, tier: state.graphics.settings?.modelTier, libraryTier: state.models?.tier };
+    });
+    const settingsRow = page.locator('app-hub-menu button.menu-item', { hasText: /^\s*Settings\s*$/ });
+    await expect(async () => {
+        if (!(await settingsRow.isVisible())) await page.keyboard.press('Tab');
+        await expect(settingsRow).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 30_000 });
+    await settingsRow.click();
+    const quality = page.getByRole('radiogroup', { name: 'Quality' });
+    // High builds the desktop model library, which on a software rasteriser
+    // (CI's --disable-gpu) blocks the page for minutes under four workers —
+    // build-sites 41612399282 and 41617192317 timed out there, the second
+    // unable even to click Low afterwards. Auto never picks High on software
+    // GL, so a player there never sees that build; check High with a GPU only.
+    const software = /swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '');
+    if (!software) {
+        await quality.getByRole('radio', { name: 'High', exact: true }).check();
+        await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
+    }
+    await quality.getByRole('radio', { name: 'Low', exact: true }).check();
+    await expect.poll(graphics).toEqual({ preset: 'low', tier: 'phone', libraryTier: 'phone' });
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem('pmd:graphics') ?? '{}'))).toMatchObject({ mode: 'low' });
+    await page.getByRole('button', { name: 'Reset to Auto', exact: true }).click();
+    await expect(quality.getByRole('radio', { name: 'Auto', exact: true })).toBeChecked();
+    // Settings closes from its header X since the Close-only footers went (#3392).
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(quality).toBeHidden();
 
     // ── "2D view": back to the painted camp, remembered, Phaser awake.
     const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);

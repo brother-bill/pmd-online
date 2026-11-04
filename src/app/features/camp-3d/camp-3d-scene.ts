@@ -5,15 +5,23 @@ import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
-import { graphicsForQuality, graphicsPixelRatio, type GraphicsSettings } from '../../shared/lib/three/graphics-settings';
+import {
+    DEFAULT_GRAPHICS_LIMITS,
+    GraphicsFrameCap,
+    graphicsPixelRatio,
+    graphicsPreset,
+    type GraphicsLimits,
+    type GraphicsSettings,
+} from '../../shared/lib/graphics/graphics-settings';
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
-import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../shared/lib/three/pmd-model-library';
+import { PmdModelLibrary, type PmdModelLibraryDeps, type PmdModelLibraryStats } from '../../shared/lib/three/pmd-model-library';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { StageSetCamera, type StageSetPoint } from '../../shared/lib/three/stage-set-camera';
-import type { ThreeQuality, ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
+import { webglGpuRenderer } from '../../shared/lib/three/three-stage';
+import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.service';
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
@@ -48,10 +56,16 @@ export interface Camp3dSceneOptions {
      */
     readonly framed?: () => void;
     readonly reducedMotion?: boolean;
-    /** The two-step quality to start at, when no `graphics` is given; absent, Full. */
-    readonly quality?: ThreeQuality;
-    /** The video settings to start at (#3531); absent, `quality`'s preset. */
-    readonly graphics?: GraphicsSettings;
+    /**
+     * The video settings to start at (#3531, `GraphicsSettingsService.settings`);
+     * absent, the High preset. A function is asked once, with the GPU string
+     * the new context tells, before anything is built or drawn: that is where
+     * Auto makes its first guess, so a software rasteriser starts at Low
+     * rather than drawing, fetching and loading High's first.
+     */
+    readonly graphics?: GraphicsSettings | ((gpu: string) => GraphicsSettings);
+    /** The pixel ratio and fps caps beside them; absent, `DEFAULT_GRAPHICS_LIMITS`. */
+    readonly limits?: GraphicsLimits;
     /** Absent, `CAMP_3D.look.defaultTime` (golden hour). */
     readonly timeOfDay?: CampTimeOfDay;
     /** Today's garden day, for the flowers' looks. */
@@ -64,9 +78,10 @@ export interface Camp3dSceneOptions {
     /**
      * The model library's wiring past the asset URL: the view's
      * `onTimeout` (the connection banner's), and a spec's registry, fetch
-     * and parser. The library is the scene's, disposed with it.
+     * and parser, and the tier manifest and prefetched bytes
+     * (`ModelPrefetchService`). The library is the scene's, disposed with it.
      */
-    readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl'>;
+    readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'tier' | 'textureSupport'>;
 }
 
 /**
@@ -131,8 +146,11 @@ function heapBytes(): number | null {
  * Settings (`setGraphics`, #3531's presets): the pixel ratio, the sun's
  * shadow map (the yard's contact blobs stand in for it when there is none),
  * the cover's density, the grass (Full's alone, `campGrassShown`), the draw
- * and impostor distances, and AO and bloom through a lazily loaded post
- * chain. Nothing here adds a rule or a collider: the camp's mechanics are
+ * and impostor distances, AO and bloom through a lazily loaded post chain,
+ * and the models' tier, whose files are swapped in place as the new tier's
+ * land (`Camp3dProps.reloadModels`). `setLimits` caps the pixel ratio and
+ * the frame rate. All of it applies live. Nothing here adds a rule or a
+ * collider: the camp's mechanics are
  * the 2D plot's.
  */
 export class Camp3dScene {
@@ -168,8 +186,9 @@ export class Camp3dScene {
     private raf = 0;
     private lastMs = 0;
     private frames = 0;
-    private quality: ThreeQuality;
     private graphics: GraphicsSettings;
+    private limits: GraphicsLimits;
+    private readonly frameCap = new GraphicsFrameCap();
     private post: CampPost | null = null;
     private postLoading = false;
     private reducedMotion: boolean;
@@ -186,16 +205,23 @@ export class Camp3dScene {
 
     constructor(private readonly canvas: HTMLCanvasElement, private readonly options: Camp3dSceneOptions) {
         this.reducedMotion = options.reducedMotion ?? false;
-        this.quality = options.quality ?? 'full';
-        this.graphics = options.graphics ?? graphicsForQuality(this.quality);
+        this.limits = options.limits ?? DEFAULT_GRAPHICS_LIMITS;
+        this.frameCap.setFps(this.limits.fpsCap);
         this.field = options.field;
         this.facts = options.source.facts();
         this.textures = new PmdAssetTextures(options.resolveAssetUrl);
         this.sprites = new PmdSpriteSheets({ resolveUrl: options.resolveAssetUrl });
-        // A tiered model is fetched at the tier the view opened on; a later
-        // preset change keeps what is loaded, and the next opening takes the new tier.
-        this.models = new PmdModelLibrary({ tier: this.graphics.modelTier, ...options.models, resolveUrl: options.resolveAssetUrl });
         this.renderer = this.createRenderer(canvas);
+        // The settings, once the context can say which GPU it runs on.
+        const graphics = options.graphics;
+        this.graphics = typeof graphics === 'function' ? graphics(webglGpuRenderer(this.renderer)) : graphics ?? graphicsPreset('high');
+        // A tiered model is fetched at the preset's tier; `setGraphics` swaps it live.
+        this.models = new PmdModelLibrary({
+            ...options.models,
+            tier: this.graphics.modelTier,
+            textureSupport: this.renderer,
+            resolveUrl: options.resolveAssetUrl,
+        });
         // The context exists from here: a throw while the camp is built
         // would leave the view no scene to dispose, so free what was built
         // and the context before rethrowing.
@@ -258,9 +284,20 @@ export class Camp3dScene {
         canvas.addEventListener('webglcontextlost', this.contextLost, false);
     }
 
-    /** The GPU boundary; headless tests keep the real camp, frame loop and camera. */
+    /**
+     * The GPU boundary; headless tests keep the real camp, frame loop and camera.
+     *
+     * No multisampled canvas (`antialias: false`, the room's and the lake's
+     * choice too). Every preset from Medium up draws through the post chain,
+     * whose own target is 4x MSAA (`CAMP_3D.post.msaaSamples`), so the
+     * canvas's samples were paid for and thrown away there. That left Low,
+     * the preset for the weakest devices, as the only one they ever showed
+     * in, and on a software rasteriser four samples a pixel is most of a
+     * frame (build-sites 41593141075: CI's SwiftShader drew the camp at Low
+     * too slowly for one screenshot in ten seconds).
+     */
     protected createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
-        return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+        return new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
     }
 
     /** The post chain's own lazy chunk; a spec hands in its own. */
@@ -280,7 +317,7 @@ export class Camp3dScene {
         if (this.disposed || width <= 0 || height <= 0) return;
         const devicePixelRatio = Number.isFinite(dpr) ? Math.max(1, dpr) : 1;
         this.lastSize = [width, height, devicePixelRatio];
-        const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio);
+        const pixelRatio = graphicsPixelRatio(this.graphics, devicePixelRatio, this.limits.devicePixelRatioCap);
         const cssWidth = Math.max(1, width / devicePixelRatio);
         const cssHeight = Math.max(1, height / devicePixelRatio);
         this.renderer.setPixelRatio(pixelRatio);
@@ -291,26 +328,43 @@ export class Camp3dScene {
         this.renderer.getDrawingBufferSize(this.viewport);
     }
 
-    /** Today's two-step quality: Full is the High preset, Light the Low one (`graphicsForQuality`). */
-    setQuality(quality: ThreeQuality): void {
-        if (this.disposed || quality === this.quality) return;
-        this.quality = quality;
-        this.setGraphics(graphicsForQuality(quality));
-    }
-
-    get currentQuality(): ThreeQuality {
-        return this.quality;
-    }
-
-    /** The video settings (#3531): a preset's row, or a Custom one. */
+    /**
+     * The video settings (#3531): a preset's row, or a Custom one. A new
+     * model tier re-asks for every model that stands; each old one stays
+     * until its new file lands, then the old files are freed.
+     */
     setGraphics(settings: GraphicsSettings): void {
         if (this.disposed) return;
+        const tierChanged = settings.modelTier !== this.graphics.modelTier;
         this.graphics = settings;
         this.applyGraphics();
+        if (tierChanged) {
+            this.models.setTier(settings.modelTier);
+            void this.props.reloadModels().then(() => {
+                if (!this.disposed) this.models.releaseUnused(this.props.modelObjects());
+            });
+        }
     }
 
     get currentGraphics(): GraphicsSettings {
         return this.graphics;
+    }
+
+    /** The pixel ratio cap and the fps cap (Settings → Video, Advanced). */
+    setLimits(limits: GraphicsLimits): void {
+        if (this.disposed) return;
+        this.limits = limits;
+        this.frameCap.setFps(limits.fpsCap);
+        if (this.lastSize) this.resize(...this.lastSize);
+    }
+
+    get currentLimits(): GraphicsLimits {
+        return this.limits;
+    }
+
+    /** Which model files stand, and at which tier: the probe's, and the e2e seam's. */
+    modelStats(): PmdModelLibraryStats {
+        return this.models.stats();
     }
 
     setTimeOfDay(time: CampTimeOfDay): void {
@@ -329,6 +383,11 @@ export class Camp3dScene {
 
     frameCount(): number {
         return this.frames;
+    }
+
+    /** The GPU string this view's context tells (Auto's first input); '' where the browser hides it or the context is gone. */
+    gpuRenderer(): string {
+        return webglGpuRenderer(this.renderer);
     }
 
     /** What the camp draws now: its props, the actors loaded and asked for, and the world's cover. */
@@ -529,6 +588,11 @@ export class Camp3dScene {
     private readonly frame = (nowMs: number): void => {
         if (this.disposed) return;
         this.raf = 0;
+        // A tick the fps cap says is early draws nothing and waits for the next.
+        if (!this.frameCap.due(nowMs)) {
+            this.raf = requestAnimationFrame(this.frame);
+            return;
+        }
         try {
             this.draw(nowMs);
         } catch (error) {

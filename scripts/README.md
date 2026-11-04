@@ -126,11 +126,12 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 `pnpm run probe:signaling` runs a related probe that lives with its audit,
 [`docs/audit/probe-signaling-relays.mjs`](../docs/audit/probe-signaling-relays.mjs).
 
-## The e2e build (`e2e-build.mjs`)
+## The e2e build and its server (`e2e-build.mjs`, `e2e-serve.mjs`)
 
 | File | `pnpm run` | Job |
 |---|---|---|
-| [`e2e-build.mjs`](e2e-build.mjs) | `e2e:build`, and `e2e:serve`'s `--check-built` | `ng build --configuration e2e` with an exit watchdog: a build that printed its output location and has not exited 60s later is killed and judged by what it printed (#3563). `--check-built` fails at once when there is no build for Playwright's webServer to serve |
+| [`e2e-build.mjs`](e2e-build.mjs) | `e2e:build` (`e2e-serve.mjs` calls its `checkBuilt`) | `ng build --configuration e2e` with an exit watchdog: a build that printed its output location and has not exited 60s later is killed and judged by what it printed (#3563). `--check-built` fails at once when there is no build for Playwright's webServer to serve |
+| [`e2e-serve.mjs`](e2e-serve.mjs) | `e2e:serve` | Playwright's webServer: http-server over the e2e build on 4201, the SPA fallback a self-proxy, GET and HEAD only. Any other method is a 405 at once; the bare CLI proxied a POST to itself until ~8,000 connections later (build-sites run 41575993168) |
 
 ## Title film (`title-film/`, `title-capture/`)
 

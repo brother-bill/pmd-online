@@ -1,0 +1,165 @@
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { GRAPHICS } from '../../../config/graphics.config';
+import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../../lib/graphics/graphics-settings';
+import { enTranslation } from '../../../../../testing/fakes/translation';
+import { VideoSettingsSectionComponent } from './video-settings-section.component';
+
+/**
+ * Settings → Video (#3531): the quality's radios with their one line each,
+ * Reset to Auto, and the Advanced controls, every one a native control the
+ * keyboard and the pad already reach in this dialog, writing the store a
+ * 3D view applies live. The English is the shipped pack (`enTranslation`),
+ * so a missing key fails here.
+ */
+
+let fixture: ComponentFixture<VideoSettingsSectionComponent>;
+let el: HTMLElement;
+let graphics: GraphicsSettingsService;
+
+function render(): void {
+    fixture.detectChanges();
+}
+
+const radios = (name: string) => [...el.querySelectorAll<HTMLInputElement>(`input[type="radio"][name="${name}"]`)];
+const checked = (name: string) => radios(name).find(radio => radio.checked)?.value;
+const labelOf = (input: HTMLInputElement) => input.closest('label')!.textContent!.trim();
+const button = (cls: string) => el.querySelector<HTMLButtonElement>(`button.${cls}`)!;
+
+/** Pick a radio the way the keyboard and the pad do: check it and fire `change`. */
+function pick(input: HTMLInputElement): void {
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+    render();
+}
+
+beforeEach(() => {
+    TestBed.configureTestingModule({
+        imports: [VideoSettingsSectionComponent],
+        providers: [{ provide: TranslationService, useValue: enTranslation() }],
+    });
+    graphics = TestBed.inject(GraphicsSettingsService);
+    fixture = TestBed.createComponent(VideoSettingsSectionComponent);
+    el = fixture.nativeElement;
+    document.body.append(el);
+    render();
+});
+
+afterEach(() => {
+    el.remove();
+    TestBed.resetTestingModule();
+});
+
+describe('VideoSettingsSectionComponent', () => {
+    it('offers Auto and the four presets in a named radio group, each with its one-line description', () => {
+        expect(el.querySelector('h2')!.textContent).toBe('Video');
+        const group = el.querySelector('[role="radiogroup"]')!;
+        expect(el.querySelector(`#${group.getAttribute('aria-labelledby')}`)!.textContent).toBe('Quality');
+        expect(radios('pmd-video-quality').map(labelOf)).toEqual(['Auto', 'Low', 'Medium', 'High', 'Ultra']);
+        expect(checked('pmd-video-quality')).toBe('auto');
+        for (const radio of radios('pmd-video-quality')) {
+            const desc = el.querySelector(`#${radio.getAttribute('aria-describedby')}`)!.textContent!.trim();
+            expect(desc.length, radio.value).toBeGreaterThan(20);
+        }
+        // Auto says it has not picked yet.
+        expect(el.querySelector('#video-quality-auto-desc')!.textContent).toContain('first time you open the camp in 3D');
+    });
+
+    it('a preset radio sets the store, and Auto then says what it picked', () => {
+        pick(radios('pmd-video-quality').find(radio => radio.value === 'low')!);
+        expect(graphics.mode()).toBe('low');
+        expect(graphics.settings()).toEqual(graphicsPreset('low'));
+        graphics.setMode('auto');
+        graphics.recordAutoProbe(60, { gpu: 'NVIDIA GeForce RTX 3070', memoryGb: 16, mobile: false });
+        render();
+        expect(el.querySelector('#video-quality-auto-desc')!.textContent).toContain('Using Ultra on this device.');
+    });
+
+    it('Advanced is a disclosure: closed at first, its button says so, and opens the controls', () => {
+        const toggle = button('video-advanced');
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(el.querySelector('#video-advanced')).toBeNull();
+        toggle.click();
+        render();
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(el.querySelector('#video-advanced')).not.toBeNull();
+        expect(radios('pmd-video-texture').map(labelOf)).toEqual(['512 px', '1024 px', '2048 px']);
+        expect(radios('pmd-video-shadow').map(labelOf)).toEqual(['Off', 'Low', 'Medium', 'High']);
+        expect(radios('pmd-video-dpr').map(labelOf)).toEqual(['1×', '1.5×', '2×']);
+        expect(radios('pmd-video-fps').map(labelOf)).toEqual(['30 fps', '60 fps', 'Unlimited']);
+        // Every control has a name.
+        for (const input of el.querySelectorAll<HTMLInputElement>('#video-advanced input[id]')) {
+            expect(el.querySelector(`label[for="${input.id}"]`)?.textContent?.trim(), input.id).toBeTruthy();
+        }
+    });
+
+    it('shows the row in force, and any Advanced control makes it Custom, said aloud once', () => {
+        graphics.setMode('high');
+        button('video-advanced').click();
+        render();
+        expect(checked('pmd-video-texture')).toBe('1024');
+        expect(checked('pmd-video-shadow')).toBe('2048');
+        expect(el.querySelector<HTMLInputElement>('#video-ao')!.checked).toBe(true);
+        const foliage = el.querySelector<HTMLInputElement>('#video-foliage')!;
+        expect(foliage.value).toBe('85');
+        expect(foliage.getAttribute('aria-valuetext')).toBe('85%');
+        expect(el.querySelector<HTMLInputElement>('#video-draw')!.getAttribute('aria-valuetext')).toBe('90 m');
+
+        pick(radios('pmd-video-texture').find(radio => radio.value === '512')!);
+        expect(graphics.mode()).toBe('custom');
+        expect(graphics.settings()).toMatchObject({ textureSize: 512, modelTier: 'phone', shadowMapSize: 2048 });
+        expect(radios('pmd-video-quality').map(labelOf)).toEqual(['Auto', 'Low', 'Medium', 'High', 'Ultra', 'Custom']);
+        expect(checked('pmd-video-quality')).toBe('custom');
+        expect(el.querySelector('p.sr-only[role="status"]')!.textContent).toBe('Video quality is now Custom.');
+
+        const ao = el.querySelector<HTMLInputElement>('#video-ao')!;
+        ao.checked = false;
+        ao.dispatchEvent(new Event('change'));
+        foliage.value = '50';
+        foliage.dispatchEvent(new Event('input'));
+        const scale = el.querySelector<HTMLInputElement>('#video-scale')!;
+        expect([scale.min, scale.max, scale.step]).toEqual(['50', '150', '5']);
+        scale.value = '60';
+        scale.dispatchEvent(new Event('input'));
+        render();
+        expect(graphics.settings()).toMatchObject({ ambientOcclusion: false, foliageDensity: 0.5, renderScale: 0.6 });
+    });
+
+    it('the caps change the limits and leave the quality as it was', () => {
+        graphics.setMode('medium');
+        button('video-advanced').click();
+        render();
+        expect(checked('pmd-video-fps')).toBe('0');
+        pick(radios('pmd-video-fps').find(radio => radio.value === '30')!);
+        pick(radios('pmd-video-dpr').find(radio => radio.value === '1')!);
+        expect(graphics.limits()).toEqual({ devicePixelRatioCap: 1, fpsCap: 30 });
+        expect(graphics.mode()).toBe('medium');
+        expect(GRAPHICS.controls.devicePixelRatioCaps).toEqual([1, 1.5, 2]);
+    });
+
+    it('Reset to Auto puts back Auto and both caps, keeps focus on itself, and says so', () => {
+        graphics.setMode('ultra');
+        graphics.setLimit('fpsCap', 60);
+        render();
+        const reset = button('video-reset');
+        reset.focus();
+        reset.click();
+        render();
+        expect(graphics.mode()).toBe('auto');
+        expect(graphics.limits()).toEqual(DEFAULT_GRAPHICS_LIMITS);
+        expect(reset.disabled).toBe(false);
+        expect(document.activeElement).toBe(reset);
+        expect(el.querySelector('p.sr-only[role="status"]')!.textContent).toBe('Video quality reset to Auto.');
+        expect(checked('pmd-video-quality')).toBe('auto');
+    });
+
+    it('builds every button from the shared library, and every input is a native control', () => {
+        button('video-advanced').click();
+        render();
+        for (const b of el.querySelectorAll('button')) expect(b.classList.contains('lib-game-btn'), b.textContent!).toBe(true);
+        for (const range of el.querySelectorAll('input[type="range"]')) expect(range.classList.contains('lib-game-range')).toBe(true);
+    });
+});

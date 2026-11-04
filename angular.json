@@ -32,6 +32,11 @@
                                 "glob": "*",
                                 "input": "node_modules/three/examples/jsm/libs/draco/gltf",
                                 "output": "draco"
+                            },
+                            {
+                                "glob": "basis_transcoder.*",
+                                "input": "node_modules/three/examples/jsm/libs/basis",
+                                "output": "basis"
                             }
                         ],
                         "styles": [

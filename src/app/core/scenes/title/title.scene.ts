@@ -181,7 +181,7 @@ export class TitleScene extends BaseScene {
         this.footer = footer;
         this.layoutLines = layout;
 
-        // "1,234 trainers · 37 online" over the legal line (#3524), read
+        // "1,234 rescue teams · 37 players online" over the legal line (#3524), read
         // while this screen is up; `onUpdate` redraws it when a count lands.
         this.stopWatchingPopulation = this.population.watch();
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stopWatchingPopulation());
@@ -276,7 +276,6 @@ export class TitleScene extends BaseScene {
         const legal = String(this.trans.instant('title.footer'));
         const counter = populationLine(
             population,
-            { town: false },
             (key, params) => String(this.trans.instant(key, params)),
             document.documentElement.lang,
         );

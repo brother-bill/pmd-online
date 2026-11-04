@@ -6127,6 +6127,86 @@
                 "pending": "Restart the game to switch to the new language.",
                 "restart": "Restart now"
             },
+            "video": {
+                "title": "Video",
+                "hint": "For the camp in 3D. Changes apply right away and are remembered on this device.",
+                "qualityLabel": "Quality",
+                "preset": {
+                    "auto": {
+                        "name": "Auto",
+                        "desc": "Picks a quality for this device from its graphics chip, memory and screen size, then checks how smoothly the camp runs.",
+                        "using": "Using {{preset}} on this device.",
+                        "pending": "It picks the first time you open the camp in 3D."
+                    },
+                    "low": {
+                        "name": "Low",
+                        "desc": "Fastest. Small textures, no shadows or glow, and fewer plants. For phones and older computers."
+                    },
+                    "medium": {
+                        "name": "Medium",
+                        "desc": "Balanced. Shadows and glow with small textures. For most phones and laptops."
+                    },
+                    "high": {
+                        "name": "High",
+                        "desc": "Sharper textures, finer shadows, ambient occlusion and glow. For most desktop computers."
+                    },
+                    "ultra": {
+                        "name": "Ultra",
+                        "desc": "Everything at full: the largest textures, the most plants, the farthest view and extra resolution. For fast graphics cards."
+                    },
+                    "custom": {
+                        "name": "Custom",
+                        "desc": "Your own mix, set under Advanced settings."
+                    }
+                },
+                "reset": "Reset to Auto",
+                "resetAnnounce": "Video quality reset to Auto.",
+                "customAnnounce": "Video quality is now Custom.",
+                "advanced": "Advanced settings",
+                "advancedHint": "Changing any of these switches Quality to Custom. The pixel ratio and frame rate caps work with every quality.",
+                "texture": {
+                    "label": "Texture resolution",
+                    "value": "{{px}} px"
+                },
+                "shadow": {
+                    "label": "Shadows",
+                    "off": "Off",
+                    "low": "Low",
+                    "medium": "Medium",
+                    "high": "High"
+                },
+                "ao": {
+                    "label": "Ambient occlusion"
+                },
+                "bloom": {
+                    "label": "Bloom"
+                },
+                "foliage": {
+                    "label": "Foliage density"
+                },
+                "draw": {
+                    "label": "Draw distance",
+                    "value": "{{value}} m"
+                },
+                "renderScale": {
+                    "label": "Render scale"
+                },
+                "percent": "{{pct}}%",
+                "dpr": {
+                    "label": "Pixel ratio cap",
+                    "value": "{{value}}×",
+                    "hint": "The most screen pixels drawn per interface pixel on a sharp screen. Render scale applies on top."
+                },
+                "fps": {
+                    "label": "Frame rate cap",
+                    "value": "{{fps}} fps",
+                    "none": "Unlimited"
+                },
+                "stepDown": {
+                    "line": "The camp was running slowly, so Auto lowered the video quality to {{preset}}. You can change it in Settings, under Video.",
+                    "dismiss": "OK"
+                }
+            },
             "controls": {
                 "change": "Change controls…"
             },
@@ -8689,7 +8769,15 @@
                 "cancel": "Cancel",
                 "retry": "Try again",
                 "roster": "Who's here",
-                "sign-in": "Sign in"
+                "sign-in": "Sign in",
+                "stats": "Who's playing",
+                "about": {
+                    "summary": "What is Zosma?",
+                    "town": "Zosma is the shared online town. Join it to see other players' Pokémon around town, and they'll see yours.",
+                    "names": "Players you don't know see a random name like Brave Charizard #4821, never your team name. Say hi with emotes and chat, and mute & hide anyone you'd rather not see.",
+                    "safe": "Joining is safe and never changes your save. Your Pokémon, items, money and progress stay exactly as they are, and chat is never stored.",
+                    "leave": "You can leave anytime with Leave. You stay right where you are, and your party stays together."
+                }
             },
             "roster": {
                 "title": "Who's here",
@@ -13578,12 +13666,15 @@
         }
     },
     "population": {
-        "trainers": {
-            "one": "{{count}} trainer",
-            "other": "{{count}} trainers"
+        "rescueTeams": {
+            "one": "{{count}} rescue team",
+            "other": "{{count}} rescue teams"
         },
-        "online": "{{count}} online",
-        "inTown": "{{count}} in town"
+        "playersOnline": {
+            "one": "{{count}} player online",
+            "other": "{{count}} players online"
+        },
+        "online": "{{count}} online"
     },
     "transfer": {
         "pane": {

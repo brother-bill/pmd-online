@@ -1,12 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService } from '../../../../core/services/home/camp-3d-walk.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { Camp3dViewComponent } from '../../../../features/camp-3d/camp-3d-view.component';
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { camp3dPrefetchModelIds } from '../../../lib/home/camp-model-ids';
 import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
 
 /**
@@ -22,6 +25,10 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
  *   the touch way in. J / L3 are the plot scene's, both ways.
  * - **Interrupted**: the lost context's alert. Its button only dismisses
  *   it; nothing is stored (doc 56 §4).
+ *
+ * While the 2D camp offers 3D, the camp's models are fetched ahead at the
+ * video preset's tier (`ModelPrefetchService`, #3531), so the switch finds
+ * them here; with every slot a placeholder that asks for nothing.
  *
  * The view itself reports its mount to `Camp3dWalkService.attach`, so
  * `leavePlot` waits for the renderer, not for this host.
@@ -97,6 +104,19 @@ export class Camp3dWalkHostComponent {
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);
+    private readonly graphics = inject(GraphicsSettingsService);
+    private readonly prefetch = inject(ModelPrefetchService);
+
+    constructor() {
+        effect(() => {
+            if (!this.walk.offered() || this.walk.isOpen()) return;
+            const tier = this.graphics.settings().modelTier;
+            untracked(() => {
+                const facts = this.walk.plotFacts();
+                if (facts) void this.prefetch.prefetch(camp3dPrefetchModelIds(facts), tier);
+            });
+        });
+    }
 
     /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
     protected readonly to2dPrompt = computed(() =>

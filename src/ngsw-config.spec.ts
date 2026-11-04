@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { DRACO_DECODER_PATH } from './app/shared/lib/three/pmd-model-library';
+import { BASIS_TRANSCODER_PATH, DRACO_DECODER_PATH } from './app/shared/lib/three/pmd-model-library';
 
 /**
  * The offline app shell's manifest (2026-10-28). What it must cache, and the
@@ -91,5 +91,15 @@ describe('ngsw-config.json', () => {
         expect(holding.map(group => [group.name, group.installMode])).toEqual([['local-assets', 'lazy']]);
         const shell = config.assetGroups.find(group => group.name === 'shell');
         for (const file of shell?.resources.files ?? []) expect(file.startsWith('/draco')).toBe(false);
+    });
+
+    it('caches the Basis transcoder the same way: lazy, for the KTX2 textures a shipped model tier carries (#3531)', () => {
+        const assets = angular.projects['pmd-online'].architect.build.options.assets;
+        expect(assets).toContainEqual({ glob: 'basis_transcoder.*', input: 'node_modules/three/examples/jsm/libs/basis', output: 'basis' });
+        expect(BASIS_TRANSCODER_PATH).toBe('/basis/');
+        const holding = config.assetGroups.filter(group => (group.resources.files ?? []).includes('/basis/**'));
+        expect(holding.map(group => [group.name, group.installMode])).toEqual([['local-assets', 'lazy']]);
+        const shell = config.assetGroups.find(group => group.name === 'shell');
+        for (const file of shell?.resources.files ?? []) expect(file.startsWith('/basis')).toBe(false);
     });
 });

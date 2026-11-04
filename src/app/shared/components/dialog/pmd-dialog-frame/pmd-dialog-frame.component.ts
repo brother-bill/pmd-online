@@ -91,7 +91,25 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * nothing: Kangaskhan storage rendered a 91px footer over a 122px body and
  * its vault list showed ZERO rows (probe, 2026-09-12). A consumer that
  * wants a taller header still gets it — the cap is a ceiling, not a
- * reservation, and nothing in the app reaches it today.
+ * reservation.
+ *
+ * Head and foot have a cap each, in two rules, so the foot's can come down
+ * on its own once the footers allow it (#3392). It is still 30dvh, because
+ * the tallest footer left after the footer sweep fills that already. Measured
+ * 2026-11-04 on the e2e build at 2560x1440 and 844x390, English unless
+ * named; the tallest state of each dialog:
+ *
+ * - the visit dialog, signed out in an account home with a door notice up:
+ *   21.5dvh and 29.9dvh. In Spanish 22.4dvh and 31dvh, in Japanese 36dvh and
+ *   50dvh, so the cap already clips Go home there;
+ * - the Kecleon shops, Refresh's notice up: 14.4dvh and 19.9dvh;
+ * - Kangaskhan storage: 9.3dvh and 12.8dvh;
+ * - the Play Yard at a chess game: 8.1dvh and 11.2dvh (15dvh in Japanese);
+ * - Spinda's lobby, seated at the table: 7.6dvh and 10.5dvh.
+ *
+ * Before the sweep the tallest measured footer was ~24dvh. The visit
+ * dialog's owner row (`.visited`, an async account visit only) was not
+ * among the states measured then.
  *
  * The X costs at most its own header row (none when the dialog has a
  * title, which is at least as tall), so moving a dialog's Close out of its
@@ -456,9 +474,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                  overflow-clip-margin still lets a focus ring out. Every
                  .lib-game-btn draws focus at outline-offset: 2px, and a
                  footer region wraps its buttons tightly, so plain hidden
-                 would shave the ring off the app's footer buttons (2.4.11)
-                 in exchange for a cap nothing reaches today: the tallest
-                 measured footer is ~24dvh.
+                 would shave the ring off the app's footer buttons (2.4.11).
 
                An empty region collapses to nothing on its own: no padding,
                no min-height, no :empty special case to forget. */
@@ -469,12 +485,27 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 flex: 0 0 auto;
                 min-height: 0;
                 min-width: 0;
+                overflow: clip;
+                overflow-clip-margin: 4px;
+            }
+
+            /* The caps, one rule each, so either can move alone. */
+            .frame-head {
                 max-height: var(
                     --pmd-dialog-chrome-max,
                     calc(30dvh * var(--ui-dialog-zoom-inv, 0.3333))
                 );
-                overflow: clip;
-                overflow-clip-margin: 4px;
+            }
+
+            /* Not lower, because the visit dialog's footer is 29.9dvh on a
+               landscape phone (the class doc has the measurements), and below
+               that the cap would clip its Go home. Lower it when that footer
+               shrinks, and never raise it past 30dvh. */
+            .frame-foot {
+                max-height: var(
+                    --pmd-dialog-chrome-max,
+                    calc(30dvh * var(--ui-dialog-zoom-inv, 0.3333))
+                );
             }
 
             .frame-head {

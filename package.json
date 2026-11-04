@@ -14,7 +14,7 @@
         "sim:colosseum": "node scripts/colosseum-sim.mjs",
         "test:watch": "pnpm run check:libraries && ng test --watch",
         "e2e:build": "pnpm run check:libraries:e2e && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" node scripts/e2e-build.mjs",
-        "e2e:serve": "node scripts/e2e-build.mjs --check-built && http-server ../../dist/apps/pmd-online-e2e/browser -p 4201 --silent --proxy 'http://localhost:4201?'",
+        "e2e:serve": "node scripts/e2e-serve.mjs",
         "test:e2e": "playwright test --config=e2e/playwright.config.ts",
         "test:e2e:smoke": "playwright test --config=e2e/playwright.config.ts --grep @smoke",
         "test:e2e:network": "playwright test --config=e2e/network.config.ts",
@@ -52,6 +52,7 @@
         "gate:thumbs": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/gate-thumbs.ts",
         "author:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-zone-collision.ts",
         "author:camp-heightmap": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-camp-heightmap.ts",
+        "models:tiers": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/derive-model-tiers.ts",
         "emit:map-obstacles": "node --experimental-strip-types scripts/emit-map-obstacles.ts",
         "emit:sprite-frames": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/emit-sprite-frames.ts",
         "audit:map-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-map-collision.ts",
@@ -77,7 +78,7 @@
         "check:libraries:e2e": "node ../../scripts/check-library-freshness.mjs --consumer apps/pmd-online --tsconfig e2e/tsconfig.json",
         "check:libraries:scripts": "node ../../scripts/check-library-freshness.mjs --consumer apps/pmd-online --tsconfig scripts/tsconfig.json",
         "test:library-resolution": "node --test scripts/library-resolution.test.mjs",
-        "test:e2e-config": "node --test scripts/e2e-build.test.mjs scripts/playwright-ci-policy.test.mjs"
+        "test:e2e-config": "node --test scripts/e2e-build.test.mjs scripts/e2e-serve.test.mjs scripts/playwright-ci-policy.test.mjs"
     },
     "dependencies": {
         "@angular/aria": "catalog:",

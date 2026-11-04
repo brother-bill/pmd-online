@@ -156,12 +156,18 @@ async function cutPartySignalling(context: BrowserContext): Promise<void> {
     );
 }
 
+/** api-time's `GET /api/pmd/population` body (`PopulationResponseSchema`), for the Zosma row's counts. */
+const POPULATION = { online: 37, inTown: 2, totalPlayers: 900, totalTrainers: 1234, at: '2026-11-03T12:00:00.000Z' };
+
 /** A cold context on the square, pointed at the relay — or null with no CDN. */
 async function bootPlayer(browser: Browser, spec: PlayerSpec, to: WorldRelay): Promise<Player | null> {
     const context = await browser.newContext({ viewport: { ...VIEWPORT } });
     await mirrorAssets(context);
     await cutPartySignalling(context);
     await routeTickets(context, to, spec);
+    await context.route('**/api/pmd/population', route =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(POPULATION) }),
+    );
     const page = await context.newPage();
     await openApp(page);
     if (!(await assetsReachable(page, DUNGEON_ASSETS))) {
@@ -258,6 +264,26 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         await a?.context.close();
         await b?.context.close();
         await relay?.stop();
+    });
+
+    test('the Zosma row counts rescue teams and players online, and says what Zosma is', async () => {
+        const roster = await openRoster(a.page);
+        const row = roster.locator('app-zosma-row');
+        await expect(row.locator('.stats li')).toHaveText(['1,234 rescue teams', '37 players online']);
+
+        // The explainer is a disclosure, opened here by keyboard; a pad
+        // reaches the same summary through the dialog's walk (its tabindex).
+        const summary = row.locator('details.about > summary');
+        const about = row.locator('details.about p').first();
+        await expect(summary).toHaveText('What is Zosma?');
+        await expect(about).toBeHidden();
+        await summary.focus();
+        await a.page.keyboard.press('Enter');
+        await expect(about).toBeVisible();
+        await expect(about).toContainText('shared online town');
+        await a.page.keyboard.press('Enter');
+        await expect(about).toBeHidden();
+        await closeRoster(roster);
     });
 
     test('both players join Zosma from the roster and see each other in the square', async () => {

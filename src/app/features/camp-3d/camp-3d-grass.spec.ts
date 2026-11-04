@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { setGameplayRng } from '../../shared/lib/dungeon/rng';
 import { EXTERIOR_ID } from '../../shared/lib/home/placement';
-import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset } from '../../shared/lib/three/graphics-settings';
+import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
 import { CampGrass, campGrassShown, grassGround, scatterCampGrass } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';

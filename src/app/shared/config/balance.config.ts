@@ -901,8 +901,9 @@ export const BALANCE = {
 
     /**
      * The player counter (#3524): the heartbeat that says "I am playing",
-     * and the "1,234 trainers · 37 online" line on the title and in the
-     * square (`PresenceHeartbeatService`, `PopulationService`).
+     * the "1,234 rescue teams · 37 players online" counts on the title and
+     * in the Zosma row, and the square's "37 online" badge
+     * (`PresenceHeartbeatService`, `PopulationService`).
      */
     presence: {
         /** One heartbeat this often after the title screen, and one at once. */
@@ -911,8 +912,13 @@ export const BALANCE = {
         hiddenPauseAfterMs: 2 * 60_000,
         /** The counter is re-read this often while it is on screen and the tab is visible. */
         populationPollMs: 60_000,
-        /** A live count (online, in town) below this is left out of the line. */
+        /** An online count below this is left out of the counts and the square's badge. */
         liveCountShownFrom: 3,
+        /**
+         * The square's "37 online" badge (owner 2026-11-03): up this long
+         * once the square is seen, then a fade (none under reduced motion).
+         */
+        hubOnlineBadge: { shownMs: 5_000, fadeMs: 800 },
         /** A heartbeat, an install or a count that has not answered by then has failed. */
         requestTimeoutMs: 8_000,
     },

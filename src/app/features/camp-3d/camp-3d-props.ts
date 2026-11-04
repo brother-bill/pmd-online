@@ -4,23 +4,17 @@ import type { PlotFacts, PlotPoint } from '../../core/services/home/camp-3d-walk
 import type { Home3dYardHouse } from '../../core/services/home/home-3d-overlay.service';
 import type { WalkPickupFrame } from '../../core/services/home/walk-frame';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import { flowerSpeciesOf } from '../../shared/config/flower-genetics';
 import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
 import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { getItemDef } from '../../shared/config/item-registry';
-import {
-    cropModelId,
-    flowerModelId,
-    hasYardModel,
-    houseModelId,
-    pickupModelId,
-    yardModelId,
-} from '../../shared/config/model-registry';
+import { houseModelId, pickupModelId } from '../../shared/config/model-registry';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
-import { asCrop, flowerLook, type FlowerLook } from '../../shared/lib/home/garden';
+import { camp3dPieceModelId } from '../../shared/lib/home/camp-model-ids';
+import { flowerLook, type FlowerLook } from '../../shared/lib/home/garden';
 import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
+import { MODEL_FILE } from '../../shared/lib/three/pmd-model-library';
 import {
     home3dFurnitureArt,
     home3dHouseArt,
@@ -65,6 +59,13 @@ export interface Camp3dModelSlot {
     readonly rot: PlacedItem['rot'];
 }
 
+/** How a standing model was asked for: its slot, where it stands, and whether it is still wanted. */
+interface ModelSlotRequest {
+    readonly id: string;
+    readonly place: (model: THREE.Object3D) => void;
+    readonly wanted: () => boolean;
+}
+
 /** Where the props' models come from: `PmdModelLibrary`, or a spec's own. */
 export interface Camp3dModelSource {
     /** Resolves to `placeholder` itself unless the slot's model is there to stand in its place. */
@@ -81,22 +82,6 @@ export interface Camp3dYardPiece {
     readonly flower: FlowerLook | null;
     /** The piece's model slot; null for a piece that never stands as one (a floor or rug decal). */
     readonly model: Camp3dModelSlot | null;
-}
-
-/**
- * Which model slot a yard placement asks for: a flower bed's species at
- * the stage its look shows (`flowerLook().stage`), a crop bed's crop at its
- * rung (`asCrop`), any other standing outdoor row its own; null for a decal.
- */
-export function camp3dPieceModelId(item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup = getFurnitureDef): string | null {
-    if (flower) {
-        const species = flowerSpeciesOf(item.furnitureId);
-        return species ? flowerModelId(species, flower.stage) : null;
-    }
-    const crop = asCrop(item);
-    if (crop) return cropModelId(crop.crop, crop.state.stage);
-    const def = defs(item.furnitureId);
-    return def && hasYardModel(def) ? yardModelId(def.id) : null;
 }
 
 /** Where a yard-grid world point lands on the camp: the grid centred on the yard, the yard at `origin`. */
@@ -262,6 +247,8 @@ export class Camp3dProps {
     private readonly pickups = new Map<string, Camp3dPickup>();
     /** Every model standing in a placeholder's place. */
     private readonly models = new Set<THREE.Object3D>();
+    /** How each standing model was asked for: what `reloadModels` asks again. */
+    private readonly slots = new Map<THREE.Object3D, ModelSlotRequest>();
     private disposed = false;
 
     constructor(
@@ -421,11 +408,26 @@ export class Camp3dProps {
         this.disposed = true;
         for (const model of this.models) model.removeFromParent();
         this.models.clear();
+        this.slots.clear();
         this.shadows?.dispose();
         disposeObject(this.group);
         this.cards.length = 0;
         this.pieces.length = 0;
         this.pickups.clear();
+    }
+
+    /**
+     * Ask the source again for every model that stands (the video tier
+     * changed, `Camp3dScene.setGraphics`). Each stays until its replacement
+     * lands, and stays for good if the source hands it back (no file at the
+     * new tier). Resolves once every ask has settled, so the caller can free
+     * what nothing stands as any more.
+     */
+    reloadModels(): Promise<void> {
+        if (this.disposed) return Promise.resolve();
+        const asks = [...this.slots].map(([standing, slot]) =>
+            this.swapIn(slot.id, standing, slot.place, () => this.models.has(standing) && slot.wanted()));
+        return Promise.all(asks).then(() => undefined);
     }
 
     /**
@@ -439,14 +441,19 @@ export class Camp3dProps {
         placeholder: THREE.Object3D,
         place: (model: THREE.Object3D) => void,
         wanted: () => boolean = () => true,
-    ): void {
+    ): Promise<void> {
         const models = this.options.models;
-        if (!models) return;
-        models.load(id, placeholder).then(
+        if (!models) return Promise.resolve();
+        return models.load(id, placeholder).then(
             model => {
                 if (this.disposed || model === placeholder || !wanted()) return;
+                // A reload that resolved to the file already standing (an untiered row) changes nothing.
+                const file: unknown = model.userData[MODEL_FILE];
+                if (file !== undefined && file === placeholder.userData[MODEL_FILE]) return;
+                const yardPiece = this.pieces.includes(placeholder as THREE.Mesh) || placeholder.userData['yardPiece'] === true;
                 model.name = `camp-3d-model:${id}`;
-                model.userData = { ...placeholder.userData, model: id, yardPiece: this.pieces.includes(placeholder as THREE.Mesh) };
+                // The library's own key (the file it is a clone of) survives the placeholder's.
+                model.userData = { ...placeholder.userData, [MODEL_FILE]: model.userData[MODEL_FILE], model: id, yardPiece };
                 model.traverse(child => {
                     if (!(child as THREE.Mesh).isMesh) return;
                     child.castShadow = true;
@@ -455,6 +462,7 @@ export class Camp3dProps {
                 place(model);
                 this.group.add(model);
                 this.models.add(model);
+                this.slots.set(model, { id, place, wanted });
                 this.takeDown(placeholder);
             },
             () => undefined,
@@ -464,6 +472,7 @@ export class Camp3dProps {
     /** Take a placeholder or a model out: a placeholder is freed, a model only taken out. */
     private takeDown(object: THREE.Object3D): void {
         if (this.models.delete(object)) {
+            this.slots.delete(object);
             object.removeFromParent();
             return;
         }
