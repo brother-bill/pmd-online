@@ -749,7 +749,8 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         expect(ui.root.querySelector('.message')?.getAttribute('aria-label')).toBe(
             'Pikachu used Thunder Shock!',
         );
-        expect(ui.input()).toBeNull();
+        // The footer is the chat input (owner 2026-11-03), read-only at rest.
+        expect(ui.input()?.readOnly).toBe(true);
         ui.press('t');
         await new Promise(resolve => setTimeout(resolve));
         expect(document.activeElement).toBe(ui.input());
@@ -765,10 +766,10 @@ describe('ChatWidgetComponent — typing and shared dungeon log', () => {
         expect(ui.root.querySelector('[role="log"]')?.getAttribute('aria-live')).toBe('off');
         expect(ui.root.querySelector('[role="status"]')?.textContent).toBe('');
         ui.press('Escape');
-        expect(ui.input()).toBeNull();
-        // Back to the resting transcript, not the pill: it renders in the
-        // HUD dock now (#3112), so it is a new element with the same log.
-        expect(ui.panel()).not.toBe(panel);
+        expect(ui.input()?.readOnly).toBe(true);
+        // Back to the resting transcript in the HUD dock: on a floor the
+        // panel never leaves it (owner 2026-11-03), so it is the same one.
+        expect(ui.panel()).toBe(panel);
         expect(ui.panel()?.classList).toContain('resting');
         expect(ui.panel()?.classList).toContain('in-dock');
         expect(ui.panel()?.closest('app-hud-dock')).not.toBeNull();
@@ -1028,7 +1029,7 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
-    it('fades the closed log away once it has been quiet, and brings it back with the next line', async () => {
+    it('never fades the floor\'s log: it is a HUD panel there, with its input as its footer', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
         try {
             const ui = await setup(Scenes.Dungeon);
@@ -1036,24 +1037,11 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
             ui.store.addMessage('Pikachu used Thunder Shock!');
             ui.detect();
             expect(ui.panel()?.classList.contains('resting')).toBe(true);
-            expect(ui.panel()?.classList.contains('idle')).toBe(false);
 
-            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
-            ui.detect();
-            expect(ui.panel()?.classList.contains('idle')).toBe(true);
-            // The way back in never fades with it.
-            expect(ui.root.querySelector('.dungeon-chat-open')).not.toBeNull();
-
-            ui.store.addMessage('The foe fainted.');
-            ui.detect();
-            expect(ui.panel()?.classList.contains('idle')).toBe(false);
-
-            // Opening it suspends the clock entirely.
-            ui.chat.panelOpen.set(true);
-            ui.detect();
             vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
             ui.detect();
             expect(ui.panel()?.classList.contains('idle')).toBe(false);
+            expect(ui.input()).not.toBeNull();
         } finally {
             vi.useRealTimers();
         }
@@ -1362,16 +1350,17 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         }
     });
 
-    it('rests over the dungeon with history, no input, and nothing to focus', async () => {
+    it('rests over the dungeon with history, a read-only footer, and nothing to tab to', async () => {
         const ui = await onAFloor();
         const panel = ui.panel()!;
 
         expect(panel.classList.contains('resting')).toBe(true);
-        // "with no search input" — the composer is not merely hidden, it is
-        // not rendered, so nothing about it can be tabbed to or clicked.
-        expect(ui.input()).toBeNull();
+        // The footer is the chat input (owner 2026-11-03), but at rest it is
+        // read-only and out of the tab order: Tab still never lands in the
+        // log, and a click or the chat key opens the composer from it.
+        expect(ui.input()!.readOnly).toBe(true);
+        expect(ui.input()!.getAttribute('tabindex')).toBe('-1');
         expect(ui.grip()).toBeNull();
-        expect(panel.querySelector('.input-row')).toBeNull();
 
         // The history IS there — that is the point of the resting view.
         expect(panel.textContent).toContain('Pikachu used Thunder Shock!');
@@ -1471,9 +1460,9 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         ui.detect();
 
         expect(ui.chat.entries().map(e => e.text)).toContain('behind you');
-        // Back to resting: no field, no chrome, history still on screen.
+        // Back to resting: the footer read-only again, history on screen.
         expect(ui.chat.panelOpen()).toBe(false);
-        expect(ui.input()).toBeNull();
+        expect(ui.input()!.readOnly).toBe(true);
         expect(ui.panel()!.classList.contains('resting')).toBe(true);
         expect(ui.panel()!.textContent).toContain('behind you');
 
@@ -1586,7 +1575,7 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
     it('advertises Enter exactly where it works', async () => {
         const ui = await onAFloor();
         expect(
-            ui.root.querySelector('.dungeon-chat-open')?.getAttribute('aria-keyshortcuts'),
+            ui.input()?.getAttribute('aria-keyshortcuts'),
         ).toBe('T Enter');
     });
 
@@ -1697,6 +1686,32 @@ describe('ChatWidgetComponent — the dungeon log is a HUD panel', () => {
         }
     });
 
+    it('marks each row with its tone and an aria-hidden glyph, the sentence still its name (H8)', async () => {
+        const ui = await onAFloor();
+        const row = ui.panel()!.querySelector('.message')!;
+        expect(row.getAttribute('data-tone')).toBeTruthy();
+        expect(row.getAttribute('aria-label')).toBe('Pikachu used Thunder Shock!');
+        const glyph = row.querySelector('svg.tone-glyph')!;
+        expect(glyph.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('folds the resting log to its newest line from its own button, with aria-expanded (H8)', async () => {
+        const ui = await onAFloor();
+        const fold = () => ui.root.querySelector<HTMLButtonElement>('button.log-fold')!;
+        expect(fold()).not.toBeNull();
+        const was = fold().getAttribute('aria-expanded');
+        expect(fold().getAttribute('aria-label')).toBe(
+            was === 'true' ? 'dungeon.hud.log.collapse' : 'dungeon.hud.log.expand',
+        );
+        fold().click();
+        ui.detect();
+        expect(fold().getAttribute('aria-expanded')).not.toBe(was);
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(was === 'true');
+        // The fold is a CSS rule: only the newest row stays drawn
+        const css = Array.from(document.querySelectorAll('style'), s => s.textContent ?? '').join('\n');
+        expect(css).toMatch(/\.chat-panel\.log-folded[^{]*\.chat-log[^{]*>[^{]*:not\(:last-child\)/);
+    });
+
     it('keeps the town log out of the family', async () => {
         const ui = await setup(Scenes.HubWorld);
         ui.session.join('QK7PW3');
@@ -1722,28 +1737,27 @@ describe('ChatWidgetComponent — the dungeon log is a HUD panel', () => {
         for (const row of ui.rows()) expect(dhudDeclarations(row)).toBe('');
     });
 
-    it('leaves the dungeon chat button the one control the resting log has', async () => {
+    it('gives the resting floor log two controls: its fold and its footer', async () => {
         const ui = await onAFloor();
         const panel = ui.panel()!;
-        const open = panel.querySelector<HTMLButtonElement>('.dungeon-chat-open')!;
-        expect(open.hasAttribute('libgamebtn')).toBe(true);
-        // The family restyles rows only; the resting panel still lets every
-        // pointer through, and the button is still the 44px exception.
+        expect(panel.querySelector('.dungeon-chat-open')).toBeNull();
+        expect(panel.querySelector('.close-btn')).toBeNull();
+        const fold = panel.querySelector<HTMLButtonElement>('.log-head .log-fold')!;
+        expect(fold.hasAttribute('libgamebtn')).toBe(true);
+        expect(panel.querySelector('.input-row .quick-btn')).not.toBeNull();
+        expect(panel.querySelector('.input-row .keyboard-toggle')).not.toBeNull();
+        // The panel takes the pointer at rest (the wheel scrolls the log,
+        // never the camera), so its controls are reachable by pointer.
         const restingRules = widgetRules().filter(rule => panel.matches(rule.selectorText));
         expect(restingRules.map(rule => rule.style.cssText).join('\n')).toMatch(
-            /pointer-events:\s*none/,
+            /pointer-events:\s*auto/,
         );
-        const openRules = widgetRules()
-            .filter(rule => open.matches(rule.selectorText))
-            .map(rule => rule.style.cssText)
-            .join('\n');
-        expect(openRules).toMatch(/pointer-events:\s*auto/);
-        expect(openRules).toMatch(/min-height:\s*44px/);
-        expect(openRules).toMatch(/min-width:\s*44px/);
     });
 });
 
 describe('ChatWidgetComponent — the spot the player parked it in', () => {
+    afterEach(() => localStorage.removeItem(CHAT_PANEL_POSITION_KEY));
+
     /** A pointer event jsdom will construct, carrying a pointerId. */
     function pointer(type: string, x: number, y: number) {
         const event = new MouseEvent(type, {
@@ -1757,9 +1771,24 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
         return event;
     }
 
-    /** A floor with the composer up, which is where the grip lives. */
+    /**
+     * The square with a line said, so the log rests as the transcript. Not a
+     * floor: there the log is a HUD panel docked bottom-left, resting and
+     * composing, and has no parking spot (owner 2026-11-03).
+     */
+    async function inTheSquare() {
+        const ui = await setup(Scenes.HubWorld);
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+        ui.detect();
+        return ui;
+    }
+
+    /** The square with the composer up, which is where the grip lives. */
     async function composing() {
-        const ui = await onAFloor();
+        const ui = await inTheSquare();
         ui.press('t');
         await new Promise(resolve => setTimeout(resolve));
         ui.detect();
@@ -1768,7 +1797,7 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
 
     it('restores the remembered spot on the next page load', async () => {
         localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
-        const ui = await onAFloor();
+        const ui = await inTheSquare();
 
         const panel = ui.panel()!;
         expect(panel.classList.contains('placed')).toBe(true);
@@ -1784,7 +1813,7 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
     it('docks by default, setting no inline geometry at all', async () => {
         // The stylesheet owns the corner anchoring AND both touch docking
         // media queries; an inline left/top would beat all of them.
-        const ui = await onAFloor();
+        const ui = await inTheSquare();
         const panel = ui.panel()!;
         expect(panel.classList.contains('placed')).toBe(false);
         expect(panel.style.left).toBe('');
@@ -1798,7 +1827,7 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
         // far margin — which is exactly the guarantee being tested: on
         // screen, not where it was written.
         localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 2400, y: 1380 }));
-        const ui = await onAFloor();
+        const ui = await inTheSquare();
         await ui.fixture.whenStable();
         ui.detect();
 
@@ -1889,7 +1918,7 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
 
     it('re-clamps when the window shrinks under it', async () => {
         localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 900, y: 600 }));
-        const ui = await onAFloor();
+        const ui = await inTheSquare();
         await ui.fixture.whenStable();
         ui.detect();
         expect(ui.panel()!.style.left).toBe('900px');
@@ -1908,6 +1937,15 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
             Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
         }
     });
+
+    it('a floor ignores a parked spot: its log stays docked bottom-left', async () => {
+        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
+        const ui = await onAFloor();
+        const panel = ui.panel()!;
+        expect(panel.closest('app-hud-dock')).not.toBeNull();
+        expect(panel.classList.contains('placed')).toBe(false);
+        expect(panel.style.left).toBe('');
+    });
 });
 
 /**
@@ -1917,6 +1955,7 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
  * same corner. Its resting form is now the HUD dock's corner item; the open
  * composer, and a log the player parked somewhere, stay where they were.
  */
+
 describe('ChatWidgetComponent — the HUD dock is where it rests', () => {
     const inDock = (el: Element | null | undefined) => !!el?.closest('app-hud-dock');
     const inWidget = (el: Element | null | undefined) => !!el?.closest('app-chat-widget');
@@ -1970,5 +2009,63 @@ describe('ChatWidgetComponent — the HUD dock is where it rests', () => {
         expect(panel.classList).toContain('resting');
         expect(panel.classList).toContain('placed');
         expect(panel.style.left).toBe('220px');
+    });
+});
+
+describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (owner 2026-11-03)', () => {
+    it('rests with its footer as the chat input, the fold arrow top-right, and no close button', async () => {
+        const ui = await onAFloor();
+        const panel = ui.panel()!;
+        expect(panel.classList.contains('resting')).toBe(true);
+        expect(panel.closest('app-hud-dock')).not.toBeNull();
+        // The footer is there at rest, read-only and out of the tab order.
+        const input = ui.input()!;
+        expect(input).not.toBeNull();
+        expect(input.readOnly).toBe(true);
+        expect(input.getAttribute('tabindex')).toBe('-1');
+        expect(panel.querySelector('.log-head .log-fold')).not.toBeNull();
+        expect(panel.querySelector('.close-btn')).toBeNull();
+        expect(panel.querySelector('.dungeon-chat-open')).toBeNull();
+        // The keyboard and send controls are small icons named in words.
+        expect(panel.querySelector('.keyboard-toggle')!.getAttribute('aria-label')).toBe('story.chat.keyboard.title');
+        expect(panel.querySelector('.keyboard-toggle')!.textContent!.trim()).toBe('');
+    });
+
+    it('a click on the resting footer opens the composer where it stands', async () => {
+        const ui = await onAFloor();
+        ui.input()!.dispatchEvent(new FocusEvent('focus'));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()!.closest('app-hud-dock')).not.toBeNull();
+        expect(ui.panel()!.querySelector('.close-btn')).toBeNull();
+    });
+
+    it('a typed line lands in the log, and the panel stays', async () => {
+        const ui = await onAFloor();
+        ui.canvas.tabIndex = -1;
+        ui.canvas.focus();
+        ui.press('Enter');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        const input = ui.input()!;
+        input.value = 'hello team';
+        input.dispatchEvent(new Event('input'));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        const panel = ui.panel()!;
+        expect(panel.querySelector('[role="log"]')!.textContent).toContain('hello team');
+        expect(panel.querySelector('.input-row')).not.toBeNull();
+    });
+
+    it('takes pointer events at rest, so a wheel scrolls it instead of reaching the canvas', async () => {
+        const ui = await onAFloor();
+        const panel = ui.panel()!;
+        expect(panel.classList).toContain('resting');
+        expect(getComputedStyle(panel).pointerEvents).toBe('auto');
+        const sheet = Array.from(document.styleSheets)
+            .map(s => s.ownerNode?.textContent ?? '')
+            .find(text => text.includes('.dungeon-chat-open'))!;
+        expect(sheet).toMatch(/\.chat-panel\.in-dungeon[^{]*\.chat-log[^{]*\{[^}]*scrollbar-width:\s*thin/);
     });
 });

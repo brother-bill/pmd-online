@@ -2,6 +2,14 @@
 
 _Provenance: **written by the owner** (2026-07-11, `9c757a0`). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): current.** This is the as-built spec of the shipped Act
+1. The scene index was checked against the code on 2026-11-03 and its stale
+rows corrected (A1-6a is live; A1-7b and A1-10 are covered by e2e; A1-8's
+gate). §3, which plans Act 2 on the eight-act spine, is superseded by
+[doc 68](68-four-act-spine.md) (four-act spine; Act 2 approved 2026-11-03). Code drift that is
+not a doc fix (the stale "Retain the template" comment on the Mt. Blaze row,
+the unit spec that never passes story state) is listed in doc 61 §5.
+
 _Status: first pass, 2026-07-11. This is the act-by-act playout pass agreed in
 doc 13 — Act 1 first, because this doc doubles as the **Sprint A implementation
 spec** (doc 14 §7). For every scene: trigger and gates, who is on stage, the
@@ -62,12 +70,12 @@ first, so a new first-visit scene is a one-row change.
 | A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | ✅ built (`graypatch-room.ts`: room-transition state machine over the generated layout — music cut + desat overlay in-room, 2s silence hole + one Partner line on exit; unit-tested) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
-| A1-6a | `moltres-quarrel` | dungeon 4 boss floor, first visit only | E | Script + vote + en/es/ja prepared (`moltres-encounter.ts`); story-state binding and table activation pending. Zapdos cameo; `side` vote (`moltres` / `zapdos`, seeded tie), writes `mt-blaze-quarrel` before fighting; both sides fight, outro line differs. Revisits retain the template. |
+| A1-6a | `moltres-quarrel` | dungeon 4 boss floor, first visit only | E | ✅ live (corrected 2026-11-03): `moltres-encounter.ts`, wired through the row's `firstWithStory`; `boss-floor.ts` passes `storyState`, so a solo first visit plays it, and e2e `boss-arena-ambience.spec.ts` sides with Moltres and reaches the fight. The "Retain the template" comment on the row in `boss-encounters.config.ts` is stale, and `boss-encounters.config.spec.ts` never passes story state (doc 61 §5 item 2). A party whose peers cannot vote gets the template. Zapdos cameo; `side` vote (`moltres` / `zapdos`, seeded tie), writes `mt-blaze-quarrel` before fighting; both sides fight, outro line differs. Revisits retain the template. |
 | A1-7 | `mewtwo` | dungeon 5 boss floor | H | ✅ built (`mewtwo-cutscene.ts`: full Testing-mood replacement — no longer splices into the guardian comedy template). First visit only; revisits play the template |
-| A1-7b | `mew` | dungeon 6, Buried Relic boss floor | S | `mew-encounter.ts`: first-visit quiz-or-fight party vote; three distinct seeded questions, ties fail, one Reviver Seed for a perfect quiz. Revisits use the guardian template. Runtime run seed and prompt reporting wired; browser release verification pending |
-| A1-8 | `wrongness-canceled-escort` | bulletin board, after dungeon 6 unlock | A | ✅ built (pinned paper note on the daily board: request → next open cancellation (writes `spine.act1.wrongness-1`) → gone; e2e-verified) |
+| A1-7b | `mew` | dungeon 6, Buried Relic boss floor | S | `mew-encounter.ts`: first-visit quiz-or-fight party vote; three distinct seeded questions, ties fail, one Reviver Seed for a perfect quiz. Revisits use the guardian template. Runtime run seed and prompt reporting wired. e2e `boss-encounters.spec.ts` ("three correct answers clear without spawning Mew") covers the quiz path. The fight path ends in the template outro and chest |
+| A1-8 | `wrongness-canceled-escort` | bulletin board, after the bell vignette (the campaign's gate) and dungeon 6 unlocked (the board's own check) | A | ✅ built (pinned paper note on the daily board: request → next open cancellation (writes `spine.act1.wrongness-1`) → gone; e2e-verified) |
 | A1-9 | `lugia` | dungeon 10 boss floor | S | ✅ built (`lugia-cutscene.ts`; whole-arena tint fallback for the graypatch). First visit only; revisits play the template |
-| A1-10 | `articuno` | dungeon 2, Frosty Forest boss floor | H | Calm guide (`articuno-encounter.ts`): first visit passes without a fight or gift; names this player's unfinished Thunder/Blaze routes, then leads the party out. Revisits and raids play the template. Personal progress and step reporting wired; browser release verification pending |
+| A1-10 | `articuno` | dungeon 2, Frosty Forest boss floor | H | Calm guide (`articuno-encounter.ts`): first visit passes without a fight or gift; names this player's unfinished Thunder/Blaze routes, then leads the party out. Revisits and raids play the template. Personal progress and step reporting wired. e2e `boss-encounters.spec.ts` ("Articuno leads the party out and clears Frosty Forest without a fight") covers it |
 
 Coded Q arcs (Whismur 1–2, Magnemite outlaw + Torchic escort 3–4, roaming
 beasts 7–9) run unchanged on the quest runtime; their only Sprint A work is
@@ -375,7 +383,10 @@ refresh replaces it with the cancellation: *"I remember the road home. But where
 Sorry for the trouble. — D."* Then it vanishes entirely
 at the following reset, unfulfilled.
 
-- reads: dungeon 6 unlocked. writes: `spine.act1.wrongness-1` (set when the
+- reads: dungeon 6 unlocked. _(As built, both hold at once: the campaign gates
+  `act1.wrongness-posted` on `act1.vignette-bell`, Mt. Blaze cleared, because
+  the gate union has no "unlocked" kind, and the board keeps its own
+  `highestUnlockedIndex() < 6` check.)_ writes: `spine.act1.wrongness-1` (set when the
   cancellation has been displayed — the payoff needs the player to have
   had the *chance* to see it, not proof they read it).
 - The cancellation now distinguishes remembering a place from its erasure,
@@ -477,6 +488,14 @@ survives their temporary absence (the Q arcs and A1-1/2/3/4/6/9 alone beat
 the "no 3-dungeon dry stretch" rule).
 
 ## §3 What the next playout sessions owe (Act 2+)
+
+> **Superseded 2026-11-03 by [doc 68](68-four-act-spine.md) (four-act spine,
+> draft).** The owner asked for Act 2's playout next, one act at a time with
+> owner approval, and for only English in new acts. The paragraph below plans
+> Act 2 as doc 13's eight-act "The Toll", with Azelf's vow at dungeon 25; doc
+> 67 decides what Act 2 holds. The formats it lists as inherited (the
+> vignette, the graypatch grammar, Keeper-grief staging) all shipped; the
+> festival helper, Team Rascal's staging and the vow UI are still unbuilt.
 
 Act 2's playout (next session) inherits: the vignette format (A1-6), the
 graypatch grammar (A1-5/A1-9), Keeper-grief staging (A1-9 → Ho-Oh is its

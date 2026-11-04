@@ -7,6 +7,8 @@ import { BALANCE } from '../../shared/config/balance.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import { home3dTurnaroundArt } from './home-3d-art';
+import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
+import { home3dModelKey, home3dStandModel, type Home3dModelSpot } from './home-3d-models';
 import type { Home3dArt, Home3dHouseArt, Home3dImageArt, Home3dSurfaceArt } from './home-3d-art';
 import { Home3dHouseFacade, type Home3dHouseLook } from './home-3d-house';
 import {
@@ -58,6 +60,21 @@ export interface Home3dYardArt {
      * where `shell.sign` puts it. Absent everywhere but a slot's view.
      */
     readonly sign?: Home3dImageArt | null;
+}
+
+/**
+ * Where a room's 3D models come from: the view's `PmdModelLibrary`, a stub
+ * in a spec. Null is "no model": the slot is a placeholder, or its file
+ * missed, and the piece stays its picture.
+ */
+export interface Home3dModelSource {
+    load(modelId: string): Promise<THREE.Object3D | null>;
+}
+
+/** One model slot as drawn: where it stands, and its holder once loaded. */
+interface ModelVisual {
+    readonly spot: Home3dModelSpot;
+    holder: THREE.Group | null;
 }
 
 /** The sign's wood, where its picture has not arrived (or never will). */
@@ -242,6 +259,10 @@ export class Home3dRoom {
     private highlighted: string | null = null;
     /** The pieces drawn see-through (`setSeeThrough`), by instance id. */
     private readonly seeThrough = new Set<string>();
+    /** The models standing for pieces (`syncModels`), by `home3dModelKey`. */
+    private readonly models = new Map<string, ModelVisual>();
+    /** A room's cutaway dressing: walls' beam, slab, window and shaft. Never the yard's. */
+    private diorama: Home3dDiorama | null = null;
     /** The authored house's paired facade, when the yard stands one. */
     private house: Home3dHouseFacade | null = null;
     /** A friend-plot slot's sign: an unlit card facing the view plane, like a piece. */
@@ -320,6 +341,8 @@ export class Home3dRoom {
         for (const visual of this.pieces.values()) {
             if (visual.piece.instanceId === before || visual.piece.instanceId === instanceId) this.tintPiece(visual);
         }
+        if (before) this.showModel(before);
+        if (instanceId) this.showModel(instanceId);
     }
 
     /** The highlighted piece's id, if it is drawn — for a spec and the probe. */
@@ -345,6 +368,7 @@ export class Home3dRoom {
         this.seeThrough.clear();
         for (const id of instanceIds) this.seeThrough.add(id);
         for (const visual of this.pieces.values()) if (changed.has(visual.piece.instanceId)) this.fadePiece(visual);
+        for (const id of changed) this.showModel(id);
     }
 
     /** The pieces drawn see-through now, in placement order — for a spec and the probe. */
@@ -376,8 +400,57 @@ export class Home3dRoom {
             if (card >= 0) this.cards.splice(card, 1);
         }
         for (const [key, piece] of wanted) {
-            if (!this.pieces.has(key)) this.pieces.set(key, this.addPiece(piece, this.art.furniture(piece)));
+            if (!this.pieces.has(key)) {
+                this.pieces.set(key, this.addPiece(piece, this.art.furniture(piece)));
+                this.showModel(piece.instanceId);
+            }
         }
+    }
+
+    /**
+     * Stand exactly these models (owner 2026-11-04: furniture as real 3D
+     * models where they exist). A spot already standing is kept; a spot
+     * gone is taken down (its file is the library's, never freed here); a
+     * new one is asked for, and its piece's picture is hidden once the
+     * model is in. Call it after `sync`, with the same room's spots.
+     *
+     * The picture comes back while its piece is highlighted or see-through,
+     * so the editor's cues (a brightened picture, a faded occluder) read
+     * on the piece they are about; the mesh stays, hidden, for the pick.
+     */
+    syncModels(spots: readonly Home3dModelSpot[], source: Home3dModelSource): void {
+        if (this.disposed || this.shell.outdoors) return;
+        const wanted = new Map(spots.map(spot => [home3dModelKey(spot), spot]));
+        for (const [key, visual] of this.models) {
+            if (wanted.has(key)) continue;
+            visual.holder?.removeFromParent();
+            this.models.delete(key);
+            this.showModel(visual.spot.instanceId);
+        }
+        for (const [key, spot] of wanted) {
+            if (this.models.has(key)) continue;
+            const visual: ModelVisual = { spot, holder: null };
+            this.models.set(key, visual);
+            void source.load(spot.modelId).then(
+                model => {
+                    if (!model || this.disposed || this.models.get(key) !== visual) return;
+                    visual.holder = home3dStandModel(model, spot);
+                    this.group.add(visual.holder);
+                    this.showModel(spot.instanceId);
+                },
+                () => undefined,
+            );
+        }
+    }
+
+    /** The instance ids drawn as a model now, in placement order: for a spec and the probe. */
+    modelled(): string[] {
+        return [...this.models.values()].filter(visual => visual.holder?.visible).map(visual => visual.spot.instanceId);
+    }
+
+    /** How much daylight comes through the window, 0 (night) to 1: the shaft and the glass. A yard has none. */
+    setDaylight(day: number): void {
+        if (!this.disposed) this.diorama?.setDaylight(day);
     }
 
     /**
@@ -444,6 +517,11 @@ export class Home3dRoom {
         this.settleReady(false);
         if (this.supportDeadline !== null) clearTimeout(this.supportDeadline);
         this.supportDeadline = null;
+        // A model's geometry and materials are its library's, shared by every placement.
+        for (const visual of this.models.values()) visual.holder?.removeFromParent();
+        this.models.clear();
+        this.diorama?.dispose();
+        this.diorama = null;
         disposeObject(this.group);
         for (const texture of this.repeats) texture.dispose();
         this.repeats.length = 0;
@@ -616,6 +694,22 @@ export class Home3dRoom {
         return mesh;
     }
 
+    /**
+     * One piece's picture or its model: the model where one has loaded and
+     * the piece is neither highlighted nor see-through, else the picture.
+     * The picture's material is what hides, so its mesh still takes a pick.
+     */
+    private showModel(instanceId: string): void {
+        let holder: THREE.Group | null = null;
+        for (const visual of this.models.values()) if (visual.spot.instanceId === instanceId && visual.holder) holder = visual.holder;
+        const modelled = holder !== null && this.highlighted !== instanceId && !this.seeThrough.has(instanceId);
+        if (holder) holder.visible = modelled;
+        for (const visual of this.pieces.values()) {
+            if (visual.piece.instanceId !== instanceId) continue;
+            (visual.mesh.material as THREE.Material).visible = !modelled;
+        }
+    }
+
     private tintPiece(visual: PieceVisual): void {
         const material = visual.mesh.material as THREE.MeshBasicMaterial;
         const base = visual.hasArt && !visual.mesh.userData['artFailed'] ? 0xffffff : visual.piece.tint;
@@ -670,15 +764,32 @@ export class Home3dRoom {
         this.group.add(back);
         this.paint(face, surface.art, floor.cells.w, surface.repeatY);
 
+        // The left wall stands full height, papered like the back, its face
+        // (+x) towards the room; the right stays low and the front open: the
+        // cutaway of the diorama reference (owner 2026-11-04).
+        const depth = floor.d + thickness;
+        const leftFace = new THREE.MeshLambertMaterial({ color: HOME_3D.fallback.wall });
+        const leftGeometry = new THREE.BoxGeometry(thickness, faceHeight, depth);
+        // Two draw calls, not six: the face (+x, the box's first group) and the rest, contiguous.
+        leftGeometry.clearGroups();
+        leftGeometry.addGroup(0, 6, 0);
+        leftGeometry.addGroup(6, Infinity, 1);
+        const leftWall = new THREE.Mesh(leftGeometry, [leftFace, plain]);
+        leftWall.name = 'home-3d-left-wall';
+        const wallX = floor.x - floor.w / 2;
+        leftWall.position.set(wallX - thickness / 2, faceHeight / 2, floor.z - thickness / 2);
+        this.group.add(leftWall);
+        this.paint(leftFace, surface.art, floor.cells.h, surface.repeatY);
+
         const side = HOME_3D.sideWallThickness;
         const height = HOME_3D.sideWallHeight;
-        const depth = floor.d + thickness;
-        for (const sign of [-1, 1]) {
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(side, height, depth), plain);
-            wall.name = 'home-3d-side-wall';
-            wall.position.set(floor.x + sign * (floor.w / 2 + side / 2), height / 2, floor.z - thickness / 2);
-            this.group.add(wall);
-        }
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(side, height, depth), plain);
+        wall.name = 'home-3d-side-wall';
+        wall.position.set(floor.x + floor.w / 2 + side / 2, height / 2, floor.z - thickness / 2);
+        this.group.add(wall);
+
+        this.diorama = buildHome3dDiorama(this.shell, wallX, faceHeight);
+        this.group.add(this.diorama.group);
     }
 
     /** Map a surface picture, repeated, onto a material once it arrives; flat colour until then. */

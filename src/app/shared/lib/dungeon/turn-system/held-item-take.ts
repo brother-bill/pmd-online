@@ -1,5 +1,5 @@
 import { getItemDef } from '../../../config/item-registry';
-import { logLine, type LogLine } from './log-line';
+import { logLine, type LogEntityRef, type LogLine } from './log-line';
 
 /**
  * Take (ticket #3111): a party member's held item goes back into the bag,
@@ -31,8 +31,8 @@ export function heldTakeRefusal(req: HeldTakeRequest): HeldTakeRefusal | null {
 
 /** What a refusal's log line names: the holder and the bag's slot count. */
 export interface HeldTakeLineContext {
-    /** The holder's species name. */
-    name: string;
+    /** The holder's species name, or its side-tagged ref (doc 69 §5.1). */
+    name: string | LogEntityRef;
     /** The held item's registry id (absent for 'nothing-held'). */
     heldItem?: string | null;
     /** Bag slots in use (`DungeonTurnStore.inventorySlots`). */

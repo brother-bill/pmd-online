@@ -374,12 +374,12 @@ function itemName(itemId: string): string {
     styles: [
         `
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             .title {
-                margin: 0 0 6px;
+                margin: 0 0 var(--ui-space-3);
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
@@ -389,7 +389,7 @@ function itemName(itemId: string): string {
                 display: flex;
                 flex: 1;
                 min-height: 0;
-                gap: 10px;
+                gap: calc(10px * var(--ui-chrome, 1));
             }
 
             @media (orientation: portrait) {
@@ -411,23 +411,23 @@ function itemName(itemId: string): string {
 
             .theirs {
                 flex: 2 1 0;
-                padding-left: 10px;
+                padding-left: calc(10px * var(--ui-chrome, 1));
                 border-left: 1px solid rgba(255, 255, 255, 0.25);
             }
 
             .side-head {
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                margin: 0 0 4px;
+                gap: var(--ui-space-4);
+                margin: 0 0 var(--ui-space-2);
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
 
             .badge {
-                padding: 1px 6px;
+                padding: 1px var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 opacity: 0.75;
@@ -494,7 +494,7 @@ function itemName(itemId: string): string {
                 height: 100%;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
                 cursor: pointer;
@@ -540,7 +540,7 @@ function itemName(itemId: string): string {
                 bottom: 0;
                 padding: 0 1px;
                 background: rgba(0, 0, 0, 0.65);
-                border-radius: 2px;
+                border-radius: calc(2px * var(--ui-chrome, 1));
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.1;
                 color: #ffe082;
@@ -564,20 +564,20 @@ function itemName(itemId: string): string {
                 z-index: 2;
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 box-sizing: border-box;
-                padding: 8px 10px;
+                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
                 background: rgba(12, 18, 38, 0.98);
                 border: 1px solid var(--pmd-gold, #d4af37);
-                border-radius: 6px;
+                border-radius: calc(6px * var(--ui-chrome, 1));
             }
 
             .panel-close {
                 position: absolute;
                 top: 4px;
                 right: 4px;
-                min-width: calc(24px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -593,19 +593,19 @@ function itemName(itemId: string): string {
 
             .panel-actions {
                 display: flex;
-                gap: 6px;
+                gap: var(--ui-space-3);
             }
 
             .qty-picker {
                 display: flex;
                 align-items: center;
-                gap: 6px;
+                gap: var(--ui-space-3);
             }
 
             /* 24px floor against WCAG 2.2 AA's target size (2.5.8). */
             .qty-step {
                 min-width: calc(28px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -624,7 +624,7 @@ function itemName(itemId: string): string {
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 color: #ffe082;
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
             }
 
             .qty-max {
@@ -637,7 +637,7 @@ function itemName(itemId: string): string {
             .info {
                 flex: 0 0 auto;
                 height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
-                margin: 4px 0;
+                margin: var(--ui-space-2) 0;
                 overflow: hidden;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
@@ -652,7 +652,7 @@ function itemName(itemId: string): string {
                 flex: 0 0 auto;
                 height: calc(96px * var(--ui-font-scale, 1));
                 border-top: 1px solid rgba(255, 255, 255, 0.25);
-                padding-top: 4px;
+                padding-top: var(--ui-space-2);
             }
 
             .their-pane {
@@ -668,13 +668,13 @@ function itemName(itemId: string): string {
                 padding: 0;
                 display: flex;
                 flex-direction: column;
-                gap: 2px;
+                gap: var(--ui-space-1);
             }
 
             .row {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 min-height: calc(26px * var(--ui-font-scale, 1));
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
@@ -691,7 +691,7 @@ function itemName(itemId: string): string {
             }
 
             .line-name {
-                padding-left: 4px;
+                padding-left: var(--ui-space-2);
                 flex: 1 1 auto;
                 min-width: 0;
                 overflow: hidden;
@@ -704,16 +704,16 @@ function itemName(itemId: string): string {
                 align-items: center;
                 justify-content: center;
                 flex: 0 0 auto;
-                width: calc(24px * var(--ui-font-scale, 1));
-                height: calc(24px * var(--ui-font-scale, 1));
+                width: var(--ui-icon-md, 24px);
+                height: var(--ui-icon-md, 24px);
                 image-rendering: pixelated;
             }
 
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1;
-                padding: 6px 10px;
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .action[aria-disabled='true'] {
@@ -724,10 +724,9 @@ function itemName(itemId: string): string {
             .footer {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
-                margin-top: 4px;
-                padding-top: 4px;
-                border-top: 1px solid rgba(255, 255, 255, 0.25);
+                gap: var(--ui-space-2, 4px);
+                /* No rule of its own above it: the frame's foot band draws
+                   the divider and the padding (a second hr here doubled it). */
             }
 
             .state {
@@ -740,17 +739,17 @@ function itemName(itemId: string): string {
             .foot-row {
                 display: flex;
                 justify-content: flex-end;
-                gap: 8px;
+                gap: var(--ui-space-4);
             }
 
             .ready,
             .cancel,
             .done {
                 flex: 0 0 auto;
-                padding: 6px 14px;
+                padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1;
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .ready.on {

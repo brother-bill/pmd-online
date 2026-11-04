@@ -1,8 +1,9 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
-import type { joinRoom } from 'trystero';
+import type { JoinRoomConfig, joinRoom } from 'trystero';
 import type { Mock } from 'vitest';
 import { JOIN_ROOM, PartySessionService } from './party-session.service';
 import { MpEventLogService } from './mp-event-log.service';
@@ -13,15 +14,15 @@ import { MAX_SEAL_ATTESTATION_B64 } from '../../../shared/lib/multiplayer/protoc
 /**
  * The inbound size bound (audit 2026-11-01 F1, `BALANCE.partyMaxInboundBytes`).
  *
- * Trystero reassembles a message from 16 KB chunks for as long as the sender
- * keeps the last-chunk bit clear, so one modified client could grow a
- * teammate's heap until the tab died. Two lines hold it: the patched
- * `action-wire.mjs` (the superproject's `patches/@trystero-p2p__core@0.25.2.patch`)
- * drops the transmission before it is assembled, and `admittedOnly` refuses
- * the sender of any assembled message past the bound, which is what still
- * stands if a Trystero bump ever leaves the patch behind. The fake room
- * below hands a payload straight to the session's gated handler, the way the
- * unpatched transport would.
+ * Trystero before 0.26 reassembled a message from 16 KB chunks for as long as
+ * the sender kept the last-chunk bit clear, so one modified client could grow
+ * a teammate's heap until the tab died. Two lines hold it now. The party room
+ * passes the bound to Trystero as `maxReceiveBytes`, and Trystero 0.26 refuses
+ * an offer past it from the size the sender declares, before it allocates a
+ * buffer or takes a chunk (this spec drives the installed wire to prove it).
+ * Behind that, `admittedOnly` refuses the sender of any assembled message past
+ * the bound. The fake room below hands a payload straight to the session's
+ * gated handler, the way a transport without the bound would.
  */
 
 const BOUND = BALANCE.partyMaxInboundBytes;
@@ -31,16 +32,77 @@ const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const ROOT = nodeProcess?.cwd() ?? '';
 
 /**
- * The `action-wire.mjs` this app actually runs: resolved the way Node does
- * from `trystero` (it re-exports `@trystero-p2p/nostr`, which imports the
- * core), so a patched install's own directory is the one read.
+ * The `@trystero-p2p/core` directory this app actually runs: resolved the way
+ * Node does from `trystero` (it re-exports `@trystero-p2p/nostr`, which
+ * imports the core).
  */
-function installedActionWire(): string | null {
-    const trystero = join(ROOT, 'node_modules/trystero');
-    if (!existsSync(trystero)) return null;
-    const nostr = realpathSync(join(dirname(realpathSync(trystero)), '@trystero-p2p/nostr'));
-    const core = realpathSync(join(dirname(nostr), 'core'));
-    return readFileSync(join(core, 'dist/action-wire.mjs'), 'utf8');
+function installedTrysteroCore(): string {
+    const trystero = realpathSync(join(ROOT, 'node_modules/trystero'));
+    const nostr = realpathSync(join(dirname(trystero), '@trystero-p2p/nostr'));
+    return realpathSync(join(dirname(nostr), 'core'));
+}
+
+/** The slice of the installed `dist/action-wire.mjs` this spec drives (not public API). */
+interface WirePeer {
+    channel: null;
+    sendData(bytes: Uint8Array): void;
+}
+interface WireManager {
+    makeInternalAction(type: string): {
+        send(data: unknown, targets: string): Promise<void>;
+        onMessage(handler: ((payload: unknown, peerId: string) => void) | null): void;
+    };
+    handleData(peerId: string, data: ArrayBuffer): void;
+}
+type CreateActionWireManager = (options: {
+    getPeer(id: string): WirePeer | undefined;
+    getPeerIds(): string[];
+    canReceiveFromPeer(): boolean;
+    onPeerError(id: string, error: Error): void;
+    maxReceiveBytes?: number;
+}) => WireManager;
+
+/**
+ * Two of the installed Trystero's action wires joined back to back, the
+ * receiver bounded the way the party room bounds it. Every frame the sender
+ * puts on the wire is recorded by kind (the low nibble of byte 1: 0 inline,
+ * 1 offer, 2 chunk), so a test can see that nothing was sent past an offer.
+ */
+async function wirePair(maxReceiveBytes: number) {
+    const url = pathToFileURL(join(installedTrysteroCore(), 'dist/action-wire.mjs')).href;
+    const { createActionWireManager } = (await import(/* @vite-ignore */ url)) as {
+        createActionWireManager: CreateActionWireManager;
+    };
+    const sentKinds: number[] = [];
+    const peerErrors: string[] = [];
+    let sender: WireManager | undefined = undefined;
+    let receiver: WireManager | undefined = undefined;
+    const toReceiver: WirePeer = {
+        channel: null,
+        sendData: bytes => {
+            sentKinds.push(bytes[1] & 0x0f);
+            receiver!.handleData('sender', bytes.slice().buffer);
+        },
+    };
+    const toSender: WirePeer = { channel: null, sendData: bytes => sender!.handleData('receiver', bytes.slice().buffer) };
+    const onPeerError = (id: string, error: Error) => peerErrors.push(`${id}: ${error.message}`);
+    sender = createActionWireManager({
+        getPeer: id => (id === 'receiver' ? toReceiver : undefined),
+        getPeerIds: () => ['receiver'],
+        canReceiveFromPeer: () => true,
+        onPeerError,
+    });
+    receiver = createActionWireManager({
+        getPeer: id => (id === 'sender' ? toSender : undefined),
+        getPeerIds: () => ['sender'],
+        canReceiveFromPeer: () => true,
+        onPeerError,
+        maxReceiveBytes,
+    });
+    const received: unknown[] = [];
+    receiver.makeInternalAction('emote').onMessage(payload => received.push(payload));
+    const send = sender.makeInternalAction('emote').send;
+    return { send, received, sentKinds, peerErrors };
 }
 
 interface Action {
@@ -50,6 +112,7 @@ interface Action {
 
 interface FakeRoom {
     peerId: string;
+    config: JoinRoomConfig;
     actions: Map<string, Action>;
     connected: Set<string>;
     onPeerJoin?: (peerId: string) => void;
@@ -59,8 +122,8 @@ interface FakeRoom {
 /** `party-session-full.spec.ts`'s bus: broadcast, targets, and a connect step. */
 function partyBus() {
     const rooms: FakeRoom[] = [];
-    const fake: typeof joinRoom = (() => {
-        const room: FakeRoom = { peerId: `peer-${rooms.length}`, actions: new Map(), connected: new Set() };
+    const fake: typeof joinRoom = ((config: JoinRoomConfig) => {
+        const room: FakeRoom = { peerId: `peer-${rooms.length}`, config, actions: new Map(), connected: new Set() };
         rooms.push(room);
         return {
             makeAction: (name: string) => {
@@ -113,13 +176,35 @@ describe('party inbound size bound (BALANCE.partyMaxInboundBytes)', () => {
         expect(BOUND).toBeGreaterThan(MAX_SEAL_ATTESTATION_B64 + 16 * 1024);
     });
 
-    it('is the bound the installed Trystero enforces before it assembles a message', () => {
-        const source = installedActionWire();
-        if (source === null) return;
-        // A Trystero bump that left `patches/@trystero-p2p__core@0.25.2.patch`
-        // behind fails the install (it is keyed to the exact version); a
-        // changed bound on either side fails here.
-        expect(source.match(/const maxMessageBytes = (\d+);/)?.[1]).toBe(String(BOUND));
+    describe('the installed Trystero, bounded as the party room bounds it', () => {
+        const OFFER = 1;
+        const CHUNK = 2;
+
+        it('assembles and delivers a message of exactly the bound', async () => {
+            const wire = await wirePair(BOUND);
+            const payload = 'x'.repeat(BOUND);
+
+            await wire.send(payload, 'receiver');
+
+            expect(wire.received).toEqual([payload]);
+            expect(wire.sentKinds.filter(kind => kind === CHUNK).length).toBeGreaterThan(0);
+            expect(wire.peerErrors).toEqual([]);
+        });
+
+        it('refuses a message one byte past the bound at its offer, before a single chunk is sent', async () => {
+            const wire = await wirePair(BOUND);
+
+            await expect(wire.send('x'.repeat(BOUND + 1), 'receiver')).rejects.toThrow(
+                'payload exceeds receiver size limit',
+            );
+
+            expect(wire.received).toEqual([]);
+            expect(wire.sentKinds).toEqual([OFFER]);
+            // A refusal, not a protocol fault: the link stays up for honest traffic.
+            expect(wire.peerErrors).toEqual([]);
+            await wire.send('Tackle', 'receiver');
+            expect(wire.received).toEqual(['Tackle']);
+        });
     });
 
     describe('in a session', () => {
@@ -166,10 +251,16 @@ describe('party inbound size bound (BALANCE.partyMaxInboundBytes)', () => {
             /** What the guest's transport would hand the host on `name`. */
             const deliver = (name: string, payload: unknown) =>
                 bus.rooms[0].actions.get(name)!.onMessage!(payload, { peerId: guestId });
-            return { host, guest, guestId, deliver, log: TestBed.inject(MpEventLogService) };
+            return { host, guest, guestId, deliver, rooms: bus.rooms, log: TestBed.inject(MpEventLogService) };
         }
 
         const peerIds = (session: PartySessionService) => session.peers().map(peer => peer.peerId);
+
+        it('hands Trystero the bound for both ends of the party', async () => {
+            const { rooms } = await pair();
+
+            expect(rooms.map(room => room.config.maxReceiveBytes)).toEqual([BOUND, BOUND]);
+        });
 
         it('refuses a teammate whose message passes the bound, and hears nothing more from it', async () => {
             const { host, guest, guestId, deliver, log } = await pair();

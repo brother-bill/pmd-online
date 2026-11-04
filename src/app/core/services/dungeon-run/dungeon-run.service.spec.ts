@@ -9,6 +9,7 @@ import {
     writeLastRunLog,
 } from './dungeon-run.service';
 import { TUTORIAL_DUNGEON_ID } from '../../../shared/config/tutorial.config';
+import { RASCAL_CHASE_ID } from '../../../shared/config/story-runs.config';
 import { firstClearLevelCap } from '../../../shared/lib/dungeon/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
@@ -519,6 +520,26 @@ describe('tutorial runs', () => {
         expect(service.buildEnemyPool()).toEqual([]);
         expect(service.missionPlan()).toBeNull();
         expect(service.runSeed()).toBe(42);
+    });
+
+    it('starts a story run (the Back Lanes, doc 68 §2.4): solo, its own pool, three floors, its crew', () => {
+        service.notePartyPresence(true);
+        expect(service.startStoryRun(RASCAL_CHASE_ID, 7)).toBe(true);
+        expect(service.isStoryRun()).toBe(true);
+        expect(service.dungeon()?.id).toBe(RASCAL_CHASE_ID);
+        expect(service.partyRun()).toBe(false);
+        expect(service.capRunKind()).toBe('story');
+        expect(service.totalFloors()).toBe(3);
+        expect(service.describeForParty(1)).toBeNull();
+        expect(service.storyRun()?.crew.map(member => member.species)).toEqual(['Sableye', 'Zangoose', 'Shuppet']);
+        const pool = service.buildEnemyPool(1);
+        expect(pool.length).toBeGreaterThan(0);
+        expect(service.stairsLeadToBoss(3)).toBe(true);
+        // An unknown id starts nothing.
+        expect(service.startStoryRun('no-such-run')).toBe(false);
+        service.startRun(getDungeonByIndex(1)!);
+        expect(service.isStoryRun()).toBe(false);
+        expect(service.storyRun()).toBeUndefined();
     });
 
     it('stays solo despite party presence before or during the tutorial', () => {

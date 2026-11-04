@@ -124,6 +124,8 @@ describe('FeatureGateService', () => {
             'spine.act1.guild-induction': true,
             'spine.act1.first-graypatch': true,
             'spine.act1.lugia': true,
+            // The old well (doc 68 A2-5d) is remembered from Jirachi's day 7
+            'spine.act2.jirachi-day-7': true,
         };
         const { service, markedBeats, saveWrites } = configure({
             beats,

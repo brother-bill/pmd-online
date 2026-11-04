@@ -4,6 +4,7 @@ import {
     computed,
     effect,
     inject,
+    input,
     signal,
     type OnDestroy,
 } from '@angular/core';
@@ -30,11 +31,23 @@ import {
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
-import { locationKeyFor } from '../../../config/scene-registry';
+import { locationLabelFor } from '../../../lib/multiplayer/location-label';
+import { parsePresenceStatuses } from '../../../lib/multiplayer/party-status';
+import { statusNameKey } from '../../../lib/status/status-name';
+import type { StatusType } from '../../../lib/dungeon/turn-system';
+import { clamp } from '../../../lib/util/clamp';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
+import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
-import { DungeonHudMeterComponent } from './leader-panel/hud-meter.component';
+import { DungeonHudMeterComponent, hudMeterTone } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../config/balance.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { HudIconComponent } from './hud-icon.component';
+import { AssetService } from '../../../../core/services/asset.service';
+import { STATUS_META, type WeatherType } from '../../../lib/dungeon/turn-system';
+import { weatherNameKey } from './leader-panel/weather-name';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -66,6 +79,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-party-sidebar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '[class.compact]': 'cardsCollapsed()' },
     imports: [
         LibGameButtonDirective,
         NgTemplateOutlet,
@@ -73,35 +87,46 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         RankBadgeComponent,
         BufferedActionIndicatorComponent,
         DungeonHudMeterComponent,
+        DungeonHudNameRowComponent,
+        DungeonHudPortraitComponent,
+        HudIconComponent,
     ],
     template: `
-        @if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
-        <!-- Solo (or party-of-one): same combat/exploring read, local engine -->
-        <aside class="sidebar" [attr.aria-label]="t('story.party.sidebar.solo')">
-            <div class="turn-banner" role="status" [class.roam]="!soloInCombat()">
-                @if (soloInCombat()) {
-                {{ t('story.party.in-combat') }}
-                } @else {
-                {{ t('story.party.exploring') }}
-                }
+        @if (part() === 'team') {
+        <!-- The team, above the bottom bar (owner 2026-11-03: "move the
+             partner pokemon (or players online), into a small collapsible
+             section connected to, and right above the bottom right UI
+             container"). -->
+        <ng-container [ngTemplateOutlet]="teamCards" />
+        } @else if ((!session.isActive() || session.peers().length === 0) && store.dungeonActive()) {
+        <!-- Solo (or party-of-one): ONE panel, top-left (owner 2026-11-03:
+             "combine them into a UI that is helpful and nice to look at"):
+             what is going on (exploring / in combat, from the local
+             engine), the floor's weather and your conditions, a queued
+             action, and the Status panel's button. -->
+        <aside class="sidebar status-panel" [attr.aria-label]="t('story.party.sidebar.solo')">
+            <div class="state-row">
+                <div class="turn-banner" role="status" [class.roam]="!soloInCombat()" [class.down]="selfDown()">
+                    <span class="banner-text">
+                        <app-hud-icon class="state-icon" [name]="selfDown() ? 'down' : soloInCombat() ? 'combat' : 'explore'" />
+                        <span class="state-word">{{ t(selfDown() ? 'dungeon.hud.state.down' : soloInCombat() ? 'dungeon.hud.state.combat' : 'dungeon.hud.state.exploring') }}</span>
+                    </span>
+                </div>
+                <ng-container [ngTemplateOutlet]="statusEntry" />
             </div>
+            <ng-container [ngTemplateOutlet]="conditions" />
             <!-- A menu pick waiting for the next prompt (co-op ticket
                  2026-10-06): solo buffers too, while a turn plays out -->
             <app-buffered-action />
-            @if (statusEntryShown()) {
-            <div class="rail-actions">
-                <ng-container [ngTemplateOutlet]="statusEntry" />
-            </div>
-            }
         </aside>
         } @else if (session.isActive() && session.peers().length > 0) {
         <aside
-            class="sidebar"
+            class="sidebar status-panel mp"
             [attr.aria-label]="
                 t(sparring() ? 'story.party.sidebar.match' : 'story.party.sidebar.members')
             ">
             @if (floorSync.isSyncing()) {
-            <!-- Nothing in the rail may move when the turn changes hands
+            <!-- Nothing in the panel may move when the turn changes hands
                  (owner report 2026-10-05: "lots of shifting UI"). In a
                  fight the banner is two lines that never wrap — the round,
                  then whose move — with a long name list cut short (the
@@ -109,9 +134,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                  it is never shorter than those two lines while exploring.
                  Only the "down" sentence may run longer: it is the way
                  back, so it is never cut. -->
-            <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()" [class.roam]="!anyEngaged()">
+            <div class="state-row">
+            <div class="turn-banner" role="status" [class.mine]="floorSync.myTurn()" [class.roam]="!anyEngaged()" [class.down]="selfDown()">
                 @if (sparring() || (!selfDown() && anyEngaged())) {
                 <span class="banner-line">
+                    <app-hud-icon class="state-icon" name="combat" />
                     <span class="round-no">{{
                         sparring()
                             ? matchLabel()
@@ -122,27 +149,28 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         class="danger-chip"
                         role="img"
                         [attr.aria-label]="t('story.party.enemy-near-label')"
-                        >{{ t('story.party.enemy-near') }}</span
+                        >{{ t('dungeon.hud.state.enemy_near') }}</span
                     >
                     }
                 </span>
                 <span class="banner-line">{{ turnStatus() }}</span>
                 } @else {
                 <span class="banner-text">
-                    {{ selfDown() ? t('story.party.down') : t('story.party.exploring') }}
+                    <app-hud-icon class="state-icon" [name]="selfDown() ? 'down' : 'explore'" />
+                    <span class="state-word">{{ selfDown() ? t('dungeon.hud.state.down') : t('dungeon.hud.state.exploring') }}</span>
                     @if (selfInDanger()) {
                     <span
                         class="danger-chip"
                         role="img"
                         [attr.aria-label]="t('story.party.enemy-near-label')"
-                        >{{ t('story.party.enemy-near') }}</span
+                        >{{ t('dungeon.hud.state.enemy_near') }}</span
                     >
                     }
                 </span>
                 }
                 <!-- Our actions are not acknowledged yet (doc 39 §2.12). It
                      sits ON the banner's top edge, so it never truncates
-                     the round line or moves the rail; it reports and never
+                     the round line or moves the panel; it reports and never
                      gates the turn or a control. -->
                 @if (syncChip(); as chip) {
                 <span
@@ -151,10 +179,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     role="status"
                     aria-live="polite"
                     [attr.aria-label]="t('story.party.syncing-label')"
-                    ><span aria-hidden="true">{{ chip === 'reconnecting' ? '⚠' : '↻' }}</span>
+                    ><app-hud-icon [name]="chip === 'reconnecting' ? 'warn' : 'sync'" />
                     {{ t(chip === 'reconnecting' ? 'story.party.reconnecting' : 'story.party.syncing') }}</span
                 >
                 }
+            </div>
             </div>
             <!-- The turn clock's slot (doc 10 §3). Who the round is gated on
                  once WE have acted, or our own seconds left — either way
@@ -194,19 +223,21 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             <app-buffered-action />
             }
             @if (floorSync.hostId() === session.selfId) {
-            <!-- The rail lists teammates only, so when WE referee the floor
+            <!-- The panel lists no teammates, so when WE referee the floor
                  this is the one place it can say so -->
             <div class="host-self">
-                <span aria-hidden="true">👑</span> {{ t('story.party.you-host') }}
+                <app-hud-icon name="crown" /> {{ t('story.party.you-host') }}
             </div>
             }
-            <!-- Readouts first, then the rail's buttons, on one panel -->
+            <ng-container [ngTemplateOutlet]="conditions" />
+            <!-- Readouts first, then the panel's buttons -->
             <div class="rail-actions">
                 <ng-container [ngTemplateOutlet]="statusEntry" />
                 <!-- Everyone's HP, conditions and measured ping in one place.
                      The ground menu has the same entry for keyboard and pad. -->
-                <button type="button" libGameBtn variant="secondary" class="status-btn" (click)="openPartyStatus()">
-                    {{ t('story.party.status.open') }}
+                <button type="button" libGameBtn variant="secondary" class="status-btn coop-btn" (click)="openPartyStatus()">
+                    <app-hud-icon name="coop" />
+                    <span>{{ t('dungeon.hud.menu.coop') }}</span>
                 </button>
                 @if (canForfeit()) {
                 <!-- Bowing out is never blocked (doc 25 §6) and it is the one
@@ -216,8 +247,137 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 </button>
                 }
             </div>
+        </aside>
+        }
+
+        <!--
+            The floor's weather and the leader's conditions (moved here from
+            the bottom bar's leader block, owner 2026-11-03): each a chip
+            with its word, the status icon frame beside it as decoration.
+        -->
+        <ng-template #conditions>
+            @if (store.dungeonActive() && (weather() || leaderStatuses().length > 0)) {
+            <ul class="conditions" [attr.aria-label]="t('dungeon.hud.conditions')">
+                @if (weather(); as sky) {
+                <li class="chip weather-chip"><app-hud-icon name="weather" />{{ t(weatherKey(sky)) }}</li>
+                } @for (status of leaderStatuses(); track status.type) {
+                <li class="chip status-chip">
+                    <span class="status-icon"><img [src]="statusIconUrl(status.type)" alt="" /></span
+                    ><span class="chip-label">{{ statusLabel(status.type) }}</span>
+                </li>
+                }
+            </ul>
+            }
+        </ng-template>
+
+        <!--
+            The team cards (doc 69 §3 [A], ticket H5): one card per teammate
+            other than the leader, the AI allies first, then the multiplayer
+            peers, each a group named by the teammate, with their face. The
+            chevron under them folds the group to a row of faces with a thin
+            HP bar each (P, or the chevron; DungeonHudPrefs.partyCards);
+            folded, each face still carries its name and HP for a screen
+            reader. Rendered at the top of both rails, so solo and party
+            read the same.
+        -->
+        <ng-template #teamCards>
+            @if (hasCards()) {
+            <section class="team" [class.collapsed]="cardsCollapsed()" [attr.aria-label]="t('dungeon.hud.team.aria')">
+                <!-- No fold of its own since 2026-11-04: the party panel's
+                     collapse control (the overlay's, on the panel's right
+                     edge, and P) folds the whole panel, these rows with it. -->
+                <div id="dhud-team-cards" class="cards">
+                    @if (cardsCollapsed()) {
+                    @for (ally of store.allyEntities(); track ally.id) {
+                    <div class="mini" role="group" [attr.aria-labelledby]="'dhud-card-' + ally.id">
+                        <app-dungeon-hud-portrait
+                            class="mini-portrait"
+                            [species]="ally.speciesName"
+                            [shiny]="!!ally.isShiny"
+                            [down]="ally.stats.hp <= 0" />
+                        <span class="sr-only" [id]="'dhud-card-' + ally.id">{{ ally.speciesName }}</span>
+                        <span
+                            class="mini-track"
+                            role="img"
+                            [attr.aria-label]="miniLabel(ally.speciesName, ally.stats.hp, ally.stats.maxHp, ally.stats.hp <= 0)"
+                            ><span
+                                class="mini-fill"
+                                [attr.data-tone]="hpTone(ally.stats.hp, ally.stats.maxHp)"
+                                [style.width.%]="hpPercent(ally.stats.hp, ally.stats.maxHp)"></span
+                        ></span>
+                    </div>
+                    } @for (peer of session.peers(); track peer.peerId) {
+                    <div class="mini" role="group" [attr.aria-labelledby]="'dhud-card-' + peer.peerId">
+                        <app-dungeon-hud-portrait
+                            class="mini-portrait"
+                            [species]="peer.species"
+                            [shiny]="peer.shiny === 1"
+                            [down]="isDown(peer.peerId)" />
+                        <span class="sr-only" [id]="'dhud-card-' + peer.peerId">{{ peer.name }}</span>
+                        <span
+                            class="mini-track"
+                            role="img"
+                            [attr.aria-label]="miniLabel(peer.name, peer.hp, peer.maxHp, isDown(peer.peerId))"
+                            ><span
+                                class="mini-fill"
+                                [attr.data-tone]="hpTone(peer.hp, peer.maxHp)"
+                                [style.width.%]="hpPercent(peer.hp, peer.maxHp)"></span
+                        ></span>
+                    </div>
+                    }
+                    } @else {
+                    @for (ally of store.allyEntities(); track ally.id) {
+                    <div class="ally card" role="group" [attr.aria-labelledby]="'dhud-card-' + ally.id">
+                        <app-dungeon-hud-portrait
+                            class="portrait"
+                            [species]="ally.speciesName"
+                            [shiny]="!!ally.isShiny"
+                            [down]="ally.stats.hp <= 0" />
+                        <div class="card-body">
+                            <app-dungeon-hud-name-row
+                                class="ally-name"
+                                [attr.id]="'dhud-card-' + ally.id"
+                                [name]="ally.speciesName"
+                                [level]="ally.stats.level"
+                                [shiny]="!!ally.isShiny"
+                                [mega]="!!ally.megaForme"
+                                [capped]="ally.stats.levelCap !== undefined" />
+                            <app-dungeon-hud-meter
+                                layout="inline"
+                                [key]="t('dungeon.hud.hp')"
+                                [value]="ally.stats.hp"
+                                [max]="ally.stats.maxHp"
+                                [label]="
+                                    t('dungeon.hud.ally_hp_aria', {
+                                        name: ally.speciesName,
+                                        hp: ally.stats.hp,
+                                        max: ally.stats.maxHp,
+                                    })
+                                " />
+                            @if (ally.stats.hp <= 0 || (ally.statuses ?? []).length > 0) {
+                            <ul class="card-chips" [attr.aria-label]="t('dungeon.hud.conditions')">
+                                @if (ally.stats.hp <= 0) {
+                                <li class="chip down">{{ t('dungeon.hud.team.down') }}</li>
+                                } @for (status of ally.statuses ?? []; track status.type) {
+                                <li class="chip">{{ statusLabel(status.type) }}</li>
+                                }
+                            </ul>
+                            }
+                        </div>
+                    </div>
+                    }
             @for (peer of session.peers(); track peer.peerId) {
-            <div class="peer" [class.opponent]="isOpponent(peer.peerId)">
+            <div
+                class="peer card"
+                role="group"
+                [attr.aria-labelledby]="'dhud-card-' + peer.peerId"
+                [class.opponent]="isOpponent(peer.peerId)">
+                <app-dungeon-hud-portrait
+                    class="portrait"
+                    [species]="peer.species"
+                    [shiny]="peer.shiny === 1"
+                    [down]="isDown(peer.peerId)" />
+                <div class="card-body">
                 <!-- One line, always: the name gives way (ellipsis) to the
                      chips on the right, so a round chip changing from "…"
                      to "✓ Attack 1/2" never wraps the card taller -->
@@ -228,7 +388,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     <span class="sr-only">{{ mark.label }}. </span>
                     }
                     <app-rank-badge [rank]="rankBadge(peer)" />
-                    <span class="peer-label">{{ peer.name }}</span>
+                    <span class="peer-label" [id]="'dhud-card-' + peer.peerId">{{ peer.name }}</span>
+                    @if (peer.level) {
+                    <span class="level-pill">{{ t('dungeon.hud.level', { level: peer.level }) }}</span>
+                    }
                     @if (peer.peerId === floorSync.hostId()) {
                     <!-- The floor host (doc 51 §5): a crown for the eye, the
                          word for a screen reader. Never in town — hostId is
@@ -237,7 +400,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         class="host-chip"
                         role="img"
                         [attr.aria-label]="t('story.party.floor-host-label')"
-                        >👑</span
+                        ><app-hud-icon name="crown" /></span
                     >
                     }
                     @if (teamMarkFor(peer.peerId); as mark) {
@@ -257,7 +420,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         (click)="chat.toggleMute(peer.name)"
                         [attr.aria-pressed]="chat.isMuted(peer.name)"
                         [attr.aria-label]="t('story.party.mute', { name: peer.name })">
-                        <span aria-hidden="true">{{ chat.isMuted(peer.name) ? '🔇' : '🔈' }}</span>
+                        <app-hud-icon [name]="chat.isMuted(peer.name) ? 'muted' : 'speaker'" />
                     </button>
                     }
                     <span class="peer-chips">
@@ -278,7 +441,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                         class="danger-chip"
                         role="img"
                         [attr.aria-label]="t('story.party.enemy-near-label')"
-                        >⚔</span
+                        ><app-hud-icon name="combat" /></span
                     >
                     }
                     @if (roundChipFor(peer.peerId); as chip) {
@@ -291,7 +454,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     <span class="peer-where">{{ peer.species }} · {{ seatStateFor(peer.peerId) }}</span>
                     } @else {
                     <span class="peer-where">
-                        {{ peer.species }} · {{ locationLabel(peer) }}
+                        {{ peer.species }}@if (peerElsewhere(peer)) { · {{ locationLabel(peer) }} }
                         @if (peer.inCutscene) { · {{ t('story.party.in-scene') }} }
                     </span>
                     }
@@ -311,14 +474,27 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                      and a low bar cut into segments as well as turned red -->
                 <app-dungeon-hud-meter
                     class="peer-hp"
+                    layout="inline"
                     [key]="t('dungeon.hud.hp')"
                     [value]="peer.hp"
                     [max]="peer.maxHp"
                     [label]="t('story.party.hp', { hp: peer.hp, max: peer.maxHp })" />
+                @if (peerStatuses(peer).length > 0) {
+                <ul class="card-chips" [attr.aria-label]="t('dungeon.hud.conditions')">
+                    @for (status of peerStatuses(peer); track status) {
+                    <li class="chip">{{ statusLabel(status) }}</li>
+                    }
+                </ul>
+                }
+                </div>
             </div>
             }
-        </aside>
-        }
+                    }
+                </div>
+
+            </section>
+            }
+        </ng-template>
 
         <!--
             The third way into the Status panel (doc 30 §3.1). It hangs off
@@ -338,8 +514,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         -->
         <ng-template #statusEntry>
             @if (statusEntryShown()) {
-            <button type="button" libGameBtn variant="secondary" class="status-btn" (click)="openStatus()">
-                {{ t('story.status.open') }}
+            <button type="button" libGameBtn variant="secondary" class="status-btn" [attr.aria-label]="t('story.status.open')" (click)="openStatus()">
+                <app-hud-icon name="status" />
+                <span class="status-word" aria-hidden="true">{{ t('story.status.open') }}</span>
             </button>
             }
         </ng-template>
@@ -359,39 +536,105 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 pointer-events: none;
             }
 
-            /* Flows inside the HUD's right rail (dungeon-hud-overlay) so the
-               job tracker stacks naturally beneath it */
+            /* The top-left status panel (owner 2026-11-03): ONE panel of
+               the family for what is going on, the conditions and the
+               Status / Co-op buttons, where there used to be three boxes. */
+            /* Since 2026-11-04 a SECTION of the party panel (the overlay's
+               .side-panel draws the one frame round it, the leader's row
+               and the team's), not a panel of its own. */
             .sidebar {
                 display: flex;
                 flex-direction: column;
+                gap: 8px;
+                width: 100%;
+                min-width: 0;
+            }
+
+            .status-panel {
+                /* The sync chip's anchor */
+                position: relative;
+            }
+
+            /* Collapsed (sidenav-style): the state's icon, the buttons'
+               icons. Every word stays for a screen reader. */
+            :host(.compact) .state-word,
+            :host(.compact) .status-word,
+            :host(.compact) .coop-btn span,
+            :host(.compact) .conditions,
+            :host(.compact) .wait-line,
+            :host(.compact) .host-self,
+            :host(.compact) .turn-banner .danger-chip,
+            :host(.compact) .banner-line .round-no {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+            }
+
+            :host(.compact) .state-row,
+            :host(.compact) .rail-actions {
+                flex-direction: column;
+                align-items: center;
                 gap: 6px;
             }
 
-            /* The frame's colour is the state as well as the words: info for
-               a fight, gold for our move, ok for exploring. A panel of the
-               family otherwise, the frame recoloured. */
+            :host(.compact) .turn-banner {
+                align-items: center;
+                min-height: 0;
+                --hud-icon-size: 1.4em;
+            }
+
+            :host(.compact) .status-btn {
+                padding-inline: 6px;
+            }
+
+            .state-row {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                min-width: 0;
+            }
+
+            /* What is going on, in a colour AND a word AND an icon: blue for
+               a fight, gold for our move, green for exploring, the danger
+               rose when down. Inside the panel, so no frame of its own. */
             .turn-banner {
-                @include chrome.panel-frame;
-                border-color: var(--pmd-info);
-                padding: 5px 8px;
+                flex: 1 1 auto;
+                min-width: 0;
                 color: var(--pmd-info);
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                text-align: center;
-                /* Two lines tall whatever it says, so a fight starting or
-                   ending never resizes it (the wait slot below holds still
-                   for the same reason). Explicit line-height: the box is
-                   sized in lines, and the emoji in these strings come from
-                   the fallback face, whose normal line is taller. The
-                   min-height is the CONTENT's, so the panel's border-box is
-                   put back to content-box. */
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                /* Two lines tall whatever it says in a fight, so a fight
+                   starting or ending never resizes the panel (the wait slot
+                   below holds still for the same reason). */
                 display: flex;
                 flex-direction: column;
                 justify-content: center;
                 box-sizing: content-box;
                 line-height: 1.3;
-                min-height: calc(2 * 1.3 * 11px * var(--ui-font-scale, 1));
-                /* The sync chip's anchor */
-                position: relative;
+                min-height: calc(1.3 * 12px * var(--ui-font-scale, 1));
+                --hud-icon-size: 1.1em;
+            }
+
+            .banner-text, .banner-line {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                min-width: 0;
+            }
+
+            /* The co-op banner is two lines tall in or out of a fight, so a
+               fight starting or ending never resizes the panel. */
+            .mp .turn-banner {
+                min-height: calc(2 * 1.3 * 12px * var(--ui-font-scale, 1));
+            }
+
+            /* "In combat" is one phrase: never broken over two lines. */
+            .state-word {
+                font-weight: bold;
+                white-space: nowrap;
             }
 
             /* One line, never wrapped: a long list of names is cut short
@@ -431,13 +674,16 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .turn-banner.mine {
-                border-color: var(--pmd-gold-bright);
                 color: var(--pmd-gold-bright);
             }
 
             .turn-banner.roam {
-                border-color: var(--pmd-ok);
                 color: var(--pmd-ok);
+            }
+
+            /* Down outranks the rest: the way back is the thing to read */
+            .turn-banner.down {
+                color: var(--dhud-log-danger);
             }
 
             .round-no {
@@ -450,8 +696,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                below it when it comes, ticks or goes. The height is the
                content's, as on the banner. */
             .wait-line {
-                @include chrome.panel-frame;
-                padding: 4px 8px;
+                padding: 0;
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 display: flex;
@@ -494,17 +739,128 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-variant-numeric: tabular-nums;
             }
 
-            /* A teammate: the AI ally's pill (dungeon-status-panel), with
-               the rail's extras. Name row, where they are, then the same
-               HP meter the ally has. */
-            .peer {
-                @include chrome.panel-frame;
+            /* The team (owner 2026-11-04): rows under the leader's, in the
+               same panel. A teammate's face is smaller than the leader's and
+               indented by the difference, so every HP bar in the panel
+               starts at the same x (chrome.$member-*). */
+            .team {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
-                padding: 6px 10px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                min-width: 0;
+            }
+
+            .cards {
+                display: flex;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 8px;
+                min-width: 0;
+            }
+
+            .card,
+            .peer {
+                display: flex;
+                align-items: flex-start;
+                gap: chrome.$member-gap;
+                box-sizing: border-box;
+                min-width: 0;
+                padding-left: chrome.$member-indent;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: chrome.$line-height;
+                color: var(--dhud-text);
+            }
+
+            .portrait {
+                flex: none;
+                width: chrome.$member-face;
+                height: chrome.$member-face;
+                border: 1px solid var(--dhud-frame);
+                border-radius: 50%;
+            }
+
+            .card-body {
+                display: flex;
+                flex-direction: column;
+                gap: 3px;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            .ally-name {
+                --dhud-name-px: 11px;
+                --dhud-level-px: 9px;
+            }
+
+            .card-body app-dungeon-hud-meter {
+                --dhud-meter-track: 6px;
+            }
+
+            /* The level in the gold primary, as on the name row */
+            .level-pill {
+                flex: none;
+                font-size: calc(9px * var(--ui-font-scale, 1));
+                color: var(--dhud-level-text);
+            }
+
+            .card-chips {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .chip {
+                @include chrome.condition-chip(9px);
+            }
+
+            /* Down is a word in the chip as well as the grey face */
+            .chip.down {
+                font-weight: bold;
+                color: var(--dhud-log-danger);
+            }
+
+            /* Collapsed: a column of faces, a thin HP bar under each */
+            .team.collapsed .cards {
+                align-items: center;
+                gap: 8px;
+            }
+
+            .mini {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+                width: chrome.$member-face-compact-lead;
+            }
+
+            .mini-portrait {
+                width: chrome.$member-face-compact;
+                height: chrome.$member-face-compact;
+                border: 1px solid var(--dhud-frame);
+                border-radius: 50%;
+            }
+
+            .mini .mini-track {
+                align-self: stretch;
+            }
+
+            .mini-track {
+                @include chrome.bar-track(5px);
+            }
+
+            .mini-fill {
+                @include chrome.bar-fill(ok);
+            }
+
+            .mini-fill[data-tone='warn'] {
+                @include chrome.bar-tone(warn);
+            }
+
+            .mini-fill[data-tone='low'] {
+                @include chrome.bar-tone(low);
             }
 
             /* The name row is one line whatever its chips say: the name
@@ -563,7 +919,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 flex: none;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 font-weight: bold;
-                color: var(--dhud-hp-low);
+                color: var(--dhud-log-danger);
             }
 
             /* The rail is pointer-events: none so it never eats a click meant
@@ -629,8 +985,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .host-self {
-                @include chrome.panel-frame;
-                padding: 3px 8px;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 0;
                 color: var(--pmd-gold-bright);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: chrome.$line-height;
@@ -666,11 +1024,47 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                two stacked buttons cost the rail a teammate's HP row at
                1920x1080 in a fight, where it clips at the dock. */
             .rail-actions {
-                @include chrome.panel-frame;
-                padding: 4px;
                 display: flex;
                 flex-wrap: wrap;
-                gap: 4px;
+                gap: 6px;
+            }
+
+            /* The conditions row: the floor's weather (dashed, it is the
+               floor's, not yours) and your statuses, each a word. */
+            .conditions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            .conditions .chip {
+                @include chrome.condition-chip(9px);
+                --hud-icon-size: 1.1em;
+            }
+
+            .weather-chip {
+                border-style: dashed;
+                color: var(--dhud-text-dim);
+            }
+
+            /* Frame 0 of the same icon/ strip the badge above the sprite
+               plays (doc 30 §3.1): a square window over the strip's left. */
+            .status-icon {
+                display: block;
+                flex: none;
+                width: calc(13px * var(--ui-font-scale, 1));
+                height: calc(13px * var(--ui-font-scale, 1));
+                overflow: hidden;
+            }
+
+            .status-icon img {
+                display: block;
+                width: auto;
+                height: 100%;
+                image-rendering: pixelated;
             }
 
             /* The rail is pointer-events: none so it never eats clicks meant
@@ -679,10 +1073,15 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                font-family, so it fell back to the browser's serif. */
             .status-btn {
                 pointer-events: auto;
-                flex: 1 1 auto;
-                padding-inline: 8px;
+                flex: 0 0 auto;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding-inline: 10px;
+                --hud-icon-size: 1.15em;
+                min-height: var(--ui-target-min, 24px);
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: chrome.$line-height;
             }
 
@@ -698,9 +1097,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             /* Phone (a ~1000x460 design box held upright, a 200px rail): a
                teammate card keeps its name row and HP and drops the
                where / seal / ping line, which the Party status dialog has */
-            :host-context(.phone) .peer {
-                padding: 4px 10px 6px;
-                gap: 4px;
+            /* A phone's 240px panel: the Status button is its icon (its
+               name stays in aria-label), so the state word keeps one line. */
+            :host-context(.phone) .status-word {
+                display: none;
             }
 
             :host-context(.phone) .peer-detail {
@@ -729,6 +1129,37 @@ export class PartySidebarComponent implements OnDestroy {
     protected readonly store = inject(DungeonTurnStore);
     private readonly trans = inject(TranslationService);
     private readonly dialogService = inject(DialogService);
+    private readonly assets = inject(AssetService);
+
+    /**
+     * Which half this instance draws (owner 2026-11-03): `rail`, the one
+     * top-left status panel (what is going on, conditions, Status / Co-op),
+     * or `team`, the collapsible team section above the bottom bar.
+     */
+    readonly part = input<'rail' | 'team'>('rail');
+
+    /** The floor's weather, for the conditions row. */
+    protected readonly weather = computed(() => this.store.currentWeather());
+
+    /** The leader's conditions, for the conditions row. */
+    protected readonly leaderStatuses = computed(() => this.store.playerEntity()?.statuses ?? []);
+
+    protected weatherKey(type: WeatherType): string {
+        return weatherNameKey(type);
+    }
+
+    /**
+     * A condition chip's icon strip on the CDN: frame 0 of the badge the
+     * sprite plays (doc 30 §3.1). `alt=""` and a word beside it, always.
+     */
+    protected statusIconUrl(type: StatusType): string {
+        return this.assets.getAssetUrl(`icon/${STATUS_META[type].icon}.png`);
+    }
+
+    /** How many cards the team section holds (its tab says so). */
+    protected readonly cardCount = computed(
+        () => this.store.allyEntities().length + (this.session.isActive() ? this.session.peers().length : 0),
+    );
 
     /**
      * One-second heartbeat for the wait countdown. A signal, not a raw
@@ -785,16 +1216,60 @@ export class PartySidebarComponent implements OnDestroy {
     }
 
     /**
-     * Where a teammate is: the Square, the West Road, a district, or a dungeon
-     * floor. Every named place comes from the scene registry (doc 32 §6) —
-     * this used to be a switch that a new map had to be added to by hand, and
-     * a missing branch showed a teammate standing in the square as "B0F".
-     * The floor is the one label with a parameter, so it stays the fallback.
+     * Where a teammate is, in the words the party status dialog and the
+     * gate's setting-out strip use too (`locationLabelFor`, doc 69 §8.1):
+     * "Tiny Woods B3F", "Square", a region's name.
      */
     protected locationLabel(peer: PeerPresence): string {
-        const key = locationKeyFor(peer.location);
-        if (key) return this.t(key);
-        return this.t('story.party.location.floor', { floor: peer.floor });
+        return locationLabelFor(peer, (key, params) => this.t(key, params));
+    }
+
+    /**
+     * In a shared run a peer is on our floor by construction, so the card
+     * names where they are only when it differs (doc 69 §8.1): another
+     * floor, town, a scene.
+     */
+    protected peerElsewhere(peer: PeerPresence): boolean {
+        const inDungeon = peer.location === undefined || peer.location === 'dungeon';
+        return !inDungeon || peer.floor !== this.store.floorNumber();
+    }
+
+    /** A peer's statuses, from presence's comma-joined `st`. */
+    protected peerStatuses(peer: PeerPresence): StatusType[] {
+        return parsePresenceStatuses(peer.st);
+    }
+
+    protected statusLabel(type: StatusType): string {
+        return this.t(statusNameKey(type));
+    }
+
+    // ─── team cards (doc 69 §3 [A], ticket H5) ───
+
+    private readonly ui = inject(UiSettingsService);
+    private readonly layout = inject(PhoneLayoutService);
+
+    /** Anyone to draw a card for: an AI ally, or a peer. */
+    protected readonly hasCards = computed(
+        () => this.store.allyEntities().length > 0 || (this.session.isActive() && this.session.peers().length > 0),
+    );
+
+    protected readonly cardsCollapsed = computed(
+        () => this.ui.dungeonHudPrefs(this.layout.phone()).partyCards === 'collapsed',
+    );
+
+    protected hpPercent(hp: number, max: number): number {
+        return max > 0 ? clamp(Math.round((hp / max) * 100), 0, 100) : 0;
+    }
+
+    protected hpTone(hp: number, max: number): string {
+        return hudMeterTone('hp', this.hpPercent(hp, max));
+    }
+
+    /** A folded card's whole reading: "Bulbasaur, 13 of 22 HP", or "…, down". */
+    protected miniLabel(name: string, hp: number, max: number, down: boolean): string {
+        return down
+            ? this.t('dungeon.hud.team.down_aria', { name })
+            : this.t('dungeon.hud.team.card_aria', { name, hp, max });
     }
 
     /** "Round N" — plus "Match g of n" once a best-of series is running. */

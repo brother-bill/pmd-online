@@ -741,6 +741,7 @@ const TOWN_FEATURE_NAMES: Record<string, string> = {
     plot: 'Your own plot',
     post: 'The Trade Post',
     restaurant: "Spinda's Café",
+    oldwell: 'The Old Well',
 };
 
 export const REGION_TABLE: WikiTable = {
@@ -763,7 +764,11 @@ export const TOWN_FEATURE_TABLE: WikiTable = {
     headings: ['Place', 'Has a station?', 'Usual route', 'The slow route', 'Who mentions it in the Charter'],
     rows: TOWN_FEATURES.map(feature => [
         TOWN_FEATURE_NAMES[feature.id] ?? feature.id,
-        feature.station ? 'Yes — walk up to it' : 'No — it is part of the interface',
+        feature.station
+            ? 'Yes — walk up to it'
+            : feature.id === 'oldwell'
+              ? 'No — a story place, by the crossroads stone'
+              : 'No — it is part of the interface',
         gateText(feature.unlock),
         gateText(feature.slowPath),
         feature.keeper,
@@ -1223,7 +1228,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The town menu', paragraphs: [
                 'Tab, or START on a pad, opens the town menu anywhere in town. Escape opens it too — in the square, the Guild Grounds, the Landing, your plot and your house. The two exceptions are the Stadium, where Escape takes you back out, and Spinda’s Café, where it pauses the kitchen.',
                 `The menu has ${HUB_MENU_ROWS.length} rows: ${listAnd(HUB_MENU_ROWS)}. Team lists your party, each member opening the same Status panel the dungeon shows, then the Team Log, the combat log of your last expedition and Rename team. Online holds Co-op Status and, while the public town world is open to you, Zosma; when Zosma is not, Online opens Co-op Status straight away. Wiki opens this handbook without leaving the game. Settings covers sound, interface size and chat, and its Change controls button remaps any key or pad button.`,
-                'In a dungeon the same key opens the ground menu instead — Moves, Items, Party, Status and the rest.',
+                'In a dungeon the same key opens the ground menu instead: Moves, Items, Party, Co-op and Options. Throwing is an item’s own choice under Items, Status is a team member’s first choice under Party, and Unstuck sits in Options while a floor is live.',
             ], difference: 'The Bag in the town menu is for browsing. Eating and throwing are dungeon actions, so nothing in it is used up in town.' },
             { title: 'One door per place', paragraphs: [
                 'Anything a character in town looks after opens from that character, and only there: walk up and press E or Space (Ⓧ on a pad). Chansey’s desk in the square is where you change who is in your party, hand out held items and see your Pokémon storage, laid out as a box under your party. The town menu’s Team page shows your party but does not edit it.',
@@ -1608,7 +1613,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Experience and levels', paragraphs: [
                 'The killer takes full experience and every other party member takes half. That split is about your own allies; in a party of players it works differently, and Playing together explains how.',
                 'Levelling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
-                `The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated as BST² ÷ ${BALANCE.xpBstDivisor}, then scaled by enemy level and divided by ${BALANCE.xpYieldDivisor}. A catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle; that factor is the main-series one.`,
+                `The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated as BST² ÷ ${BALANCE.xpBstDivisor}, then scaled by the enemy’s level plus ${BALANCE.xpYieldLevelOffset} and divided by ${BALANCE.xpYieldDivisor}. A catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle; that factor is the main-series one.`,
                 'Level-ups can teach a move. When all four slots are full you are asked which to forget. Only moves the engine can actually perform are ever offered.',
                 `A move you forget is not gone. Electivire keeps a counter on the Guild Grounds and will give back any level-up move the Pokémon has already reached the level for, at ${BALANCE.relearnCost.toLocaleString('en')} Poké a move. Any team may use that page: it only hands back something the Pokémon already had.`,
                 `The same counter sells egg moves — the ones a line hatches knowing and can never learn at any level — at ${BALANCE.eggMoveCost.toLocaleString('en')} Poké each, to ${RANK_TIERS.find(t => t.tier === BALANCE.eggMoveRankTier)?.name ?? `tier ${BALANCE.eggMoveRankTier}`}-rank teams and up. They are read from the mainline egg list of the line's first form, so a Charizard is offered what a Charmander hatches with.`,

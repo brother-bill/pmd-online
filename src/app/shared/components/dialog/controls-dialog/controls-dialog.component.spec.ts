@@ -14,6 +14,7 @@ import {
     PLOT_ACTIONS,
     INPUT_ACTIONS,
     INPUT_ACTION_GROUPS,
+    DUNGEON_ACTIONS,
     findBindingConflict,
 } from '../../../config/input-bindings.config';
 import type { InputAction } from '../../../config/input-bindings.config';
@@ -154,6 +155,7 @@ describe('ControlsDialogComponent', () => {
             'Camp in 3D',
             'Fishing',
             'Colosseum',
+            'In a dungeon',
             'Everywhere',
         ]);
         const sprint = h.row('Sprint (hold)').textContent ?? '';
@@ -171,7 +173,7 @@ describe('ControlsDialogComponent', () => {
         const zoomIn = h.row('3D camera: zoom in').textContent ?? '';
         expect(zoomIn).toContain('Keyboard: =');
         expect(zoomIn).toContain('Controller: Right trigger (RT)');
-        expect(h.row('3D camera: recentre').textContent).toContain('Keyboard: C');
+        expect(h.row('3D camera: recenter').textContent).toContain('Keyboard: C');
         expect(names).not.toContain('3D camera: look left');
         expect(names).not.toContain('3D camera: look right');
         // The camp's camera turns between its stops (ticket #3303, B3D-10):
@@ -219,6 +221,104 @@ describe('ControlsDialogComponent', () => {
             .toEqual({ action: INPUT_ACTIONS.HOME_INTERACT, group: 'camp3d' });
         expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.CAMP_CAMERA_TURN_RIGHT, { button: LibGamepadButton.R3 }))
             .toEqual({ action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE, group: 'camp3d' });
+    });
+
+    describe('the dungeon HUD section (doc 69 §6.2, ticket F4)', () => {
+        it('lists the move, item and view keys under In a dungeon, in words', () => {
+            h = render();
+            const section = h.el.querySelector('section[data-group="dungeon"]')!;
+            const rows = [...section.querySelectorAll('.action-name')].map(n => n.textContent?.trim());
+            expect(rows).toEqual([
+                'Use move 1',
+                'Use move 2',
+                'Use move 3',
+                'Use move 4',
+                'Use quick item 1',
+                'Use quick item 2',
+                'Use quick item 3',
+                'Use quick item 4',
+                'Use quick item 5',
+                'Use quick item 6',
+                'Use quick item 7',
+                'Use quick item 8',
+                'Map size: small, large or hidden',
+                'Fold or unfold the team cards',
+                'Fold or unfold the battle log',
+                'Fold or unfold the requests',
+                "Move between the HUD's panels",
+            ]);
+            // Sprint is live in a dungeon too: named in the section's note, listed under Walking.
+            expect(section.querySelector('.hint')?.textContent).toContain('Sprint (hold)');
+            expect(h.row('Use move 1').textContent).toContain('Keyboard: 1');
+            expect(h.row('Use move 1').textContent).toContain('Controller: none');
+            expect(h.row('Use quick item 8').textContent).toContain('Keyboard: Shift + 8');
+            expect(h.row('Map size: small, large or hidden').textContent).toContain('Keyboard: M');
+            expect(h.row('Fold or unfold the team cards').textContent).toContain('Keyboard: P');
+            expect(h.row('Fold or unfold the battle log').textContent).toContain('Keyboard: L');
+            expect(h.row('Fold or unfold the requests').textContent).toContain('Keyboard: J');
+            const focus = h.row("Move between the HUD's panels").textContent ?? '';
+            expect(focus).toContain('Keyboard: F6');
+            expect(focus).toContain('Controller: Right stick press (R3)');
+            expect(h.change('Use move 1').getAttribute('aria-label')).toBe('Change Use move 1');
+        });
+
+        it('ships with no route shared inside the dungeon, Sprint and the report shortcut included', () => {
+            for (const action of DUNGEON_ACTIONS) {
+                const { keys, buttons } = DEFAULT_INPUT_BINDINGS[action];
+                for (const key of keys) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { key }), `${action} ${key}`).toBeNull();
+                for (const button of buttons) expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { button }), `${action} ${button}`).toBeNull();
+            }
+            // Doc 69 proposed View (SELECT) for the map; SELECT is chat and the report shortcut there.
+            expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.DUNGEON_MINIMAP].buttons).not.toContain(LibGamepadButton.SELECT);
+        });
+
+        it('refuses a dungeon key that another dungeon action holds, and says which', () => {
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.DUNGEON_FOLD_LOG, { key: 'm' })).toEqual({
+                action: INPUT_ACTIONS.DUNGEON_MINIMAP,
+                group: 'dungeon',
+            });
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.DUNGEON_MOVE_1, { key: 'b' })).toEqual({
+                action: INPUT_ACTIONS.SPRINT,
+                group: 'dungeon',
+            });
+        });
+
+        it('captures Shift+digit by its physical key, so it reads the same on every layout', () => {
+            h = render();
+            startCapture(h, 'Use quick item 3');
+            h.press('Shift', { shiftKey: true, code: 'ShiftLeft' });
+            // A US layout types "(" for Shift+9; the binding still says Shift + 9.
+            h.press('(', { shiftKey: true, code: 'Digit9' });
+            expect(h.bindings.keysFor(INPUT_ACTIONS.DUNGEON_ITEM_3)).toEqual(['shift+9']);
+            expect(h.row('Use quick item 3').textContent).toContain('Keyboard: Shift + 9');
+            // Shift+1 is quick item 1's, so it is refused for item 4, by name.
+            startCapture(h, 'Use quick item 4');
+            h.press('!', { shiftKey: true, code: 'Digit1' });
+            expect(h.bindings.keysFor(INPUT_ACTIONS.DUNGEON_ITEM_4)).toEqual(['shift+4']);
+            expect(h.notice()).toContain('Use quick item 1');
+            expect(h.notice()).toContain('In a dungeon');
+        });
+
+        it('answers a keyboard press and a pad press through the service', () => {
+            h = render();
+            const press = (key: string, code: string, shiftKey = false) =>
+                new KeyboardEvent('keydown', { key, code, shiftKey });
+            expect(h.bindings.actionFor(press('2', 'Digit2'), DUNGEON_ACTIONS)).toBe(INPUT_ACTIONS.DUNGEON_MOVE_2);
+            expect(h.bindings.actionFor(press('@', 'Digit2', true), DUNGEON_ACTIONS)).toBe(INPUT_ACTIONS.DUNGEON_ITEM_2);
+            // AZERTY: the unshifted key types "é", Shift types "2".
+            expect(h.bindings.actionFor(press('é', 'Digit2'), DUNGEON_ACTIONS)).toBe(INPUT_ACTIONS.DUNGEON_MOVE_2);
+            expect(h.bindings.actionFor(press('2', 'Digit2', true), DUNGEON_ACTIONS)).toBe(INPUT_ACTIONS.DUNGEON_ITEM_2);
+            expect(h.bindings.actionFor(press('F6', 'F6'), DUNGEON_ACTIONS)).toBe(INPUT_ACTIONS.DUNGEON_HUD_FOCUS);
+            expect(h.bindings.actionForButton(LibGamepadButton.R3, DUNGEON_ACTIONS)).toBe(INPUT_ACTIONS.DUNGEON_HUD_FOCUS);
+        });
+
+        it('binds a pad button to the map through the dialog', () => {
+            h = render();
+            startCapture(h, 'Map size: small, large or hidden');
+            h.pad(LibGamepadButton.L3);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MINIMAP)).toEqual([LibGamepadButton.L3]);
+            expect(h.row('Map size: small, large or hidden').textContent).toContain('Controller: Left stick press (L3)');
+        });
     });
 
     it('puts every action the service knows into some group', () => {

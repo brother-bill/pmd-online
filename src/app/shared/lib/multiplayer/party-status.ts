@@ -82,6 +82,9 @@ export interface PartyStatusPresence {
     badge: string;
     rankTier?: number;
     location?: PresenceLocation;
+    /** Party-only detail for the location line (doc 69 §8.1). */
+    dungeonId?: string;
+    placeKey?: string;
     floor: number;
     hp: number;
     maxHp: number;
@@ -115,6 +118,9 @@ export interface PartyStatusRow {
     level: number | null;
     /** Absent on an older peer's presence — the row falls back to the floor label. */
     location: PresenceLocation | undefined;
+    /** '' or absent on an older peer: `locationLabelFor` falls back to the floor. */
+    dungeonId?: string;
+    placeKey?: string;
     floor: number;
     inCutscene: boolean;
     registered: boolean;
@@ -186,6 +192,8 @@ function toRow(
         rankTier: finite(presence.rankTier),
         level: level > 0 ? level : null,
         location: presence.location,
+        ...(presence.dungeonId ? { dungeonId: presence.dungeonId } : {}),
+        ...(presence.placeKey ? { placeKey: presence.placeKey } : {}),
         floor: finite(presence.floor),
         inCutscene: presence.inCutscene === 1,
         registered: presence.vf === 1,

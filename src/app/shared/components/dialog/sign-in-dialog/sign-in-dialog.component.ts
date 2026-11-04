@@ -162,7 +162,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .gsi-host {
-                min-height: 44px;
+                min-height: calc(44 * var(--ui-real-px, 1px));
                 display: flex;
                 justify-content: center;
             }

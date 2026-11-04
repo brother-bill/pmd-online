@@ -89,6 +89,7 @@ import {
 } from './ability-engine';
 import {
     applyLevelUps,
+    applyLevelUpsWithSummary,
     chainForMove,
     levelForXp,
     linkAccuracyScale,
@@ -130,7 +131,7 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { alliesFrontToBack } from './ally-order';
-import { logLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, logLine, type LogLine, type LogParams } from './log-line';
 import { indefiniteItem } from '../../items/indefinite-item';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import type { PokemonConfig } from '../../../config/pokemon.config';
@@ -158,6 +159,7 @@ import { ItemUseHandler } from './item-use-handler';
 import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../dungeon-player/pmd-animation-driver';
+import { who } from './log-ref';
 
 /**
  * The two log keys this file says most often (doc 30 §1.7). Named so a
@@ -1345,7 +1347,7 @@ export class TurnEngine implements TurnEngineContext {
                 // the leader's own clock and says so, so this line stops.
                 playerAction = { type: 'wait' };
                 this.addMessage('dungeon.log.combat.too-slow', {
-                    name: this.playerAdapter.speciesName,
+                    name: who(this.playerAdapter),
                 });
                 this.store.syncEntities(this.snapshotEntities());
                 await this.delayMs(STATUS_SKIP_DELAY_MS);
@@ -1552,7 +1554,7 @@ export class TurnEngine implements TurnEngineContext {
                     const strikeChance = iqExtraStrikeChance(this.playerAdapter);
                     if (strikeChance > 0 && chance(strikeChance)) {
                         this.addMessage('dungeon.log.iq.extra-strike', {
-                            name: this.playerAdapter.speciesName,
+                            name: who(this.playerAdapter),
                         });
                         await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
                     } else if (abilityDoubleStrikes(this.playerAdapter, this.getWeather())) {
@@ -1564,7 +1566,7 @@ export class TurnEngine implements TurnEngineContext {
                         // not already fire, so the two never stack into three
                         // swings in one turn.
                         this.addMessage('dungeon.log.ability.strike-again', {
-                            name: this.playerAdapter.speciesName,
+                            name: who(this.playerAdapter),
                             ability: this.playerAdapter.stats.ability ?? '',
                         });
                         await this.tracked('player-extra-strike', this.executeAttackStrike(playerAction, false));
@@ -1612,7 +1614,7 @@ export class TurnEngine implements TurnEngineContext {
             // faints; a 0-HP mirror is a downed teammate awaiting revive.
             for (const ally of this.entityGrid.getAllAllies()) {
                 if (ally.stats.hp <= 0 && !ally.isRemotePeer) {
-                    this.addMessage(FAINTED, { name: ally.speciesName });
+                    this.addMessage(FAINTED, { name: who(ally) });
                     if (ally.playFaint) await this.tracked(`faint:${ally.id}`, ally.playFaint());
                     this.removeEntity(ally);
                 }
@@ -1865,7 +1867,7 @@ export class TurnEngine implements TurnEngineContext {
             const stuck = getItemDef(target.heldItem)?.name ?? target.heldItem;
             this.addMessage('dungeon.log.item.stuck-held', {
                 item: stuck,
-                name: target.speciesName,
+                name: who(target),
             });
             return;
         }
@@ -1889,12 +1891,12 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage(
             returned
                 ? logLine('dungeon.log.item.traded-held', {
-                      name: target.speciesName,
+                      name: who(target),
                       returned: getItemDef(returned)?.name ?? returned,
                       item: def.name,
                   })
                 : logLine('dungeon.log.item.gave-held', {
-                      name: target.speciesName,
+                      name: who(target),
                       item: def.name,
                   }),
         );
@@ -1932,7 +1934,7 @@ export class TurnEngine implements TurnEngineContext {
         if (refusal || !held) {
             this.addMessage(
                 heldTakeRefusalLogLine(refusal ?? 'nothing-held', {
-                    name: target.speciesName,
+                    name: who(target),
                     heldItem: held,
                     used: this.store.inventorySlots(),
                     max: this.store.bagCap(),
@@ -1951,7 +1953,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.addMessage('dungeon.log.item.took-held', {
             item: getItemDef(held)?.name ?? held,
-            name: target.speciesName,
+            name: who(target),
         });
         // The scene persists the empty slot to the roster doc
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId, itemKey: held });
@@ -2332,7 +2334,7 @@ export class TurnEngine implements TurnEngineContext {
 
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
-                this.addMessage(FAINTED, { name: ally.speciesName });
+                this.addMessage(FAINTED, { name: who(ally) });
                 // The ONE ally-defeat pipeline — the Reviver Seed prompt, the
                 // faint animation, removal, the annihilation check. A second
                 // death path here is how a revived partner ends up removed
@@ -2391,7 +2393,7 @@ export class TurnEngine implements TurnEngineContext {
                     enemy.stats.hp -= enemyTick.damage;
                     if (enemy.stats.hp <= 0) {
                         enemy.stats.hp = 0;
-                        this.addMessage(FAINTED, { name: enemy.speciesName });
+                        this.addMessage(FAINTED, { name: who(enemy) });
                         if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
                         this.removeEntity(enemy);
                     }
@@ -2433,7 +2435,7 @@ export class TurnEngine implements TurnEngineContext {
                         if (enemy.stats.hp <= 0) {
                             enemy.stats.hp = 0;
                             this.addMessage('dungeon.log.weather.fainted', {
-                                name: enemy.speciesName,
+                                name: who(enemy),
                                 weather: weatherTick ?? '',
                             });
                             if (enemy.playFaint) await this.tracked(`faint:${enemy.id}`, enemy.playFaint());
@@ -2536,7 +2538,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!charging) return null;
         entity.stats.charging = undefined;
         this.addMessage('dungeon.log.combat.unleashed', {
-            name: entity.speciesName,
+            name: who(entity),
             move: charging.moveName,
         });
         return {
@@ -2887,7 +2889,7 @@ export class TurnEngine implements TurnEngineContext {
 
         const scale = linkAccuracyScale(chain.length);
         this.addMessage('dungeon.log.move.linked-chain', {
-            name: this.playerAdapter.speciesName,
+            name: who(this.playerAdapter),
             chain: chain.join(' → '),
         });
         for (let step = 0; step < chain.length; step++) {
@@ -2941,9 +2943,9 @@ export class TurnEngine implements TurnEngineContext {
             if (this.isMoveSealed(adapter.id, moveName)) {
                 this.addMessage('dungeon.log.move.sealed', { move: moveName });
             } else if (categoryRefusal) {
-                this.addMessage(categoryRefusal, { name: adapter.speciesName, move: moveName });
+                this.addMessage(categoryRefusal, { name: who(adapter), move: moveName });
             } else if (this.mustStruggle(adapter, playerAction)) {
-                this.addMessage('dungeon.log.move.struggle', { name: adapter.speciesName });
+                this.addMessage('dungeon.log.move.struggle', { name: who(adapter) });
                 action = { ...playerAction, moveName: undefined };
                 refused = false;
             } else if (!playerAction.chargedRelease && !this.ppTracker.canUseMove(adapter.id, moveName)) {
@@ -2975,7 +2977,7 @@ export class TurnEngine implements TurnEngineContext {
             deferred,
         });
         if (!ticket) {
-            this.addMessage('dungeon.log.party.strike-lost', { name: adapter.speciesName });
+            this.addMessage('dungeon.log.party.strike-lost', { name: who(adapter) });
             await this.awaitAnimation(animDone, 'player-attack');
             return true;
         }
@@ -3066,12 +3068,12 @@ export class TurnEngine implements TurnEngineContext {
                 this.addMessage('dungeon.log.move.sealed', { move: moveName });
             } else if (categoryRefusal) {
                 this.addMessage(categoryRefusal, {
-                    name: this.playerAdapter.speciesName,
+                    name: who(this.playerAdapter),
                     move: moveName,
                 });
             } else if (this.mustStruggle(this.playerAdapter, playerAction)) {
                 this.addMessage('dungeon.log.move.struggle', {
-                    name: this.playerAdapter.speciesName,
+                    name: who(this.playerAdapter),
                 });
                 this.resolveMirrored(this.playerAdapter, playerAction, () =>
                     this.applyStruggleDamage(this.playerAdapter, playerAction),
@@ -3153,7 +3155,7 @@ export class TurnEngine implements TurnEngineContext {
             // Permanent (the ability's own clock is the counter), so it goes
             // under any timed slow rather than being wiped when that ends.
             raiseTravelSpeedBase(member.stats, 1);
-            this.addMessage('dungeon.log.ability.speed-boost', { name: member.speciesName });
+            this.addMessage('dungeon.log.ability.speed-boost', { name: who(member) });
         } else {
             this.speedBoostCounters.set(member.id, progress);
         }
@@ -3231,8 +3233,8 @@ export class TurnEngine implements TurnEngineContext {
         this.recordFatalDamage(target, { source: attacker.speciesName, move: 'Struggle', damage: STRUGGLE_POWER });
         target.stats.hp -= STRUGGLE_POWER;
         this.addMessage('dungeon.log.move.struggle-hit', {
-            name: attacker.speciesName,
-            target: target.speciesName,
+            name: who(attacker),
+            target: who(target),
             damage: STRUGGLE_POWER,
         });
 
@@ -3246,7 +3248,7 @@ export class TurnEngine implements TurnEngineContext {
         if (target.stats.hp <= 0) {
             target.stats.hp = 0;
             targetDefeated = true;
-            this.addMessage(FAINTED, { name: target.speciesName });
+            this.addMessage(FAINTED, { name: who(target) });
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
                 defeatedBy: attacker.id,
@@ -3257,7 +3259,7 @@ export class TurnEngine implements TurnEngineContext {
         // Struggle recoil
         this.recordFatalDamage(attacker, { source: 'Recoil', move: 'Struggle', damage: STRUGGLE_POWER });
         attacker.stats.hp -= STRUGGLE_POWER;
-        this.addMessage('dungeon.log.combat.recoil', { name: attacker.speciesName });
+        this.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
 
         return [
             {
@@ -4072,8 +4074,8 @@ export class TurnEngine implements TurnEngineContext {
         if (!slot) return;
         this.ppTracker.drainPP(killer.id, killingMove);
         this.addMessage('dungeon.log.trap.grudge-drained', {
-            name: defeated.speciesName,
-            killer: killer.speciesName,
+            name: who(defeated),
+            killer: who(killer),
             move: killingMove,
         });
     }
@@ -4094,7 +4096,7 @@ export class TurnEngine implements TurnEngineContext {
         this.recordFatalDamage(target, { source: trapName, damage });
         target.stats.hp = Math.max(0, target.stats.hp - damage);
         this.addMessage('dungeon.log.combat.took-damage-plain', {
-            name: target.speciesName,
+            name: who(target),
             damage,
         });
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -4106,7 +4108,7 @@ export class TurnEngine implements TurnEngineContext {
         if (target.stats.hp > 0) return false;
 
         if (target.isPlayer) return !(await this.handlePlayerDown());
-        this.addMessage(FAINTED, { name: target.speciesName });
+        this.addMessage(FAINTED, { name: who(target) });
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: 'trap' });
         if (target.playFaint) await this.tracked(`faint:${target.id}`, target.playFaint());
         this.removeEntity(target);
@@ -4231,7 +4233,7 @@ export class TurnEngine implements TurnEngineContext {
             return true;
         }
         if (!entity.id.startsWith('enemy-')) {
-            this.addMessage('dungeon.log.trap.scrambled-out', { name: entity.speciesName });
+            this.addMessage('dungeon.log.trap.scrambled-out', { name: who(entity) });
             return false;
         }
         EventBus.emit(AppEvents.ENTITY_DEFEATED, { entityId: entity.id, defeatedBy: 'trap' });
@@ -4500,7 +4502,7 @@ export class TurnEngine implements TurnEngineContext {
         const locked = encoredMove(entity);
         if (!locked || action.moveName === locked) return action;
         if (!this.canEntityUseMove(entity.id, locked)) return action;
-        this.addMessage('dungeon.log.move.encored', { name: entity.speciesName, move: locked });
+        this.addMessage('dungeon.log.move.encored', { name: who(entity), move: locked });
         return { ...action, moveName: locked };
     }
 
@@ -4865,7 +4867,7 @@ export class TurnEngine implements TurnEngineContext {
         const damp = abilitySuppressesExplosions(this.everyoneOnFloor());
         if (damp) {
             say('dungeon.log.ability.prevents-explosions', {
-                name: damp.speciesName,
+                name: who(damp),
                 ability: damp.stats.ability ?? '',
             });
             return 0;
@@ -4886,7 +4888,7 @@ export class TurnEngine implements TurnEngineContext {
             });
         }
         if (hit) {
-            say('dungeon.log.ability.aftermath', { name: defeated.speciesName });
+            say('dungeon.log.ability.aftermath', { name: who(defeated) });
         }
         return dmg;
     }
@@ -4941,7 +4943,7 @@ export class TurnEngine implements TurnEngineContext {
             ally.heldItem = nearest.itemKey;
             taken.push(nearest);
             this.addMessage('dungeon.log.ability.pickup', {
-                name: ally.speciesName,
+                name: who(ally),
                 item: indefiniteItem(nearest.itemKey),
             });
         }
@@ -5031,8 +5033,8 @@ export class TurnEngine implements TurnEngineContext {
                 });
                 victim.stats.hp = Math.max(0, victim.stats.hp - aura.damage);
                 this.addMessage('dungeon.log.ability.bad-dreams', {
-                    name: victim.speciesName,
-                    source: holder.speciesName,
+                    name: who(victim),
+                    source: who(holder),
                     ability: holder.stats.ability ?? '',
                 });
                 EventBus.emit(AppEvents.ENTITY_DAMAGED, {
@@ -5080,7 +5082,7 @@ export class TurnEngine implements TurnEngineContext {
         // "there was nowhere to put it" answer every caller handles.
         if (isRooted(entity)) {
             this.addMessage('dungeon.log.status.ingrain.anchored', {
-                name: entity.speciesName,
+                name: who(entity),
             });
             return false;
         }
@@ -5099,7 +5101,7 @@ export class TurnEngine implements TurnEngineContext {
         if (abilityResistsWarp(entity)) return false;
         if (isRooted(entity)) {
             this.addMessage('dungeon.log.status.ingrain.anchored', {
-                name: entity.speciesName,
+                name: who(entity),
             });
             return false;
         }
@@ -5839,7 +5841,7 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.dungeonState.pickUpItem(at.x, at.y);
         this.addMessage('dungeon.log.item.throw-caught', {
-            name: this.playerAdapter.speciesName,
+            name: who(this.playerAdapter),
             item: name,
         });
         EventBus.emit(AppEvents.ITEM_PICKED_UP, { x: at.x, y: at.y, itemKey, count });
@@ -6148,7 +6150,7 @@ export class TurnEngine implements TurnEngineContext {
         if (!seed) return false;
         this.store.removeFromInventory(seed.itemKey);
         this.applyRevive(target, seed.full);
-        this.addMessage(REVIVED, { item: seed.name, name: target.speciesName });
+        this.addMessage(REVIVED, { item: seed.name, name: who(target) });
         this.store.syncEntities(this.snapshotEntities());
         return true;
     }
@@ -6609,7 +6611,7 @@ export class TurnEngine implements TurnEngineContext {
 
         const newSpeed = SPEED_MOVES[moveName];
         if (newSpeed && raiseTimedTravelSpeedTo(entity.stats, newSpeed)) {
-            this.addMessage('dungeon.log.combat.speed-rose', { name: entity.speciesName });
+            this.addMessage('dungeon.log.combat.speed-rose', { name: who(entity) });
             // Play the "Double" speed-up animation if available
             if (entity.playSpeedUpAnim) {
                 await entity.playSpeedUpAnim();
@@ -6799,7 +6801,7 @@ export class TurnEngine implements TurnEngineContext {
         // to recruit), no Aftermath. Ahead of every one of those on purpose
         // — a decoy that paid out EXP would make Substitute a farm.
         if (defeated.isDecoy) {
-            this.addMessage('dungeon.log.combat.destroyed', { name: defeated.speciesName });
+            this.addMessage('dungeon.log.combat.destroyed', { name: who(defeated) });
             this.removeEntity(defeated);
             return;
         }
@@ -6818,7 +6820,7 @@ export class TurnEngine implements TurnEngineContext {
             if (seed) {
                 this.store.removeFromInventory(seed.itemKey);
                 this.applyRevive(defeated, seed.full);
-                this.addMessage(REVIVED, { item: seed.name, name: defeated.speciesName });
+                this.addMessage(REVIVED, { item: seed.name, name: who(defeated) });
                 this.store.syncEntities(this.snapshotEntities());
                 return;
             }
@@ -6902,12 +6904,13 @@ export class TurnEngine implements TurnEngineContext {
                 candidate.shiny
                     ? 'dungeon.log.recruit.offer-shiny'
                     : 'dungeon.log.recruit.offer',
-                { name: candidate.species },
+                // Not anyone's yet: the beaten wild asks (doc 69 §5.1)
+                { name: entityRef('neutral', candidate.species) },
             ),
         );
         const placement = await this.onWildRecruit(candidate);
         if (placement === 'party') {
-            this.addMessage('dungeon.log.recruit.joined', { name: candidate.species });
+            this.addMessage('dungeon.log.recruit.joined', { name: entityRef('ally', candidate.species) });
             // A pink column on the tile the new teammate stood up on
             // (doc 30 §3.3) — the recruit takes the fallen wild's tile, so
             // this is the same square the KO just played on.
@@ -6923,7 +6926,7 @@ export class TurnEngine implements TurnEngineContext {
                     iqMultitalentBonus(recruit),
                 );
         } else if (placement === 'storage') {
-            this.addMessage('dungeon.log.recruit.stored', { name: candidate.species });
+            this.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', candidate.species) });
         }
         this.store.syncEntities(this.snapshotEntities());
     }
@@ -7052,7 +7055,7 @@ export class TurnEngine implements TurnEngineContext {
             // Every party member's share lands in the log, not just the
             // leader's — the 50% ally split was invisible before
             this.addMessage('dungeon.log.exp.gained', {
-                name: member.speciesName,
+                name: who(member),
                 amount: gained,
             });
 
@@ -7064,7 +7067,7 @@ export class TurnEngine implements TurnEngineContext {
                 const levelAfter = bankedLevel(member.stats);
                 if (levelAfter > levelBefore) {
                     this.addMessage('dungeon.log.exp.level-up-banked', {
-                        name: member.speciesName,
+                        name: who(member),
                         level: levelAfter,
                     });
                 }
@@ -7074,12 +7077,15 @@ export class TurnEngine implements TurnEngineContext {
             const newLevel = levelForXp(member.stats.xp);
             if (newLevel > member.stats.level) {
                 const oldLevel = member.stats.level;
-                const result = applyLevelUps(member.stats, member.speciesName, newLevel);
+                const { result, summary } = applyLevelUpsWithSummary(member, newLevel);
                 this.addMessage('dungeon.log.exp.level-up', {
-                    name: member.speciesName,
+                    name: who(member),
                     level: result.newLevel,
                     hp: result.hpGained,
                 });
+                // Our own team only (remote peers were skipped above): the
+                // HUD's level-up panel. Local, never sent to the party.
+                if (summary) EventBus.emit(AppEvents.LEVEL_UP, summary);
                 await this.learnLevelUpMoves(member, oldLevel, newLevel);
             }
         }
@@ -7109,7 +7115,7 @@ export class TurnEngine implements TurnEngineContext {
                         );
                     }
                     this.addMessage('dungeon.log.move.learned', {
-                        name: entity.speciesName,
+                        name: who(entity),
                         move: moveName,
                     });
                     continue;
@@ -7125,12 +7131,12 @@ export class TurnEngine implements TurnEngineContext {
                             entity.moves[0];
                     }
                     this.addMessage('dungeon.log.move.replaced', {
-                        name: entity.speciesName,
+                        name: who(entity),
                         forgot: forget,
                         move: moveName,
                     });
                 } else {
-                    this.addMessage('dungeon.log.move.kept', { name: entity.speciesName });
+                    this.addMessage('dungeon.log.move.kept', { name: who(entity) });
                 }
             }
         }

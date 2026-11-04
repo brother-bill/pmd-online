@@ -1,5 +1,6 @@
 import type { DungeonGenerationResult } from '../types/dungeon-generation';
 import type { ScreenFlashPreset } from '../lib/dungeon/screen-flash';
+import type { LevelUpSummary } from '../lib/dungeon/progression/level-up-summary';
 
 export const AppEvents = {
     DUNGEON_GENERATED: 'dungeon-generated',
@@ -35,6 +36,9 @@ export const AppEvents = {
     ITEM_DROPPED: 'item-dropped',
     ITEM_STAT_BOOST: 'item-stat-boost',
     ITEM_IQ_GAIN: 'item-iq-gain',
+    /** One of OUR team grew a level or more (never a peer's or a foe's):
+     *  the HUD's level-up panel pops (owner brief 2026-11-04). */
+    LEVEL_UP: 'level-up',
     TRAP_TRIGGERED: 'trap-triggered',
     /** A trap was seen WITHOUT going off (Trap Seer, Trap Avoider, a
      *  floater) — the scene draws it exactly like a triggered one. */
@@ -270,6 +274,7 @@ export interface EventMap {
     /** A Gummi was eaten in-dungeon (doc 16); scene persists the
      *  type-derived IQ gain to the eater's roster entry. */
     [AppEvents.ITEM_IQ_GAIN]: { entityId: string; itemKey: string };
+    [AppEvents.LEVEL_UP]: LevelUpSummary;
     [AppEvents.TRAP_TRIGGERED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_REVEALED]: { x: number; y: number; trapType: string };
     [AppEvents.TRAP_DESTROYED]: { x: number; y: number; trapType: string };

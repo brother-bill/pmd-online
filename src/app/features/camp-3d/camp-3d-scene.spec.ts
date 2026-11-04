@@ -8,7 +8,6 @@ import { campPickupsFor } from '../../shared/config/camp-pickups.config';
 import { getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../shared/config/home.config';
 import { GRAPHICS_PRESET_ORDER, graphicsForQuality, graphicsPreset, type GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
-import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
 import { plantedFlower } from '../../shared/lib/home/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
@@ -376,7 +375,16 @@ describe('Camp3dScene — on the heightfield', () => {
         await run(scene, 1);
         const field = options.field;
         const pivotY = field.heightAt(28, 300) + CAMP_3D.view.pivotRise;
-        expect(scene.cameraState().y).toBeCloseTo(pivotY + STAGE_SET_CAMERA.startDistance * Math.cos(STAGE_SET_CAMERA.pitch), 6);
+        const feet = field.toWorld(28, 300);
+        const { pitch, startDistance } = CAMP_3D.camera;
+        const lens = scene.cameraState();
+        // On the start stop's ray out of that pivot; the arm may be shortened
+        // to keep the lens out of the bank's trees (clearArm), never lengthened.
+        const up = (lens.y - pivotY) / Math.cos(pitch);
+        expect(lens.x).toBeCloseTo(feet.x, 6);
+        expect((lens.z - feet.z) / Math.sin(pitch)).toBeCloseTo(up, 6);
+        expect(up).toBeGreaterThanOrEqual(CAMP_3D.cameraClear.arm.minLength - 1e-6);
+        expect(up).toBeLessThanOrEqual(startDistance + 1e-6);
         scene.dispose();
     });
 });

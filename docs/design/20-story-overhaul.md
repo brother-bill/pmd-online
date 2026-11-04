@@ -2,6 +2,16 @@
 
 _Provenance: **written by a fleet job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the fleet runner for fleet job #350 / ticket #151. It quotes an owner brief, so the PROBLEM is the owner's; the solution shape is the job's. Parts have shipped (ambient NPC dialog, the register, campaigns) — check §-by-§ before building from it_
 
+**Status (2026-11-03): partly stale.** Current: the diagnosis (§1), the
+register rules 8–11 (§3, the house style), the authoring rule (§4.4) and the
+ambient layer (§5, shipped as `shared/config/hub-chatter.ts`). Corrected on
+2026-11-03: the station table (§4.1), the visitor sprite (§5, §8) and the
+blocking gap (§7, closed by M-A). Superseded on 2026-11-03 by
+[doc 68](68-four-act-spine.md) (four-act spine; Act 2 approved 2026-11-03): the settled
+dex-order roster in §2 and the plan in §3 to rewrite every Keeper's line
+table. Not built: witnessed scenes (§6), standing (§7), Team Rascal (§4.3),
+the four visitor kinds (§8).
+
 _Status: first pass, 2026-09-08. Supersedes parts of
 [doc 13](13-story-and-narrative.md) — specifically §6's act↔rank-band beat maps
 and §10's hub-event list. Everything else in doc 13 stands and is quoted here
@@ -87,6 +97,12 @@ Everything below addresses 2, 3 and 4. Doc 21 addresses 1.
 | §14 Localisation rules | **Keep, non-negotiable** | Every line in this document is a `story.*` key. |
 | §15–16 Audience, scope honesty | **Keep** | |
 
+> **Superseded 2026-11-03 by [doc 68](68-four-act-spine.md) (four-act spine,
+> Act 2 approved 2026-11-03).** The owner condensed the story to four acts with a reachable ending
+> inside the first 30 to 40 dungeons. Not every legendary is used, and every
+> legendary as a boss in dex order is now a fallback, not the plan. The
+> paragraph below is kept as written.
+
 **The Keeper roster is not re-cast.** 103 legendaries/mythicals/UBs in strict
 National Dex order plus the Bidoof opener is a settled decision. This document
 changes how they *talk*; doc 21 changes how they are *reached*. Nobody is
@@ -138,6 +154,13 @@ longer balances. Things are leaving without being subtracted."* Under rules
 Same information, same dread, one aphorism, and a character. This is the
 rewrite pass every Keeper line table gets (doc 13 §11 Layer 1).
 
+> **Superseded in part 2026-11-03 by [doc 68](68-four-act-spine.md)
+> (four-act spine; Act 2 approved 2026-11-03).** Rules 8–11 stand for every new line. The plan to
+> give every one of the 103 Keepers a rewritten line table assumed the
+> dex-order gauntlet, which is now a fallback; doc 68 decides which Keepers
+> appear and at what tier. Mewtwo and Lugia are the two shipped Keepers
+> written under these rules (doc 61 §3.4).
+
 ## §4 The cast
 
 Twelve recurring hub NPCs, built on species **already placed in
@@ -156,8 +179,17 @@ are illustrative, keyed as `story.cast.<npc>.*`.
 | **Persian** — banker | `bank` | Silken contempt, quietly competent | The guild solvent, and credit for it | Ampharos's entire lamp theology; Chansey's "creative" filing | "Interest is only the world remembering it lent you something. …Yes. I did think of that myself." |
 | **Chansey** — team desk | `team` | Bureaucratic sincerity, amplified | Your paperwork. Correct. | Teams who renumber their roster mid-week | "Form 4-B, dear. …You've *done* Form 4-B. I watched you do it. I have the copy right here." |
 | **Wobbuffet** — quiz tent | `quiz` | Asks; never answers | To be asked who *he* is. Nobody has. | **Xatu**, professionally — "he *tells* them. That isn't the job." | "I don't tell you who you are. I ask. …That's the whole job. It's a good job." |
-| **Munchlax** — play together | `party` | Delighted, competitive, a terrible liar | A rematch with anyone who has beaten him | Nobody. Loves everyone. That is the joke — and it is what makes his tell honest (doc 21 §4) | "Best of three? …That's the same as best of one but longer. I like longer." |
+| **Munchlax** — the Play Yard | `yard` | Delighted, competitive, a terrible liar | A rematch with anyone who has beaten him | Nobody. Loves everyone. That is the joke — and it is what makes his tell honest (doc 21 §4) | "Best of three? …That's the same as best of one but longer. I like longer." |
 | **Manaphy** — Luminous Spring | `spring` | Tiny, imperious, genuinely ancient | To be taken seriously at the height it is | Being picked up. Croagunk picked it up once. | "You may approach. …You are already approaching. Stop that. Approach **properly**." |
+
+_Corrected 2026-11-03 against `HUB_CAST` (`shared/config/hub-chatter.ts`):
+Chimecho runs Play Together (`party`) and Munchlax keeps the Play Yard
+(`yard`, on the Guild Grounds), so his row above now names the yard.
+Wobbuffet runs the quiz tent; Xatu, who doc 13 §10 put there, runs the
+appraisal counter. The shipped cast is fifteen stations: the three Kecleon
+shops, Sudowoodo's Wares, Kangaskhan, Chansey, Persian, Wobbuffet, Chimecho,
+Munchlax, Manaphy, Ampharos, Pelipper, Marowak and Whiscash. Each one's
+current contract is in [doc 60](60-character-bible.md) §4._
 
 ### 4.2 Wandering cast
 
@@ -224,7 +256,10 @@ them; `needsCast` holds a `{{partner}}` line back until the cast resolves;
 axis; and `region` is absent until doc 21's regions exist. `visitor` and
 `standing` are implemented but unused — the visitor has no sprite in the
 square yet, and nothing writes a standing, so shipping lines for either
-would be writing about people who are not there. Speaker ids ARE hub station
+would be writing about people who are not there. _(Corrected 2026-11-03:
+the visitor now stands in the square. `hub-world.scene.ts` draws the day's
+visitor as a station and speaks its three persona lines. `visitor` is still
+unused by any chatter entry, and so are `standing` and `partyHasSpecies`.)_ Speaker ids ARE hub station
 keys: the one NPC identity the square already has, and the thing a bubble
 can be anchored to.
 
@@ -391,7 +426,20 @@ the local RxDB record is fine and an offline player never loses anything. It
 becomes catastrophic precisely when the player comes back online. Fixed by
 milestone **M-A** in doc 21 §7, which blocks this whole section.
 
+> **Closed (checked 2026-11-03).** M-A shipped as #27 ("the story record and
+> banked Poké survive a cloud restore"): `PmdProfileSchema` carries `story`,
+> `heroRosterId`, `partnerRosterId` and `bankMoney`, and
+> `SAVE_SCHEMA_VERSION` is 2 (`libs/pmd-contracts/src/save-schema.ts`). This
+> section is no longer blocked; standing is simply unbuilt.
+
 ## §8 The daily visitor, as fiction
+
+> **State on 2026-11-03.** Built: one visitor a day from `HUB_VISITOR_POOL`
+> (`libs/pmd-contracts/src/daily-gen.ts`, 24 species), each with a greeting,
+> a want and an opinion (`shared/config/daily-visitor.ts`), drawn in the
+> square as a station. Not built: the four kinds below, and tokens or keys.
+> The pool holds an Alakazam, a Charizard and a Tyranitar unrelated to Team
+> Alakazam (doc 61 §2.3).
 
 Mechanics are doc 21 §4; this is who they are and what they are for.
 
@@ -470,7 +518,7 @@ Cutting the whole of §5 leaves Act 1 and the spine untouched.
 - [ ] `story.standing` on the story record (optional field, identity migration, `EMPTY_RECORD` default) — `ChatterRequires.standing` reads it already (the record schema is passthrough, so the writer needs no migration); nothing writes one yet
 - [x] Team Log town page — shipped as **"Overheard in the square"**, the session log of ambient lines. This is also the ambient layer's accessible copy (bubbles are timed canvas text); standings-in-prose join the same page once a standing exists to print
 - [ ] `witnessed` actually written by the P2P scene path
-- [~] Cast line tables for all twelve station / wandering NPCs, keyed — the 14 station NPCs have keyed names and at least one line each (`hub-chatter.spec` fails if one goes silent); the wandering cast (Magnemite, the Bidoof gang, Team Rascal) has no sprite in the square yet
+- [~] Cast line tables for all twelve station / wandering NPCs, keyed — the 15 station NPCs (14 when this was written; 15 by 2026-11-03) have keyed names and at least one line each (`hub-chatter.spec` fails if one goes silent); the wandering cast (Magnemite, the Bidoof gang, Team Rascal) has no sprite in the square yet
 - [x] `validate-story-keys` reads config-module `keyBase` values
 - [x] **Offline:** the ambient layer performs no network call at all — every input is the local save plus the pure tables here, and `hub-chatter.service.spec` fails if `fetch` is so much as touched. A local read that fails leaves the square quiet, never stuck
 - [x] WCAG 2.2 AA on the shipped surfaces: chatter never takes focus or input (nothing to skip — it is scenery), every line is re-readable as text in the Team Log's `role="log"` list, and the bubble pop respects `prefers-reduced-motion`

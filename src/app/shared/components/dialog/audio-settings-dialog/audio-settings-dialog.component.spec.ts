@@ -24,6 +24,8 @@ import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.compone
 import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
+import { SaveSlotsService } from '../../../../core/services/save-slots/save-slots.service';
+import { saveSlotsStub } from '../../../../core/services/save-slots/save-slots.testing';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as {
     accountMethods: Record<string, string>;
@@ -66,6 +68,8 @@ function configureSettings(
             { provide: PmdAuthService, useValue: { isSignedIn: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
             { provide: DebugToolsService, useValue: { canUseDevSettings: () => devSettingsOpen } },
+            // The save slots section reads the save and the run (its own spec covers it).
+            { provide: SaveSlotsService, useValue: saveSlotsStub() },
         ],
     });
     // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);
@@ -310,6 +314,20 @@ describe('Settings Language', () => {
         expect(group.closest('.row')?.previousElementSibling?.id).toBe('always-daytime-hint');
     });
 
+    it('offers "Read battle log aloud" (doc 69 §6.1, H8): Important by default, a native radio group, persisted once picked', async () => {
+        await open();
+        const aloud = [...document.querySelectorAll<HTMLInputElement>('input[name="pmd-read-aloud"]')];
+        expect(aloud.map(radio => radio.value)).toEqual(['off', 'important', 'everything']);
+        expect(aloud.find(radio => radio.checked)?.value).toBe('important');
+        const group = aloud[0].closest<HTMLElement>('[role="radiogroup"]')!;
+        expect(document.getElementById(group.getAttribute('aria-labelledby')!)).not.toBeNull();
+        expect(group.getAttribute('aria-describedby')).toBe('read-aloud-hint');
+        aloud[2].click();
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(settings.readLogAloud()).toBe('everything');
+        expect(JSON.parse(localStorage.getItem('pmd:ui-settings')!)).toMatchObject({ readLogAloud: 'everything' });
+    });
+
     it('checks the running language until the player picks one, with no restart on offer', async () => {
         await open('es');
         expect(radios().find(radio => radio.checked)?.value).toBe('es');
@@ -352,7 +370,7 @@ describe('Settings Language', () => {
         expect(restartButton()).not.toBeNull();
     });
 
-    it('is in the d-pad walk: each language, then the restart, and A picks', async () => {
+    it('is one row of the d-pad walk: down lands on the pick, right changes it, down leaves', async () => {
         await open();
         const pad = (button: number): void => {
             const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(button));
@@ -362,16 +380,91 @@ describe('Settings Language', () => {
         document.querySelector<HTMLInputElement>('#always-daytime-toggle')!.focus();
         pad(LibGamepadButton.DPAD_DOWN);
         expect(document.activeElement).toBe(radios()[0]);
-        pad(LibGamepadButton.DPAD_DOWN);
+        pad(LibGamepadButton.DPAD_RIGHT);
         expect(document.activeElement).toBe(radios()[1]);
-        pad(LibGamepadButton.A);
         await TestBed.inject(ApplicationRef).whenStable();
         expect(settings.language()).toBe('es');
-        pad(LibGamepadButton.DPAD_DOWN);
+        // Down leaves the row: past the other languages, to the restart
         pad(LibGamepadButton.DPAD_DOWN);
         expect(document.activeElement).toBe(restartButton());
         pad(LibGamepadButton.A);
         expect(reload).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * Owner, 2026-11-04: "Using UP/DOWN LEFT/RIGHT moves the slider value. But
+ * its confusing for some people who think UP/DOWN would move them to the next
+ * UI row." Settings is a grid of rows: Up/Down walk the rows (DialogService's
+ * roving walk, which the d-pad already used), Left/Right change the value.
+ */
+describe('Settings rows: Up/Down walk, Left/Right adjust', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let registerAction: ReturnType<typeof vi.fn>;
+    let dialogs: DialogService;
+    let setMaster: ReturnType<typeof vi.fn>;
+
+    const press = (target: Element, key: string): KeyboardEvent => {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event;
+    };
+    const pad = (button: number): void => {
+        const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(button));
+        events.next({ type: 'down', action: registration![0] });
+    };
+
+    beforeEach(async () => {
+        events = new Subject();
+        registerAction = vi.fn();
+        configureSettings(registerAction, events);
+        setMaster = vi.fn();
+        TestBed.overrideProvider(AudioSettingsService, { useValue: {
+            master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
+            setMaster, setMusic: vi.fn(), setSfx: vi.fn(),
+        } });
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('moves between rows on Up/Down and changes the slider on Left/Right', () => {
+        const master = document.querySelector<HTMLInputElement>('#vol-master')!;
+        const music = document.querySelector<HTMLInputElement>('#vol-music')!;
+        master.focus();
+
+        // Up/Down: the next row, the value untouched (arrow key, S, d-pad)
+        expect(press(master, 'ArrowDown').defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(music);
+        press(music, 'ArrowUp');
+        expect(document.activeElement).toBe(master);
+        press(master, 's');
+        expect(document.activeElement).toBe(music);
+        pad(LibGamepadButton.DPAD_UP);
+        expect(document.activeElement).toBe(master);
+        expect(master.value).toBe('50');
+        expect(setMaster).not.toHaveBeenCalled();
+
+        // Left/Right: the browser's own slider keys stay the slider's…
+        expect(press(master, 'ArrowRight').defaultPrevented).toBe(false);
+        // …and the d-pad and D nudge it one step, through the input binding
+        pad(LibGamepadButton.DPAD_RIGHT);
+        expect(master.value).toBe('55');
+        press(master, 'd');
+        expect(master.value).toBe('60');
+        expect(setMaster).toHaveBeenLastCalledWith(0.6);
+        expect(document.activeElement).toBe(master);
+        // Still a native slider: role, value and name are the browser's
+        expect(master.getAttribute('role')).toBeNull();
+        expect(master.labels?.[0].textContent?.trim()).toBe('Master');
     });
 });
 

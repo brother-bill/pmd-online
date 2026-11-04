@@ -13,7 +13,7 @@ export type LockReasonTranslate = (key: string, params?: Record<string, string |
  *
  * Ids never reach the player: a beat id is an engineering string, so "the
  * story hasn't taken you there yet" is both truer and kinder than printing
- * `act2.rayquaza-summons`.
+ * `act2.clash`.
  *
  * `alternatives > 1` means the reason came from an `any` — there is more
  * than one road in, and naming only the first would read as a chore-lock

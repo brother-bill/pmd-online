@@ -288,6 +288,46 @@ describe('team & guild register — the party as the first cells of one box of i
         dialog = ref.componentInstance as unknown as DialogInternals;
     });
 
+    it('says "no match" only when a filter narrowed storage to nobody, never under a box the party fills', async () => {
+        const component = dialog as unknown as { store: RosterQueryStore };
+        await windowOf(COLS);
+        const empty = () => pane().querySelector('.box-empty');
+        expect(empty()).toBeNull();
+
+        await component.store.patchFilters({ species: 'Nobodymon' });
+        await settle();
+        expect(storageCells()).toHaveLength(0);
+        expect(empty()?.textContent).toContain(enText('story.register.empty'));
+
+        await component.store.clearFilters();
+        await settle();
+        expect(empty()).toBeNull();
+
+        // Everyone is in the party (a new save: the leader and the partner):
+        // storage is empty, but nothing failed to match, and the party's
+        // cells are right there on the page (owner review, 2026-11-04).
+        type Query = Parameters<typeof applyRosterQuery>[1];
+        const original = save['queryRoster'] as (query: Query) => Promise<ReturnType<typeof applyRosterQuery>>;
+        save['queryRoster'] = (query: Query) =>
+            query.filters.shelf === 'storage' ? Promise.resolve(applyRosterQuery([], query)) : original(query);
+        await component.store.reload();
+        await settle();
+        expect(storageCells()).toHaveLength(0);
+        expect(partyCells()).toHaveLength(PARTY_CELLS);
+        expect(empty()).toBeNull();
+        expect(pane().textContent).not.toContain(enText('story.register.empty'));
+    });
+
+    it('labels the art status as a row of the detail pane, like Type and Ability', async () => {
+        await windowOf(COLS);
+        cell('mon-0001').focus();
+        await settle();
+        const row = [...pane().querySelectorAll<HTMLElement>('.detail .detail-row')].find(el =>
+            el.querySelector('app-species-art-note'),
+        )!;
+        expect(row.querySelector('.detail-key')?.textContent?.trim()).toBe(enText('story.register.detail.art'));
+    });
+
     it('filters registration visibly, resets pagination and keeps sorting and party actions', async () => {
         const component = dialog as unknown as {
             store: RosterQueryStore;

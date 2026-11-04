@@ -14,6 +14,7 @@ import { EventBus, AppEvents } from '../../../events';
 import { tileToWorld } from '../../../config/dungeon.config';
 import { resultImpactDelayMs, type CombatResult } from './combat-resolver';
 import { logLine } from './log-line';
+import { getPMDMove } from '../../pokemon-data';
 
 /** Capture PLAY_PARTICLE emissions for one call. */
 function captured(fn: () => void): object[] {
@@ -208,6 +209,60 @@ describe('combat-vfx — the one VFX emitter (local + peer replay parity)', () =
                 worldY: tileToWorld(3),
             },
         ]);
+    });
+});
+
+/**
+ * Where a move's particle plays, from its move data (owner 2026-11-03:
+ * Growl played over the Pokémon it lowered, not the one growling).
+ */
+describe('combat-vfx — the move VFX anchor', () => {
+    const user = { x: 2, y: 2 };
+    const foes = [{ x: 3, y: 2 }, { x: 2, y: 5 }];
+    /** The hits the resolver would hand over for `name` against each foe. */
+    function hitsFor(name: string, targets = foes) {
+        const move = getPMDMove(name);
+        const results = targets.map(target => ({
+            hit: true,
+            damage: 0,
+            messages: [],
+            targetDefeated: false,
+            particleKey: move.particleKey,
+            animationType: move.animationType,
+            vfxAnchor: move.vfxAnchor,
+            attackerPosition: { ...user },
+            targetPosition: { ...target },
+        })) as unknown as CombatResult[];
+        return vfxHitsFromResults(results);
+    }
+
+    it('reads the anchor off the move data: area and sound status moves anchor on the user', () => {
+        for (const name of ['Growl', 'Leer', 'Tail Whip', 'Roar', 'Screech', 'Sweet Scent', 'Rain Dance']) {
+            expect(getPMDMove(name).vfxAnchor, name).toBe('user');
+        }
+        // Aimed status, self buffs, and every attack keep their own anchor
+        for (const name of ['Hypnosis', 'Swords Dance', 'Thunder Wave', 'Tackle', 'Ember', 'Fling']) {
+            expect(getPMDMove(name).vfxAnchor, name).toBeUndefined();
+        }
+    });
+
+    it('Growl plays ONCE on the user and never on the Pokémon it reached', () => {
+        const events = captured(() => emitMoveVfx(hitsFor('Growl')));
+        expect(events).toEqual([
+            expect.objectContaining({ key: 'Growl', mode: 'once', worldX: tileToWorld(2), worldY: tileToWorld(2) }),
+        ]);
+    });
+
+    it('a projectile still travels to its target and a contact move still lands on it', () => {
+        const [ember] = captured(() => emitMoveVfx(hitsFor('Ember', [foes[0]]))) as Record<string, unknown>[];
+        expect(ember).toMatchObject({
+            mode: 'to',
+            worldX: tileToWorld(2),
+            targetWorldX: tileToWorld(3),
+            targetWorldY: tileToWorld(2),
+        });
+        const [tackle] = captured(() => emitMoveVfx(hitsFor('Tackle', [foes[0]]))) as Record<string, unknown>[];
+        expect(tackle).toMatchObject({ mode: 'once', worldX: tileToWorld(3), worldY: tileToWorld(2) });
     });
 });
 

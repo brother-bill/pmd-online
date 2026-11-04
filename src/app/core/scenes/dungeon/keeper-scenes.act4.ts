@@ -1,0 +1,642 @@
+import type { KeeperBeat, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
+import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
+import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
+import type { StoryProp } from '../base/story-backdrops';
+
+/**
+ * Act 4's Keeper scenes (doc 71 §4 to §6), Movements 1 to 3: Calyrex at the
+ * bottom of Apple Woods' story descent (the steeds, the meal, the little
+ * dance and the crossing), Enamorus at Tiny Meadow (optional), the Loyal
+ * Three on the three Paths (a chain snaps on each), Ogerpon in Uproar
+ * Forest, and Terapagos in Crystal Cave Depths (optional).
+ *
+ * Written to the voice sheets (doc 71 §14): Calyrex's rustle and regal
+ * "we", Glastrier's literal pride, Spectrier's state sandwiches, Enamorus's
+ * ribbons, Okidogi's RAWF., Munkidori's Ki-ki-ki., Fezandipiti's preening,
+ * Ogerpon's Gapon!, Terapagos's "Mm-hm."
+ *
+ * STORY scenes, as Acts 2 and 3's: `boss-encounters.config.ts` plays a
+ * `*_FIRST` only when the director hands the boss floor its Act 4 beat
+ * (`storyKeeperRow`), and the `*_REVISIT` once that beat has played. Keys
+ * live under `story.act4.<keeper>.*`.
+ *
+ * The crossing (A4-1b) is narrated over black inside Calyrex's outro, with
+ * the engine's `{ black }`, `{ pause }` and `{ prompt }` directions
+ * (`keeper-scene.ts`). The chain-snap staging (doc 71 §15 item 6: an
+ * overlay that breaks, a palette swap, slower text) is not built: the snap
+ * is narrated, and the voice change is in the words.
+ */
+
+const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, emotion });
+const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key, emotion });
+const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
+const narrator = (key: string): KeeperLine => ({ who: 'narrator', key });
+const glastrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:glastrier', key, emotion });
+const spectrier = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:spectrier', key, emotion });
+
+/** The plain gift line on a revisit, as Acts 1 to 3. */
+const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
+/** A Keeper's first-scene subtree root, `story.act4.<keeper>.first` (a root, not a line). */
+const firstScene = (keeper: string): string => `story.act4.${keeper}.first`;
+
+/** Harrowfield's shrine carrot (A4-1a): the beat having played is the carrot in the bag. */
+export const SHRINE_CARROT_BEAT = 'act4.harrowfield';
+
+// ─── Calyrex, Apple Woods (A4-1b, key scene, personal) ───
+
+/** The hero's answer to the crossing (doc 71 §13.2): a tone choice, line-swap only. */
+export const CROSSING_REPLY_CHOICE_ID = 'crossing-reply';
+export const CROSSING_REPLY_OPTIONS = ['asked', 'again', 'dance'] as const;
+
+const C = firstScene('calyrex');
+
+/** Calyrex, thinking out loud: Uxie's rule, made personal. Said after every reply. */
+const REVELATION: KeeperLine[] = [
+    k(`${C}.rev.1`),
+    k(`${C}.rev.2`, 'Sad'),
+    k(`${C}.rev.3`),
+    partner(`${C}.rev.4`, 'Determined'),
+    partner(`${C}.rev.5`, 'Sad'),
+    k(`${C}.rev.6`, 'Sad'),
+    narrator(`${C}.rev.7`),
+    // The descent's "there is more" (doc 68 §3.9): 59F, the story walked 20.
+    k(`${C}.rev.8`),
+];
+
+const CROSSING_REPLY: KeeperChoice = {
+    id: CROSSING_REPLY_CHOICE_ID,
+    promptKey: 'story.act4.calyrex.crossing-reply',
+    asker: 'partner',
+    options: CROSSING_REPLY_OPTIONS,
+    replies: {
+        asked: [partner(`${C}.reply.asked.1`, 'Sad'), ...REVELATION],
+        again: [partner(`${C}.reply.again.1`, 'Crying'), partner(`${C}.reply.again.2`, 'Sad'), ...REVELATION],
+        dance: [narrator(`${C}.reply.dance.0`), partner(`${C}.reply.dance.1`, 'Crying'), ...REVELATION],
+    },
+};
+
+const vow2 = (is: string): KeeperCondition => ({ choice: SECOND_VOW_CHOICE_ID, is });
+const yveltal = (is: string): KeeperCondition => ({ choice: YVELTAL_QUESTION_CHOICE_ID, is });
+
+export const CALYREX_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    cast: [
+        { id: 'glastrier', species: 'Glastrier', dexNo: 896, offset: { x: -2, y: 0 }, present: true },
+        { id: 'spectrier', species: 'Spectrier', dexNo: 897, offset: { x: 2, y: 0 }, present: true },
+    ],
+    intro: [
+        // The steeds (trimmable inside the scene, doc 71 §16a).
+        narrator(`${C}.intro.0`),
+        glastrier(`${C}.intro.1`, 'Determined'),
+        spectrier(`${C}.intro.2`, 'Determined'),
+        glastrier(`${C}.intro.3`),
+        spectrier(`${C}.intro.4`, 'Angry'),
+        glastrier(`${C}.intro.5`),
+        spectrier(`${C}.intro.6`, 'Angry'),
+        k(`${C}.intro.7`),
+        k(`${C}.intro.8`, 'Happy'),
+        k(`${C}.intro.9`, 'Worried'),
+        {
+            // The shrine carrot (A4-1a), if Harrowfield played.
+            when: { beat: SHRINE_CARROT_BEAT },
+            lines: [
+                hero(`${C}.carrot.1`),
+                k(`${C}.carrot.2`, 'Joyous'),
+                glastrier(`${C}.carrot.3`),
+                spectrier(`${C}.carrot.4`),
+            ],
+            otherwise: [partner(`${C}.no-carrot.1`), k(`${C}.no-carrot.2`, 'Happy')],
+        },
+    ],
+    challenge: [k(`${C}.challenge.1`)],
+    outro: [
+        // The meal, at the harvest table (a staged prop, art pass 2).
+        { prop: 'harvestTable' },
+        narrator(`${C}.meal.0`),
+        k(`${C}.meal.1`, 'Happy'),
+        narrator(`${C}.meal.2`),
+        partner(`${C}.meal.3`, 'Surprised'),
+        hero(`${C}.meal.4`),
+        partner(`${C}.meal.5`, 'Surprised'),
+        hero(`${C}.meal.6`),
+        partner(`${C}.meal.7`, 'Joyous'),
+        k(`${C}.meal.8`),
+        hero(`${C}.meal.9`, 'Worried'),
+        k(`${C}.meal.10`),
+        // "Show me.": the hero's choice to look, not a branch.
+        { prompt: `${C}.show` },
+        // The crossing (doc 13 §2's third twist), over black, second person.
+        { black: true },
+        narrator(`${C}.crossing.1`),
+        narrator(`${C}.crossing.2`),
+        narrator(`${C}.crossing.3`),
+        narrator(`${C}.crossing.4`),
+        narrator(`${C}.crossing.5`),
+        narrator(`${C}.crossing.6`),
+        { when: vow2('answered'), lines: [narrator(`${C}.crossing.7.answered`)] },
+        { when: vow2('both'), lines: [narrator(`${C}.crossing.7.both`)] },
+        { when: vow2('look'), lines: [narrator(`${C}.crossing.7.look`)] },
+        narrator(`${C}.crossing.8`),
+        narrator(`${C}.crossing.9`),
+        narrator(`${C}.crossing.10`),
+        { when: yveltal('admit'), lines: [narrator(`${C}.crossing.11.admit`)] },
+        { when: yveltal('deny'), lines: [narrator(`${C}.crossing.11.deny`)] },
+        { when: yveltal('silent'), lines: [narrator(`${C}.crossing.11.silent`)] },
+        { black: false },
+        // A long silence, no box.
+        { pause: 4000 },
+        { when: yveltal('admit'), lines: [partner(`${C}.after.admit`, 'Sad')] },
+        { when: yveltal('deny'), lines: [partner(`${C}.after.deny`, 'Sad')] },
+        { when: yveltal('silent'), lines: [partner(`${C}.after.silent`, 'Sad')] },
+        partner(`${C}.after.1`, 'Sad'),
+        partner(`${C}.after.2`, 'Crying'),
+    ],
+    outroChoice: CROSSING_REPLY,
+    reward: { money: 1000, key: `${C}.reward` },
+};
+
+export const CALYREX_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k('story.act4.calyrex.revisit.intro.1', 'Happy')],
+    challenge: [k('story.act4.calyrex.revisit.challenge.1')],
+    outro: [k('story.act4.calyrex.revisit.outro.1', 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Enamorus, Tiny Meadow (A4-1d, optional) ───
+
+const EN = firstScene('enamorus');
+
+export const ENAMORUS_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        k(`${EN}.intro.1`, 'Joyous'),
+        partner(`${EN}.intro.2`, 'Surprised'),
+        k(`${EN}.intro.3`, 'Happy'),
+        k(`${EN}.intro.4`),
+        k(`${EN}.intro.5`, 'Worried'),
+        k(`${EN}.intro.6`),
+    ],
+    challenge: [k(`${EN}.challenge.1`, 'Joyous')],
+    // The untied ribbon (read at the festival, A4-4a): the beat having played.
+    outro: [k(`${EN}.outro.1`), narrator(`${EN}.outro.2`)],
+    reward: { money: 1000, key: `${EN}.reward` },
+};
+
+export const ENAMORUS_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k('story.act4.enamorus.revisit.intro.1', 'Joyous')],
+    challenge: [k('story.act4.enamorus.revisit.challenge.1', 'Joyous')],
+    outro: [k('story.act4.enamorus.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── The Loyal Three, the Paths (A4-2b to A4-2d, key scenes) ───
+
+/**
+ * `loyal-mercy` (doc 71 §13.2), asked after each chain snaps. One story
+ * choice holds one answer, so the three are three ids, one per friend; the
+ * finale's waves (A4-5c) and Ogerpon (A4-3a) read each.
+ */
+export const LOYAL_MERCY_OPTIONS = ['kind', 'silent'] as const;
+export const LOYAL_THREE = ['okidogi', 'munkidori', 'fezandipiti'] as const;
+export type LoyalOne = (typeof LOYAL_THREE)[number];
+export function loyalMercyChoiceId(who: LoyalOne): string {
+    return `loyal-mercy-${who}`;
+}
+/** The prompt the three share: "It wasn't your fault." / "(Say nothing.)" */
+export const LOYAL_MERCY_PROMPT = 'story.act4.loyal-mercy.ask';
+
+/** All three answered `kind` (Ogerpon smells it on the masks). */
+export const LOYAL_MERCY_ALL_KIND: KeeperCondition = {
+    all: LOYAL_THREE.map(who => ({ choice: loyalMercyChoiceId(who), is: 'kind' })),
+};
+
+function loyalMercy(who: LoyalOne): KeeperChoice {
+    const base = `story.act4.${who}.first`;
+    return {
+        id: loyalMercyChoiceId(who),
+        promptKey: LOYAL_MERCY_PROMPT,
+        asker: 'hero',
+        options: LOYAL_MERCY_OPTIONS,
+        replies: {
+            // On `kind`, one more line as the chain takes them.
+            kind: [k(`${base}.kind.1`, 'Sad'), narrator(`${base}.pulled`)],
+            silent: [narrator(`${base}.pulled`)],
+        },
+    };
+}
+
+/** Each friend's mask (doc 71 §5): stone-grey, blue, red. */
+const LOYAL_MASK = { okidogi: 'maskCornerstone', munkidori: 'maskWellspring', fezandipiti: 'maskHearthflame' } as const satisfies Record<LoyalOne, StoryProp>;
+
+/**
+ * The shared staging (doc 71 §5, trimmed to its H form until the overlay
+ * exists): the fight; the chain glows and breaks; three lines as itself;
+ * the chain re-forms; the choice; the chain pulls it away toward the Chasm;
+ * the mask on the ground.
+ */
+function loyalOne(
+    who: LoyalOne,
+    mood: KeeperSceneSpec['mood'],
+    intro: KeeperLine[],
+    snap: KeeperLine[],
+): KeeperSceneSpec {
+    const base = `story.act4.${who}.first`;
+    return {
+        mood,
+        intro,
+        challenge: [k(`${base}.challenge.1`, 'Angry')],
+        outro: snap,
+        outroChoice: loyalMercy(who),
+        reward: { money: 1000, key: `${base}.reward` },
+        // The mask on the ground (a staged prop, art pass 2) while the line says it.
+        after: [{ prop: LOYAL_MASK[who] }, narrator(`${base}.mask`)],
+    };
+}
+
+const OK = firstScene('okidogi');
+export const OKIDOGI_FIRST: KeeperSceneSpec = loyalOne(
+    'okidogi',
+    'loud',
+    [
+        k(`${OK}.intro.1`, 'Angry'),
+        hero(`${OK}.intro.2`),
+        k(`${OK}.intro.3`),
+        k(`${OK}.intro.4`, 'Determined'),
+        partner(`${OK}.intro.5`, 'Worried'),
+        k(`${OK}.intro.6`, 'Angry'),
+    ],
+    [
+        narrator(`${OK}.snap.0`),
+        k(`${OK}.snap.1`, 'Worried'),
+        k(`${OK}.snap.2`, 'Sad'),
+        k(`${OK}.snap.3`, 'Pain'),
+        narrator(`${OK}.snap.4`),
+        k(`${OK}.snap.5`, 'Angry'),
+    ],
+);
+
+const MU = firstScene('munkidori');
+export const MUNKIDORI_FIRST: KeeperSceneSpec = loyalOne(
+    'munkidori',
+    'swift',
+    [
+        k(`${MU}.intro.1`, 'Happy'),
+        partner(`${MU}.intro.2`),
+        k(`${MU}.intro.3`, 'Joyous'),
+        k(`${MU}.intro.4`),
+    ],
+    [
+        narrator(`${MU}.snap.0`),
+        k(`${MU}.snap.1`, 'Sad'),
+        k(`${MU}.snap.2`, 'Sad'),
+        k(`${MU}.snap.3`, 'Worried'),
+        narrator(`${MU}.snap.4`),
+        k(`${MU}.snap.5`, 'Happy'),
+    ],
+);
+
+const FE = firstScene('fezandipiti');
+export const FEZANDIPITI_FIRST: KeeperSceneSpec = loyalOne(
+    'fezandipiti',
+    'playful',
+    [k(`${FE}.intro.1`, 'Happy'), hero(`${FE}.intro.2`), k(`${FE}.intro.3`, 'Joyous')],
+    [
+        narrator(`${FE}.snap.0`),
+        k(`${FE}.snap.1`, 'Sad'),
+        k(`${FE}.snap.2`, 'Sad'),
+        narrator(`${FE}.snap.3`),
+        k(`${FE}.snap.4`, 'Angry'),
+    ],
+);
+
+const revisitOf = (who: LoyalOne | 'ogerpon' | 'terapagos', mood: KeeperSceneSpec['mood']): KeeperSceneSpec => ({
+    mood,
+    intro: [k(`story.act4.${who}.revisit.intro.1`)],
+    challenge: [k(`story.act4.${who}.revisit.challenge.1`)],
+    outro: [k(`story.act4.${who}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+});
+
+export const OKIDOGI_REVISIT = revisitOf('okidogi', 'loud');
+export const MUNKIDORI_REVISIT = revisitOf('munkidori', 'swift');
+export const FEZANDIPITI_REVISIT = revisitOf('fezandipiti', 'playful');
+
+// ─── Ogerpon, Uproar Forest (A4-3a, key scene) ───
+
+const OG = firstScene('ogerpon');
+
+/**
+ * The Hiding mood (doc 13 §11) is told, not staged: there is no boss floor
+ * without its boss yet (doc 71 §15 item 7), so the three peeks and the cry
+ * are narrated and Ogerpon shimmers in on the third ('unseen').
+ */
+export const OGERPON_FIRST: KeeperSceneSpec = {
+    mood: 'unseen',
+    // The Hiding floor's peek, as a bush with the teal mask in it (art pass 2).
+    intro: [{ prop: 'maskBush' }, narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry')],
+    challenge: [k(`${OG}.challenge.1`, 'Worried')],
+    outro: [
+        hero(`${OG}.outro.1`),
+        k(`${OG}.outro.2`, 'Surprised'),
+        k(`${OG}.outro.3`, 'Surprised'),
+        partner(`${OG}.outro.4`, 'Happy'),
+        k(`${OG}.outro.5`, 'Inspired'),
+        k(`${OG}.outro.6`, 'Sad'),
+        k(`${OG}.outro.7`, 'Worried'),
+        k(`${OG}.outro.8`, 'Determined'),
+        {
+            // `loyal-mercy`, read: all three kind, or any silent.
+            when: LOYAL_MERCY_ALL_KIND,
+            lines: [k(`${OG}.mercy.kind`, 'Happy')],
+            otherwise: [k(`${OG}.mercy.silent`, 'Sad')],
+        },
+        k(`${OG}.outro.9`, 'Happy'),
+        k(`${OG}.outro.10`, 'Worried'),
+        partner(`${OG}.outro.11`, 'Happy'),
+        k(`${OG}.outro.12`, 'Joyous'),
+    ],
+    reward: { money: 1000, key: `${OG}.reward` },
+};
+
+export const OGERPON_REVISIT = revisitOf('ogerpon', 'unseen');
+
+// ─── Terapagos, Crystal Cave Depths (A4-3b, optional) ───
+
+const TE = firstScene('terapagos');
+
+/** A test, not a fight in spirit: the team breaks the shell. The Stellar Lamp is the beat. */
+export const TERAPAGOS_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k(`${TE}.intro.1`), k(`${TE}.intro.2`), k(`${TE}.intro.3`)],
+    challenge: [k(`${TE}.challenge.1`)],
+    // The Stellar Lamp over the hero's head as it is given (art pass 2).
+    outro: [narrator(`${TE}.outro.0`), k(`${TE}.outro.1`), { prop: 'stellarLamp', at: 'hero' }, narrator(`${TE}.outro.2`)],
+    reward: { money: 1000, key: `${TE}.reward` },
+};
+
+export const TERAPAGOS_REVISIT = revisitOf('terapagos', 'calm');
+
+// ─── Pecharunt, the Silent Chasm (A4-5c, A4-5d: the finale) ───
+
+/**
+ * Vow 3 (doc 13 §8, doc 71 §13.2): what the hero says as they fade. Asked
+ * on each client alone (`local`): it is each player's own goodbye to their
+ * own Partner (doc 71 §16.1). Read on the hill (A4-6c).
+ */
+export const THIRD_VOW_CHOICE_ID = 'vow-3';
+export const THIRD_VOW_OPTIONS = ['remember', 'thanks', 'count'] as const;
+
+/** The bell (doc 14 §6): the one ring of the campaign. A stand-in until the sourced SFX lands (doc 71 §15 item 20). */
+export const BELL_RING_SFX = 'EVT_Assembly_Bell';
+
+/** The Act 3 refusal (doc 70 A3-2a) and the Act 2 well reply it carries. */
+const REFUSAL_CHOICE_ID = 'refusal';
+const WELL_REPLY_CHOICE_ID = 'well-reply';
+
+const P = firstScene('pecharunt');
+const okidogi = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:okidogi', key, emotion });
+const munkidori = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:munkidori', key, emotion });
+const fezandipiti = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:fezandipiti', key, emotion });
+const uxie = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:uxie', key, emotion });
+const mesprit = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:mesprit', key, emotion });
+const azelf = (key: string, emotion?: string): KeeperLine => ({ who: 'cast:azelf', key, emotion });
+
+const refusal = (is: string): KeeperCondition => ({ choice: REFUSAL_CHOICE_ID, is });
+const vow1 = (is: string): KeeperCondition => ({ choice: FIRST_VOW_CHOICE_ID, is });
+const confession = (is: string): KeeperCondition => ({ choice: CONFESSION_REPLY_CHOICE_ID, is });
+const wellLine = (reply: string): KeeperCondition => ({ all: [refusal('well'), { choice: WELL_REPLY_CHOICE_ID, is: reply }] });
+
+/** The hero's farewell words, then the Partner lets go (the same for every answer). */
+const LETS_GO: KeeperLine[] = [narrator(`${P}.farewell.lets-go`)];
+
+const THIRD_VOW: KeeperChoice = {
+    id: THIRD_VOW_CHOICE_ID,
+    promptKey: 'story.act4.vow-3.ask',
+    asker: 'hero',
+    options: THIRD_VOW_OPTIONS,
+    replies: { remember: LETS_GO, thanks: LETS_GO, count: LETS_GO },
+    local: true,
+};
+
+/**
+ * Pecharunt (doc 71 A4-5c): the hoard, Phase 1 (Pecharunt and the re-bound
+ * Loyal Three, the descent's crew, `story-descents.config.ts`), then Phase 2
+ * scripted in the outro: Azelf's question, the Partner in the chains, the
+ * unbinding, the lake trio, "Keep it.", the farewell and Vow 3 (local), the
+ * bell, and the credits (A4-6a) over black.
+ *
+ * Phase 1 is played together; everything after it reads this client's own
+ * save, so each player hears their own Partner's words (doc 71 §16.1). The
+ * unbinding and the farewell are recorded by the boss floor after this
+ * scene's own beat (`BossEncounter.story.alsoPlays`), each only where it is
+ * due, which is what makes them personal.
+ *
+ * Staging gaps (doc 71 §15 item 20): the waves are one fight, not three
+ * (the friends' break lines are said after it); the lifting and the
+ * kitchen's lamp-yellow are narrated; the hero's bright fade is the room
+ * going white; the credits are a narrated roll, not stills.
+ */
+export const PECHARUNT_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    cast: [
+        { id: 'okidogi', species: 'Okidogi', dexNo: 1014, offset: { x: -2, y: 0 } },
+        { id: 'munkidori', species: 'Munkidori', dexNo: 1015, offset: { x: 2, y: 0 } },
+        { id: 'fezandipiti', species: 'Fezandipiti', dexNo: 1016, offset: { x: 0, y: -1 } },
+        { id: 'uxie', species: 'Uxie', dexNo: 480, offset: { x: -3, y: 1 } },
+        { id: 'mesprit', species: 'Mesprit', dexNo: 481, offset: { x: 3, y: 1 } },
+        { id: 'azelf', species: 'Azelf', dexNo: 482, offset: { x: 0, y: 2 } },
+    ],
+    intro: [
+        narrator(`${P}.intro.0`),
+        k(`${P}.intro.1`, 'Joyous'),
+        k(`${P}.intro.2`, 'Inspired'),
+        partner(`${P}.intro.3`, 'Determined'),
+        k(`${P}.intro.4`, 'Happy'),
+        k(`${P}.intro.5`),
+        hero(`${P}.intro.6`),
+        k(`${P}.intro.7`, 'Angry'),
+        k(`${P}.intro.8`, 'Joyous'),
+        hero(`${P}.intro.9`),
+        k(`${P}.intro.10`),
+        k(`${P}.intro.11`, 'Angry'),
+        // The Partner answers with their own words from the tower (`refusal`).
+        { when: refusal('trade'), lines: [partner(`${P}.refusal.trade`, 'Determined')] },
+        { when: wellLine('unwish'), lines: [partner(`${P}.refusal.well.unwish`, 'Determined')] },
+        { when: wellLine('met'), lines: [partner(`${P}.refusal.well.met`, 'Determined')] },
+        { when: wellLine('sit'), lines: [partner(`${P}.refusal.well.sit`, 'Determined')] },
+        { when: refusal('door'), lines: [partner(`${P}.refusal.door.1`), narrator(`${P}.refusal.door.2`)] },
+        // The re-bound three, dragged up by their chains.
+        narrator(`${P}.intro.12`),
+        { enter: 'okidogi' },
+        { enter: 'munkidori' },
+        { enter: 'fezandipiti' },
+    ],
+    challenge: [k(`${P}.challenge.1`, 'Angry')],
+    outro: [
+        // Each friend's wave breaks (`loyal-mercy` shortened it, Phase 1).
+        { enter: 'okidogi' },
+        { enter: 'munkidori' },
+        { enter: 'fezandipiti' },
+        narrator(`${P}.waves.0`),
+        okidogi(`${P}.waves.okidogi`, 'Pain'),
+        munkidori(`${P}.waves.munkidori`, 'Sad'),
+        fezandipiti(`${P}.waves.fezandipiti`, 'Sad'),
+        // ── Phase 2: scripted, no fight ──
+        { music: null },
+        narrator(`${P}.phase2.0`),
+        narrator(`${P}.phase2.1`),
+        // Azelf's question, verbatim (Vow 1, doc 68 §2.7).
+        k(`${P}.phase2.ask`),
+        { when: vow1('yes'), lines: [hero(`${P}.vow1.yes`)] },
+        { when: vow1('later'), lines: [hero(`${P}.vow1.later`)] },
+        { when: vow1('silent'), lines: [narrator(`${P}.vow1.silent.0`), partner(`${P}.vow1.silent.1`, 'Determined')] },
+        k(`${P}.phase2.2`, 'Sad'),
+        narrator(`${P}.phase2.3`),
+        partner(`${P}.phase2.4`, 'Determined'),
+        partner(`${P}.phase2.5`),
+        k(`${P}.phase2.6`, 'Sad'),
+        partner(`${P}.phase2.7`, 'Sad'),
+        // The Partner quotes the hero (`confession-reply`, doc 68 §2.9).
+        { when: confession('didnt-know'), lines: [partner(`${P}.confession.didnt-know`, 'Sad')] },
+        { when: confession('glad'), lines: [partner(`${P}.confession.glad`, 'Teary-Eyed')] },
+        { when: confession('paw'), lines: [partner(`${P}.confession.paw.1`, 'Sad'), partner(`${P}.confession.paw.2`, 'Teary-Eyed')] },
+        k(`${P}.phase2.8`, 'Worried'),
+        partner(`${P}.phase2.9`, 'Determined'),
+        // ── The unbinding ──
+        { music: BOSS_ENDING_BGM.dontEverForget },
+        narrator(`${P}.unbind.1`),
+        narrator(`${P}.unbind.2`),
+        narrator(`${P}.unbind.3`),
+        okidogi(`${P}.unbind.4`, 'Happy'),
+        narrator(`${P}.unbind.5`),
+        // The lake trio, at the edge of the light: Uxie remembers three.
+        narrator(`${P}.trio.0`),
+        { enter: 'uxie' },
+        { enter: 'mesprit' },
+        { enter: 'azelf' },
+        uxie(`${P}.trio.1`),
+        uxie(`${P}.trio.2`, 'Sad'),
+        mesprit(`${P}.trio.3`, 'Worried'),
+        azelf(`${P}.trio.4`),
+        // The hero remembers (the cold open's format; nothing named, nothing shown).
+        { black: true },
+        narrator(`${P}.remember.1`),
+        { black: false },
+        narrator(`${P}.mochi.0`),
+        // "Keep it.": the one option, written by the pen.
+        { prompt: `${P}.keep-ask` },
+        hero(`${P}.keep.1`, 'Determined'),
+        k(`${P}.keep.2`, 'Sad'),
+        hero(`${P}.keep.3`),
+        k(`${P}.keep.4`),
+        // ── The farewell (A4-5d): no jokes ──
+        { music: null },
+        narrator(`${P}.farewell.0`),
+        partner(`${P}.farewell.1`, 'Worried'),
+        partner(`${P}.farewell.2`, 'Crying'),
+        partner(`${P}.farewell.3`, 'Sad'),
+        partner(`${P}.farewell.4`, 'Teary-Eyed'),
+        partner(`${P}.farewell.5`, 'Teary-Eyed'),
+    ],
+    // Vow 3, then the room goes white (the engine's fade): the hero, going.
+    outroChoice: THIRD_VOW,
+    after: [
+        { white: true },
+        // The bell rings. For the first time.
+        { sfx: BELL_RING_SFX },
+        { pause: 1500 },
+        narrator(`${P}.bell.0`),
+        narrator(`${P}.bell.1`),
+        partner(`${P}.bell.2`, 'Teary-Eyed'),
+        partner(`${P}.bell.3`, 'Sad'),
+        // ── Credits (A4-6a): no beat, a narrated roll, over the guild ("The guild, some time later") ──
+        { black: true, backdrop: 'guild-hall' },
+        { music: BOSS_ENDING_BGM.endingTheme },
+        narrator(`${P}.credits.1`),
+        narrator(`${P}.credits.2`),
+        partner(`${P}.credits.3`),
+        narrator(`${P}.credits.4`),
+        partner(`${P}.credits.5`),
+        narrator(`${P}.credits.6`),
+        partner(`${P}.credits.7`, 'Happy'),
+        { music: BOSS_ENDING_BGM.epilogueTheme },
+        narrator(`${P}.credits.8`),
+        narrator(`${P}.credits.9`),
+    ] satisfies KeeperBeat[],
+};
+
+export const PECHARUNT_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k('story.act4.pecharunt.revisit.intro.1', 'Joyous')],
+    challenge: [k('story.act4.pecharunt.revisit.challenge.1')],
+    outro: [k('story.act4.pecharunt.revisit.outro.1', 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+/** The beats Pecharunt's scene plays besides its own (doc 71 §19 item 9), in order. */
+export const PECHARUNT_ALSO_PLAYS = ['act4.unbinding', 'act4.farewell'] as const;
+
+// ─── The Chasm's floors (A4-5a, A4-5b): story floor encounters ───
+
+
+/** A4-5a, Darkrai at the mouth, B1F: dark with nightmares, or lit with lamps (`darkrai-verdict`). */
+export const DARKRAI_MOUTH: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        {
+            when: { choice: DARKRAI_VERDICT_CHOICE_ID, is: 'concede' },
+            lines: [
+                narrator('story.act4.mouth.concede.0'),
+                k('story.act4.mouth.concede.1'),
+                narrator('story.act4.mouth.concede.2'),
+                k('story.act4.mouth.concede.3', 'Worried'),
+            ],
+            otherwise: [narrator('story.act4.mouth.condemn.0'), k('story.act4.mouth.condemn.1', 'Worried')],
+        },
+    ],
+    challenge: [],
+    outro: [],
+};
+
+
+/** A4-5b, the Lost and Found, B20F: the hoard's outer room, and Chime, bound, counting. */
+export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
+    mood: 'calm',
+    keeperName: 'Chime',
+    intro: [
+        narrator('story.act4.lost-and-found.0'),
+        narrator('story.act4.lost-and-found.1'),
+        // Without Tyranitar (the guest ally is not built): "One, two."
+        k('story.act4.lost-and-found.2', 'Sad'),
+        k('story.act4.lost-and-found.3', 'Sad'),
+        partner('story.act4.lost-and-found.4', 'Worried'),
+        k('story.act4.lost-and-found.5'),
+    ],
+    challenge: [],
+    outro: [],
+};
+
+/** Every Act 4 Keeper scene, for the key validator and the specs. */
+export const ACT4_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
+    CALYREX_FIRST,
+    CALYREX_REVISIT,
+    ENAMORUS_FIRST,
+    ENAMORUS_REVISIT,
+    OKIDOGI_FIRST,
+    OKIDOGI_REVISIT,
+    MUNKIDORI_FIRST,
+    MUNKIDORI_REVISIT,
+    FEZANDIPITI_FIRST,
+    FEZANDIPITI_REVISIT,
+    OGERPON_FIRST,
+    OGERPON_REVISIT,
+    TERAPAGOS_FIRST,
+    TERAPAGOS_REVISIT,
+    PECHARUNT_FIRST,
+    PECHARUNT_REVISIT,
+    DARKRAI_MOUTH,
+    CHIME_LOST_AND_FOUND,
+};

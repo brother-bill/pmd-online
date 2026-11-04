@@ -465,8 +465,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             /* One cell size for the dialog, so the arithmetic here and the
                directive's measurement cannot drift apart. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             /* Grid mode is size="full" — a counter is a workspace, and the
@@ -484,7 +484,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             }
 
             .money {
-                margin: 2px 0 6px;
+                margin: var(--ui-space-1) 0 var(--ui-space-3);
                 color: var(--pmd-gold-bright);
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 /* 💰 is not in Pokemon-MD, so this line is sized by the
@@ -494,7 +494,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 /* The bag counter rides the purse's line, at its far end */
                 display: flex;
                 align-items: baseline;
-                gap: 12px;
+                gap: var(--ui-space-5);
             }
 
             .capacity {
@@ -514,7 +514,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
 
             .tabs {
                 display: block;
-                margin-bottom: 8px;
+                margin-bottom: var(--ui-space-4);
             }
 
             /* Eleven shelves do not fit on one line, and a tab must never
@@ -612,7 +612,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                    the band it needs and the audit has nothing to argue with. */
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
                 cursor: pointer;
@@ -667,7 +667,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 bottom: 0;
                 padding: 0 1px;
                 background: rgba(0, 0, 0, 0.65);
-                border-radius: 2px;
+                border-radius: calc(2px * var(--ui-chrome, 1));
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.1;
                 color: #ffe082;
@@ -697,12 +697,12 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 z-index: 2;
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 box-sizing: border-box;
-                padding: 8px 10px;
+                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
                 background: rgba(12, 18, 38, 0.98);
                 border: 1px solid var(--pmd-gold, #d4af37);
-                border-radius: 6px;
+                border-radius: calc(6px * var(--ui-chrome, 1));
             }
 
             /* Top-right, out of the content's way, and a real named button:
@@ -711,8 +711,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 position: absolute;
                 top: 4px;
                 right: 4px;
-                min-width: calc(24px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -723,7 +723,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             .panel-head {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
             }
 
             .thumb.large {
@@ -735,7 +735,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 width: calc(56px * var(--ui-font-scale, 1));
                 height: calc(56px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
                 font-size: calc(20px * var(--ui-font-scale, 1));
                 line-height: 1;
@@ -753,7 +753,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             }
 
             .panel-sub {
-                margin: 2px 0 0;
+                margin: var(--ui-space-1) 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 opacity: 0.85;
@@ -769,7 +769,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             .panel-actions {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px;
+                gap: var(--ui-space-3);
             }
 
             .action {
@@ -778,7 +778,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                    every used font size, and a button whose box varies with
                    the pane zoom desynchronises the measured window. */
                 line-height: 1;
-                padding: 6px 12px;
+                padding: var(--ui-space-3) var(--ui-space-5);
             }
 
             .footer {
@@ -794,10 +794,9 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                    present its "flex: 1 1 auto" fills the row and this has
                    nothing to do. */
                 justify-content: flex-end;
-                gap: 8px;
-                margin-top: 4px;
-                padding-top: 4px;
-                border-top: 1px solid rgba(255, 255, 255, 0.25);
+                gap: var(--ui-space-4);
+                /* No rule of its own above it: the frame's foot band draws
+                   the divider and the padding (a second hr here doubled it). */
             }
 
             /* Two lines reserved, because a ware's preview is its whole
@@ -822,30 +821,30 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                out of the grid's measurement (doc 29 §6.1). */
             .info.info-top {
                 flex: 0 0 auto;
-                margin-bottom: 4px;
-                padding-bottom: 4px;
+                margin-bottom: var(--ui-space-2);
+                padding-bottom: var(--ui-space-2);
                 border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
             .actions {
                 display: flex;
-                gap: 4px;
+                gap: var(--ui-space-2);
                 flex: 0 0 auto;
             }
 
             .refresh {
                 flex: 0 0 auto;
-                padding: 6px 12px;
+                padding: var(--ui-space-3) var(--ui-space-5);
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
             .close {
                 flex: 0 0 auto;
-                padding: 6px 14px;
+                padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
             }
 
             .notice {
-                margin: 8px 0 0;
+                margin: var(--ui-space-4) 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 color: var(--pmd-info);

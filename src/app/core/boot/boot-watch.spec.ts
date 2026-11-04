@@ -123,7 +123,7 @@ describe("index.html's inline boot notice", () => {
 
         advance(TIMES.tickMs);
         expect(notice()?.hidden).toBe(false);
-        expect(part('.slow')?.textContent).toBe('Still loading — your connection to our servers is slow');
+        expect(part('.slow')?.textContent).toBe('Still loading: your connection to our servers is slow');
         expect(part('.step')?.textContent).toBe('Downloading the game…');
         expect(visible(part('.reload'))).toBe(false);
 

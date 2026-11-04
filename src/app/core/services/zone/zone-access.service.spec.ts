@@ -65,7 +65,7 @@ describe('ZoneAccessService', () => {
         const beats: Record<string, boolean> = {};
         const { service } = configure(beats);
         expect(await service.canVisit('legendary-island')).toBe(false);
-        beats['spine.act2.rayquaza-summons'] = true;
+        beats['spine.act2.clash'] = true;
         expect(await service.canVisit('legendary-island')).toBe(true);
         expect(await service.canVisit('final-island')).toBe(false);
         beats['spine.act3.the-road-north'] = true;

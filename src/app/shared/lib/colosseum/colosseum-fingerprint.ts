@@ -125,8 +125,20 @@ export function fingerprintProbe(): readonly { matchup: ColosseumMatchup; kits?:
     return PROBE;
 }
 
-/** The sim's fingerprint, as eight hex digits. Synchronous, about 50 ms. */
+let simVersion: string | null = null;
+
+/**
+ * The sim's fingerprint, as eight hex digits. Synchronous: the first call
+ * plays the probe (about 50 ms, several times that on a loaded host), and
+ * later calls return it, since the sim's code cannot change while the
+ * module is loaded. The run service asks on every bank load.
+ */
 export function colosseumSimVersion(): string {
+    simVersion ??= playProbe();
+    return simVersion;
+}
+
+function playProbe(): string {
     let h = 2166136261;
     for (const { matchup, kits } of PROBE) {
         for (let seed = 1; seed <= 4; seed++) {

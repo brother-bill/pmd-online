@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 
 /**
  * Hub Tab-menu state bridge (doc 08): the Angular overlay owns the menu;
@@ -46,6 +46,21 @@ export class HubMenuService {
      */
     sceneAllows(): boolean {
         return this.gate?.() ?? true;
+    }
+
+    /**
+     * The town scene running a scripted scene right now, published for the
+     * overlays that must step aside for it (the hub clock and the online
+     * badge, owner review 2026-11-04). Keyed by the scene that raised it,
+     * like the gate above and for the same handoff reason: the outgoing
+     * scene's shutdown must not clear a cutscene the incoming one started.
+     */
+    private readonly cutsceneOwner = signal<object | null>(null);
+    readonly cutscene = computed(() => this.cutsceneOwner() !== null);
+
+    setCutscene(owner: object, active: boolean): void {
+        if (active) this.cutsceneOwner.set(owner);
+        else if (this.cutsceneOwner() === owner) this.cutsceneOwner.set(null);
     }
 
     /**

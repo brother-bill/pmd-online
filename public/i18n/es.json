@@ -51,9 +51,9 @@
         "outage_description": "Puedes seguir jugando tu aventura local. Las funciones en línea se recuperarán automáticamente cuando vuelva el servicio."
     },
     "connection_health": {
-        "slow_title": "La conexión con los servidores del juego va lenta — reintentando",
+        "slow_title": "La conexión con los servidores del juego va lenta, reintentando",
         "slow_description": "Tu aventura sigue en este dispositivo. Puede que todo tarde más de lo normal en cargar.",
-        "unreachable_title": "No se puede conectar con los servidores del juego — reintentando",
+        "unreachable_title": "No se puede conectar con los servidores del juego, reintentando",
         "unreachable_description": "Tu aventura en este dispositivo sigue funcionando. Las funciones en línea volverán por sí solas.",
         "status_link": "¿Qué está pasando?",
         "dialog": {
@@ -68,7 +68,7 @@
         }
     },
     "boot_notice": {
-        "slow": "Sigue cargando — tu conexión con nuestros servidores va lenta",
+        "slow": "Sigue cargando: tu conexión con nuestros servidores va lenta",
         "progress": "{{step}} {{percent}} %",
         "stuck": "Esto está tardando mucho más de lo normal.",
         "retry": "Reintentar",
@@ -112,7 +112,7 @@
             "beat": "La historia aún no te ha llevado allí",
             "choice": "Otra decisión abrió un camino distinto",
             "unknown": "Aún no está abierto",
-            "or_other": "{{reason}} — u otra vía"
+            "or_other": "{{reason}}, u otra vía"
         },
         "region": {
             "the-hometown-wilds": {
@@ -208,22 +208,14 @@
                 "blurb": "Respondieron por ella una vez. Ahora responden por sí mismos."
             }
         },
-        "dialog_label": "Elige una mazmorra",
         "info": {
             "band": "Rango {{band}}",
             "rules_heading": "Reglas",
-            "party_heading": "Tu equipo",
-            "party_online": "Entráis juntos",
-            "party_online_note": "Los compañeros se quedan en casa en las expediciones en línea.",
-            "party_none": "Sin equipo: ¡completa primero el test!",
             "your_leader": "Tu líder",
-            "slot_leader": "Líder",
-            "slot_ally": "Aliado",
             "slot_you": "Tú",
             "slot_online": "En línea",
             "member_level": "Nv {{level}}",
             "member_level_capped": "Nv {{level}} → Nv {{cap}} (limitado)",
-            "bag_heading": "Bolsa",
             "bag_summary": "{{used}}/{{cap}} huecos usados · {{items}} objetos",
             "story_quests_heading": "Misiones de historia aquí",
             "story_quest_detail": "B{{floor}}F · {{money}}P + {{rp}} RP",
@@ -233,8 +225,6 @@
             "story_quest_expedition": "Tienes una expedición pendiente: termínala o abandónala antes de aceptar trabajos nuevos.",
             "story_quest_full": "Ya llevas {{max}} misiones: termina o abandona una primero.",
             "story_quest_duplicate": "Ya aceptada.",
-            "cancel": "Cancelar",
-            "enter": "¡Entrar!",
             "under_level": "Tu equipo es Nv {{team}}; esta mazmorra se recomienda para Nv {{recommended}}+.",
             "under_level_raid": "Tu equipo es Nv {{team}}; esta incursión se recomienda para Nv {{recommended}}+.",
             "label": {
@@ -324,12 +314,10 @@
             "claimed": "Reclamado",
             "time-left": "Quedan {{time}}",
             "time-unavailable": "Tiempo de reclamación no disponible",
-            "revalidate": "Quedan 0h 0m — actualiza para comprobar la reclamación",
+            "revalidate": "Quedan 0h 0m: actualiza para comprobar la reclamación",
             "my-sos": "Mi SOS",
             "status-open": "Abierto",
             "status-claimed": "Reclamado",
-            "status-rescued": "Rescatado",
-            "status-expired": "Caducado",
             "status-cancelled": "Cancelado",
             "withdraw-title": "¿Retirar tu SOS?",
             "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
@@ -536,7 +524,7 @@
             "bowtie-polka": "Pajarita de lunares",
             "clover-pin": "Broche de trébol",
             "feather-pin": "Broche de pluma",
-            "locked": "Bloqueado — {{how}}",
+            "locked": "Bloqueado: {{how}}",
             "earn": {
                 "cafe-day-5": "Sobrevive al día 5 de una temporada en el Café de Spinda",
                 "cafe-critic": "Sirve al crítico en el Café de Spinda",
@@ -601,7 +589,7 @@
             "party-result": "El grupo eligió: {{option}}"
         },
         "casino": {
-            "in-air": "{{bet}} Poké a {{side}} — en el aire…",
+            "in-air": "{{bet}} Poké a {{side}}, en el aire…",
             "flipping": "La moneda está en el aire…",
             "table-rules": "Reglas de la mesa",
             "tabs": "Elige un juego",
@@ -649,8 +637,8 @@
             "returned": "Devuelto: {{payout}} Poké",
             "stood": "Plantado",
             "dealing": "Repartiendo…",
-            "dealer-turn": "Turno de la banca — revelando la carta oculta",
-            "player-turn": "Tu turno — mano {{n}}",
+            "dealer-turn": "Turno de la banca: revelando la carta oculta",
+            "player-turn": "Tu turno: mano {{n}}",
             "settled": "Ronda terminada",
             "double": "Doblar (+{{bet}} Poké)",
             "split": "Dividir (+{{bet}} Poké)",
@@ -848,8 +836,7 @@
                     "1": "Vosotros. Sois el equipo que acaba de despejar el Bosque Diminuto.",
                     "2": "Antes de que pusierais un pie en él, ese bosque se había quedado en silencio. Ni cantos de pájaros. Ni viento. Un bosque no se detiene sin más.",
                     "3": "El bosque recuerda su canción. Buscad tus recuerdos sin separaros; ese silencio se extiende.",
-                    "4": "Un momento… ¿¡SE EXTIENDE!? No puedes soltar eso sin más y…",
-                    "5": "Hora de irse."
+                    "7": "Hora de irse."
                 },
                 "after": {
                     "1": "…Ni siquiera han firmado el libro de visitas."
@@ -1012,8 +999,7 @@
                     "4": "Ni siquiera sabes lo que cargas. …Interesante."
                 },
                 "hook": {
-                    "1": "Te faltan tus recuerdos humanos. Pero recuerdas cómo responder a un amigo. Interesante.",
-                    "2": "No eres el primero en ser llamado. Pregúntate quién te llamó."
+                    "1": "Te faltan tus recuerdos humanos. Pero recuerdas cómo responder a un amigo. Interesante."
                 },
                 "challenge": {
                     "1": "Sin respuesta. Entonces pondré a prueba la respuesta que eres. En pie."
@@ -1022,8 +1008,7 @@
                     "1": "Suficiente. …Peleas como algo que piensa quedarse. Bien.",
                     "2": "Yo recuerdo quién me creó. Cada rostro. Cada motivo. Ese recuerdo es lo único que poseo.",
                     "3": "Cruzar hasta aquí te costó tus recuerdos. Que falten no significa que hayan sido destruidos.",
-                    "4": "Ve al mar. Su Guardián puede mostrarte qué se salva al recordar juntos.",
-                    "5": "Cuando descubras quién te llamó — vuelve. Dime que valió la pena. Aquí estaré. Recordando."
+                    "4": "Ve al mar. Su Guardián puede mostrarte qué se salva al recordar juntos."
                 },
                 "reward": {
                     "1": "Algo brilla donde estaba el Guardián… (1.000 Poké)"
@@ -1058,8 +1043,8 @@
                 "1": "…Ahí atrás no dije nada. Tú tampoco. ¿Te diste cuenta?"
             },
             "wrongness1": {
-                "post": "SE BUSCA ESCOLTA — Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. — D.",
-                "cancel": "CANCELADO — Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. — D.",
+                "post": "SE BUSCA ESCOLTA: Busco un equipo que me acompañe a casa, por el viejo camino que pasa la Reliquia. Conozco la ruta. Es solo que últimamente prefiero no caminarla a solas. Firmado: D.",
+                "cancel": "CANCELADO: Recuerdo el camino a casa. Pero donde estaba, no hay nada. Perdón por las molestias. Firmado: D.",
                 "talk": "Hablar con tu compañero",
                 "partner": {
                     "1": "El camino ya no está, pero alguien lo recuerda. Tus recuerdos perdidos no son todo lo que eres.",
@@ -1142,11 +1127,11 @@
                     "2": "“Hoy no hay nada que merezca la pena importar”, dice el Kecleon verde. El morado suelta algo grosero sobre su gusto."
                 },
                 "name": "La Oficina de trueque",
-                "hint": "¡Aquí había una oficina de trueque! ¡Con licencia! ¡Precios justos! ¡Ochenta es ochenta! Cuando vuelva, la llevaré yo, como es debido. —Kecleon",
+                "hint": "¡Aquí había una oficina de trueque! ¡Con licencia! ¡Precios justos! ¡Ochenta es ochenta! Cuando vuelva, la llevaré yo, como es debido. Firmado: Kecleon",
                 "open": "Las persianas de la oficina de trueque están subidas. Kecleon ya está discutiendo sobre márgenes.",
                 "closed": "Un puesto cerrado con un tablero de precios descolorido. Alguien ha tachado “setenta y cinco” y ha escrito “OCHENTA”.",
                 "soon": "La oficina de trueque volverá a abrir con una expedición futura. Todos los intercambios tendrán licencia. Y serán a ochenta.",
-                "notice": "AVISO: La oficina de trueque HA VUELTO. Todos los precios, justos. Todas las bayas, con licencia. Él ya sabe quién es. —Kecleon"
+                "notice": "AVISO: La oficina de trueque HA VUELTO. Todos los precios, justos. Todas las bayas, con licencia. Él ya sabe quién es. Firmado: Kecleon"
             },
             "dojo": {
                 "closed": "Un edificio bajo con el escalón barrido y la puerta atrancada. Aquí pasaba algo cada mañana. La tranca no está cerrada con llave: simplemente pesa más que tú, por ahora.",
@@ -1161,9 +1146,9 @@
                     "closed": "El viejo dojo"
                 },
                 "name": "El Dojo",
-                "hint": "Antes el pueblo tenía un dojo. Entrenamiento, hecho despacio y bien. …Llegaré. Y él también. —Ampharos",
+                "hint": "Antes el pueblo tenía un dojo. Entrenamiento, hecho despacio y bien. …Llegaré. Y él también. Firmado: Ampharos",
                 "soon": "El suelo del dojo está barrido y los muñecos, listos. El entrenamiento se abrirá con una expedición futura.",
-                "notice": "AVISO: El dojo vuelve a estar encendido. El entrenamiento se hará despacio y BIEN. —Ampharos"
+                "notice": "AVISO: El dojo vuelve a estar encendido. El entrenamiento se hará despacio y BIEN. Firmado: Ampharos"
             },
             "pond": {
                 "closed": "…Zzz. Mrr. El estanque está cerrado, pequeño. El agua me recuerda, aunque nadie más lo haga… vuelve cuando hayas visto más mundo. O tráeme algo con sedal.",
@@ -1176,10 +1161,10 @@
                     "narrator": "El gris se levanta del agua. Algo enorme se agita en el bajío."
                 },
                 "name": "El Viejo Estanque",
-                "hint": "Hay un estanque. Fue MI estanque primero. Cuando el pueblo lo recuerde, podrás pescar en él. Como es debido. —Manaphy",
+                "hint": "Hay un estanque. Fue MI estanque primero. Cuando el pueblo lo recuerde, podrás pescar en él. Como es debido. Firmado: Manaphy",
                 "open": "El viejo estanque vuelve a brillar. Manaphy supervisa desde un junco, en altura.",
                 "soon": "El estanque recuerda que en él se pescaba. Las cañas, las ondas y los récords llegarán con una expedición futura.",
-                "notice": "AVISO: El viejo estanque está ABIERTO. Acercaos como es debido. —Manaphy"
+                "notice": "AVISO: El viejo estanque está ABIERTO. Acercaos como es debido. Firmado: Manaphy"
             },
             "chat": {
                 "badge": "Los Fareros hablan entre sí. Ese es todo el truco. Toma estas palabras: úsalas con amabilidad, y cada farol del camino arderá un poco más firme.",
@@ -1188,9 +1173,9 @@
                     "2": "La primera regla del gremio al hablar: luz, nunca calor."
                 },
                 "name": "Chat del Gremio",
-                "hint": "El gremio tuvo una vez un relé de mensajes para los equipos en ruta. El Reglamento 7-C lo aprobó. Era CORRECTO. Podría volver a serlo. —Pelipper",
+                "hint": "El gremio tuvo una vez un relé de mensajes para los equipos en ruta. El Reglamento 7-C lo aprobó. Era CORRECTO. Podría volver a serlo. Firmado: Pelipper",
                 "open": "El relé del gremio vuelve a funcionar: las voces de otros equipos en el aire de la tarde.",
-                "notice": "AVISO: El relé de mensajes del gremio está EN SERVICIO. Una hoja no es un mensaje. Un mensaje es un mensaje. —Pelipper"
+                "notice": "AVISO: El relé de mensajes del gremio está EN SERVICIO. Una hoja no es un mensaje. Un mensaje es un mensaje. Firmado: Pelipper"
             },
             "log": {
                 "title": "Diario del equipo",
@@ -1222,23 +1207,23 @@
                 "5": "Tercer estante. Nunca se perdió, cielo. Estaba esperando a que alguien lo pidiera.",
                 "6": "La Carta del Pueblo. Cada lugar que un pueblo de Fareros mantiene encendido. …Hemos mantenido menos de los que deberíamos. Me gustaría corregirlo. Despacio.",
                 "7": "(La Carta del Pueblo se ha copiado en tu Diario del equipo.)",
-                "notice": "AVISO: ¿Alguien ha visto el libro fundacional del gremio? Tapas verdes. Huele a aceite de farol. No acuso a nadie. —Ampharos"
+                "notice": "AVISO: ¿Alguien ha visto el libro fundacional del gremio? Tapas verdes. Huele a aceite de farol. No acuso a nadie. Firmado: Ampharos"
             },
             "yard": {
                 "name": "El Patio de juegos",
-                "hint": "¡Antes había un patio para jugar! ¡Al mejor de tres! …Al mejor de cinco. Cuando el pueblo lo recuerde, allí estaré. —Munchlax",
+                "hint": "¡Antes había un patio para jugar! ¡Al mejor de tres! …Al mejor de cinco. Cuando el pueblo lo recuerde, allí estaré. Firmado: Munchlax",
                 "open": "Munchlax ha pintado con tiza una pista nueva en el patio. Ya quiere la revancha.",
                 "closed": "Una pista cubierta de maleza. Líneas de tiza apenas visibles. Alguien ha estado practicando contra una valla, y mal.",
                 "soon": "El patio está barrido y la tiza es nueva. Los juegos llegarán con una expedición futura.",
-                "notice": "AVISO: ¡El Patio de juegos está abierto! Al mejor de tres, quien quiera. Es lo mismo que al mejor de uno, pero más largo. —Munchlax"
+                "notice": "AVISO: ¡El Patio de juegos está abierto! Al mejor de tres, quien quiera. Es lo mismo que al mejor de uno, pero más largo. Firmado: Munchlax"
             },
             "plot": {
                 "name": "La Parcela Asilvestrada",
-                "hint": "Hay una parcela registrada a nombre del gremio: Formulario 9-A, “vivienda, intención de”. Nadie presentó nunca la segunda página. Persian la presenta el día que el gremio acoge a un equipo nuevo; entonces el camino del oeste es tuyo. —Chansey",
+                "hint": "Hay una parcela registrada a nombre del gremio: Formulario 9-A, “vivienda, intención de”. Nadie presentó nunca la segunda página. Persian la presenta el día que el gremio acoge a un equipo nuevo; entonces el camino del oeste es tuyo. Firmado: Chansey",
                 "open": "La parcela está despejada y delimitada, cielo: al final del camino del oeste, saliendo recto de la plaza. Tu tienda ya está montada en ella.",
                 "closed": "Una cuerda cruza la verja, y un cartel desgastado: REGISTRADA, PENDIENTE DE… el resto se ha borrado. Chansey, archivando: “La escritura la entrega Persian, cielo, y solo lo hace cuando el gremio ha acogido a tu equipo como es debido. Después de tu ingreso, entonces.”",
                 "soon": "Chansey: “Este tablón es solo la copia del pueblo, cielo. La parcela está al final del camino del oeste: sal de la plaza hacia el oeste, la verja está abierta. Ahora mismo hay en ella: tu tienda, el poste para visitar a otros equipos y hierba que ya admite muebles. Las paredes vienen de Persian: una escritura de cabaña, comprada en el banco con dinero ahorrado allí, es la primera estancia que puedes decorar por dentro. Formulario 9-A, página dos, presentado.”",
-                "notice": "AVISO: Se libera una (1) parcela para vivienda. HABRÁ papeleo correcto de por medio. —Chansey"
+                "notice": "AVISO: Se libera una (1) parcela para vivienda. HABRÁ papeleo correcto de por medio. Firmado: Chansey"
             },
             "appraisal": {
                 "title": "Tasación de Xatu",
@@ -1264,11 +1249,11 @@
             },
             "restaurant": {
                 "name": "Café de Spinda",
-                "hint": "¡Un café! ¡Aquí mismo, en el pueblo! Zumos, guisos, de todo… en cuanto el pueblo recuerde dónde dejé la tetera. ¡Que alguien despeje el bosque y vuelva con hambre! —Spinda",
+                "hint": "¡Un café! ¡Aquí mismo, en el pueblo! Zumos, guisos, de todo… en cuanto el pueblo recuerde dónde dejé la tetera. ¡Que alguien despeje el bosque y vuelva con hambre! Firmado: Spinda",
                 "open": "Spinda tiene los fogones encendidos y la tetera cantando en el Recinto del Gremio. En la cocina caben cuatro.",
                 "closed": "La puerta del café está cerrada. Por la ventana se ve a Spinda dando vueltas despacio, intentando recordar dónde van las sartenes.",
                 "soon": "Spinda aún está pensando cuánto cobrar por un segundo fogón. Los récords y las mejoras llegarán con una expedición futura; por ahora, la mesa del chef es toda tuya.",
-                "notice": "AVISO: ¡El Café de Spinda ha abierto en el Recinto del Gremio! Cocina con amigos, da de comer al pueblo y cobra en Poké. —Spinda",
+                "notice": "AVISO: ¡El Café de Spinda ha abierto en el Recinto del Gremio! Cocina con amigos, da de comer al pueblo y cobra en Poké. Firmado: Spinda",
                 "special": "Hoy: {{dish}}",
                 "busy": "Ocupado: {{count}} dentro"
             },
@@ -1291,7 +1276,9 @@
                 "pachirisu": {
                     "1": "¿Te has enterado? ¡Un equipo volvió de una mazmorra con la bolsa llena de piedrecitas y nada más!",
                     "2": "Entierro bellotas a lo largo de este camino y luego olvido dónde. ¡Y luego las encuentro! Es como un regalo cada vez.",
-                    "3": "Los Terrenos del Gremio están justo subiendo este camino. Allí arriba todos se toman el entrenamiento MUY en serio."
+                    "3": "Los Terrenos del Gremio están justo subiendo este camino. Allí arriba todos se toman el entrenamiento MUY en serio.",
+                    "4": "¿Te has enterado? Me mochificaron. Ahora es una palabra. La inventé yo.",
+                    "5": "Mochificado. Dilo. Todo el mundo lo dice. ¿Te has enterado? Todo el mundo lo dice."
                 },
                 "buizel": {
                     "1": "¿Te vas de expedición? La puerta de la mazmorra está aquí mismo, camino abajo. Te echaría una carrera, pero acabo de comer.",
@@ -1414,9 +1401,9 @@
                 "intro": "Una excavación gratis al día. Diez segundos, nueve agujeros: golpea a cada Diglett que asome y no pierdas de vista a Dugtrio, que vale tres.",
                 "pot": "Bote de hoy: {{item}} y {{money}} Poké.",
                 "band": {
-                    "gold": "{{n}} pts — el bote entero.",
-                    "silver": "{{n}} pts — los Poké, sin el objeto.",
-                    "bronze": "{{n}} pts — la mitad de los Poké."
+                    "gold": "{{n}} pts: el bote entero.",
+                    "silver": "{{n}} pts: los Poké, sin el objeto.",
+                    "bronze": "{{n}} pts: la mitad de los Poké."
                 },
                 "clock": "Tiempo restante",
                 "time": "{{s}} s",
@@ -1431,11 +1418,11 @@
                 },
                 "keys": "Las flechas mueven, Intro golpea. Las teclas 1–9 golpean un agujero directamente.",
                 "start": "Empezar a cavar",
-                "done": "¡Tiempo! Puntos {{score}} — {{hits}} de {{pops}}. {{result}}",
+                "done": "¡Tiempo! Puntos {{score}}, {{hits}} de {{pops}}. {{result}}",
                 "spent": "Ya has cavado hoy. Puntos {{score}}. {{result}}",
                 "tier": {
                     "gold": "El bote entero es tuyo: {{item}} y {{money}} Poké.",
-                    "silver": "{{money}} Poké — el objeto se queda en la lata.",
+                    "silver": "{{money}} Poké. El objeto se queda en la lata.",
                     "bronze": "{{money}} Poké por el esfuerzo.",
                     "none": "Hoy nada, y no se ha perdido más que el intento."
                 }
@@ -1917,14 +1904,14 @@
             },
             "sync": {
                 "title": "Sincronización de nivel",
-                "open-title": "Tatami libre — sin sincronización",
+                "open-title": "Tatami libre: sin sincronización",
                 "bout": "A continuación: {{name}}",
                 "lede": "Marowak iguala el tatami. Quien pase del Nv. {{cap}} entra como copia limitada al Nv. {{cap}}: las copias se quedan en la puerta, así que nada de lo tuyo cambia.",
                 "moves-note": "Solo se limita el nivel. Los movimientos que les enseñaste, sus objetos y su CI van con ellos.",
                 "open-lede": "Sin sincronización: cada uno pelea a su propio nivel, con sus movimientos y objetos, y tu mochila viene contigo.",
                 "open-cost": "Por eso no demuestra nada ni paga nada: ni cinturón, ni tiques, ni premio de primera victoria. Está para que veas lo que tu equipo hace de verdad.",
                 "row-level-capped": "Nv. {{own}} → pelea al Nv. {{fight}}",
-                "row-level-kept": "Nv. {{own}} — pelea tal cual",
+                "row-level-kept": "Nv. {{own}}: pelea tal cual",
                 "row-moves-own": "Movimientos: {{moves}}",
                 "no-moves": "ninguno",
                 "none": "Nadie de tu equipo pasa del límite: todos pelean a su propio nivel.",
@@ -1943,15 +1930,15 @@
                 "locked": "Bloqueado: consigue antes el {{belt}}",
                 "open-mat": "Tatami libre",
                 "open-mat-on": "Activado: sin sincronización, tu mochila viene contigo y ganar no paga nada.",
-                "open-mat-off": "Desactivado: las reglas de la escalera — sincronización activa, sin mochila, cinturones y tiques cuentan."
+                "open-mat-off": "Desactivado: las reglas de la escalera (sincronización activa, sin mochila, cinturones y tiques cuentan)."
             },
             "spar": {
                 "empty": "Los tatamis están vacíos."
             },
             "belts": {
                 "lede": "Marowak barre el muro de honor cada mañana. Casi todo está en blanco.",
-                "held": "— conseguido",
-                "not-held": "— todavía no",
+                "held": "(conseguido)",
+                "not-held": "(todavía no)",
                 "opens": "Abre: {{rulesets}}",
                 "opens-nothing": "No abre nada más: el muro termina aquí.",
                 "prizes": "Premios de primera victoria",
@@ -2189,6 +2176,7 @@
                 "held": "Objeto",
                 "nothing": "Nada",
                 "hint": "Mueve el cursor sobre un Pokémon para verlo aquí.",
+                "art": "Arte",
                 "summary": "Nv. {{level}} · {{types}} · {{seal}}"
             }
         },
@@ -2441,7 +2429,7 @@
         "rps": {
             "title": "Piedra, papel o tijera",
             "station": {
-                "label": "Loudred — Juego de manos"
+                "label": "Loudred: Juego de manos"
             },
             "hub": {
                 "walk-up": "Loudred tiene los dos puños a la espalda y ya se lo está contando a alguien.",
@@ -2865,12 +2853,12 @@
                 "pick-something": "Elige una pieza de la paleta para colocarla.",
                 "selected": "{{item}} en la mano.",
                 "placed": "{{item}}: colocado.",
-                "set-complete": "Conjunto completo: {{set}} — {{effect}}",
+                "set-complete": "Conjunto completo: {{set}} ({{effect}})",
                 "sets": {
                     "progress": "{{placed}} / {{needed}}",
                     "missing": "Faltan: {{items}}",
                     "separator": ", ",
-                    "complete": "Completo — {{effect}}",
+                    "complete": "Completo: {{effect}}",
                     "action": "Colocar {{item}}",
                     "row-label": "{{set}}, {{progress}}, {{detail}}",
                     "all-placed": "Todas las piezas de {{set}} ya están en esta sala.",
@@ -4074,9 +4062,6 @@
                 "match": "Combate de entrenamiento",
                 "members": "Miembros del equipo"
             },
-            "in-combat": "⚔ en combate",
-            "exploring": "🚶 explorando: muévete con libertad",
-            "down": "💀 Caíste: la Semilla Revivir de un compañero, o el siguiente piso, te reanimará",
             "round": "Ronda {{round}}",
             "your-move": "¡te toca!",
             "waiting": "esperando a {{names}}…",
@@ -4915,7 +4900,7 @@
                 "status-none": "nada que curar",
                 "stat": "{{stat}}: {{value}}",
                 "level": "Nv {{level}}",
-                "level-min": "Nv 1 — no puede bajar más",
+                "level-min": "Nv 1: no puede bajar más",
                 "iq": "CI {{iq}}",
                 "speed-normal": "velocidad normal",
                 "speed-already": "ya es rápido",
@@ -4972,9 +4957,9 @@
             "loading": "{{keeper}} está colocando el género…",
             "refresh": {
                 "button": "Renovar ({{cost}})",
-                "aria": "Renovar el género de {{keeper}} por {{cost}} Poké — quedan {{left}} hoy",
+                "aria": "Renovar el género de {{keeper}} por {{cost}} Poké, quedan {{left}} hoy",
                 "none": "No quedan renovaciones",
-                "none-aria": "No quedan renovaciones hoy — {{keeper}} repone mañana",
+                "none-aria": "No quedan renovaciones hoy, {{keeper}} repone mañana",
                 "spent": "{{keeper}}: «Ya te he enseñado todo lo que tengo hoy, amigo. ¡Vuelve mañana!»",
                 "short": "{{keeper}}: «¡Te faltan unos Poké, amigo!»",
                 "failed": "{{keeper}}: «Eso no ha funcionado. ¡Inténtalo otra vez!»",
@@ -5025,7 +5010,7 @@
             },
             "floorCard": {
                 "floor": "Piso S{{floor}}",
-                "announce": "{{dungeon}} — Piso S{{floor}}"
+                "announce": "{{dungeon}}, Piso S{{floor}}"
             },
             "wind": {
                 "stirring": "Algo se agita…",
@@ -5476,7 +5461,7 @@
             },
             "club": {
                 "prompt": "Baila con la estrella",
-                "station": "Bellossom — El Estadio",
+                "station": "Bellossom: El Estadio",
                 "marquee": "EL ESTADIO",
                 "star": "Estrella de la pista",
                 "dj": "DJ",
@@ -5677,7 +5662,7 @@
                 "Status": "Estado"
             },
             "power": {
-                "none": "—"
+                "none": "Ninguna"
             },
             "accuracy": {
                 "value": "{{value}} %",
@@ -6176,7 +6161,7 @@
                 "uncookable": "No se puede cocinar aquí",
                 "newRun": "Nueva partida",
                 "remix": "Mezclar los días 2–9",
-                "continueDay": "Continuar — Día {{day}}",
+                "continueDay": "Continuar: Día {{day}}",
                 "noCheckpoints": "Aún no hay partidas guardadas.",
                 "waitingForCard": "Esperando a que {{host}} elija.",
                 "host": "(anfitrión)",
@@ -6290,7 +6275,7 @@
                 "dayNumber": "Día {{day}}"
             },
             "results": {
-                "title": "Fin del servicio — {{layout}}",
+                "title": "Fin del servicio: {{layout}}",
                 "runComplete": "¡Diez días superados!",
                 "dayLost": "Día {{day}} perdido",
                 "stars": "{{stars}} de 3 estrellas",
@@ -6394,7 +6379,7 @@
                 "payWhy": "{{banked}} Poké ahorrados × {{mult}}",
                 "nothingBanked": "No se ahorró nada en esta partida.",
                 "quests": "Misiones completadas",
-                "claimAtBoard": "— reclámala en el tablón de Spinda",
+                "claimAtBoard": "(reclámala en el tablón de Spinda)",
                 "milestones": "Hitos",
                 "continue": "Continuar"
             },
@@ -6513,9 +6498,9 @@
             },
             "planning": {
                 "title": "Planificación",
-                "heading": "Planificación — mañana, día {{day}}",
+                "heading": "Planificación: mañana, día {{day}}",
                 "dock": "Planificar el día {{day}}",
-                "open": "Abrir las puertas — día {{day}}",
+                "open": "Abrir las puertas: día {{day}}",
                 "walk": "Pasear por el local",
                 "retire": "Cerrar la cafetería",
                 "retireTitle": "¿Cerrar la cafetería?",
@@ -6527,7 +6512,7 @@
                 "status": {
                     "host": "{{till}} Poké en la caja. Planifica mañana y abre las puertas.",
                     "guest": "El anfitrión está planificando. Pasea por el local o pulsa Listo cuando estés preparado.",
-                    "editing": "Reorganizando el local — Hecho lo guarda, Descartar lo deshace."
+                    "editing": "Reorganizando el local: Hecho lo guarda, Descartar lo deshace."
                 },
                 "tab": {
                     "ledger": "Libro",
@@ -6561,9 +6546,9 @@
                 "shop": {
                     "suggested": "Ayuda mañana",
                     "status": {
-                        "buy": "Comprar — {{price}}",
+                        "buy": "Comprar: {{price}}",
                         "owned": "Comprado",
-                        "short": "{{price}} — no alcanza la caja",
+                        "short": "{{price}} (no alcanza la caja)",
                         "locked": "Nivel de cafetería {{level}}"
                     }
                 },
@@ -6966,8 +6951,8 @@
                 "your-party": "Tu equipo",
                 "muted": "Silenciado",
                 "tag": "Equipo {{letter}}",
-                "away": "fuera — {{dungeon}}",
-                "away-somewhere": "fuera — en una mazmorra",
+                "away": "fuera ({{dungeon}})",
+                "away-somewhere": "fuera (en una mazmorra)",
                 "home": "en casa",
                 "mute": "Silenciar y ocultar",
                 "mute-aria": "Silenciar y ocultar a {{name}}"
@@ -9358,7 +9343,7 @@
                     "applied": "¡{{name}} se echó una siesta!",
                     "blocked": "{{name}} duerme profundamente.",
                     "expired": "¡{{name}} despertó como nuevo! (+{{amount}} PS, y sin ningún mal)",
-                    "disturbed": "¡{{name}} despertó de golpe — la siesta no le sirvió de nada!"
+                    "disturbed": "¡{{name}} despertó de golpe! ¡La siesta no le sirvió de nada!"
                 },
                 "nightmare": {
                     "applied": "¡{{name}} cayó en una pesadilla!",
@@ -9495,7 +9480,7 @@
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!"
             },
             "party": {
-                "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero —o que el equipo llegue al siguiente piso— te reanimará.",
+                "leader-down": "¡Te has debilitado! La Semilla Revivir de un compañero, o que el equipo llegue al siguiente piso, te reanimará.",
                 "leader-defeated": "¡Te has debilitado! Tu equipo ha sido enviado de vuelta...",
                 "a-teammate": "Un compañero",
                 "plain-attack": "ataque",
@@ -9595,7 +9580,6 @@
             }
         },
         "hud": {
-            "floor": "B{{floor}}F",
             "level": "Nv. {{level}}",
             "mega": "MEGA",
             "hp": "PS",
@@ -9617,8 +9601,6 @@
             "mega_evolved": "Megaevolucionado",
             "shiny": "Variocolor",
             "tracker": {
-                "aria": "Misiones aceptadas en esta mazmorra",
-                "title": "Misiones",
                 "done": "Completada:"
             },
             "wheel": {
@@ -9666,9 +9648,6 @@
                 "aria": "En cola: {{action}}. Se hará cuando empiece tu turno. Actívalo para cancelarlo.",
                 "announce-queued": "{{action}} en cola. Se hará cuando empiece tu turno. Pulsa Escape o B, o tócalo, para cancelarlo.",
                 "announce-cancelled": "{{action}} cancelado. No gastas el turno."
-            },
-            "unstuck": {
-                "cooldown": "lista en {{seconds}} s"
             }
         },
         "swap": {

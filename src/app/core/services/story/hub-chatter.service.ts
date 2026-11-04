@@ -7,6 +7,8 @@ import { ServerClock } from '../clock/server-clock.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
 import { dayKeyWeekday } from '../../../shared/lib/time/day-key';
+import { PARTY_POST_KEEPERS, partyPostKeeper } from '../../../shared/lib/story/party-post-keeper';
+import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAME_CHOICE_ID, nibName } from '../../../shared/lib/story/nib-name';
 import {
     HUB_CHATTER,
     chatterLineKeys,
@@ -165,6 +167,13 @@ export class HubChatterService {
                 team: profile.teamName ?? '',
                 player: cast?.current.hero.name ?? '',
                 partner: cast?.current.partner.name ?? '',
+                // `{{nib}}`, the nickname from A3-4a (doc 70 §4a: townsfolk use it).
+                // "Nib" again after A4-7a (doc 71 §12).
+                nib: nibName(
+                    stripChoicePrefix(record.choices)[NIB_NICKNAME_CHOICE_ID] ?? null,
+                    key => String(this.trans.instant(key)),
+                    stripPrefix(record.beats).has(NIB_NAME_RETURNED_BEAT),
+                ),
             },
             conditions: {
                 rankTier: rankForRp(profile.rankPoints ?? 0).tier,
@@ -241,6 +250,11 @@ export class HubChatterService {
     castName(id: HubCastId): string {
         const member = hubCast(id);
         if (!member) return id;
+        // Zangoose keeps the party post from Act 3's empty post (doc 70 A3-3a).
+        const beats = this.snapshot?.beats;
+        if (id === 'party' && beats && partyPostKeeper(beat => beats.has(beat)) === 'zangoose') {
+            return this.storyState.speciesName(PARTY_POST_KEEPERS.zangoose.species);
+        }
         const key = `${member.keyBase}.name`;
         const value = this.trans.instant(key);
         return typeof value === 'string' && value !== key

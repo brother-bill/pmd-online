@@ -1,6 +1,6 @@
 import { VOTE_ACTIONS } from '../../../shared/lib/multiplayer/party-vote';
 import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
-import { parsePartyVoteMessage } from '../../../shared/lib/multiplayer/parse';
+import { isPresenceSlug, parsePartyVoteMessage } from '../../../shared/lib/multiplayer/parse';
 import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../../../shared/lib/multiplayer/rhythm-world-codec';
@@ -250,6 +250,20 @@ export interface PeerPresence {
     /** Party-only painting identity; absent on older peers and outside zones. */
     zoneId?: string;
     /**
+     * Which dungeon this peer is in (doc 69 §8.1, R1): a registry id, or the
+     * Pit's or the raid's run id. '' or absent outside a dungeon, and on
+     * older peers, whose location line keeps reading `B{floor}F`.
+     * PARTY ONLY: never a `WORLD_PRESENCE_KEYS` entry, so a stranger in the
+     * Zosma world never learns where a player is underground.
+     */
+    dungeonId?: string;
+    /**
+     * Which named place this peer stands in (doc 69 §8.1): a region map's
+     * region id once region maps exist (doc 68 §5). '' or absent elsewhere,
+     * where `location` already says which district. Party only, as above.
+     */
+    placeKey?: string;
+    /**
      * Which plot this peer is standing on (doc 22 §6.1) — the OWNER's peer
      * id, so a player at home reports their own `selfId` and a visitor
      * reports whose home they walked into. Async and model visits use the
@@ -390,6 +404,10 @@ interface PresencePayload {
     accessories: string;
     location: PresenceLocation;
     zoneId: string;
+    /** '' outside a dungeon — see PeerPresence.dungeonId. */
+    dungeonId: string;
+    /** '' outside a named place — see PeerPresence.placeKey. */
+    placeKey: string;
     /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
     homeOwner: string;
     homeRoom: string;
@@ -682,6 +700,8 @@ export class PartySessionService {
         rankTier: RANK_TIERS[0].tier,
         location: 'hub',
         zoneId: '',
+        dungeonId: '',
+        placeKey: '',
         homeOwner: '',
         homeRoom: '',
         floor: 0,
@@ -1103,6 +1123,11 @@ export class PartySessionService {
             // REPLACE its STUN list: the spec's servers and nothing else.
             ...(testIce ? { rtcConfig: testIce } : {}),
             ...(observed ? { rtcPolyfill: observed } : {}),
+            // The inbound size bound (audit 2026-11-01 F1). Trystero refuses an
+            // offer past it from the size the sender declares, before it
+            // allocates or takes a chunk, and also caps all half-received
+            // transfers at once to it. `admittedOnly` is the second line.
+            maxReceiveBytes: BALANCE.partyMaxInboundBytes,
         };
         let room: Room;
         try {
@@ -1783,9 +1808,11 @@ export class PartySessionService {
      * It is also the size gate (audit 2026-11-01 F1): a message heavier than
      * `BALANCE.partyMaxInboundBytes` reaches no handler, and its sender is
      * refused for the rest of the session, an admitted one let go as if its
-     * link had left. No honest build sends one. The patched Trystero drops
-     * such a transmission before it is assembled; this is the line that
-     * still holds if that patch is ever lost on a version bump.
+     * link had left. No honest build sends one. Trystero itself refuses such
+     * a transmission before it is assembled (`maxReceiveBytes` in
+     * `joinParty`'s config, Trystero 0.26), so over the real transport this
+     * is the second line: it measures the decoded payload's JSON length, and
+     * it still holds if that option is ever dropped.
      *
      * The same Proxy is where the event log hears the party room (doc 51
      * §5): every `send`, and every admitted message before its handler runs.
@@ -2228,6 +2255,8 @@ export class PartySessionService {
                 | 'accessories'
                 | 'location'
                 | 'zoneId'
+                | 'dungeonId'
+                | 'placeKey'
                 | 'homeOwner'
                 | 'homeRoom'
                 | 'floor'
@@ -2260,6 +2289,9 @@ export class PartySessionService {
         }
         next.accessories = parseAccessoryIds(next.accessories).join(',');
         if (next.location !== 'zone') next.zoneId = '';
+        // Doc 69 §8.1: a dungeon id only underground, a place key only above.
+        if (next.location !== 'dungeon' || !isPresenceSlug(next.dungeonId)) next.dungeonId = '';
+        if (next.location === 'dungeon' || !isPresenceSlug(next.placeKey)) next.placeKey = '';
         // Leaving a run: the dungeon's last HP beat (possibly 0 after a
         // faint) and its statuses do not follow us into town, where the
         // leader is whole again — the same numbers the identity carries.

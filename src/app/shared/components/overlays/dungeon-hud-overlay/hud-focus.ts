@@ -1,0 +1,115 @@
+import type { LogLine, LogTone } from '../../../lib/dungeon/turn-system/log-line';
+import { isEntityRef } from '../../../lib/dungeon/turn-system/log-line';
+import type { ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
+
+/**
+ * HUD focus mode's panel groups, in F6 order (doc 69 §6.2): the toolbar,
+ * the move cards, the quick items, Bag and Menu, the party cards, the
+ * requests, the log, and then back to the game. Each group is an element
+ * marked `data-hud-group="<id>"`; the log's lives in the chat widget, a
+ * canvas sibling, so groups are looked up in the document, not the overlay.
+ */
+export type HudFocusGroup = 'toolbar' | 'moves' | 'items' | 'system' | 'party' | 'requests' | 'log';
+
+export const HUD_FOCUS_GROUPS: readonly HudFocusGroup[] = [
+    'toolbar',
+    'moves',
+    'items',
+    'system',
+    'party',
+    'requests',
+    'log',
+];
+
+/** What can take focus in a group, best first. */
+const FOCUSABLE = [
+    // A roving toolbar's current item (the others are tabindex -1)
+    '[tabindex="0"]:not([disabled])',
+    'button:not([disabled]):not([tabindex="-1"])',
+].join(', ');
+
+function visible(el: HTMLElement): boolean {
+    if (el.closest('[hidden], .folded')) return false;
+    // jsdom has no layout: getClientRects is empty there for everything,
+    // so only an explicit display:none counts as hidden in a spec.
+    for (let at: HTMLElement | null = el; at; at = at.parentElement) {
+        if (at.style.display === 'none') return false;
+    }
+    const view = el.ownerDocument.defaultView;
+    return view?.getComputedStyle(el).display !== 'none';
+}
+
+/** The element a group puts focus on, or null when it has nothing to focus. */
+export function hudFocusTarget(root: ParentNode, group: HudFocusGroup): HTMLElement | null {
+    const box = root.querySelector<HTMLElement>(`[data-hud-group="${group}"]`);
+    if (!box) return null;
+    if (box.matches('[tabindex="0"]') && visible(box)) return box;
+    for (const el of Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE))) {
+        if (visible(el)) return el;
+    }
+    return null;
+}
+
+/**
+ * The next group after `from` that has something to focus, or null when
+ * the cycle has run out (F6 past the log returns to the game). `from` null
+ * is entering the mode: the first group that can take focus.
+ */
+export function nextHudFocusGroup(
+    from: HudFocusGroup | null,
+    canFocus: (group: HudFocusGroup) => boolean,
+): HudFocusGroup | null {
+    const start = from === null ? 0 : HUD_FOCUS_GROUPS.indexOf(from) + 1;
+    for (let i = start; i < HUD_FOCUS_GROUPS.length; i++) {
+        if (canFocus(HUD_FOCUS_GROUPS[i])) return HUD_FOCUS_GROUPS[i];
+    }
+    return null;
+}
+
+/** Tones the "Important" read-aloud setting forwards (doc 69 §6.1). */
+const IMPORTANT_TONES: ReadonlySet<LogTone> = new Set(['danger', 'levelUp', 'reward']);
+
+/**
+ * Whether a log line is read out under `setting` (doc 69 §6.1): Off says
+ * nothing; Everything says every line (coalesced by the announcer);
+ * Important says danger, level-ups, rewards, and a `hurt` line only when the
+ * Pokémon hurt is your own (the line's `name` passed as a `self` ref).
+ */
+export function logLineSpoken(line: LogLine, tone: LogTone, setting: ReadLogAloud): boolean {
+    if (setting === 'off') return false;
+    if (setting === 'everything') return true;
+    if (IMPORTANT_TONES.has(tone)) return true;
+    if (tone !== 'hurt') return false;
+    const name = line.params?.['name'];
+    return name !== undefined && typeof name === 'object' && isEntityRef(name) && name.ref === 'self';
+}
+
+/**
+ * The log lines the level-up panel says better: when a `LEVEL_UP` event
+ * carries a summary, the panel announces "grew to level N" with the stat
+ * gains, so the plain log line would make a screen reader hear it twice.
+ */
+export const PANEL_LEVEL_UP_KEYS: ReadonlySet<string> = new Set([
+    'dungeon.log.exp.level-up',
+    'dungeon.log.item.level-up',
+]);
+
+/** A level-up the panel has announced: who, and to what level. */
+export interface PanelLevelUp {
+    readonly name: string;
+    readonly level: number;
+}
+
+/**
+ * Whether `line` is the log's copy of a level-up the panel announced, and so
+ * stays unspoken. Matches by name and level and returns the index of the
+ * matching entry in `announced` (to consume it), or -1 when the line should
+ * be read as usual (no summary arrived for it: the panel said nothing).
+ */
+export function panelLevelUpIndex(line: LogLine, announced: readonly PanelLevelUp[]): number {
+    if (!PANEL_LEVEL_UP_KEYS.has(line.key)) return -1;
+    const name = line.params?.['name'];
+    const text = typeof name === 'string' ? name : name && typeof name === 'object' && isEntityRef(name) ? name.name : null;
+    const level = line.params?.['level'];
+    return announced.findIndex(entry => entry.level === level && (text === null || entry.name === text));
+}

@@ -30,7 +30,7 @@ const read = (relative: string) => readFileSync(join(appRoot, relative), 'utf8')
         <ng-template appHudDockItem [dockOrder]="20"><span class="item house">house</span></ng-template>
         }
         @if (chat()) {
-        <ng-template appHudDockItem [dockOrder]="0"><span class="item chat">{{ chatText() }}</span></ng-template>
+        <ng-template appHudDockItem [dockOrder]="0" [dockSide]="chatSide()"><span class="item chat">{{ chatText() }}</span></ng-template>
         }
         @if (walk()) {
         <ng-template appHudDockItem [dockOrder]="order()"><span class="item walk">walk</span></ng-template>
@@ -43,6 +43,7 @@ class DockHost {
     readonly walk = signal(true);
     readonly chatText = signal('chat');
     readonly order = signal(10);
+    readonly chatSide = signal<'end' | 'start'>('end');
 }
 
 function setup() {
@@ -93,6 +94,22 @@ describe('HudDockComponent — one dock, every corner item in it', () => {
         ui.host.chatText.set('two unread');
         ui.detect();
         expect(ui.dock.querySelector('.chat')?.textContent).toBe('two unread');
+    });
+
+    it('moves an item to the start lane (the desktop battle log, doc 69 §3 [F], H8) and back', () => {
+        const ui = setup();
+        ui.host.chatSide.set('start');
+        ui.detect();
+        const lane = ui.dock.querySelector('.hud-dock-start')!;
+        expect(lane).not.toBeNull();
+        expect(lane.querySelector('.chat')).not.toBeNull();
+        expect(ui.service.endItems().length).toBe(2);
+        expect(ui.service.startItems().length).toBe(1);
+        expect(ui.order()).toEqual(['walk', 'house', 'chat']);
+        ui.host.chatSide.set('end');
+        ui.detect();
+        expect(ui.dock.querySelector('.hud-dock-start .chat')).toBeNull();
+        expect(ui.order()).toEqual(['chat', 'walk', 'house']);
     });
 
     it('is a named group only while it holds something', () => {

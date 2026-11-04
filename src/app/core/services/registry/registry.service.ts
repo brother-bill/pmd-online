@@ -6,6 +6,7 @@ import {
     AcquisitionRunGrantSchema,
     AcquisitionSlotGrantSchema,
     AttestationResponseSchema,
+    DEFAULT_SAVE_SLOT,
     PMD_REGISTRY_PUBLIC_KEY,
     RedeemAcquisitionResponseSchema,
     acquisitionDungeon,
@@ -27,6 +28,7 @@ import { PmdReadService } from '../pmd-read/pmd-read.service';
 import { SaveService } from '../save/save.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import { StoryDevStateService } from '../story-dev/story-dev-state.service';
+import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import {
     dequeueAll,
     enqueue,
@@ -584,11 +586,17 @@ export class RegistryService {
                 : origin === 'partner'
                 ? '/pmd/registry/partner'
                 : '/pmd/raid/claim';
+        // A second save slot mints its own starter and partner (api-time keys
+        // them apart by slot); slot 1 sends what it always sent. The queue
+        // lives in the slot's own save, so the slot sending is the one that
+        // queued it.
+        const slot = activeSaveSlot();
+        const slotField = slot === DEFAULT_SAVE_SLOT ? {} : { slot };
         const body =
             origin === 'quiz'
-                ? { nature, species }
+                ? { nature, species, ...slotField }
                 : origin === 'partner'
-                ? { species }
+                ? { species, ...slotField }
                 : { weekKey };
         const res = await this.write<unknown>(path, body, queued.idempotencyKey);
         if (res.data === null) {

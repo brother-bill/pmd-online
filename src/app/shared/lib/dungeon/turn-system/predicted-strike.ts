@@ -39,6 +39,7 @@ export function predictStrikeVfx(
         beamKey: move.beamKey,
         beamFallbackKey: move.beamFallbackKey,
         beamShape: move.beamShape,
+        ...(move.vfxAnchor === 'user' ? { anchor: 'user' as const } : {}),
         attacker: { ...attacker.position },
     };
     const targets = RangeResolver.findTargetsInRange(attacker, moveName, context, action.confused);

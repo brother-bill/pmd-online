@@ -10,7 +10,8 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 import { rankBadgeView } from '../../../config/rank.config';
-import { locationKeyFor } from '../../../config/scene-registry';
+import { locationLabelFor, locationRegionIcon } from '../../../lib/multiplayer/location-label';
+import { RegionIconComponent } from '../../region-icon/region-icon.component';
 import { STATUS_META } from '../../../lib/dungeon/turn-system/status-engine';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { loadSpeciesPortraitUrl } from '../../../lib/dungeon/dungeon-player/species-portrait';
@@ -89,7 +90,14 @@ let nextDialogId = 0;
     selector: 'app-party-status-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, RankBadgeComponent, RegisteredSealComponent, PartyDiagnosticsPanelComponent],
+    imports: [
+        LibGameButtonDirective,
+        PmdDialogFrameComponent,
+        RankBadgeComponent,
+        RegisteredSealComponent,
+        PartyDiagnosticsPanelComponent,
+        RegionIconComponent,
+    ],
     template: `
         <app-pmd-dialog-frame
             [label]="t('story.party.status.aria')"
@@ -137,6 +145,10 @@ let nextDialogId = 0;
                                 }
                             </h3>
                             <p class="detail">
+                                @if (regionIcon(row); as icon) {
+                                <!-- Decorative: the line beside it names the place (R4) -->
+                                <app-region-icon class="where-icon" [region]="icon" [size]="16" />
+                                }
                                 <span class="where">{{ identityLine(row) }}</span>
                                 <app-registered-seal class="seal" [registered]="row.registered" />
                             </p>
@@ -383,6 +395,11 @@ let nextDialogId = 0;
                 margin-left: 4px;
             }
 
+            .detail .where-icon {
+                margin-right: 4px;
+                vertical-align: -3px;
+            }
+
             .hp-row {
                 display: flex;
                 align-items: center;
@@ -504,12 +521,16 @@ export class PartyStatusDialogComponent {
         return rankBadgeView(row.rankTier, row.badge);
     }
 
-    /** "Pikachu · Lv 12 · B3F" (plus "in a scene" while one is playing). */
+    /** The region icon beside the location line (doc 69 R4), or null in town. */
+    protected regionIcon(row: PartyStatusRow) {
+        return locationRegionIcon(row);
+    }
+
+    /** "Pikachu · Lv 12 · Tiny Woods B3F" (plus "in a scene" while one is playing). */
     protected identityLine(row: PartyStatusRow): string {
         const parts = [row.species];
         if (row.level !== null) parts.push(this.t('story.party.status.level', { level: row.level }));
-        const key = locationKeyFor(row.location);
-        parts.push(key ? this.t(key) : this.t('story.party.location.floor', { floor: row.floor }));
+        parts.push(locationLabelFor(row, (key, params) => this.t(key, params)));
         if (row.inCutscene) parts.push(this.t('story.party.in-scene'));
         return parts.join(' · ');
     }

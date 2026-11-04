@@ -90,13 +90,20 @@ export class MenuOverlayComponent {
     );
 
     constructor() {
-        // Phaser's cursor sprite is loaded into a CSS var so the library
-        // renders it via background-image. The lib falls back to a glyph if
-        // no image is provided.
+        // Phaser's cursor sprite is published as an APP token,
+        // --pmd-menu-cursor-image, never as the lib's own
+        // --lib-game-menu-cursor-image. Setting the lib token on <html> made
+        // every lib-game-menu in the game draw this 22x11 two-frame sprite
+        // with whatever geometry it happened to have: the dungeon ground
+        // menu (and the chat's quick-chat list) showed the yellow AND the
+        // white arrow at once, over the row's text (owner, 2026-11-03). A
+        // menu that wants the arrow maps the app token onto the lib's and
+        // states the sprite geometry with it (.menu-overlay-menu here,
+        // pmd-menu-panel.scss for the Tab menus).
         this.assetLoader.cursorState$.subscribe(state => {
             if (state.status === 'loaded' && state.url) {
                 document.documentElement.style.setProperty(
-                    '--lib-game-menu-cursor-image',
+                    '--pmd-menu-cursor-image',
                     `url('${state.url}')`,
                 );
             }

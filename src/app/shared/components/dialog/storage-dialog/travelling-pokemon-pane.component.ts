@@ -358,7 +358,7 @@ interface Candidate {
                the list below takes what is left (doc 29 §3.6). */
             .note {
                 flex: 0 0 auto;
-                margin: 4px 0 8px;
+                margin: var(--ui-space-2) 0 var(--ui-space-4);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
@@ -369,18 +369,18 @@ interface Candidate {
             }
 
             .note.cap {
-                margin: 0 0 4px;
+                margin: 0 0 var(--ui-space-2);
             }
 
             .actions {
                 flex: 0 0 auto;
                 display: flex;
-                gap: 6px;
-                margin-bottom: 4px;
+                gap: var(--ui-space-3);
+                margin-bottom: var(--ui-space-2);
             }
 
             .actions.foot {
-                margin: 4px 0 0;
+                margin: var(--ui-space-2) 0 0;
             }
 
             /* The filter: toggle buttons, said by aria-pressed and SHOWN by
@@ -390,8 +390,8 @@ interface Candidate {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 4px 6px;
-                margin: 0 0 6px;
+                gap: var(--ui-space-2) var(--ui-space-3);
+                margin: 0 0 var(--ui-space-3);
             }
 
             .filters-label {
@@ -403,12 +403,12 @@ interface Candidate {
             .filter-chip {
                 display: inline-flex;
                 align-items: center;
-                gap: 4px;
+                gap: var(--ui-space-2);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size (ui-scale.config.ts). */
                 line-height: 1;
-                padding: 6px 10px;
+                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
             }
 
             .filter-chip[aria-pressed='true'] {
@@ -445,14 +445,14 @@ interface Candidate {
             .row {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(36px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
-                padding: 2px 8px;
-                margin-bottom: 2px;
+                border-radius: var(--ui-radius-sm);
+                padding: var(--ui-space-1) var(--ui-space-4);
+                margin-bottom: var(--ui-space-1);
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
@@ -476,7 +476,7 @@ interface Candidate {
                 width: calc(30px * var(--ui-font-scale, 1));
                 height: calc(30px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
             }
 
@@ -530,7 +530,7 @@ interface Candidate {
                 flex: 0 0 auto;
                 display: inline-flex;
                 align-items: center;
-                gap: 3px;
+                gap: calc(3px * var(--ui-chrome, 1));
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1;
                 white-space: nowrap;
@@ -544,9 +544,9 @@ interface Candidate {
             /* The state as a word on a chip — never colour alone (1.4.1). */
             .chip {
                 flex: 0 0 auto;
-                padding: 2px 6px;
+                padding: var(--ui-space-1) var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 8px;
+                border-radius: var(--ui-radius-md);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1;
                 white-space: nowrap;
@@ -563,7 +563,7 @@ interface Candidate {
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size (ui-scale.config.ts). */
                 line-height: 1;
-                padding: 6px 10px;
+                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
             }
 
             .action[aria-disabled='true'] {
@@ -577,7 +577,7 @@ interface Candidate {
                 flex: 0 0 auto;
                 height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
-                margin-top: 4px;
+                margin-top: var(--ui-space-2);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.35;
                 opacity: 0.85;
@@ -596,7 +596,7 @@ interface Candidate {
 
             .notice {
                 flex: 0 0 auto;
-                margin: 4px 0 0;
+                margin: var(--ui-space-2) 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 color: var(--pmd-info);

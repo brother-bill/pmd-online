@@ -1,0 +1,578 @@
+import type { KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
+
+/**
+ * Act 3's Keeper scenes (doc 70 §4, §6), Movements 1 and 3: Dialga at the
+ * top of Temporal Tower, Palkia at the bottom of Spacial Rift, Phione at
+ * Miracle Sea (optional, comedy), and Chime under the waystation bell at
+ * the end of the Skyreach story run (not a Keeper, the same engine, as
+ * Team Rascal's chase was in Act 2).
+ *
+ * Written to the voice sheets (doc 70 §13): Dialga's _GRRAAAHN._ and the
+ * time to the minute, Palkia's _Gyaaah!_ and "of you", Phione's _Fi-fi!_
+ * and one more wave, Chime's chime (only when nervous, and through the
+ * whole fight).
+ *
+ * STORY scenes, as Act 2's: `boss-encounters.config.ts` plays a `*_FIRST`
+ * only when the director hands the boss floor its Act 3 beat
+ * (`storyKeeperRow`), and the `*_REVISIT` once that beat has played.
+ * Keys live under `story.keeper.<species>.*`; Chime's under
+ * `story.act3.chime.*` (a character in a story, not the guardian of a place).
+ *
+ * Movements 4 to 7 (part 2): Giratina, Regigigas (optional), Cresselia,
+ * Darkrai, Arceus (Vow 2), Shaymin (optional), Reshiram or Zekrom (the
+ * pick), Kyurem. Same pattern: a spec here, a `storyKeeperRow`, a block of
+ * keys, and an entry in `ACT3_KEEPER_SCENES`.
+ */
+
+const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, emotion });
+const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key, emotion });
+const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
+const narrator = (key: string): KeeperLine => ({ who: 'narrator', key });
+
+/** The plain gift line on a revisit, as Acts 1 and 2. */
+const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
+
+// ─── Dialga, Temporal Tower (A3-1b, key scene) ───
+
+export const DIALGA_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        narrator('story.keeper.dialga.first.intro.0'),
+        k('story.keeper.dialga.first.intro.1', 'Angry'),
+        k('story.keeper.dialga.first.intro.2'),
+        hero('story.keeper.dialga.first.intro.3'),
+        k('story.keeper.dialga.first.intro.4', 'Happy'),
+        k('story.keeper.dialga.first.intro.5'),
+        k('story.keeper.dialga.first.intro.6', 'Sad'),
+        k('story.keeper.dialga.first.intro.7', 'Angry'),
+    ],
+    challenge: [k('story.keeper.dialga.first.challenge.1', 'Determined')],
+    outro: [
+        // The custom beat (doc 13 §11): the whole tower's ticking stops for
+        // one second on the last hit, then resumes, in time.
+        narrator('story.keeper.dialga.first.outro.0'),
+        k('story.keeper.dialga.first.outro.1'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.dialga.first.reward' },
+};
+
+export const DIALGA_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k('story.keeper.dialga.revisit.intro.1')],
+    challenge: [k('story.keeper.dialga.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.dialga.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Palkia, Spacial Rift (A3-1c, key scene) ───
+
+export const PALKIA_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k('story.keeper.palkia.first.intro.1', 'Angry'),
+        k('story.keeper.palkia.first.intro.2'),
+        partner('story.keeper.palkia.first.intro.3', 'Worried'),
+        k('story.keeper.palkia.first.intro.4', 'Happy'),
+        k('story.keeper.palkia.first.intro.5'),
+        k('story.keeper.palkia.first.intro.6', 'Angry'),
+    ],
+    challenge: [k('story.keeper.palkia.first.challenge.1', 'Determined')],
+    outro: [k('story.keeper.palkia.first.outro.1')],
+    reward: { money: 1000, key: 'story.keeper.palkia.first.reward' },
+};
+
+export const PALKIA_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k('story.keeper.palkia.revisit.intro.1')],
+    challenge: [k('story.keeper.palkia.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.palkia.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Phione, Miracle Sea (optional, comedy) ───
+
+export const PHIONE_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        k('story.keeper.phione.first.intro.1', 'Joyous'),
+        partner('story.keeper.phione.first.intro.2'),
+        k('story.keeper.phione.first.intro.3', 'Happy'),
+        hero('story.keeper.phione.first.intro.4'),
+        k('story.keeper.phione.first.intro.5'),
+    ],
+    challenge: [k('story.keeper.phione.first.challenge.1', 'Joyous')],
+    outro: [k('story.keeper.phione.first.outro.1', 'Sad')],
+    reward: { money: 1000, key: 'story.keeper.phione.first.reward' },
+    after: [partner('story.keeper.phione.first.after.1')],
+};
+
+export const PHIONE_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k('story.keeper.phione.revisit.intro.1', 'Joyous')],
+    challenge: [k('story.keeper.phione.revisit.challenge.1', 'Joyous')],
+    outro: [k('story.keeper.phione.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Chime, under the waystation bell (A3-3d, key scene) ───
+
+/** The hero's verdict on Chime (doc 70 §12.2), read in Act 4 when Chime comes back. */
+export const CHIME_VERDICT_CHOICE_ID = 'chime-verdict';
+export const CHIME_VERDICT_OPTIONS = ['forgive', 'blame', 'silent'] as const;
+
+/**
+ * The boss of the Skyreach story run (`story-runs.config.ts`). Chime quotes
+ * what the team said to it on its Act 2 guest runs (doc 70 §14 item 16):
+ * the Northern Range line when that run had Chime along, the Sky Tower line
+ * when that one did, and a line of its own when neither.
+ */
+export const CHIME_BELL: KeeperSceneSpec = {
+    mood: 'solemn',
+    keeperName: 'Chime',
+    intro: [
+        narrator('story.act3.chime.bell.intro.0'),
+        narrator('story.act3.chime.bell.intro.0b'),
+        k('story.act3.chime.bell.intro.1', 'Worried'),
+        partner('story.act3.chime.bell.intro.2', 'Determined'),
+        k('story.act3.chime.bell.intro.3', 'Sad'),
+        {
+            when: { flag: CHIME_NORTHERN_RANGE_FLAG },
+            lines: [k('story.act3.chime.bell.intro.northern-range', 'Happy')],
+            otherwise: [k('story.act3.chime.bell.intro.kind', 'Happy')],
+        },
+        {
+            when: { flag: CHIME_SKY_TOWER_FLAG },
+            lines: [k('story.act3.chime.bell.intro.sky-tower', 'Sad')],
+        },
+        hero('story.act3.chime.bell.intro.5'),
+        k('story.act3.chime.bell.intro.6'),
+        k('story.act3.chime.bell.intro.7', 'Happy'),
+        partner('story.act3.chime.bell.intro.8', 'Surprised'),
+        k('story.act3.chime.bell.intro.9', 'Worried'),
+        k('story.act3.chime.bell.intro.10', 'Sad'),
+        k('story.act3.chime.bell.intro.11', 'Sad'),
+    ],
+    // The chain tightens; the voice goes flat.
+    challenge: [k('story.act3.chime.bell.challenge.1')],
+    outro: [
+        narrator('story.act3.chime.bell.outro.0'),
+        k('story.act3.chime.bell.outro.1', 'Sad'),
+        k('story.act3.chime.bell.outro.2', 'Worried'),
+        k('story.act3.chime.bell.outro.3', 'Sad'),
+        { leave: 'keeper' },
+        narrator('story.act3.chime.bell.outro.4'),
+    ],
+    outroChoice: {
+        id: CHIME_VERDICT_CHOICE_ID,
+        promptKey: 'story.act3.chime.bell.verdict.ask',
+        asker: 'hero',
+        options: CHIME_VERDICT_OPTIONS,
+        // The Partner's answer is the same after any of them (`after`).
+        replies: { forgive: [], blame: [], silent: [] },
+    },
+    after: [partner('story.act3.chime.bell.after.1', 'Sad')],
+};
+
+// ═══ Part 2: Movements 4 to 7 (doc 70 §7 to §10) ═══
+
+/** Giratina's question to the hero (doc 70 §12.2; the id doc 13 gave Yveltal, kept). */
+export const YVELTAL_QUESTION_CHOICE_ID = 'yveltal-question';
+export const YVELTAL_QUESTION_OPTIONS = ['deny', 'admit', 'silent'] as const;
+/** The hero's verdict on Darkrai (doc 70 §12.2), read by the Chasm's gate in Act 4. */
+export const DARKRAI_VERDICT_CHOICE_ID = 'darkrai-verdict';
+export const DARKRAI_VERDICT_OPTIONS = ['condemn', 'concede'] as const;
+/**
+ * The second vow (doc 70 §9, doc 68 §3.4). The Vow UI is not built; asked
+ * as a Keeper choice, as Vow 1 is (`FIRST_VOW_CHOICE_ID`).
+ */
+export const SECOND_VOW_CHOICE_ID = 'vow-2';
+export const SECOND_VOW_OPTIONS = ['answered', 'both', 'look'] as const;
+/**
+ * The dragon the team asked (doc 70 §10, A3-7a): whichever of Reshiram and
+ * Zekrom played first. Recorded by A3-7c (`hub-world.scene.ts`) from the
+ * beat that played; Kyurem and Charizard's letter read it.
+ */
+export const NORTH_DRAGON_CHOICE_ID = 'north-dragon';
+
+// ─── Giratina, World Abyss (A3-4d, key scene) ───
+
+export const GIRATINA_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        // The inverted world (doc 70 item 11): a painting, not a rotated arena; the door hangs in it.
+        { black: true, backdrop: 'inverted-world' },
+        narrator('story.keeper.giratina.first.intro.0'),
+        k('story.keeper.giratina.first.intro.1'),
+        k('story.keeper.giratina.first.intro.2'),
+        partner('story.keeper.giratina.first.intro.3', 'Worried'),
+        k('story.keeper.giratina.first.intro.4'),
+        k('story.keeper.giratina.first.intro.5'),
+        k('story.keeper.giratina.first.intro.6'),
+        k('story.keeper.giratina.first.intro.7', 'Angry'),
+        narrator('story.keeper.giratina.first.intro.8'),
+        k('story.keeper.giratina.first.intro.9'),
+        partner('story.keeper.giratina.first.intro.10', 'Sad'),
+        partner('story.keeper.giratina.first.intro.11', 'Worried'),
+        k('story.keeper.giratina.first.intro.12'),
+        k('story.keeper.giratina.first.intro.13', 'Sad'),
+        k('story.keeper.giratina.first.intro.14'),
+    ],
+    choice: {
+        id: YVELTAL_QUESTION_CHOICE_ID,
+        promptKey: 'story.keeper.giratina.first.question.ask',
+        options: YVELTAL_QUESTION_OPTIONS,
+        // Giratina says the same to any answer (`challenge`).
+        replies: { deny: [], admit: [], silent: [] },
+    },
+    challenge: [k('story.keeper.giratina.first.challenge.1')],
+    outro: [
+        narrator('story.keeper.giratina.first.outro.0'),
+        partner('story.keeper.giratina.first.outro.1', 'Sad'),
+        narrator('story.keeper.giratina.first.outro.2'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.giratina.first.reward' },
+};
+
+export const GIRATINA_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k('story.keeper.giratina.revisit.intro.1')],
+    challenge: [k('story.keeper.giratina.revisit.challenge.1')],
+    outro: [k('story.keeper.giratina.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Regigigas, Concealed Ruins (optional; the cipher's payoff) ───
+
+export const REGIGIGAS_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        narrator('story.keeper.regigigas.first.intro.0'),
+        k('story.keeper.regigigas.first.intro.1'),
+        k('story.keeper.regigigas.first.intro.2'),
+        partner('story.keeper.regigigas.first.intro.3', 'Surprised'),
+        k('story.keeper.regigigas.first.intro.4', 'Determined'),
+    ],
+    challenge: [k('story.keeper.regigigas.first.challenge.1', 'Determined')],
+    outro: [k('story.keeper.regigigas.first.outro.1'), k('story.keeper.regigigas.first.outro.2', 'Happy')],
+    reward: { money: 1000, key: 'story.keeper.regigigas.first.reward' },
+};
+
+export const REGIGIGAS_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k('story.keeper.regigigas.revisit.intro.1')],
+    challenge: [k('story.keeper.regigigas.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.regigigas.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Cresselia, The Nightmare (A3-5a) ───
+
+export const CRESSELIA_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k('story.keeper.cresselia.first.intro.1'),
+        k('story.keeper.cresselia.first.intro.2', 'Worried'),
+        k('story.keeper.cresselia.first.intro.3', 'Angry'),
+    ],
+    challenge: [k('story.keeper.cresselia.first.challenge.1')],
+    outro: [
+        k('story.keeper.cresselia.first.outro.1'),
+        // The custom beat (doc 70 §8.2): every sleeper in the last room turns over at once.
+        narrator('story.keeper.cresselia.first.outro.2'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.cresselia.first.reward' },
+};
+
+export const CRESSELIA_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k('story.keeper.cresselia.revisit.intro.1')],
+    challenge: [k('story.keeper.cresselia.revisit.challenge.1')],
+    outro: [k('story.keeper.cresselia.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Darkrai, Dark Crater (A3-5b, key scene) ───
+
+export const DARKRAI_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k('story.keeper.darkrai.first.intro.1', 'Angry'),
+        hero('story.keeper.darkrai.first.intro.2'),
+        k('story.keeper.darkrai.first.intro.3'),
+        partner('story.keeper.darkrai.first.intro.4', 'Determined'),
+        k('story.keeper.darkrai.first.intro.5'),
+        k('story.keeper.darkrai.first.intro.6'),
+        k('story.keeper.darkrai.first.intro.7'),
+        k('story.keeper.darkrai.first.intro.8', 'Sad'),
+        partner('story.keeper.darkrai.first.intro.9', 'Sad'),
+        k('story.keeper.darkrai.first.intro.10'),
+    ],
+    choice: {
+        id: DARKRAI_VERDICT_CHOICE_ID,
+        promptKey: 'story.keeper.darkrai.first.verdict.ask',
+        asker: 'hero',
+        options: DARKRAI_VERDICT_OPTIONS,
+        // Darkrai answers after the fight (`outro`, by verdict).
+        replies: { condemn: [], concede: [] },
+    },
+    challenge: [k('story.keeper.darkrai.first.challenge.1', 'Angry')],
+    outro: [
+        {
+            when: { choice: DARKRAI_VERDICT_CHOICE_ID, is: 'concede' },
+            lines: [k('story.keeper.darkrai.first.outro.concede', 'Sad')],
+            otherwise: [k('story.keeper.darkrai.first.outro.condemn')],
+        },
+    ],
+    reward: { money: 1000, key: 'story.keeper.darkrai.first.reward' },
+};
+
+export const DARKRAI_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k('story.keeper.darkrai.revisit.intro.1')],
+    challenge: [k('story.keeper.darkrai.revisit.challenge.1')],
+    outro: [k('story.keeper.darkrai.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Arceus, Hidden Land (A3-6a, key scene, Vow 2) ───
+
+export const ARCEUS_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k('story.keeper.arceus.first.intro.1', 'Happy'),
+        k('story.keeper.arceus.first.intro.2'),
+        // The sky of wells (doc 70 §14 item 12) is not built: told, not shown.
+        narrator('story.keeper.arceus.first.intro.3'),
+        k('story.keeper.arceus.first.intro.4', 'Happy'),
+        k('story.keeper.arceus.first.intro.5'),
+        hero('story.keeper.arceus.first.intro.6'),
+        k('story.keeper.arceus.first.intro.7', 'Joyous'),
+        k('story.keeper.arceus.first.intro.8'),
+        k('story.keeper.arceus.first.intro.9', 'Happy'),
+        k('story.keeper.arceus.first.intro.10'),
+    ],
+    choice: {
+        id: SECOND_VOW_CHOICE_ID,
+        promptKey: 'story.keeper.arceus.first.vow.ask',
+        asker: 'keeper',
+        options: SECOND_VOW_OPTIONS,
+        // The Partner's line is doc 13's, kept whole; only its lead-in reads the vow.
+        replies: {
+            answered: [partner('story.keeper.arceus.first.vow.answered.1', 'Determined')],
+            both: [partner('story.keeper.arceus.first.vow.both.1', 'Happy')],
+            look: [partner('story.keeper.arceus.first.vow.look.1', 'Surprised')],
+        },
+    },
+    challenge: [k('story.keeper.arceus.first.challenge.1', 'Joyous'), k('story.keeper.arceus.first.challenge.2')],
+    outro: [k('story.keeper.arceus.first.outro.1', 'Happy'), narrator('story.keeper.arceus.first.outro.2')],
+    reward: { money: 1000, key: 'story.keeper.arceus.first.reward' },
+};
+
+export const ARCEUS_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k('story.keeper.arceus.revisit.intro.1', 'Happy')],
+    challenge: [k('story.keeper.arceus.revisit.challenge.1')],
+    outro: [k('story.keeper.arceus.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Shaymin, Sky Peak Summit (optional) ───
+
+export const SHAYMIN_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        narrator('story.keeper.shaymin.first.intro.0'),
+        k('story.keeper.shaymin.first.intro.1', 'Happy'),
+        partner('story.keeper.shaymin.first.intro.2'),
+        k('story.keeper.shaymin.first.intro.3', 'Angry'),
+    ],
+    challenge: [k('story.keeper.shaymin.first.challenge.1', 'Determined')],
+    outro: [k('story.keeper.shaymin.first.outro.1', 'Happy')],
+    reward: { money: 1000, key: 'story.keeper.shaymin.first.reward' },
+    after: [partner('story.keeper.shaymin.first.after.1')],
+};
+
+export const SHAYMIN_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k('story.keeper.shaymin.revisit.intro.1', 'Happy')],
+    challenge: [k('story.keeper.shaymin.revisit.challenge.1')],
+    outro: [k('story.keeper.shaymin.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Reshiram, Wyvern Hill, or Zekrom, Far Amp Plains (A3-7b, one is the pick) ───
+
+/** Both dragons' outro (doc 70 §10). */
+const DRAGON_OUTRO_KEY = 'story.act3.dragon.outro';
+
+export const RESHIRAM_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k('story.keeper.reshiram.first.intro.1'),
+        k('story.keeper.reshiram.first.intro.2'),
+        k('story.keeper.reshiram.first.intro.3'),
+        // The shipped `tao-embers` quest: if Deino's truth-ember is home, Reshiram notices.
+        { when: { flag: 'tao_ember_found' }, lines: [k('story.keeper.reshiram.first.intro.ember', 'Happy')] },
+        k('story.keeper.reshiram.first.intro.4'),
+    ],
+    challenge: [k('story.keeper.reshiram.first.challenge.1', 'Determined')],
+    outro: [k(DRAGON_OUTRO_KEY)],
+    reward: { money: 1000, key: 'story.keeper.reshiram.first.reward' },
+};
+
+export const RESHIRAM_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k('story.keeper.reshiram.revisit.intro.1')],
+    challenge: [k('story.keeper.reshiram.revisit.challenge.1')],
+    outro: [k('story.keeper.reshiram.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+export const ZEKROM_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k('story.keeper.zekrom.first.intro.1', 'Determined'),
+        k('story.keeper.zekrom.first.intro.2'),
+        k('story.keeper.zekrom.first.intro.3', 'Sad'),
+    ],
+    challenge: [k('story.keeper.zekrom.first.challenge.1', 'Determined')],
+    outro: [k(DRAGON_OUTRO_KEY)],
+    reward: { money: 1000, key: 'story.keeper.zekrom.first.reward' },
+};
+
+export const ZEKROM_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k('story.keeper.zekrom.revisit.intro.1')],
+    challenge: [k('story.keeper.zekrom.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.zekrom.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Kyurem, Vast Ice Mountain (A3-7d, key scene, the hollow Keeper) ───
+
+export const KYUREM_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        // Alakazam and Tyranitar are narrated, not staged (doc 70 §14.1).
+        narrator('story.keeper.kyurem.first.intro.0'),
+        k('story.keeper.kyurem.first.intro.1', 'Sad'),
+        k('story.keeper.kyurem.first.intro.2'),
+        k('story.keeper.kyurem.first.intro.3', 'Sad'),
+        {
+            when: { choice: NORTH_DRAGON_CHOICE_ID, is: 'zekrom' },
+            lines: [k('story.keeper.kyurem.first.intro.zekrom')],
+            otherwise: [k('story.keeper.kyurem.first.intro.reshiram')],
+        },
+        k('story.keeper.kyurem.first.intro.4', 'Sad'),
+    ],
+    challenge: [k('story.keeper.kyurem.first.challenge.1')],
+    outro: [k('story.keeper.kyurem.first.outro.1', 'Sad'), k('story.keeper.kyurem.first.outro.2')],
+};
+
+export const KYUREM_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k('story.keeper.kyurem.revisit.intro.1')],
+    challenge: [k('story.keeper.kyurem.revisit.challenge.1')],
+    outro: [k('story.keeper.kyurem.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ═══ Mid-run story encounters (doc 70 §8.1, A3-5c) ═══
+//
+// Not boss floors: each is staged on one floor of a run
+// (`story-floor-encounters.config.ts`, `floor-encounter.ts`). The same spec
+// shape, so the story browser and the key checks read them as they read a
+// Keeper: `intro` is said when the team reaches the room, `outro` once the
+// mochi-bound one falls (or, for the dreaming star, once it is waved at).
+// `challenge` is empty: there is no stripes cut on a normal floor.
+
+// ─── The mochi-bound (§8.1): a faint chain, a fight, a heal, home ───
+
+export const CORSOLA_BOUND: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [narrator('story.act3.mochi.corsola.bound.0'), k('story.act3.mochi.corsola.bound.1')],
+    challenge: [],
+    outro: [
+        narrator('story.act3.mochi.corsola.freed.0'),
+        k('story.act3.mochi.corsola.freed.1', 'Sad'),
+        narrator('story.act3.mochi.corsola.freed.2'),
+    ],
+};
+
+export const WINGULL_BOUND: KeeperSceneSpec = {
+    mood: 'calm',
+    keeperName: 'Wingull',
+    intro: [narrator('story.act3.mochi.wingull.bound.0'), k('story.act3.mochi.wingull.bound.1')],
+    challenge: [],
+    outro: [
+        narrator('story.act3.mochi.wingull.freed.0'),
+        k('story.act3.mochi.wingull.freed.1', 'Surprised'),
+        narrator('story.act3.mochi.wingull.freed.2'),
+    ],
+};
+
+export const PACHIRISU_BOUND: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [narrator('story.act3.mochi.pachirisu.bound.0'), k('story.act3.mochi.pachirisu.bound.1')],
+    challenge: [],
+    outro: [
+        narrator('story.act3.mochi.pachirisu.freed.0'),
+        k('story.act3.mochi.pachirisu.freed.1', 'Surprised'),
+        narrator('story.act3.mochi.pachirisu.freed.2'),
+    ],
+};
+
+// ─── A3-5c, a star, dreaming (The Nightmare, floor 6; nothing reads it) ───
+
+/**
+ * Jirachi does not wake (owner). No fight (`pass`): the intro is said in the
+ * room, then the team waves (any emote of the player's, or the Partner after
+ * a few seconds, `floor-encounter.ts`), and the outro is the smile.
+ */
+export const JIRACHI_DREAMING: KeeperSceneSpec = {
+    mood: 'calm',
+    pass: true,
+    intro: [
+        narrator('story.act3.star-dreaming.asleep.0'),
+        k('story.act3.star-dreaming.asleep.1', 'Happy'),
+        k('story.act3.star-dreaming.asleep.2'),
+    ],
+    challenge: [],
+    outro: [narrator('story.act3.star-dreaming.smile.1')],
+};
+
+/** Said when the Partner waves for a player who did not (A3-5c). */
+export const JIRACHI_PARTNER_WAVE_KEY = 'story.act3.star-dreaming.wave.1';
+
+export const ACT3_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
+    DIALGA_FIRST,
+    DIALGA_REVISIT,
+    PALKIA_FIRST,
+    PALKIA_REVISIT,
+    PHIONE_FIRST,
+    PHIONE_REVISIT,
+    CHIME_BELL,
+    GIRATINA_FIRST,
+    GIRATINA_REVISIT,
+    REGIGIGAS_FIRST,
+    REGIGIGAS_REVISIT,
+    CRESSELIA_FIRST,
+    CRESSELIA_REVISIT,
+    DARKRAI_FIRST,
+    DARKRAI_REVISIT,
+    ARCEUS_FIRST,
+    ARCEUS_REVISIT,
+    SHAYMIN_FIRST,
+    SHAYMIN_REVISIT,
+    RESHIRAM_FIRST,
+    RESHIRAM_REVISIT,
+    ZEKROM_FIRST,
+    ZEKROM_REVISIT,
+    KYUREM_FIRST,
+    KYUREM_REVISIT,
+    CORSOLA_BOUND,
+    WINGULL_BOUND,
+    PACHIRISU_BOUND,
+    JIRACHI_DREAMING,
+};

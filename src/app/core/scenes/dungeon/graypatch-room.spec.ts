@@ -78,6 +78,36 @@ describe('GraypatchRoom state machine', () => {
         expect(calls.exited).toBe(1);
     });
 
+    it('taking the stairs from inside still plays the exit line, once, and clears the wash', async () => {
+        const { patch, calls } = makeRoom(roomOf);
+        patch.update({ x: 6, y: 0 }); // in — the patch is the stairs' room
+        expect(patch.inside).toBe(true);
+        expect(patch.wash?.active).toBe(true);
+        await patch.leaveFloor();
+        expect(calls.exited).toBe(1);
+        expect(patch.inside).toBe(false);
+        expect(patch.wash).toBeUndefined();
+        patch.update({ x: 5, y: 0 }); // the old floor's poll is inert now
+        await Promise.resolve();
+        expect(calls.exited).toBe(1);
+    });
+
+    it('leaving a floor never entered plays nothing', async () => {
+        const { patch, calls } = makeRoom(roomOf);
+        await patch.leaveFloor();
+        expect(calls.exited).toBe(0);
+    });
+
+    it('the wash is a real wash object: on inside, healed and gone after the exit', async () => {
+        const { patch } = makeRoom(roomOf);
+        patch.update({ x: 6, y: 0 });
+        expect(patch.wash?.snapshot()).toMatchObject({ active: true, amount: 0.9, mode: 'overlay' });
+        patch.update({ x: 5, y: 0 });
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(patch.wash).toBeUndefined();
+    });
+
     it('never fires while the player stays outside', () => {
         const { patch, calls } = makeRoom(roomOf);
         for (let x = 0; x < 5; x++) patch.update({ x, y: 0 });
@@ -92,6 +122,27 @@ describe('chooseGraypatchRoom', () => {
             pos.y !== 0 || pos.x > 9 ? 0xff : pos.x < 3 ? 0 : pos.x < 6 ? 1 : 2;
         expect(chooseGraypatchRoom(roomOf, { x: 0, y: 0 }, { width: 10, height: 1 })).toBe(1);
         expect(chooseGraypatchRoom(roomOf, { x: 4, y: 0 }, { width: 10, height: 1 })).toBe(0);
+    });
+
+    describe('with the stairs', () => {
+        // 10x1 floor: rooms 0 (x<3), 1 (x 3-5), 2 (x 6-9)
+        const roomOf = (pos: { x: number; y: number }) =>
+            pos.y !== 0 || pos.x > 9 ? 0xff : pos.x < 3 ? 0 : pos.x < 6 ? 1 : 2;
+        const size = { width: 10, height: 1 };
+
+        it("picks the stairs' room over the lowest index — every player walks into it", () => {
+            expect(chooseGraypatchRoom(roomOf, { x: 0, y: 0 }, size, { x: 8, y: 0 })).toBe(2);
+            expect(chooseGraypatchRoom(roomOf, { x: 8, y: 0 }, size, { x: 4, y: 0 })).toBe(1);
+        });
+
+        it('falls back to the lowest non-spawn room when the stairs share the spawn room', () => {
+            expect(chooseGraypatchRoom(roomOf, { x: 7, y: 0 }, size, { x: 9, y: 0 })).toBe(0);
+        });
+
+        it('falls back when the stairs sit in a corridor, or there are none', () => {
+            expect(chooseGraypatchRoom(roomOf, { x: 0, y: 0 }, size, { x: 3, y: 5 })).toBe(1);
+            expect(chooseGraypatchRoom(roomOf, { x: 0, y: 0 }, size, null)).toBe(1);
+        });
     });
 
     it('returns null when the spawn room is the only room', () => {

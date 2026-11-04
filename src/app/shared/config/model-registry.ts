@@ -56,6 +56,32 @@ function placeholder(id: string, scale = 1, yOffset = 0): ModelRow {
     return { path: `models/${id}.glb`, scale, yOffset, status: 'placeholder' };
 }
 
+function tieredPlaceholder(id: string): ModelRow {
+    return { ...placeholder(id), tiered: true };
+}
+
+/**
+ * A row whose tiers are uploaded (`models:tiers derive`, then `upload`):
+ * shipping a slot is swapping its `placeholder(...)` for this, plus its
+ * credit row. The pilot's masters, and every `models:tiers` output, are
+ * a unit cube centred on the origin, so `size` is the model's longest
+ * side in world units and `base` its lowest point in the file's units
+ * (`-min.y`, read off the desktop tier): the row lifts it onto the ground.
+ */
+function shipped(id: string, size: number, base: number): ModelRow {
+    return { path: `models/${id}.glb`, scale: size, yOffset: Math.round(base * size * 1000) / 1000, status: 'shipped', tiered: true };
+}
+
+/**
+ * A starter tent's model (owner 2026-11-04: "my mudkip tent"): every
+ * starter's tent stands at the same size on the same door, the 2D tent's
+ * 80 px art (2.5 world units) at a touch under its width, so the next
+ * tent ships as `starterTent('<id>', <its base>)` and nothing else moves.
+ */
+function starterTent(id: `house_tent_${string}`, base: number): ModelRow {
+    return shipped(id, 2.4, base);
+}
+
 /**
  * The forest camp's set dressing and its props (#3303, steps 5 and 6).
  * Every row is a placeholder until the operator uploads its model (Tripo3D)
@@ -71,7 +97,7 @@ export const MODEL_REGISTRY = {
     'camp-fire': placeholder('camp-fire'),
     // The structures, one a house id (`house-registry.ts`).
     'house_tent': placeholder('house_tent'),
-    'house_house': placeholder('house_house'),
+    'house_house': shipped('house_house', 3.0, 0.489),
     'house_dome': placeholder('house_dome'),
     'house_hut': placeholder('house_hut'),
     'house_tent_bulbasaur': placeholder('house_tent_bulbasaur'),
@@ -83,7 +109,7 @@ export const MODEL_REGISTRY = {
     'house_tent_totodile': placeholder('house_tent_totodile'),
     'house_tent_treecko': placeholder('house_tent_treecko'),
     'house_tent_torchic': placeholder('house_tent_torchic'),
-    'house_tent_mudkip': placeholder('house_tent_mudkip'),
+    'house_tent_mudkip': starterTent('house_tent_mudkip', 0.484),
     'house_tent_turtwig': placeholder('house_tent_turtwig'),
     'house_tent_chimchar': placeholder('house_tent_chimchar'),
     'house_tent_piplup': placeholder('house_tent_piplup'),
@@ -95,12 +121,12 @@ export const MODEL_REGISTRY = {
     'pot': placeholder('pot'),
     'tent': placeholder('tent'),
     'fence': placeholder('fence'),
-    'campfire': placeholder('campfire'),
+    'campfire': shipped('campfire', 0.8, 0.163),
     'flowerpot_pink': placeholder('flowerpot_pink'),
     'flowerpot_white': placeholder('flowerpot_white'),
     'hedge': placeholder('hedge'),
     'stump_chair': placeholder('stump_chair'),
-    'stump_table': placeholder('stump_table'),
+    'stump_table': shipped('stump_table', 1.5, 0.291),
     'logs_small': placeholder('logs_small'),
     'logs_large': placeholder('logs_large'),
     'logs_stacked': placeholder('logs_stacked'),
@@ -123,10 +149,10 @@ export const MODEL_REGISTRY = {
     'plant_leafy': placeholder('plant_leafy'),
     'plant_tall': placeholder('plant_tall'),
     'crate': placeholder('crate'),
-    'barrel': placeholder('barrel'),
+    'barrel': shipped('barrel', 0.55, 0.447),
     'bench': placeholder('bench'),
     'mailbox': placeholder('mailbox'),
-    'well': placeholder('well'),
+    'well': shipped('well', 1.15, 0.489),
     'bell': placeholder('bell'),
     'lantern_paper': placeholder('lantern_paper'),
     'lantern_stone': placeholder('lantern_stone'),
@@ -212,11 +238,31 @@ export const MODEL_REGISTRY = {
     'pickup_wood': placeholder('pickup_wood'),
     'pickup_twigs': placeholder('pickup_twigs'),
     'pickup_plant_fiber': placeholder('pickup_plant_fiber'),
+    // The room's indoor-only pieces (`ROOM_MODEL_FURNITURE`), one a furniture
+    // id, tiered (`models:tiers`). An outdoor row standing in a room uses its
+    // yard slot above: one object, one model.
+    'bed': tieredPlaceholder('bed'),
+    'table': tieredPlaceholder('table'),
+    'chair_wood': tieredPlaceholder('chair_wood'),
+    'lamp': tieredPlaceholder('lamp'),
+    'bookshelf': tieredPlaceholder('bookshelf'),
 } as const satisfies Readonly<Record<string, ModelRow>>;
 
 export type ModelId = keyof typeof MODEL_REGISTRY;
 
 export const MODEL_IDS = Object.keys(MODEL_REGISTRY) as readonly ModelId[];
+
+/**
+ * The indoor-only furniture rows with a slot of their own (owner 2026-11-04:
+ * the room in 3D, its pieces as models). A room piece stands as a model when
+ * `roomModelId` finds it a row: one of these, or an outdoor row's yard slot.
+ */
+export const ROOM_MODEL_FURNITURE: readonly string[] = ['bed', 'table', 'chair_wood', 'lamp', 'bookshelf'];
+
+/** A placed room piece's slot (its furniture id, as the yard's are), or null when it has none. */
+export function roomModelId(furnitureId: string): ModelId | null {
+    return Object.prototype.hasOwnProperty.call(MODEL_REGISTRY, furnitureId) ? furnitureId as ModelId : null;
+}
 
 /** A structure's slot, by house id (`HouseDef.id`): `house_<structure>`. */
 export function houseModelId(structure: string): string {

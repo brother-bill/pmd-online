@@ -1,0 +1,327 @@
+import type { KeeperLine, KeeperSceneSpec } from './keeper-scene';
+
+/**
+ * Act 1's Keeper scenes (owner, 2026-11-03): every Act 1 guardian that
+ * played the shared template now has its own lines, and every Act 1
+ * Keeper recognises a team it has met.
+ *
+ * The roaming beasts are written as one thread: three siblings raised from
+ * the ashes of a burned tower, each keeping its place while it waits for
+ * the bird of every colour (Ho-Oh, Act 2's opening). Each reads the beasts
+ * quest that sent the player to its dungeon, and each asks one question
+ * that Act 2 can answer back.
+ *
+ * Keys live under `story.keeper.<species>.*`: a Keeper's lines belong to
+ * the Keeper, not to an act, because the revisit outlives the act.
+ */
+
+const k = (key: string, emotion?: string): KeeperLine => ({ who: 'keeper', key, emotion });
+const hero = (key: string, emotion?: string): KeeperLine => ({ who: 'hero', key, emotion });
+const partner = (key: string, emotion?: string): KeeperLine => ({ who: 'partner', key, emotion });
+
+/** The plain gift line on a revisit: a Keeper does not re-introduce its money. */
+const REVISIT_REWARD = { money: 1000, key: 'story.keeper.reward.revisit' };
+
+// ─── Zapdos, Mt. Thunder ───
+
+export const ZAPDOS_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k('story.keeper.zapdos.first.intro.1', 'Happy'),
+        partner('story.keeper.zapdos.first.intro.2'),
+        k('story.keeper.zapdos.first.intro.3'),
+        {
+            when: { choice: 'mt-blaze-quarrel', is: 'zapdos' },
+            lines: [k('story.keeper.zapdos.first.blaze.zapdos', 'Happy')],
+        },
+        {
+            when: { choice: 'mt-blaze-quarrel', is: 'moltres' },
+            lines: [k('story.keeper.zapdos.first.blaze.moltres', 'Angry')],
+        },
+        k('story.keeper.zapdos.first.intro.4'),
+        hero('story.keeper.zapdos.first.intro.5'),
+        k('story.keeper.zapdos.first.intro.6', 'Worried'),
+        k('story.keeper.zapdos.first.intro.7'),
+    ],
+    choice: {
+        id: 'zapdos-quiet',
+        promptKey: 'story.keeper.zapdos.first.ask',
+        options: ['admit', 'brave', 'partner'],
+        replies: {
+            admit: [k('story.keeper.zapdos.first.reply.admit')],
+            brave: [k('story.keeper.zapdos.first.reply.brave', 'Happy')],
+            partner: [
+                partner('story.keeper.zapdos.first.reply.partner.1', 'Angry'),
+                k('story.keeper.zapdos.first.reply.partner.2', 'Happy'),
+            ],
+        },
+    },
+    challenge: [
+        k('story.keeper.zapdos.first.challenge.1', 'Determined'),
+        partner('story.keeper.zapdos.first.challenge.2'),
+        k('story.keeper.zapdos.first.challenge.3', 'Angry'),
+    ],
+    outro: [
+        k('story.keeper.zapdos.first.outro.1', 'Happy'),
+        k('story.keeper.zapdos.first.outro.2'),
+        k('story.keeper.zapdos.first.outro.3'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.zapdos.first.reward' },
+    after: [partner('story.keeper.zapdos.first.after.1')],
+};
+
+export const ZAPDOS_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k('story.keeper.zapdos.revisit.intro.1', 'Happy')],
+    challenge: [k('story.keeper.zapdos.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.zapdos.revisit.outro.1', 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Raikou, Lightning Field ───
+
+export const RAIKOU_FIRST: KeeperSceneSpec = {
+    mood: 'swift',
+    intro: [
+        k('story.keeper.raikou.first.intro.1'),
+        k('story.keeper.raikou.first.intro.2'),
+        partner('story.keeper.raikou.first.intro.3'),
+        k('story.keeper.raikou.first.intro.4'),
+        {
+            when: { flag: 'beasts_arc_started' },
+            lines: [
+                k('story.keeper.raikou.first.relic.1'),
+                partner('story.keeper.raikou.first.relic.2'),
+                k('story.keeper.raikou.first.relic.3'),
+            ],
+        },
+        k('story.keeper.raikou.first.intro.5'),
+    ],
+    choice: {
+        id: 'raikou-wait',
+        promptKey: 'story.keeper.raikou.first.ask',
+        options: ['forever', 'go', 'unsure'],
+        replies: {
+            forever: [k('story.keeper.raikou.first.reply.forever')],
+            go: [
+                k('story.keeper.raikou.first.reply.go.1', 'Sad'),
+                k('story.keeper.raikou.first.reply.go.2'),
+            ],
+            unsure: [k('story.keeper.raikou.first.reply.unsure')],
+        },
+    },
+    challenge: [k('story.keeper.raikou.first.challenge.1', 'Determined')],
+    outro: [
+        k('story.keeper.raikou.first.outro.1', 'Surprised'),
+        k('story.keeper.raikou.first.outro.2'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.raikou.first.reward' },
+    after: [partner('story.keeper.raikou.first.after.1', 'Sad')],
+};
+
+export const RAIKOU_REVISIT: KeeperSceneSpec = {
+    mood: 'swift',
+    intro: [
+        k('story.keeper.raikou.revisit.intro.1', 'Happy'),
+        {
+            when: { choice: 'raikou-wait', is: 'go' },
+            lines: [k('story.keeper.raikou.revisit.go.1')],
+        },
+    ],
+    challenge: [k('story.keeper.raikou.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.raikou.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Entei, Deep Dark Crater ───
+
+export const ENTEI_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k('story.keeper.entei.first.intro.1'),
+        k('story.keeper.entei.first.intro.2'),
+        partner('story.keeper.entei.first.intro.3'),
+        k('story.keeper.entei.first.intro.4'),
+        k('story.keeper.entei.first.intro.5', 'Sad'),
+        {
+            when: { flag: 'beasts_arc_crater' },
+            lines: [
+                k('story.keeper.entei.first.arcanine.1'),
+                k('story.keeper.entei.first.arcanine.2'),
+            ],
+        },
+    ],
+    choice: {
+        id: 'entei-fire',
+        promptKey: 'story.keeper.entei.first.ask',
+        options: ['worth', 'let', 'quiet'],
+        replies: {
+            worth: [k('story.keeper.entei.first.reply.worth')],
+            let: [
+                k('story.keeper.entei.first.reply.let.1', 'Surprised'),
+                k('story.keeper.entei.first.reply.let.2'),
+            ],
+            quiet: [k('story.keeper.entei.first.reply.quiet')],
+        },
+    },
+    challenge: [k('story.keeper.entei.first.challenge.1', 'Determined')],
+    outro: [
+        k('story.keeper.entei.first.outro.1'),
+        k('story.keeper.entei.first.outro.2', 'Sad'),
+        {
+            when: { choice: 'entei-fire', is: 'let' },
+            lines: [k('story.keeper.entei.first.outro.let')],
+        },
+    ],
+    reward: { money: 1000, key: 'story.keeper.entei.first.reward' },
+    after: [partner('story.keeper.entei.first.after.1', 'Happy')],
+};
+
+export const ENTEI_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k('story.keeper.entei.revisit.intro.1'),
+        {
+            when: { choice: 'entei-fire', is: 'let' },
+            lines: [k('story.keeper.entei.revisit.let.1')],
+        },
+    ],
+    challenge: [k('story.keeper.entei.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.entei.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Suicune, Northwind Field ───
+
+export const SUICUNE_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k('story.keeper.suicune.first.intro.1'),
+        k('story.keeper.suicune.first.intro.2'),
+        {
+            when: { flag: 'beasts_arc_done' },
+            lines: [k('story.keeper.suicune.first.water.1', 'Happy')],
+        },
+        {
+            when: { cleared: 'lightning-field' },
+            lines: [k('story.keeper.suicune.first.met-raikou')],
+        },
+        {
+            when: { cleared: 'deep-dark-crater' },
+            lines: [k('story.keeper.suicune.first.met-entei')],
+        },
+        k('story.keeper.suicune.first.intro.3'),
+        partner('story.keeper.suicune.first.intro.4'),
+    ],
+    challenge: [k('story.keeper.suicune.first.challenge.1', 'Determined')],
+    outro: [
+        k('story.keeper.suicune.first.outro.1'),
+        k('story.keeper.suicune.first.outro.2'),
+        k('story.keeper.suicune.first.outro.3', 'Sad'),
+        partner('story.keeper.suicune.first.outro.4', 'Determined'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.suicune.first.reward' },
+};
+
+export const SUICUNE_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k('story.keeper.suicune.revisit.intro.1')],
+    challenge: [k('story.keeper.suicune.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.suicune.revisit.outro.1', 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Mew, Buried Relic: the fight path's own outro ───
+
+export const MEW_FIGHT_OUTRO: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [],
+    challenge: [],
+    outro: [
+        k('story.keeper.mew.fight.outro.1', 'Happy'),
+        k('story.keeper.mew.fight.outro.2'),
+        k('story.keeper.mew.fight.outro.3', 'Joyous'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.mew.fight.reward' },
+};
+
+export const MEW_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k('story.keeper.mew.revisit.intro.1', 'Joyous')],
+    challenge: [k('story.keeper.mew.revisit.challenge.1', 'Happy')],
+    outro: [k('story.keeper.mew.revisit.outro.1', 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Recognition scenes for the bespoke first visits ───
+
+export const ARTICUNO_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k('story.keeper.articuno.revisit.intro.1'),
+        partner('story.keeper.articuno.revisit.intro.2'),
+        k('story.keeper.articuno.revisit.intro.3'),
+    ],
+    challenge: [k('story.keeper.articuno.revisit.challenge.1')],
+    outro: [
+        k('story.keeper.articuno.revisit.outro.1'),
+        partner('story.keeper.articuno.revisit.outro.2', 'Surprised'),
+        k('story.keeper.articuno.revisit.outro.3'),
+    ],
+    reward: REVISIT_REWARD,
+};
+
+export const MOLTRES_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        {
+            when: { choice: 'mt-blaze-quarrel', is: 'zapdos' },
+            lines: [k('story.keeper.moltres.revisit.intro.zapdos', 'Angry')],
+            otherwise: [k('story.keeper.moltres.revisit.intro.moltres', 'Happy')],
+        },
+    ],
+    challenge: [k('story.keeper.moltres.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.moltres.revisit.outro.1', 'Angry')],
+    reward: REVISIT_REWARD,
+};
+
+export const MEWTWO_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k('story.keeper.mewtwo.revisit.intro.1'),
+        k('story.keeper.mewtwo.revisit.intro.2'),
+    ],
+    challenge: [k('story.keeper.mewtwo.revisit.challenge.1')],
+    outro: [k('story.keeper.mewtwo.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+export const LUGIA_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k('story.keeper.lugia.revisit.intro.1', 'Happy'),
+        partner('story.keeper.lugia.revisit.intro.2', 'Surprised'),
+        k('story.keeper.lugia.revisit.intro.3'),
+    ],
+    challenge: [k('story.keeper.lugia.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.lugia.revisit.outro.1', 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+/** Every Act 1 spec, for the key-coverage spec. */
+export const ACT1_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
+    ZAPDOS_FIRST,
+    ZAPDOS_REVISIT,
+    RAIKOU_FIRST,
+    RAIKOU_REVISIT,
+    ENTEI_FIRST,
+    ENTEI_REVISIT,
+    SUICUNE_FIRST,
+    SUICUNE_REVISIT,
+    MEW_FIGHT_OUTRO,
+    MEW_REVISIT,
+    ARTICUNO_REVISIT,
+    MOLTRES_REVISIT,
+    MEWTWO_REVISIT,
+    LUGIA_REVISIT,
+};

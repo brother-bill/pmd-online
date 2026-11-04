@@ -34,6 +34,11 @@ export class SpeciesArtCache {
         return this.entries().get(key(species, shiny))?.status ?? null;
     }
 
+    /** The lookup for this species and coat has landed (its URL may still be null). */
+    has(species: string, shiny = false): boolean {
+        return this.entries().has(key(species, shiny));
+    }
+
     /** Look up every subject not asked for yet; never throws. */
     async load(subjects: readonly SpeciesArtSubject[]): Promise<void> {
         const fresh = new Map<string, SpeciesArtSubject>();

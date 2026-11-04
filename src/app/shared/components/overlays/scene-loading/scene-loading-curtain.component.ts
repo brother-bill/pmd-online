@@ -17,6 +17,7 @@ import {
     SceneLoadingService,
     type LoadingText,
 } from '../../../../core/services/scene/scene-loading.service';
+import { RegionIconComponent } from '../../region-icon/region-icon.component';
 
 const PAD = {
     select: 'loadingCurtainSelect',
@@ -42,17 +43,22 @@ const PAD = {
 @Component({
     selector: 'app-scene-loading-curtain',
     standalone: true,
-    imports: [LibGameButtonDirective, LibProgressBarComponent],
+    imports: [LibGameButtonDirective, LibProgressBarComponent, RegionIconComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (loading.curtain(); as curtain) {
             <div class="curtain"
                 [class.covering]="curtain.coverMs > 0"
                 [class.revealing]="curtain.revealing"
+                (animationend)="coverEnded($event, curtain.visit)"
                 [style.--curtain-cover-ms]="curtain.coverMs + 'ms'"
                 [style.--curtain-fade-ms]="curtain.fadeMs + 'ms'">
                 @if (title(); as text) {
                     <div class="card" [attr.aria-hidden]="text.detail ? 'true' : null">
+                        @if (text.regionId) {
+                            <!-- Decorative: the place's name is under it (doc 69 R4) -->
+                            <app-region-icon class="region" [region]="text.regionId" [size]="48" />
+                        }
                         <span class="place">{{ text.place }}</span>
                         @if (text.detail) {
                             <span class="detail">{{ text.detail }}</span>
@@ -200,12 +206,18 @@ export class SceneLoadingCurtainComponent {
     private readonly first = viewChild<ElementRef<HTMLButtonElement>>('first');
     private readonly exitButton = viewChild<ElementRef<HTMLButtonElement>>('exit');
 
+    /** The cover fade reached black on screen: a 3D view may go behind it now (`whenCoverPainted`). */
+    protected coverEnded(event: AnimationEvent, visit: number): void {
+        if (event.target === event.currentTarget && event.animationName.endsWith('curtain-cover')) this.loading.coverPainted(visit);
+    }
+
     protected readonly title = computed(() => {
         const title = this.loading.curtain()?.title;
         if (!title) return null;
         return {
             place: this.text(title.place),
             detail: title.detail ? this.text(title.detail) : null,
+            regionId: title.regionId ?? null,
         };
     });
 

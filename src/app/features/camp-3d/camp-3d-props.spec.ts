@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PlotFacts } from '../../core/services/home/camp-3d-walk.service';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
@@ -241,7 +242,7 @@ describe('Camp3dProps', () => {
     it('draws no house without art, no sign without a point, and no shadows without a yard', () => {
         const props = new Camp3dProps(facts({ yard: null, sign: null, house: { structure: 'house', sheet: 'Missing', w: 96, h: 112, door: { x: 144, y: 136 } } }),
             campTestField(), textures(), { sheets, defs });
-        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, pickups: 0, models: 0, modelMeshes: 0 });
+        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
         props.dispose();
     });
 
@@ -490,6 +491,48 @@ describe('the camp\'s ground pickups (#3303, step 6)', () => {
         props.syncPickups([]);
         expect(wood.parent).toBeNull();
         expect(props.counts()).toMatchObject({ pickups: 0, models: 0 });
+        props.dispose();
+    });
+});
+
+describe('the camp\'s campfire in 3D (owner 2026-11-04)', () => {
+    // What the plot kept solid (`PlotFacts.dressing`): the 3D view stands exactly that, no more.
+    const fire: PlacedItem = { instanceId: 'dressing:campfire', furnitureId: 'campfire', x: 4, y: 4, rot: 0, layer: 'object' };
+
+    it('stands the dressing the plot made solid as a yard piece on the campfire slot, with a fire on it', async () => {
+        const models = modelSource();
+        const props = new Camp3dProps(facts({ dressing: [fire] }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        await settle();
+        expect(props.counts().pieces).toBe(YARD.placed.length + 1);
+        expect(props.counts().fires).toBe(1);
+        expect(models.asked).toContain('campfire');
+        // On the footprint's middle, just over the ground.
+        const [at] = props.firePositions();
+        const centre = campTestField().toWorld(FLAT_YARD_ORIGIN.x + (fire.x + 0.5) * CELL_PX, FLAT_YARD_ORIGIN.y + (fire.y + 0.5) * CELL_PX);
+        expect(at.x).toBeCloseTo(centre.x, 6);
+        expect(at.z).toBeCloseTo(centre.z, 6);
+        expect(at.y).toBeCloseTo(centre.y + CAMP_3D.fire.baseLift, 6);
+        props.dispose();
+    });
+
+    it('draws no campfire the plot dropped: no dressing, no piece and no fire', async () => {
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        await settle();
+        expect(props.counts().pieces).toBe(YARD.placed.length);
+        expect(props.counts().fires).toBe(0);
+        props.dispose();
+    });
+
+    it('lights the fire from Medium up and shows the glow alone on Low', () => {
+        const props = new Camp3dProps(facts({ dressing: [fire] }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        const light = () => props.group.getObjectByName('camp-3d-fire')!.children.find(child => child instanceof THREE.PointLight)!;
+        expect(props.applyFireGraphics(graphicsPreset('low'))).toBe(true);
+        expect(light().visible).toBe(false);
+        expect(props.fireDrawCalls()).toBe(1);
+        expect(props.applyFireGraphics(graphicsPreset('medium'))).toBe(true);
+        expect(light().visible).toBe(true);
+        expect(props.fireDrawCalls()).toBe(4);
+        expect(props.applyFireGraphics(graphicsPreset('ultra'))).toBe(false);
         props.dispose();
     });
 });

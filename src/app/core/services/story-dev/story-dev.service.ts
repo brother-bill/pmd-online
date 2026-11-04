@@ -1,10 +1,10 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
 import { buildGameOverview } from './game-overview';
 import type { OverviewSection } from './game-overview';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, getDungeonById, recommendedLevel } from '../../../shared/config/dungeon-registry';
-import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, bossFirstMetFlag } from '../../../shared/config/boss-encounters.config';
+import { BOSS_ENCOUNTERS, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT, bossFirstMetFlag } from '../../../shared/config/boss-encounters.config';
 import { STORY_QUESTS, getStoryQuest, storyQuestToMission } from '../../../shared/config/story-quests';
 import type { StoryQuestDef } from '../../../shared/config/story-quests';
 import { TOWN_FEATURES } from '../../../shared/config/town-features';
@@ -54,6 +54,9 @@ import { ProgressionService } from '../progression/progression.service';
 import { FeatureGateService } from '../town/feature-gate.service';
 import { HomeDeedsService } from '../home/home-deeds.service';
 import { StoryStateService } from '../story/story-state.service';
+import { StoryDirectorService } from '../story/story-director.service';
+import { JIRACHI_WEEK_LENGTH, jirachiDayBeat, previousGameDay } from '../../../shared/lib/story/jirachi-week';
+import type { JirachiWeekState } from '../../../shared/lib/story/jirachi-week';
 import { SceneService } from '../scene/scene.service';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import { MAP_PREVIEW_SCENE_LOADER } from '../map-preview/map-preview.service';
@@ -226,6 +229,8 @@ export class StoryDevService {
     private readonly ledger = inject(UnlockLedgerStore);
     private readonly turnStore = inject(DungeonTurnStore);
     private readonly loadScene = inject(MAP_PREVIEW_SCENE_LOADER);
+    /** The director, resolved lazily: only the Week controls read it. */
+    private readonly injector = inject(Injector);
 
     private readonly _busy = signal(false);
     private readonly _progress = signal<StoryDevProgress | null>(null);
@@ -931,6 +936,58 @@ export class StoryDevService {
         return this.recorded(`${this.dungeonName(dungeonId)} recorded as cleared`, () => this.progression.recordClear(def));
     }
 
+    // ─── Jirachi's Week (doc 68 §2.6) ───
+
+    /** The Week as the save has it: day played, next day, and why it waits. */
+    jirachiWeek(): Promise<JirachiWeekState | null> {
+        return this.injector.get(StoryDirectorService).jirachiWeek();
+    }
+
+    /**
+     * Put the Week on day `day` (1–7): days before it played (and
+     * witnessed), the last of them on yesterday's game day, so `day` is due
+     * on the next square entry; days from `day` on unplayed. Act 1 is
+     * marked complete so Act 2 is open, and for day 7, Sky Tower is marked
+     * too. With `travel`, then go to the square, where the day plays.
+     */
+    async forceJirachiDay(day: number, opts: { travel: boolean }): Promise<StoryDevRefusal | null> {
+        if (!Number.isInteger(day) || day < 1 || day > JIRACHI_WEEK_LENGTH) return 'no-point';
+        const director = this.injector.get(StoryDirectorService);
+        const refused = await this.recorded(`Jirachi's Week set to day ${day}`, async () => {
+            const yesterday = previousGameDay(director.clockReading().today);
+            await this.storyState.markBeat('act1.complete');
+            if (day === JIRACHI_WEEK_LENGTH) await this.storyState.markBeat('act2.rayquaza');
+            for (let n = 1; n <= JIRACHI_WEEK_LENGTH; n++) {
+                const beat = jirachiDayBeat(n);
+                if (n < day) {
+                    await this.storyState.markBeat(beat);
+                    await this.storyState.markWitnessed(beat);
+                    await this.storyState.setClockDay(beat, yesterday, { overwrite: true });
+                } else {
+                    await this.storyState.unmarkBeat(beat);
+                    await this.storyState.setClockDay(beat, null);
+                }
+            }
+        });
+        if (refused || !opts.travel) return refused;
+        return this.travelOnly({ label: 'Traveling to the square', go: () => this.enterScene(Scenes.HubWorld) });
+    }
+
+    /**
+     * Skip the wait for tomorrow: the last day played is re-stamped as
+     * yesterday's game day, so the next one is due now. The order of the
+     * days is untouched; a day 4 or 7 that is not built still waits.
+     */
+    async unlockNextJirachiDay(): Promise<StoryDevRefusal | null> {
+        const week = await this.jirachiWeek();
+        if (!week || week.played === 0 || week.finished) return 'no-point';
+        const director = this.injector.get(StoryDirectorService);
+        const yesterday = previousGameDay(director.clockReading().today);
+        return this.recorded(`Jirachi day ${week.next} unlocked today`, () =>
+            this.storyState.setClockDay(jirachiDayBeat(week.played), yesterday, { overwrite: true }),
+        );
+    }
+
     // ─── plumbing ───
 
     private currentScene(): LiveScene | undefined {
@@ -992,7 +1049,7 @@ interface SaveBlobSlice {
 export function storyBossDungeons(): Set<string> {
     const ids = new Set<string>();
     for (const [id, encounter] of Object.entries(BOSS_ENCOUNTERS)) {
-        if (encounter.first !== GUARDIAN_TEMPLATE || encounter.firstWithStory) ids.add(id);
+        if ((encounter.first !== GUARDIAN_TEMPLATE && encounter.first !== GUARDIAN_TEMPLATE_SHORT) || encounter.firstWithStory) ids.add(id);
     }
     return ids;
 }

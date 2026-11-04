@@ -79,6 +79,51 @@ export const BOARD_NOTICES: readonly NoticeDef[] = [
         requires: { beats: [getTownFeature('restaurant').beat] },
         once: true,
     },
+    {
+        // Persian files the well's water rights (doc 68 A2-5e), first.
+        id: 'oldwell-open',
+        keyBase: 'story.square.oldwell',
+        requires: { beats: [getTownFeature('oldwell').beat] },
+        once: true,
+    },
+    {
+        // A3-0c (doc 70 §3): the Wingull twins' gossip, Corsola giving its
+        // shells away. From the Refrain until Corsola is freed mid-run in
+        // Spacial Rift (§8.1), or Palkia's fight, whichever comes first.
+        id: 'act3-corsola',
+        keyBase: 'story.act3.corsola',
+        requires: { beats: ['act3.briefing'], notBeats: ['act3.palkia', 'act3.corsola-bound'] },
+    },
+    {
+        // Corsola back home (doc 70 §8.1): the twins' gossip, once.
+        id: 'act3-twins-corsola',
+        keyBase: 'story.act3.twins-corsola',
+        requires: { beats: ['act3.corsola-bound'] },
+        once: true,
+    },
+    {
+        // The Wingull twin back home (§8.1): one notice each, contradicting
+        // each other, pinned side by side on the same visit.
+        id: 'act3-twin-delivering',
+        keyBase: 'story.act3.twin-delivering',
+        requires: { beats: ['act3.wingull-bound'] },
+        once: true,
+    },
+    {
+        id: 'act3-twin-awake',
+        keyBase: 'story.act3.twin-awake',
+        requires: { beats: ['act3.wingull-bound'] },
+        once: true,
+    },
+    {
+        // Magnemite has no station (doc 70 §10.2): its file on Team Rascal,
+        // reclassified once the gang joins the town openly (A3-4a), is a
+        // notice on the board.
+        id: 'act3-magnemite-file',
+        keyBase: 'story.act3.magnemite-file',
+        requires: { beats: ['act3.nib'] },
+        once: true,
+    },
 ];
 
 /**

@@ -12,7 +12,7 @@
  * new optional tutorial for players who had already seen the awakening.
  * No migration removes progress or re-shows a beat a player has seen.
  */
-import type { GateSnapshot } from '../progression/gate';
+import type { StorySnapshot } from './campaign';
 import type { StoryCampaign } from './campaign';
 import { isCampaignComplete, isCampaignStarted } from './campaign';
 
@@ -149,7 +149,7 @@ export function migrateStoryRecord<T extends object>(raw: T | null | undefined):
 export function stampCampaignMilestones(
     record: StoryCampaignsRecord,
     campaigns: readonly StoryCampaign[],
-    snapshot: GateSnapshot,
+    snapshot: StorySnapshot,
     nowIso: string,
 ): StoryCampaignsRecord {
     let changed = false;

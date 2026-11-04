@@ -1,4 +1,5 @@
 import { PlotScene } from '../plot/plot.scene';
+import { wheelReachesCamera } from '../../../shared/lib/dungeon/wheel-target';
 import { BeachIntroScene } from '../beach-intro/beach-intro.scene';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../services/tutorial-skip/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../services/database/database.service';
@@ -32,6 +33,7 @@ import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon.config';
+import { storyRun } from '../../../shared/config/story-runs.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
     DungeonGenerator,
@@ -71,6 +73,7 @@ import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-she
 import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-badge-rig';
 import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { BeamRenderer } from '../../../shared/lib/dungeon/sheets/beam-renderer.service';
@@ -192,6 +195,7 @@ import { missionForPickup } from '../../../shared/lib/missions/mission-status';
 import type { PmdMissionDoc, PmdRunPartyMember } from '../../services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
+import { descentFloorNote } from '../../../shared/config/story-descents.config';
 import { DungeonActionService } from '../../services/dungeon-action/dungeon-action.service';
 import { UnstuckService } from '../../services/dungeon-action/unstuck.service';
 import { MpEventLogService } from '../../services/party/mp-event-log.service';
@@ -247,6 +251,13 @@ import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-thro
 import { bossCutsceneCast } from './boss-cutscene';
 import type { BossEncounterState, CutsceneActor } from './boss-cutscene';
 import { GraypatchRoom, chooseGraypatchRoom } from './graypatch-room';
+import { FloorEncounter, floorEncounterTile } from './floor-encounter';
+import type { FloorEncounterHost } from './floor-encounter';
+import { readKeeperConditions } from './keeper-scene';
+import type { KeeperLine } from './keeper-scene';
+import type { FloorEncounterDef } from '../../../shared/config/story-floor-encounters.config';
+import { CHAT_SELF } from '../../../shared/lib/chat/chat-protocol';
+import { GraypatchWash } from '../../../shared/lib/story/graypatch-wash';
 import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
@@ -254,6 +265,7 @@ import {
 import { canTarget, DarknessLayer } from '../../../shared/lib/dungeon/visibility';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { StoryDirectorService } from '../../services/story/story-director.service';
+import { STORY_GUESTS, storyGuestFor, type StoryGuestDef } from './story-guests';
 import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
 import type { StoryMomentKind } from '../../../shared/lib/story/campaign';
 import { StoryScript } from '../../../shared/lib/story/story-script';
@@ -469,6 +481,16 @@ function weatherFlavorKey(type: string): string {
 export class DungeonScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
     private readonly assetService = inject(AssetService);
+
+    /**
+     * A CDN path as a URL (`AssetService`), public for the story staging
+     * kit: a Keeper scene's painted black (`story-backdrops.ts`) loads on
+     * the scene it is handed, as `DistrictScene.assetUrl` does.
+     */
+    assetUrl(path: string): string {
+        return this.assetService.getAssetUrl(path);
+    }
+
     private readonly dialogService = inject(DialogService);
     private readonly storySay = inject(StorySayService);
     private readonly tutorialSkip = inject(TutorialSkipControlsService);
@@ -874,6 +896,76 @@ export class DungeonScene extends BaseScene {
         return (this.bossFloorController ??= new BossFloor(DungeonScene.bossFloorHost(this)));
     }
 
+    /** Built on first use — see `floorEncounter`. */
+    private floorEncounterController?: FloorEncounter;
+
+    /**
+     * Mid-run story encounters (`floor-encounter.ts`, doc 70 §8.1): lazy for
+     * the same reason as `bossFloor`.
+     */
+    private get floorEncounter(): FloorEncounter {
+        return (this.floorEncounterController ??= new FloorEncounter(DungeonScene.floorEncounterHost(this)));
+    }
+
+    /** What a floor encounter borrows: live reads, as `bossFloorHost`. */
+    private static floorEncounterHost(scene: DungeonScene): FloorEncounterHost {
+        return {
+            dungeonId: () => {
+                const run = scene.run;
+                if (!run.isActive() || run.isPit() || run.isRaid() || run.isDojo() || run.isTutorial?.() || run.isStoryRun()) {
+                    return null;
+                }
+                return run.dungeon()?.id ?? null;
+            },
+            floor: () => scene.dungeonTurnStore.floorNumber(),
+            runInstanceId: () => scene.run.runInstanceId(),
+            partyStory: () => scene.run.partyStory(),
+            partyActive: () => scene.session.isActive(),
+            storyTally: floor => scene.run.storyTally(floor),
+            settleFloorBeat: beat => scene.run.settleFloorBeat(beat),
+            playedBeat: beat => scene.storyDirector.playedBeat(beat),
+            dueOnOwnSave: async beat => (await scene.storyDirector.dueBeat(beat)) !== null,
+            readConditions: spec =>
+                readKeeperConditions(
+                    spec,
+                    { getChoice: id => scene.storyState.getChoice(id), hasBeat: beat => scene.storyState.hasBeat(beat) },
+                    id => scene.progress.isCleared(id),
+                ),
+            witnessed: beat => scene.storyDirector.witnessed(beat),
+            pickTile: () => scene.floorEncounterTile(),
+            roomIndexAt: pos => scene.roomIndexAt(pos),
+            leaderAt: () => scene.player?.currentGridPosition ?? null,
+            canSpeak: () => scene.dungeonTurnStore.phase() === 'player' && !scene.isDungeonInputCaptured(),
+            board: () => scene.turnEngine,
+            enemyPosition: id => {
+                const enemy = scene.turnEngine?.getAllEnemies().find(e => e.id === id);
+                return enemy && enemy.stats.hp > 0 ? { ...enemy.position } : null;
+            },
+            spawnBound: (def, id, tile) => scene.spawnFloorEncounterEnemy(def, id, tile),
+            spawnSleeper: (def, tile) => scene.spawnCutsceneActor(def.species, tile),
+            say: (def, lines) => scene.sayFloorEncounter(def, lines),
+            partnerWave: async () => {
+                const ally = scene.entityGrid?.getAllAllies().find(a => !a.isRemotePeer);
+                if (!ally) return;
+                await new CutsceneDirector(scene).emote(
+                    { x: tileToWorld(ally.position.x), y: tileToWorld(ally.position.y) },
+                    '👋',
+                    900,
+                );
+            },
+            holdMusic: held => {
+                if (held) {
+                    void scene.musicService.stop(600);
+                    return;
+                }
+                const def = scene.run.dungeon();
+                if (def) scene.musicService.play(bgmForDungeon(def), { fadeInMs: 900 });
+            },
+            wait: ms => new Promise(resolve => scene.time.delayedCall(ms, () => resolve())),
+            reportError: error => scene.crashReports.reportRejection('dungeon/floor-encounter')(error),
+        };
+    }
+
     /**
      * What the boss floor borrows, as live getters: every read is the
      * scene's field as it stands, never a copy taken at construction. Static
@@ -1068,6 +1160,10 @@ export class DungeonScene extends BaseScene {
     override async onPreload() {
         // Active main-quest run drives the tileset (doc 02); fallback = debug map
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
+        // A story run's own tileset may not be on the CDN yet: wear the one
+        // it names as its stand-in rather than fail the build.
+        const fallback = storyRun(this.run.dungeon()?.id)?.fallbackTileset;
+        if (fallback && !(await this.dungeonLoader.exists(this.currentMapName))) this.currentMapName = fallback;
 
         this.beginFloorEntry(this.run.peekResumeFloor() ?? 1);
         // A cold join lands on a floor the party is already fighting on:
@@ -1262,7 +1358,10 @@ export class DungeonScene extends BaseScene {
         // Mouse wheel zoom — gated (doc 06 §3.8). Both routes below ask
         // `zoomUnlocked()`, which is the ONE predicate; neither reads the
         // switch or the held item itself.
-        this.input.on('wheel', (_p: any, _go: any, _dx: any, dy: number) => {
+        this.input.on('wheel', (pointer: Phaser.Input.Pointer, _go: any, _dx: any, dy: number) => {
+            // Only a wheel over the canvas is the camera's: the log and
+            // Quick Chat scroll, and never earn the refusal (owner 2026-11-03).
+            if (!wheelReachesCamera(pointer?.event, this.game.canvas)) return;
             // A boss scene owns the zoom while it frames its cast.
             if (this.bossFloor.bossScene) return;
             if (!this.zoomUnlocked()) {
@@ -1386,6 +1485,8 @@ export class DungeonScene extends BaseScene {
             },
         });
         this.onBus(AppEvents.CHAT_BUBBLE, ({ speakerId, text, emoteId }) => {
+            // A3-5c: any emote of ours is the wave the dreaming star waits for
+            if (speakerId === CHAT_SELF && emoteId) this.floorEncounterController?.noteLocalEmote();
             if (!text || !this.chatBubbles || !this.scene.isActive()) return;
             // Speaker not on this floor (hub, other floor) — log line only
             if (!bubbleAnchor(speakerId)) return;
@@ -1417,8 +1518,19 @@ export class DungeonScene extends BaseScene {
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
+            // The tutorial memory room's soft wash, while the leader is in
+            // the child's room (presentation only, same per-frame poll)
+            const memoryLayout = this.tutorialMemoryLayout;
+            if (this.tutorialMemoryRoom && memoryLayout && this.player) {
+                const childRoom = this.roomIndexAt(memoryLayout.childAt);
+                this.tutorialMemoryRoom.trackLeader(
+                    childRoom < 0xf0 && this.roomIndexAt(this.player.currentGridPosition) === childRoom,
+                );
+            }
             // No-op unless an ambush is live, and O(enemies) when it is
             this.pollMonsterHouseCleared();
+            // No-op unless a story encounter is staged on this floor
+            this.floorEncounter.poll();
             // The engine asks these first, as each player phase begins
             // (`onPlayerPhase`); this frame poll is for a phase already open
             // when a tip queues or the last dialog closes.
@@ -1462,7 +1574,10 @@ export class DungeonScene extends BaseScene {
         this.events.on('update', () => this.syncDarknessLayer());
 
         // A detour room's framing follows the zoom and the viewport.
-        this.events.on('update', () => this.frameDetourRoom());
+        this.events.on('update', () => {
+            this.frameDetourRoom();
+            this.frameHudBar();
+        });
     }
 
     /** Mirror committed player actions into the floor protocol (doc 10 §2). */
@@ -1832,6 +1947,8 @@ export class DungeonScene extends BaseScene {
             this.lastCueLevel = adapter.stats.level;
             this.session.updateLocalStatus({
                 location: 'dungeon',
+                // Teammates' location lines name the dungeon (doc 69 §8.1).
+                dungeonId: this.run.describeForParty(1)?.dungeonId ?? this.run.dungeon()?.id ?? '',
                 floor: this.dungeonTurnStore.floorNumber(),
                 hp: adapter.stats.hp,
                 maxHp: adapter.stats.maxHp,
@@ -3003,6 +3120,8 @@ export class DungeonScene extends BaseScene {
         // Ground menu OR any open DOM dialog OR a focused chat input owns
         // input (doc 10 input worlds): typing never walks the player
         this.player.isUiCaptured = () => this.isDungeonInputCaptured();
+        // The HUD toolbar's Face-in-place toggle (doc 69 §3 [E])
+        this.player.isFaceToggled = () => this.dungeonTurnStore.faceInPlaceToggled();
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
 
@@ -3012,6 +3131,7 @@ export class DungeonScene extends BaseScene {
             // A new run must not inherit carry state from the previous one
             this.carryOver = undefined;
             this.allyCarry.clear();
+            this.storyGuestHealed.clear();
             // Mega is a per-run battle state — a fresh/resumed run starts
             // un-evolved (the leader re-megas in battle). Floor advances
             // (freshEntry=false) keep it, so the mega rides across floors.
@@ -4761,6 +4881,18 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * Follow the leader above the HUD's bottom bar (doc 69 §12 risk 1): the
+     * camera's vertical offset is half the height the bar covers, so the
+     * leader stands in the middle of what is left. Framing only.
+     */
+    private frameHudBar(): void {
+        const camera = this.cameras.main;
+        if (!camera?.followOffset) return;
+        const y = hudBarFollowOffsetY(this.dungeonTurnStore.hudBarCover(), camera.height, camera.zoom);
+        if (camera.followOffset.y !== y) camera.followOffset.y = y;
+    }
+
+    /**
      * Bound the camera to the detour room (`roomCameraBounds`), or lift the
      * bounds once the floor is not one. Run on every follow and every frame,
      * because the bounds depend on the zoom and the viewport, and both can
@@ -4831,10 +4963,12 @@ export class DungeonScene extends BaseScene {
             });
         }
 
-        // P: the species-swap selector, a prototype tool — behind the same
+        // O: the species-swap selector, a prototype tool — behind the same
         // gate as ESC's generator and the floor skips (doc 59 "Not in scope").
+        // It was P until P became the HUD's team-card fold (doc 69 §6.2,
+        // `dhud.fold-party`).
         if (debugHotkeys) {
-            this.input.keyboard?.on('keydown-P', () => {
+            this.input.keyboard?.on('keydown-O', () => {
                 if (!debugPress()) return;
                 this.openPokemonSelector();
             });
@@ -5580,7 +5714,10 @@ export class DungeonScene extends BaseScene {
             // Sky Tower cleared and pay its first-clear rewards every
             // time someone ran the Rayquaza raid. Raids have exactly one
             // reward, and it is the legendary.
-            const isRaid = this.run.isRaid();
+            // A story run (doc 68 §1.2, the back-lanes chase) is no registry
+            // dungeon either: its own id, no clear to record and no
+            // first-clear ceremony. Its one reward is the story beat.
+            const isRaid = this.run.isRaid() || this.run.isStoryRun?.() === true;
             if (!isRaid) {
                 // Clear AND re-evaluate the web (doc 21 §2): a clear is
                 // the commonest reason a gate flips, and the results
@@ -5677,7 +5814,7 @@ export class DungeonScene extends BaseScene {
             // to, and its def is not in the registry — nothing on the
             // other side could name the mat, let alone rebuild it.
             runFrozen =
-                def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo() && !this.run.isTutorial?.()
+                def && !this.run.isPit() && !this.run.isRaid() && !this.run.isDojo() && !this.run.isTutorial?.() && !this.run.isStoryRun?.()
                     ? await this.maybePostRescue(def)
                     : false;
             results.outcome = runFrozen ? 'sos' : 'collapse';
@@ -6017,6 +6154,7 @@ export class DungeonScene extends BaseScene {
         return this.cutsceneActive || this.floorEntry.card() !== null ||
             this.dungeonTurnStore.groundMenuOpen() ||
             this.dungeonTurnStore.moveWheelOpen() ||
+            this.dungeonTurnStore.hudFocusActive() ||
             this.tutorialSpeaking ||
             this.dialogService.hasOpenDialogs() ||
             this.chat.inputCaptured();
@@ -9705,7 +9843,8 @@ export class DungeonScene extends BaseScene {
 
     /** Snapshot the run at a floor boundary (doc 05 §4 quicksave). */
     private async quicksaveRun(): Promise<void> {
-        if (this.run.isTutorial?.()) return;
+        // A story run is three floors and a scene: nothing to park.
+        if (this.run.isTutorial?.() || this.run.isStoryRun?.()) return;
         const def = this.run.dungeon();
         if (!def) return;
         const isPit = this.run.isPit();
@@ -10417,6 +10556,8 @@ export class DungeonScene extends BaseScene {
         // Escorts join as fragile allies on floor 1 and must survive to the
         // target floor (doc 05 §1); respawned from carry-over between floors
         await this.spawnEscortClients(floor);
+        // A story guest walks with the team the same way (doc 68 §1.1)
+        await this.spawnStoryGuest(floor);
 
         // A detour room (doc 30 §1.3) keeps the floor NUMBER of the floor it
         // was entered from, so `targetFloor` alone would restage that
@@ -10674,6 +10815,127 @@ export class DungeonScene extends BaseScene {
                 });
             }
         }
+    }
+
+    /**
+     * A story guest (`story-guests.ts`): Chime on Northern Range while
+     * Latios is due. The escort path without a mission: fresh on floor 1
+     * with its join lines, then carried by the solo ally carry; one that
+     * fainted is not respawned.
+     */
+    private async spawnStoryGuest(floor: number): Promise<void> {
+        if (!this.entityGrid || !this.playerAdapter) return;
+        if (this.run.isStoryRun?.() || this.run.isDojo()) return;
+        const dungeonId = this.run.dungeon()?.id;
+        const due = new Set<string>();
+        for (const guest of STORY_GUESTS) {
+            if (guest.dungeonId === dungeonId && (await this.storyDirector.dueBeat(guest.beat))) due.add(guest.beat);
+        }
+        const pick = storyGuestFor({
+            dungeonId,
+            floor,
+            solo: !this.session.isActive() && this.mayFieldLocalAllies(),
+            beatDue: beat => due.has(beat),
+            carried: id => this.allyCarry.has(id),
+        });
+        if (!pick || !this.entityGrid || !this.playerAdapter) return;
+        const { guest } = pick;
+        const pos = this.findAdjacentFreeTile(this.playerAdapter.position);
+        if (!pos) return;
+        const carry = this.allyCarry.get(guest.id);
+        const spriteInfo = getPMDSpriteInfo(guest.species);
+        const level =
+            carry?.stats.level ??
+            Math.max(1, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) - guest.levelsUnder);
+        const moves = carry ? [...carry.moves] : await getDefaultMoveset(guest.species, level);
+        const manager = await this.pokemonLoader.loadPokemon(this, spriteInfo.spriteId, guest.species, {
+            animations: animationsForMoves(moves),
+        });
+        if (!manager || !this.entityGrid) return;
+        const stats = carry
+            ? {
+                  ...carry.stats,
+                  statStages: { ...DEFAULT_PMD_STAT_STAGES },
+                  travelSpeed: 1,
+                  travelSpeedChanges: undefined,
+                  travelSpeedBase: undefined,
+                  charging: undefined,
+                  lastDamageTaken: undefined,
+              }
+            : createEntityStats(guest.species, level);
+        const entity = new EnemyEntity(
+            guest.id,
+            guest.species,
+            spriteInfo.spriteId,
+            pos,
+            this,
+            new PMDAnimationDriver(this, manager),
+            stats,
+            moves,
+        );
+        entity.isAlly = true;
+        this.entityGrid.add(entity);
+        if (pick.mode === 'carry' && guest.support?.kind === 'heal-per-floor') {
+            await this.storyGuestHeal(guest);
+            return;
+        }
+        if (pick.mode !== 'join') return;
+        await this.saveService.setStoryFlag(guest.flag);
+        // The join lines wait for the floor to finish building (never
+        // stall a floor build on a dialog the player has to advance).
+        this.time.delayedCall(700, () => {
+            if (!this.scene.isActive()) return;
+            void this.sayStoryGuestJoin(guest).catch(this.crashReports.reportRejection('dungeon/story-guest'));
+        });
+    }
+
+    /**
+     * A healing guest (Jirachi, doc 68 A2-4c) wakes on each new floor and
+     * heals the team to full; the first time, it says so (once a run).
+     */
+    private readonly storyGuestHealed = new Set<string>();
+
+    private async storyGuestHeal(guest: StoryGuestDef): Promise<void> {
+        const support = guest.support;
+        if (!support || !this.playerAdapter || !this.entityGrid) return;
+        const party = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        for (const member of party) {
+            const amount = member.stats.maxHp - member.stats.hp;
+            if (member.stats.hp <= 0 || amount <= 0) continue;
+            member.stats.hp = member.stats.maxHp;
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.recovered', { name: member.speciesName, amount });
+        }
+        if (this.storyGuestHealed.has(guest.id)) return;
+        this.storyGuestHealed.add(guest.id);
+        const line = support.firstLine;
+        this.time.delayedCall(700, () => {
+            if (!this.scene.isActive()) return;
+            void this.sayStoryGuestLines(guest, [{ who: 'guest', ...line }]).catch(
+                this.crashReports.reportRejection('dungeon/story-guest'),
+            );
+        });
+    }
+
+    private sayStoryGuestJoin(guest: StoryGuestDef): Promise<void> {
+        return this.sayStoryGuestLines(guest, guest.joinLines);
+    }
+
+    private async sayStoryGuestLines(guest: StoryGuestDef, joinLines: StoryGuestDef['joinLines']): Promise<void> {
+        const script = await this.buildDungeonStoryScript();
+        const speaker = script.as({ species: guest.species, dexNo: guest.dexNo, name: guest.name });
+        const lines = joinLines.map(line =>
+            line.who === 'guest'
+                ? speaker(line.key, line.emotion)
+                : line.who === 'partner'
+                  ? script.partner(line.key, line.emotion)
+                  : script.hero(line.key, line.emotion),
+        );
+        const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+            data: { lines },
+            disableClose: true,
+            ...STORY_DIALOG_BACKDROP,
+        });
+        await firstValueFrom(ref.closed);
     }
 
     /**
@@ -11065,6 +11327,8 @@ export class DungeonScene extends BaseScene {
 
     private beginFloorEntry(floor: number): void {
         if (this.run.isDojo() || this.run.isTutorial?.()) return;
+        // A guest's story credit is its share of the run's floors (doc 68 §3.8).
+        this.run.notePresentOnFloor?.(floor);
         this.floorEntry.begin(
             this.run.dungeon()?.displayName ?? this.currentMapName,
             floor,
@@ -11158,12 +11422,12 @@ export class DungeonScene extends BaseScene {
             dexNo,
             name: this.leaderEntry?.species ?? 'You',
         };
-        return new StoryScript(this.trans, bossCutsceneCast(cast, stand));
+        return new StoryScript(this.trans, bossCutsceneCast(cast, stand), await this.storyState.storyParams());
     }
 
     // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───
 
-    private graypatchOverlay?: Phaser.GameObjects.Rectangle;
+    private graypatchArena?: GraypatchWash;
 
     /** A1-5 first-graypatch room controller (armed only on d3 f3, once). */
     private graypatch?: GraypatchRoom;
@@ -11240,9 +11504,45 @@ export class DungeonScene extends BaseScene {
      * Thunder B3F on a real run and the beat hasn't been seen. Purely local
      * presentation + a local beat — party members each meet their own.
      */
+    /** The run and floor the last descent note was said for, so a rebuild never says it twice. */
+    private descentNoted = '';
+
+    /**
+     * A story descent's Keeper floor says the stairs keep going, roped off,
+     * and how far the story went; free play on a dungeon's halfway floor
+     * says where the team is, and the King's Table feeds them (doc 68 §3.9,
+     * doc 71 §1, `story-descents.config.ts`).
+     */
+    private sayDescentFloor(bossFloor: boolean): void {
+        // Expeditions only, gated as the graypatch room is below: a raid
+        // borrows a dungeon's id, and the pit, the dojo and the tutorial are
+        // not the dungeon's own floors.
+        if (!this.run.isActive() || this.run.isPit() || this.run.isRaid() || this.run.isDojo() || this.run.isTutorial?.()) return;
+        const def = this.run.dungeon();
+        if (!def) return;
+        const floor = this.dungeonTurnStore.floorNumber();
+        const note = descentFloorNote(def, this.run.descent?.() ?? null, floor, bossFloor);
+        if (!note) return;
+        const noted = `${this.run.runInstanceId()}:${floor}`;
+        if (this.descentNoted === noted) return;
+        this.descentNoted = noted;
+        this.dungeonTurnStore.addMessage(note.key, note.params);
+        if (note.feast) this.dungeonTurnStore.restoreBelly(this.dungeonTurnStore.maxBelly());
+    }
+
     private async maybeArmGraypatch(bossFloor: boolean, spawn: GridPosition): Promise<void> {
-        this.graypatch?.destroy();
+        // Took the stairs from inside the patch (it is the stairs' room): the
+        // exit line and the beat still belong to this run, on the new floor
+        // A floor encounter belongs to the floor it was staged on
+        this.floorEncounter.clear();
+        const leaving = this.graypatch;
         this.graypatch = undefined;
+        this.sayDescentFloor(bossFloor);
+        if (leaving?.inside) {
+            leaving.leaveFloor().catch(this.crashReports.reportRejection('dungeon/graypatch-leave-floor'));
+        } else {
+            leaving?.destroy();
+        }
         // Raids borrow a dungeon's id, so gate them out alongside the pit —
         // a raid skinned as Mt. Thunder must not arm an Act 1 story room.
         // The dojo is out for the plainer reason that it is not a dungeon.
@@ -11259,16 +11559,26 @@ export class DungeonScene extends BaseScene {
         // Thunder B3F) and whether it has played; this is the one beat a
         // floor can hold today.
         const due = await this.raiseDungeonMoment('floor-enter');
+        // A mid-run story encounter (doc 70 §8.1): solo, the beat this floor
+        // was handed; in a party, the starter's word (`floorEncounterBeat`).
+        await this.floorEncounter.arm(due?.beat.id ?? null);
         if (due?.beat.id !== 'act1.first-graypatch') return;
 
-        const room = chooseGraypatchRoom(pos => this.roomIndexAt(pos), spawn, {
-            width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
-            height: DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
-        });
+        // The stairs' room when it is not the spawn room: the one every
+        // player heading down walks through (owner playtest 2026-11-03)
+        const room = chooseGraypatchRoom(
+            pos => this.roomIndexAt(pos),
+            spawn,
+            {
+                width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X,
+                height: DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y,
+            },
+            this.dungeonState.getStairLocations()[0] ?? null,
+        );
         if (room === null) return;
         console.debug(`[Graypatch] armed on room ${room} (A1-5)`);
 
-        this.graypatch = new GraypatchRoom(
+        const patch: GraypatchRoom = new GraypatchRoom(
             {
                 scene: this,
                 roomIndexAt: pos => this.roomIndexAt(pos),
@@ -11305,43 +11615,137 @@ export class DungeonScene extends BaseScene {
                     });
                     await firstValueFrom(ref.closed);
                     await this.storyDirector.played(due);
-                    this.graypatch = undefined;
+                    if (this.graypatch === patch) this.graypatch = undefined;
                 },
             },
             room,
         );
+        this.graypatch = patch;
     }
 
-    /** Whole-arena desaturation stand-in: a gray wash the heal lerps away. */
+    /**
+     * Where a floor encounter stands (`floorEncounterTile`): a walkable,
+     * unoccupied tile of the stairs' room (the generator's seeded spawn
+     * picks the room, so every client of a party agrees), nearest the stairs.
+     */
+    private floorEncounterTile(): GridPosition | null {
+        const steps = this.dungeonGenerationResult?.generationSteps;
+        const info = steps ? this.last(steps)?.dungeon_generation_info : undefined;
+        if (!info || this.secretRoom) return null;
+        const size = { width: DungeonConfig.TILE.PATCHED.FLOOR_MAX_X, height: DungeonConfig.TILE.PATCHED.FLOOR_MAX_Y };
+        const stairs = this.dungeonState.getStairLocations()[0] ?? null;
+        const spawn = { x: info.player_spawn_x, y: info.player_spawn_y };
+        const room = chooseGraypatchRoom(pos => this.roomIndexAt(pos), spawn, size, stairs);
+        if (room === null) return null;
+        const data = this.dungeonRenderer?.getDataManager();
+        const candidates: GridPosition[] = [];
+        for (let x = 0; x < size.width; x++) {
+            for (let y = 0; y < size.height; y++) {
+                const tile = data?.getTileAt(x, y);
+                if (!tile || tile.type === 0 || tile.roomIndex !== room) continue;
+                if (this.entityGrid?.getAt({ x, y })) continue;
+                if (x === spawn.x && y === spawn.y) continue;
+                candidates.push({ x, y });
+            }
+        }
+        return floorEncounterTile(candidates, stairs && this.roomIndexAt(stairs) === room ? stairs : null);
+    }
+
+    /**
+     * A mochi-bound mini-boss (doc 70 §8.1): a story enemy with a fixed id,
+     * a few levels over the floor and tougher (BALANCE.storyMiniBoss*), never
+     * recruited (`isBoss`). Built from the floor alone, so every client of a
+     * party stands up the same body. A same-floor rebuild adopts the carried
+     * one, as the shopkeeper does.
+     */
+    private async spawnFloorEncounterEnemy(def: FloorEncounterDef, id: string, tile: GridPosition): Promise<boolean> {
+        const engine = this.turnEngine;
+        if (!engine || !this.entityGrid) return false;
+        const carried = engine.getAllEnemies().find(e => e.id === id);
+        if (carried) {
+            carried.isBoss = true;
+            return true;
+        }
+        const level = Math.min(100, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + BALANCE.storyMiniBossLevelBonus);
+        const moves = await getDefaultMoveset(def.species, level);
+        const sprite = getPMDSpriteInfo(def.species);
+        const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, def.species, {
+            animations: animationsForMoves(moves),
+        });
+        if (!manager || this.turnEngine !== engine) return false;
+        const stats = createEntityStats(def.species, level);
+        stats.maxHp = Math.round(stats.maxHp * BALANCE.storyMiniBossHpMultiplier);
+        stats.hp = stats.maxHp;
+        const enemy = new EnemyEntity(id, def.species, sprite.spriteId, { ...tile }, this, new PMDAnimationDriver(this, manager), stats, moves);
+        enemy.isBoss = true;
+        if (!engine.addEnemy(enemy)) {
+            enemy.destroy();
+            return false;
+        }
+        this.enemies = engine.getAllEnemies() as EnemyEntity[];
+        return true;
+    }
+
+    /** A floor encounter's lines as story boxes, holding the input while they are up. */
+    private async sayFloorEncounter(def: FloorEncounterDef, lines: readonly KeeperLine[]): Promise<void> {
+        if (lines.length === 0) return;
+        const script = await this.buildDungeonStoryScript();
+        const speaker = { species: def.species, dexNo: def.dexNo, name: def.scene.keeperName ?? def.species };
+        const story = lines.map(line => {
+            const emotion = line.emotion ?? 'Normal';
+            switch (line.who) {
+                case 'hero':
+                    return script.hero(line.key, emotion);
+                case 'partner':
+                    return script.partner(line.key, emotion);
+                case 'narrator':
+                    return script.narrator(line.key);
+                default:
+                    return script.as(speaker)(line.key, emotion);
+            }
+        });
+        this.cutsceneActive = true;
+        try {
+            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
+                data: { lines: story },
+                disableClose: true,
+                ...STORY_DIALOG_BACKDROP,
+            });
+            await firstValueFrom(ref.closed);
+        } finally {
+            this.cutsceneActive = false;
+        }
+    }
+
+    /**
+     * Whole-arena desaturation (Lugia's arena, A1-9): a real grayscale camera
+     * filter + cool vignette (`GraypatchWash`), set at once and lerped away
+     * by the heal. Falls back to the old flat gray wash without WebGL.
+     */
     private setGraypatch(on: boolean): void {
         if (!on) {
-            this.graypatchOverlay?.destroy();
-            this.graypatchOverlay = undefined;
+            this.graypatchArena?.destroy();
+            this.graypatchArena = undefined;
             return;
         }
-        if (this.graypatchOverlay) return;
-        const camera = this.cameras.main;
-        this.graypatchOverlay = this.add
-            .rectangle(camera.width / 2, camera.height / 2, camera.width * 2, camera.height * 2, 0x9aa0a8)
-            .setScrollFactor(0)
-            .setDepth(8990)
-            .setAlpha(0.4);
+        if (this.graypatchArena) return;
+        this.graypatchArena = new GraypatchWash(this);
+        void this.graypatchArena.wash(1, 0);
     }
 
-    private healGraypatch(ms: number): Promise<void> {
-        const overlay = this.graypatchOverlay;
-        if (!overlay) return Promise.resolve();
-        return new Promise(resolve => {
-            this.tweens.add({
-                targets: overlay,
-                alpha: 0,
-                duration: ms,
-                onComplete: () => {
-                    this.setGraypatch(false);
-                    resolve();
-                },
-            });
-        });
+    private async healGraypatch(ms: number): Promise<void> {
+        const wash = this.graypatchArena;
+        if (!wash) return;
+        await wash.heal(ms);
+        if (this.graypatchArena === wash) this.setGraypatch(false);
+    }
+
+    /**
+     * The graypatch wash on screen right now — the arena's, else the A1-5
+     * room's — for `dungeon-stage-diagnostics.ts`.
+     */
+    get graypatchWash(): GraypatchWash | undefined {
+        return this.graypatchArena ?? this.graypatch?.wash ?? this.tutorialMemoryRoom?.roomWash;
     }
 
     /**
@@ -11597,6 +12001,7 @@ export class DungeonScene extends BaseScene {
         this.cutsceneStage?.destroyAll();
         this.cutsceneStage = undefined;
         this.bossFloor.shutdown();
+        this.floorEncounterController?.clear();
         this.bossIntroDone = false;
         this.bossCarry = null;
         this.enemyCarry = null; // a new floor never restores the old one's mobs

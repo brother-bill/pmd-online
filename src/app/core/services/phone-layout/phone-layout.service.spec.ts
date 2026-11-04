@@ -6,6 +6,7 @@ import { UI_PHONE_LAYOUT_QUERY } from '../../../shared/config/ui-scale.config';
 import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system';
 import { DungeonHudOverlayComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component';
 import { PhoneLayoutService } from './phone-layout.service';
+import { TranslationService } from '@singularity/ngx-utils';
 
 /**
  * Owner playtest 2026-10-07, a 480x320 phone on the Bidoof scene: the HUD's
@@ -16,7 +17,10 @@ import { PhoneLayoutService } from './phone-layout.service';
 describe('PhoneLayoutService', () => {
     function setup(phone: boolean) {
         const media = new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: phone });
-        TestBed.configureTestingModule({ providers: [media.provider()] });
+        // The HUD overlay speaks through TranslationService (doc 69 §6.1)
+        TestBed.configureTestingModule({
+            providers: [media.provider(), { provide: TranslationService, useValue: { instant: (key: string) => key } }],
+        });
         const store = TestBed.inject(DungeonTurnStore);
         return { media, store, layout: TestBed.inject(PhoneLayoutService) };
     }
@@ -49,7 +53,7 @@ describe('PhoneLayoutService', () => {
         expect(layout.hudFolded()).toBe(false);
     });
 
-    it('is what the HUD overlay folds its leader, map and rail on', () => {
+    it('is what the HUD overlay folds its bottom bar (the leader), map and team rail on', () => {
         TestBed.overrideComponent(DungeonHudOverlayComponent, {
             set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
@@ -59,7 +63,7 @@ describe('PhoneLayoutService', () => {
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
         const folded = () =>
-            ['.leader-region', '.map-slot', '.rail-region'].map(sel =>
+            ['.bar-slot', '.map-slot', '.party-region'].map(sel =>
                 host.querySelector(sel)!.classList.contains('folded'),
             );
         expect(folded()).toEqual([false, false, false]);

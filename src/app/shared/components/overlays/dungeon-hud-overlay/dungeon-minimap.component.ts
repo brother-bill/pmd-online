@@ -5,6 +5,7 @@ import {
     computed,
     effect,
     inject,
+    input,
     signal,
     viewChild,
 } from '@angular/core';
@@ -15,10 +16,18 @@ import type { MinimapReveal } from '../../../config/item-registry';
 import { minimapRevealsFor } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { chebyshev } from '../../../lib/dungeon/grid-util';
+import type { MinimapSize } from '../../../../core/services/ui-settings/dungeon-hud-prefs';
 
 const PIXELS_PER_TILE = 6;
 const MAX_WIDTH = 600;
 const MAX_HEIGHT = 400;
+/**
+ * The SMALL size's box (doc 69 §3 [C]), design px. The canvas still paints
+ * at 6px a tile up to the large size's 600x400 (no rendering change); small
+ * only caps how big the plate draws it, so a typical 56x32 floor (336x192)
+ * is pixel for pixel and only a big floor is scaled down to fit.
+ */
+export const MINIMAP_SMALL_BOX = { width: 360, height: 240 } as const;
 /** Player-dot blink cadence. */
 const BLINK_MS = 450;
 /** Explored WALL fill. */
@@ -127,7 +136,7 @@ interface WallLayer {
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="minimap-plate">
+        <div class="minimap-plate" [class.small]="size() === 'small'" [class.hidden]="size() === 'hidden'">
             <canvas
                 #minimapCanvas
                 [width]="canvasWidth()"
@@ -192,6 +201,21 @@ interface WallLayer {
                 padding: 4px;
             }
 
+            /* Small: the same bitmap, capped to the small box. Auto width
+               and height under both maxima keep the floor's aspect. */
+            .minimap-plate.small .minimap-canvas {
+                width: auto;
+                height: auto;
+                max-width: 360px;
+                max-height: 240px;
+            }
+
+            /* Hidden: the plate goes, the Specs and Blinder lines stay (they
+               are the only words for what the map would show) */
+            .minimap-plate.hidden {
+                display: none;
+            }
+
             /* The Specs or Blinder line: its own panel of the family under
                the plate, never bare text over the floor. Gold, as before;
                the pair is held to AA over a white floor in
@@ -254,6 +278,9 @@ export class DungeonMinimapComponent implements OnDestroy {
         const value = this.trans.instant('story.dungeon.specs.xray-active');
         return typeof value === 'string' ? value : 'story.dungeon.specs.xray-active';
     });
+
+    /** Small, large or hidden (`DungeonHudPrefs.minimap`), from the overlay. */
+    readonly size = input<MinimapSize>('large');
 
     protected readonly canvasWidth = signal(MAX_WIDTH);
     protected readonly canvasHeight = signal(MAX_HEIGHT);

@@ -15,7 +15,9 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { BALANCE } from '../../../config/balance.config';
 import type { PeerConnectionView } from '../../../lib/multiplayer/party-status';
 import { PartySidebarComponent } from './party-sidebar.component';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { enText } from '../../../../../testing/en-pack';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 
 /**
  * The party rail holds still while a turn clock comes, ticks and goes (owner
@@ -114,6 +116,8 @@ function render(
     session = new FakeSession(),
     leader: object | null = null,
     chat: object = { chatEnabled: () => false, isMuted: () => false, toggleMute: vi.fn() },
+    allies: object[] = [],
+    part: 'rail' | 'team' = 'rail',
 ) {
     const floorSync = new FakeFloorSync();
     TestBed.resetTestingModule();
@@ -125,18 +129,24 @@ function render(
             { provide: DialogService, useValue: {} },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: ChatService, useValue: chat },
+            { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
             {
                 provide: DungeonTurnStore,
                 useValue: {
                     dungeonActive: signal(true),
+                    cutsceneActive: signal(false),
                     playerEntity: signal(leader),
                     entities: signal([]),
+                    allyEntities: signal(allies),
+                    floorNumber: signal(3),
+                    currentWeather: signal<string | null>(null),
                 },
             },
         ],
     });
     const fixture: ComponentFixture<PartySidebarComponent> =
         TestBed.createComponent(PartySidebarComponent);
+    fixture.componentRef.setInput('part', part);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const slot = () => root.querySelector<HTMLElement>('.wait-line')!;
@@ -268,11 +278,12 @@ describe('party sidebar sync chip (doc 39 §2.12)', () => {
         const shown = chip(root)!;
         expect(shown).not.toBeNull();
         expect(shown.closest('.turn-banner')).not.toBeNull();
-        expect(shown.textContent!.replace(/\s+/g, ' ').trim()).toBe('↻ Syncing…');
+        expect(shown.textContent!.replace(/\s+/g, ' ').trim()).toBe('Syncing…');
         expect(shown.getAttribute('role')).toBe('status');
         expect(shown.getAttribute('aria-live')).toBe('polite');
         expect(shown.getAttribute('aria-label')).toBe('Sync with your party');
-        expect(shown.querySelector('[aria-hidden="true"]')!.textContent).toBe('↻');
+        // A drawn icon, not an emoji (owner 2026-11-03), and decorative.
+        expect(shown.querySelector('app-hud-icon')!.getAttribute('aria-hidden')).toBe('true');
         // It reports; the turn gate is the service's and nothing here reads it.
         expect(floorSync.myTurn()).toBe(true);
     });
@@ -300,7 +311,7 @@ describe('party sidebar sync chip (doc 39 §2.12)', () => {
         floorSync.intentRecovering.set(true);
         fixture.detectChanges();
         expect(chip(root)!.classList).toContain('reconnecting');
-        expect(chip(root)!.textContent!.replace(/\s+/g, ' ').trim()).toBe('⚠ Reconnecting…');
+        expect(chip(root)!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Reconnecting…');
 
         // The snapshot ends the recovery; the payload is still owed.
         floorSync.intentRecovering.set(false);
@@ -341,9 +352,9 @@ describe('party sidebar actions panel (owner playtest 2026-10-27)', () => {
             b => b.textContent!.trim() === label,
         );
     const STATUS = enText('story.status.open');
-    const COOP = enText('story.party.status.open');
+    const COOP = enText('dungeon.hud.menu.coop');
 
-    it('solo: the Status button is on the panel, beside the live banner, never in it', () => {
+    it('solo: the Status button is on the one status panel, beside the live banner, never in it', () => {
         const alone = new FakeSession();
         alone.isActive.set(false);
         const { root } = render(alone, LEADER);
@@ -351,19 +362,29 @@ describe('party sidebar actions panel (owner playtest 2026-10-27)', () => {
         expect(status).toBeDefined();
         expect(status.hasAttribute('libgamebtn')).toBe(true);
         expect(status.getAttribute('variant')).toBe('secondary');
-        expect(status.closest('.rail-actions')).not.toBeNull();
+        expect(status.closest('.status-panel')).not.toBeNull();
         expect(status.closest('[role="status"]')).toBeNull();
     });
 
-    it('solo with no leader yet: no Status button and no empty panel', () => {
+    it('solo with no leader yet: no Status button', () => {
         const alone = new FakeSession();
         alone.isActive.set(false);
         const { root } = render(alone, null);
         expect(button(root, STATUS)).toBeUndefined();
-        expect(root.querySelector('.rail-actions')).toBeNull();
     });
 
-    it('party: Status and Co-op Status share the one panel, outside the banner', () => {
+    it('solo: the state, the weather and the conditions are ONE panel, with no emoji (owner 2026-11-03)', () => {
+        const alone = new FakeSession();
+        alone.isActive.set(false);
+        const { root } = render(alone, { ...LEADER, statuses: [{ type: 'poison', turnsLeft: -1 }] });
+        const panels = root.querySelectorAll('.status-panel');
+        expect(panels).toHaveLength(1);
+        expect(panels[0].querySelector('.turn-banner')!.textContent).toContain(enText('dungeon.hud.state.exploring'));
+        expect(panels[0].querySelector('.conditions .chip')!.textContent).toMatch(/poison/i);
+        expect(panels[0].textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2694}\u{2600}-\u{26FF}]/u);
+    });
+
+    it('party: Status and Co-op share the one panel, outside the banner', () => {
         const { root } = render(new FakeSession(), LEADER);
         const panels = root.querySelectorAll('.rail-actions');
         expect(panels).toHaveLength(1);
@@ -402,14 +423,14 @@ describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
 
     it('nothing that changes each round or each ping can wrap a line taller', () => {
         expect(rule('.banner-line')).toContain('white-space: nowrap');
-        expect(rule('.turn-banner')).toMatch(/min-height: calc\(2 \*/);
+        expect(rule('.mp .turn-banner')).toMatch(/min-height: calc\(2 \*/);
         expect(rule('.peer-name')).toContain('white-space: nowrap');
         expect(rule('.ping-chip')).toContain('font-variant-numeric: tabular-nums');
         expect(rule('.ping-chip')).toMatch(/min-width: \d+ch/);
     });
 
-    it('the sync chip rides the banner edge, out of the flow, in design-space units', () => {
-        expect(rule('.turn-banner')).toContain('position: relative');
+    it('the sync chip rides the panel edge, out of the flow, in design-space units', () => {
+        expect(rule('.status-panel')).toContain('position: relative');
         const chip = rule('.sync-chip');
         expect(chip).toContain('position: absolute');
         expect(chip).toContain('white-space: nowrap');
@@ -418,27 +439,22 @@ describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
         expect(chip).not.toContain('pointer-events: auto');
     });
 
-    it('the actions panel is a panel of the HUD family and takes no clicks; its buttons do', () => {
-        const panel = rule('.rail-actions');
-        expect(panel).toContain('@include chrome.panel-frame;');
-        expect(panel).not.toContain('pointer-events');
+    it('the actions sit on the status panel and take no clicks; their buttons do', () => {
+        expect(rule('.rail-actions')).not.toContain('pointer-events');
         expect(rule('.status-btn')).toContain('pointer-events: auto');
         expect(rule('.forfeit')).toContain('pointer-events: auto');
         expect(rule('.mute-btn')).toContain('pointer-events: auto');
     });
 
-    it('every box in the rail is drawn from the chrome partial (#3114)', () => {
+    it('draws no panel of its own: the HUD overlay’s party panel frames the rail and the team (2026-11-04)', () => {
         expect(SOURCE).toContain("@use './dungeon-hud-chrome' as chrome;");
-        for (const selector of ['.turn-banner', '.wait-line', '.peer', '.host-self', '.rail-actions']) {
-            expect(rule(selector), selector).toContain('@include chrome.panel-frame;');
+        // Inside the one panel the pieces are unframed rows, not panels of their own.
+        for (const selector of ['.status-panel', '.cards', '.turn-banner', '.wait-line', '.host-self', '.rail-actions']) {
+            expect(rule(selector), selector).not.toContain('@include chrome.panel-frame;');
         }
-        // The banner and the wait slot are sized by their CONTENT, so the
-        // panel's border-box is put back after the mixin
+        // The banner and the wait slot are sized by their CONTENT.
         for (const selector of ['.turn-banner', '.wait-line']) {
-            const body = rule(selector);
-            expect(body.indexOf('box-sizing: content-box'), selector).toBeGreaterThan(
-                body.indexOf('@include chrome.panel-frame;'),
-            );
+            expect(rule(selector), selector).toContain('box-sizing: content-box');
         }
     });
 
@@ -452,7 +468,9 @@ describe('party sidebar layout CSS (owner report 2026-10-05)', () => {
         expect(rule('.turn-banner.roam')).toContain('var(--pmd-ok)');
         expect(rule('.round-chip.done')).toContain('var(--pmd-ok)');
         expect(rule('.danger-chip')).toContain('var(--pmd-warn)');
-        expect(rule('.down-chip')).toContain('var(--dhud-hp-low)');
+        // Text on the gradient: the log's danger pink, which holds 4.5:1 on
+        // its light end where the hp red does not.
+        expect(rule('.down-chip')).toContain('var(--dhud-log-danger)');
     });
 
     it('keeps the sparring cues: a dashed edge on an opponent card', () => {
@@ -464,7 +482,7 @@ describe('party sidebar teammate card (#3114)', () => {
     const card = (root: HTMLElement) => root.querySelector<HTMLElement>('.peer')!;
 
     it('the mute control is a ghost libGameBtn toggle with aria-pressed, on the card', () => {
-        const { fixture, root, chat } = render(new FakeSession(), null, chatStub());
+        const { fixture, root, chat } = render(new FakeSession(), null, chatStub(), [], 'team');
         const mute = card(root).querySelector<HTMLButtonElement>('button.mute-btn')!;
         expect(mute).not.toBeNull();
         expect(mute.hasAttribute('libgamebtn')).toBe(true);
@@ -479,14 +497,14 @@ describe('party sidebar teammate card (#3114)', () => {
         expect((chat as ReturnType<typeof chatStub>).toggleMute).toHaveBeenCalledWith('Bo');
         fixture.destroy();
 
-        const muted = render(new FakeSession(), null, chatStub(['Bo']));
+        const muted = render(new FakeSession(), null, chatStub(['Bo']), [], 'team');
         const pressed = card(muted.root).querySelector<HTMLButtonElement>('button.mute-btn')!;
         expect(pressed.getAttribute('aria-pressed')).toBe('true');
         expect(pressed.classList).not.toContain('active');
     });
 
     it('HP is the leader panel\'s meter: the number beside the bar, one spoken label', () => {
-        const { root } = render();
+        const { root } = render(new FakeSession(), null, undefined, [], 'team');
         const meter = card(root).querySelector<HTMLElement>('app-dungeon-hud-meter')!;
         expect(meter).not.toBeNull();
         expect(meter.getAttribute('role')).toBe('img');
@@ -499,9 +517,145 @@ describe('party sidebar teammate card (#3114)', () => {
     it('a low teammate reads low by the fill\'s shape as well as its colour', () => {
         const session = new FakeSession();
         session.peers.set([{ ...peer(BO, 'Bo'), hp: 6, maxHp: 30 }]);
-        const { root } = render(session);
+        const { root } = render(session, null, undefined, [], 'team');
         const meter = card(root).querySelector<HTMLElement>('app-dungeon-hud-meter')!;
         expect(meter.getAttribute('data-tone')).toBe('low');
         expect(meter.querySelector('.fill')!.classList).toContain('tone-low');
+    });
+});
+
+/**
+ * The team cards (doc 69 §3 [A], ticket H5): one card per teammate, AI
+ * allies first, then the peers in a party, each a group named by its own
+ * name; folded (P, or the party panel's tab) to a strip of faces whose bars still
+ * speak their reading.
+ */
+describe('the team cards (doc 69 §3 [A])', () => {
+    afterEach(() => {
+        // test:dir shares one realm: a fold left in storage would leak.
+        localStorage.removeItem('pmd:ui-settings');
+    });
+
+    const ALLY = {
+        id: 'ally-1',
+        speciesName: 'Bulbasaur',
+        statuses: [{ type: 'poison', turnsLeft: -1 }],
+        stats: { hp: 13, maxHp: 22, level: 7 },
+    };
+    const DOWN = { id: 'ally-2', speciesName: 'Pidgey', statuses: [], stats: { hp: 0, maxHp: 18, level: 6 } };
+
+    function solo(allies: object[]) {
+        const session = new FakeSession();
+        session.isActive.set(false);
+        session.peers.set([]);
+        return render(session, LEADER, undefined, allies, 'team');
+    }
+
+    it('draws no team at all with nobody to draw', () => {
+        expect(solo([]).root.querySelector('.team')).toBeNull();
+    });
+
+    it('puts the AI allies first, then the peers, each a group named by its name', () => {
+        const { root } = render(new FakeSession(), LEADER, undefined, [ALLY], 'team');
+        const team = root.querySelector('.team')!;
+        expect(team.tagName).toBe('SECTION');
+        expect(team.getAttribute('aria-label')).toBe(enText('dungeon.hud.team.aria'));
+        const cards = [...team.querySelectorAll<HTMLElement>('.card')];
+        expect(cards.map(card => (card.classList.contains('ally') ? 'ally' : 'peer'))).toEqual(['ally', 'peer']);
+        for (const card of cards) {
+            expect(card.getAttribute('role')).toBe('group');
+            const name = root.querySelector(`#${card.getAttribute('aria-labelledby')}`);
+            expect(name, card.className).not.toBeNull();
+            expect(card.querySelector('app-dungeon-hud-portrait')).not.toBeNull();
+        }
+        expect(root.querySelector(`#${cards[0].getAttribute('aria-labelledby')}`)?.textContent).toContain('Bulbasaur');
+        expect(root.querySelector(`#${cards[1].getAttribute('aria-labelledby')}`)?.textContent).toContain('Bo');
+    });
+
+    it('says an ally’s HP and conditions in words, and a fainted one is Down', () => {
+        const { root } = solo([ALLY, DOWN]);
+        const [bulba, pidgey] = [...root.querySelectorAll<HTMLElement>('.ally.card')];
+        expect(bulba.querySelector('[aria-label*="13"]')).not.toBeNull();
+        const chips = (card: HTMLElement) => [...card.querySelectorAll('.chip')].map(c => c.textContent?.trim());
+        expect(chips(bulba)).toHaveLength(1);
+        expect(chips(bulba)[0]).toMatch(/poison/i);
+        expect(chips(pidgey)).toEqual([enText('dungeon.hud.team.down')]);
+        expect(pidgey.querySelector('.chip.down')).not.toBeNull();
+    });
+
+    it('names where a peer is only when it is not our floor', () => {
+        const session = new FakeSession();
+        const here = render(session, LEADER, undefined, [], 'team');
+        const where = (root: HTMLElement) => root.querySelector('.peer.card .peer-where')!.textContent!.replace(/\s+/g, ' ').trim();
+        expect(where(here.root)).toBe('Eevee');
+
+        const away = new FakeSession();
+        away.peers.set([{ ...peer(BO, 'Bo'), floor: 5 }]);
+        const there = render(away, LEADER, undefined, [], 'team');
+        expect(where(there.root)).toMatch(/^Eevee · \S/);
+    });
+
+    it('collapsed (the party panel’s tab), folds each teammate to a face over a bar, still spoken', () => {
+        const { root, fixture } = solo([ALLY, DOWN]);
+        expect(root.querySelector('.team button.fold')).toBeNull();
+        expect(root.querySelectorAll('.card')).toHaveLength(2);
+
+        TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
+        fixture.detectChanges();
+        expect(root.querySelectorAll('.card')).toHaveLength(0);
+        const minis = [...root.querySelectorAll<HTMLElement>('.mini')];
+        expect(minis).toHaveLength(2);
+        const bars = minis.map(mini => mini.querySelector('.mini-track')!);
+        expect(bars.every(bar => bar.getAttribute('role') === 'img')).toBe(true);
+        expect(bars.map(bar => bar.getAttribute('aria-label'))).toEqual([
+            enText('dungeon.hud.team.card_aria').replace('{{name}}', 'Bulbasaur').replace('{{hp}}', '13').replace('{{max}}', '22'),
+            enText('dungeon.hud.team.down_aria').replace('{{name}}', 'Pidgey'),
+        ]);
+        expect(bars[0].querySelector('.mini-fill')?.getAttribute('data-tone')).toBe('ok');
+
+        TestBed.inject(UiSettingsService).toggleDungeonHudFold('partyCards', false);
+        fixture.detectChanges();
+        expect(root.querySelectorAll('.card')).toHaveLength(2);
+    });
+});
+
+/**
+ * The leader's conditions, on the one top-left panel since the owner's
+ * 2026-11-03 playtest (they were the bottom bar's leader block's chips):
+ * each status its word plus an alt="" icon from the badge strip, and the
+ * weather chip, in a list named for what it holds.
+ */
+describe('the status panel’s conditions (doc 30 §3.1, moved 2026-11-03)', () => {
+    function soloWith(statuses: object[], weather: string | null = null) {
+        const alone = new FakeSession();
+        alone.isActive.set(false);
+        const view = render(alone, { ...LEADER, statuses });
+        const store = TestBed.inject(DungeonTurnStore) as unknown as { currentWeather: { set(v: string | null): void } };
+        store.currentWeather.set(weather);
+        view.fixture.detectChanges();
+        return view;
+    }
+    const chips = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.conditions .status-chip')];
+
+    it('draws no list for a leader with nothing wrong on a clear floor', () => {
+        expect(soloWith([]).root.querySelector('.conditions')).toBeNull();
+    });
+
+    it('gives every status its word and an alt="" icon from the badge strip', () => {
+        const { root } = soloWith([
+            { type: 'poison', turnsLeft: -1 },
+            { type: 'sleep', turnsLeft: 4 },
+        ]);
+        expect(chips(root).map(chip => chip.textContent!.trim())).toEqual(['Poison', 'Sleep']);
+        const img = chips(root)[1].querySelector('img')!;
+        expect(img.getAttribute('src')).toMatch(/icon\/Sleep\.None\.png$/);
+        expect(img.getAttribute('alt')).toBe('');
+    });
+
+    it('puts the weather first, in words, on a list named for what it holds', () => {
+        const { root } = soloWith([], 'sandstorm');
+        const list = root.querySelector('.conditions')!;
+        expect(list.getAttribute('aria-label')).toBe(enText('dungeon.hud.conditions'));
+        expect(list.querySelector('.weather-chip')!.textContent!.trim()).toBe(enText('dungeon.hud.weather.sandstorm'));
     });
 });

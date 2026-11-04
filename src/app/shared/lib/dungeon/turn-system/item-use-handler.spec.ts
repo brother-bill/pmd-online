@@ -15,7 +15,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { EventBus, AppEvents } from '../../../events';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import { logText } from '../../../../../testing/log-text';
-import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, toLogLine, type LogLine, type LogParams } from './log-line';
 
 import { resolvePartyItem } from './party-strike-resolver';
 import { applyCombatSheet, RemotePeerEntity } from './remote-peer-entity';
@@ -628,7 +628,8 @@ describe('orb and item refusal feedback', () => {
         // HUD — not a sentence the handler built (doc 30 §1.7).
         expect(logged).toContainEqual({
             key: 'story.dungeon.item.orb-thrown',
-            params: { name: 'Kecleon' },
+            // A passive shopkeeper is nobody's side (doc 69 §5.1)
+            params: { name: entityRef('neutral', 'Kecleon') },
         });
     });
 
@@ -935,7 +936,7 @@ describe('host item outcomes', () => {
             kind: 'itemUsed', peerId: 'user', seq: 2, itemKey: 'apple_red', log: outcome.log,
         }, false);
         expect(playNamed).toHaveBeenCalledWith('Eat', 'down');
-        expect(addMessage).toHaveBeenCalledWith(toLogLine('dungeon.log.item.ate', { name: 'Pikachu', item: 'Apple' }));
+        expect(addMessage).toHaveBeenCalledWith(toLogLine('dungeon.log.item.ate', { name: entityRef('peer', 'Pikachu'), item: 'Apple' }));
     });
 
     it('keeps local resolution under an older host, even with the hook installed', async () => {

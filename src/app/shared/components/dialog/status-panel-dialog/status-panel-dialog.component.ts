@@ -153,13 +153,13 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
             .content {
                 display: flex;
                 flex-direction: column;
-                gap: 12px;
+                gap: var(--ui-space-5);
             }
 
             .block {
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: var(--ui-space-2);
             }
 
             .block-title {
@@ -170,7 +170,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
             }
 
             .group-title {
-                margin: 6px 0 0;
+                margin: var(--ui-space-3) 0 0;
                 font-size: 11px;
                 font-weight: normal;
                 opacity: 0.75;
@@ -190,7 +190,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
             .stat-grid {
                 display: grid;
                 grid-template-columns: repeat(2, 1fr);
-                gap: 2px 12px;
+                gap: var(--ui-space-1) var(--ui-space-5);
                 list-style: none;
                 margin: 0;
                 padding: 0;
@@ -199,11 +199,11 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
             .stat-cell {
                 display: flex;
                 justify-content: space-between;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 font-size: 12px;
                 background: rgba(255, 255, 255, 0.06);
-                border-radius: 3px;
-                padding: 2px 6px;
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                padding: var(--ui-space-1) var(--ui-space-3);
             }
 
             .stat-value {
@@ -216,17 +216,17 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
                 padding: 0;
                 display: flex;
                 flex-direction: column;
-                gap: 2px;
+                gap: var(--ui-space-1);
             }
 
             .row {
                 display: flex;
                 align-items: baseline;
-                gap: 6px;
+                gap: var(--ui-space-3);
                 font-size: 12px;
                 background: rgba(255, 255, 255, 0.06);
-                border-radius: 3px;
-                padding: 3px 6px;
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                padding: calc(3px * var(--ui-chrome, 1)) var(--ui-space-3);
             }
 
             .row.quiet {

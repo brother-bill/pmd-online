@@ -5,6 +5,15 @@ import {
 } from '../../../shared/config/ui-scale.config';
 import { setReducedMotionOverride, systemPrefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { type GameLanguage, isGameLanguage } from '../../../shared/config/language.config';
+import {
+    type DungeonHudPrefs,
+    type HudFoldPanel,
+    type MinimapSize,
+    flipFold,
+    nextMinimapSize,
+    parseDungeonHudPrefs,
+    resolveDungeonHudPrefs,
+} from './dungeon-hud-prefs';
 
 const STORAGE_KEY = 'pmd:ui-settings';
 const SETTINGS_VERSION = 1;
@@ -17,6 +26,23 @@ interface StoredSettings {
     alwaysDaytime?: boolean;
     /** Absent until the player picks one — see `language`. */
     language?: GameLanguage;
+    /** Only the dungeon HUD choices the player made (doc 69 §3.1). */
+    dungeonHud?: Partial<DungeonHudPrefs>;
+    /** Absent until the player picks one — see `readLogAloud`. */
+    readLogAloud?: ReadLogAloud;
+}
+
+/**
+ * "Read battle log aloud" (doc 69 §6.1): which dungeon log lines are also
+ * said through the HUD's announcer. The log itself is never live.
+ */
+export type ReadLogAloud = 'off' | 'important' | 'everything';
+export const READ_LOG_ALOUD_CHOICES: readonly ReadLogAloud[] = ['off', 'important', 'everything'];
+/** Important: danger, level-ups, rewards and your own Pokémon taking a hit. */
+export const READ_LOG_ALOUD_DEFAULT: ReadLogAloud = 'important';
+
+export function isReadLogAloud(value: unknown): value is ReadLogAloud {
+    return (READ_LOG_ALOUD_CHOICES as readonly unknown[]).includes(value);
 }
 
 /**
@@ -44,6 +70,9 @@ export class UiSettingsService {
     private readonly _reduceMotion = signal(systemPrefersReducedMotion());
     private readonly _alwaysDaytime = signal(false);
     private readonly _language = signal<GameLanguage | undefined>(undefined);
+    private readonly _dungeonHud = signal<Partial<DungeonHudPrefs>>({});
+    private readonly _readLogAloud = signal<ReadLogAloud>(READ_LOG_ALOUD_DEFAULT);
+    private readLogAloudChosen = false;
     /** Whether the stored blob carried an explicit choice (persist it back). */
     private motionChosen = false;
 
@@ -77,6 +106,21 @@ export class UiSettingsService {
      */
     readonly language = this._language.asReadonly();
 
+    /**
+     * The dungeon HUD fold and size choices the player has made (doc 69
+     * §3.1). Partial on purpose: read the effective state through
+     * `dungeonHudPrefs(phone)`, which fills the rest from the layout's
+     * defaults (a phone starts with the party cards and log folded).
+     */
+    readonly dungeonHudChosen = this._dungeonHud.asReadonly();
+
+    /**
+     * Which dungeon log lines the HUD announcer also reads out (doc 69
+     * §6.1): Off, Important (the default: danger, level-ups, rewards, your
+     * own Pokémon hurt) or Everything, coalesced either way.
+     */
+    readonly readLogAloud = this._readLogAloud.asReadonly();
+
     constructor() {
         try {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -94,6 +138,11 @@ export class UiSettingsService {
                 }
                 if (isGameLanguage(stored.language)) {
                     this._language.set(stored.language);
+                }
+                this._dungeonHud.set(parseDungeonHudPrefs(stored.dungeonHud));
+                if (isReadLogAloud(stored.readLogAloud)) {
+                    this._readLogAloud.set(stored.readLogAloud);
+                    this.readLogAloudChosen = true;
                 }
             }
         } catch {
@@ -125,6 +174,38 @@ export class UiSettingsService {
         this.persist();
     }
 
+    setReadLogAloud(value: ReadLogAloud): void {
+        if (!isReadLogAloud(value)) return;
+        this._readLogAloud.set(value);
+        this.readLogAloudChosen = true;
+        this.persist();
+    }
+
+    /** The effective dungeon HUD prefs for this layout (doc 69 §3.1). */
+    dungeonHudPrefs(phone: boolean): DungeonHudPrefs {
+        return resolveDungeonHudPrefs(this._dungeonHud(), phone);
+    }
+
+    /** Record one dungeon HUD choice; it then overrides the layout default. */
+    setDungeonHud<K extends keyof DungeonHudPrefs>(key: K, value: DungeonHudPrefs[K]): void {
+        const parsed = parseDungeonHudPrefs({ [key]: value });
+        if (!(key in parsed)) return;
+        this._dungeonHud.update(chosen => ({ ...chosen, ...parsed }));
+        this.persist();
+    }
+
+    /** Fold or unfold one panel (the toolbar buttons, P / L / J). */
+    toggleDungeonHudFold(panel: HudFoldPanel, phone: boolean): void {
+        this.setDungeonHud(panel, flipFold(this.dungeonHudPrefs(phone)[panel]));
+    }
+
+    /** Small → large → hidden → small (the map button, M, pad View). */
+    cycleMinimapSize(phone: boolean): MinimapSize {
+        const next = nextMinimapSize(this.dungeonHudPrefs(phone).minimap);
+        this.setDungeonHud('minimap', next);
+        return next;
+    }
+
     /** Back to the marked default — the setting's escape hatch. */
     resetScale(): void {
         this.setScale(UI_SCALE_PREF_DEFAULT);
@@ -143,6 +224,8 @@ export class UiSettingsService {
                     // freezing today's answer into storage.
                     ...(this.motionChosen ? { reduceMotion: this._reduceMotion() } : {}),
                     ...(this._language() ? { language: this._language() } : {}),
+                    ...(Object.keys(this._dungeonHud()).length > 0 ? { dungeonHud: this._dungeonHud() } : {}),
+                    ...(this.readLogAloudChosen ? { readLogAloud: this._readLogAloud() } : {}),
                 } satisfies StoredSettings),
             );
         } catch {

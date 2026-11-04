@@ -25,6 +25,7 @@ import {
     type ResetMigration,
     type SaveDatabaseOpenError,
 } from './open-save-database';
+import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
 import type { PmdPickupsRecord } from '../../../shared/lib/home/camp-pickups';
@@ -36,6 +37,7 @@ import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/crafting/crafting-records';
 import type { ShopSalesRecord } from '../shop/shop-sales';
+import { SaveDatabaseClosedService } from './save-database-closed';
 
 interface QuizAnswer {
     id: string;
@@ -884,6 +886,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
 export class DatabaseService {
     private logger = inject(LoggerService);
     private crashReports = inject(CrashReportService);
+    private readonly closedSave = inject(SaveDatabaseClosedService);
 
     private database: MyDatabase | null = null;
     private saveOperations: Promise<unknown> = Promise.resolve();
@@ -893,7 +896,10 @@ export class DatabaseService {
     /** Each mutation owns the current local save. Replacements invalidate queued
      * old work immediately, but wait for an already-started write to finish. */
     withSaveMutation<T>(generation: number, accountActive: () => boolean, write: (owned: () => boolean) => Promise<T>): Promise<T | null> {
-        const owned = () => generation === this.saveGeneration && accountActive();
+        // A save closed under the tab (#3123) takes no more writes until the
+        // page reloads; starting each one would only fail it again. (`?.`:
+        // the specs' constructor-less doubles of this service have no field.)
+        const owned = () => generation === this.saveGeneration && accountActive() && this.closedSave?.isClosed() !== true;
         const operation = (this.saveOperations ?? Promise.resolve()).then(() => owned() ? write(owned) : null);
         this.saveOperations = operation.then(() => undefined, () => undefined);
         return operation;
@@ -915,7 +921,12 @@ export class DatabaseService {
         return (this.saveOperations ?? Promise.resolve()).then(() => undefined);
     }
 
-    private readonly DB_NAME = 'pmd_online_db';
+    /**
+     * The active save slot's database (`save-slot-pointer.ts`), fixed for the
+     * life of the page: slot 1 is `pmd_online_db`, as it always was, and a
+     * switch to another slot reloads rather than reopening.
+     */
+    private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
     /** One storage for the life of the service: `recreate` removes through the same one. */
     private readonly storage = wrappedValidateAjvStorage({
         storage: getRxStorageDexie(),

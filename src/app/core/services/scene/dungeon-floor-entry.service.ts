@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
+import { dungeonCardRegion } from '../../../shared/config/loading-titles';
 import { SceneLoadingService, type LoadingCurtain } from './scene-loading.service';
 
 /**
@@ -31,6 +32,7 @@ export class DungeonFloorEntryService {
             title: {
                 place: { text: dungeonName },
                 detail: { key: 'story.dungeon.floorCard.floor', params: { floor } },
+                regionId: dungeonCardRegion(dungeonName),
             },
             holdMs: BALANCE.floorCardHoldMs,
         });

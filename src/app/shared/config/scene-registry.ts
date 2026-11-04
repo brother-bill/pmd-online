@@ -246,6 +246,59 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      * betting panels own the keyboard, and Escape leaves between bouts.
      */
     { key: Scenes.Colosseum, world: false },
+    /**
+     * The region maps (doc 68 §5, `core/scenes/region/`). A `zone` location
+     * whose `zoneId` is `region:<id>`, so ghosts stay on their own map, and
+     * whose `placeKey` names the region on party cards.
+     */
+    {
+        key: Scenes.RegionSaltlight,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    {
+        key: Scenes.RegionSkyreach,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    {
+        key: Scenes.RegionHalfturn,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    {
+        key: Scenes.RegionObservatory,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    {
+        key: Scenes.RegionHarrowfield,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    {
+        key: Scenes.RegionLastlight,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
 ];
 
 /** Scene keys you can be standing in with a party (the chat pill's list). */

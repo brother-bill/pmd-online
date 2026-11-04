@@ -70,7 +70,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
                 downedTeammates: signal([]),
                 floorNumber: signal(3),
                 addMessage,
-                isPlayerTurn: () => true, moveWheelOpen: () => false,
+                isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false),
                 shopHostile: signal(false),
             } },

@@ -7,15 +7,20 @@ import type { ZoneSlug } from './zone-registry';
  * square. An empty all is that same always-open gate in the existing grammar.
  */
 const WORLD_MAP: Gate = { kind: 'all', of: [] };
-const ACT_2: Gate = { kind: 'beat', beat: 'act2.rayquaza-summons' };
+// The Clash (doc 68 A2-3d): the sky has come down, and the legendary
+// destinations open with it.
+const ACT_2: Gate = { kind: 'beat', beat: 'act2.clash' };
+// The Observatory (doc 70 A3-7a): Act 3's campaign declares this beat
+// (planned until part 2 builds the scene), so these doors open when the road
+// north does.
 const ACT_3: Gate = { kind: 'beat', beat: 'act3.the-road-north' };
 
 /**
  * Display/visit access only — never a recruitment requirement.
  * Each registry slug is explicit so a new zone stays closed until reviewed.
  * Most zones open with the map; relics and legendary/sky destinations wait
- * for Act 2, and remote endgame destinations wait for Act 3. Those beats
- * have no shipped writers yet, so held rows stay closed until their acts land.
+ * for Act 2's Clash, and remote endgame destinations wait for Act 3, whose
+ * beat has no shipped writer yet, so those rows stay closed until it lands.
  * Missing rows are closed (ZoneAccessService), including future registry rows.
  */
 export const ZONE_ACCESS: Readonly<Partial<Record<ZoneSlug, Gate>>> = {
@@ -41,9 +46,9 @@ export const ZONE_ACCESS: Readonly<Partial<Record<ZoneSlug, Gate>>> = {
     'scorched-plains': WORLD_MAP, // open: world map
     'crater': WORLD_MAP, // open: world map
     'volcanic-pit': WORLD_MAP, // open: world map
-    'ancient-ruins': ACT_2, // held: Act 2 relic/legendary/sky destination
-    'aged-chamber-an': ACT_2, // held: Act 2 relic/legendary/sky destination
-    'aged-chamber-o': ACT_2, // held: Act 2 relic/legendary/sky destination
+    'ancient-ruins': ACT_2, // after the Clash: Act 2 relic/legendary/sky destination
+    'aged-chamber-an': ACT_2, // after the Clash: Act 2 relic/legendary/sky destination
+    'aged-chamber-o': ACT_2, // after the Clash: Act 2 relic/legendary/sky destination
     'furnace-desert': WORLD_MAP, // open: world map
     'waterfall-lake': WORLD_MAP, // open: world map
     'mystic-lake': WORLD_MAP, // open: world map
@@ -65,7 +70,7 @@ export const ZONE_ACCESS: Readonly<Partial<Record<ZoneSlug, Gate>>> = {
     'shallow-beach': WORLD_MAP, // open: world map
     'ice-floe-beach': WORLD_MAP, // open: world map
     'frigid-cavern': WORLD_MAP, // open: world map
-    'legendary-island': ACT_2, // held: Act 2 relic/legendary/sky destination
+    'legendary-island': ACT_2, // after the Clash: Act 2 relic/legendary/sky destination
     'southern-island': WORLD_MAP, // open: world map
     'final-island': ACT_3, // held: Act 3 remote endgame destination
     'enclosed-island': ACT_3, // held: Act 3 remote endgame destination
@@ -76,7 +81,7 @@ export const ZONE_ACCESS: Readonly<Partial<Record<ZoneSlug, Gate>>> = {
     'bountiful-sea': WORLD_MAP, // open: world map
     'serene-sea': WORLD_MAP, // open: world map
     'deep-sea-current': WORLD_MAP, // open: world map
-    'stratos-lookout': ACT_2, // held: Act 2 relic/legendary/sky destination
+    'stratos-lookout': ACT_2, // after the Clash: Act 2 relic/legendary/sky destination
     'frosty-grotto': WORLD_MAP, // open: world map
     'magma-cavern': WORLD_MAP, // open: world map
     'mt-blaze': WORLD_MAP, // open: world map

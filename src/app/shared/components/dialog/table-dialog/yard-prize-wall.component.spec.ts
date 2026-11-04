@@ -102,7 +102,7 @@ describe('YardPrizeWallComponent', () => {
         fixture.detectChanges();
 
         expect(el.querySelector('.notice')?.textContent?.trim()).toBe(
-            'Gummi Drop table is in your bag — place it from the home editor. 2 tickets left.',
+            'Gummi Drop table is in your bag. Place it from the home editor. 2 tickets left.',
         );
         expect(el.querySelector('.balance')?.textContent).toContain('Play tickets: 2');
     });

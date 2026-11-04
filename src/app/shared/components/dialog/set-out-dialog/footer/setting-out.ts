@@ -1,0 +1,215 @@
+import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import type { PartyInviteOutcome } from '../../../../../core/services/party/party-invite.service';
+import type { PresenceLocation } from '../../../../config/scene-registry';
+import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
+
+/**
+ * The Set Out Exploring footer's party strip (doc 69 §4 [Q] as amended by
+ * §13 Q3, ticket G8): everyone who will embark, multiplayer members
+ * included, each with a face, a name, a level and whether they are ready,
+ * plus the invites still out from the Zosma world roster.
+ *
+ * Pure, so who goes and what each card says are specified here.
+ */
+
+/** Why a card reads the way it does. Every state is also a sentence (1.4.1). */
+export type SettingOutState =
+    | 'leader'
+    | 'ally'
+    | 'you'
+    | 'ready'
+    | 'in-dungeon'
+    | 'in-scene'
+    | PartyInviteOutcome;
+
+export interface SettingOutMember {
+    /** Roster id, peer id, or `invite:<world id>`: the strip's track key. */
+    readonly id: string;
+    /** The species whose portrait the card shows; null for an invite (no face yet). */
+    readonly species: string | null;
+    readonly shiny: boolean;
+    /** A player's name for a peer or an invitee; '' for your own Pokémon. */
+    readonly name: string;
+    readonly level: number | null;
+    /** "Lv 12", or "Lv 12 → Lv 8 (capped)" under the first-clear cap. */
+    readonly levelText: string;
+    readonly state: SettingOutState;
+    readonly stateText: string;
+    /** False for a member who will not embark (and says why in `stateText`). */
+    readonly goes: boolean;
+    /** The card's whole accessible name. */
+    readonly ariaLabel: string;
+}
+
+/** The presence slice a peer card reads (`PeerPresence`). */
+export interface SettingOutPeer {
+    readonly peerId: string;
+    readonly name: string;
+    readonly species: string;
+    readonly level?: number;
+    readonly shiny?: number;
+    readonly location?: PresenceLocation;
+    readonly inCutscene?: number;
+    /** The peer's Zosma world id, which is how an invite becomes this card. */
+    readonly wid?: string;
+}
+
+/** A world-roster entry an invite was sent to. */
+export interface SettingOutRosterEntry {
+    readonly id: string;
+    readonly alias: string;
+}
+
+export interface SettingOutInput {
+    readonly t: GateTranslate;
+    readonly party: readonly PmdRosterEntry[];
+    /** An online expedition: the entrants are the players (partners stay home). */
+    readonly online: boolean;
+    readonly peers: readonly SettingOutPeer[];
+    /** `PartyInviteService.outcomes()`: world id → where that invite stands. */
+    readonly invites: ReadonlyMap<string, PartyInviteOutcome>;
+    readonly roster: readonly SettingOutRosterEntry[];
+    /** The first-clear cap the party enters under, or null. */
+    readonly levelCap: number | null;
+}
+
+const STATE_KEY: Readonly<Record<SettingOutState, string>> = {
+    leader: 'set_out.footer.state.leader',
+    ally: 'set_out.footer.state.ally',
+    you: 'set_out.footer.state.you',
+    ready: 'set_out.footer.state.ready',
+    'in-dungeon': 'set_out.footer.state.in_dungeon',
+    'in-scene': 'set_out.footer.state.in_scene',
+    pending: 'set_out.footer.state.pending',
+    joined: 'set_out.footer.state.joined',
+    declined: 'set_out.footer.state.declined',
+    busy: 'set_out.footer.state.busy',
+    full: 'set_out.footer.state.full',
+    'no-answer': 'set_out.footer.state.no_answer',
+};
+
+export function settingOutStateText(t: GateTranslate, state: SettingOutState): string {
+    return t(STATE_KEY[state]);
+}
+
+function levelText(t: GateTranslate, level: number | null, cap: number | null): string {
+    if (level === null) return '';
+    if (cap === null || level <= cap) return t('dungeon_select.info.member_level', { level });
+    return t('dungeon_select.info.member_level_capped', { level, cap });
+}
+
+/**
+ * Whether a peer will come along, read off its presence. A missing
+ * `location` reads as 'dungeon' (`PresenceLocation`'s rule for older
+ * payloads), and a peer in a dungeon or a cutscene sits the run out.
+ */
+export function peerState(peer: SettingOutPeer): 'ready' | 'in-dungeon' | 'in-scene' {
+    if ((peer.location ?? 'dungeon') === 'dungeon') return 'in-dungeon';
+    if (peer.inCutscene) return 'in-scene';
+    return 'ready';
+}
+
+function card(
+    t: GateTranslate,
+    base: Omit<SettingOutMember, 'stateText' | 'ariaLabel' | 'levelText'>,
+    cap: number | null,
+): SettingOutMember {
+    const stateText = settingOutStateText(t, base.state);
+    const lvl = levelText(t, base.level, cap);
+    const who = base.name && base.species ? `${base.species} (${base.name})` : base.species ?? base.name;
+    return {
+        ...base,
+        levelText: lvl,
+        stateText,
+        // Parts, not a sentence key: an invitee has no level to state.
+        ariaLabel: [who, lvl, stateText].filter(part => part !== '').join(', '),
+    };
+}
+
+export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
+    const { t, levelCap } = input;
+    const out: SettingOutMember[] = [];
+    const party = [...input.party].sort((a, b) => a.partySlot - b.partySlot);
+    if (input.online) {
+        // Online: you and every connected player; partners stay home.
+        const leader = party.find(member => member.partySlot === 0);
+        if (leader) {
+            out.push(
+                card(
+                    t,
+                    {
+                        id: leader.id,
+                        species: leader.species,
+                        shiny: !!leader.shiny,
+                        name: '',
+                        level: leader.level,
+                        state: 'you',
+                        goes: true,
+                    },
+                    levelCap,
+                ),
+            );
+        }
+        for (const peer of input.peers) {
+            const state = peerState(peer);
+            out.push(
+                card(
+                    t,
+                    {
+                        id: peer.peerId,
+                        species: peer.species,
+                        shiny: !!peer.shiny,
+                        name: peer.name,
+                        level: peer.level ?? null,
+                        state,
+                        goes: state === 'ready',
+                    },
+                    levelCap,
+                ),
+            );
+        }
+    } else {
+        for (const member of party) {
+            out.push(
+                card(
+                    t,
+                    {
+                        id: member.id,
+                        species: member.species,
+                        shiny: !!member.shiny,
+                        name: '',
+                        level: member.level,
+                        state: member.partySlot === 0 ? 'leader' : 'ally',
+                        goes: true,
+                    },
+                    levelCap,
+                ),
+            );
+        }
+    }
+    // Invites still out (or answered) from the world roster. One that was
+    // accepted becomes the peer's own card as soon as its presence arrives,
+    // matched by world id, so a joiner is never listed twice.
+    const peerWorldIds = new Set(input.peers.map(peer => peer.wid).filter((wid): wid is string => !!wid));
+    for (const [worldId, outcome] of input.invites) {
+        if (peerWorldIds.has(worldId)) continue;
+        const alias = input.roster.find(entry => entry.id === worldId)?.alias;
+        if (alias === undefined) continue;
+        out.push(
+            card(
+                t,
+                {
+                    id: `invite:${worldId}`,
+                    species: null,
+                    shiny: false,
+                    name: alias,
+                    level: null,
+                    state: outcome,
+                    goes: false,
+                },
+                levelCap,
+            ),
+        );
+    }
+    return out;
+}

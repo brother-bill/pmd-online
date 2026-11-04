@@ -1,6 +1,10 @@
 import { Scenes } from '../enums/scenes';
 import { isPresentable, ZONE_REGISTRY } from './zone-registry';
 import type { LoadingTitle } from '../../core/services/scene/scene-loading.service';
+import { REGION_ICON_IDS, type RegionIconId } from '../components/region-icon/region-icon.types';
+import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { PIT_NAME } from './pit-config';
+import { REGIONS, placementFor, type RegionDef } from './regions.config';
 
 /**
  * What the loading curtain's title card names, per scene (doc 66 §2).
@@ -33,6 +37,14 @@ export const LOADING_PLACE_KEYS: Readonly<Record<Scenes, string | null>> = {
     [Scenes.Club]: 'story.loading.place.club',
     [Scenes.Restaurant]: 'story.loading.place.restaurant',
     [Scenes.Colosseum]: 'story.loading.place.colosseum',
+    // Region maps are titled by their region (`loadingTitleFor`, R4); this
+    // row is only the fallback for a key no region names.
+    [Scenes.RegionSaltlight]: 'story.loading.place.zone',
+    [Scenes.RegionSkyreach]: 'story.loading.place.zone',
+    [Scenes.RegionHalfturn]: 'story.loading.place.zone',
+    [Scenes.RegionObservatory]: 'story.loading.place.zone',
+    [Scenes.RegionHarrowfield]: 'story.loading.place.zone',
+    [Scenes.RegionLastlight]: 'story.loading.place.zone',
 };
 
 /**
@@ -43,8 +55,25 @@ export const LOADING_PLACE_KEYS: Readonly<Record<Scenes, string | null>> = {
  */
 export const OWN_ENTRANCE: ReadonlySet<string> = new Set([Scenes.Title]);
 
+function regionIcon(id: string | undefined): RegionIconId | undefined {
+    return id && (REGION_ICON_IDS as readonly string[]).includes(id) ? (id as RegionIconId) : undefined;
+}
+
+/**
+ * The region icon for a dungeon floor's card (doc 69 R4), by the name the
+ * dungeon titles it with: the Pit's own icon, else its region's.
+ */
+export function dungeonCardRegion(dungeonName: string): RegionIconId | undefined {
+    if (dungeonName === PIT_NAME) return 'pit';
+    const def = DUNGEON_REGISTRY.find(entry => entry.displayName === dungeonName);
+    return def ? regionIcon(placementFor(def.id)?.regionId) : undefined;
+}
+
 /** The title card for a handoff to `target` with `data`, or null for a plain curtain. */
-export function loadingTitleFor(target: string, data?: object): LoadingTitle | null {
+export function loadingTitleFor(target: string, data?: object, regions: readonly RegionDef[] = REGIONS): LoadingTitle | null {
+    // A region's own map (doc 69 R2) is named by the region, under its icon.
+    const region = regions.find(entry => entry.mapSceneKey === target);
+    if (region) return { place: { key: `${region.keyBase}.name` }, regionId: regionIcon(region.id) };
     if (target === Scenes.Zone) {
         // A friend area is named by its own row ("Dark Hill entrance"). A row
         // with no translated name carries a source id ("D31P41A"), which is

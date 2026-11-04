@@ -8,6 +8,7 @@ import {
     PLOT_PROP_COLLIDER_TERRAINS,
     hasPlotPropColliders,
 } from '../../../shared/config/camp-3d-pilot.config';
+import { campDressingItems } from '../../../shared/config/camp-dressing.config';
 import { FRIEND_PLOT_SIGNS, friendPlotKey } from '../../../shared/config/friend-plots';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { HOUSES, getHouse } from '../../../shared/config/house-registry';
@@ -330,6 +331,37 @@ describe.each(PLOT_PROP_COLLIDER_TERRAINS.map(id => [id] as const))(
         });
     },
 );
+
+describe('the camp\'s campfire (owner 2026-11-04)', () => {
+    const id: TerrainId = 'forest';
+
+    function withDressing(tier: number, placed: PlacedItem[] = []): PlotPropColliderInput {
+        const house = tier === 0 ? getHouse('tent')! : getHouse('house')!;
+        return { ...campInput(id, house, placed, tier), dressing: campDressingItems(id, exteriorSize(tier)) };
+    }
+
+    it.each(Array.from({ length: HOME_TIER_COUNT }, (_, tier) => tier))('stands solid by the tent at tier %i, routes open', tier => {
+        const input = withDressing(tier);
+        const result = plotPropColliders(input);
+        expect(result.dressing.map(piece => piece.instanceId)).toEqual(['dressing:campfire']);
+        const box = yardPieceBox(input.dressing![0], input.origin)!;
+        expect(result.dressing[0].box).toEqual(box);
+        expect(result.colliders).toContainEqual({ kind: 'rect', ...box });
+    });
+
+    it('yields to a piece the owner already put on its cells', () => {
+        const fire = campDressingItems(id, exteriorSize(1))[0];
+        const result = plotPropColliders(withDressing(1, [crate(fire.x, fire.y)]));
+        expect(result.dressing).toEqual([]);
+        expect(result.pieces.map(piece => piece.instanceId)).toEqual([`crate-${fire.x}-${fire.y}`]);
+    });
+
+    it('is the Forest\'s alone: a camp without solid props has none', () => {
+        const off = (Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain));
+        expect(off.length).toBeGreaterThan(0);
+        for (const terrain of off) expect(campDressingItems(terrain, exteriorSize(1))).toEqual([]);
+    });
+});
 
 describe('the pilot list', () => {
     it('is Forest only, and a camp off it has no prop colliders', () => {

@@ -114,6 +114,22 @@ export interface RunStartPayload {
      * Never sent as `false`.
      */
     hostFirstClear?: true;
+    /**
+     * Story in a party (doc 68 §3.8): the boss beat the STARTER's save plays
+     * on this dungeon's boss floor, so every follower plays the same scene
+     * and witnesses it (`shared/lib/story/party-story.ts`). `''` means the
+     * starter's save plays none. Absent means a starter on a build that
+     * predates the field: each member's own save decides, as before.
+     */
+    storyBeat?: string;
+    /**
+     * Story in a party, mid-run (doc 70 §8.1): the floor encounters (a
+     * mochi-bound mini-boss, the dreaming star) due on the STARTER's save in
+     * this dungeon, each staged on its own floor by every member
+     * (`floorEncounterBeat`). `[]` means none. Absent means a starter on a
+     * build that predates the field: nobody in the party stages one.
+     */
+    storyFloors?: string[];
 }
 
 /** Starter asks every connected member for accepted jobs in one dungeon. */
@@ -257,6 +273,8 @@ export interface PeerVfxHit {
     beamKey?: string;
     beamFallbackKey?: string;
     beamShape?: PMDBeamShape;
+    /** `user`: played on the attacker only (combat-vfx `MoveVfxHit.anchor`). */
+    anchor?: 'user';
     attacker?: GridPos;
     target?: GridPos;
 }

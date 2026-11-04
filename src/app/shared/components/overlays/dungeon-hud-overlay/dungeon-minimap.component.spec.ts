@@ -553,8 +553,8 @@ describe('DungeonMinimapComponent: the map plate', () => {
 
         const rule = emittedRule('.minimap-plate');
         expect(rule).toMatch(/background:\s*var\(--dhud-plate-bg\)/);
-        expect(rule).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
-        expect(rule).toMatch(/border-radius:\s*6px/);
+        expect(rule).toMatch(/border:\s*1px solid var\(--dhud-frame-soft\)/);
+        expect(rule).toMatch(/border-radius:\s*12px/);
         expect(rule).toMatch(/width:\s*fit-content/);
     });
 
@@ -592,7 +592,7 @@ describe('DungeonMinimapComponent: the map plate', () => {
 
         const rule = emittedRule('.xray-tag');
         expect(rule).toMatch(/background:\s*var\(--dhud-panel-bg\)/);
-        expect(rule).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
+        expect(rule).toMatch(/border:\s*1px solid var\(--dhud-frame-soft\)/);
         expect(rule).toMatch(/(?:^|[;\s])color:\s*var\(--pmd-gold\)/);
         // Design space: the font on --ui-font-scale, an explicit line box.
         expect(rule).toMatch(/font-size:\s*calc\(11px \* var\(--ui-font-scale, 1\)\)/);
@@ -604,6 +604,32 @@ describe('DungeonMinimapComponent: the map plate', () => {
     it('no notice without the Specs or the Blinder', () => {
         const h = mount();
         expect(host(h).querySelector('.xray-tag')).toBeNull();
+    });
+
+    it('takes the three sizes M cycles (doc 69 §3 [C]): large, small, and hidden with its notices kept', () => {
+        const state = representativeState();
+        state.entities[0] = { ...state.entities[0], heldItem: 'xray_specs' };
+        const h = mount(state);
+        const plate = () => host(h).querySelector('.minimap-plate')!;
+        expect(plate().classList.contains('small')).toBe(false);
+        expect(plate().classList.contains('hidden')).toBe(false);
+
+        h.fixture.componentRef.setInput('size', 'small');
+        h.flush();
+        expect(plate().classList.contains('small')).toBe(true);
+        const small =
+            /\.minimap-plate\.small(?:\[[^\]]+\])*\s+\.minimap-canvas(?:\[[^\]]+\])*\s*\{([^}]*)\}/.exec(
+                sheetsContaining('.minimap-plate'),
+            )?.[1] ?? '';
+        expect(small).toMatch(/max-width:\s*360px/);
+        expect(small).toMatch(/max-height:\s*240px/);
+
+        h.fixture.componentRef.setInput('size', 'hidden');
+        h.flush();
+        expect(plate().classList.contains('hidden')).toBe(true);
+        expect(emittedRule('.minimap-plate.hidden')).toMatch(/display:\s*none/);
+        // Hiding the map never hides why the map looks the way it does.
+        expect(host(h).querySelector('.xray-tag')?.getAttribute('role')).toBe('status');
     });
 });
 

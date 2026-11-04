@@ -1,0 +1,234 @@
+/**
+ * `CAMPAIGN_ROUTE` (doc 69 §9, D2): the story's road through the regions, act
+ * by act, DERIVED from the campaign modules so the gate's Story tab, its
+ * Featured "continue the story" row and the world map's story layer can
+ * never disagree with the story about which dungeons an act needs.
+ *
+ * Acts 1, 2 and 3 only: the owner approved those (docs 15, 68, 70). Act 4
+ * (doc 71) is not approved, and doc 69 §12 risk 10 says no act's route is
+ * written here before it is. A spec holds this file to exactly three acts.
+ *
+ * Where each act's dungeons come from:
+ * - **Act 1** has no movements. Its place is dungeons 1 to 10 (doc 15's
+ *   title, doc 68 §1's "7 / 10"); the required seven are the dungeons its
+ *   beats are homed in or gated on (`act1.campaign.ts`), plus the two whose
+ *   story scene is a boss-encounter row rather than a beat (Frosty Forest's
+ *   Articuno, A1-10; Buried Relic's Mew, A1-7b; doc 15's scene index).
+ * - **Acts 2 and 3** declare `movements` with `requiredDungeons` and
+ *   `optionalDungeons`, in story order; the route takes them in that order.
+ * - When a campaign declares `completionRequires` (Act 3: "Wyvern Hill OR
+ *   Far Amp Plains"), its required GROUPS are read from that gate, so a
+ *   choice of two counts as one requirement met by either.
+ *
+ * Pure and dependency-light: campaign modules, the registry and the region
+ * placements. No Angular.
+ */
+import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
+import { placementFor } from '../../../config/regions.config';
+import type { Gate } from '../../progression/gate';
+import type { StoryCampaign } from '../campaign';
+import { ACT1_CAMPAIGN } from './act1.campaign';
+import { ACT2_CAMPAIGN } from './act2.campaign';
+import { ACT3_CAMPAIGN } from './act3.campaign';
+
+/** One region the act passes through, with its dungeons in route order. */
+export interface CampaignRouteStop {
+    readonly act: number;
+    readonly regionId: string;
+    readonly dungeonIds: readonly string[];
+    /** The subset of `dungeonIds` the act needs (a member of any required group). */
+    readonly required: readonly string[];
+}
+
+export interface CampaignRouteAct {
+    readonly act: number;
+    readonly campaignId: string;
+    /** `story.campaign.<id>.name` ("The Toll"). */
+    readonly nameKey: string;
+    /** The beat that opens the act, or null for the first. */
+    readonly opensAfter: string | null;
+    /** The beat stamped when the act is done. */
+    readonly completionBeat: string;
+    /** False while the campaign is still being built (`StoryCampaign.released`). */
+    readonly released: boolean;
+    /** Every dungeon the act reads, in route order. */
+    readonly dungeonIds: readonly string[];
+    /**
+     * What the act needs cleared: each group is met by clearing ANY of its
+     * dungeons (a group of one is a plain requirement).
+     */
+    readonly requiredGroups: readonly (readonly string[])[];
+    /** The regions in the order the act first reaches them. */
+    readonly stops: readonly CampaignRouteStop[];
+}
+
+/** Act 1's two boss-encounter story scenes (doc 15 A1-7b, A1-10): no beat names their dungeon. */
+const ACT1_SCENE_DUNGEONS = ['frosty-forest', 'buried-relic'] as const;
+
+/** Act 1's place: dungeons 1 to 10 (doc 15). */
+const ACT1_LAST_INDEX = 10;
+
+/** Dungeon ids a campaign's beats are homed in or gated on, in beat order. */
+export function beatDungeons(campaign: StoryCampaign): string[] {
+    const out: string[] = [];
+    const add = (id: string | undefined): void => {
+        if (id && !out.includes(id)) out.push(id);
+    };
+    const walk = (gate: Gate | undefined): void => {
+        if (!gate) return;
+        if (gate.kind === 'cleared') add(gate.dungeonId);
+        else if (gate.kind === 'all' || gate.kind === 'any') gate.of.forEach(walk);
+    };
+    for (const beat of campaign.beats) {
+        walk(beat.requires);
+        if (beat.home.kind === 'boss' || beat.home.kind === 'floor') add(beat.home.dungeonId);
+    }
+    return out;
+}
+
+/**
+ * The required groups a `completionRequires` gate names: each `cleared` is
+ * a group of one, each `any` of `cleared`s one group. Anything else in the
+ * gate (beats, ranks) is not a dungeon and is skipped.
+ */
+export function requiredGroupsOf(gate: Gate): string[][] {
+    const groups: string[][] = [];
+    const walk = (part: Gate): void => {
+        if (part.kind === 'cleared') groups.push([part.dungeonId]);
+        else if (part.kind === 'all') part.of.forEach(walk);
+        else if (part.kind === 'any') {
+            const ids = part.of.flatMap(option => (option.kind === 'cleared' ? [option.dungeonId] : []));
+            if (ids.length > 0) groups.push(ids);
+        }
+    };
+    walk(gate);
+    return groups;
+}
+
+/** Group dungeons by region, in the order the route first reaches each region. */
+export function routeStops(act: number, dungeonIds: readonly string[], required: ReadonlySet<string>): CampaignRouteStop[] {
+    const stops: { regionId: string; dungeonIds: string[]; required: string[] }[] = [];
+    for (const id of dungeonIds) {
+        const regionId = placementFor(id)?.regionId;
+        if (!regionId) continue;
+        let stop = stops.find(entry => entry.regionId === regionId);
+        if (!stop) {
+            stop = { regionId, dungeonIds: [], required: [] };
+            stops.push(stop);
+        }
+        stop.dungeonIds.push(id);
+        if (required.has(id)) stop.required.push(id);
+    }
+    return stops.map(stop => ({ act, ...stop }));
+}
+
+function beatGate(gate: Gate | undefined): string | null {
+    return gate?.kind === 'beat' ? gate.beat : null;
+}
+
+/** One act's route from its campaign (exported for the spec's fixtures). */
+export function routeForCampaign(
+    act: number,
+    campaign: StoryCampaign,
+    dungeonIds: readonly string[],
+    requiredGroups: readonly (readonly string[])[],
+): CampaignRouteAct {
+    const required = new Set(requiredGroups.flat());
+    return {
+        act,
+        campaignId: campaign.id,
+        nameKey: campaign.nameKey,
+        opensAfter: beatGate(campaign.gate),
+        completionBeat: campaign.completionBeat ?? `${campaign.id}.complete`,
+        released: campaign.released !== false,
+        dungeonIds,
+        requiredGroups,
+        stops: routeStops(act, dungeonIds, required),
+    };
+}
+
+function act1Route(): CampaignRouteAct {
+    const dungeonIds = DUNGEON_REGISTRY.filter(def => def.index <= ACT1_LAST_INDEX).map(def => def.id);
+    const named = new Set([...beatDungeons(ACT1_CAMPAIGN), ...ACT1_SCENE_DUNGEONS]);
+    const required = dungeonIds.filter(id => named.has(id)).map(id => [id]);
+    return routeForCampaign(1, ACT1_CAMPAIGN, dungeonIds, required);
+}
+
+/** An act with movements: their dungeons in order; required from the gate when declared. */
+function movementRoute(act: number, campaign: StoryCampaign): CampaignRouteAct {
+    const dungeonIds: string[] = [];
+    for (const movement of campaign.movements ?? []) {
+        for (const id of [...movement.requiredDungeons, ...movement.optionalDungeons]) {
+            if (!dungeonIds.includes(id)) dungeonIds.push(id);
+        }
+    }
+    const groups = campaign.completionRequires
+        ? requiredGroupsOf(campaign.completionRequires)
+        : (campaign.movements ?? []).flatMap(movement => movement.requiredDungeons.map(id => [id]));
+    // A group may name a dungeon no movement lists; the route still reads it.
+    for (const id of groups.flat()) if (!dungeonIds.includes(id)) dungeonIds.push(id);
+    return routeForCampaign(act, campaign, dungeonIds, groups);
+}
+
+/** The approved acts, in order. */
+export const CAMPAIGN_ROUTE: readonly CampaignRouteAct[] = [
+    act1Route(),
+    movementRoute(2, ACT2_CAMPAIGN),
+    movementRoute(3, ACT3_CAMPAIGN),
+];
+
+/** The act whose route holds this dungeon (the first, should two ever share one), or undefined. */
+export function routeActOf(dungeonId: string): CampaignRouteAct | undefined {
+    return CAMPAIGN_ROUTE.find(act => act.dungeonIds.includes(dungeonId));
+}
+
+/** Is this dungeon a requirement (or one side of a required choice) of its act? */
+export function isRouteRequired(act: CampaignRouteAct, dungeonId: string): boolean {
+    return act.requiredGroups.some(group => group.includes(dungeonId));
+}
+
+/** How many of the act's requirements are met: each group counts once. */
+export function requiredMet(act: CampaignRouteAct, isCleared: (id: string) => boolean): number {
+    return act.requiredGroups.filter(group => group.some(isCleared)).length;
+}
+
+/** Where the player stands in the story, act by act. */
+export type RouteActState = 'done' | 'current' | 'locked' | 'soon';
+
+/**
+ * Each act's state from the beats played: done once its completion beat is,
+ * locked until the beat that opens it is, current otherwise. "The current
+ * act" (the doc's pinned campaign) is the first `current` one; with every
+ * act done there is none.
+ */
+export function routeActStates(
+    route: readonly CampaignRouteAct[],
+    played: (beat: string) => boolean,
+): ReadonlyMap<number, RouteActState> {
+    const out = new Map<number, RouteActState>();
+    for (const act of route) {
+        if (!act.released) out.set(act.act, 'soon');
+        else if (played(act.completionBeat)) out.set(act.act, 'done');
+        else if (act.opensAfter && !played(act.opensAfter)) out.set(act.act, 'locked');
+        else out.set(act.act, 'current');
+    }
+    return out;
+}
+
+/** The first act still in progress, or null when the approved story is done. */
+export function currentRouteAct(
+    route: readonly CampaignRouteAct[],
+    states: ReadonlyMap<number, RouteActState>,
+): CampaignRouteAct | null {
+    return route.find(act => states.get(act.act) === 'current') ?? null;
+}
+
+/** Every beat id the route's state reads: what the dialog asks `hasBeat` for. */
+export function routeBeats(route: readonly CampaignRouteAct[] = CAMPAIGN_ROUTE): string[] {
+    const out = new Set<string>();
+    for (const act of route) {
+        out.add(act.completionBeat);
+        if (act.opensAfter) out.add(act.opensAfter);
+    }
+    return [...out];
+}

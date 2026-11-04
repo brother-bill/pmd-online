@@ -361,7 +361,7 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         await enterDungeon(a.page);
 
         const roster = await openRoster(b.page);
-        await expect(rosterRow(roster, a.alias).locator('.where')).toHaveText('away — Tiny Woods');
+        await expect(rosterRow(roster, a.alias).locator('.where')).toHaveText('away (Tiny Woods)');
         await closeRoster(roster);
         await expect.poll(() => seesGhost(b, aId), { message: "A's ghost stayed in B's square" }).toBe(false);
     });

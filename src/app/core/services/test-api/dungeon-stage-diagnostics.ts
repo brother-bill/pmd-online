@@ -2,7 +2,11 @@ import type Phaser from 'phaser';
 
 const LIMIT = 16;
 interface NativeDungeonStage extends Phaser.Scene {
-    readonly graypatchOverlay?: Phaser.GameObjects.Rectangle;
+    /** `DungeonScene.graypatchWash` — the arena's or the A1-5 room's wash. */
+    readonly graypatchWash?: {
+        readonly tweenTarget: object;
+        snapshot(): { active: boolean; amount: number; mode: 'filter' | 'overlay'; region: boolean };
+    };
     readonly cutsceneActive?: boolean;
     readonly bossIntroActive?: boolean;
     /** `DungeonScene.bossFloor` — the boss scene's camera hold lives on it. */
@@ -33,7 +37,7 @@ export function dungeonStageSnapshot(scene: NativeDungeonStage | null, enabled: 
     }
     const fade = camera.fadeEffect as Phaser.Cameras.Scene2D.Effects.Fade & { readonly alpha: number };
     const flash = camera.flashEffect;
-    const overlay = scene.graypatchOverlay;
+    const wash = scene.graypatchWash;
     const allTweens = scene.tweens.getTweens();
     return {
         available: true as const,
@@ -56,8 +60,8 @@ export function dungeonStageSnapshot(scene: NativeDungeonStage | null, enabled: 
                 elapsed: tween.elapsed, totalElapsed: tween.totalElapsed,
                 progress: tween.progress, totalProgress: tween.totalProgress,
                 duration: tween.duration, totalDuration: tween.totalDuration,
-                targetsGraypatch: !!overlay && tween.targets.includes(overlay), targetCount: tween.targets.length,
+                targetsGraypatch: !!wash && tween.targets.includes(wash.tweenTarget), targetCount: tween.targets.length,
             })) },
-        graypatch: overlay ? { active: overlay.active, alpha: overlay.alpha, belongsToScene: overlay.scene === scene } : null,
+        graypatch: wash ? { ...wash.snapshot() } : null,
     };
 }

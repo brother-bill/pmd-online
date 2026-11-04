@@ -59,6 +59,16 @@ export function storyCampaigns(): readonly StoryCampaign[] {
     );
 }
 
+/**
+ * The campaigns real play runs: every released one, plus the unreleased ones
+ * while `preview` is on (the dev story slot). The story browser and the
+ * timeline keep reading `storyCampaigns()`, so unfinished acts stay visible
+ * to the people building them.
+ */
+export function playableStoryCampaigns(opts: { preview: boolean }): readonly StoryCampaign[] {
+    return storyCampaigns().filter(campaign => opts.preview || campaign.released !== false);
+}
+
 export function storyCampaign(id: string): StoryCampaign | undefined {
     return registry.get(id);
 }

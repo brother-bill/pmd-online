@@ -268,6 +268,20 @@ export const STORY_BGM = {
     heartwarming: 'explorers_of_sky/1-15-heartwarming',
 } as const;
 
+/** The ending (doc 71 §12): the unbinding, the credits, the return, Evensong. */
+export const BOSS_ENDING_BGM = {
+    /** A4-5c, everything lifting. */
+    dontEverForget: 'explorers_of_sky/1-70-don-t-ever-forget',
+    /** A4-6a, the credits. */
+    endingTheme: 'explorers_of_sky/1-76-ending-theme',
+    /** A4-6a, the credits' second half. */
+    epilogueTheme: 'explorers_of_sky/1-77-epilogue-theme',
+    /** A4-6c, from the bell on. */
+    wishForPeace: 'explorers_of_sky/1-73-a-wish-for-peace',
+    /** A4-7c, the evening song from its own tower. */
+    goodnight: 'explorers_of_sky/1-10-goodnight',
+} as const;
+
 /** Boss cutscene score, shared by every guardian (doc 03 §1). */
 export const BOSS_CUTSCENE_BGM = {
     /** Ominous empty boss room + post-battle confrontation. */

@@ -275,7 +275,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             h.session.updateLocalStatus({
                 location: 'north', x: 5, y: 6, floor: 3, hp: 4, maxHp: 9, st: 'burn', stg: 'atk:1',
                 atk: 11, def: 12, spa: 13, spd: 14, rc: 1, homeOwner: 'someone', homeRoom: 'den',
-                level: 30, mega: 'x', atStairs: 1, mvs: 'Ember,Tackle',
+                level: 30, mega: 'x', atStairs: 1, mvs: 'Ember,Tackle', placeKey: 'the-sealed-coast',
             });
             await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
             const states = h.worldFrames().filter(f => f['t'] === 'state');
@@ -284,7 +284,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'mvs', 'dsv']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'mvs', 'dsv', 'dungeonId', 'placeKey']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }
@@ -293,6 +293,33 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             // shows in Zosma); the mega forme is not a town key at all.
             expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1 });
             expect(full).not.toHaveProperty('mega');
+        });
+
+        it('tells the party which dungeon or place it is in, and never the world (doc 69 §8.1)', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            const lastParty = () =>
+                h.party.sent.filter(s => s.name === 'presence').at(-1)?.payload as Record<string, unknown>;
+            h.session.updateLocalStatus({ location: 'north', x: 1, y: 2, placeKey: 'the-sealed-coast', dungeonId: 'tiny-woods' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            // Above ground: the place, and no dungeon.
+            expect(lastParty()).toMatchObject({ placeKey: 'the-sealed-coast', dungeonId: '' });
+            h.session.updateLocalStatus({ location: 'dungeon', floor: 2, dungeonId: 'tiny-woods' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            // Underground: the dungeon, and no place.
+            expect(lastParty()).toMatchObject({ dungeonId: 'tiny-woods', placeKey: '' });
+            // A value the parser would refuse is never sent (it would drop the whole beat).
+            h.session.updateLocalStatus({ location: 'dungeon', dungeonId: 'Not A Slug' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastParty()).toMatchObject({ dungeonId: '' });
+            for (const frame of h.worldFrames()) {
+                const d = frame['d'];
+                if (d && typeof d === 'object') {
+                    expect(d).not.toHaveProperty('dungeonId');
+                    expect(d).not.toHaveProperty('placeKey');
+                }
+            }
         });
 
         it('wears a stable three-hex-digit party tag in a party, and none outside one', async () => {

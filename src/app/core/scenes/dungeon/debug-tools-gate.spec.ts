@@ -54,20 +54,23 @@ function eventScene(gateOpen = true) {
     return { listeners, dialogService, scene };
 }
 
-describe('the P species swap is behind the debug-tools gate', () => {
-    it('without ?debug nothing listens for P, so a press opens nothing', () => {
+describe('the O species swap is behind the debug-tools gate (P is the HUD team fold, doc 69 §6.2)', () => {
+    it('without ?debug nothing listens for O, so a press opens nothing', () => {
         withUrl('?seed=4');
         const { listeners, dialogService } = eventScene();
+        expect(listeners.has('keydown-O')).toBe(false);
+        // P belongs to the HUD now, debug or not: the scene never binds it.
         expect(listeners.has('keydown-P')).toBe(false);
         // The rest of the debug row sits behind the same gate.
         for (const key of ['ESC', 'N', 'G']) expect(listeners.has(`keydown-${key}`)).toBe(false);
         expect(dialogService.open).not.toHaveBeenCalled();
     });
 
-    it('under ?debug P opens the selector, and never on top of another dialog', () => {
+    it('under ?debug O opens the selector, and never on top of another dialog', () => {
         withUrl('?debug');
         const { listeners, dialogService } = eventScene();
-        const press = listeners.get('keydown-P');
+        expect(listeners.has('keydown-P')).toBe(false);
+        const press = listeners.get('keydown-O');
         expect(press).toBeDefined();
 
         dialogService.hasOpenDialogs = () => true;
@@ -82,7 +85,7 @@ describe('the P species swap is behind the debug-tools gate', () => {
     it('under ?debug with the gate shut (no admin grant), no debug key does anything', () => {
         withUrl('?debug');
         const { listeners, dialogService, scene } = eventScene(false);
-        for (const key of ['ESC', 'P', 'N', 'G']) {
+        for (const key of ['ESC', 'O', 'N', 'G']) {
             const press = listeners.get(`keydown-${key}`);
             expect(press).toBeDefined();
             press!();

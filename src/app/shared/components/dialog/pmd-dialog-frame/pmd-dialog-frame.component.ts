@@ -9,7 +9,6 @@ import {
     effect,
     inject,
     input,
-    viewChild,
 } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -23,10 +22,11 @@ import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.compon
 import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smoother';
 
 /**
- * The one retro dialog panel. Every game dialog projects into this frame
- * instead of hand-rolling the chrome (border-image, dark panel background,
- * MD font) — restyling the game's dialogs means editing THIS component,
- * not seventeen copies.
+ * The one dialog panel. Every game dialog projects into this frame
+ * instead of hand-rolling the chrome (edge, panel background, header and
+ * footer bands, MD font) — restyling the game's dialogs means editing THIS
+ * component, not seventeen copies. `variant="classic"` is the main menu's
+ * ornate 9-slice; the default is the modern panel (see the styles).
  *
  * It is a PANEL, not a dialog: the `role="dialog"` belongs to the CDK
  * container this frame sits inside, and so does the accessible name. Pass
@@ -52,10 +52,18 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * a screen reader and for a Playwright locator alike (#3392). A footer
  * keeps the actions that DO something (Confirm, Buy, Leave the dungeon).
  *
- * - It renders LAST in the template, after the foot, and is positioned
- *   over the corner. DOM order is what keeps it out of the way: the CDK's
- *   `first-tabbable` autofocus and every `cdkFocusInitial` land where they
- *   always did, and Tab reaches the X after the footer.
+ * - It sits IN the header row (owner, 2026-11-03: "The header of dialogs
+ *   also needs to contain the 'X' close button. Right now the 'X' close
+ *   button is floating separate of the header so its not aligned/scaling to
+ *   the header correctly"): the frame is a grid, and the X takes the head
+ *   row's second column, top-aligned to the row's FIRST line and sized in
+ *   chrome px with it. A one-line header (a title) is centred on the X; a
+ *   header of several rows (title, subtitle, tabs, a filter strip) keeps
+ *   the X beside its first row instead of floating it to the middle. It still renders LAST in the template, after the foot: grid
+ *   placement moves it on screen without moving it in the DOM, and DOM
+ *   order is what keeps it out of the way: the CDK's `first-tabbable`
+ *   autofocus and every `cdkFocusInitial` land where they always did, and
+ *   Tab reaches the X after the footer.
  * - The d-pad and arrow walk skip it (`FOCUSABLE_SELECTOR` in
  *   `dialog.service.ts`): B and Escape already close, so a pad player never
  *   needs to stand on it. Tab, Shift+Tab and a pointer reach it.
@@ -66,12 +74,11 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  *   the restaurant's editor, the story box, which is advanced, never
  *   closed). The press re-checks `disableClose` anyway, because
  *   `DialogRef.close()` itself ignores it.
- * - The head pads its inline end by the X's column while the X is up, so a
- *   title never runs under it. A dialog that titles itself in the body has
- *   an EMPTY head, and its title row sits beside the X; but while the body's
- *   own scrollbar shows, that empty head takes the X's height so the bar
- *   starts below it. A dialog moving its heading into `[pmdDialogHeader]`
- *   gets those pixels back.
+ * - Its column is its own, so a title never runs under it, and the body
+ *   (with its scrollbar) always starts below the header row. A dialog that
+ *   titles itself in the body has a header row holding only the X; passing
+ *   `title` (Settings does) or moving its heading into `[pmdDialogHeader]`
+ *   puts the title beside it.
  *
  * ## Who gets the height
  *
@@ -106,10 +113,9 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * dialog's owner row (`.visited`, an async account visit only) was not
  * among the states measured then.
  *
- * The X is no part of that budget: it is positioned out of flow over the
- * corner and takes no row of its own (bar an empty head over the body's
- * scrollbar, above: 18px), so moving a dialog's Close out of its footer
- * and into the X gives the body that footer's height back.
+ * The X costs at most its own header row (none when the dialog has a
+ * title, which is at least as tall), so moving a dialog's Close out of its
+ * footer and into the X gives the body that footer's height back.
  *
  * The corollary for consumers: a footer must not reserve a fixed block for
  * text it does not currently hold. Size it to its content (a `max-height`
@@ -251,7 +257,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         '[class.scroll-none]': "scroll() === 'none'",
         '[class.size-full]': "size() === 'full'",
         '[class.closable]': 'showClose()',
-        '[class.body-bar]': 'bodyBarShown()',
+        '[class.classic]': "variant() === 'classic'",
     },
     template: `
         <div class="frame-head">
@@ -263,6 +269,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
             }
             <ng-content select="[pmdDialogHeader]" />
         </div>
+        <div class="frame-head-band" aria-hidden="true"></div>
         <app-pmd-scroll-shell fill>
             <div
                 class="frame-body"
@@ -305,8 +312,23 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
     styles: [
         `
             :host {
-                display: flex;
-                flex-direction: column;
+                /* A grid, not a flex column, for ONE reason: the X. It sits
+                   in the header row (column 2), top-aligned to the first
+                   line and sized with it, while staying LAST in the DOM
+                   (see "The X: the one Close" for why DOM order matters).
+                   Rows: head / body / foot. The body's 1fr row is what the
+                   max-height clamps: grid re-resolves flexible tracks
+                   against a max-height (css-grid §12.7.1), so the body
+                   still takes all the free space and the chrome still
+                   yields, as the flex column did. */
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-rows: auto minmax(0, 1fr) auto;
+                grid-template-areas:
+                    'head close'
+                    'body body'
+                    'foot foot';
+                column-gap: var(--ui-space-4, 8px);
                 box-sizing: border-box;
                 /* Never wider or taller than the real viewport.
                  *
@@ -329,33 +351,59 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                    portraits, advance hints) — they anchor to the frame and
                    escape the body scroll clip */
                 position: relative;
-                /* Overridable for deviants (story text box runs 0.95) —
-                   set --pmd-dialog-frame-bg on the frame element */
-                background: var(--pmd-dialog-frame-bg, rgba(16, 24, 48, 0.97));
-                /* Solid white is the fallback until the ui-overlay asset
-                   loader publishes --pmd-menu-border (main-menu 9-slice) */
-                border: 6px solid #f8f8f8;
-                border-image: var(--pmd-menu-border);
-                border-radius: 8px;
-                padding: 14px 18px;
+                /* The modern panel (owner, 2026-11-03: "a more nice subtle
+                   outline and rounded corners"): a soft hairline, a rounded
+                   corner and a gentle navy gradient. Every length is CHROME
+                   (styles.scss --ui-chrome), so a 1440p pane draws a 2px
+                   edge rather than a 4px one. --pmd-dialog-frame-bg still
+                   overrides the fill (the story text box runs 0.95). The
+                   ornate 9-slice is variant="classic". */
+                --pmd-frame-edge: calc(1px * var(--ui-chrome, 1));
+                --pmd-frame-radius: calc(12px * var(--ui-chrome, 1));
+                --pmd-frame-pad-y: calc(12px * var(--ui-chrome, 1));
+                background: var(
+                    --pmd-dialog-frame-bg,
+                    linear-gradient(180deg, rgba(28, 42, 84, 0.98), rgba(14, 21, 44, 0.98))
+                );
+                border: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.4);
+                border-radius: var(--pmd-frame-radius);
+                box-shadow:
+                    0 calc(6px * var(--ui-chrome, 1)) calc(24px * var(--ui-chrome, 1)) rgba(0, 0, 0, 0.5),
+                    inset 0 var(--pmd-frame-edge) 0 rgba(255, 255, 255, 0.06);
+                padding: var(--pmd-frame-pad-y) var(--pmd-dialog-pad-x);
                 /* The horizontal half of that padding, restated for the body's
                    scroll shell, which takes the inline-end side of it and puts
                    it between the content and the bar so the bar can sit
                    against the border. A consumer that restyles the frame's
                    padding restates this with it (story-text-dialog). */
-                --pmd-dialog-pad-x: 18px;
+                --pmd-dialog-pad-x: calc(16px * var(--ui-chrome, 1));
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
                 color: white;
                 image-rendering: pixelated;
-                /* The X's square: the WCAG 2.5.8 minimum target, compensated
-                   for design space like the rail's chevrons. */
-                --pmd-frame-close-size: calc(24px * var(--ui-font-scale, 1));
+                /* The X's square: chrome-sized so it matches the header row
+                   at every magnification, never under the WCAG 2.5.8 24 CSS
+                   px minimum (--ui-target-min is stated in real px). */
+                --pmd-frame-close-size: max(var(--ui-target-min, 24px), calc(28px * var(--ui-chrome, 1)));
             }
 
-            /* A finger gets the full 44px (2.5.5), not the 24px minimum. */
+            /* The ornate frame (the main menu's 9-slice), for a surface that
+               belongs to the main menu scene or the personality quiz. */
+            :host(.classic) {
+                --pmd-frame-radius: 8px;
+                --pmd-frame-pad-y: 14px;
+                --pmd-dialog-pad-x: 18px;
+                background: var(--pmd-dialog-frame-bg, rgba(16, 24, 48, 0.97));
+                /* Solid white is the fallback until the ui-overlay asset
+                   loader publishes --pmd-menu-border (main-menu 9-slice) */
+                border: 6px solid #f8f8f8;
+                border-image: var(--pmd-menu-border);
+                box-shadow: none;
+            }
+
+            /* A finger gets the full 44 CSS px (2.5.5), not the 24px minimum. */
             @media (pointer: coarse) {
                 :host {
-                    --pmd-frame-close-size: 44px;
+                    --pmd-frame-close-size: max(calc(44 * var(--ui-real-px, 1px)), calc(28px * var(--ui-chrome, 1)));
                 }
             }
 
@@ -378,8 +426,8 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
             :host(.size-full) {
                 width: calc(96dvw * var(--ui-dialog-zoom-inv, 0.3333));
                 height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                padding: 6px 8px;
-                --pmd-dialog-pad-x: 8px;
+                --pmd-frame-pad-y: calc(6px * var(--ui-chrome, 1));
+                --pmd-dialog-pad-x: calc(8px * var(--ui-chrome, 1));
             }
 
             /* The scrollbar sits at the frame's edge, not inside its padding
@@ -438,6 +486,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 flex-direction: column;
                 flex: 0 0 auto;
                 min-height: 0;
+                min-width: 0;
                 overflow: clip;
                 overflow-clip-margin: 4px;
             }
@@ -461,45 +510,111 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                 );
             }
 
-            /* The X's column, only while there is an X: a title must never
-               run under it. Inline padding adds no height, so an empty head
-               still collapses. */
-            :host(.closable) .frame-head {
-                padding-inline-end: var(--pmd-frame-close-size);
+            .frame-head {
+                grid-area: head;
+                align-self: center;
+                position: relative;
+                z-index: 1;
             }
 
-            /* …and with NOTHING in the head, the X sits beside the body's
-               first line, which is fine for a title written in the body (the
-               party dialog's) but not for the body's own scrollbar: in the
-               Controls dialog the X covered the top of the bar and its thumb
-               (measured 2026-11-03). So while that bar shows, an empty head
-               holds the X's drop: the X ends 6px + its size down, the body
-               starts 14px (6px at size="full") + the head down. :empty
-               ignores the comment anchors the template leaves, so a used
-               head is untouched. */
-            :host(.closable.body-bar) .frame-head:empty {
-                min-height: calc(var(--pmd-frame-close-size) - 6px);
+            app-pmd-scroll-shell {
+                grid-area: body;
             }
 
-            :host(.closable.body-bar.size-full) .frame-head:empty {
-                min-height: calc(var(--pmd-frame-close-size) + 2px);
+            /* The header BAND (owner, 2026-11-03: "The footer and header for
+               dialogs should be a little more apparent"): a faint lighter
+               wash under the whole header row, title and X alike, bled to
+               the frame's edges with the frame's own top corners and a
+               divider under it. A separate element so it can span both
+               columns while the head and the X keep theirs. It shows
+               whenever the row has anything in it: a title, a projected
+               header, or the X alone. */
+            .frame-head-band {
+                grid-row: 1;
+                grid-column: 1 / -1;
+                margin: calc(-1 * var(--pmd-frame-pad-y)) calc(-1 * var(--pmd-dialog-pad-x)) 0;
+                border-radius: calc(var(--pmd-frame-radius) - var(--pmd-frame-edge))
+                    calc(var(--pmd-frame-radius) - var(--pmd-frame-edge)) 0 0;
+                background: rgba(255, 255, 255, 0.06);
+                border-bottom: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
+                pointer-events: none;
             }
 
-            /* The X (see "The X: the one Close"). Out of flow over the
-               corner, so it takes no row from the body. The look is the lib
-               ghost button's and the focus ring is the lib's; nothing here
-               styles a state. The padding is only the inset ring's room, so
-               the ring is never painted on the glyph. */
+            /* The row's own breathing room, which the band covers: item
+               margins count toward a grid track, so the band (stretched to
+               the track) ends below them. */
+            .frame-head,
             .frame-close {
-                position: absolute;
-                top: 6px;
-                inset-inline-end: 6px;
+                margin-block: 0 var(--ui-space-4, 8px);
+            }
+
+            /* Nothing in the row at all (no title, no header, no X): no band,
+               no row. */
+            :host(:not(.closable)) .frame-head:empty,
+            :host(:not(.closable)) .frame-head:empty + .frame-head-band {
+                display: none;
+            }
+
+            /* The body starts a step below the band. */
+            app-pmd-scroll-shell {
+                margin-top: var(--ui-space-4, 8px);
+            }
+
+            :host(:not(.closable)) .frame-head:empty ~ app-pmd-scroll-shell {
+                margin-top: 0;
+            }
+
+            /* The footer band: the same wash and divider, above it, bled to
+               the frame's bottom corners. An empty footer collapses and
+               draws nothing. */
+            .frame-foot {
+                grid-area: foot;
+            }
+
+            .frame-foot:not(:empty) {
+                margin: var(--ui-space-4, 8px) calc(-1 * var(--pmd-dialog-pad-x))
+                    calc(-1 * var(--pmd-frame-pad-y));
+                padding: var(--ui-space-4, 8px) var(--pmd-dialog-pad-x) var(--pmd-frame-pad-y);
+                border-top: var(--pmd-frame-edge) solid rgba(168, 192, 255, 0.28);
+                border-radius: 0 0 calc(var(--pmd-frame-radius) - var(--pmd-frame-edge))
+                    calc(var(--pmd-frame-radius) - var(--pmd-frame-edge));
+                background: rgba(255, 255, 255, 0.04);
+            }
+
+            /* The classic frame keeps its old flat chrome: no bands. */
+            :host(.classic) .frame-head-band {
+                display: none;
+            }
+
+            :host(.classic) .frame-foot:not(:empty) {
+                margin: 0;
+                padding: 0;
+                border: 0;
+                background: none;
+            }
+
+            /* The X (see "The X: the one Close"): in the header row's own
+               column, at the TOP of the row, so it stays beside the first
+               line when the head holds several rows (a title over tabs).
+               A one-line head is shorter than the X, and the head's own
+               align-self: center then centres the title on it, so the
+               common case still lines up and scales with the title. The look is the
+               lib ghost button's (hover gives it the secondary wash) and the
+               focus ring is the lib's; nothing here styles a state. The
+               padding is only the inset ring's room, so the ring is never
+               painted on the glyph. */
+            .frame-close {
+                grid-area: close;
+                align-self: start;
+                justify-self: end;
+                position: relative;
                 z-index: 1;
                 width: var(--pmd-frame-close-size);
                 height: var(--pmd-frame-close-size);
                 min-height: 0;
                 box-sizing: border-box;
                 padding: var(--lib-game-ring-clearance);
+                border-radius: var(--ui-radius-sm, 4px);
                 color: inherit;
             }
 
@@ -512,13 +627,16 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
             }
 
             .frame-title {
-                margin: 0 0 2px;
+                margin: 0;
                 font-size: 18px;
                 font-weight: normal;
+                /* Screen space re-rounds 'normal' at every used size
+                   (ui-scale.config.ts): state the box. */
+                line-height: 1.1;
             }
 
             .frame-subtitle {
-                margin: 0 0 10px;
+                margin: var(--ui-space-2, 4px) 0 0;
                 font-size: 11px;
                 opacity: 0.75;
             }
@@ -629,6 +747,14 @@ export class PmdDialogFrameComponent {
      */
     readonly size = input<'auto' | 'full'>('auto');
     /**
+     * The panel's look. 'modern' (default): a soft hairline edge, rounded
+     * corners, and a header and footer band. 'classic': the main menu's
+     * ornate 9-slice, for a surface that belongs to the main menu scene or
+     * the personality quiz (owner, 2026-11-03: "It's fine in the main menu
+     * scene and personality quiz").
+     */
+    readonly variant = input<'modern' | 'classic'>('modern');
+    /**
      * Whether the header X may show. A dialog that switches `disableClose`
      * at runtime binds this to the same state; one opened with
      * `disableClose` needs nothing. See "The X: the one Close".
@@ -651,13 +777,6 @@ export class PmdDialogFrameComponent {
      */
     protected readonly showClose = computed(
         () => !!this.dialogRef && this.closable() && !this.dialogRef.config?.disableClose,
-    );
-
-    /** The body's own scroll region (scroll="body"; disabled otherwise). */
-    private readonly bodyScroll = viewChild(PmdDialogScrollDirective);
-    /** The frame body's own scrollbar is showing: the X must clear it. */
-    protected readonly bodyBarShown = computed(
-        () => this.scroll() === 'body' && !!this.bodyScroll()?.overflowing(),
     );
 
     /**

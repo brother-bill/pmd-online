@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GRAPHICS } from '../../../shared/config/graphics.config';
-import { MODEL_REGISTRY, type ModelRow } from '../../../shared/config/model-registry';
+import { type ModelRow } from '../../../shared/config/model-registry';
 import { AssetService } from '../asset.service';
 import { ModelPrefetchService } from './model-prefetch.service';
 
@@ -50,8 +50,6 @@ describe('ModelPrefetchService', () => {
     it('asks for nothing, not even the manifest, when no model is a shipped tiered one', async () => {
         const prefetch = service();
         await prefetch.prefetch(['bench', 'sign', 'unknown'], 'desktop', REGISTRY);
-        await prefetch.prefetch(['house_house', 'bench'], 'desktop');
-        expect(Object.values(MODEL_REGISTRY).some(row => row.status === 'shipped')).toBe(false);
         expect(fetch).not.toHaveBeenCalled();
     });
 

@@ -82,7 +82,7 @@ describe('Home3dViewComponent mount notification', () => {
         await TestBed.configureTestingModule({
             imports: [Home3dViewComponent],
             providers: [
-                { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
+                { provide: AssetService, useValue: { getAssetUrl: (path: string) => path, getBaseOverride: () => null } },
                 { provide: CrashReportService, useValue: crashReports },
                 { provide: DialogService, useValue: fakeDialogService({ drivesInput: vi.fn(() => true) }) },
                 {
@@ -108,7 +108,7 @@ describe('Home3dViewComponent mount notification', () => {
                 { provide: TranslationService, useValue: translate },
                 { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
                 { provide: ThreeQualitySettingService, useValue: { mode: signal('full'), autoPicked: signal(null) } },
-                { provide: TownLightingService, useValue: {} },
+                { provide: TownLightingService, useValue: { now: () => new Date('2026-10-16T16:00:00Z'), profile: () => ({ alwaysDaytime: true }) } },
             ],
         }).compileComponents();
     });

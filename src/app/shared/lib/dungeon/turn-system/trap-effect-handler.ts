@@ -13,6 +13,7 @@ import { logLine, type LogLine } from './log-line';
 import type { StatusEngine } from './status-engine';
 import { resetTravelSpeed } from './travel-speed';
 import { indefiniteItem, indefiniteTrap } from '../../items/indefinite-item';
+import { who } from './log-ref';
 
 /** Item a Grimy Trap turns whatever it grabbed into. */
 const GRIMY_FOOD_ITEM = 'grimy_food';
@@ -102,7 +103,7 @@ export class TrapEffectHandler {
         // refused, which is exactly what the ability says.
         if (result.warp && abilityResistsWarp(entity)) {
             context.addMessage('dungeon.log.ability.suction-cups', {
-                name: entity.speciesName,
+                name: who(entity),
                 ability: entity.stats.ability ?? '',
             });
             return { ...result, warp: false };
@@ -250,7 +251,7 @@ export class TrapEffectHandler {
         EventBus.emit(AppEvents.HELD_ITEM_STICKY, { targetId: entity.id, sticky: true });
         context.addMessage('dungeon.log.trap.sticky-held', {
             item: ITEM_CONFIGS[held]?.name ?? held,
-            name: entity.speciesName,
+            name: who(entity),
         });
         return {};
     }
@@ -263,13 +264,13 @@ export class TrapEffectHandler {
         const sealed = entity.stats.sealedMoves ?? [];
         const candidates = entity.moves.filter(move => !sealed.includes(move));
         if (candidates.length === 0) {
-            context.addMessage('dungeon.log.trap.nothing-to-seal', { name: entity.speciesName });
+            context.addMessage('dungeon.log.trap.nothing-to-seal', { name: who(entity) });
             return {};
         }
         const move = pick(candidates);
         entity.stats.sealedMoves = [...sealed, move];
         context.addMessage('dungeon.log.trap.sealed', {
-            name: entity.speciesName,
+            name: who(entity),
             move,
         });
         return {};
@@ -280,12 +281,12 @@ export class TrapEffectHandler {
         const slots = this.ppTracker?.getMoveSlotsForEntity(entity.id) ?? [];
         const usable = slots.filter(slot => slot.currentPp > 0);
         if (usable.length === 0) {
-            context.addMessage('dungeon.log.trap.no-pp-to-lose', { name: entity.speciesName });
+            context.addMessage('dungeon.log.trap.no-pp-to-lose', { name: who(entity) });
             return {};
         }
         const move = pick(usable).name;
         this.ppTracker?.drainPP(entity.id, move);
-        context.addMessage('dungeon.log.trap.pp-zero', { name: entity.speciesName, move });
+        context.addMessage('dungeon.log.trap.pp-zero', { name: who(entity), move });
         return {};
     }
 
@@ -310,8 +311,8 @@ export class TrapEffectHandler {
     wonderTile(entity: DungeonEntity, context: TurnEngineContext): TrapEffectResult {
         entity.stats.statStages = { ...DEFAULT_PMD_STAT_STAGES };
         resetTravelSpeed(entity.stats);
-        context.addMessage('dungeon.log.trap.wonder-tile', { name: entity.speciesName });
-        context.addMessage('dungeon.log.trap.stats-nullified', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.wonder-tile', { name: who(entity) });
+        context.addMessage('dungeon.log.trap.stats-nullified', { name: who(entity) });
         this.statusEngine.clearWonderTileCurable(entity, (key, params) =>
             context.addMessage(key, params),
         );
@@ -352,7 +353,7 @@ export class TrapEffectHandler {
         // Pokémon is carrying in its hands, which is what `heldItem` is.
         if (!entity.isPlayer && entity.heldItem && abilityAnchorsItem(entity)) {
             context.addMessage('dungeon.log.ability.sticky-hold', {
-                name: entity.speciesName,
+                name: who(entity),
                 ability: entity.stats.ability ?? '',
             });
             return {};
@@ -360,7 +361,7 @@ export class TrapEffectHandler {
         const droppedKey = entity.isPlayer ? this.store.dropRandomItem() : this.dropHeldItem(entity);
         if (droppedKey) {
             context.addMessage('dungeon.log.trap.tripped-drop', {
-                name: entity.speciesName,
+                name: who(entity),
                 item: indefiniteItem(droppedKey),
             });
             // Unburden: empty hands, quicker feet. Held items only — the
@@ -368,13 +369,13 @@ export class TrapEffectHandler {
             // (and the leader is still carrying the other nineteen things).
             if (!entity.isPlayer && applyUnburdenOnItemLoss(entity)) {
                 context.addMessage('dungeon.log.ability.unburden', {
-                    name: entity.speciesName,
+                    name: who(entity),
                     ability: entity.stats.ability ?? '',
                 });
             }
             return { droppedItemKey: droppedKey };
         }
-        context.addMessage('dungeon.log.trap.tripped', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.tripped', { name: who(entity) });
         return {};
     }
 
@@ -412,7 +413,7 @@ export class TrapEffectHandler {
 
 /** Every trap's "you were spared" line, in one place. */
 const nothingHappened = (entity: DungeonEntity): LogLine =>
-    logLine('dungeon.log.trap.nothing-happened', { name: entity.speciesName });
+    logLine('dungeon.log.trap.nothing-happened', { name: who(entity) });
 
 type TrapEffect = (
     handler: TrapEffectHandler,
@@ -427,11 +428,11 @@ type TrapEffect = (
  */
 const TRAP_EFFECTS: Record<TrapType, TrapEffect> = {
     [TrapType.Warp]: (_h, entity, context) => {
-        context.addMessage('dungeon.log.trap.warped', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.warped', { name: who(entity) });
         return { warp: true };
     },
     [TrapType.Gust]: (_h, entity, context) => {
-        context.addMessage('dungeon.log.trap.gust', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.gust', { name: who(entity) });
         return { warp: true };
     },
     [TrapType.Spin]: (h, entity, context) => h.status(entity, context, 'confusion'),
@@ -447,11 +448,11 @@ const TRAP_EFFECTS: Record<TrapType, TrapEffect> = {
     [TrapType.WonderTile]: (h, entity, context) => h.wonderTile(entity, context),
     [TrapType.Random]: (h, entity, context) => h.random(entity, context),
     [TrapType.Chestnut]: (_h, entity, context) => {
-        context.addMessage('dungeon.log.trap.chestnut', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.chestnut', { name: who(entity) });
         return { damage: BALANCE.trapChestnutDamage };
     },
     [TrapType.SelfDestruct]: (_h, entity, context) => {
-        context.addMessage('dungeon.log.trap.self-destruct', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.self-destruct', { name: who(entity) });
         return {
             blast: {
                 radius: BALANCE.trapSelfDestructRadius,
@@ -461,7 +462,7 @@ const TRAP_EFFECTS: Record<TrapType, TrapEffect> = {
         };
     },
     [TrapType.Explosion]: (_h, entity, context) => {
-        context.addMessage('dungeon.log.trap.explosion', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.explosion', { name: who(entity) });
         return {
             blast: {
                 radius: BALANCE.trapExplosionRadius,
@@ -481,7 +482,7 @@ const TRAP_EFFECTS: Record<TrapType, TrapEffect> = {
         return { summon: { count: BALANCE.trapPokemonMaxSpawns, fromItems: true } };
     },
     [TrapType.Pitfall]: (_h, entity, context) => {
-        context.addMessage('dungeon.log.trap.pitfall', { name: entity.speciesName });
+        context.addMessage('dungeon.log.trap.pitfall', { name: who(entity) });
         return { pitfall: true };
     },
     [TrapType.Trigger]: (_h, _entity, context) => {

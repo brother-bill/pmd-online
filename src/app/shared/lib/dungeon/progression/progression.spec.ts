@@ -15,10 +15,28 @@ import { getPMDSpecies } from '../../pokemon-data/pmd-species-adapter';
 
 describe('xp-engine', () => {
     it('yields BST- and level-scaled XP', () => {
-        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(600/80) + 1 = 8
-        // (/80 + flat 1, owner playtest rebalance 2026-09-27 — see xpYield docs)
-        expect(xpYield(300, 10)).toBe(8);
-        expect(xpYield(300, 1)).toBe(1);
+        // BST 300 → baseExp 300²/1500 = 60; level 10 → floor(60 × (10 + 6) / 100) + 1 = 10
+        // (level offset 6, divisor 100, flat +1 — see xpYield docs)
+        expect(xpYield(300, 10)).toBe(10);
+        expect(xpYield(300, 1)).toBe(5);
+    });
+
+    it('pays a Lv 5 starter a real share of its bar for a Tiny Woods B1F kill', () => {
+        // Owner report 2026-11-03: ~2% of the bar per kill (2 of the 91 XP
+        // from Lv 5 to 6). B1F enemies are Lv 3; the weighted average over
+        // the floor's spawn table is now 4.2 XP — under 22 kills a level.
+        const dl = dungeonLevel(1);
+        const floors = DUNGEON_REGISTRY[0].floors;
+        const table = DUNGEON_SPAWN_TABLES['tiny-woods'].filter(e => !e.floors || e.floors[0] <= 1);
+        const weight = table.reduce((sum, e) => sum + e.weight, 0);
+        const average = table.reduce((sum, e) => {
+            const bst = Object.values(getPMDSpecies(e.species)!.baseStats).reduce((a, b) => a + b, 0);
+            return sum + e.weight * xpYield(bst, enemyLevelForFloor(dl, 1, floors), 5);
+        }, 0) / weight;
+        const bar = xpForLevel(6) - xpForLevel(5);
+        expect(average / bar).toBeGreaterThanOrEqual(0.045);
+        // A Lv 3 Wurmple (BST 195, base 25): floor(25 × 9 × 0.745 / 100) + 1 = 2
+        expect(xpYield(195, 3, 5)).toBe(2);
     });
 
     it('scales by receiver level (Gen 5/7 scaled experience)', () => {
@@ -96,6 +114,12 @@ describe('first-clear progression simulation', () => {
 
         return { levels, xpPerClear };
     }
+
+    it('levels the starter during its first Tiny Woods clear', () => {
+        // The doc 03 §5 failure the flat +1 was added for: a whole first
+        // clear without a level-up (it recurred when Tiny Woods went to 3F).
+        expect(simulateFirstClears().levels[0]).toBeGreaterThan(STARTING_LEVEL);
+    });
 
     it('keeps a typical first-clear lead within three levels of the next dungeon', () => {
         const result = simulateFirstClears();

@@ -61,7 +61,7 @@ function render(inBlast: number, answer: boolean) {
                 downedTeammates: signal([]),
                 floorNumber: signal(3),
                 addMessage: vi.fn(),
-                isPlayerTurn: () => true, moveWheelOpen: () => false,
+                isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false),
                 shopHostile: signal(false),
             } },

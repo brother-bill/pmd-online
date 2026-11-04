@@ -141,7 +141,7 @@ function named(room: Home3dRoom, prefix: string): THREE.Mesh[] {
 }
 
 describe('Home3dRoom — the room the 3D view draws', () => {
-    it('keeps the Light walk draw-call budget at pieces + 12 + actors, including material groups', async () => {
+    it('keeps the Light walk draw-call budget at pieces + 16 + actors, including material groups', async () => {
         const layout: RoomLayout = { ...ROOM, w: 12, h: 8, placed: [
             ...ROOM.placed,
             ...Array.from({ length: 56 }, (_, n) => item('table', n % 12, 1 + Math.floor(n / 12))),
@@ -176,7 +176,9 @@ describe('Home3dRoom — the room the 3D view draws', () => {
             expect(pieces).toHaveLength(60);
             expect(actors).toHaveLength(3);
             expect(calls).toBeGreaterThanOrEqual(pieces.length + actors.length);
-            expect(calls).toBeLessThanOrEqual(pieces.length + 12 + actors.length);
+            // +16: the shell, and the diorama's dressing (owner 2026-11-04): its
+            // wood, shade, glass, light shaft and sun patch, and the left wall's two groups.
+            expect(calls).toBeLessThanOrEqual(pieces.length + 16 + actors.length);
         } finally {
             room.dispose();
             for (const actor of actors) actor.dispose();
@@ -273,7 +275,10 @@ describe('Home3dRoom — the room the 3D view draws', () => {
         // BoxGeometry's +z group is the face.
         expect(materials[4].map!.repeat.toArray()).toEqual([8, 2]);
         expect(back.geometry).toBeInstanceOf(THREE.BoxGeometry);
-        expect(named(room, 'home-3d-side-wall')).toHaveLength(2);
+        // The diorama's cutaway: a full-height left wall papered like the back, a low right one.
+        expect(named(room, 'home-3d-side-wall')).toHaveLength(1);
+        const left = named(room, 'home-3d-left-wall')[0];
+        expect((left.material as THREE.MeshLambertMaterial[])[0].map!.repeat.toArray()).toEqual([5, 2]);
     });
 
     it('keeps a piece hidden until its picture arrives, and shows its tint if it never does', async () => {

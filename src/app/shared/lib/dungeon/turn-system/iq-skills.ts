@@ -5,6 +5,7 @@ import { logLine, type AddMessage, type LogLine } from './log-line';
 import type { PPTracker } from './pp-tracker';
 import { pick } from '../rng';
 import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from '../../pokemon-data';
+import { who } from './log-ref';
 
 /**
  * IQ-skill EFFECT runtime (doc 16 Phase C). Data (skills, groups, unlock rules)
@@ -242,10 +243,10 @@ export function resolveIqCounter(
     }
     if (active(defender, 'Counter Basher') && hooks.rng() < 0.12) {
         hooks.dealRecoil(attacker, damageDealt);
-        hooks.addMessage('dungeon.log.iq.counter-basher', { name: defender.speciesName });
+        hooks.addMessage('dungeon.log.iq.counter-basher', { name: who(defender) });
     } else if (active(defender, 'Counter Hitter') && hooks.rng() < 0.12) {
         hooks.dealRecoil(attacker, Math.max(1, Math.round(damageDealt / 4)));
-        hooks.addMessage('dungeon.log.iq.counter-hitter', { name: defender.speciesName });
+        hooks.addMessage('dungeon.log.iq.counter-hitter', { name: who(defender) });
     }
 }
 
@@ -446,7 +447,7 @@ export function applyDeepBreatherOnEntry(
         tracker.restorePP(entity.id, slot.name, 1);
         messages.push(
             logLine('dungeon.log.iq.deep-breather', {
-                name: entity.speciesName,
+                name: who(entity),
                 move: slot.name,
             }),
         );

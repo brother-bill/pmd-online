@@ -140,7 +140,11 @@ const ELLIPSIS = '..............................';
  * running — the caller swaps the lone guardian for the real spawn(s) and
  * fades back in.
  */
-export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
+export async function playBossIntro(
+    ctx: BossCutsceneContext,
+    opts: { dots?: number } = {},
+): Promise<void> {
+    const dots = opts.dots ?? 3;
     const { director, music, sfx, player, script } = ctx;
     const boss = script.as({ ...ctx.boss, name: ctx.boss.species });
     const bossName = { species: ctx.boss.species };
@@ -180,9 +184,10 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
         boss('story.guardian.intro.2', undefined, bossName),
         script.hero('story.guardian.intro.3'),
         script.hero('story.guardian.intro.4'),
-        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
-        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
-        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species } },
+        ...Array.from({ length: dots }, () => ({
+            text: ELLIPSIS,
+            speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species },
+        })),
     ]);
 
     // The guardian snaps — battle music in
@@ -224,8 +229,9 @@ export async function playBossIntro(ctx: BossCutsceneContext): Promise<void> {
  */
 export async function playBossOutro(
     ctx: BossCutsceneContext,
-    opts: { savingsChoice?: string } = {},
+    opts: { savingsChoice?: string; dots?: number } = {},
 ): Promise<StoryTextResult> {
+    const dots = opts.dots ?? 3;
     const { director, music, sfx, player, script } = ctx;
     const boss = script.as({ ...ctx.boss, name: ctx.boss.species });
     const bossName = { species: ctx.boss.species };
@@ -242,9 +248,10 @@ export async function playBossOutro(
 
     await ctx.say([
         script.hero('story.guardian.outro.1', 'Angry'),
-        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' } },
-        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' } },
-        { text: ELLIPSIS, speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' } },
+        ...Array.from({ length: dots }, () => ({
+            text: ELLIPSIS,
+            speaker: { dexNo: ctx.boss.dexNo, name: ctx.boss.species, emotion: 'Angry' },
+        })),
     ]);
 
     music.play(BOSS_CUTSCENE_BGM.heartwarming, { fadeInMs: 300, crossfadeMs: 300 });

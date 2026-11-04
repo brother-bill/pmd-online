@@ -25,25 +25,29 @@
 
 @use 'sass:map';
 
-$frame-width: 2px;
-$radius: 6px;
+$frame-width: 1px;
+// Owner, 2026-11-03: "a more gradient looking dark blue" with rounded
+// corners. 12px reads as a soft card at 1080p without eating the content.
+$radius: 12px;
 // One drop under every panel: a hard pixel shadow, not a blur. Its parts are
 // named so a screen-space surface (the chat widget's dungeon log) can draw
 // the same drop in its own units.
-$drop-y: 2px;
+$drop-y: 4px;
 $drop-colour: rgba(0, 0, 0, 0.35);
-$drop: 0 $drop-y 0 $drop-colour;
+$drop: 0 $drop-y 14px $drop-colour, inset 0 1px 0 rgba(255, 255, 255, 0.08);
 // The game font's box for single-line HUD text. Design space is immune to
 // the screen-space line-box rounding (ui-scale.config.ts), but an explicit
 // value keeps a panel the same height in every language.
 $line-height: 1.2;
 
-// What a meter's fill can say. HP steps ok -> warn -> low; belly is its own.
+// What a meter's fill can say. HP steps ok -> warn -> low; belly and EXP
+// (the leader block's bar toward the next level, doc 69 §3 [G]) are their own.
 $fill-tones: (
     ok: var(--dhud-hp-ok),
     warn: var(--dhud-hp-warn),
     low: var(--dhud-hp-low),
     belly: var(--dhud-belly),
+    exp: var(--dhud-exp),
 );
 
 // A panel of the family: the fill, the frame, the radius and the drop, and
@@ -54,11 +58,14 @@ $fill-tones: (
     @if $fill == plate {
         background: var(--dhud-plate-bg);
     } @else if $fill == panel {
+        // The flat fill first (what the contrast table measures), then the
+        // gradient from the light end down to it (owner, 2026-11-03).
         background: var(--dhud-panel-bg);
+        background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
     } @else {
         @error 'panel-frame: $fill is panel or plate, not "#{$fill}"';
     }
-    border: $frame-width solid var(--dhud-frame);
+    border: $frame-width solid var(--dhud-frame-soft);
     border-radius: $radius;
     box-shadow: $drop;
     color: var(--dhud-text);
@@ -93,7 +100,9 @@ $fill-tones: (
     height: calc(#{$height-px} * var(--ui-font-scale, 1));
     background: var(--dhud-track);
     border: 1px solid var(--dhud-track-edge);
-    border-radius: 3px;
+    // Fully rounded (owner, 2026-11-03: "the health bar/hunger bar needs to
+    // be rounded corners"); the fill inherits the shape through overflow.
+    border-radius: 999px;
     overflow: hidden;
 }
 
@@ -103,6 +112,7 @@ $fill-tones: (
 @mixin bar-fill($tone: ok) {
     position: absolute;
     inset: 0 auto 0 0;
+    border-radius: 999px;
     @include bar-tone($tone);
     transition: width 0.3s ease;
 
@@ -128,9 +138,94 @@ $fill-tones: (
     padding: 2px 6px;
     background: var(--dhud-chip-bg);
     border: 1px solid var(--dhud-chip-edge);
-    border-radius: 4px;
+    border-radius: 999px;
     color: var(--dhud-chip-text);
     font-size: calc(#{$font-px} * var(--ui-font-scale, 1));
     line-height: $line-height;
     white-space: nowrap;
 }
+
+// The bottom bar's one height (owner 2026-11-04: "The bottom right container
+// takes up too much height space"), and the battle log's in the other
+// corner, which matches it ("should match the height of the bottom right
+// container row too"). Design px: the bar draws it as is; the log, a canvas
+// sibling, converts it to its em (design-em(), chat-widget.component.ts).
+// Both move with the player's UI size, because a design px does.
+$bar-height: 156px;
+
+// A divider of the family (owner 2026-11-04: "Better looking dividers with
+// a little gem piece in the middle"): a gold hairline that fades out toward
+// both ends, and a small cut gem at its centre, lit on its top facet and
+// shaded on its bottom one. Decorative: the element carrying it is
+// aria-hidden (app-hud-divider). `$axis` is `x` for a rule between stacked
+// sections, `y` for one between cells of a row (the bottom bar's).
+@mixin gem-divider($axis: x, $gem: 8px) {
+    position: relative;
+    display: block;
+    flex: none;
+    box-sizing: border-box;
+    pointer-events: none;
+    @if $axis == x {
+        height: $gem + 4px;
+        align-self: stretch;
+    } @else if $axis == y {
+        width: $gem + 4px;
+        align-self: stretch;
+    } @else {
+        @error 'gem-divider: $axis is x or y, not "#{$axis}"';
+    }
+
+    &::before {
+        content: '';
+        position: absolute;
+        @if $axis == x {
+            left: 0;
+            right: 0;
+            top: 50%;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--dhud-divider) 22%, var(--dhud-divider) 78%, transparent);
+        } @else {
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 1px;
+            background: linear-gradient(180deg, transparent, var(--dhud-divider) 22%, var(--dhud-divider) 78%, transparent);
+        }
+    }
+
+    &::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: $gem;
+        height: $gem;
+        box-sizing: border-box;
+        transform: translate(-50%, -50%) rotate(45deg);
+        border: 1px solid var(--dhud-gem-shade);
+        background: linear-gradient(135deg, var(--dhud-gem-lit) 0 30%, var(--dhud-gem) 30% 62%, var(--dhud-gem-shade) 62%);
+        box-shadow: 0 0 0 2px var(--dhud-panel-bg);
+    }
+}
+
+// A scroll region of the HUD: ngx-ui's game scrollbar (_game-scrollbar.scss),
+// thin, from the same tokens :root sets (styles.scss), restated here because
+// a component sheet cannot @use the lib theme.
+@mixin game-scrollbar-thin {
+    scrollbar-color: var(--lib-game-scrollbar-thumb, #f6d66f) var(--lib-game-scrollbar-track, rgb(0 0 0 / 0.45));
+    scrollbar-width: thin;
+}
+
+// The party panel's member rows (owner 2026-11-04): the leader's face is the
+// biggest, teammates' smaller and indented, so that every member's HP bar
+// starts at the same x: $member-face-lead == $member-indent + $member-face.
+$member-gap: 10px;
+$member-face-lead: 60px;
+$member-face: 40px;
+$member-indent: $member-face-lead - $member-face;
+// Collapsed (sidenav-style): a column of faces, each over a thin bar.
+$member-face-compact-lead: 44px;
+$member-face-compact: 34px;
+// The panel's widths, expanded and collapsed, design px.
+$side-width: 340px;
+$side-width-compact: 84px;

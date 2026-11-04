@@ -431,8 +431,11 @@ describe('the outdoor plot and the camp 3D view', () => {
             attachSource: vi.fn(() => detach),
             leavePlot: vi.fn(async () => {}),
             toggle: vi.fn(),
+            isOpen: () => false,
+            willShow: () => false,
+            whenDrawn: async () => undefined,
         };
-        const home3dWalk = { toggle: vi.fn(), leaveRoom: vi.fn(async () => {}) };
+        const home3dWalk = { toggle: vi.fn(), leaveRoom: vi.fn(async () => {}), isOpen: () => false };
         const scene = Object.create(PlotScene.prototype) as PlotScene;
         Object.assign(scene, {
             roomScene: opts.roomScene ?? false,
@@ -509,6 +512,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             sheetLoader: { exists: (_kind: string, key: string) => key === 'Tent.None' },
             loadedHouseVisual: () => null,
             yardRoom: () => yard,
+            dressingStanding: [],
         });
         const facts = Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene);
         expect(facts).toEqual({
@@ -516,6 +520,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             painting: { key: 'plot-forest-below', image: 'feature/district/forest.png', w: 480, h: 336 },
             yardOrigin: { x: 200, y: 120 },
             yard,
+            dressing: [],
             house: { structure: 'tent', sheet: 'Tent.None', w: 48, h: 48, door: { x: 260, y: 180 } },
             sign: { x: 300, y: 200 },
         });
@@ -524,6 +529,10 @@ describe('the outdoor plot and the camp 3D view', () => {
         // No sheet yet, no sign on this map, no yard: nulls, never a guess.
         Object.assign(f.scene, { sheetLoader: { exists: () => false }, anchors: {}, yardRoom: () => undefined });
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ house: null, sign: null, yard: null });
+        // A new camp with no yard room yet still stands its campfire, on an empty yard of its tier's size.
+        const fire = { instanceId: 'dressing:campfire', furnitureId: 'campfire', x: 4, y: 5, rot: 0, layer: 'object' };
+        Object.assign(f.scene, { dressingStanding: [fire], yardSize: () => ({ w: 5, h: 5 }) });
+        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ yard: { id: 'yard', w: 5, h: 5, placed: [] }, dressing: [fire] });
     });
 
     it('the frame is the walker, the ghosts on this plot, the prompt, the chat and the camera, in plot px', () => {
@@ -618,7 +627,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             input: { on: vi.fn(), keyboard: { on: keydown } },
             events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
             bindings: { actionFor: vi.fn(() => INPUT_ACTIONS.HOME_VIEW_3D), buttonsFor: () => [] },
-            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), toggle: vi.fn() },
+            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         });
         await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
         const camp3dWalk = Reflect.get(f.scene, 'camp3dWalk') as { attachSource: ReturnType<typeof vi.fn>; toggle: ReturnType<typeof vi.fn> };
@@ -912,7 +921,7 @@ import { houseColliderBoxes, plotPropColliders, yardPieceBox } from './plot-prop
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 
 describe('the outdoor plot stands its props up as solid on a pilot camp', () => {
-    function propFixture(opts: { terrain?: TerrainId; roomScene?: boolean; drawn?: boolean; placed?: PlacedItem[] } = {}) {
+    function propFixture(opts: { terrain?: TerrainId; roomScene?: boolean; drawn?: boolean; placed?: PlacedItem[]; dressing?: PlacedItem[] } = {}) {
         const terrain = opts.terrain ?? 'forest';
         const fixture = terrainObstacles(terrain);
         const at = (name: string) => {
@@ -965,9 +974,14 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
             sheetLoader: { exists: () => opts.drawn ?? true },
             viewStructure: () => house,
             yardRoom: () => room,
+            // The camp's own pieces (the Forest's campfire): none unless a
+            // test asks, and drawn by a spy rather than the yard's builder.
+            campDressing: () => opts.dressing ?? [],
+            drawDressing: vi.fn(),
         });
         const refresh = () => Reflect.get(PlotScene.prototype, 'refreshPropColliders').call(scene);
-        return { scene, groups, colliders, physics, refresh, door, house, room };
+        const drawDressing = Reflect.get(scene, 'drawDressing') as ReturnType<typeof vi.fn>;
+        return { scene, groups, colliders, physics, refresh, door, house, room, drawDressing };
     }
 
     const crate = (x: number, y: number): PlacedItem => ({ instanceId: `crate-${x}-${y}`, furnitureId: 'crate', x, y, rot: 0, layer: 'object' });
@@ -1001,6 +1015,27 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
         // The doorway and porch crates yield; the corner one stands.
         expect(expected.skipped).toEqual(['crate-2-2', 'crate-2-3']);
         expect(f.groups[0].boxes).toEqual(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h })));
+    });
+
+    it('the campfire is solid where it is drawn, and only the pieces that stand are drawn', () => {
+        const fire: PlacedItem = { instanceId: 'dressing:campfire', furnitureId: 'campfire', x: 4, y: 4, rot: 0, layer: 'object' };
+        const f = propFixture({ placed: [], dressing: [fire] });
+        f.refresh();
+        const map = Reflect.get(f.scene, 'map') as { colliders: never; widthPx: number; heightPx: number; anchors: Map<string, { x: number; y: number }> };
+        const expected = plotPropColliders({
+            door: f.door,
+            house: f.house,
+            placed: [],
+            origin: Reflect.get(f.scene, 'yardOrigin'),
+            map,
+            spawn: map.anchors.get('spawn')!,
+            stations: [Reflect.get(f.scene, 'anchors').sign],
+            exit: (Reflect.get(f.scene, 'exitRects') as Map<string, never>).get('hub'),
+            dressing: [fire],
+        });
+        expect(expected.dressing.map(piece => piece.instanceId)).toEqual(['dressing:campfire']);
+        expect(f.groups[0].boxes).toEqual(expected.colliders.map(({ x, y, w, h }) => ({ x, y, w, h })));
+        expect(f.drawDressing).toHaveBeenLastCalledWith([fire]);
     });
 
     it('rebuilds on every yard change, letting the old group and collider go first', () => {

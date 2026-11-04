@@ -13,7 +13,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
-import { ConnectionHealthService, LibGameButtonDirective } from '@singularity/ngx-ui';
+import { ConnectionHealthService, LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { AssetService } from '../../core/services/asset.service';
@@ -29,6 +29,7 @@ import { SceneService } from '../../core/services/scene/scene.service';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../shared/components/dialog/controls-dialog/controls-labels';
+import { View3dCameraToolsComponent, type View3dCameraTool } from '../../shared/components/overlays/view-3d/view-3d-camera-tools.component';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
 import { getTerrain, type TerrainId } from '../../shared/config/terrain-registry';
@@ -90,19 +91,20 @@ interface ChatChip {
     y: number;
 }
 
-/** One camera button: its command, its glyph and its name's key. Literal keys, for `i18n-keys.spec.ts`. */
+/** One camera button: its command, its icon and its name's key. Literal keys, for `i18n-keys.spec.ts`. */
 interface CameraButton {
     readonly command: Camp3dCameraCommand;
-    readonly glyph: string;
+    readonly icon: LibIconName;
     readonly key: string;
 }
 
-/** Every camera gesture's button twin (WCAG 2.5.7), in reading order. */
+/** Every camera gesture's button twin (WCAG 2.5.7), in reading order; Recenter last, with its words. */
 const CAMERA_BUTTONS: readonly CameraButton[] = [
-    { command: 'turnLeft', glyph: '↶', key: 'story.home.view3d.camp.turn-left' },
-    { command: 'turnRight', glyph: '↷', key: 'story.home.view3d.camp.turn-right' },
-    { command: 'zoomIn', glyph: '+', key: 'story.home.view3d.camera.zoom-in' },
-    { command: 'zoomOut', glyph: '−', key: 'story.home.view3d.camera.zoom-out' },
+    { command: 'turnLeft', icon: 'rotate_left', key: 'story.home.view3d.camp.turn-left' },
+    { command: 'turnRight', icon: 'rotate_right', key: 'story.home.view3d.camp.turn-right' },
+    { command: 'zoomIn', icon: 'zoom_in', key: 'story.home.view3d.camera.zoom-in' },
+    { command: 'zoomOut', icon: 'zoom_out', key: 'story.home.view3d.camera.zoom-out' },
+    { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
 ];
 
 /** The keys the walk itself answers to on this canvas, beside the camera's: the plot's directions and W/A/S/D. */
@@ -152,25 +154,11 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  */
 @Component({
     selector: 'app-camp-3d-view',
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, View3dCameraToolsComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
-            @for (button of cameraButtons(); track button.command) {
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="camera-button"
-                    [attr.aria-label]="button.name"
-                    [attr.title]="button.name"
-                    [attr.aria-keyshortcuts]="button.shortcut"
-                    (click)="press(button.command)">
-                    <span aria-hidden="true">{{ button.glyph }}</span>
-                </button>
-            }
-            <button type="button" libGameBtn variant="secondary" class="recentre"
-                [attr.aria-keyshortcuts]="recentreShortcut()"
-                (click)="press('recentre')">{{ t('story.home.view3d.recentre') }}</button>
-        </div>
+        <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
+            [tools]="cameraButtons()" (pressed)="pressTool($event)" />
         <canvas
             #canvas
             role="img"
@@ -207,11 +195,10 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
            scales this view, so it magnifies ONE font size off
            --ui-magnification and authors every other length in em off it.
            Real px only for the tap-target floor (2.5.8, 44px) and the ring. */
-        :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
+        :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
         /* Top left: the HUD dock holds the bottom right, the hub clock the top right. */
-        .stage-tools { position: absolute; top: 0; left: 0; z-index: 3; display: flex; flex-wrap: wrap; max-width: 45%; gap: 0.5em; padding: 0.65em; box-sizing: border-box; }
-        .stage-tools .lib-game-btn { min-width: max(44px, 2.2em); min-height: max(44px, 2.2em); padding: 0.3em 0.8em; background: #101722; border: 2px solid #fff; line-height: 1.35; }
+        .stage-tools { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; }
         .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 0.4em 0.8em; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); }
         /* A speech bubble: dark text on white, as the 2D camp draws it (well over 4.5:1). */
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
@@ -228,6 +215,8 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
 export class Camp3dViewComponent {
     /** The device lost the context, the camp could not be built, or a frame threw: back to 2D, the service's alert, nothing stored. */
     readonly lostContext = output<void>();
+    /** The camp is built and drawing: its host may offer the one-time 2D hint. */
+    readonly ready = output<void>();
 
     private readonly walk = inject(Camp3dWalkService);
     private readonly assets = inject(AssetService);
@@ -293,16 +282,13 @@ export class Camp3dViewComponent {
     /** The camera buttons, named, with the key each stands for. */
     protected readonly cameraButtons = computed(() => {
         this.bindings.bindings();
-        return CAMERA_BUTTONS.map(button => ({
-            ...button,
+        return CAMERA_BUTTONS.map((button): View3dCameraTool => ({
+            command: button.command,
+            icon: button.icon,
             name: this.t(button.key),
             shortcut: this.shortcut(CAMP_3D_CAMERA_COMMANDS[button.command]),
+            labelled: button.command === 'recentre',
         }));
-    });
-
-    protected readonly recentreShortcut = computed(() => {
-        this.bindings.bindings();
-        return this.shortcut(INPUT_ACTIONS.HOME_CAMERA_RECENTRE);
     });
 
     /**
@@ -378,6 +364,7 @@ export class Camp3dViewComponent {
                 observer = new ResizeObserver(() => this.fit(canvas));
                 observer.observe(canvas);
                 uninstallProbe = this.installProbe();
+                this.ready.emit();
             });
         });
 
@@ -405,8 +392,9 @@ export class Camp3dViewComponent {
     }
 
     /** A camera button: one step of the gesture it stands for. */
-    protected press(command: Camp3dCameraCommand): void {
-        this.controls?.press(command);
+    protected pressTool(command: string): void {
+        const button = CAMERA_BUTTONS.find(candidate => candidate.command === command);
+        if (button) this.controls?.press(button.command);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -499,8 +487,12 @@ export class Camp3dViewComponent {
         return true;
     }
 
+    /** A probe's pinned time of day (`camp3d.setTimeOfDay`), for screenshots at one light; null follows the town. */
+    private pinnedTime: CampTimeOfDay | null = null;
+
     /** The town's lighting phase now, as the camp's time of day. */
     private timeOfDay(): CampTimeOfDay {
+        if (this.pinnedTime) return this.pinnedTime;
         const phase = lightingPhaseAtTime(this.townLighting.now(), this.townLighting.profile({}));
         return CAMP_3D.phaseTimes[phase];
     }
@@ -684,6 +676,11 @@ export class Camp3dViewComponent {
              * High preset, Light the Low one. The phone probe benches both in one boot.
              */
             setQuality: (mode: GraphicsQuality | 'auto') => this.graphics.setMode(mode === 'auto' ? 'auto' : mode === 'light' ? 'low' : 'high'),
+            /** Pin the camp's light ('day', 'golden', 'night'), or null to follow the town's clock again. */
+            setTimeOfDay: (time: CampTimeOfDay | null) => {
+                this.pinnedTime = time;
+                this.scene?.setTimeOfDay(this.timeOfDay());
+            },
         };
         api['camp3d'] = probe;
         return () => {

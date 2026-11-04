@@ -12,6 +12,7 @@ import { resolveFloorWeatherSetter } from './ability-engine';
 import { CombatResolver } from './combat-resolver';
 import { combatSheetOf } from './combat-sheet';
 import { partyStrikeSeed, resolvePartyStrike } from './party-strike-resolver';
+import { withoutSides } from '../../../../../testing/log-text';
 
 describe('reported Water Gun critical hit: local and co-op host parity', () => {
     it('can log and apply a 1-damage crit in sun on both paths', () => {
@@ -49,7 +50,9 @@ describe('reported Water Gun critical hit: local and co-op host parity', () => {
                 { moveName: 'Water Gun', direction: 'right' }, { floorSeed: FLOOR_SEED, seq });
             expect(outcome.strikes[0].hits[0].damage).toBe(hits[0].damage);
             expect(host.target.stats.hp).toBe(local.target.stats.hp);
-            expect(outcome.log).toEqual(local.hostLog);
+            // The same lines; only the attacker's side differs, by viewpoint:
+            // on the host the mirrored teammate is a peer (doc 69 §5.1).
+            expect(outcome.log.map(withoutSides)).toEqual(local.hostLog.map(withoutSides));
             if (hits[0].damage === 1 && local.hostLog.some(line => line.key === 'dungeon.log.combat.critical')) {
                 expect(host.target.stats.hp).toBe(51);
                 expect(outcome.strikes[0].hits[0].crit).toBe(true);

@@ -15,6 +15,8 @@ import {
     migrateStoryRecord,
     stampCampaignMilestones,
 } from '../../../shared/lib/story/story-record';
+import { storyClockChoiceId } from '../../../shared/lib/story/campaign';
+import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAME_CHOICE_ID, nibName } from '../../../shared/lib/story/nib-name';
 
 /** A story-cast member resolved to live roster data (evolution-safe). */
 export interface StoryCastMember {
@@ -210,11 +212,98 @@ export class StoryStateService {
         this._revision.update(n => n + 1);
     }
 
+    // ─── key scenes witnessed (doc 68 §3.8) ───
+
+    /**
+     * Has this client seen a key scene to its end, solo or as a guest?
+     * Stored as `witnessed['spine.<beat>']`, the map the record has carried
+     * since v1, so no schema or contract change.
+     */
+    async hasWitnessed(beat: string): Promise<boolean> {
+        const record = await this.record();
+        return record.witnessed[`spine.${beat}`] === true;
+    }
+
+    /**
+     * Record a key scene as witnessed. Idempotent, and it never touches
+     * `beats`: witnessing someone else's scene as a guest counts toward the
+     * act (doc 68 §3.8) but does not play the beat in this save.
+     */
+    async markWitnessed(beat: string, owned: () => boolean = () => true): Promise<void> {
+        if (!owned()) return;
+        let applied = false;
+        await this.save.mutateProfile(current => {
+            if (!owned()) return { patch: {}, result: null };
+            const record = storyRecordOf(current);
+            if (record.witnessed[`spine.${beat}`] === true) return { patch: {}, result: null };
+            applied = true;
+            return {
+                patch: {
+                    story: toStored({
+                        ...record,
+                        witnessed: { ...record.witnessed, [`spine.${beat}`]: true },
+                    }),
+                },
+                result: null,
+            };
+        });
+        if (applied) this._revision.update(n => n + 1);
+    }
+
+    // ─── story clock (doc 68 §3.7: the game day a clock-anchor beat played on) ───
+
+    /**
+     * Every recorded play day, beatId → `YYYY-MM-DD`. Stored in the
+     * `choices` map under `clock.<beatId>` (`storyClockChoiceId`): a string
+     * map the freeform `profile.story` object already carries, so Jirachi's
+     * Week needs no RxDB schema version and no contracts change.
+     */
+    async clockDays(): Promise<Record<string, string>> {
+        const record = await this.record();
+        const prefix = `spine.${storyClockChoiceId('')}`;
+        const days: Record<string, string> = {};
+        for (const [key, value] of Object.entries(record.choices)) {
+            if (key.startsWith(prefix) && typeof value === 'string') days[key.slice(prefix.length)] = value;
+        }
+        return days;
+    }
+
+    /**
+     * Record (or, with null, forget) the game day a beat played on. The
+     * first day wins: a beat replayed on a later day keeps its first stamp,
+     * or a replay would push the next Jirachi day back.
+     */
+    async setClockDay(beat: string, dayKey: string | null, opts: { overwrite?: boolean } = {}, owned: () => boolean = () => true): Promise<void> {
+        if (!owned()) return;
+        const key = `spine.${storyClockChoiceId(beat)}`;
+        await this.save.mutateProfile(current => {
+            if (!owned()) return { patch: {}, result: null };
+            const record = storyRecordOf(current);
+            const choices = { ...record.choices };
+            if (dayKey === null) delete choices[key];
+            else if (choices[key] === undefined || opts.overwrite) choices[key] = dayKey;
+            else return { patch: {}, result: null };
+            return { patch: { story: toStored({ ...record, choices }) }, result: null };
+        });
+        this._revision.update(n => n + 1);
+    }
+
     // ─── choices (doc 13 §8: tone / ripples / vows — lines change, routes never) ───
 
     async getChoice(choiceId: string): Promise<string | null> {
         const record = await this.record();
         return record.choices[`spine.${choiceId}`] ?? null;
+    }
+
+    /**
+     * The params every story line may use beyond `{{player}}` and
+     * `{{partner}}`: `{{nib}}`, the nickname from A3-4a (`nib-name.ts`).
+     * The script builders and the square's chatter pass it.
+     */
+    async storyParams(): Promise<Record<string, string>> {
+        const choice = await this.getChoice(NIB_NICKNAME_CHOICE_ID);
+        const returned = await this.hasBeat(NIB_NAME_RETURNED_BEAT);
+        return { nib: nibName(choice, key => String(this.trans.instant(key)), returned) };
     }
 
     async setChoice(choiceId: string, optionKey: string): Promise<void> {
@@ -347,7 +436,10 @@ export class StoryStateService {
                         beats: keep(record.beats, k => k.startsWith(beatPrefix)),
                         choices: keep(
                             record.choices,
-                            k => k.startsWith(`spine.${scope}-`) || scopedChoices.includes(k),
+                            k =>
+                                k.startsWith(`spine.${scope}-`) ||
+                                k.startsWith(`spine.${storyClockChoiceId(scope)}.`) ||
+                                scopedChoices.includes(k),
                         ),
                         witnessed: keep(record.witnessed, k => k.startsWith(beatPrefix)),
                         // The scheduling state for the campaign of the same

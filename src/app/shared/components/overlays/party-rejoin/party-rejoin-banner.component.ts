@@ -83,8 +83,8 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
 
             .banner {
                 position: fixed;
-                /* The top banner row; transfer (5em), map preview (9em) and
-                   the story dev slot (12.75em) stack under it. */
+                /* The top banner row; transfer (5em) and map preview (9em)
+                   stack under it (the story dev slot keeps the top-left). */
                 top: 1em;
                 left: 50%;
                 transform: translateX(-50%);

@@ -11,6 +11,7 @@ import { iqTrapSeer, iqTrapBuster, iqTrapAvoider, TRAP_BUSTER_CHANCE } from './i
 import { isAirborne } from './terrain-traversal';
 import { TrapType, trapDef, trapDisplayName } from '../../../config/trap-table';
 import { indefiniteItem, indefiniteTrap } from '../../items/indefinite-item';
+import { who } from './log-ref';
 
 // The enum moved to the trap table (doc 30 §1.2) — it is the table's key, and
 // the table is the one place a trap is declared. Re-exported here because
@@ -331,7 +332,7 @@ export class TileInteractionHandler {
             if (!known) {
                 this.revealUntriggered(pos);
                 context.addMessage('dungeon.log.trap.floated-over', {
-                    name: entity.speciesName,
+                    name: who(entity),
                     trap: indefiniteTrap(trap.trapType),
                 });
             }
@@ -343,7 +344,7 @@ export class TileInteractionHandler {
         if (iqTrapSeer(entity) || iqTrapAvoider(entity)) {
             if (!known) {
                 this.revealUntriggered(pos);
-                context.addMessage('dungeon.log.trap.sensed', { name: entity.speciesName });
+                context.addMessage('dungeon.log.trap.sensed', { name: who(entity) });
             }
             return { type: 'none' };
         }
@@ -362,7 +363,7 @@ export class TileInteractionHandler {
         if (iqTrapBuster(entity) && chance(TRAP_BUSTER_CHANCE)) {
             this.dungeonState.clearTrap(pos.x, pos.y);
             context.addMessage('dungeon.log.trap.smashed', {
-                name: entity.speciesName,
+                name: who(entity),
                 trap: trapDisplayName(trapType),
             });
             EventBus.emit(AppEvents.TRAP_DESTROYED, { x: pos.x, y: pos.y, trapType });

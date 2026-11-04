@@ -35,7 +35,7 @@
 import type { Gate, GateSnapshot } from '../progression/gate';
 import { emptyGateSnapshot, evaluateGate } from '../progression/gate';
 import type { StoryBeatDef, StoryCampaign } from '../story/campaign';
-import { dueBeats, isCampaignActive, isCampaignComplete } from '../story/campaign';
+import { dueBeats, isBeatExcluded, isCampaignActive, isCampaignComplete } from '../story/campaign';
 
 /** The slice of a `DungeonDef` the line needs. */
 export interface TimelineDungeon {
@@ -292,7 +292,8 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
         );
     };
 
-    const pending = () => allBeats.filter(({ beat }) => !sim.beats.has(beat.id));
+    // A beat a played rival excludes (the other dragon) is not pending: it never comes due.
+    const pending = () => allBeats.filter(({ beat }) => !sim.beats.has(beat.id) && !isBeatExcluded(beat, snapshotOf(sim)));
 
     /** Dungeons the pending beats still name: their homes and their gates' clears. */
     const neededDungeons = (): Set<string> => {

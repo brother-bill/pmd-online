@@ -64,7 +64,9 @@ const SURFACES: readonly Surface[] = [
     // The two that shipped before this sweep (§6, §6b). The register has
     // been a box of icons since 2026-10-12 (§6f): appPmdIconGrid in its
     // external-page mode, paged by its store.
-    { name: 'dungeon-select-dialog', file: `${DIALOGS}/dungeon-select-dialog/dungeon-select-dialog.component.ts`, windows: true },
+    // The gate: the prototype (`dungeon-select-dialog`, §6) was retired with
+    // the world map's own list (doc 69, 2026-11-03); Set Out Exploring is it.
+    { name: 'set-out-dialog', file: `${DIALOGS}/set-out-dialog/set-out-dialog.component.ts`, windows: true },
     { name: 'team-management-dialog', file: `${DIALOGS}/team-management-dialog/team-management-dialog.component.ts`, windows: true },
     // The sweep (§7b), in the order it was committed.
     { name: 'storage-dialog', file: `${DIALOGS}/storage-dialog/storage-dialog.component.ts`, windows: true },

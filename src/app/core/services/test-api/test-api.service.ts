@@ -1,6 +1,7 @@
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import { WorldMapService } from '../world-map/world-map.service';
 import { StoryDevStateService } from '../story-dev/story-dev-state.service';
+import { StoryDevService } from '../story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
@@ -1812,6 +1813,20 @@ export class TestApiService {
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
             /**
+             * The story browser's "Play" for one beat, headless (needs `?dev`):
+             * park the real save in the dev slot, write the state just before
+             * `beatId` and travel where it plays, so the real scene code plays
+             * it. Resolves the refusal (`gate`, `busy`, `no-point`…) or null.
+             *   await __pmdTestApi.storyJump('act4.names')
+             */
+            storyJump: async (beatId: string) => {
+                const dev = this.injector.get(StoryDevService);
+                const refused = await dev.enterSlot();
+                if (refused) return refused;
+                const row = dev.points().find(point => point.beatId === beatId);
+                return row ? dev.jumpTo(row.index, { travel: true }) : 'no-point';
+            },
+            /**
              * Put up a story box reading `lines`, opened as incidental flavour
              * is (dismissable, the default backdrop). For a probe whose subject
              * is how the box is READ — taps on the page around it
@@ -2128,6 +2143,11 @@ export class TestApiService {
                 // Shared with the F3 zone browser's Enter, so the two cannot drift.
                 const { enterZone } = await import('../../scenes/zone/enter-zone');
                 return enterZone(() => this.scenes.getCurrentScene() as BaseScene | undefined, slug);
+            },
+            /** Walk into a region map by its scene key (`SaltlightScene`, doc 68 §5). Dev and e2e builds only. */
+            enterRegion: async (key: string) => {
+                const { enterRegion } = await import('../../scenes/region/region-scene-loaders');
+                return enterRegion(() => this.scenes.getCurrentScene() as BaseScene | undefined, key, isDevMode() || environment.debugHooks);
             },
             /**
              * Pin the seed of the run the HUB is about to start, so a probe

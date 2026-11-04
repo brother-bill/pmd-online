@@ -370,7 +370,7 @@ import { AssetService } from '../../../../core/services/asset.service';
                 flex: 1 1 auto;
                 min-width: 0;
                 margin: 0;
-                min-height: 24px;
+                min-height: var(--ui-target-min, 24px);
             }
             .quick {
                 display: flex;
@@ -382,8 +382,8 @@ import { AssetService } from '../../../../core/services/asset.service';
                5px of padding, not less: the frame paints its focus ring 5px
                in from the border edge (dialog-focus-indicator.spec.ts). */
             .quick .lib-game-btn {
-                min-height: 24px;
-                min-width: 24px;
+                min-height: var(--ui-target-min, 24px);
+                min-width: var(--ui-target-min, 24px);
                 padding: 5px 8px;
                 line-height: 1.2;
             }

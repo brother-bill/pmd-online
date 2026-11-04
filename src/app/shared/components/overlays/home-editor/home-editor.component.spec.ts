@@ -2020,7 +2020,7 @@ describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
         expect(music!.classList).toContain('complete');
         expect(text(music!.querySelector('.row-count')!)).toBe('4 / 4');
         expect(text(music!.querySelector('.row-set-detail')!)).toBe(
-            `Complete — ${enText('story.home.set-effects.music')}`,
+            `Complete: ${enText('story.home.set-effects.music')}`,
         );
     });
 
@@ -2097,8 +2097,8 @@ describe('HomeEditorComponent — the Sets pane (doc 58 §4.2.1)', () => {
         expect(await ui.store.placeAt({ x: 5, y: 3 })).toBe(true);
         ui.sync();
         const line = text(ui.root.querySelector('.announce')!).replace(/\u200B/g, '');
-        expect(line).toBe(`Set complete: Woodland Cottage — ${enText('story.home.set-effects.cottage')}`);
-        expect(line).toBe('Set complete: Woodland Cottage — fireflies drift here now');
+        expect(line).toBe(`Set complete: Woodland Cottage (${enText('story.home.set-effects.cottage')})`);
+        expect(line).toBe('Set complete: Woodland Cottage (fireflies drift here now)');
     });
 
     it('names the piece a row will put in hand, on the cursor row only', async () => {

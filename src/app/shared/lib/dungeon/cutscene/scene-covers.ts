@@ -7,8 +7,11 @@
  *
  * 1. `measureSceneCovers()` — the live DOM: the story box and its floating
  *    face (`app-story-text-dialog`, `.portrait-frame`), and the dungeon HUD's
- *    two top corners (`app-dungeon-status-panel` and `app-dungeon-minimap`
- *    on the left, `app-party-sidebar` on the right).
+ *    top edge (doc 69 §3): the status panel on the left (`app-party-sidebar`'s
+ *    rail; its team cards ride the bottom bar since 2026-11-03),
+ *    the floor pill in the middle (`app-dungeon-floor-pill`) and the
+ *    minimap on the right (`app-dungeon-minimap`). The bottom bar folds for
+ *    any scene (the story box sits over it), so it is never a cover.
  * 2. `estimateStoryBoxCovers()` — the story box before one has opened, from
  *    the same numbers its stylesheet is authored in: bottom-pinned
  *    (styles.scss), `640px` wide clamped to the screen less 64px, the face
@@ -108,13 +111,14 @@ export function measureStoryBoxCovers(doc: Document = document): CssRect[] {
 }
 
 /**
- * The dungeon HUD's top corners, element by element (the middle is clear).
- * The pieces, not the overlay's regions around them (`.leader-region`,
- * `.map-slot`, `.rail-region`): a region spans its whole grid area, and
- * framing around that would give away floor the HUD does not cover.
+ * The dungeon HUD's top edge, element by element (the rest is clear). The
+ * pieces, not the overlay's regions around them (`.party-region`,
+ * `.map-slot`): a region spans its whole grid area, and framing around that
+ * would give away floor the HUD does not cover.
  */
 export function measureHudCovers(doc: Document = document): CssRect[] {
-    return measureAll(doc, 'app-dungeon-status-panel, app-dungeon-minimap, app-party-sidebar');
+    // The party panel is one box since 2026-11-04 (status, leader, team).
+    return measureAll(doc, '.side-panel, app-dungeon-floor-pill, app-dungeon-minimap');
 }
 
 /** The live `--ui-magnification` (published on `:root`), or null before it is. */

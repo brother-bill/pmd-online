@@ -144,6 +144,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.hubMenu.open() ||
             this.dungeon.groundMenuOpen() ||
             this.dungeon.moveWheelOpen() ||
+            this.dungeon.hudFocusActive() ||
             this.chat.emoteWheelOpen() ||
             (this.chat.selectToggleLive() &&
                 this.reportBinding().buttons.includes(LibGamepadButton.SELECT)),

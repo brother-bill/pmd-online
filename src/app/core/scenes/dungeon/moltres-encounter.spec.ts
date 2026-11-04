@@ -7,7 +7,7 @@ import type { MoltresSide } from './moltres-encounter';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { buildVoteResult } from '../../../shared/lib/multiplayer/party-vote';
-import { bossEncounterScript, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { bossEncounterScript, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import { StoryStateService } from '../../services/story/story-state.service';
@@ -199,9 +199,9 @@ describe('the Mt. Blaze quarrel', () => {
         expect(h.story.setChoice).toHaveBeenCalledWith(MOLTRES_QUARREL_CHOICE_ID, 'zapdos');
     });
 
-    it('keeps revisits, raids and the pit on the template', () => {
-        expect(bossEncounterScript('mt-blaze', 'revisit', { storyGuardian: true, storyState: harness('moltres').story })).toBe(GUARDIAN_TEMPLATE);
-        expect(bossEncounterScript('mt-blaze', 'first', { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE);
+    it('gives revisits Moltres remembering, and keeps raids and the pit on the template', () => {
+        expect(bossEncounterScript('mt-blaze', 'revisit', { storyGuardian: true, storyState: harness('moltres').story })).not.toBe(GUARDIAN_TEMPLATE_SHORT);
+        expect(bossEncounterScript('mt-blaze', 'first', { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE_SHORT);
     });
 
     it('cleans up both staged actors if the vote is cancelled', async () => {

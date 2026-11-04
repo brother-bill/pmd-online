@@ -3,8 +3,9 @@ import type { UnlockRunRef } from '@singularity/pmd-contracts';
 import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
-import { bossEncounterScript, bossFirstMetFlag, bossVisitFor, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
-import type { BossEncounterScript, BossVisit } from '../../../shared/config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
+import { crewHpScales, type DescentCrewMember } from '../../../shared/config/story-descents.config';
+import type { BossEncounterScript, BossVisit, EncounterMemory } from '../../../shared/config/boss-encounters.config';
 import { DungeonConfig, tileToWorld } from '../../../shared/config/dungeon.config';
 import type { BossScript, DungeonDef } from '../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../shared/config/item-registry';
@@ -75,6 +76,7 @@ import { bossHpMultiplier, entrantPeers, runEntrants } from '../../../shared/lib
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../../shared/lib/story/campaign';
 import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
+import { guestStoryOutcome, guestStoryWrite, partySceneBeat, type GuestStoryOutcome } from '../../../shared/lib/story/party-story';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
 import type { EnemyCarry } from '../../../shared/lib/dungeon/turn-system';
 import type { AssetService } from '../../services/asset.service';
@@ -268,6 +270,12 @@ export class BossFloor {
      */
     bossStoryBeat: Promise<DueStoryBeat | null> | null = null;
     /**
+     * The party's story scene fell back to the guardian template this visit
+     * (a legacy peer, or no party votes): nobody saw the Keeper's scene, so
+     * a guest witnesses nothing (doc 68 §3.8).
+     */
+    private storySceneFellBack = false;
+    /**
      * First visit or revisit (boss-encounters.config.ts), decided once at
      * run start from the party flag — never from `bossIntroDone`, which is per
      * boss-floor visit. Never rejects.
@@ -298,6 +306,35 @@ export class BossFloor {
     /** Ask the director, once per visit, for the beat the guardian's fall plays. */
     askStoryBeat(): void {
         this.bossStoryBeat = this.raiseBossFloorMoment();
+        this.storySceneFellBack = false;
+    }
+
+    /** The beat this save's director handed this floor, or null. */
+    private async ownStoryBeat(): Promise<string | null> {
+        return (await (this.bossStoryBeat ?? Promise.resolve(null)))?.beat.id ?? null;
+    }
+
+    /**
+     * The beat whose scene plays here (doc 68 §3.8): in a party the
+     * starter's save decides (`RunStartPayload.storyBeat`), so every member
+     * plays one scene and its votes line up; solo, ours.
+     */
+    private async sceneStoryBeat(): Promise<string | null> {
+        return partySceneBeat(this.host.run.partyStory?.() ?? null, await this.ownStoryBeat());
+    }
+
+    /**
+     * What a GUEST's save records for the party's scene (`guestStoryOutcome`),
+     * or null for the starter, solo, or a starter too old to say. A guest
+     * whose outcome is not `played` writes no choice: the scene's votes are
+     * the party's, and their own save asks again when it plays the beat.
+     */
+    private async guestOutcome(): Promise<GuestStoryOutcome | null> {
+        const word = this.host.run.partyStory?.() ?? null;
+        if (!word || word.starter) return null;
+        const sceneBeat = this.storySceneFellBack ? null : word.beat;
+        const tally = this.host.run.storyTally?.(this.host.dungeonTurnStore.floorNumber()) ?? { done: 0, total: 0 };
+        return guestStoryOutcome(sceneBeat, await this.ownStoryBeat(), tally);
     }
 
     /** Scene shutdown, first half: reject an open party choice. */
@@ -427,16 +464,28 @@ export class BossFloor {
             (this.host.session.isActive() ? entrantPeers(this.host.session.peers()).length : 0);
         const isRaid = this.host.run.isRaid();
         const hpMultiplier = bossHpMultiplier({ extraMembers, isSwarm, isRaid });
-        const sprite = getPMDSpriteInfo(def.boss.species);
+        // A crew (a story run's gang, doc 68 §1.2): one species per spawn
+        // slot, each with its own kit. Everyone else: the def's one species.
+        const descentCrew = this.host.run.descent?.()?.crew;
+        const crew = this.host.run.storyRun?.()?.crew ?? descentCrew;
+        const speciesAt = (i: number): string => crew?.[i]?.species ?? def.boss.species;
+        // `loyal-mercy` (doc 71 A4-5c): a friend the team was kind to comes
+        // in weaker. Solo only: every client of a party must build the same HP.
+        const hpScales = descentCrew && !this.host.session.isActive() ? await this.crewMercyScales(descentCrew) : [];
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
         // would end a fresh starter; lone guardians fight with their real
         // moves, capped at the same tier the AI is allowed to select.
         const bossBpCap = isRaid
             ? BALANCE.raidBossMoveBpCap
             : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
-        const moves = isSwarm
-            ? await getDefaultMoveset(def.boss.species, level)
-            : await getBossMoveset(def.boss.species, level, 9, bossBpCap);
+        const movesFor = (species: string) => isSwarm
+            ? getDefaultMoveset(species, level)
+            : getBossMoveset(species, level, 9, bossBpCap);
+        const kits = new Map<string, string[]>();
+        for (let i = 0; i < arena.bossSpawns.length; i++) {
+            const species = speciesAt(i);
+            if (!kits.has(species)) kits.set(species, await movesFor(species));
+        }
 
         if (!active()) return [];
         const bosses: EnemyEntity[] = [];
@@ -465,23 +514,26 @@ export class BossFloor {
             // that kit is what its sprite has to be able to play — a
             // guardian rendering a frozen frame mid-fight is the failure
             // this whole narrowing has to not cause.
+            const species = speciesAt(i);
+            const sprite = getPMDSpriteInfo(species);
+            const moves = kits.get(species) ?? [];
             const manager = await this.host.pokemonLoader.loadPokemon(
                 this.host.stage,
                 sprite.spriteId,
-                def.boss.species,
+                species,
                 { shiny: bossShiny, animations: animationsForMoves(moves) },
             );
             if (!active()) return discard();
             if (!manager) continue;
 
-            const stats = createEntityStats(def.boss.species, level);
-            stats.maxHp = Math.round(stats.maxHp * hpMultiplier);
+            const stats = createEntityStats(species, level);
+            stats.maxHp = Math.round(stats.maxHp * hpMultiplier * (hpScales[i] ?? 1));
             stats.hp = carried ? Math.min(stats.maxHp, Math.max(1, carried.hp)) : stats.maxHp;
 
             const driver = new PMDAnimationDriver(this.host.stage, manager);
             const boss = new EnemyEntity(
                 `boss-${i}`,
-                def.boss.species,
+                species,
                 sprite.spriteId,
                 carried ? { ...carried.position } : { ...arena.bossSpawns[i] },
                 this.host.stage,
@@ -498,6 +550,15 @@ export class BossFloor {
             bosses.push(boss);
         }
         return bosses;
+    }
+
+    /** Each descent crew member's HP scale from this save's `loyal-mercy-*` answers. */
+    private async crewMercyScales(crew: readonly DescentCrewMember[]): Promise<number[]> {
+        const kind = new Set<string>();
+        for (const member of crew) {
+            if (member.mercy && (await this.host.storyState.getChoice(member.mercy)) === 'kind') kind.add(member.mercy);
+        }
+        return crewHpScales(crew, id => kind.has(id), BALANCE.loyalMercyHpScale);
     }
 
     /**
@@ -633,14 +694,42 @@ export class BossFloor {
             (this.host.run.partyVotesEnabled() && this.host.session.supportsPartyVotes());
     }
 
+    /**
+     * What a boss scene may read from the save: choices and beats from the
+     * story record, flags from the profile (keeper-scene.ts).
+     */
+    private encounterMemory(recordChoices = true): EncounterMemory {
+        const story = this.host.storyState;
+        const save = this.host.saveService;
+        return {
+            getChoice: id => story.getChoice(id),
+            setChoice: (id, option) => recordChoices ? story.setChoice(id, option) : Promise.resolve(),
+            hasBeat: beat => story.hasBeat(beat),
+            getStoryFlag: flag => save.getStoryFlag(flag),
+        };
+    }
+
     /** The encounter this boss floor plays (boss-encounters.config.ts). */
     private async bossEncounterFor(
         ctx: BossEncounterContext,
     ): Promise<{ script: BossEncounterScript; visit: BossVisit }> {
         const visit = await this.bossVisit;
         const storyGuardian = this.isStoryGuardianRun() && this.supportsBossPartyChoices();
+        if (!storyGuardian) this.storySceneFellBack = true;
+        // A story Keeper (Act 2 on) plays its scene for the beat the
+        // director handed this floor, not for the dungeon's first clear;
+        // in a party, the beat the starter's director handed it (§3.8).
+        const storyBeat = await this.sceneStoryBeat();
+        const rowBeat = bossStoryBeatOf(ctx.dungeonId);
+        const storyMet = rowBeat ? await this.host.storyState.hasBeat(rowBeat) : false;
+        const outcome = await this.guestOutcome();
         return {
-            script: bossEncounterScript(ctx.dungeonId, visit, { storyGuardian, storyState: this.host.storyState }),
+            script: bossEncounterScript(ctx.dungeonId, visit, {
+                storyGuardian,
+                storyState: this.encounterMemory(outcome === null || outcome === 'played'),
+                storyBeat,
+                storyMet,
+            }),
             visit,
         };
     }
@@ -1069,17 +1158,18 @@ export class BossFloor {
                 if (!active()) return;
                 try {
                     await script.intro(ctx);
-                    if (script !== GUARDIAN_TEMPLATE && !this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
+                    if (script !== GUARDIAN_TEMPLATE && script !== GUARDIAN_TEMPLATE_SHORT && !this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
                 } catch (error) {
                     if (!(error instanceof PartyVoteUnsupportedError) || !active()) throw error;
                     // A newly connected legacy peer plays the original combat encounter.
                     // Discard presentation and partial votes; no ballot outcome is invented.
+                    this.storySceneFellBack = true;
                     this.host.storySay.close();
                     this.host.cutsceneStage?.destroyAll();
                     this.bossStandIns = [];
                     this.bossPassedWithoutFight = false;
                     this.host.run.setPartyVotesEnabled(false);
-                    await GUARDIAN_TEMPLATE.intro(ctx);
+                    await GUARDIAN_TEMPLATE_SHORT.intro(ctx);
                 }
             } finally {
                 // Own the whole presentation cast, including a stand-in whose
@@ -1195,7 +1285,11 @@ export class BossFloor {
     private async passBossWithoutFight(options: BossPassOptions = {}, isActive = () => true): Promise<void> {
         if (!isActive()) throw new PartyVoteCancelledError();
         if (!this.supportsBossPartyChoices()) throw new PartyVoteUnsupportedError();
-        if (!this.isStoryGuardianRun() || (await this.bossVisit) !== 'first') {
+        // A first encounter may pass (Mew's quiz, Articuno's calm), and so
+        // may a story scene the director handed this floor whatever the
+        // visit (Jirachi going to sleep in Wish Cave, doc 68 A2-4c).
+        const handedBeat = (await this.sceneStoryBeat()) !== null;
+        if (!this.isStoryGuardianRun() || ((await this.bossVisit) !== 'first' && !handedBeat)) {
             throw new Error('Only a first story encounter may pass without fighting');
         }
         if (!isActive()) throw new PartyVoteCancelledError();
@@ -1271,7 +1365,10 @@ export class BossFloor {
             // the story.
             const { script, visit } = await this.bossEncounterFor(ctx);
             const picks = await script.outro(ctx);
-            for (const [choiceId, option] of Object.entries(picks ?? {})) {
+            // A guest who only witnesses keeps no choice from the scene (§3.8).
+            const outcome = await this.guestOutcome();
+            const recordPicks = outcome === null || outcome === 'played';
+            for (const [choiceId, option] of Object.entries(recordPicks ? picks ?? {} : {})) {
                 await this.host.storyState.setChoice(choiceId, option);
             }
             await this.recordBossStoryBeat();
@@ -1303,21 +1400,52 @@ export class BossFloor {
         return this.host.raiseDungeonMoment('boss-floor');
     }
 
-    /** Spine writes on guardian victories (doc 15 Act 1 scene index). */
+    /**
+     * Spine writes on guardian victories (doc 15 Act 1 scene index): the beat
+     * the director handed this boss floor, whatever act it is in (Act 2's
+     * Keepers, doc 68). A story run's fall plays the run's own beat, which
+     * lives in town (the square hands the chase out), so the director was
+     * never asked for it here.
+     */
     private async recordBossStoryBeat(): Promise<void> {
+        const outcome = await this.guestOutcome();
+        const sceneBeat = await this.sceneStoryBeat();
         const due = await this.bossStoryBeat;
         this.bossStoryBeat = null;
-        switch (due?.beat.id) {
-            case 'act1.bidoof':
-            case 'act1.mewtwo':
-                // Uxie reads act1.mewtwo at 23–25: "So the proud one told you that much."
-                await this.host.storyDirector.played(due);
-                return;
-            case 'act1.lugia':
-                await this.host.storyDirector.played(due);
-                await this.host.storyState.markBeat('act1.complete');
-                return;
+        const storyRun = this.host.run.storyRun?.();
+        if (storyRun) {
+            await this.host.storyDirector.playedBeat(storyRun.beat);
+            return;
         }
+        // A guest in someone else's party (doc 68 §3.8): the starter's scene
+        // played. It counts as this save's own beat only when it was due here
+        // too and the guest did the run (`BALANCE.storyGuestCreditShare`);
+        // otherwise a key scene seen to its end is witnessed, and nothing
+        // else is written. A guest's own due beat that the starter's save did
+        // not call for is not played: the host decides what plays.
+        if (outcome !== null) {
+            // A personal key scene (doc 70 §15.1) is a `replay`: witnessed,
+            // for a later replay, and never credit (`guestStoryWrite`).
+            const write = guestStoryWrite(outcome);
+            if (write === 'witness' && sceneBeat) await this.host.storyDirector.witnessed(sceneBeat);
+            if (write !== 'play') return;
+        }
+        if (!due || due.beat.home.kind !== 'boss') return;
+        // Uxie reads act1.mewtwo at 23–25: "So the proud one told you that much."
+        await this.host.storyDirector.played(due);
+        if (due.beat.id === 'act1.lugia') await this.host.storyState.markBeat('act1.complete');
+        await this.playAlsoPlays(due.beat.id);
+    }
+
+    /**
+     * The beats a story scene played besides its own (`alsoPlays`, doc 71
+     * §19 item 9: Pecharunt's unbinding and farewell), after its own beat,
+     * each only where it is now due on this save.
+     */
+    private async playAlsoPlays(beatId: string): Promise<void> {
+        const dungeonId = this.host.run.dungeon()?.id;
+        if (!dungeonId || bossStoryBeatOf(dungeonId) !== beatId) return;
+        for (const id of bossStoryAlsoPlays(dungeonId)) await this.host.storyDirector.playedBeat(id);
     }
 
     /** Place only this client's hero in its combat slot under the whiteout.

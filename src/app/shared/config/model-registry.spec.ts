@@ -13,6 +13,8 @@ import {
     MODEL_REGISTRY,
     modelFilePath,
     pickupModelId,
+    ROOM_MODEL_FURNITURE,
+    roomModelId,
     yardModelId,
     type ModelRow,
 } from './model-registry';
@@ -100,6 +102,7 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         yard: Object.values(FURNITURE_REGISTRY).filter(hasYardModel).map(def => yardModelId(def.id)),
         garden: gardenModelIds(),
         pickup: CAMP_PICKUP_ITEMS.map(pickupModelId),
+        room: ROOM_MODEL_FURNITURE,
     };
 
     it.each(Object.keys(families))('every %s slot has its row', family => {
@@ -123,6 +126,17 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(MODEL_REGISTRY.pickup_wood.path).toBe('models/pickup_wood.glb');
     });
 
+    it('a room slot is an indoor-only object row, and an outdoor row in a room uses its yard slot', () => {
+        for (const id of ROOM_MODEL_FURNITURE) {
+            const def = FURNITURE_REGISTRY[id];
+            expect(def?.layer).toBe('object');
+            expect(hasYardModel(def)).toBe(false);
+            expect(roomModelId(id)).toBe(id);
+        }
+        expect(roomModelId('barrel')).toBe('barrel');
+        expect(roomModelId('rug_round')).toBeNull();
+    });
+
     it('a flower has a slot per stage of its look, the wilt included, and a crop per rung', () => {
         expect(ids.has('flower_daisy_seed')).toBe(true);
         expect(ids.has('flower_lily_wilted')).toBe(true);
@@ -137,5 +151,36 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(hasYardModel(def('flowers_town_1'))).toBe(false);
         expect(hasYardModel(def('crop_bed_reviver'))).toBe(false);
         expect(hasYardModel({ id: 'indoor', layer: 'object' })).toBe(false);
+    });
+});
+
+/**
+ * A shipped row is a promise that its files are on the CDN. Before the
+ * upload they are staged (`~/pokemon-assets/pipeline/staging-story-2026-11/models`);
+ * where that folder is on this machine, every shipped tier must be in it
+ * and in its `manifest.json`, so a row never ships ahead of its file.
+ * Skipped where the folder is absent (CI, after the upload).
+ */
+const STAGED_MODELS = join(process.env['HOME'] ?? '', 'pokemon-assets/pipeline/staging-story-2026-11/models');
+
+describe.skipIf(!existsSync(join(STAGED_MODELS, 'manifest.json')))('MODEL_REGISTRY — shipped rows are staged', () => {
+    const staged = JSON.parse(readFileSync(join(STAGED_MODELS, 'manifest.json'), 'utf8')) as {
+        readonly models: Readonly<Record<string, Readonly<Record<string, number>>>>;
+    };
+    // Rows another batch staged elsewhere are theirs to check; these are this folder's.
+    const ids = MODEL_IDS.filter(id => MODEL_REGISTRY[id].status === 'shipped' && staged.models[id]);
+
+    it('stages the Forest camp\'s models', () => {
+        expect(ids).toEqual(expect.arrayContaining(['house_tent_mudkip', 'house_house', 'campfire', 'well', 'stump_table', 'barrel']));
+    });
+
+    it.each(ids)('%s has every tier on disk, at the size the manifest says', id => {
+        const row: ModelRow = MODEL_REGISTRY[id];
+        expect(row.tiered).toBe(true);
+        for (const tier of ['phone', 'desktop', 'high'] as const) {
+            const file = join(STAGED_MODELS, modelFilePath(row, tier).replace(/^models\//, ''));
+            expect(existsSync(file)).toBe(true);
+            expect(readFileSync(file).byteLength).toBe(staged.models[id][tier]);
+        }
     });
 });

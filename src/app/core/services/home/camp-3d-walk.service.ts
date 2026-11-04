@@ -2,7 +2,8 @@ import { Injectable, InjectionToken, computed, effect, inject, signal, untracked
 
 import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
-import type { RoomLayout } from '../../../shared/lib/home/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
+import { onPhaserSimulated } from '../../../shared/lib/rendering/phaser-park';
 import { FullViewHost } from '../full-view/full-view-host';
 import { CampRendererPreferenceService } from './camp-renderer-preference.service';
 import { HOME_3D_DEVICE } from './home-3d-capability';
@@ -38,6 +39,9 @@ export interface PlotPoint {
  *  - `house`: the structure standing on its door (`home3dYardHouse`), its
  *    door in plot-world px. Null when its sheet has not landed.
  *  - `sign`: the road sign's point, or null on a map that authors none.
+ *  - `dressing`: the camp's own pieces that stand (`camp-dressing.config.ts`,
+ *    the Forest's campfire), on the yard's grid like `yard.placed`; the
+ *    view draws them with the yard's builders. Absent or empty: none.
  *
  * A LOCAL rendering contract: none of this is saved or sent, and it is
  * static for a staging — nothing in it ticks.
@@ -54,6 +58,7 @@ export interface PlotFacts {
     readonly yard: RoomLayout | null;
     readonly house: Home3dYardHouse | null;
     readonly sign: PlotPoint | null;
+    readonly dressing?: readonly PlacedItem[];
 }
 
 /**
@@ -147,13 +152,34 @@ export class Camp3dWalkService extends FullViewHost {
 
     constructor() {
         super();
+        // The camp view hands Phaser's drawing over (`PhaserLoopPark.simulate`)
+        // the moment before its loop starts: two animation frames later its
+        // first frame is on the canvas, and a door's curtain may lift
+        // (`whenDrawn`). Root service: never unsubscribed.
+        onPhaserSimulated(() => {
+            if (!this.isOpen()) return;
+            afterFrames(2, () => this.reportDrawn());
+        });
         effect(() => {
-            const show = this.offered() && this.preference.renderer() === '3d' && !this.lost();
+            const show = this.shows();
             untracked(() => {
                 if (show && !this.isOpen()) void this.open();
                 else if (!show && this.isOpen()) void this.close();
             });
         });
+    }
+
+    /**
+     * Would the camp be up in 3D as it stands — the effect's rule, read now.
+     * The plot asks it straight after attaching, before the effect has run,
+     * to know whether the door's curtain should wait for a first 3D frame.
+     */
+    willShow(): boolean {
+        return untracked(() => this.shows());
+    }
+
+    private shows(): boolean {
+        return this.offered() && this.preference.renderer() === '3d' && !this.lost();
     }
 
     /** Is this camp in the pilot? The scene asks before attaching, so the two agree. */
@@ -239,4 +265,13 @@ export class Camp3dWalkService extends FullViewHost {
         this.lost.set(false);
         this.interrupted.set(false);
     }
+}
+
+/** Run `then` after `count` animation frames (at once where there is no `requestAnimationFrame`). */
+function afterFrames(count: number, then: () => void): void {
+    if (typeof requestAnimationFrame !== 'function' || count <= 0) {
+        then();
+        return;
+    }
+    requestAnimationFrame(() => afterFrames(count - 1, then));
 }

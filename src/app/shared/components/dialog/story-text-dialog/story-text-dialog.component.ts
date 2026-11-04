@@ -91,6 +91,12 @@ export interface StoryLine {
     badge?: RankBadgeView | null;
     /** Attach a choice: the line is the prompt, options render below it. */
     choice?: StoryChoice;
+    /**
+     * Called once as this line comes up in the box — presentation timed to
+     * a sentence (the memory room's colour returning as the child agrees to
+     * go home). Must not throw; it is never awaited.
+     */
+    onShow?: () => void;
 }
 
 export interface StoryTextData {
@@ -979,6 +985,14 @@ export class StoryTextDialogComponent {
         this.applyPortrait();
         this.startTyping();
         this.startPartyChoice();
+        untracked(() => {
+            try {
+                this.currentLine().onShow?.();
+            } catch (err) {
+                // Presentation only: a failed effect must never stall the story box.
+                console.error('[story] onShow failed', err);
+            }
+        });
     }
 
     private stopPartyChoice(): void {

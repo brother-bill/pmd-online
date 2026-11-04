@@ -144,6 +144,34 @@ export const INPUT_ACTIONS = {
      * read off a keydown, so it goes through `HeldInputService`.
      */
     SPRINT: 'walk.sprint',
+    /**
+     * Dungeon HUD (doc 69 §6.2, ticket F4): cast the leader's move in slot
+     * 1-4 from its move card, without the wheel.
+     */
+    DUNGEON_MOVE_1: 'dhud.move-1',
+    DUNGEON_MOVE_2: 'dhud.move-2',
+    DUNGEON_MOVE_3: 'dhud.move-3',
+    DUNGEON_MOVE_4: 'dhud.move-4',
+    /** Dungeon HUD: use the item in quick slot 1-8 on the leader. */
+    DUNGEON_ITEM_1: 'dhud.item-1',
+    DUNGEON_ITEM_2: 'dhud.item-2',
+    DUNGEON_ITEM_3: 'dhud.item-3',
+    DUNGEON_ITEM_4: 'dhud.item-4',
+    DUNGEON_ITEM_5: 'dhud.item-5',
+    DUNGEON_ITEM_6: 'dhud.item-6',
+    DUNGEON_ITEM_7: 'dhud.item-7',
+    DUNGEON_ITEM_8: 'dhud.item-8',
+    /** Dungeon HUD: cycle the minimap small, large, hidden. */
+    DUNGEON_MINIMAP: 'dhud.minimap',
+    /** Dungeon HUD: fold or unfold the party cards, the log, the requests. */
+    DUNGEON_FOLD_PARTY: 'dhud.fold-party',
+    DUNGEON_FOLD_LOG: 'dhud.fold-log',
+    DUNGEON_FOLD_REQUESTS: 'dhud.fold-requests',
+    /**
+     * Dungeon HUD: enter HUD focus mode, then cycle its panel groups (doc 69
+     * §6.2). Gameplay keeps the keyboard until this is pressed.
+     */
+    DUNGEON_HUD_FOCUS: 'dhud.hud-focus',
 } as const;
 
 export type InputAction = (typeof INPUT_ACTIONS)[keyof typeof INPUT_ACTIONS];
@@ -294,6 +322,39 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // run key before there was a binding, and pad B was already the run in
     // town and in a dungeon alike.
     [INPUT_ACTIONS.SPRINT]: { keys: ['Shift', 'b'], buttons: [LibGamepadButton.B] },
+    // The dungeon HUD (doc 69 §6.2). Number keys cast the move cards; on a
+    // pad the move wheel (LT/RT hold) stays the way to cast, so no button.
+    // Digits are matched by their physical key (`eventToken` reads
+    // `event.code` for them), so Shift+1 is quick item 1 on every layout,
+    // not "!" on one and "1" on another.
+    [INPUT_ACTIONS.DUNGEON_MOVE_1]: { keys: ['1'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_MOVE_2]: { keys: ['2'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_MOVE_3]: { keys: ['3'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_MOVE_4]: { keys: ['4'], buttons: [] },
+    // Quick items: Shift+digit. A pad uses an item from the ground menu.
+    // Shift is also Sprint's hold, harmless here: an item use is a turn, and
+    // nobody is walking while it resolves.
+    [INPUT_ACTIONS.DUNGEON_ITEM_1]: { keys: ['shift+1'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_ITEM_2]: { keys: ['shift+2'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_ITEM_3]: { keys: ['shift+3'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_ITEM_4]: { keys: ['shift+4'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_ITEM_5]: { keys: ['shift+5'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_ITEM_6]: { keys: ['shift+6'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_ITEM_7]: { keys: ['shift+7'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_ITEM_8]: { keys: ['shift+8'], buttons: [] },
+    // M for map. Doc 69 §6.2 proposed pad View (SELECT); it is not free in a
+    // dungeon: SELECT already opens chat there (`chat-widget`) and is the
+    // report shortcut, so one press would do three things. A pad reaches the
+    // map button through HUD focus mode (R3), and can bind a button here.
+    [INPUT_ACTIONS.DUNGEON_MINIMAP]: { keys: ['m'], buttons: [] },
+    // P, L, J as doc 69 names them. The ?debug species picker that used to
+    // sit on P in a dungeon moved to O with H5 (`dungeon.scene.ts`).
+    [INPUT_ACTIONS.DUNGEON_FOLD_PARTY]: { keys: ['p'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_FOLD_LOG]: { keys: ['l'], buttons: [] },
+    [INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS]: { keys: ['j'], buttons: [] },
+    // F6 is the browser's own "cycle the page's panes" key, so it means the
+    // same here; R3 is read by nothing in a dungeon.
+    [INPUT_ACTIONS.DUNGEON_HUD_FOCUS]: { keys: ['F6'], buttons: [LibGamepadButton.R3] },
 };
 
 export const ALL_INPUT_ACTIONS: readonly InputAction[] = Object.values(INPUT_ACTIONS);
@@ -388,6 +449,42 @@ export const COLOSSEUM_ACTIONS: readonly InputAction[] = [
 /** The arena's view toggle: live beside the panels, handled by its own button. */
 export const COLOSSEUM_VIEW_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.COLOSSEUM_VIEW_3D];
 
+/** The dungeon HUD's move-card keys, slot 1 first (doc 69 §3 [H]). */
+export const DUNGEON_MOVE_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.DUNGEON_MOVE_1,
+    INPUT_ACTIONS.DUNGEON_MOVE_2,
+    INPUT_ACTIONS.DUNGEON_MOVE_3,
+    INPUT_ACTIONS.DUNGEON_MOVE_4,
+];
+
+/** The dungeon HUD's quick-item keys, slot 1 first (doc 69 §3 [I]). */
+export const DUNGEON_ITEM_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.DUNGEON_ITEM_1,
+    INPUT_ACTIONS.DUNGEON_ITEM_2,
+    INPUT_ACTIONS.DUNGEON_ITEM_3,
+    INPUT_ACTIONS.DUNGEON_ITEM_4,
+    INPUT_ACTIONS.DUNGEON_ITEM_5,
+    INPUT_ACTIONS.DUNGEON_ITEM_6,
+    INPUT_ACTIONS.DUNGEON_ITEM_7,
+    INPUT_ACTIONS.DUNGEON_ITEM_8,
+];
+
+/** The dungeon HUD's view keys: map size, the three folds, focus mode. */
+export const DUNGEON_VIEW_ACTIONS: readonly InputAction[] = [
+    INPUT_ACTIONS.DUNGEON_MINIMAP,
+    INPUT_ACTIONS.DUNGEON_FOLD_PARTY,
+    INPUT_ACTIONS.DUNGEON_FOLD_LOG,
+    INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS,
+    INPUT_ACTIONS.DUNGEON_HUD_FOCUS,
+];
+
+/** Every dungeon HUD action, in the order its keyboard matcher resolves them. */
+export const DUNGEON_ACTIONS: readonly InputAction[] = [
+    ...DUNGEON_MOVE_ACTIONS,
+    ...DUNGEON_ITEM_ACTIONS,
+    ...DUNGEON_VIEW_ACTIONS,
+];
+
 /**
  * Actions live on EVERY surface at once. Each is listed in its own Controls
  * section, and a remap is checked against every group, both ways: neither
@@ -406,7 +503,17 @@ export const WALK_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
  */
 export const HELD_ACTIONS: readonly InputAction[] = [INPUT_ACTIONS.SPRINT];
 
-export type InputActionGroupId = 'walking' | 'homeEditor' | 'home3d' | 'camp3d' | 'plot' | 'dialogs' | 'fishing' | 'colosseum' | 'global';
+export type InputActionGroupId =
+    | 'walking'
+    | 'dungeon'
+    | 'homeEditor'
+    | 'home3d'
+    | 'camp3d'
+    | 'plot'
+    | 'dialogs'
+    | 'fishing'
+    | 'colosseum'
+    | 'global';
 
 /** One surface's actions — the ones that are live at the same time. */
 export interface InputActionGroup {
@@ -451,6 +558,11 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     { id: 'camp3d', actions: [...CAMP_3D_CAMERA_ACTIONS, ...PLOT_ACTIONS, ...WALK_ACTIONS] },
     { id: 'fishing', actions: FISHING_ACTIONS },
     { id: 'colosseum', actions: [...COLOSSEUM_ACTIONS, ...COLOSSEUM_VIEW_ACTIONS] },
+    // A dungeon is walked, so Sprint is live beside the HUD keys and is
+    // checked against them (doc 69 §6.2); the dialog lists it under Walking.
+    // After the town surfaces, so a refusal there still names the town's own
+    // action first.
+    { id: 'dungeon', actions: [...DUNGEON_ACTIONS, ...WALK_ACTIONS] },
     { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 
@@ -523,7 +635,7 @@ export function keyToken(raw: string): string {
 
 /** The token a real keypress produces, modifiers included. */
 export function eventToken(event: KeyboardEvent): string {
-    const base = event.key === ' ' ? 'space' : event.key.toLowerCase();
+    const base = event.key === ' ' ? 'space' : (digitOf(event) ?? event.key.toLowerCase());
     return [
         event.ctrlKey || event.metaKey ? 'ctrl' : null,
         event.altKey ? 'alt' : null,
@@ -535,6 +647,19 @@ export function eventToken(event: KeyboardEvent): string {
 }
 
 /**
+ * The digit a top-row or numpad digit key stands for, by its PHYSICAL key
+ * (`event.code`), or null for any other key. Shift+1 types "!" on a US
+ * layout and "1" on AZERTY (where the unshifted key types "&"), so reading
+ * `event.key` would make the dungeon's Shift+1 quick item (doc 69 §6.2)
+ * depend on the layout. A synthetic event with no `code` falls back to the
+ * key as before.
+ */
+function digitOf(event: KeyboardEvent): string | null {
+    const match = /^(?:Digit|Numpad)(\d)$/.exec(event.code ?? '');
+    return match ? match[1] : null;
+}
+
+/**
  * The same press with Shift dropped. Shift is the one modifier that also
  * arrives incidentally (an arrow pressed while a shift-run is held), so a
  * binding with no shifted claimant still answers to it; ctrl/alt/meta never
@@ -542,7 +667,7 @@ export function eventToken(event: KeyboardEvent): string {
  */
 export function unshiftedToken(event: KeyboardEvent): string | null {
     if (event.ctrlKey || event.metaKey || event.altKey || !event.shiftKey) return null;
-    return event.key === ' ' ? 'space' : event.key.toLowerCase();
+    return event.key === ' ' ? 'space' : (digitOf(event) ?? event.key.toLowerCase());
 }
 
 /**

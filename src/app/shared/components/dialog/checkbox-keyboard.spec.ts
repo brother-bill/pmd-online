@@ -23,6 +23,8 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { applyRosterQuery } from '../../lib/roster/roster-query';
 import { scopePhaserKeyboardCapture } from '../../lib/input/scope-phaser-keyboard';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog/audio-settings-dialog.component';
+import { SaveSlotsService } from '../../../core/services/save-slots/save-slots.service';
+import { saveSlotsStub } from '../../../core/services/save-slots/save-slots.testing';
 import { TeamManagementDialogComponent } from './team-management-dialog/team-management-dialog.component';
 
 /**
@@ -219,6 +221,8 @@ describe('checkbox keyboard operability', () => {
                             setAlwaysDaytime: (on: boolean) => setAlwaysDaytime(on),
                             language: signal(undefined).asReadonly(),
                             setLanguage: () => undefined,
+                            readLogAloud: signal('important').asReadonly(),
+                            setReadLogAloud: () => undefined,
                         },
                     },
                     {
@@ -229,6 +233,7 @@ describe('checkbox keyboard operability', () => {
                             setTeamTalkOn: setOptIn,
                         },
                     },
+                    { provide: SaveSlotsService, useValue: saveSlotsStub() },
                 ],
             });
         });

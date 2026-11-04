@@ -25,6 +25,7 @@ import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.ser
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
+import { clearArm, insideAnyBound } from './camp-3d-camera-clear';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
 import { buildCampGround, type CampGround, type CampGroundOptions } from './camp-3d-ground';
@@ -161,6 +162,10 @@ export class Camp3dScene {
     );
     private readonly viewport = new THREE.Vector2(1, 1);
     private readonly pivot = new THREE.Vector3();
+    /** The arm's share in use (`clearArm`): eased back out, snapped in. */
+    private arm = 1;
+    /** Scratch for `keepLensClear`. */
+    private readonly lensAt = new THREE.Vector3();
     private readonly tint = new THREE.Color(0xffffff);
     private readonly uniforms = foliageUniforms();
     private readonly textures: PmdAssetTextures;
@@ -265,7 +270,7 @@ export class Camp3dScene {
             });
             this.scene.add(this.props.group);
 
-            this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot() });
+            this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot(), config: CAMP_3D.camera });
             this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
             this.applyGraphics();
         } catch (error) {
@@ -326,6 +331,7 @@ export class Camp3dScene {
         this.camera.aspect = width / Math.max(1, height);
         this.camera.updateProjectionMatrix();
         this.renderer.getDrawingBufferSize(this.viewport);
+        this.props.setFireViewport(this.viewport.y, this.camera.fov);
     }
 
     /**
@@ -487,6 +493,7 @@ export class Camp3dScene {
             ...this.foliage.hiddenFromAo,
             this.grass.mesh,
             ...this.props.cardMeshes(),
+            ...this.props.fireMeshes(),
             ...this.actors.billboards().map(entry => entry.billboard.mesh),
         ];
     }
@@ -496,6 +503,7 @@ export class Camp3dScene {
         this.renderer.toneMappingExposure = this.look.exposure;
         this.tint.set(CAMP_3D.look.times[time].actorTint);
         this.pond.setLook(this.look);
+        this.props.setFireTime(time);
         // The billboards were baked under the old light.
         this.foliage.bakeImpostors(this.renderer, this.look.hemi, this.look.sun, this.look.sunDir);
     }
@@ -504,7 +512,9 @@ export class Camp3dScene {
         const settings = this.graphics;
         const shadows = settings.shadowMapSize > 0;
         const resized = this.look.setShadowMap(settings.shadowMapSize);
-        if (this.renderer.shadowMap.enabled !== shadows || resized) {
+        // A campfire's point light coming or going changes every lit program too.
+        const fireLight = this.props.applyFireGraphics(settings);
+        if (this.renderer.shadowMap.enabled !== shadows || resized || fireLight) {
             this.renderer.shadowMap.enabled = shadows;
             // Turning the shadow map on or off changes every lit program.
             this.scene.traverse(object => {
@@ -619,9 +629,11 @@ export class Camp3dScene {
         const { x, z } = this.stageCamera.pivot;
         this.pivot.set(x, this.world.heightAt(x, z) + CAMP_3D.view.pivotRise, z);
         placeOrbitCamera(this.camera, this.pivot, pose);
+        this.keepLensClear(dt);
         this.look.follow(this.pivot, this.camera);
         this.props.syncPickups(frame?.pickups ?? []);
         this.props.stepHouse(nowMs, this.reducedMotion);
+        this.props.stepFires(seconds, this.reducedMotion);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.props.faceView(pose.az);
         this.actors.sync(actors, this.mountActor, nowMs);
@@ -639,6 +651,33 @@ export class Camp3dScene {
             }
         }
         this.options.framed?.();
+    }
+
+    /**
+     * Shorten the camera's arm until the lens stands clear of every tree and
+     * bush (`clearArm`, owner playtest 2026-11-04), and point the foliage's
+     * fade at the leader. In at once, so no frame is drawn from inside a
+     * plant; back out eased, unless motion is reduced.
+     */
+    private keepLensClear(dt: number): void {
+        const { arm } = CAMP_3D.cameraClear;
+        const bounds = this.foliage.solidBounds;
+        const clear = clearArm(this.pivot, this.camera.position, bounds, arm);
+        if (clear <= this.arm || this.reducedMotion) {
+            this.arm = clear;
+        } else {
+            // Easing out may not pass THROUGH a plant: a step that would land
+            // inside one jumps to the clear point beyond it.
+            const eased = this.arm + (clear - this.arm) * (1 - Math.exp(-arm.easeOut * dt));
+            this.lensAt.copy(this.camera.position).sub(this.pivot).multiplyScalar(eased).add(this.pivot);
+            this.arm = insideAnyBound(this.lensAt, bounds, arm.margin) ? clear : eased;
+        }
+        if (this.arm < 1) {
+            this.camera.position.sub(this.pivot).multiplyScalar(this.arm).add(this.pivot);
+            this.camera.updateMatrixWorld();
+        }
+        this.uniforms.uFocus.value.copy(this.pivot);
+        this.uniforms.uFadeOn.value = 1;
     }
 
     private readonly contextLost = (event: Event): void => {

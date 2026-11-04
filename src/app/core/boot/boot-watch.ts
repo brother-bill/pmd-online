@@ -17,7 +17,7 @@
  */
 
 /**
- * `quiet`: nothing to say yet. `slow`: "Still loading — your connection to
+ * `quiet`: nothing to say yet. `slow`: "Still loading: your connection to
  * our servers is slow", with the step and its progress. `stuck`: the same,
  * plus Try again / Reload. `done`: the boot finished, nothing more to say.
  */

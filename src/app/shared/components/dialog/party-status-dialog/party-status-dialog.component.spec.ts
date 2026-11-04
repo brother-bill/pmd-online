@@ -230,6 +230,17 @@ describe('party status dialog', () => {
         expect(card('Cy')!.textContent).toContain('No status conditions');
     });
 
+    it("puts the region's icon beside a member's location, decorative, and none in town (doc 69 R4)", () => {
+        const session = new FakeSession();
+        session.peers.set([peer('Ash', { dungeonId: 'tiny-woods' }), peer('Bea', { location: 'hub', floor: 0 })]);
+        const { card } = render(session);
+        const icon = card('Ash')!.querySelector('.detail app-region-icon svg')!;
+        expect(icon.getAttribute('data-icon')).toBe('the-hometown-wilds');
+        expect(icon.getAttribute('aria-hidden')).toBe('true');
+        expect(card('Ash')!.textContent).toContain('Tiny Woods B4F');
+        expect(card('Bea')!.querySelector('.detail app-region-icon')).toBeNull();
+    });
+
     it("names each member's row by its heading, so a screen reader hears who it is", () => {
         const session = new FakeSession();
         session.peers.set([peer('Ash'), peer('Bea')]);
@@ -847,5 +858,22 @@ describe('party status dialog — connection diagnostics', () => {
         const panel = root.querySelector('app-party-diagnostics-panel')!;
         const live = [...panel.querySelectorAll('[role="status"], [role="alert"], [aria-live]')];
         expect(live).toEqual([]);
+    });
+    it('names the dungeon or place a member is in, through locationLabelFor (doc 69 §8.1)', () => {
+        const session = new FakeSession();
+        session.peers.set([
+            peer('Ash', { dungeonId: 'tiny-woods', floor: 3 }),
+            peer('Bea', { dungeonId: 'the-pit', floor: 7 }),
+            peer('Cy', { location: 'north', floor: 0, placeKey: 'the-sealed-coast' }),
+            peer('Dot', { floor: 2 }),
+        ]);
+        const { card } = render(session);
+        expect(card('Ash')!.textContent).toContain('Eevee · Lv 9 · Tiny Woods B3F');
+        expect(card('Bea')!.textContent).toContain('Pit of 104 Trials B7F');
+        expect(card('Cy')!.textContent).toContain('The Sealed Coast');
+        // An older build sends no dungeon id: the line keeps its floor label.
+        expect(card('Dot')!.textContent).toContain('Eevee · Lv 9 · B2F');
+        // The words are in the heading's group, so a screen reader reads them with the name.
+        expect(card('Ash')!.getAttribute('aria-labelledby')).toBeTruthy();
     });
 });

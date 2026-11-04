@@ -496,6 +496,22 @@ export const SQUARE_ROADS: readonly SquareRoad[] = [
     },
 ];
 
+/**
+ * Home from a region map (doc 68 §5): the region's road home arrives
+ * `from: 'region'`, which stands the walker on the road just west of the
+ * Dungeon Gate it left by, facing into town, rather than in the square's
+ * middle. West of the gate's leave strip (`GATE_LEAVE_WEST_PX`), so the
+ * gate does not open on arrival.
+ */
+export const REGION_ARRIVAL_WEST_PX = 44;
+
+/** The arrival point a region's road home lands on, for a gate at `gate`. */
+export function regionArrival(gate: { x: number; y: number }): { x: number; y: number } {
+    return { x: Math.round(gate.x - REGION_ARRIVAL_WEST_PX), y: Math.round(gate.y) };
+}
+
+const SQUARE_GATE = SQUARE_STATIONS.find(station => station.key === 'gate')!;
+
 /** The square's painting, CDN-relative: the map, and the river's source. */
 const SQUARE_PAINTING = 'feature/hub-world/5327.png';
 
@@ -535,15 +551,20 @@ export const HUB_DESCRIPTOR: DistrictDescriptor = {
     stationsOnMap: false,
     /** First visit, and anything with no road behind it: the square's middle. */
     spawnDefault: { x: 300, y: 300 },
-    spawns: Object.fromEntries(
-        SQUARE_ROADS.map(road => [road.name, road.returnSpawnAnchor]),
-    ),
-    spawnFallbacks: Object.fromEntries(
-        SQUARE_ROADS.map(road => [road.name, road.returnSpawn]),
-    ),
-    spawnFacings: Object.fromEntries(
-        SQUARE_ROADS.map(road => [road.name, road.returnFacing]),
-    ),
+    spawns: {
+        ...Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.returnSpawnAnchor])),
+        // No map names this point, so the fallback below always answers (a
+        // map's own `spawn` would otherwise win).
+        region: 'region-arrival',
+    },
+    spawnFallbacks: {
+        ...Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.returnSpawn])),
+        region: regionArrival(SQUARE_GATE),
+    },
+    spawnFacings: {
+        ...Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.returnFacing])),
+        region: 'left',
+    },
     exits: Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.exit])),
 };
 

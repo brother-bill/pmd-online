@@ -1,0 +1,648 @@
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import type { DialogRef } from '@angular/cdk/dialog';
+import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { Subject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { PartyInviteService, type PartyInviteOutcome } from '../../../../core/services/party/party-invite.service';
+import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { ProgressionService } from '../../../../core/services/progression/progression.service';
+import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
+import { SaveService } from '../../../../core/services/save/save.service';
+import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
+import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
+import { StoryStateService } from '../../../../core/services/story/story-state.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { BALANCE, BOARD } from '../../../config/balance.config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
+import { PIT_NAME } from '../../../config/pit-config';
+import { enInstant, enText } from '../../../../../testing/en-pack';
+import { WorldRosterDialogComponent } from '../world-roster/world-roster-dialog.component';
+import { SetOutDialogComponent, setOutLayoutFor, type SetOutResult } from './set-out-dialog.component';
+
+/**
+ * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
+ * footer; reshaped after the owner's playtest of 2026-11-03: one surface
+ * with a List / Map toggle, Story / Free Exploration / Events, regions that
+ * nest their places, no focus hijack), through the REAL `DialogService` and
+ * CDK dialog: the pad path is the dialog bridge's, and a stub of it would
+ * test the stub.
+ *
+ * What each describe proves, by input:
+ * - **pointer/touch**: a click selects AND chooses, focus stays put; Enter
+ *   is a second press, and under-levelled it asks first.
+ * - **keyboard**: arrows move the cursor and the detail follows without
+ *   choosing; Escape steps back from a chosen place, then closes.
+ * - **pad**: the A that chose cannot enter (`guardConfirm`); B steps back;
+ *   X is Play Together; the shoulders cycle the rail.
+ * - **screen reader**: the rail is a tablist, the list and the detail are
+ *   named, every footer card has its words, Enter names its place.
+ */
+
+const transStub = { instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params) };
+
+const CONFIRM = 'pmdDialogConfirm';
+const CANCEL = 'pmdDialogCancel';
+const GRACE = BALANCE.confirmGraceMs;
+const OPENED = 80_000;
+const TINY_WOODS = DUNGEON_REGISTRY[0];
+
+describe('SetOutDialogComponent', () => {
+    const buttons = new Subject<{ action: string; type: 'down' | 'up' }>();
+    let service: DialogService;
+    let now = OPENED;
+    let partyLevel = 20;
+    let cleared = true;
+    let peers: {
+        peerId: string;
+        species: string;
+        level: number;
+        name: string;
+        location?: string;
+        wid?: string;
+    }[] = [];
+    let inWorld = false;
+    let missions: { id?: string; status: string; missionJson: unknown }[] = [];
+    const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
+
+    beforeEach(() => {
+        now = OPENED;
+        partyLevel = 20;
+        cleared = true;
+        peers = [];
+        inWorld = false;
+        missions = [];
+        localStorage.removeItem('pmd:gate-notices-only');
+        outcomes.set(new Map());
+        vi.spyOn(Date, 'now').mockImplementation(() => now);
+        const week = {
+            weekKey: '2026-W45',
+            raid: { boss: 'Kyogre', dexNo: 382, sourceDungeonId: TINY_WOODS.id },
+            source: 'local' as const,
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: LibGamepadService,
+                    useValue: {
+                        registerAction: () => undefined,
+                        unregisterAction: () => undefined,
+                        buttonEvents: () => buttons.asObservable(),
+                    },
+                },
+                { provide: LibSoundFxService, useValue: { play: () => undefined } },
+                { provide: TranslationService, useValue: transStub },
+                {
+                    provide: ProgressService,
+                    useValue: {
+                        isUnlocked: (id: string) => id === TINY_WOODS.id,
+                        isRegionArrived: (id: string) => id === 'the-hometown-wilds',
+                        isCleared: () => cleared,
+                    },
+                },
+                {
+                    provide: ProgressionService,
+                    useValue: {
+                        refresh: async () => undefined,
+                        whyDungeonLocked: () => ({ kind: 'rank' as const, tier: 2 }),
+                        whyRegionLocked: () => ({ kind: 'rank' as const, tier: 2 }),
+                        whyThreadLocked: () => ({ kind: 'rank' as const, tier: 2 }),
+                    },
+                },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => ({ rankPoints: 0, storyFlags: {}, story: { v: 3, beats: {} } }),
+                        getParty: async () => [
+                            { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
+                            { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
+                        ],
+                        getBag: async () => [{ itemId: 'oran_berry', qty: 3 }],
+                        getBagCap: async () => 24,
+                        getMissions: vi.fn(async () => missions),
+                        hasClaimedRaid: async () => false,
+                    },
+                },
+                { provide: StoryQuestService, useValue: { accept: vi.fn(), notice: () => '' } },
+                { provide: StoryStateService, useValue: { hasBeat: async () => true } },
+                { provide: StoryDirectorService, useValue: { bossBeatAt: async () => null } },
+                {
+                    provide: RaidScheduleService,
+                    useValue: { current: () => week, localWeek: () => week, resolve: async () => week },
+                },
+                {
+                    provide: PartySessionService,
+                    useValue: {
+                        isActive: () => peers.length > 0,
+                        peers: () => peers,
+                        inWorld: () => inWorld,
+                        worldRoster: () => [{ id: 'w1', alias: 'Ann' }],
+                        worldSelfId: () => 'me',
+                    },
+                },
+                { provide: PartyInviteService, useValue: { outcomes } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+            ],
+        });
+        service = TestBed.inject(DialogService);
+    });
+
+    afterEach(() => {
+        service.closeAll();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        TestBed.resetTestingModule();
+        vi.restoreAllMocks();
+    });
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 3; i++) {
+            TestBed.tick();
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        TestBed.tick();
+    }
+
+    interface Opened {
+        ref: DialogRef<SetOutResult, SetOutDialogComponent>;
+        closed: ReturnType<typeof vi.fn>;
+    }
+
+    async function open(): Promise<Opened> {
+        const ref = service.open<SetOutDialogComponent, never, SetOutResult>(SetOutDialogComponent);
+        const closed = vi.fn();
+        ref.closed.subscribe(closed);
+        await settle();
+        return { ref, closed };
+    }
+
+    /** Opens the gate; with no story scene waiting it opens on Free Exploration. */
+    async function openFree(): Promise<Opened> {
+        const opened = await open();
+        expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+        return opened;
+    }
+
+    function tab(name: string): HTMLButtonElement {
+        const found = tabs().find(b => b.textContent?.includes(enText(name)));
+        if (!found) throw new Error(`no tab ${name}`);
+        return found;
+    }
+
+    const pane = () => document.querySelector<HTMLElement>('app-set-out-dialog')!;
+    const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const selectedTab = () => pane().querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+    const rowButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button.place')];
+    const groupButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button.group')];
+    const allRows = () => [...pane().querySelectorAll<HTMLButtonElement>('.place-list button')];
+    const chip = (key: string) => pane().querySelector<HTMLButtonElement>(`[data-set-out-chip="${key}"]`);
+    const detailTitle = () => pane().querySelector('.banner-title')?.textContent?.trim() ?? '';
+    const enterButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-enter]')!;
+    const backButton = () => pane().querySelector<HTMLButtonElement>('app-set-out-footer .back');
+
+    function row(pattern: RegExp): HTMLButtonElement {
+        const found = rowButtons().find(b => pattern.test(b.textContent ?? ''));
+        if (!found) throw new Error(`no row matching ${pattern}`);
+        return found;
+    }
+
+    function key(k: string, target: Element = document.activeElement ?? document.body): KeyboardEvent {
+        const event = new KeyboardEvent('keydown', {
+            key: k,
+            bubbles: true,
+            cancelable: true,
+            keyCode: k === 'Escape' ? 27 : k === 'Enter' ? 13 : 0,
+        } as KeyboardEventInit);
+        target.dispatchEvent(event);
+        return event;
+    }
+
+    function pad(action: string, type: 'down' | 'up'): void {
+        buttons.next({ action, type });
+    }
+
+    describe('the shell', () => {
+        it('a vertical rail of Story, Free Exploration and Events; Free when no scene waits', async () => {
+            await open();
+            const list = pane().querySelector('[role="tablist"]')!;
+            expect(list.getAttribute('aria-orientation')).toBe('vertical');
+            expect(list.getAttribute('aria-label')).toBe(enText('set_out.rail_label'));
+            // No region has a map yet, so the Regions tab does not exist (R2).
+            expect(tabs().map(t => t.querySelector('.label')!.textContent!.trim())).toEqual([
+                enText('set_out.tab.story.name'),
+                enText('set_out.tab.free.name'),
+                enText('set_out.tab.events.name'),
+            ]);
+            // Every beat is played in this save: nothing waits, so Free Exploration.
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+            const panel = pane().querySelector('[role="tabpanel"]')!;
+            expect(panel.getAttribute('aria-labelledby')).toBe(selectedTab().id);
+        });
+
+        it('Events is hidden while it would be empty', async () => {
+            cleared = false;
+            await open();
+            expect(tabs().map(t => t.textContent)).not.toContain(enText('set_out.tab.events.name'));
+            expect(tabs()).toHaveLength(2);
+        });
+
+        it('Free Exploration: regions are fold headers, their places nested under them', async () => {
+            await openFree();
+            const home = groupButtons()[0];
+            expect(home.getAttribute('data-kind')).toBe('region');
+            expect(home.getAttribute('aria-expanded')).toBe('true');
+            expect(row(/tiny woods/i).getAttribute('data-depth')).toBe('1');
+            // Folding the region takes its places out of the list.
+            home.click();
+            await settle();
+            expect(rowButtons().some(b => /tiny woods/i.test(b.textContent ?? ''))).toBe(false);
+            expect(groupButtons()[0].getAttribute('aria-expanded')).toBe('false');
+        });
+
+        it('says the header count as taken / the board cap, in words for a screen reader', async () => {
+            missions = [
+                { status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
+                { status: 'accepted', missionJson: { dungeonId: TINY_WOODS.id } },
+                { status: 'claimed', missionJson: { dungeonId: TINY_WOODS.id } },
+            ];
+            await openFree();
+            const requests = pane().querySelector('.requests')!;
+            expect(requests.getAttribute('aria-label')).toBe(
+                enInstant('set_out.requests_aria', { taken: 2, max: BOARD.maxAcceptedMissions }),
+            );
+            expect(requests.textContent).toContain(`2/${BOARD.maxAcceptedMissions}`);
+            expect(row(/tiny woods/i).textContent).toContain(enInstant('set_out.row.taken', { count: 2 }));
+        });
+
+        it('Events lists the Pit and the weekly raid, each with its type in words', async () => {
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(rowButtons().map(b => b.getAttribute('data-kind'))).toEqual(['pit', 'raid']);
+            expect(row(new RegExp(PIT_NAME, 'i')).textContent).toContain(enText('set_out.kicker.trials'));
+            expect(row(/kyogre/i).textContent).toContain(enText('set_out.kicker.raid'));
+            // Two kinds on: All, Raids, Trials chips; Raids narrows the list.
+            expect(chip('event:all')!.getAttribute('aria-pressed')).toBe('true');
+            chip('event:raid')!.click();
+            await settle();
+            expect(rowButtons().map(b => b.getAttribute('data-kind'))).toEqual(['raid']);
+            expect(chip('event:raid')!.getAttribute('aria-pressed')).toBe('true');
+            // "Has requests" does not apply here.
+            expect(chip('requests')).toBeNull();
+        });
+
+        it('lays out by the pane width: the rail beside the list at 1080p and 1440p, a phone below', () => {
+            expect(setOutLayoutFor(710)).toBe('wide');
+            expect(setOutLayoutFor(614)).toBe('wide');
+            expect(setOutLayoutFor(560)).toBe('wide');
+            expect(setOutLayoutFor(559)).toBe('narrow');
+        });
+    });
+
+    describe('one surface: List and Map', () => {
+        it('the Map view draws the map in place; choosing a region scopes the list to it', async () => {
+            await openFree();
+            const mapButton = pane().querySelector<HTMLButtonElement>('[data-set-out-view="map"]')!;
+            expect(mapButton.getAttribute('aria-pressed')).toBe('false');
+            mapButton.focus();
+            mapButton.click();
+            await settle();
+            expect(mapButton.getAttribute('aria-pressed')).toBe('true');
+            // Focus stays on the toggle that was pressed.
+            expect(document.activeElement).toBe(mapButton);
+            expect(pane().querySelector('app-gate-map')).not.toBeNull();
+            expect(pane().querySelector('.place-list')).toBeNull();
+            // The map's own dungeon list is gone: nodes only.
+            const node = pane().querySelector<HTMLButtonElement>('app-gate-map button.node[data-node="the-hometown-wilds"]')!;
+            expect(node).not.toBeNull();
+            node.focus();
+            await settle();
+            // Selecting a node is selecting: the detail is that region's.
+            expect(pane().querySelector('.banner')).not.toBeNull();
+
+            node.click();
+            await settle();
+            expect(pane().querySelector('app-gate-map')).toBeNull();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+            expect(groupButtons().filter(b => b.getAttribute('data-kind') === 'region')).toHaveLength(1);
+            expect(chip('scope')).not.toBeNull();
+            // The node is gone, so focus lands on the list.
+            expect(document.activeElement?.closest('.place-list')).not.toBeNull();
+            const scoped = pane().querySelector('.place-list')!.getAttribute('aria-label');
+            chip('scope')!.click();
+            await settle();
+            expect(chip('scope')).toBeNull();
+            expect(pane().querySelector('.place-list')!.getAttribute('aria-label')).not.toBe(scoped);
+        });
+
+        it('arrows walk the map to the nearest node that way; the detail follows; nothing is chosen', async () => {
+            const { closed } = await openFree();
+            pane().querySelector<HTMLButtonElement>('[data-set-out-view="map"]')!.click();
+            await settle();
+            const nodes = () => [...pane().querySelectorAll<HTMLButtonElement>('app-gate-map button.node')];
+            expect(nodes().length).toBeGreaterThan(3);
+            // One tab stop: the cursor node.
+            expect(nodes().filter(n => n.tabIndex === 0)).toHaveLength(1);
+            const start = nodes().find(n => n.tabIndex === 0)!;
+            start.focus();
+            await settle();
+            const before = detailTitle();
+            let moved = false;
+            for (const k of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+                key(k, document.activeElement!);
+                await settle();
+                if (document.activeElement !== start) {
+                    moved = true;
+                    break;
+                }
+            }
+            expect(moved).toBe(true);
+            expect(document.activeElement?.classList).toContain('node');
+            expect(detailTitle()).not.toBe(before);
+            expect(closed).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('keyboard: selecting is not choosing', () => {
+        it('the cursor moves the detail; nothing is chosen until the row is activated', async () => {
+            const { closed } = await openFree();
+            const region = groupButtons()[0];
+            region.focus();
+            await settle();
+            expect(pane().querySelector('.banner[data-kind="group"]')).not.toBeNull();
+
+            key('ArrowDown', region);
+            await settle();
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            expect(pane().querySelector('.banner app-region-icon')).not.toBeNull();
+            expect(backButton()).toBeNull();
+            expect(closed).not.toHaveBeenCalled();
+            const tiles = pane().querySelector('.tiles')!;
+            expect(tiles.getAttribute('aria-label')).toBe(enText('set_out.detail.tiles_label'));
+            expect(tiles.textContent).toContain(
+                enInstant('dungeon_select.info.value.recommended', { level: dungeonLevel(TINY_WOODS.index) }),
+            );
+            const detail = pane().querySelector('.detail-shell .detail')!;
+            const labelId = detail.getAttribute('aria-labelledby')!;
+            expect(document.getElementById(labelId)!.textContent!.trim()).toBe(enText('set_out.detail.label'));
+        });
+
+        it('Home and End jump the list; the rail is reached with Left', async () => {
+            await openFree();
+            const first = allRows()[0];
+            first.focus();
+            key('End', first);
+            await settle();
+            const rows = allRows();
+            expect(document.activeElement).toBe(rows[rows.length - 1]);
+            key('Home', document.activeElement!);
+            await settle();
+            expect(document.activeElement).toBe(allRows()[0]);
+        });
+
+        it('Escape steps back from a chosen place, focus never having moved, and only then closes', async () => {
+            const { closed } = await openFree();
+            const tiny = row(/tiny woods/i);
+            tiny.focus();
+            tiny.click();
+            await settle();
+            expect(backButton()).not.toBeNull();
+            // No focus hijack (owner 2026-11-03): the row keeps it.
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            expect(row(/tiny woods/i).classList).toContain('chosen');
+
+            key('Escape');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(backButton()).toBeNull();
+
+            key('Escape');
+            await settle();
+            expect(closed).toHaveBeenCalled();
+        });
+
+        it('the floors stay unknown until the first clear', async () => {
+            cleared = false;
+            await openFree();
+            const region = groupButtons()[0];
+            region.focus();
+            key('ArrowDown', region);
+            await settle();
+            expect(pane().querySelector('.tiles')!.textContent).toContain(
+                enText('dungeon_select.info.value.floors_hidden'),
+            );
+        });
+    });
+
+    describe('pointer and touch: two presses', () => {
+        it('a click chooses; Enter, named for the place, is the second press', async () => {
+            const { closed } = await openFree();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(enterButton().getAttribute('aria-label')).toBe(
+                enInstant('set_out.footer.enter_aria', { place: TINY_WOODS.displayName }),
+            );
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
+        it('under the recommended level: Enter asks first, opening on the safe answer', async () => {
+            partyLevel = 1;
+            expect(dungeonLevel(TINY_WOODS.index) > 1).toBe(true);
+            const { closed } = await openFree();
+            row(/tiny woods/i).click();
+            await settle();
+            const warning = pane().querySelector('.under-level')!;
+            expect(warning.textContent).toContain(enText('dungeon_select.info.under_level').split('{{')[0].trim());
+            expect(enterButton().getAttribute('aria-describedby')).toBe(warning.id);
+            // Focus is not moved to Back any more: the question is asked on Enter.
+            expect(document.activeElement).not.toBe(backButton());
+
+            const confirm = vi.spyOn(service, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+            enterButton().click();
+            await settle();
+            expect(confirm.mock.calls[0][0]).toMatchObject({ defaultTo: 'cancel' });
+            expect(closed).not.toHaveBeenCalled();
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
+        it('Enter with nothing enterable selected says so and does nothing', async () => {
+            const { closed } = await openFree();
+            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
+            expect(enterButton().getAttribute('aria-label')).toBe(enText('set_out.footer.enter_none'));
+            enterButton().click();
+            expect(closed).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('pad', () => {
+        it('A chooses, focus stays on the row; the A that chose cannot enter, a fresh A on it does', async () => {
+            const { closed } = await openFree();
+            row(/tiny woods/i).focus();
+            row(/tiny woods/i).click();
+            await settle();
+            expect(document.activeElement).toBe(row(/tiny woods/i));
+            pad(CONFIRM, 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+
+            now += GRACE + 10;
+            pad(CONFIRM, 'up');
+            pad(CONFIRM, 'down');
+            await settle();
+            expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+        });
+
+        it('B steps back to the list rather than closing the gate', async () => {
+            const { closed } = await openFree();
+            row(/tiny woods/i).click();
+            await settle();
+            pad(CANCEL, 'down');
+            await settle();
+            expect(closed).not.toHaveBeenCalled();
+            expect(backButton()).toBeNull();
+        });
+
+        it('X is Play Together, and the shoulders cycle the rail', async () => {
+            await openFree();
+            const opened = vi.spyOn(service, 'open').mockImplementation(() => ({}) as never);
+            pad('pmdSetOutPlayTogether', 'down');
+            await vi.waitFor(() => expect(opened).toHaveBeenCalled());
+            expect((opened.mock.calls[0][0] as { name: string }).name).toContain('PartyDialogComponent');
+
+            pad('pmdTabStripNext', 'down');
+            await settle();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.events.name'));
+        });
+    });
+
+    describe('the filter, Story, requests and wildlife (G3 to G6)', () => {
+        const REQUEST = {
+            id: 'board-1',
+            type: 'rescue',
+            client: 'Pidgey',
+            target: 'Caterpie',
+            dungeonId: TINY_WOODS.id,
+            targetFloor: 2,
+            difficulty: 1,
+        };
+
+        it('"Has requests" is a toggle chip whose state is spoken and remembered', async () => {
+            missions = [{ id: 'm1', status: 'accepted', missionJson: REQUEST }];
+            await openFree();
+            const toggle = chip('requests')!;
+            expect(toggle.textContent).toContain(enText('set_out.filter.notices'));
+            expect(toggle.getAttribute('aria-pressed')).toBe('false');
+            toggle.click();
+            await settle();
+            expect(chip('requests')!.getAttribute('aria-pressed')).toBe('true');
+            expect(localStorage.getItem('pmd:gate-notices-only')).toBe('1');
+            expect(rowButtons().every(b => b.getAttribute('data-kind') === 'dungeon')).toBe(true);
+            expect(row(/tiny woods/i)).toBeTruthy();
+            chip('requests')!.click();
+            await settle();
+            expect(localStorage.getItem('pmd:gate-notices-only')).toBe('0');
+        });
+
+        it('Story lists the approved acts as folds, and a press folds one', async () => {
+            await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            const acts = groupButtons().filter(b => b.getAttribute('data-kind') === 'act');
+            expect(acts).toHaveLength(3);
+            const fold = acts.find(b => b.getAttribute('aria-expanded') !== null)!;
+            const before = fold.getAttribute('aria-expanded');
+            const name = (b: HTMLButtonElement) => b.querySelector('.group-name')!.textContent;
+            const label = name(fold);
+            fold.click();
+            await settle();
+            const after = groupButtons().find(b => name(b) === label)!;
+            expect(after.getAttribute('aria-expanded')).toBe(before === 'true' ? 'false' : 'true');
+        });
+
+        it('a request row opens the board; whatever happens there, the gate re-reads the save when it closes', async () => {
+            missions = [{ id: 'm1', status: 'accepted', missionJson: REQUEST }];
+            await openFree();
+            const region = groupButtons()[0];
+            region.focus();
+            key('ArrowDown', region);
+            await settle();
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+
+            const list = pane().querySelector('.place-requests')!;
+            const heading = document.getElementById(list.getAttribute('aria-labelledby')!)!;
+            expect(heading.textContent).toContain(enText('set_out.requests.heading'));
+            const request = list.querySelector<HTMLButtonElement>('button.request')!;
+            expect(request.getAttribute('data-state')).toBe('taken');
+
+            const boardClosed = new Subject<void>();
+            const opened = vi.spyOn(service, 'open').mockImplementation(() => ({ closed: boardClosed }) as never);
+            request.click();
+            await vi.waitFor(() => expect(opened).toHaveBeenCalled());
+            expect((opened.mock.calls[0][0] as { name: string }).name).toContain('BulletinBoardDialogComponent');
+            expect(opened.mock.calls[0][1]).toEqual({ data: { tab: 'accepted', missionId: 'm1' } });
+
+            // Abandoned on the board: the gate must not keep the stale "taken".
+            missions = [];
+            const save = TestBed.inject(SaveService) as unknown as { getMissions: ReturnType<typeof vi.fn> };
+            const reads = save.getMissions.mock.calls.length;
+            boardClosed.next();
+            await settle();
+            await settle();
+            // The counts AND the story quests are read again.
+            expect(save.getMissions.mock.calls.length).toBeGreaterThanOrEqual(reads + 2);
+            expect(row(/tiny woods/i).textContent).not.toContain(enInstant('set_out.row.taken', { count: 1 }));
+            expect(pane().querySelector('.place-requests button.request[data-state="taken"]')).toBeNull();
+        });
+
+        it('a place shows its local wildlife under a heading', async () => {
+            await openFree();
+            const region = groupButtons()[0];
+            region.focus();
+            key('ArrowDown', region);
+            await settle();
+            const wildlife = pane().querySelector('app-set-out-wildlife')!;
+            expect(wildlife.textContent).toContain(enText('set_out.wildlife.heading'));
+        });
+    });
+
+    describe('the footer (G8)', () => {
+        it('solo: the local team, each card in words; Invite only inside a Zosma world room', async () => {
+            await open();
+            const cards = [...pane().querySelectorAll('app-set-out-footer .member .sr-only')].map(el =>
+                el.textContent!.trim(),
+            );
+            expect(cards[0]).toContain('Piplup');
+            expect(cards[0]).toContain(enText('set_out.footer.state.leader'));
+            expect(cards[1]).toContain('Turtwig');
+            expect(pane().querySelector('app-set-out-footer .invite')).toBeNull();
+            expect(pane().querySelector('app-set-out-footer .members')!.getAttribute('aria-label')).toBe(
+                enText('set_out.footer.party_label'),
+            );
+        });
+
+        it('online: every multiplayer member who will embark, and the invites still out', async () => {
+            peers = [{ peerId: 'p1', species: 'Pikachu', level: 12, name: 'Ash', location: 'hub' }];
+            inWorld = true;
+            outcomes.set(new Map([['w1', 'pending']]));
+            await open();
+            const text = pane().querySelector('app-set-out-footer .members')!.textContent!;
+            expect(text).toContain('Pikachu');
+            expect(text).toContain('Ann');
+            expect(text).toContain(enText('set_out.footer.state.pending'));
+            // Partners stay home online.
+            expect(text).not.toContain('Turtwig');
+
+            const opened = vi.spyOn(service, 'open').mockImplementation(() => ({}) as never);
+            pane().querySelector<HTMLButtonElement>('app-set-out-footer .invite')!.click();
+            expect(opened).toHaveBeenCalledWith(WorldRosterDialogComponent, { data: { invitableOnly: true } });
+        });
+    });
+});

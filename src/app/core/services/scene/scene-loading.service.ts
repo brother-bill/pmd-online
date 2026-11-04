@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { CONNECTION_HEALTH } from './connection-health';
+import type { RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
 
 /** A line of the title card: an i18n key, or text a registry already named (a dungeon). */
 export type LoadingText = { key: string; params?: Record<string, unknown> } | { text: string };
@@ -10,6 +11,8 @@ export type LoadingText = { key: string; params?: Record<string, unknown> } | { 
 export interface LoadingTitle {
     place: LoadingText;
     detail?: LoadingText;
+    /** The region icon over the card (doc 69 R4): a dungeon's region, or a region map's. */
+    regionId?: RegionIconId;
 }
 
 export interface LoadingCurtain {
@@ -114,6 +117,10 @@ export class SceneLoadingService {
     private createdVisit?: number;
     /** `covered()` callers; a reset releases them, so no handoff waits on a curtain that went. */
     private coverWaiters: (() => void)[] = [];
+    /** The visit whose cover fade the curtain has drawn to the end (`coverPainted`). */
+    private paintedVisit?: number;
+    /** `whenCoverPainted()` callers, released by the curtain's report or a reset. */
+    private paintWaiters: (() => void)[] = [];
 
     /**
      * Put the curtain down for `target`. A curtain already down for it keeps
@@ -184,6 +191,38 @@ export class SceneLoadingService {
         });
     }
 
+    /**
+     * `covered()`, and then the curtain's own report that its fade reached
+     * full black on screen (`coverPainted`), within `graceMs` more. The
+     * clock in `covered()` starts at `begin`, but the CSS fade starts when
+     * the curtain first renders, a frame or more later on a busy page; a
+     * view that goes away at the clock's word shows the 2D picture under a
+     * half-faded card for those frames (owner 2026-11-04, the tent door).
+     */
+    async whenCoverPainted(graceMs = 300): Promise<void> {
+        await this.covered();
+        const current = this.state();
+        if (!current || current.coverMs <= 0 || this.paintedVisit === current.visit) return;
+        await new Promise<void>(resolve => {
+            const timer = setTimeout(done, graceMs);
+            const waiters = this.paintWaiters;
+            function done(): void {
+                clearTimeout(timer);
+                const at = waiters.indexOf(done);
+                if (at >= 0) waiters.splice(at, 1);
+                resolve();
+            }
+            waiters.push(done);
+        });
+    }
+
+    /** The curtain's cover fade for `visit` ended on screen (its `animationend`). */
+    coverPainted(visit: number): void {
+        if (this.state()?.visit !== visit) return;
+        this.paintedVisit = visit;
+        for (const release of this.paintWaiters.slice()) release();
+    }
+
     /** A file was queued (`queued`) or finished (`loaded`) for the scene behind the curtain. */
     reportFiles(target: string, change: { queued?: number; loaded?: number }): void {
         const current = this.state();
@@ -205,6 +244,11 @@ export class SceneLoadingService {
         const visit = current.visit;
         const remaining = this.holdMs - (performance.now() - this.startedAt);
         if (remaining > 0) await this.wait(remaining);
+        // A 3D view coming up behind the card (`holdReveal`): lift onto its
+        // first frame, never onto the 2D picture it is about to cover.
+        const holds = this.revealHolds.filter(hold => hold.visit === visit).map(hold => hold.until);
+        this.revealHolds = this.revealHolds.filter(hold => hold.visit !== visit);
+        if (holds.length) await Promise.all(holds);
         const held = this.state();
         if (!held || held.visit !== visit) return false;
         this.clearTimers();
@@ -215,6 +259,27 @@ export class SceneLoadingService {
         this.write(null);
         this.mark(visit, 'arrived');
         return true;
+    }
+
+    /**
+     * Keep the curtain down over `target` until `until` settles, or `maxMs`
+     * has passed, whichever is first: the arrival lifts it only then. The
+     * room or camp scene holds it for its 3D view's first frame (doc 58
+     * §1.3, owner 2026-11-04: no 2D flash at a door), so the card fades off
+     * the picture the player will walk in. A no-op with no curtain down for
+     * `target`, or one already lifting. The time limit still lifts it.
+     */
+    holdReveal(target: string, until: Promise<unknown>, maxMs: number): void {
+        const current = this.state();
+        if (!current || current.target !== target || current.revealing) return;
+        const limited = new Promise<void>(resolve => {
+            const timer = setTimeout(resolve, Math.max(0, maxMs));
+            void until.then(() => undefined, () => undefined).then(() => {
+                clearTimeout(timer);
+                resolve();
+            });
+        });
+        this.revealHolds.push({ visit: current.visit, until: limited });
     }
 
     /** The scene behind the curtain failed to build: stop waiting and offer Retry now. */
@@ -291,6 +356,8 @@ export class SceneLoadingService {
     }
 
     private clearWaiters: { target: string; resolve: () => void }[] = [];
+    /** `holdReveal`'s promises, each for the visit it was taken in. */
+    private revealHolds: { visit: number; until: Promise<void> }[] = [];
 
     private write(next: LoadingCurtain | null): void {
         this.state.set(next);
@@ -304,7 +371,9 @@ export class SceneLoadingService {
     }
 
     private reset(): void {
+        this.revealHolds = [];
         for (const release of this.coverWaiters.slice()) release();
+        for (const release of this.paintWaiters.slice()) release();
         this.clearTimers();
         this.cancelWait?.();
         this.write(null);

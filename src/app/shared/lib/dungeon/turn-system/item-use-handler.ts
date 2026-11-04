@@ -13,7 +13,7 @@ import { indefiniteItem } from '../../items/indefinite-item';
 // `pmdGenerations` is gone from here on purpose: the learnset read the TM
 // path used to do inline is `canLearnMove` now, so the bag menu's "can't
 // learn it" row and this file's refusal ask one function (doc 03 §5).
-import { applyLevelUps, bankedLevel, canLearnMove, isLevelCapped, xpForLevel } from '../progression';
+import { applyLevelUpsWithSummary, bankedLevel, canLearnMove, isLevelCapped, xpForLevel } from '../progression';
 import type { DownedTeammate, DungeonTurnStore } from './dungeon-turn.store';
 import type {
     DungeonEntity,
@@ -43,6 +43,7 @@ import { logLine, type LogLine } from './log-line';
 import type { PeerItemFlight, PeerSelfEffect, ReplicatedHit } from '../../multiplayer/protocol';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../dungeon-player/pmd-animation-driver';
+import { who } from './log-ref';
 
 
 /**
@@ -128,7 +129,7 @@ export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
 
 /** "<who> used the <what>!" — the line every orb and room effect opens with. */
 const usedItem = (user: DungeonEntity, item: string): LogLine =>
-    logLine('dungeon.log.item.used', { name: user.speciesName, item });
+    logLine('dungeon.log.item.used', { name: who(user), item });
 
 /** Effects representable by itemUsed without owner-only bag/PP/save state. */
 export function hostResolvesItem(def: ItemDef): boolean {
@@ -280,7 +281,7 @@ export class ItemUseHandler {
         if (resolve && effect.kind === 'heal-hp') {
             const amount = Math.min(Math.round(effect.amount * iqHealMultiplier(user)), user.stats.maxHp - user.stats.hp);
             result.self.heal = Math.max(0, amount);
-            say('dungeon.log.item.heal-hp', { name: user.speciesName, item: def.name, amount });
+            say('dungeon.log.item.heal-hp', { name: who(user), item: def.name, amount });
         } else if (resolve && effect.kind === 'apply-status') {
             // The actor is a detached mirror, including for the host's own use.
             if (this.statusEngine?.apply(user, effect.status, say)) result.self.status = [effect.status];
@@ -296,7 +297,7 @@ export class ItemUseHandler {
             // Owner-only effects (belly, PP, teaching, permanent stats) have
             // already happened locally. Only their use/eat cue is shared.
             say(EATEN_CATEGORIES.includes(def.category) ? 'dungeon.log.item.ate' : 'dungeon.log.item.used', {
-                name: user.speciesName, item: def.name,
+                name: who(user), item: def.name,
             });
         }
         return result;
@@ -351,7 +352,7 @@ export class ItemUseHandler {
         // muzzle: no item spent, no turn spent.
         if (isEmbargoed(entity)) {
             context.addMessage('dungeon.log.status.embargo.blocked', {
-                name: entity.speciesName,
+                name: who(entity),
                 item: def.name,
             });
             return false;
@@ -375,7 +376,7 @@ export class ItemUseHandler {
         // this gate exactly as it shipped.
         if (EATEN_CATEGORIES.includes(def.category) && isMuzzled(target)) {
             context.addMessage('dungeon.log.status.muzzled.blocked', {
-                name: target.speciesName,
+                name: who(target),
                 item: def.name,
             });
             return false;
@@ -456,7 +457,7 @@ export class ItemUseHandler {
         // before the flight is even computed, so nothing is spent.
         if (isEmbargoed(entity)) {
             context.addMessage('dungeon.log.status.embargo.blocked', {
-                name: entity.speciesName,
+                name: who(entity),
                 item: def.name,
             });
             return false;
@@ -512,7 +513,7 @@ export class ItemUseHandler {
         }
 
         context.addMessage('dungeon.log.item.threw', {
-            name: entity.speciesName,
+            name: who(entity),
             item: itemName,
         });
         const from = { ...entity.position };
@@ -585,7 +586,7 @@ export class ItemUseHandler {
             // orb with no outcome line because it has no throwable effect.
             if (def.category === 'orb' && !def.throwable?.applyEffectOnHit) {
                 context.addMessage('story.dungeon.item.orb-thrown', {
-                    name: target.speciesName,
+                    name: who(target),
                 });
             }
             if (def.throwable?.damage) {
@@ -628,12 +629,12 @@ export class ItemUseHandler {
             });
             context.addMessage('dungeon.log.item.throw-hit', {
                 item: def.name,
-                name: target.speciesName,
+                name: who(target),
             });
         } else {
             context.addMessage('dungeon.log.item.throw-bounced', {
                 item: def.name,
-                name: target.speciesName,
+                name: who(target),
             });
         }
     }
@@ -667,7 +668,7 @@ export class ItemUseHandler {
         const settled: HostThrowSettlement = ticket ? await ticket.settled : 'refused';
         if (settled === 'refused') this.store.addToInventory(itemKey);
         if (settled !== 'drawn') {
-            context.addMessage('dungeon.log.party.throw-lost', { name: entity.speciesName, item: def.name });
+            context.addMessage('dungeon.log.party.throw-lost', { name: who(entity), item: def.name });
         }
         return true;
     }
@@ -699,7 +700,7 @@ export class ItemUseHandler {
         const { path, targets, landing } = itemThrowPath(
             def, from, thrower.direction, thrower.id, context, pierce, iqGapProber(thrower),
         );
-        context.addMessage('dungeon.log.item.threw', { name: thrower.speciesName, item: def.name });
+        context.addMessage('dungeon.log.item.threw', { name: who(thrower), item: def.name });
         const flightTo = (to: GridPosition): PeerItemFlight => ({
             from, to: { ...to }, pierce, impactMs: Math.round(itemThrowFlightMs(from, to)),
         });
@@ -721,7 +722,7 @@ export class ItemUseHandler {
             const before = bodyState(target);
             let damage = 0;
             if (def.category === 'orb' && !def.throwable?.applyEffectOnHit) {
-                context.addMessage('story.dungeon.item.orb-thrown', { name: target.speciesName });
+                context.addMessage('story.dungeon.item.orb-thrown', { name: who(target) });
             }
             if (def.throwable?.damage) {
                 damage = thrownItemDamage(def, thrower);
@@ -730,7 +731,7 @@ export class ItemUseHandler {
             const fainted = before.hp > 0 && target.stats.hp <= 0;
             if (fainted) {
                 target.stats.hp = 0;
-                context.addMessage('dungeon.log.combat.fainted', { name: target.speciesName });
+                context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
                 if (!target.isAlly) defeats.push(target.id);
             } else if (def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
                 this.executeSync(def.effect, def, thrower, target, context);
@@ -768,7 +769,7 @@ export class ItemUseHandler {
     ): boolean {
         if (!catcher.isRemotePeer) {
             context.addMessage('dungeon.log.item.throw-caught', {
-                name: catcher.speciesName,
+                name: who(catcher),
                 item: itemName,
             });
             return true;
@@ -795,7 +796,7 @@ export class ItemUseHandler {
             catcherEntityId: catcher.id,
         });
         context.addMessage('dungeon.log.item.throw-passed', {
-            name: catcher.speciesName,
+            name: who(catcher),
             item: itemName,
         });
         return true;
@@ -836,7 +837,7 @@ export class ItemUseHandler {
         if (!def || def.effect.kind !== 'revive') return false;
         if (user && isEmbargoed(user)) {
             context.addMessage('dungeon.log.status.embargo.blocked', {
-                name: user.speciesName,
+                name: who(user),
                 item: def.name,
             });
             return false;
@@ -930,7 +931,7 @@ export class ItemUseHandler {
                       : undefined;
             if (!frontTarget || frontTarget.id === user.id) {
                 context.addMessage('dungeon.log.item.used-nothing', {
-                    name: user.speciesName,
+                    name: who(user),
                     item: name,
                 });
                 return true;
@@ -965,7 +966,7 @@ export class ItemUseHandler {
                 const healed = Math.min(amount, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
                 context.addMessage('dungeon.log.item.heal-hp', {
-                    name: target.speciesName,
+                    name: who(target),
                     item: name,
                     amount: healed,
                 });
@@ -975,7 +976,7 @@ export class ItemUseHandler {
             case 'heal-belly': {
                 this.store.restoreBelly(effect.amount);
                 context.addMessage('dungeon.log.item.heal-belly', {
-                    name: target.speciesName,
+                    name: who(target),
                     item: name,
                     amount: effect.amount,
                 });
@@ -1005,7 +1006,7 @@ export class ItemUseHandler {
                 if (effect.amount === 'all') {
                     this.ppTracker.restoreAllPP(target.id);
                     context.addMessage('dungeon.log.item.pp-all', {
-                        name: target.speciesName,
+                        name: who(target),
                         item: name,
                     });
                     return true;
@@ -1021,7 +1022,7 @@ export class ItemUseHandler {
                     const picked = slots?.find(s => s.name === chosenMove);
                     if (!picked) {
                         context.addMessage('dungeon.log.item.pp-move-gone', {
-                            name: target.speciesName,
+                            name: who(target),
                             move: chosenMove,
                         });
                         return false;
@@ -1043,7 +1044,7 @@ export class ItemUseHandler {
                 }
                 this.ppTracker.restorePP(target.id, slot.name, effect.amount);
                 context.addMessage('dungeon.log.item.pp-one', {
-                    name: target.speciesName,
+                    name: who(target),
                     item: name,
                     move: slot.name,
                 });
@@ -1059,7 +1060,7 @@ export class ItemUseHandler {
                         : effect.statuses.filter(s => present.some(p => p.type === s));
                 if (toCure.length === 0) {
                     context.addMessage('dungeon.log.item.ate-nothing', {
-                        name: target.speciesName,
+                        name: who(target),
                         item: name,
                     });
                     return true; // still consumed
@@ -1099,7 +1100,7 @@ export class ItemUseHandler {
                 const moved = context.warpEntity?.(target) ?? false;
                 context.addMessage(
                     moved
-                        ? logLine('dungeon.log.item.warped', { name: target.speciesName })
+                        ? logLine('dungeon.log.item.warped', { name: who(target) })
                         : logLine('story.dungeon.item.no-effect'),
                 );
                 return true;
@@ -1127,7 +1128,7 @@ export class ItemUseHandler {
                     amount: effect.amount,
                 });
                 context.addMessage('dungeon.log.item.vitamin', {
-                    name: target.speciesName,
+                    name: who(target),
                     item: name,
                 });
                 return true;
@@ -1154,27 +1155,32 @@ export class ItemUseHandler {
                         effect.delta > 0
                             ? 'dungeon.log.item.level-up-banked'
                             : 'dungeon.log.item.level-down-banked',
-                        { name: target.speciesName, item: name, level: real },
+                        { name: who(target), item: name, level: real },
                     );
                     return true;
                 }
                 if (effect.delta > 0) {
-                    const result = applyLevelUps(
-                        target.stats,
-                        target.speciesName,
+                    const { result, summary } = applyLevelUpsWithSummary(
+                        target,
                         target.stats.level + effect.delta,
                     );
                     target.stats.xp = xpForLevel(result.newLevel);
                     context.addMessage('dungeon.log.item.level-up', {
-                        name: target.speciesName,
+                        name: who(target),
                         item: name,
                         level: result.newLevel,
                     });
+                    // The level-up panel, for our own team only: a Joy Seed
+                    // thrown at a foe, or fed to a teammate's body, is
+                    // nobody's celebration on this screen.
+                    if (summary && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
+                        EventBus.emit(AppEvents.LEVEL_UP, summary);
+                    }
                 } else {
                     target.stats.level = Math.max(1, target.stats.level + effect.delta);
                     target.stats.xp = xpForLevel(target.stats.level);
                     context.addMessage('dungeon.log.item.level-down', {
-                        name: target.speciesName,
+                        name: who(target),
                         item: name,
                         level: target.stats.level,
                     });
@@ -1196,11 +1202,11 @@ export class ItemUseHandler {
                 context.addMessage(
                     target === user
                         ? logLine('dungeon.log.item.ate', {
-                              name: target.speciesName,
+                              name: who(target),
                               item: name,
                           })
                         : logLine('dungeon.log.item.hit', {
-                              name: target.speciesName,
+                              name: who(target),
                               item: name,
                           }),
                 );
@@ -1223,7 +1229,7 @@ export class ItemUseHandler {
                     raised
                         ? 'story.dungeon.item.speed-boost'
                         : 'story.dungeon.item.speed-already',
-                    { name: target.speciesName, item: name },
+                    { name: who(target), item: name },
                 );
                 // Consumed either way: a player who could poll "am I fast
                 // already?" for free would never have to remember.
@@ -1236,7 +1242,7 @@ export class ItemUseHandler {
 
             case 'escape':
                 context.addMessage('dungeon.log.item.escape', {
-                    name: user.speciesName,
+                    name: who(user),
                     item: name,
                 });
                 // Blue column on the way out (doc 30 §3.3) — the orb's own
@@ -1259,7 +1265,7 @@ export class ItemUseHandler {
                     itemKey: def.id,
                 });
                 context.addMessage('dungeon.log.item.gummi', {
-                    name: target.speciesName,
+                    name: who(target),
                     item: name,
                 });
                 return true;
@@ -1508,7 +1514,7 @@ export class ItemUseHandler {
     ): Promise<boolean> {
         if (target.moves.includes(move)) {
             context.addMessage('dungeon.log.item.already-knows', {
-                name: target.speciesName,
+                name: who(target),
                 move,
             });
             return false;
@@ -1518,7 +1524,7 @@ export class ItemUseHandler {
         const compatible = await canLearnMove(target.speciesName, move);
         if (!compatible) {
             context.addMessage('dungeon.log.item.cannot-learn', {
-                name: target.speciesName,
+                name: who(target),
                 move,
             });
             return false;
@@ -1527,13 +1533,13 @@ export class ItemUseHandler {
             // Keep-4 flow (doc 03 §5)
             const forget = (await context.promptMoveReplace?.(target, move)) ?? null;
             if (!forget || !target.moves.includes(forget)) {
-                context.addMessage('dungeon.log.move.kept', { name: target.speciesName });
+                context.addMessage('dungeon.log.move.kept', { name: who(target) });
                 return false; // TM not consumed
             }
             target.moves[target.moves.indexOf(forget)] = move;
             this.ppTracker?.replaceMove(target.id, forget, move);
             context.addMessage('dungeon.log.item.tm-replaced', {
-                name: target.speciesName,
+                name: who(target),
                 forgot: forget,
                 move,
                 item: def.name,
@@ -1543,7 +1549,7 @@ export class ItemUseHandler {
         target.moves.push(move);
         this.ppTracker?.addMove(target.id, move);
         context.addMessage('dungeon.log.item.tm-learned', {
-            name: target.speciesName,
+            name: who(target),
             move,
             item: def.name,
         });
@@ -1585,7 +1591,7 @@ export class ItemUseHandler {
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: itemName, damage });
         target.stats.hp -= damage;
         context.addMessage('dungeon.log.combat.took-damage-plain', {
-            name: target.speciesName,
+            name: who(target),
             damage,
         });
     }
@@ -1605,7 +1611,7 @@ export class ItemUseHandler {
         });
         if (target.stats.hp <= 0) {
             target.stats.hp = 0;
-            context.addMessage('dungeon.log.combat.fainted', { name: target.speciesName });
+            context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {
                 entityId: target.id,
                 defeatedBy: attacker.id,

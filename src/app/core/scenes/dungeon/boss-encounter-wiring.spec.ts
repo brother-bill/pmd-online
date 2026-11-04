@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DungeonScene } from './dungeon.scene';
 import { BossFloor } from './boss-floor';
 import type { BossEncounterContext } from './boss-cutscene';
-import { bossEncounter, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { setGameplayRng, resetGameplayRng } from '../../../shared/lib/dungeon/rng';
 import { of } from 'rxjs';
@@ -47,10 +47,10 @@ describe('boss encounter scene wiring', () => {
         const scene = harness();
         scene.boss.bossVisit = Promise.resolve('first');
         scene.run.partyVotesEnabled = () => false;
-        expect((await invokeBoss<Promise<{ script: unknown }>>(scene.boss, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(GUARDIAN_TEMPLATE);
+        expect((await invokeBoss<Promise<{ script: unknown }>>(scene.boss, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(GUARDIAN_TEMPLATE_SHORT);
         scene.run.partyVotesEnabled = () => true;
         scene.session.supportsPartyVotes = () => false;
-        expect((await invokeBoss<Promise<{ script: unknown }>>(scene.boss, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(GUARDIAN_TEMPLATE);
+        expect((await invokeBoss<Promise<{ script: unknown }>>(scene.boss, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(GUARDIAN_TEMPLATE_SHORT);
         scene.session.isActive = () => false;
         expect((await invokeBoss<Promise<{ script: unknown }>>(scene.boss, 'bossEncounterFor', { dungeonId: 'western-cave' })).script).toBe(bossEncounter('western-cave').first);
     });
@@ -97,7 +97,7 @@ describe('boss encounter scene wiring', () => {
         const scene = harness(mode);
         scene.boss.bossVisit = invokeBoss(scene.boss, 'decideBossVisit');
         expect(await invokeBoss(scene.boss, 'bossEncounterFor', { dungeonId: 'western-cave' })).toEqual({
-            visit: 'revisit', script: GUARDIAN_TEMPLATE,
+            visit: 'revisit', script: GUARDIAN_TEMPLATE_SHORT,
         });
         expect(scene.progress.whenLoaded).not.toHaveBeenCalled();
         expect(scene.saveService.getStoryFlag).not.toHaveBeenCalled();

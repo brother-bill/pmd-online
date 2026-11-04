@@ -2,6 +2,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
+import { SaveDatabaseClosedService } from '../database/save-database-closed';
 
 export interface ConnectivityBreadcrumb {
     event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected';
@@ -202,6 +203,7 @@ export function sentryInitOptions(version: string, endpoint: SentryEndpoint): Se
 export class CrashReportService {
     private readonly build = inject(BuildVersionService);
     private readonly loadSdk = inject(SENTRY_SDK_LOADER);
+    private readonly closedSave = inject(SaveDatabaseClosedService);
     /** The SDK on its way, or arrived. Null before the first report, and after a failed load. */
     private sdk: Promise<SentrySdk> | null = null;
     /** The SDK once loaded and initialised, so a report then goes out synchronously. */
@@ -348,6 +350,16 @@ export class CrashReportService {
     }
 
     private captureDeduplicated(error: unknown, where: string, fingerprint?: string[]): void {
+        // The save closed under the tab (#3123): the first write to find it
+        // so is reported, under one fingerprint wherever it came from; every
+        // write after it fails the same way and the player is already being
+        // asked to reload, so those go to devtools only.
+        const closed = this.closedSave.note(error);
+        if (closed === 'again') {
+            console.error('[crash-report] (save database closed, not re-sent)', { where }, error);
+            return;
+        }
+        if (closed === 'first') fingerprint = ['save-db-closed'];
         const key = `${where}|${describeError(error)}`;
         if (this.sent.has(key) || this.sent.size >= BALANCE.crashReportMaxDistinctPerSession) {
             // Already sent, or over the session's bound: devtools still sees it.

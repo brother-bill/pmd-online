@@ -4,11 +4,13 @@ import type { PlotFacts, PlotPoint } from '../../core/services/home/camp-3d-walk
 import type { Home3dYardHouse } from '../../core/services/home/home-3d-overlay.service';
 import type { WalkPickupFrame } from '../../core/services/home/walk-frame';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { dressingHasFire } from '../../shared/config/camp-dressing.config';
 import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
 import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { getItemDef } from '../../shared/config/item-registry';
 import { houseModelId, pickupModelId } from '../../shared/config/model-registry';
+import type { GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { camp3dPieceModelId } from '../../shared/lib/home/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../shared/lib/home/garden';
@@ -30,6 +32,8 @@ import {
     type Home3dPiece,
 } from '../home-3d/home-3d-layout';
 import { home3dPieceMesh, LOT_SIGN_TINT, type Home3dTextureSource } from '../home-3d/home-3d-room';
+import { CampFire } from './camp-3d-fire';
+import type { CampTimeOfDay } from './camp-3d-look';
 import type { CampHeightfield } from './camp-heightfield';
 
 /**
@@ -201,6 +205,8 @@ export interface Camp3dPropsCounts {
     readonly pickups: number;
     /** Slots drawn as their model rather than their placeholder. */
     readonly models: number;
+    /** Campfires burning (`CampFire`), lit or not. */
+    readonly fires: number;
     /** The meshes in those models: the budget counts one draw each, in place of the placeholder's one. */
     readonly modelMeshes: number;
 }
@@ -249,6 +255,8 @@ export class Camp3dProps {
     private readonly models = new Set<THREE.Object3D>();
     /** How each standing model was asked for: what `reloadModels` asks again. */
     private readonly slots = new Map<THREE.Object3D, ModelSlotRequest>();
+    /** The camp's campfires (`CAMP_DRESSING`'s `fire`): a light, flames and embers on each. */
+    private readonly fires: CampFire[] = [];
     private disposed = false;
 
     constructor(
@@ -260,8 +268,17 @@ export class Camp3dProps {
         this.group.name = 'camp-3d-props';
         const alive = () => !this.disposed;
 
-        const yard = facts.yard ? camp3dYardPieces(facts.yard, facts.yardOrigin, field, options) : [];
+        // The camp's own pieces (the campfire) stand on the yard's grid
+        // beside the owner's: the plot kept only those it made solid.
+        const dressing = facts.dressing ?? [];
+        const layout = facts.yard && dressing.length ? { ...facts.yard, placed: [...facts.yard.placed, ...dressing] } : facts.yard;
+        const yard = layout ? camp3dYardPieces(layout, facts.yardOrigin, field, options) : [];
         for (const { piece, flower, model } of yard) {
+            if (model && dressingHasFire(facts.terrainId, piece.instanceId)) {
+                const fire = new CampFire(new THREE.Vector3(model.x, model.y + CAMP_3D.fire.baseLift, model.z), this.fires.length + 1);
+                this.fires.push(fire);
+                this.group.add(fire.group);
+            }
             const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive);
             if (flower) this.dressFlower(mesh, flower);
             if (piece.kind === 'card' || piece.kind === 'turnaround') this.cards.push(mesh);
@@ -354,6 +371,41 @@ export class Camp3dProps {
         if (!this.disposed) this.facade?.step(nowMs, reducedMotion);
     }
 
+    /** Each campfire's flicker and particles, this draw. */
+    stepFires(seconds: number, reducedMotion: boolean): void {
+        if (!this.disposed) for (const fire of this.fires) fire.step(seconds, reducedMotion);
+    }
+
+    /** Light the campfires for the video preset (Medium and up); true when a point light came or went. */
+    applyFireGraphics(settings: Pick<GraphicsSettings, 'foliageDensity'>): boolean {
+        let changed = false;
+        for (const fire of this.fires) changed = fire.applyGraphics(settings) || changed;
+        return changed;
+    }
+
+    setFireTime(time: CampTimeOfDay): void {
+        for (const fire of this.fires) fire.setTimeOfDay(time);
+    }
+
+    setFireViewport(heightPx: number, fovDeg: number): void {
+        for (const fire of this.fires) fire.setViewport(heightPx, fovDeg);
+    }
+
+    /** The fires' points and glow: not surfaces, so GTAO's normal pass must not see them. */
+    fireMeshes(): readonly THREE.Object3D[] {
+        return this.fires.flatMap(fire => fire.hiddenFromAo);
+    }
+
+    /** The draws the fires cost now. */
+    fireDrawCalls(): number {
+        return this.fires.reduce((sum, fire) => sum + fire.drawCalls, 0);
+    }
+
+    /** Where each fire burns, world units: the probe's and the spec's. */
+    firePositions(): readonly THREE.Vector3[] {
+        return this.fires.map(fire => fire.group.position.clone());
+    }
+
     /** The contact shadows show when the sun has no shadow map, and stand in for it. */
     setShadowsVisible(on: boolean): void {
         if (this.shadows) this.shadows.visible = on;
@@ -395,6 +447,7 @@ export class Camp3dProps {
             pickups: this.pickups.size,
             models: this.models.size,
             modelMeshes,
+            fires: this.fires.length,
         };
     }
 
@@ -410,6 +463,8 @@ export class Camp3dProps {
         this.models.clear();
         this.slots.clear();
         this.shadows?.dispose();
+        for (const fire of this.fires) fire.dispose();
+        this.fires.length = 0;
         disposeObject(this.group);
         this.cards.length = 0;
         this.pieces.length = 0;

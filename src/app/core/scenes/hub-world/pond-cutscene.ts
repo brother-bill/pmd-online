@@ -31,7 +31,16 @@ export interface PondCutsceneContext {
     playSfx(key: string): void;
     /** Re-follow the player when the camera comes back. */
     restoreCamera(): void;
+    /**
+     * Give the pond's water its colour back over `ms` (the Landing's
+     * graypatch wash); resolves when it has. Optional: a host without one
+     * plays the scene unchanged.
+     */
+    healPond?(ms: number): Promise<void>;
 }
+
+/** The water remembering, while the rod changes hands. */
+const POND_HEAL_MS = 3000;
 
 const WHISCASH = { species: 'Whiscash', dexNo: 340 } as const;
 
@@ -67,6 +76,7 @@ export async function playPondUnlock(ctx: PondCutsceneContext): Promise<void> {
 
     if (!elder) {
         // Sprite load failed or the loop is starved — dialog-only fallback.
+        const healing = ctx.healPond?.(POND_HEAL_MS);
         await ctx.say([
             script.narrator('story.square.pond.unlock.narrator'),
             whiscash('story.square.pond.unlock.1'),
@@ -74,6 +84,7 @@ export async function playPondUnlock(ctx: PondCutsceneContext): Promise<void> {
             whiscash('story.square.pond.unlock.3'),
             whiscash('story.square.pond.unlock.4'),
         ]);
+        await bounded(healing ?? Promise.resolve());
         stage.destroyAll();
         ctx.restoreCamera();
         return;
@@ -94,13 +105,15 @@ export async function playPondUnlock(ctx: PondCutsceneContext): Promise<void> {
     }
     await ctx.say([whiscash('story.square.pond.unlock.3')]);
 
-    // The rod changes hands.
+    // The rod changes hands — and the water remembers its colour.
     elder.faceToward(ctx.playerSprite);
+    const healing = ctx.healPond?.(POND_HEAL_MS);
     await bounded(director.emote(ctx.playerSprite, '!'));
     await ctx.say([
         whiscash('story.square.pond.unlock.4'),
         whiscash('story.square.pond.unlock.5'),
     ]);
+    await bounded(healing ?? Promise.resolve());
 
     stage.destroyAll();
     ctx.restoreCamera();

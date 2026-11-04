@@ -2,6 +2,14 @@
 
 _Provenance: **written by the owner** (2026-09-20, `6d415c6`). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): current, with a historical diagnosis.** The push model
+(§2–§5), the campaign registry (§6–§7), save compatibility (§8) and the
+glossary (§10) describe the shipped code. §1 is the diagnosis as of
+2026-09-20 and is kept as written, with a note. Corrected on 2026-11-03: §4's
+post row and §9's "not yet wired". Two campaigns are registered, `act1` and
+`square` (`shared/lib/story/campaigns/`); the next one is Act 2 of
+[doc 68](68-four-act-spine.md) (four-act spine, draft).
+
 _Status: first pass, 2026-09-20. Answers the owner's note: **"story line should
 be less opt in. then when done main story, can have other story campaigns going
 on. new dlc stories, etc"**._
@@ -27,6 +35,12 @@ read on the path between a player walking into the square and a beat playing.
 ---
 
 ## §1 The diagnosis: what "opt in" actually means today
+
+> **Historical, 2026-11-03.** This section describes 2026-09-20. Act 1 is now
+> twelve beats in `ACT1_CAMPAIGN`, not nine: the tutorial, the home arrival
+> and the two-part wrongness (`act1.wrongness-posted`, `act1.wrongness-1`)
+> were added. The awakening is the beach cold open, not the first hub entry,
+> and the bell follows Mt. Blaze. The director now runs every row below.
 
 Act 1 is not opt-in *everywhere*, and saying so blurs the real problem. Nine
 Act-1 scenes ship, and they split cleanly in two:
@@ -180,7 +194,7 @@ The numbers, in one table. Everything not listed is `patience: 0` and unchanged.
 | `act1.wrongness-1` | `board` | 2 | The cancelled-escort note gets read aloud in the square if the board goes unopened. |
 | `square.chat-intro` | `station:guild` | 1 | The Quick Chat badge is handed over rather than collected. |
 | `square.pond` | `district:landing` | 2 | Whiscash sends word up from the pier. |
-| `square.post-intro` | `station:post` | 2 | Pelipper delivers, which is the joke. |
+| `square.post-intro` | `district:landing` | 2 | Pelipper delivers, which is the joke. (The post moved to the Landing with doc 32, so its home is the district, corrected 2026-11-03.) |
 | `square.yard` | `district:guild-grounds` | 2 | Munchlax comes to find the team. |
 
 Six beats gain a number. No beat changes its trigger condition, its gate, its
@@ -280,6 +294,12 @@ What *is* stored is `completedAt` — the timestamp the campaign was first
 observed complete — because a derived boolean cannot tell you *when*, and a
 campaign list wants to say "finished".
 
+
+_Note, 2026-11-03: `square.complete` is stamped only through the director's
+`played()` path. The post intro and any directly marked pond, yard or chat
+beat skip the completion check, and nothing reads the beat yet (doc 61 §3.1,
+§5 item 3)._
+
 ## §7 Adding a campaign, including DLC
 
 Everything a new campaign needs, and nothing else:
@@ -288,7 +308,8 @@ Everything a new campaign needs, and nothing else:
    `StoryCampaign`, gated on whatever should open it —
    `{ kind: 'beat', beat: 'act1.complete' }` for a post-main campaign.
 2. **Its i18n keys** in `public/i18n/{en,es,ja}.json` under
-   `story.<campaignId>.*`, plus `story.campaign.<id>.name`.
+   `story.<campaignId>.*`, plus `story.campaign.<id>.name`. _(Owner,
+   2026-11-03: only English is required for new acts; es/ja may follow.)_
 3. **One line** in `campaigns/index.ts` registering it.
 4. **Its scenes**, wired where any cutscene is wired.
 
@@ -377,8 +398,12 @@ shipping claim.
 
 - **It writes no new story content.** No new campaign is authored here. §7 is
   the recipe and there is a registry test that exercises it with a fixture
-  campaign; the first real post-main campaign is a separate content ticket.
-- **The director is not yet wired into the scenes.** The registry, the director,
+  campaign; the first real post-main campaign is a separate content ticket. _(2026-11-03:
+  still unfiled; Act 2 of doc 68 is next, after its playout is approved.)_
+- ~~**The director is not yet wired into the scenes.**~~ **Wired (corrected
+  2026-11-03):** `hub-world.scene.ts` switches on the due beat id, and the
+  boss floor, the Landing, the Guild Grounds and the plot raise moments. The
+  rest of this item is the plan as written: the registry, the director,
   the record migration and the state service are implemented and tested; the
   call sites (`HubWorldScene.maybePlayStoryCutscenes`, `DungeonScene`'s boss
   hooks, the three district scenes, the bulletin board) are a separate,

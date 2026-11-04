@@ -8,6 +8,7 @@ import {
     effect,
     ElementRef,
     inject,
+    Injector,
     signal,
     untracked,
     viewChild,
@@ -58,7 +59,6 @@ import { megaEligibility } from '../../../lib/pokemon-data';
 import { canLearnMove, canLinkAt, linkBoxRequiredAt } from '../../../lib/dungeon/progression';
 import { BALANCE } from '../../../config/balance.config';
 import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
-import { UnstuckService } from '../../../../core/services/dungeon-action/unstuck.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -66,6 +66,7 @@ import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon
 import { AudioSettingsDialogComponent } from '../../dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { openStatusPanel } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../dialog/party-status-dialog/party-status-dialog.component';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { ITEM_CONFIGS } from '../../../types/dungeon-item-types';
 import {
     LINK_BOX_ITEM_ID,
@@ -149,8 +150,11 @@ const PAD_ACTIONS = {
     BACK: 'dungeonGroundMenuBack',
 } as const;
 
+/** A Party row for an online teammate: `peer:` + their presence peer id. */
+const PEER_MEMBER_PREFIX = 'peer:';
+
 /** A row of the party-member submenu (`memberActions`). */
-type MemberAction = 'tactics' | 'switch' | 'take';
+type MemberAction = 'status' | 'tactics' | 'switch' | 'take';
 
 /** One step of the cursor, from whichever of the four inputs sent it. */
 type MenuDirection = 'up' | 'down' | 'left' | 'right';
@@ -419,18 +423,19 @@ export class DungeonGroundMenuComponent {
 
     protected readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
-    protected readonly unstuck = inject(UnstuckService);
     private readonly crashReports = inject(CrashReportService);
-    /** The clock the Unstuck cooldown is read against (`tickUnstuckCooldown`). */
-    private readonly now = signal(Date.now());
-    private unstuckTimer?: ReturnType<typeof setInterval>;
-    /** Whole seconds until Unstuck can be used again (0 = ready). */
-    protected readonly unstuckWaitSecs = computed(() =>
-        Math.ceil(Math.max(0, this.unstuck.readyAt() - this.now()) / 1000),
-    );
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
     private readonly runService = inject(DungeonRunService);
+    private readonly injector = inject(Injector);
+    /**
+     * The party session, asked for only when the Party page lists online
+     * teammates: resolving it eagerly would build the whole session stack
+     * for every menu open, and the menu has no other use for it.
+     */
+    private get session(): PartySessionService {
+        return this.injector.get(PartySessionService);
+    }
     /**
      * One translator for the whole menu. The sticky-item copy
      * (`story.bag.sticky.*`) and the party orders (`story.party.*`) are both
@@ -552,6 +557,7 @@ export class DungeonGroundMenuComponent {
             const refusal = this.switchRefusal();
             if (action === 'switch' && refusal) return this.t(leaderSwitchRefusalKey(refusal));
             if (action === 'take') return this.takeInfo();
+            if (action === 'status') return this.t('dungeon.hud.party.status_hint');
             return this.t('story.party.menu.hint');
         }
         if (state === 'party') {
@@ -828,39 +834,31 @@ export class DungeonGroundMenuComponent {
         }
     });
 
-    /** The top page. Rest, Mega and the tutorial skip come and go. */
+    /**
+     * The top page. Rest, Mega and the tutorial skip come and go.
+     *
+     * Owner, 2026-11-03: Wait, Unstuck and Throw are gone from it ("just
+     * remove both options. Same for the 'Throw' option… we can go to items
+     * first and then choose to throw something instead"): Throw is the
+     * item's own submenu (Use / Give / Throw), Unstuck lives in Options
+     * (`UnstuckRowComponent`), and Status is a party member's own row
+     * (`memberActions`), for the leader, an ally or an online teammate.
+     * "Co-op Status" reads "Co-op".
+     */
     private readonly mainRows = computed((): GroundOption[] => {
         const bagEmpty = this.store.inventory().length === 0;
-        const unstuckWait = this.unstuckWaitSecs();
         const rows = [
             groundRow('Moves', () => this.openMoves()),
             groundRow('Items', () => this.openItems(), { disabled: bagEmpty }),
-            groundRow('Throw', () => this.openThrow(), { disabled: bagEmpty }),
-            groundRow('Wait', () => this.doWait()),
-            groundRow('Options', () => this.openAudioSettings()),
             groundRow('Party', () => this.openParty()),
-            // The numbers behind the HUD's two arrows (doc 30 §3.1): every
-            // stage, the action-speed rule in words, and each active modifier
-            // with what it contributes.
-            groundRow(this.t('story.status.open'), () => this.openStatus()),
             // Co-op party status: human teammates' HP, conditions and the
-            // measured ping to each. "Party" above is the recruited team;
-            // this is the online one, hence its own word.
-            groundRow(this.t('story.party.status.open'), () => this.openPartyStatus()),
-            // Unstuck (co-op ticket 2026-10-06): frees the controls when the
-            // game stops answering — never a turn, never a step. Cooling down
-            // it stays readable (refused, never disabled) and says how long
-            // is left.
-            groundRow(this.t('dungeon.hud.menu.unstuck'), () => this.doUnstuck(), {
-                refused: unstuckWait > 0,
-                fact:
-                    unstuckWait > 0
-                        ? this.t('dungeon.hud.unstuck.cooldown', { seconds: unstuckWait })
-                        : undefined,
-            }),
+            // measured ping to each. "Party" above is the team, online
+            // teammates included; this is the connection view.
+            groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()),
+            groundRow('Options', () => this.openAudioSettings()),
         ];
         if (this.canRest()) rows.push(groundRow('Rest (save & leave)', () => this.doRest()));
-        if (this.canMega()) rows.push(groundRow('⚡ Mega Evolve', () => this.doMegaEvolve()));
+        if (this.canMega()) rows.push(groundRow('Mega Evolve', () => this.doMegaEvolve()));
         if (this.tutorialSkip.eligible()) {
             rows.push(
                 groundRow(this.t('story.tutorial.skip.label'), () => this.skipTutorial(), {
@@ -928,7 +926,7 @@ export class DungeonGroundMenuComponent {
     /**
      * Nothing is stacked over the menu, so the list may hold DOM focus.
      * While a dialog or the move wheel is up, the list must not pull focus
-     * back from it when a row re-renders (the Unstuck countdown ticks).
+     * back from it when a row re-renders (a refusal or a count changes).
      */
     protected ownsInput(): boolean {
         return !this.dialogService.hasOpenDialogs() && !this.store.moveWheelOpen();
@@ -1001,6 +999,8 @@ export class DungeonGroundMenuComponent {
                 if (this.dialogService.hasOpenDialogs()) return;
                 // Move wheel is held: X/START cast a spoke, not toggle us
                 if (this.store.moveWheelOpen()) return;
+                // HUD focus mode: the pad walks the HUD (A, B, the d-pad)
+                if (this.store.hudFocusActive()) return;
                 if (event.action === PAD_ACTIONS.TOGGLE) {
                     this.toggleMenu();
                     return;
@@ -1065,7 +1065,6 @@ export class DungeonGroundMenuComponent {
             });
 
         this.destroyRef.onDestroy(() => {
-            clearInterval(this.unstuckTimer);
             this.menuState.set('closed');
             this.store.setGroundMenuOpen(false);
             for (const action of Object.values(PAD_ACTIONS)) {
@@ -1158,6 +1157,57 @@ export class DungeonGroundMenuComponent {
         }
     }
 
+    /**
+     * The bottom bar's Menu and Bag buttons (doc 69 §3 [J], ticket H4): the
+     * touch player's way in without the deck's Start. Menu opens the main
+     * page, as Tab / Esc / Start do; Bag opens straight on the bag, with
+     * the main page under it so Back lands where Tab would have. With the
+     * menu already open, either one closes it.
+     */
+    openFromHud(page: 'main' | 'items'): void {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
+        if (this.menuState() !== 'closed') {
+            this.closeMenu();
+            return;
+        }
+        this.toggleMenu();
+        if (page === 'items' && this.menuState() === 'main') this.openItems();
+    }
+
+    /**
+     * A quick slot (doc 69 §3 [I], ticket H4): the bag stack at `bagIndex`,
+     * through the menu's OWN Use path, so a quick slot can never use an
+     * item differently from the bag: an item that asks "on whom?" or "which
+     * move?" opens that question here, everything else is used on the
+     * leader at once. Throw-only ammunition opens the Throw page on it
+     * instead. Like the menu, only on the player's turn.
+     */
+    quickUse(bagIndex: number): void {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
+        const item = this.inventoryItems()[bagIndex];
+        if (!item) return;
+        if (item.sticky) {
+            this.store.addMessage(this.stickyRefusal(item.itemKey));
+            return;
+        }
+        if (this.menuState() === 'closed') {
+            this.toggleMenu();
+            if (this.menuState() === 'closed') return;
+        } else {
+            this.returnStack.length = 0;
+            this.menuState.set('main');
+        }
+        const def = getItemDef(item.itemKey);
+        if (def && isThrowOnlyItem(def)) {
+            this.openThrow();
+            this.browseRestore.set(bagIndex);
+            return;
+        }
+        this.openItems();
+        this.selectItem(bagIndex);
+        this.useSelectedItem();
+    }
+
     /** Enter a submenu, remembering where the cursor was for the way back. */
     private pushMenu(state: MenuState): void {
         this.returnStack.push({ state: this.menuState(), index: this.currentIndex() });
@@ -1171,6 +1221,9 @@ export class DungeonGroundMenuComponent {
         // underneath it (and the menu's own keys are irrelevant while
         // covered by a dialog)
         if (this.dialogService.hasOpenDialogs()) return;
+        // HUD focus mode (doc 69 §6.2) owns the keyboard: Tab walks the
+        // HUD's controls there and Escape leaves the mode, neither opens us
+        if (this.store.hudFocusActive()) return;
         if (event.key === 'Tab') {
             event.preventDefault();
             this.toggleMenu();
@@ -1448,11 +1501,6 @@ export class DungeonGroundMenuComponent {
         this.pushMenu('items');
     }
 
-    protected doWait(): void {
-        this.actionService.submitAction({ type: 'wait' });
-        this.closeMenu();
-    }
-
     // ─── Party: standing orders + the leader switch (doc 30 §1.5) ───
 
     /** The member whose submenu is open ('' outside the party branch). */
@@ -1493,6 +1541,23 @@ export class DungeonGroundMenuComponent {
                 aria: null,
             });
         }
+        // Then the online teammates (owner 2026-11-03: Status "including
+        // online multiplayer with friends"), from presence: their bodies are
+        // not this game's entities (the engine keeps their mirrors out of
+        // the store), and they take no orders from you, so theirs reads
+        // "Online".
+        if (this.session.isActive()) {
+            for (const peer of this.session.peers()) {
+                const label = `${peer.name} (${peer.species})`;
+                rows.push({
+                    id: `${PEER_MEMBER_PREFIX}${peer.peerId}`,
+                    name: peer.name,
+                    label,
+                    fact: this.t('dungeon.hud.party.online'),
+                    aria: null,
+                });
+            }
+        }
         return rows;
     });
 
@@ -1530,10 +1595,13 @@ export class DungeonGroundMenuComponent {
      * count) all read this list, so a row moving can't strand a handler.
      */
     protected readonly memberActions = computed(() => {
+        const rows: { id: MemberAction; label: string; refused: boolean; aria: string | null }[] =
+            [{ id: 'status', label: this.t('dungeon.hud.party.status'), refused: false, aria: null }];
+        // An online teammate's body is theirs: Status is the one thing you
+        // can do with it from here (owner 2026-11-03).
+        if (this.pendingMemberId().startsWith(PEER_MEMBER_PREFIX)) return rows;
         const member = this.selectedMember();
         if (!member) return [];
-        const rows: { id: MemberAction; label: string; refused: boolean; aria: string | null }[] =
-            [];
         if (!member.isPlayer) {
             const switchRefusal = this.switchRefusal();
             const switchLabel = this.t('story.party.switch.action', {
@@ -1688,6 +1756,7 @@ export class DungeonGroundMenuComponent {
 
     protected selectMemberAction(action: MemberAction): void {
         switch (action) {
+            case 'status': this.openMemberStatus(); break;
             case 'tactics': this.openTactics(); break;
             case 'switch': this.doSwitchLeader(); break;
             case 'take': this.doTakeHeld(); break;
@@ -1718,49 +1787,29 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * The Status panel (doc 30 §3.1) for the LEADER — the Pokémon whose
-     * arrows the HUD is drawing, and the one whose stages the player is about
-     * to plan a turn around. `openStatusPanel` is shared with the HUD's own
-     * entry point so the two can never open a differently-fed panel.
+     * Status for the open party member (owner 2026-11-03: Status moved off
+     * the top page into Party, "including online multiplayer with
+     * friends"). The leader or one of this game's allies opens the Status
+     * panel (doc 30 §3.1) on that body, through the opener the HUD rail
+     * shares; an online teammate opens the co-op status screen, which is
+     * fed from their own presence (HP, level, conditions) rather than from
+     * the mirror this game keeps of them.
      */
-    protected openStatus(): void {
+    protected openMemberStatus(): void {
+        const peer = this.pendingMemberId().startsWith(PEER_MEMBER_PREFIX);
+        const member = this.selectedMember();
         this.closeMenu();
-        const leader = this.store.playerEntity();
-        if (!leader) return;
-        openStatusPanel(this.dialogService, leader, this.store.currentWeather());
+        if (peer) {
+            openPartyStatus(this.dialogService);
+            return;
+        }
+        if (member) openStatusPanel(this.dialogService, member, this.store.currentWeather());
     }
 
     /** Same screen and opener as the town Tab menu and the party rail. */
     protected openPartyStatus(): void {
         this.closeMenu();
         openPartyStatus(this.dialogService);
-    }
-
-    /**
-     * Unstuck (co-op ticket 2026-10-06). The menu closes first so the
-     * controls it frees are the player's at once; what it did arrives as
-     * one combat-log line. While it cools down the row only says how long.
-     */
-    protected doUnstuck(): void {
-        if (this.unstuckWaitSecs() > 0 || this.unstuck.running()) {
-            this.playSound('menuCancel');
-            return;
-        }
-        this.closeMenu();
-        this.unstuck.run().catch(this.crashReports.reportRejection('dungeon/unstuck'));
-        this.tickUnstuckCooldown();
-    }
-
-    /** Re-read the clock once a second while the cooldown runs, then stop. */
-    private tickUnstuckCooldown(): void {
-        if (this.unstuckTimer) return;
-        this.now.set(Date.now());
-        this.unstuckTimer = setInterval(() => {
-            this.now.set(Date.now());
-            if (this.unstuck.cooldownLeftMs(this.now()) > 0) return;
-            clearInterval(this.unstuckTimer);
-            this.unstuckTimer = undefined;
-        }, 1000);
     }
 
     /**

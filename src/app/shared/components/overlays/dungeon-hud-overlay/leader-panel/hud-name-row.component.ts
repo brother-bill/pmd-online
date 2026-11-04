@@ -45,11 +45,12 @@ import { TranslationService } from '@singularity/ngx-utils';
                 color: var(--dhud-text);
             }
 
-            /* The level is secondary: dim, a size down, and pushed to the
-               row's end when the row is wider than its words (an ally pill) */
+            /* The level: a size down, pushed to the row's end, and in the
+               gold primary (owner 2026-11-04: "Levels should be a different
+               color"), 4.5:1 on the panel (ui-colours.config.spec.ts) */
             .level {
                 margin-left: auto;
-                color: var(--dhud-text-dim);
+                color: var(--dhud-level-text);
                 font-size: calc(var(--dhud-level-px, 11px) * var(--ui-font-scale, 1));
             }
 

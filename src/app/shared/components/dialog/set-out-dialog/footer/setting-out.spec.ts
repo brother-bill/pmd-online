@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest';
+import { enInstant } from '../../../../../../testing/en-pack';
+import type { PartyInviteOutcome } from '../../../../../core/services/party/party-invite.service';
+import { peerState, settingOutMembers, type SettingOutInput } from './setting-out';
+
+/**
+ * The gate footer's party strip (doc 69 §4 [Q] + §13 Q3, ticket G8): the
+ * whole party that will set out, multiplayer members included, with each
+ * member's state in words, and the Zosma invites still out.
+ */
+
+const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
+
+const PARTY = [
+    { id: 'b', species: 'Turtwig', level: 6, partySlot: 1 },
+    { id: 'a', species: 'Piplup', level: 9, partySlot: 0, shiny: true },
+] as never[];
+
+function input(overrides: Partial<SettingOutInput> = {}): SettingOutInput {
+    return {
+        t,
+        party: PARTY,
+        online: false,
+        peers: [],
+        invites: new Map(),
+        roster: [],
+        levelCap: null,
+        ...overrides,
+    };
+}
+
+describe('settingOutMembers', () => {
+    it('solo: the local team in party order, leader first, all going', () => {
+        const members = settingOutMembers(input());
+        expect(members.map(m => m.species)).toEqual(['Piplup', 'Turtwig']);
+        expect(members.map(m => m.state)).toEqual(['leader', 'ally']);
+        expect(members.every(m => m.goes)).toBe(true);
+        expect(members[0].shiny).toBe(true);
+        // The card's spoken name carries species, level and role.
+        expect(members[0].ariaLabel).toBe(
+            `Piplup, ${enInstant('dungeon_select.info.member_level', { level: 9 })}, ${enInstant('set_out.footer.state.leader')}`,
+        );
+    });
+
+    it('names a capped level in words, both numbers', () => {
+        const [leader] = settingOutMembers(input({ levelCap: 5 }));
+        expect(leader.levelText).toBe(enInstant('dungeon_select.info.member_level_capped', { level: 9, cap: 5 }));
+    });
+
+    it('online: you and every connected player; partners stay home; a busy peer says why', () => {
+        const members = settingOutMembers(
+            input({
+                online: true,
+                peers: [
+                    { peerId: 'p1', name: 'Ash', species: 'Pikachu', level: 12, location: 'hub' },
+                    { peerId: 'p2', name: 'Misty', species: 'Staryu', level: 11, location: 'dungeon' },
+                    { peerId: 'p3', name: 'Brock', species: 'Onix', level: 14, location: 'hub', inCutscene: 1 },
+                ],
+            }),
+        );
+        expect(members.map(m => m.species)).toEqual(['Piplup', 'Pikachu', 'Staryu', 'Onix']);
+        expect(members.map(m => m.state)).toEqual(['you', 'ready', 'in-dungeon', 'in-scene']);
+        expect(members.map(m => m.goes)).toEqual([true, true, false, false]);
+        expect(members[2].stateText).toBe(enInstant('set_out.footer.state.in_dungeon'));
+        expect(members[1].ariaLabel).toContain('Pikachu (Ash)');
+    });
+
+    it('lists invites from the world roster by name, and folds a joiner into their own card', () => {
+        const invites = new Map<string, PartyInviteOutcome>([
+            ['w1', 'pending'],
+            ['w2', 'declined'],
+            ['w3', 'joined'],
+            ['w4', 'busy'],
+        ]);
+        const members = settingOutMembers(
+            input({
+                online: true,
+                peers: [{ peerId: 'p3', name: 'Cat', species: 'Eevee', level: 8, location: 'hub', wid: 'w3' }],
+                invites,
+                // w4 has left the world room: nobody to name, so no card.
+                roster: [
+                    { id: 'w1', alias: 'Ann' },
+                    { id: 'w2', alias: 'Bo' },
+                    { id: 'w3', alias: 'Cat' },
+                ],
+            }),
+        );
+        const inviteCards = members.filter(m => m.id.startsWith('invite:'));
+        expect(inviteCards.map(m => [m.name, m.state])).toEqual([
+            ['Ann', 'pending'],
+            ['Bo', 'declined'],
+        ]);
+        expect(inviteCards[0].stateText).toBe(enInstant('set_out.footer.state.pending'));
+        expect(inviteCards[0].ariaLabel).toBe(`Ann, ${enInstant('set_out.footer.state.pending')}`);
+        expect(inviteCards.every(m => !m.goes && m.species === null)).toBe(true);
+        // The joiner is their own presence card, once.
+        expect(members.filter(m => m.name === 'Cat')).toHaveLength(1);
+    });
+});
+
+describe('peerState', () => {
+    it('reads a missing location as a dungeon (older payloads), as PresenceLocation does', () => {
+        expect(peerState({ peerId: 'x', name: 'x', species: 'x' })).toBe('in-dungeon');
+        expect(peerState({ peerId: 'x', name: 'x', species: 'x', location: 'plot' })).toBe('ready');
+    });
+});

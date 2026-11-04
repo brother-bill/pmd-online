@@ -2,6 +2,13 @@
 
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): current.** The board, the quest runtime and rescue jobs
+match the code; `story-quests.ts` holds 26 quests. Two notes from doc 61:
+the quest flags are read only as the next quest's prerequisite in their own
+chain, and the lake-trio quests already give Uxie, Mesprit and Azelf a voice
+at rank 1, which an Act 2 written to [doc 68](68-four-act-spine.md) (four-act
+spine, draft) may need to move or rewrite.
+
 Three quest surfaces, one shared runtime:
 
 1. **Daily bulletin board** — procedurally generated rescue missions, reset daily (server-seeded).

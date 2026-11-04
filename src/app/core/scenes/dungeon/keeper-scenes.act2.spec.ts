@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import {
+    isKeeperDirection,
+    keeperCastMember,
+    keeperSceneKeys,
+    readKeeperConditions,
+    resolveKeeperBlock,
+    type KeeperBeat,
+    type KeeperCondition,
+} from './keeper-scene';
+import {
+    ACT2_KEEPER_SCENES,
+    CHIME_NORTHERN_RANGE_FLAG,
+    HO_OH_FIRST,
+    LATIAS_FIRST,
+    LATIAS_HOME_CHOICE_ID,
+    LATIOS_FIRST,
+    TEAM_RASCAL_CHASE,
+} from './keeper-scenes.act2';
+import { CHIME_GUEST, storyGuestFor } from './story-guests';
+
+const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
+const directionsOf = (beats: readonly KeeperBeat[]) => beats.filter(isKeeperDirection);
+
+async function holdsFor(
+    spec: typeof HO_OH_FIRST,
+    state: { choices?: Record<string, string>; cleared?: string[]; flags?: string[] },
+): Promise<(condition: KeeperCondition) => boolean> {
+    return readKeeperConditions(
+        spec,
+        {
+            getChoice: async id => state.choices?.[id] ?? null,
+            getStoryFlag: async flag => state.flags?.includes(flag) ?? false,
+            hasBeat: async () => false,
+        },
+        id => state.cleared?.includes(id) ?? false,
+    );
+}
+
+describe("Act 2's Keeper scenes (doc 68 §2.3, §2.4)", () => {
+    it('Ho-Oh hears the beasts only when all three were met', async () => {
+        const two = await holdsFor(HO_OH_FIRST, { cleared: ['lightning-field', 'deep-dark-crater'] });
+        expect(keysOf(resolveKeeperBlock(HO_OH_FIRST.intro, two))).not.toContain('story.keeper.ho-oh.first.beasts.1');
+        const three = await holdsFor(HO_OH_FIRST, { cleared: ['lightning-field', 'deep-dark-crater', 'northwind-field'] });
+        expect(keysOf(resolveKeeperBlock(HO_OH_FIRST.intro, three))).toContain('story.keeper.ho-oh.first.beasts.1');
+    });
+
+    it('Raikou interrupts Ho-Oh when told to go, entering and leaving as a cast member', async () => {
+        const go = await holdsFor(HO_OH_FIRST, { choices: { 'raikou-wait': 'go' } });
+        const intro = resolveKeeperBlock(HO_OH_FIRST.intro, go);
+        expect(directionsOf(intro)).toEqual([{ enter: 'raikou' }, { leave: 'raikou' }]);
+        expect(keeperCastMember(HO_OH_FIRST, 'cast:raikou')?.species).toBe('Raikou');
+        const wait = await holdsFor(HO_OH_FIRST, { choices: { 'raikou-wait': 'forever' } });
+        expect(directionsOf(resolveKeeperBlock(HO_OH_FIRST.intro, wait))).toEqual([]);
+    });
+
+    it('asks the faraway-ember choice after the fight, not before', () => {
+        expect(HO_OH_FIRST.choice).toBeUndefined();
+        expect(HO_OH_FIRST.outroChoice?.id).toBe('faraway-ember');
+        expect(keeperSceneKeys(HO_OH_FIRST)).toEqual(expect.arrayContaining(['story.keeper.ho-oh.first.ember.ask', 'story.keeper.ho-oh.first.ember.leave.1']));
+    });
+
+    it('Latias is unseen, and her choice is latias-home', () => {
+        expect(LATIAS_FIRST.mood).toBe('unseen');
+        expect(LATIAS_FIRST.outroChoice?.id).toBe(LATIAS_HOME_CHOICE_ID);
+        expect(LATIAS_FIRST.outroChoice?.options).toEqual(['stay', 'come']);
+    });
+
+    it('Latios varies by latias-home, in a grey arena', async () => {
+        expect(LATIOS_FIRST.wash).toBe('graypatch');
+        const came = await holdsFor(LATIOS_FIRST, { choices: { [LATIAS_HOME_CHOICE_ID]: 'come' } });
+        const stayed = await holdsFor(LATIOS_FIRST, { choices: { [LATIAS_HOME_CHOICE_ID]: 'stay' } });
+        expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.intro, came))).toContain('story.keeper.latios.first.come.1');
+        expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.intro, stayed))).toContain('story.keeper.latios.first.stay.1');
+        expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.intro, stayed))).not.toContain('story.keeper.latios.first.come.1');
+    });
+
+    it("thanks Chime after Latios only when Chime came along", async () => {
+        const withChime = await holdsFor(LATIOS_FIRST, { flags: [CHIME_NORTHERN_RANGE_FLAG] });
+        const without = await holdsFor(LATIOS_FIRST, {});
+        expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.after ?? [], withChime))).toEqual(['story.keeper.latios.first.after.chime']);
+        expect(keysOf(resolveKeeperBlock(LATIOS_FIRST.after ?? [], without))).toEqual([]);
+    });
+
+    it('Team Rascal escape one by one, Sableye first, and the report choice is the Partner\'s', async () => {
+        const holds = await holdsFor(TEAM_RASCAL_CHASE, {});
+        expect(directionsOf(resolveKeeperBlock(TEAM_RASCAL_CHASE.outro, holds))).toEqual([
+            { leave: 'keeper' },
+            { leave: 'zangoose' },
+            { leave: 'nib' },
+        ]);
+        expect(TEAM_RASCAL_CHASE.cast?.every(member => member.present)).toBe(true);
+        expect(TEAM_RASCAL_CHASE.outroChoice).toMatchObject({ id: 'rascal-report', asker: 'partner', options: ['report', 'let'] });
+    });
+
+    it('names every key under story.*', () => {
+        for (const [name, spec] of Object.entries(ACT2_KEEPER_SCENES)) {
+            for (const key of keeperSceneKeys(spec)) expect(key.startsWith('story.'), `${name}: ${key}`).toBe(true);
+        }
+    });
+});
+
+describe('story guests (doc 68 §1.1)', () => {
+    const due = (beat: string) => beat === 'act2.latios';
+    const none = () => false;
+
+    it('Chime joins on floor 1 of Northern Range, solo, while Latios is due', () => {
+        expect(storyGuestFor({ dungeonId: 'northern-range', floor: 1, solo: true, beatDue: due, carried: none })).toEqual({ guest: CHIME_GUEST, mode: 'join' });
+    });
+
+    it('carries through the stairs, and stays gone once it fainted', () => {
+        expect(storyGuestFor({ dungeonId: 'northern-range', floor: 3, solo: true, beatDue: due, carried: id => id === CHIME_GUEST.id })?.mode).toBe('carry');
+        expect(storyGuestFor({ dungeonId: 'northern-range', floor: 3, solo: true, beatDue: due, carried: none })).toBeNull();
+    });
+
+    it('never comes in a party, elsewhere, or once Latios is met', () => {
+        expect(storyGuestFor({ dungeonId: 'northern-range', floor: 1, solo: false, beatDue: due, carried: none })).toBeNull();
+        expect(storyGuestFor({ dungeonId: 'mt-faraway', floor: 1, solo: true, beatDue: () => true, carried: none })).toBeNull();
+        expect(storyGuestFor({ dungeonId: 'northern-range', floor: 1, solo: true, beatDue: () => false, carried: none })).toBeNull();
+    });
+});

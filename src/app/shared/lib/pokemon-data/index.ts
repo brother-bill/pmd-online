@@ -5,6 +5,7 @@ export type {
     PMDMoveTarget,
     PMDAnimationType,
     PMDBeamShape,
+    PMDVfxAnchor,
     PMDStatStages,
     PMDDamageContext,
     PMDDamageResult,
@@ -30,6 +31,7 @@ export {
     describeMove,
     moveDetails,
     classifyMove,
+    inferVfxAnchor,
     pmdGenerations,
 } from './pmd-move-adapter';
 export type { CanonMoveRange } from './pmd-canon-ranges';

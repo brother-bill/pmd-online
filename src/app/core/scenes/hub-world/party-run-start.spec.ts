@@ -132,4 +132,28 @@ describe('startPartyRun — one first-clear cap per run', () => {
         expect(sent[0].extras.missionPlan).toEqual({ dungeonId: DEF.id, entries: [] });
         expect(run.missionPlan()).toEqual({ dungeonId: DEF.id, entries: [] });
     });
+
+    it('carries the boss beat the starter’s save plays, so followers play the same scene (doc 68 §3.8)', async () => {
+        const withStory = { ...deps(true, {}), story: { bossBeatAt: async () => 'act2.uxie' } };
+        await startPartyRun(withStory, DEF.id);
+        expect(sent[0].extras.storyBeat).toBe('act2.uxie');
+        expect(run.describeForParty(1)?.storyBeat).toBe('act2.uxie');
+
+        const none = { ...deps(true, {}), story: { bossBeatAt: async () => null } };
+        await startPartyRun(none, DEF.id);
+        // "None" is said, not left out: a follower must not fall back to its own beat.
+        expect(sent[1].extras.storyBeat).toBe('');
+        expect(sent[1].extras.storyFloors).toEqual([]);
+    });
+
+    it('carries the starter’s mid-run encounters, and drops one once it is settled (doc 70 §8.1)', async () => {
+        const story = { bossBeatAt: async () => null, floorBeatsAt: async () => ['act3.corsola-bound'] };
+        await startPartyRun({ ...deps(true, {}), story }, DEF.id);
+        expect(sent[0].extras.storyFloors).toEqual(['act3.corsola-bound']);
+        expect(run.partyStory()?.floors).toEqual(['act3.corsola-bound']);
+        expect(run.describeForParty(12)?.storyFloors).toEqual(['act3.corsola-bound']);
+        // Freed mid-run: a rejoiner is no longer told to stage it.
+        run.settleFloorBeat('act3.corsola-bound');
+        expect(run.describeForParty(12)?.storyFloors).toEqual([]);
+    });
 });

@@ -142,7 +142,9 @@ describe('dialog chrome budget', () => {
     it('projects chrome into frame-owned regions, head then body then foot, then the X', () => {
         const { frame, head, shell, body, foot, close } = render();
         expect(close).not.toBeNull();
-        expect(Array.from(frame.children)).toEqual([head, shell, foot, close]);
+        const band = frame.querySelector<HTMLElement>('.frame-head-band')!;
+        expect(band.getAttribute('aria-hidden')).toBe('true');
+        expect(Array.from(frame.children)).toEqual([head, band, shell, foot, close]);
         expect(shell.contains(body)).toBe(true);
         // The title the frame renders itself and the projected header share
         // one region…
@@ -154,10 +156,11 @@ describe('dialog chrome budget', () => {
         // …and every footer node lands in the foot, not just the first.
         expect(foot.querySelector('.hint')).not.toBeNull();
         expect(foot.querySelector('.leave')).not.toBeNull();
-        // The X is in neither chrome region, and out of flow over the corner.
+        // The X is in neither chrome region: it is placed in the header
+        // row's own grid column, so it takes no space from the head's content.
         expect(head.contains(close)).toBe(false);
         expect(foot.contains(close)).toBe(false);
-        expect(FRAME_SOURCE).toMatch(/\.frame-close\s*\{[^}]*position:\s*absolute;/);
+        expect(FRAME_SOURCE).toMatch(/\.frame-close\s*\{[^}]*grid-area:\s*close;/);
     });
 
     it('an unused region holds nothing at all, so it collapses on its own', () => {
@@ -206,6 +209,21 @@ describe('dialog chrome budget', () => {
     it('leaves the body as the flex child that grows', () => {
         expect(FRAME_SOURCE).toMatch(/\.frame-body\s*\{[^}]*flex:\s*1;/);
         expect(FRAME_SOURCE).toMatch(/:host\s*\{[^}]*max-height:\s*calc\(92dvh/);
+        // The frame is a grid now (the X's header column): the body's row is
+        // the flexible one, and the max-height still clamps it.
+        expect(FRAME_SOURCE).toMatch(/grid-template-rows:\s*auto minmax\(0, 1fr\) auto;/);
+    });
+
+    it('draws the modern panel by default and the ornate 9-slice only when asked', () => {
+        const { frame } = render();
+        expect(frame.classList.contains('classic')).toBe(false);
+        // Modern: a chrome-sized hairline and radius, no border-image.
+        const host = /:host \{([\s\S]*?)\n {12}\}/.exec(FRAME_SOURCE)![1];
+        expect(host).toMatch(/--pmd-frame-edge: calc\(1px \* var\(--ui-chrome, 1\)\);/);
+        expect(host).toMatch(/--pmd-frame-radius: calc\(12px \* var\(--ui-chrome, 1\)\);/);
+        expect(host).not.toMatch(/border-image/);
+        // Classic keeps the main menu's 9-slice.
+        expect(FRAME_SOURCE).toMatch(/:host\(\.classic\) \{[^}]*border-image: var\(--pmd-menu-border\);/);
     });
 
     describe('size="full"', () => {
@@ -263,10 +281,14 @@ describe('dialog chrome budget', () => {
             );
             // …and it cuts the panel padding: that padding is the other
             // half of "not much space to work with".
-            const padding = /padding:\s*(\d+)px\s+(\d+)px/.exec(declarations);
-            expect(padding, 'size="full" must state its own padding').not.toBeNull();
-            expect(Number(padding![1])).toBeLessThan(14);
-            expect(Number(padding![2])).toBeLessThan(18);
+            // (The frame's padding is its two tokens; a full frame restates
+            // them, in chrome px like the base's 12 and 16.)
+            const padY = /--pmd-frame-pad-y:\s*calc\((\d+)px \* var\(--ui-chrome, 1\)\)/.exec(declarations);
+            const padX = /--pmd-dialog-pad-x:\s*calc\((\d+)px \* var\(--ui-chrome, 1\)\)/.exec(declarations);
+            expect(padY, 'size="full" must state its own padding').not.toBeNull();
+            expect(padX, 'size="full" must state its own padding').not.toBeNull();
+            expect(Number(padY![1])).toBeLessThan(12);
+            expect(Number(padX![1])).toBeLessThan(16);
         });
     });
 

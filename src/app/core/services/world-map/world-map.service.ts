@@ -1,42 +1,70 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import type { DialogRef } from '@angular/cdk/dialog';
+import { firstValueFrom } from 'rxjs';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
+import {
+    SetOutDialogComponent,
+    type SetOutResult,
+    type SetOutVisit,
+} from '../../../shared/components/dialog/set-out-dialog/set-out-dialog.component';
+import { DialogService } from '../dialog/dialog.service';
+import { WorldMapArtService } from './world-map-art.service';
+
+/** The gate's answer is a region visit (R2), not a place to enter. */
+export function isRegionVisit(result: DungeonDef | SetOutVisit | undefined): result is SetOutVisit {
+    return !!result && 'kind' in result && result.kind === 'visit';
+}
 
 /**
- * The dungeon gate's world map (doc 41), as a bridge between the scene that
- * asks for it and the overlay that draws it — the `HubMenuService` shape.
+ * The square's gate door: Set Out Exploring (doc 69 §4).
  *
- * The map is a design-space overlay, not a CDK dialog (doc 41 §3.1), so it
- * does NOT count toward `DialogService.hasOpenDialogs()`. Scenes read
- * `isOpen` instead and OR it into their own input gate
- * (`DistrictScene.isUiCaptured`), exactly as they do the Tab menu.
+ * Since the owner's playtest of 2026-11-03 the world map is the gate's own
+ * Map view (a List / Map toggle in its header), not a second overlay the
+ * gate closed itself to open, so "how do I get back to Set Out Exploring
+ * from the map" has no answer to give: you never left it. The old
+ * design-space overlay (doc 41) and its dungeon list are gone.
  *
- * `open()` resolves with what the gate dialog always closed with: the chosen
- * `DungeonDef`, the Pit/Raid id-only sentinel, or undefined for "backed out".
- * The launch path downstream of that promise does not change (§7.2).
+ * `openGate()` resolves with what the gate closes with: the chosen
+ * `DungeonDef`, the Pit/Raid id-only sentinel, a `SetOutVisit` (R2), or
+ * undefined for "backed out". `isOpen` stays true while the gate is up, for
+ * the scenes that OR it into their input gates; `close()` takes it down (a
+ * scene handoff).
  */
 @Injectable({ providedIn: 'root' })
 export class WorldMapService {
+    private readonly dialogs = inject(DialogService);
+    private readonly art = inject(WorldMapArtService);
+
     private readonly _isOpen = signal(false);
     readonly isOpen = this._isOpen.asReadonly();
 
-    private settle?: (result: DungeonDef | undefined) => void;
+    private ref: DialogRef<SetOutResult, SetOutDialogComponent> | null = null;
 
-    /** Show the map; resolves once the player picks a door or backs out. */
-    open(): Promise<DungeonDef | undefined> {
-        // A second ask while it is up gets the first one's answer, never a
-        // stranded promise.
-        this.settle?.(undefined);
+    /** Open Set Out Exploring; resolves with its answer. A second ask while it is up waits on the same gate. */
+    async openGate(): Promise<DungeonDef | SetOutVisit | undefined> {
+        // The Map view's painting, in flight before anyone presses Map. The
+        // square starts it on arrival; this covers a gate opened before that
+        // landed (a cold cache, a slow CDN). A no-op once started.
+        this.art.ensureLoaded();
+        const ref =
+            this.ref ??
+            this.dialogs.open<SetOutDialogComponent, never, SetOutResult>(SetOutDialogComponent, {
+                ariaModal: true,
+            });
+        this.ref = ref;
         this._isOpen.set(true);
-        return new Promise(resolve => {
-            this.settle = resolve;
-        });
+        try {
+            return await firstValueFrom(ref.closed);
+        } finally {
+            if (this.ref === ref) {
+                this.ref = null;
+                this._isOpen.set(false);
+            }
+        }
     }
 
-    /** The overlay's half: take the map down and answer whoever opened it. */
-    close(result?: DungeonDef): void {
-        const settle = this.settle;
-        this.settle = undefined;
-        this._isOpen.set(false);
-        settle?.(result);
+    /** Take the gate down with no answer (a scene handoff). */
+    close(): void {
+        this.ref?.close();
     }
 }

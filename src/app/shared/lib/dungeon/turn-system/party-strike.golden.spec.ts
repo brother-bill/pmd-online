@@ -65,6 +65,13 @@ const SCRIPT: {
     { seq: 8, intent: { direction: 'right' }, confused: true },
 ];
 
+/** A log entity ref (`{ ref, name }`, doc 69 §5.1) and nothing else. */
+function isPinnedRef(value: unknown): value is { ref: string; name: string } {
+    if (typeof value !== 'object' || value === null) return false;
+    const keys = Object.keys(value);
+    return keys.length === 2 && 'ref' in value && 'name' in value;
+}
+
 describe('party strike golden (doc 55 §4.3)', () => {
     function runScript(): unknown[] {
         // A host stream that is already seeded, as a real floor's is — the
@@ -99,9 +106,14 @@ describe('party strike golden (doc 55 §4.3)', () => {
     it('pins the golden outcome (regenerate via pnpm test:goldens:update)', () => {
         // `logTo` (doc 55 §4.2) only says which of the log's lines are each
         // hit's, for the observer's playback; it is no part of the combat
-        // this pins, so it is left out of the fixture.
+        // this pins, so it is left out of the fixture. A log param's side
+        // (doc 69 §5.1, `{ ref, name }`) is the HUD's colour, not combat
+        // either: it is pinned as the name it prints.
         const entries = JSON.parse(
-            JSON.stringify(runScript(), (key, value: unknown) => (key === 'logTo' ? undefined : value)),
+            JSON.stringify(runScript(), (key, value: unknown) => {
+                if (key === 'logTo') return undefined;
+                return isPinnedRef(value) ? value.name : value;
+            }),
         ) as unknown[];
         if (UPDATE_GOLDENS) {
             writeFileSync(GOLDEN_PATH, JSON.stringify(entries, null, 2) + '\n');

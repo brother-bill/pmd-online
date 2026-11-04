@@ -5,6 +5,7 @@ import type { GateSnapshot } from '../../../shared/lib/progression/gate';
 import { buildGateSnapshot } from '../progression/gate-snapshot';
 import {
     TOWN_FEATURES,
+    isFeatureListed,
     isFeatureRemembered,
 } from '../../../shared/config/town-features';
 import type { TownFeatureDef, TownFeatureId } from '../../../shared/config/town-features';
@@ -78,10 +79,14 @@ export class FeatureGateService {
         }
     }
 
-    /** The Charter page's rows, in registry order. */
+    /** The Charter page's rows, in registry order: the ones this save lists (`visible`). */
     async snapshot(): Promise<TownFeatureState[]> {
         const states = await this.refresh();
-        return TOWN_FEATURES.map(def => ({ def, remembered: states[def.id] }));
+        const snapshot = TOWN_FEATURES.some(def => def.visible) ? await this.buildSnapshot() : null;
+        return TOWN_FEATURES.filter(def => !snapshot || isFeatureListed(def, snapshot)).map(def => ({
+            def,
+            remembered: states[def.id],
+        }));
     }
 
     private async evaluate(): Promise<Readonly<Record<TownFeatureId, boolean>>> {

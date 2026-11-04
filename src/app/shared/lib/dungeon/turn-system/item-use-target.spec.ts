@@ -14,7 +14,7 @@ import { getItemDef } from '../../../config/item-registry';
 import { EventBus, AppEvents } from '../../../events';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, toLogLine, type LogLine, type LogParams } from './log-line';
 
 /**
  * Using an item ON a chosen party member (owner, 2026-09-21).
@@ -236,7 +236,7 @@ describe('useItem — targets that must not be honoured', () => {
         // The escape is the USER's, whatever the action carried.
         expect(h.logged).toContainEqual({
             key: 'dungeon.log.item.escape',
-            params: { name: 'Charmander', item: 'Escape Orb' },
+            params: { name: entityRef('self', 'Charmander'), item: 'Escape Orb' },
         });
     });
 
@@ -320,7 +320,7 @@ describe('useItem — a muzzle belongs to the eater, not the bag', () => {
         expect(await h.handler.useItem('oran_berry', leader, h.context, 'ally-1')).toBe(false);
         expect(h.logged).toContainEqual({
             key: 'dungeon.log.status.muzzled.blocked',
-            params: { name: 'Bulbasaur', item: 'Oran Berry' },
+            params: { name: entityRef('ally', 'Bulbasaur'), item: 'Oran Berry' },
         });
         expect(ally.stats.hp).toBe(5);
         expect(h.count('oran_berry')).toBe(1);

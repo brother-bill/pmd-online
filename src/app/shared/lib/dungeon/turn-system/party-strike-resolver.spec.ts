@@ -30,6 +30,8 @@ import {
     partyStrikeWorld,
 } from '../../../../../testing/party-strike.harness';
 import type { CombatSheet } from '../../multiplayer/protocol';
+import { entityRef } from './log-line';
+import { printedParam } from '../../../../../testing/log-text';
 
 /**
  * The floor host resolving a teammate's strike (doc 55 §4.3, ticket 5): the
@@ -155,8 +157,8 @@ describe('resolvePartyStrike: each hit says which lines are its own (doc 55 §4.
         const targets = ['Rattata', 'Geodude', 'Zubat'];
         for (const [i, lines] of groups.perHit.entries()) {
             // Each group opens with its own target's announce, and names nobody else's target.
-            expect(lines[0]).toMatchObject({ key: 'dungeon.log.combat.used-move-on', params: { target: targets[i] } });
-            const named = lines.flatMap(line => [line.params?.['name'], line.params?.['target']]);
+            expect(lines[0]).toMatchObject({ key: 'dungeon.log.combat.used-move-on', params: { target: entityRef('foe', targets[i]) } });
+            const named = lines.flatMap(line => [printedParam(line.params?.['name']), printedParam(line.params?.['target'])]);
             expect(named.filter(name => targets.includes(name as string) && name !== targets[i])).toEqual([]);
         }
         expect(groups.perHit.flat().concat(groups.tail)).toEqual(outcome.log);

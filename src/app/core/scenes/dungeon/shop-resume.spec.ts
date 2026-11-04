@@ -65,6 +65,8 @@ describe('shop state across save/resume', () => {
         const hub = {
             run,
             session: { isActive: () => false },
+            // No story Keeper due here: the resume is not a story descent.
+            storyDirector: { bossBeatAt: async () => null },
             changeScene: vi.fn(),
         } as unknown as HubWorldScene;
         if (mode === 'story') {

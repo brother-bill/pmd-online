@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, inject, signal } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdTabStripComponent } from '../pmd-tab-strip/pmd-tab-strip.component';
@@ -11,6 +12,16 @@ import { ledgerRows, speciesComplete } from '../../../lib/home/garden';
 import type { LedgerRow } from '../../../lib/home/garden';
 import { flowerColourKey, flowerSpeciesKey } from '../../../config/flower-genetics';
 import type { FlowerSpecies } from '../../../config/flower-genetics';
+import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
+import type { StoryJournalRow, StoryJournalStatus } from '../../../lib/story/story-journal';
+
+/** The Story page's chip per status (text plus a glyph, never colour alone). */
+const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: string }>> = {
+    complete: { glyph: '🔆', key: 'story.square.log.story.state.complete' },
+    'in-progress': { glyph: '◐', key: 'story.square.log.story.state.in-progress' },
+    locked: { glyph: '···', key: 'story.square.log.story.state.locked' },
+    'coming-soon': { glyph: '✦', key: 'story.square.log.story.state.coming-soon' },
+};
 
 /**
  * The Team Log (doc 19; doc 14 §2 item 8): the book the team keeps about
@@ -58,7 +69,7 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
     selector: 'app-team-log-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, PmdTabStripComponent],
+    imports: [PmdDialogFrameComponent, PmdTabStripComponent, LibGameButtonDirective],
     template: `
         <app-pmd-dialog-frame [label]="t('story.square.log.title')" scroll="body">
             <h2 class="title" pmdDialogHeader>{{ t('story.square.log.title') }}</h2>
@@ -165,6 +176,35 @@ import type { FlowerSpecies } from '../../../config/flower-genetics';
                     }
                 </ul>
                 }
+                } @else if (tab() === 'story') {
+                <!-- The Story page (doc 68 §3.6): every campaign and whether
+                     there is story left to unlock. Read-only rows, like the
+                     Charter's. -->
+                <p class="town-hint">{{ t('story.square.log.story.hint') }}</p>
+                <ul class="features" role="list">
+                    @for (row of journal(); track row.id) {
+                    <li>
+                        <!-- Read-only like the Charter's rows (a stop for the
+                             roving walk, no click), but on the lib's card. -->
+                        <button type="button" libGameBtn variant="card" class="feature-row">
+                            <span class="feature-head">
+                                <span class="feature-name">{{ t(row.nameKey) }}</span>
+                                <span class="feature-state" [class.remembered]="row.status === 'complete'">
+                                    <span aria-hidden="true">{{ chip(row.status).glyph }}</span>
+                                    {{ t(chip(row.status).key) }}
+                                </span>
+                            </span>
+                            @if (row.status === 'in-progress') {
+                            <span class="feature-keeper">{{ progress(row) }}</span>
+                            }
+                            @if (row.blurbKey) {
+                            <span class="feature-line">{{ t(row.blurbKey) }}</span>
+                            }
+                        </button>
+                    </li>
+                    }
+                </ul>
+                <p class="town-hint">{{ t('story.square.log.story.more') }}</p>
                 } @else { @if (overheard().length === 0) {
                 <p class="town-placeholder">
                     {{ t('story.square.log.town.placeholder') }}
@@ -372,8 +412,13 @@ export class TeamLogDialogComponent {
         { key: 'charter' as const, label: this.t('story.square.log.tab.charter') },
         { key: 'garden' as const, label: this.t('story.square.log.tab.garden') },
         { key: 'town' as const, label: this.t('story.square.log.tab.town') },
+        { key: 'story' as const, label: this.t('story.square.log.tab.story') },
     ];
-    protected readonly tab = signal<'charter' | 'garden' | 'town'>('charter');
+    protected readonly tab = signal<'charter' | 'garden' | 'town' | 'story'>('charter');
+
+    /** The Story page's rows (doc 68 §3.6), read once when the dialog opens. */
+    protected readonly journal = signal<StoryJournalRow[]>([]);
+    private readonly injector = inject(Injector);
 
     /** Charter rows — the whole registry, evaluated (config-driven). */
     protected readonly rows = signal<TownFeatureState[]>([]);
@@ -411,6 +456,17 @@ export class TeamLogDialogComponent {
     >([]);
 
     constructor() {
+        // The director is resolved lazily: a spec (or a build) without the
+        // story services still gets a Team Log, with an empty Story page.
+        try {
+            void this.injector
+                .get(StoryDirectorService)
+                .journal()
+                .then(rows => this.journal.set(rows))
+                .catch(this.crashReports.reportRejection('team-log/journal'));
+        } catch {
+            this.journal.set([]);
+        }
         // Both reads are fire-and-forget: a failed one leaves its section
         // empty and is reported, never an unhandled rejection.
         void this.gates
@@ -440,6 +496,15 @@ export class TeamLogDialogComponent {
                 );
             })
             .catch(this.crashReports.reportRejection('team-log/garden'));
+    }
+
+    protected chip(status: StoryJournalStatus): { glyph: string; key: string } {
+        return JOURNAL_CHIPS[status];
+    }
+
+    protected progress(row: StoryJournalRow): string {
+        const value = this.trans.instant('story.square.log.story.progress', { done: row.done, total: row.total });
+        return typeof value === 'string' ? value : `${row.done} / ${row.total}`;
     }
 
     /** Key → prose; a missing key renders AS the key (authors see gaps). */

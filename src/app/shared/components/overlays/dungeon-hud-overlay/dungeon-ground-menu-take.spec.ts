@@ -14,6 +14,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { enNode } from '../../../../../testing/en-pack';
 
 /**
@@ -74,6 +75,8 @@ function render(arrange: Arrange = {}) {
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
+            // Solo: the Party page lists no online teammates.
+            { provide: PartySessionService, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
             {
                 provide: LibGamepadService,
@@ -162,8 +165,9 @@ describe('ground menu — Party → member → Take', () => {
         const view = render({ leader: { heldItem: 'power_band' } });
         openMember(view, 'Squirtle (you)');
 
-        // The leader's submenu is Take alone: no orders, no lead to hand over.
-        expect(view.rowLabels()).toEqual(['Take the Power Band']);
+        // The leader's submenu is Status and Take: no orders, no lead to hand over.
+        expect(view.rowLabels()).toEqual(['Status', 'Take the Power Band']);
+        view.key('ArrowDown');
         expect(view.info()).toContain('Back into the bag.');
 
         view.click('Take the Power Band');
@@ -176,6 +180,7 @@ describe('ground menu — Party → member → Take', () => {
         openMember(view, 'Charmander');
 
         expect(view.rowLabels()).toEqual([
+            'Status',
             'Tactics',
             'Switch to Charmander',
             'Take the Power Band',
@@ -220,6 +225,7 @@ describe('ground menu — Party → member → Take', () => {
 
         const take = view.row('Take the Power Band')!;
         expect(take.getAttribute('aria-disabled')).toBe('true');
+        view.key('ArrowDown');
         expect(view.info()).toContain('stuck to Squirtle');
 
         const before = view.store.messages().length;
@@ -236,7 +242,7 @@ describe('ground menu — Party → member → Take', () => {
 
         const take = view.row('Take a held item')!;
         expect(take.getAttribute('aria-disabled')).toBe('true');
-        expect(view.rowLabels()[2]).toBe('Take a held item');
+        expect(view.rowLabels()[3]).toBe('Take a held item');
 
         const before = view.store.messages().length;
         take.click();
@@ -247,10 +253,11 @@ describe('ground menu — Party → member → Take', () => {
         ]);
     });
 
-    it('Enter reaches an ally\'s Take at its new index (two steps down)', () => {
+    it('Enter reaches an ally\'s Take at its new index (three steps down)', () => {
         const view = render({ ally: { heldItem: 'power_band' } });
         openMember(view, 'Charmander');
 
+        view.key('ArrowDown');
         view.key('ArrowDown');
         view.key('ArrowDown');
         expect(view.selected()).toBe('Take the Power Band');
@@ -261,13 +268,15 @@ describe('ground menu — Party → member → Take', () => {
     it('pad confirm reaches the leader row and its Take, with no pointer at all', () => {
         const view = render({ leader: { heldItem: 'power_band' } });
         view.key('Tab');
-        // Main menu: Party is row 5.
-        for (let i = 0; i < 5; i++) view.press('dungeonGroundMenuDown');
+        // Main menu: Party is row 2 (Moves, Items, Party).
+        for (let i = 0; i < 2; i++) view.press('dungeonGroundMenuDown');
+        expect(view.selected()).toContain('Party');
         view.press('dungeonGroundMenuConfirm');
         // Party: the leader is row 0, under the cursor already.
         expect(view.selected()).toContain('Squirtle (you)');
         view.press('dungeonGroundMenuConfirm');
-        // The leader's submenu: Take is row 0, and the only row (it wraps).
+        // The leader's submenu: Status, then Take.
+        expect(view.selected()).toBe('Status');
         view.press('dungeonGroundMenuDown');
         expect(view.selected()).toBe('Take the Power Band');
         view.press('dungeonGroundMenuConfirm');

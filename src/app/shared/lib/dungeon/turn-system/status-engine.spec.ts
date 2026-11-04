@@ -16,7 +16,7 @@ import {
 import type { DungeonEntity, StatusType } from './entity-types';
 import type { TypeName } from '@pkmn/data';
 import { logTexts, pushLog } from '../../../../../testing/log-text';
-import { toLogLine, type LogLine } from './log-line';
+import { entityRef, toLogLine, type LogLine } from './log-line';
 import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
@@ -502,7 +502,7 @@ describe('status refusal feedback', () => {
         const target = makeEntity(['Fire']);
         const logged: LogLine[] = [];
         new StatusEngine().apply(target, 'burn', line => logged.push(toLogLine(line)));
-        expect(logged).toEqual([{ key, params: { name: 'Testmon' } }]);
+        expect(logged).toEqual([{ key, params: { name: entityRef('foe', 'Testmon') } }]);
         expect(logTexts(logged)).toEqual(['Testmon is unaffected!']);
     });
 });

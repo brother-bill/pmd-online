@@ -4,7 +4,14 @@ import { TestBed } from '@angular/core/testing';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { UI_PHONE_LAYOUT_QUERY } from '../../../config/ui-scale.config';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
-import { DungeonHudOverlayComponent } from './dungeon-hud-overlay.component';
+import { By } from '@angular/platform-browser';
+import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.component';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { TranslationService } from '@singularity/ngx-utils';
+import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-hud-overlay.component';
+
+/** The overlay speaks through TranslationService (its announcer): keys stand in for words. */
+const TRANSLATE = { provide: TranslationService, useValue: { instant: (key: string) => key } };
 
 /**
  * The dungeon HUD's shell (layout B of #3114, owner 2026-10-29): which
@@ -18,7 +25,7 @@ describe('DungeonHudOverlayComponent', () => {
             set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
         });
         const media = new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: phone });
-        TestBed.configureTestingModule({ providers: [media.provider()] });
+        TestBed.configureTestingModule({ providers: [media.provider(), TRANSLATE] });
         const store = TestBed.inject(DungeonTurnStore);
         const fixture = TestBed.createComponent(DungeonHudOverlayComponent);
         const host = fixture.nativeElement as HTMLElement;
@@ -32,9 +39,14 @@ describe('DungeonHudOverlayComponent', () => {
         return region ? Array.from(region.children, el => el.tagName.toLowerCase()) : [];
     }
 
-    afterEach(() => TestBed.resetTestingModule());
+    // The folds and the map size persist per device: never leak them into
+    // the next spec in this worker.
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.removeItem('pmd:ui-settings');
+    });
 
-    it('puts each piece in its region while a floor is up', () => {
+    it('puts each piece in its region while a floor is up (doc 69 §3)', () => {
         const { store, host, render } = setup();
         store.startDungeon();
         render();
@@ -42,19 +54,41 @@ describe('DungeonHudOverlayComponent', () => {
         const frame = host.querySelector('.hud-frame');
         expect(frame).not.toBeNull();
         expect(Array.from(frame!.children, el => el.classList[1])).toEqual([
-            'leader-region',
-            'map-slot',
+            'party-region',
+            'pill-slot',
             'banner-slot',
-            'rail-region',
+            'map-slot',
+            'requests-slot',
+            'bar-slot',
         ]);
-        expect(piecesIn(host, '.leader-region')).toEqual(['app-dungeon-status-panel']);
-        expect(piecesIn(host, '.map-slot')).toEqual(['app-dungeon-minimap']);
+        // The party panel (2026-11-04 round 2): the rail, the leader, the
+        // team, in one panel with its collapse tab on the right edge.
+        expect(piecesIn(host, '.party-region')).toEqual(['div']);
+        expect(piecesIn(host, '.party-region .side-wrap')).toEqual(['section', 'button']);
+        expect(host.querySelector('.side-wrap')!.getAttribute('data-hud-group')).toBe('party');
+        expect(piecesIn(host, '.side-panel')).toEqual([
+            'app-party-sidebar',
+            'app-hud-divider',
+            'app-dungeon-status-panel',
+        ]);
+        expect(piecesIn(host, '.pill-slot')).toEqual(['app-dungeon-floor-pill']);
         expect(piecesIn(host, '.banner-slot')).toEqual(['app-dungeon-floor-banner']);
-        expect(piecesIn(host, '.rail-region')).toEqual(['app-party-sidebar', 'app-dungeon-mission-tracker']);
+        expect(piecesIn(host, '.map-slot')).toEqual(['app-dungeon-minimap']);
+        expect(piecesIn(host, '.requests-slot')).toEqual(['app-dungeon-mission-tracker']);
+        // The Face strip, then the bar: move cards | gem | quick items.
+        expect(piecesIn(host, '.bar-slot')).toEqual(['div', 'div']);
+        expect(piecesIn(host, '.bar-slot .bar-top')).toEqual(['app-dungeon-hud-toolbar']);
+        expect(piecesIn(host, '.bar-slot .bottom-bar')).toEqual([
+            'app-dungeon-move-cards',
+            'app-hud-divider',
+            'app-dungeon-quick-items',
+        ]);
         // The ground menu and the damage trace place themselves, outside the frame.
         for (const tag of ['app-dungeon-ground-menu', 'app-dungeon-damage-trace']) {
             expect(host.querySelector(tag)?.parentElement, tag).toBe(host);
         }
+        // A HUD over a busy game view takes the strong focus ring.
+        expect(frame!.classList.contains('lib-game-focus-strong')).toBe(true);
     });
 
     it('renders no region when no floor is up, only the loading title', () => {
@@ -69,31 +103,30 @@ describe('DungeonHudOverlayComponent', () => {
         expect(host.querySelector('app-dungeon-floor-card')).not.toBeNull();
     });
 
-    it('folds the leader, the map and the rail with hudFolded, never the banner', () => {
+    const REGIONS = ['.party-region', '.map-slot', '.requests-slot', '.bar-slot', '.pill-slot', '.banner-slot'];
+
+    it('on a phone a scene folds the cards, the map, the requests and the bar, never the pill or banner', () => {
         const { store, host, render } = setup(true);
         store.startDungeon();
         render();
-        const folded = () =>
-            ['.leader-region', '.map-slot', '.rail-region', '.banner-slot'].map(sel =>
-                host.querySelector(sel)!.classList.contains('folded'),
-            );
-        expect(folded()).toEqual([false, false, false, false]);
+        const folded = () => REGIONS.map(sel => host.querySelector(sel)!.classList.contains('folded'));
+        expect(folded()).toEqual([false, false, false, false, false, false]);
 
         store.setCutsceneActive(true);
         render();
-        expect(folded()).toEqual([true, true, true, false]);
+        expect(folded()).toEqual([true, true, true, true, false, false]);
 
         store.setCutsceneActive(false);
         render();
-        expect(folded()).toEqual([false, false, false, false]);
+        expect(folded()).toEqual([false, false, false, false, false, false]);
     });
 
-    it('does not fold off a phone, scene or not', () => {
+    it('off a phone a scene folds only the bar, which the story box would cover', () => {
         const { store, host, render } = setup(false);
         store.startDungeon();
         store.setCutsceneActive(true);
         render();
-        expect(host.querySelectorAll('.hud-region.folded')).toHaveLength(0);
+        expect(Array.from(host.querySelectorAll('.hud-region.folded'), el => el.classList[1])).toEqual(['bar-slot']);
     });
 
     it('marks the frame .phone for the children to compact on, and follows the screen', () => {
@@ -108,7 +141,7 @@ describe('DungeonHudOverlayComponent', () => {
         expect(frame().classList.contains('phone')).toBe(false);
     });
 
-    it('keeps the frame above the HUD dock and bounds the rail to it', () => {
+    it('keeps the frame above the HUD dock and bounds the side columns to it', () => {
         const { store, render } = setup();
         store.startDungeon();
         render();
@@ -120,13 +153,245 @@ describe('DungeonHudOverlayComponent', () => {
         expect(frame).toMatch(
             /bottom:\s*calc\(16px \+ (?:calc\()?var\(--hud-dock-block-size, 0px\) \/ var\(--ui-scale, 1\)/,
         );
-        const rail = rule(/\.rail-region\[[^\]]+\]/);
-        expect(rail).toMatch(/max-height:\s*100%/);
-        expect(rail).toMatch(/overflow:\s*hidden/);
-        // Held sideways on a touch screen the dock is top-right: the rail starts under it.
+        expect(frame).toMatch(/grid-template-areas:\s*"party pill map"\s*"party banner map"\s*"party \. requests"\s*"bar bar bar"/);
+        for (const region of [/\.party-region\[[^\]]+\]/, /\.map-slot\[[^\]]+\]/, /\.requests-slot\[[^\]]+\]/]) {
+            const body = rule(region);
+            // The party column also gives way to the bottom-left log's
+            // height (doc 69 §3 [F], H8): 100% less what of the log rises
+            // above the bar row.
+            expect(body, region.source).toMatch(
+                region.source.includes('party')
+                    ? /max-height:\s*calc\(100% - max\(0px,[^;]*--hud-dock-start-block-size/
+                    : /max-height:\s*100%/,
+            );
+            expect(body, region.source).toMatch(/overflow:\s*hidden/);
+        }
+        // Held sideways on a touch screen the dock is top-right: the map starts under it.
         expect(css).toMatch(
-            /@media \(hover: ?none\) and \(pointer: ?coarse\) and \(orientation: ?landscape\)\s*\{[^@]*\.rail-region\[[^\]]+\]\s*\{[^}]*margin-top:\s*calc\((?:calc\()?var\(--hud-dock-block-size/,
+            /@media \(hover: ?none\) and \(pointer: ?coarse\) and \(orientation: ?landscape\)\s*\{[^@]*\.map-slot\[[^\]]+\]\s*\{[^}]*margin-top:\s*calc\(var\(--hud-dock-block-size/,
         );
+    });
+
+    it('passes the remembered minimap size to the map, and M cycles it', () => {
+        const { store, host, render, fixture } = setup();
+        store.startDungeon();
+        render();
+        const ui = TestBed.inject(UiSettingsService);
+        const size = () => fixture.debugElement.query(By.css('app-dungeon-minimap')).properties['size'];
+        expect(size()).toBe('small');
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true }));
+        render();
+        expect(ui.dungeonHudPrefs(false).minimap).toBe('large');
+        expect(size()).toBe('large');
+        expect(host).toBeTruthy();
+    });
+});
+
+describe('the HUD keys (doc 69 §6.2)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.removeItem('pmd:ui-settings');
+    });
+
+    const live = {
+        dungeonActive: true,
+        dialogOpen: false,
+        groundMenuOpen: false,
+        moveWheelOpen: false,
+        cutscene: false,
+    };
+    const key = (init: KeyboardEventInit) => new KeyboardEvent('keydown', { bubbles: true, ...init });
+
+    it('answer while walking, Shift included (Shift+digit is a quick item)', () => {
+        expect(hudKeysLive(key({ key: '1', code: 'Digit1' }), live)).toBe(true);
+        expect(hudKeysLive(key({ key: '!', code: 'Digit1', shiftKey: true }), live)).toBe(true);
+    });
+
+    it('stand down for anything that owns input, a modifier, a repeat or a text field', () => {
+        const press = key({ key: '1', code: 'Digit1' });
+        for (const owner of ['dungeonActive', 'dialogOpen', 'groundMenuOpen', 'moveWheelOpen', 'cutscene'] as const) {
+            const state = { ...live, [owner]: owner === 'dungeonActive' ? false : true };
+            expect(hudKeysLive(press, state), owner).toBe(false);
+        }
+        expect(hudKeysLive(key({ key: '1', code: 'Digit1', ctrlKey: true }), live)).toBe(false);
+        expect(hudKeysLive(key({ key: '1', code: 'Digit1', repeat: true }), live)).toBe(false);
+        const input = document.createElement('input');
+        document.body.append(input);
+        const typed = key({ key: '1', code: 'Digit1' });
+        Object.defineProperty(typed, 'target', { value: input });
+        expect(hudKeysLive(typed, live)).toBe(false);
+        input.remove();
+    });
+
+    it('P, J and L fold the team cards, the requests and the log (H8)', () => {
+        TestBed.overrideComponent(DungeonHudOverlayComponent, {
+            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+        });
+        TestBed.configureTestingModule({
+            providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
+        });
+        const store = TestBed.inject(DungeonTurnStore);
+        const ui = TestBed.inject(UiSettingsService);
+        const fixture = TestBed.createComponent(DungeonHudOverlayComponent);
+        store.startDungeon();
+        fixture.detectChanges();
+        const press = (k: string, code: string) => {
+            const event = key({ key: k, code, cancelable: true });
+            document.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        expect(press('p', 'KeyP')).toBe(true);
+        expect(ui.dungeonHudPrefs(false).partyCards).toBe('collapsed');
+        expect(press('j', 'KeyJ')).toBe(true);
+        expect(ui.dungeonHudPrefs(false).requests).toBe('collapsed');
+        const log = ui.dungeonHudPrefs(false).log;
+        expect(press('l', 'KeyL')).toBe(true);
+        expect(ui.dungeonHudPrefs(false).log).not.toBe(log);
+        // A key the ground menu holds input for does nothing here.
+        store.setGroundMenuOpen(true);
+        expect(press('p', 'KeyP')).toBe(false);
+        expect(ui.dungeonHudPrefs(false).partyCards).toBe('collapsed');
+    });
+});
+
+describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.removeItem('pmd:ui-settings');
+        document.body.innerHTML = '';
+    });
+
+    /** The overlay with its pieces stubbed, and real buttons put in two groups. */
+    function setup() {
+        TestBed.overrideComponent(Overlay, { set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+        TestBed.configureTestingModule({
+            providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
+        });
+        const store = TestBed.inject(DungeonTurnStore);
+        const fixture = TestBed.createComponent(Overlay);
+        document.body.append(fixture.nativeElement);
+        store.startDungeon();
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const button = (group: string, id: string) => {
+            const b = document.createElement('button');
+            b.id = id;
+            host.querySelector(`[data-hud-group="${group}"]`)!.append(b);
+            return b;
+        };
+        const map = button('toolbar', 'map');
+        const team = button('toolbar', 'team');
+        team.tabIndex = -1;
+        const card = button('moves', 'card');
+        const game = document.createElement('canvas');
+        game.tabIndex = 0;
+        document.body.append(game);
+        game.focus();
+        const f6 = () => {
+            const e = new KeyboardEvent('keydown', { key: 'F6', code: 'F6', bubbles: true, cancelable: true });
+            document.dispatchEvent(e);
+            return e;
+        };
+        return { store, fixture, host, map, team, card, game, f6, overlay: fixture.componentInstance };
+    }
+
+    it('F6 enters on the toolbar, walks the groups, and hands the game back past the last', () => {
+        const { store, host, map, card, game, f6, overlay } = setup();
+        expect(f6().defaultPrevented).toBe(true);
+        expect(store.hudFocusActive()).toBe(true);
+        expect(document.activeElement).toBe(map);
+        expect(overlay.activeFocusGroup()).toBe('toolbar');
+        f6();
+        expect(document.activeElement).toBe(card);
+        // The party group always has its collapse tab
+        f6();
+        expect(document.activeElement).toBe(host.querySelector('.side-collapse'));
+        expect(overlay.activeFocusGroup()).toBe('party');
+        f6();
+        expect(store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(game);
+    });
+
+    it('collapses the party panel from its tab, saying its state and what it controls', () => {
+        const { host, fixture } = setup();
+        const tab = host.querySelector<HTMLButtonElement>('.side-collapse')!;
+        const panel = host.querySelector('#dhud-side-panel')!;
+        expect(tab.getAttribute('aria-controls')).toBe('dhud-side-panel');
+        expect(tab.getAttribute('aria-expanded')).toBe('true');
+        expect(tab.getAttribute('aria-label')).toBe('dungeon.hud.side.collapse');
+        tab.click();
+        fixture.detectChanges();
+        expect(tab.getAttribute('aria-expanded')).toBe('false');
+        expect(tab.getAttribute('aria-label')).toBe('dungeon.hud.side.expand');
+        expect(panel.classList.contains('compact')).toBe(true);
+        // Remembered per device (DungeonHudPrefs.partyCards)
+        expect(TestBed.inject(UiSettingsService).dungeonHudPrefs(false).partyCards).toBe('collapsed');
+        tab.click();
+        fixture.detectChanges();
+        expect(tab.getAttribute('aria-expanded')).toBe('true');
+        expect(panel.classList.contains('compact')).toBe(false);
+    });
+
+    it('Escape leaves the mode, puts focus back, and is not passed on (the ground menu would open)', () => {
+        const { store, game, f6 } = setup();
+        f6();
+        const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        let reached = false;
+        const later = () => (reached = true);
+        document.addEventListener('keydown', later);
+        document.dispatchEvent(esc);
+        document.removeEventListener('keydown', later);
+        expect(store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(game);
+        expect(reached).toBe(false);
+    });
+
+    it('the pad: the toggle steps, the d-pad walks as arrows, A presses, B leaves', () => {
+        const { store, map, game, overlay } = setup();
+        overlay.onFocusPad(HUD_FOCUS_PAD.TOGGLE);
+        expect(document.activeElement).toBe(map);
+        const keys: string[] = [];
+        map.addEventListener('keydown', e => keys.push(e.key));
+        overlay.onFocusPad(HUD_FOCUS_PAD.RIGHT);
+        expect(keys).toEqual(['ArrowRight']);
+        let clicked = 0;
+        map.addEventListener('click', () => clicked++);
+        overlay.onFocusPad(HUD_FOCUS_PAD.CONFIRM);
+        expect(clicked).toBe(1);
+        overlay.onFocusPad(HUD_FOCUS_PAD.BACK);
+        expect(store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).toBe(game);
+    });
+
+    it('focus leaving every group ends the mode; a floor going down ends it too', () => {
+        const { store, game, f6, fixture } = setup();
+        f6();
+        game.focus();
+        expect(store.hudFocusActive()).toBe(false);
+        f6();
+        expect(store.hudFocusActive()).toBe(true);
+        store.endDungeon();
+        fixture.detectChanges();
+        expect(store.hudFocusActive()).toBe(false);
+    });
+
+    it('does not enter over the ground menu or a scene', () => {
+        const { store, f6 } = setup();
+        store.setGroundMenuOpen(true);
+        f6();
+        expect(store.hudFocusActive()).toBe(false);
+        store.setGroundMenuOpen(false);
+        store.setCutsceneActive(true);
+        f6();
+        expect(store.hudFocusActive()).toBe(false);
+    });
+
+    it('keeps one polite status region mounted for the announcer', () => {
+        const { host } = setup();
+        const regions = host.querySelectorAll('[role="status"].hud-announcer');
+        expect(regions).toHaveLength(1);
+        expect(regions[0].getAttribute('aria-live')).toBe('polite');
+        expect(regions[0].classList.contains('sr-only')).toBe(true);
     });
 });
 
@@ -211,8 +476,8 @@ describe('_dungeon-hud-chrome.scss', () => {
         const rule = emitted();
         const panel = rule('.dhud-probe-panel');
         expect(panel).toMatch(/background:\s*var\(--dhud-panel-bg\)/);
-        expect(panel).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
-        expect(panel).toMatch(/border-radius:\s*6px/);
+        expect(panel).toMatch(/border:\s*1px solid var\(--dhud-frame-soft\)/);
+        expect(panel).toMatch(/border-radius:\s*12px/);
         expect(panel).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-text\)/);
         expect(rule('.dhud-probe-plate')).toMatch(/background:\s*var\(--dhud-plate-bg\)/);
     });
@@ -224,7 +489,7 @@ describe('_dungeon-hud-chrome.scss', () => {
         expect(header).toMatch(/font-size:\s*calc\(20px \* var\(--ui-font-scale, 1\)\)/);
         expect(header).toMatch(/line-height:\s*1\.2(?:;|\s|$)/);
         // `left`: the strip's first cell, so only its left corners round.
-        expect(header).toMatch(/border-radius:\s*4px 0 0 4px/);
+        expect(header).toMatch(/border-radius:\s*11px 0 0 11px/);
     });
 
     it('draws a track and a fill in every tone from the tokens', () => {

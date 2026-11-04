@@ -21,6 +21,7 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
+import { HudIconComponent } from '../dungeon-hud-overlay/hud-icon.component';
 import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -63,6 +64,14 @@ import { sceneClaimsEnter, WORLD_SCENES } from '../../../config/scene-registry';
 import { rankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
+import type { HudDockSide } from '../hud-dock/hud-dock.service';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { keyName } from '../../dialog/controls-dialog/controls-labels';
+import { dungeonLogView, LOG_TONE_GLYPHS, type DungeonLogView } from './dungeon-log-view';
 
 /** Gamepad actions — chat-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -176,6 +185,7 @@ const LOG_STICK_EPSILON_PX = 24;
         RankBadgeComponent,
         NgTemplateOutlet,
         HudDockItemDirective,
+        HudIconComponent,
     ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
@@ -224,12 +234,14 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.with-keyboard]="keyboardOpen()"
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
-            [class.placed]="!!position()"
-            [class.idle]="logIdle()"
-            [style.left.px]="position()?.x ?? null"
-            [style.top.px]="position()?.y ?? null"
-            [style.right]="position() ? 'auto' : null"
-            [style.bottom]="position() ? 'auto' : null"
+            [class.log-folded]="logFolded()"
+            [class.dock-start]="inDock && dockSide() === 'start'"
+            [class.placed]="!!parkedAt()"
+            [class.idle]="logIdle() && !store.dungeonActive()"
+            [style.left.px]="parkedAt()?.x ?? null"
+            [style.top.px]="parkedAt()?.y ?? null"
+            [style.right]="parkedAt() ? 'auto' : null"
+            [style.bottom]="parkedAt() ? 'auto' : null"
             tabindex="-1"
             data-lib-focus-target
             (keydown)="onPanelKeydown($event)"
@@ -241,7 +253,27 @@ const LOG_STICK_EPSILON_PX = 24;
                  takes no pointer events at all — the owner's "no input, out
                  of the way" state cannot also be a drag target. One key
                  (T or Enter) is the way to reach it. -->
-            @if (chat.panelOpen()) {
+            @if (store.dungeonActive()) {
+            <!-- The floor's log is one HUD panel (owner 2026-11-03): its
+                 name, and the arrow that folds it to the newest line in the
+                 top-right corner. No close button: Esc, B or sending puts
+                 the composer away, and the panel itself stays. -->
+            <div class="log-head">
+                <span class="log-title" aria-hidden="true">{{ t('dungeon.hud.log.title') }}</span>
+                @if (!chat.panelOpen()) {
+                <button
+                    type="button"
+                    libGameBtn variant="secondary" class="log-fold"
+                    [attr.aria-expanded]="!logFolded()"
+                    [attr.aria-label]="t(logFolded() ? 'dungeon.hud.log.expand' : 'dungeon.hud.log.collapse')"
+                    [attr.title]="logFoldHint()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="toggleLogFold()">
+                    <app-hud-icon [name]="logFolded() ? 'chevron-up' : 'chevron-down'" />
+                </button>
+                }
+            </div>
+            } @else if (chat.panelOpen()) {
             <div class="panel-header">
                 <button
                     #dragGrip
@@ -283,14 +315,27 @@ const LOG_STICK_EPSILON_PX = 24;
                 class="chat-log"
                 role="log"
                 data-lib-cursor
+                data-hud-group="log"
                 aria-live="off"
                 (scroll)="onLogScroll($event)"
-                [attr.tabindex]="chat.panelOpen() ? 0 : -1"
+                [attr.tabindex]="chat.panelOpen() || store.hudFocusActive() ? 0 : -1"
                 [attr.aria-label]="panelTitle()">
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
-                @let logLine = logText(line.message);
-                <p class="message" [attr.aria-label]="logLine">
-                    {{ logLine }}
+                <!-- Doc 69 §5.2: names bold and coloured by side, numbers
+                     bold, a glyph per tone. The row's accessible name is the
+                     plain sentence, so nothing is announced twice and the
+                     colour carries no meaning the words do not. -->
+                @let view = logView(line.message);
+                <p class="message" [attr.data-tone]="view.tone" [attr.aria-label]="view.text">
+                    <svg class="tone-glyph" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
+                        <path fill-rule="evenodd" [attr.d]="toneGlyphs[view.tone]" />
+                    </svg>
+                    @for (seg of view.segments; track $index) {
+                    @switch (seg.kind) {
+                    @case ('text') {<span>{{ seg.text }}</span>}
+                    @case ('entity') {<b class="who" [attr.data-side]="seg.side">{{ seg.text }}</b>}
+                    @default {<b>{{ seg.text }}</b>}
+                    } }
                 </p>
                 } @else { @let entry = line.entry;
                 <!-- A row is a mute toggle while COMPOSING and a plain
@@ -326,9 +371,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 }
             </div>
 
-            @if (chat.panelOpen()) {
+            @if (chat.panelOpen() || store.dungeonActive()) {
             <div class="input-row">
-                <button type="button" libGameBtn variant="secondary" (click)="openQuick()">
+                <button type="button" libGameBtn variant="secondary" class="quick-btn"
+                    [attr.tabindex]="chat.panelOpen() ? null : -1"
+                    (click)="onQuickPress()">
+                    @if (store.dungeonActive()) { <app-hud-icon name="chat" /> }
                     {{ t('story.chat.quick') }}
                 </button>
                 @if (reach() === 'world' && !worldTalk) {
@@ -345,20 +393,30 @@ const LOG_STICK_EPSILON_PX = 24;
                     [attr.maxlength]="maxChars"
                     [value]="draft()"
                     (input)="draft.set(talkInput.value)"
-                    [readOnly]="keyboardOpen()"
-                    [attr.placeholder]="talkPlaceholder()"
+                    [readOnly]="keyboardOpen() || !chat.panelOpen()"
+                    [attr.tabindex]="chat.panelOpen() ? null : -1"
+                    [attr.aria-keyshortcuts]="chat.panelOpen() ? null : shortcutLabel()"
+                    (focus)="onTalkFocus()"
+                    [attr.placeholder]="chat.panelOpen() ? talkPlaceholder() : restingPlaceholder()"
                     [attr.aria-label]="talkPlaceholder()"
                     [attr.aria-describedby]="reach() === 'solo' ? noPartyReasonId : null"
                     (keydown)="onInputKeydown($event)" />
-                <button type="button" libGameBtn variant="secondary" class="keyboard-toggle"
+                <!-- Small icons (owner 2026-11-03): the words are their
+                     accessible names and their tooltips. -->
+                <button type="button" libGameBtn variant="secondary" class="keyboard-toggle icon-btn"
                     [attr.aria-expanded]="keyboardOpen()"
-                    (click)="toggleKeyboard()">{{ t('story.chat.keyboard.title') }}</button>
+                    [attr.aria-label]="t('story.chat.keyboard.title')"
+                    [attr.title]="t('story.chat.keyboard.title')"
+                    [attr.tabindex]="chat.panelOpen() ? null : -1"
+                    (click)="onKeyboardPress()"><app-hud-icon name="keyboard" /></button>
                 <button
                     type="button"
-                    libGameBtn variant="secondary"
-                    (click)="sendTeamTalk()"
+                    libGameBtn variant="secondary" class="send-btn icon-btn"
+                    [attr.tabindex]="chat.panelOpen() ? null : -1"
+                    (click)="onSendPress()"
+                    [attr.title]="t('story.chat.teamtalk.send')"
                     [attr.aria-label]="t('story.chat.teamtalk.send')">
-                    ➤
+                    <app-hud-icon name="send" />
                 </button>
                 } @else {
                 <!-- Switched off in the audio settings' Chat
@@ -369,6 +427,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     {{ t('story.chat.teamtalk.offNotice') }}
                 </p>
                 }
+                @if (!store.dungeonActive()) {
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="close-btn"
@@ -376,12 +435,14 @@ const LOG_STICK_EPSILON_PX = 24;
                     [attr.aria-label]="t('story.chat.close')">
                     ✕
                 </button>
+                }
             </div>
 
-            @if (keyboardOpen() && canTalk()) {
+            @if (keyboardOpen() && canTalk() && chat.panelOpen()) {
             <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
                 (send)="sendTeamTalk(draft())" />
             }
+            @if (!store.dungeonActive()) {
             <div class="chat-help">
                 <p class="notice hint-row">{{ hintText() }}</p>
                 <details>
@@ -404,7 +465,9 @@ const LOG_STICK_EPSILON_PX = 24;
                     }
                 </details>
             </div>
+            }
             } @else {
+            <div class="rest-actions">
             <!-- Compact on purpose: this used to be a full-width bar
                              reading "Chat · Press Y to open chat.", which is the
                              other half of "the chat when closed is taking up too
@@ -426,6 +489,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
                 }
             </button>
+            </div>
             } }
         </section>
         }
@@ -433,7 +497,7 @@ const LOG_STICK_EPSILON_PX = 24;
 
         @if (visible()) {
         @if (docked()) {
-        <ng-template appHudDockItem [dockOrder]="0">
+        <ng-template appHudDockItem [dockOrder]="0" [dockSide]="dockSide()">
             <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: true }" />
         </ng-template>
         } @else {
@@ -750,6 +814,108 @@ const LOG_STICK_EPSILON_PX = 24;
                 color: var(--dhud-text);
                 text-shadow: none;
                 -webkit-font-smoothing: none;
+            }
+
+            /*
+             * ── The battle log's colours (doc 69 §5.2, ticket H8) ───────
+             *
+             * Names bold whatever their side, coloured by it; numbers and
+             * other terms bold in the line's colour; the line coloured by
+             * its tone, with a glyph whose SHAPE says the tone too (1.4.1).
+             * Every colour here is held to 4.5:1 on --dhud-log-bg over a
+             * white floor (ui-colours.config.spec.ts). On a floor only.
+             */
+            .in-dungeon .message b {
+                font-weight: bold;
+            }
+
+            .in-dungeon .message .who[data-side='self'] {
+                color: var(--pmd-gold);
+            }
+
+            .in-dungeon .message .who[data-side='ally'] {
+                color: var(--pmd-ok);
+            }
+
+            .in-dungeon .message .who[data-side='peer'] {
+                color: var(--pmd-info);
+            }
+
+            .in-dungeon .message .who[data-side='foe'] {
+                color: var(--dhud-log-foe);
+            }
+
+            .in-dungeon .message[data-tone='levelUp'],
+            .in-dungeon .message[data-tone='reward'] {
+                color: var(--pmd-gold);
+            }
+
+            .in-dungeon .message[data-tone='hurt'],
+            .in-dungeon .message[data-tone='danger'] {
+                color: var(--dhud-log-danger);
+            }
+
+            .in-dungeon .message[data-tone='heal'] {
+                color: var(--pmd-ok);
+            }
+
+            .in-dungeon .message[data-tone='status'] {
+                color: var(--pmd-warn);
+            }
+
+            .tone-glyph {
+                display: none;
+            }
+
+            .in-dungeon .tone-glyph {
+                display: inline-block;
+                width: 0.62em;
+                height: 0.62em;
+                margin-right: 0.3em;
+                vertical-align: -0.04em;
+                fill: currentColor;
+                shape-rendering: crispEdges;
+            }
+
+            /* Folded (L, the Log button, the chevron): the newest line only */
+            .chat-panel.log-folded .chat-log > :not(:last-child) {
+                display: none;
+            }
+
+            .chat-panel.resting .log-fold {
+                pointer-events: auto;
+            }
+
+            .rest-actions {
+                display: flex;
+                align-self: flex-end;
+                align-items: flex-end;
+                gap: 0.25em;
+                pointer-events: none;
+            }
+
+            .chat-panel.dock-start .rest-actions {
+                align-self: flex-start;
+                flex-direction: row-reverse;
+            }
+
+            .log-fold {
+                min-width: 44px;
+                min-height: 44px;
+                line-height: 1;
+            }
+
+            /* Docked bottom-left: the stack hugs the left edge instead */
+            .chat-panel.dock-start.resting .line,
+            .chat-panel.dock-start.resting .line.self,
+            .chat-panel.dock-start.resting .message,
+            .chat-panel.dock-start .dungeon-chat-open,
+            .chat-panel.dock-start .log-fold {
+                align-self: flex-start;
+            }
+
+            .chat-panel.dock-start.in-dock {
+                width: 100%;
             }
 
             .chat-help {
@@ -1209,6 +1375,236 @@ const LOG_STICK_EPSILON_PX = 24;
                 max-width: 100%;
             }
 
+            /* A phone held sideways docks it top-right, where the full
+               measure ran over the floor pill: there it takes the right
+               ~40% of the screen. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                .chat-panel.in-dock.in-dungeon {
+                    width: min(30em, 42vw);
+                }
+            }
+
+            /*
+             * ── The floor's log + chat panel (owner, playtest 2026-11-03) ─
+             *
+             * "The log and chat should be one panel, bottom left". On a floor
+             * the widget is ONE panel of the HUD's family, resting or
+             * composing: the gradient, the soft frame and the radius of
+             * _dungeon-hud-chrome.scss's panel-frame (design-em() turns its
+             * design px into this widget's em, see above), a head with the
+             * fold arrow in its top-right corner, the transcript (a thin
+             * game scrollbar: scrollbar-color is inherited from :root), and
+             * a footer that IS the chat input (Enter there opens it; a click
+             * or tap on it does too).
+             *
+             * It takes pointer events at rest, unlike the town's see-through
+             * log: a wheel over it scrolls it rather than falling through to
+             * the canvas, where it used to earn "Your eyes won't pull that
+             * far" (the scene's wheel guard, wheel-target.ts, is the other
+             * half). The panel is opaque enough to carry its own contrast,
+             * so the rows lose their per-line scrims: every log colour is
+             * held to 4.5:1 on --dhud-panel-top over a white floor, the
+             * gradient's light end (ui-colours.config.spec.ts).
+             */
+            .chat-panel.in-dungeon,
+            .chat-panel.in-dungeon.resting {
+                pointer-events: auto;
+                padding: design-em(8px) design-em(10px) design-em(10px);
+                gap: design-em(6px);
+                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                border-radius: design-em(chrome.$radius);
+                background: var(--dhud-panel-bg);
+                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
+                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+                color: var(--dhud-text);
+                overflow: hidden;
+            }
+
+            .chat-panel.in-dungeon.resting .line,
+            .chat-panel.in-dungeon.resting .line.self,
+            .chat-panel.in-dungeon.resting .message,
+            .chat-panel.in-dungeon .message {
+                align-self: stretch;
+                background: transparent;
+                box-shadow: none;
+                border-radius: 0;
+                text-shadow: none;
+            }
+
+            .chat-panel.in-dungeon .line.self {
+                background: transparent;
+            }
+
+            .chat-panel.in-dungeon .chat-log {
+                scrollbar-width: thin;
+                padding-inline-end: design-em(4px);
+            }
+
+            .log-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: design-em(8px);
+                min-height: design-em(26px);
+            }
+
+            .log-title {
+                color: var(--dhud-header-text);
+                font-size: max(12px, 0.8em);
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+            }
+
+            /* The fold arrow: small in the corner, its hit area the 24 CSS
+               px floor (2.5.8) at the least. */
+            .chat-panel.in-dungeon .log-fold {
+                min-width: max(24px, 1.1em);
+                min-height: max(24px, 1.1em);
+                padding: 0.1em;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                --hud-icon-size: 0.8em;
+            }
+
+            .chat-panel.in-dungeon .input-row {
+                flex-wrap: nowrap;
+                align-items: center;
+                gap: design-em(6px);
+                padding-top: design-em(6px);
+                border-top: 1px solid var(--dhud-frame-soft);
+            }
+
+            .chat-panel.in-dungeon .talk-input {
+                min-height: max(24px, 1.2em);
+                background: rgba(0, 0, 0, 0.35);
+                border-color: var(--dhud-frame-soft);
+                border-radius: design-em(8px);
+                font-size: max(12px, 0.85em);
+            }
+
+            .chat-panel.in-dungeon .quick-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.3em;
+                font-size: max(12px, 0.8em);
+                white-space: nowrap;
+                --hud-icon-size: 1em;
+            }
+
+            /* The on-screen keyboard and send: small icon buttons (owner
+               2026-11-03), named by aria-label and title. */
+            .icon-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: max(24px, 1.2em);
+                min-height: max(24px, 1.2em);
+                --hud-icon-size: 0.75em;
+            }
+
+            .chat-panel .icon-btn.lib-game-btn {
+                padding: 0.15em;
+            }
+
+            .chat-panel.in-dungeon .notice {
+                font-size: max(12px, 0.75em);
+                color: var(--dhud-text-dim);
+                opacity: 1;
+            }
+
+            /*
+             * ── Bottom-left, as tall as the bottom bar (owner 2026-11-04) ─
+             *
+             * "It should be on the bottom left with a scrollwheel and set
+             * height (should match the height of the bottom right container
+             * row too)." On a desktop floor (the dock's start lane) the panel
+             * is exactly chrome.$bar-height tall, in this widget's em
+             * (design-em(), above), so the two corners share one line at
+             * every UI size. The transcript takes what the input row leaves
+             * and scrolls (wheel, keys while focused, the thin game
+             * scrollbar); the word "Log" rides the top edge as a gold tab and
+             * the fold arrow sits in the corner, so neither costs a row.
+             * Composing may grow it (Quick Chat, the on-screen keyboard);
+             * folded it is the newest line only, as before.
+             *
+             * Font: the transcript and the input row draw at 0.72em of the
+             * widget's one magnified size (never under 12px), the HUD panels'
+             * own body size, so the log reads like the rest of the HUD and
+             * fits three to four lines in the bar's height.
+             */
+            .chat-panel.in-dungeon.dock-start {
+                position: relative;
+                box-sizing: border-box;
+                /* The dock stands 12 CSS px off the canvas edge; the HUD's
+                   panels 16 design px. The difference lines this panel up
+                   with the party panel above it and the bar beside it. */
+                margin: 0 0 calc(#{design-em(16px)} - 12px) calc(#{design-em(16px)} - 12px);
+                width: calc(100% - (#{design-em(16px)} - 12px));
+                height: design-em(chrome.$bar-height);
+                display: flex;
+                flex-direction: column;
+                padding: design-em(10px) design-em(10px) design-em(8px) design-em(12px);
+                gap: design-em(4px);
+                overflow: visible;
+            }
+
+            .chat-panel.in-dungeon.dock-start:not(.resting) {
+                height: auto;
+                min-height: design-em(chrome.$bar-height);
+            }
+
+            .chat-panel.in-dungeon.dock-start.log-folded {
+                height: auto;
+            }
+
+            .chat-panel.in-dungeon.dock-start .log-head {
+                position: absolute;
+                inset: 0 0 auto 0;
+                min-height: 0;
+                pointer-events: none;
+            }
+
+            .chat-panel.in-dungeon.dock-start .log-title {
+                position: absolute;
+                top: 0;
+                left: design-em(14px);
+                transform: translateY(-50%);
+                padding: 0 design-em(6px);
+                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                border-radius: design-em(6px);
+                background: var(--dhud-panel-top);
+                color: var(--dhud-header-text);
+                font-size: max(12px, 0.58em);
+                line-height: 1.3;
+            }
+
+            .chat-panel.in-dungeon.dock-start .log-fold {
+                position: absolute;
+                top: design-em(4px);
+                right: design-em(4px);
+                font-size: max(12px, 0.72em);
+            }
+
+            .chat-panel.in-dungeon.dock-start .chat-log {
+                flex: 1 1 auto;
+                min-height: 0;
+                max-height: none;
+                font-size: max(12px, 0.72em);
+                padding-inline-end: max(24px, 1.3em);
+                @include chrome.game-scrollbar-thin;
+            }
+
+            .chat-panel.in-dungeon.dock-start.log-folded .chat-log {
+                flex: none;
+            }
+
+            .chat-panel.in-dungeon.dock-start .input-row {
+                flex: none;
+                font-size: max(12px, 0.72em);
+                padding-top: design-em(5px);
+            }
+
             @media (prefers-reduced-motion: no-preference) {
                 .chat-panel {
                     animation: chat-panel-in 140ms ease-out;
@@ -1278,7 +1674,8 @@ export class ChatWidgetComponent {
     protected readonly keyboardOpen = signal(false);
     protected readonly pickerBlocked = computed(() =>
         this.dialogService.hasOpenDialogs() || this.store.groundMenuOpen() ||
-        this.store.moveWheelOpen() || this.chat.emoteWheelOpen() || this.hubMenu.open(),
+        this.store.moveWheelOpen() || this.store.hudFocusActive() ||
+        this.chat.emoteWheelOpen() || this.hubMenu.open(),
     );
     private toggleHeld = false;
 
@@ -1357,8 +1754,24 @@ export class ChatWidgetComponent {
      * dock. The pill has no parked spot, so it always docks.
      */
     protected readonly docked = computed(
-        () => !this.chat.panelOpen() && (this.showPill() || !this.position()),
+        () =>
+            this.floorDocked() ||
+            (!this.chat.panelOpen() && (this.showPill() || !this.position())),
     );
+
+    /**
+     * On a floor, off touch, the panel never leaves the dock's start lane,
+     * composing included (owner 2026-11-03: "log and chat should be one
+     * panel, bottom left"): opening it grows its footer into the composer
+     * where it stands, instead of a second panel appearing bottom-right
+     * over the moves. Touch keeps the corner the deck leaves it.
+     */
+    protected readonly floorDocked = computed(
+        () => this.store.dungeonActive() && this.dockSide() === 'start',
+    );
+
+    /** Where the panel is parked, if anywhere: never while it is the floor's dock panel. */
+    protected readonly parkedAt = computed(() => (this.floorDocked() ? null : this.position()));
 
     /**
      * Who hears what we say (doc 50 §7a.4):
@@ -1755,7 +2168,10 @@ export class ChatWidgetComponent {
             this.closePanel();
             return;
         }
-        if (editable || event.repeat || this.store.groundMenuOpen() || this.store.moveWheelOpen())
+        if (
+            editable || event.repeat || this.store.groundMenuOpen() || this.store.moveWheelOpen() ||
+            this.store.hudFocusActive()
+        )
             return;
         if (event.key === CHAT_OPEN_KEY) {
             // Enter OPENS, it never closes: inside the composer it sends,
@@ -1914,6 +2330,37 @@ export class ChatWidgetComponent {
             this.closePanel();
         }
     }
+
+    /**
+     * The floor's footer at rest IS the chat input (owner 2026-11-03): a
+     * click, tap or focus on it opens the composer there. While composing
+     * these are the controls' ordinary jobs.
+     */
+    protected onTalkFocus(): void {
+        if (!this.chat.panelOpen()) this.openPanel();
+    }
+
+    protected onQuickPress(): void {
+        if (!this.chat.panelOpen()) this.openPanel();
+        this.openQuick();
+    }
+
+    protected onKeyboardPress(): void {
+        if (!this.chat.panelOpen()) this.openPanel(true);
+        else this.toggleKeyboard();
+    }
+
+    protected onSendPress(): void {
+        if (!this.chat.panelOpen()) this.openPanel();
+        else this.sendTeamTalk();
+    }
+
+    /** The resting footer's prompt: the key that opens it, by device. */
+    protected readonly restingPlaceholder = computed(() => {
+        if (this.inputDevice.isTouch()) return this.t('dungeon.hud.log.input_touch');
+        const keyboardKey = this.enterOpensComposer() ? 'Enter' : CHAT_KEY_LABEL;
+        return this.t('dungeon.hud.log.input', { key: this.inputDevice.choose(keyboardKey, 'SELECT') });
+    });
 
     protected toggleKeyboard(): void {
         this.keyboardOpen.update(open => !open);
@@ -2108,6 +2555,50 @@ export class ChatWidgetComponent {
      */
     protected logText(message: TurnMessage): string {
         return translateLine(message, (key, params) => this.t(key, params));
+    }
+
+    /** The line as drawn: sentence, tone and segments (doc 69 §5.2). */
+    protected logView(message: TurnMessage): DungeonLogView {
+        return dungeonLogView(message, (key, params) => this.t(key, params));
+    }
+
+    protected readonly toneGlyphs = LOG_TONE_GLYPHS;
+
+    // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───
+
+    private readonly touch = inject(TouchDeviceService);
+    private readonly uiSettings = inject(UiSettingsService);
+    private readonly phoneLayout = inject(PhoneLayoutService);
+    private readonly inputBindings = inject(InputBindingsService);
+
+    /**
+     * On a floor the resting log docks bottom-left, beside the HUD's bottom
+     * bar (doc 69 §3 [F]); everywhere else, and on a touch screen (whose
+     * bottom-left is the virtual stick), the corner it always had.
+     */
+    protected readonly dockSide = computed((): HudDockSide =>
+        this.store.dungeonActive() && !this.touch.isTouchDevice() ? 'start' : 'end',
+    );
+
+    /** Folded: the resting dungeon log shows its newest line only. */
+    protected readonly logFolded = computed(
+        () =>
+            this.store.dungeonActive() &&
+            !this.chat.panelOpen() &&
+            this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone()).log === 'collapsed',
+    );
+
+    protected toggleLogFold(): void {
+        this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone());
+    }
+
+    /** "Battle log (L)", from the bound key. */
+    protected logFoldHint(): string {
+        const label = this.t('dungeon.hud.log.fold');
+        const token = this.inputBindings.keysFor(INPUT_ACTIONS.DUNGEON_FOLD_LOG)[0];
+        return token
+            ? this.t('dungeon.hud.log.fold_hint', { label, key: keyName(token, (k, p) => this.t(k, p as Record<string, string | number>)) })
+            : label;
     }
 
     /** Wait for the conditional input, and never steal focus from a newer dialog. */

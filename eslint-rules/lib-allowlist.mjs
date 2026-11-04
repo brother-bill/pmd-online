@@ -128,10 +128,6 @@ export const LIB_ALLOWLIST = {
             count: 5,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
         },
-        'src/app/shared/components/overlays/world-map/world-map-overlay.component.ts': {
-            count: 1,
-            reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',
-        },
         'src/app/shared/components/restaurant-lobby/restaurant-lobby-dialog.component.ts': {
             count: 5,
             reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
@@ -160,10 +156,6 @@ export const LIB_ALLOWLIST = {
         },
         'src/app/shared/components/dialog/dialog-dungeon-generator/dialog-dungeon-generator.component.scss': {
             count: 1,
-            reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
-        },
-        'src/app/shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component.ts': {
-            count: 4,
             reason: 'Component-scoped focus/hover/selected styling; move the state onto the lib control (libGameBtn + aria-pressed, cursor-list row) and delete the rule.',
         },
         'src/app/shared/components/dialog/home-residents-dialog/home-residents-dialog.component.ts': {

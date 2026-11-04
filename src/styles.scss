@@ -97,11 +97,33 @@
     // only; the geometry (frame width, radius, drop) and the mixins that put
     // these together are dungeon-hud-overlay/_dungeon-hud-chrome.scss. Kept
     // apart from --hud-panel-* above, which ~29 other overlays read.
-    // Every text pair is held to AA over a PURE WHITE floor, the worst one,
-    // in ui-colours.config.spec.ts: the panel composites to #262b41 there.
-    --dhud-panel-bg: rgba(14, 20, 44, 0.9);
+    // Opaque since the owner's 2026-11-04 playtest ("I don't like the
+    // transparency in this container [...] a nicer dark blue color instead
+    // of this washed out navy"): a deep, saturated night blue, so the panel
+    // carries its own contrast whatever the floor under it is, and every
+    // text pair in ui-colours.config.spec.ts is measured on these exact
+    // colours. Canvas/TS mirror: DHUD_PANEL_BG in ui-colours.config.ts (the
+    // move cards mix their type tint into it).
+    --dhud-panel-bg: #0b1633;
     // The minimap's plate: lighter, so the floor shows under the walls.
     --dhud-plate-bg: rgba(14, 20, 44, 0.7);
+    // The panel gradient's light end (owner 2026-11-03: "a more gradient
+    // looking dark blue"): every panel runs from this at its top edge down
+    // to --dhud-panel-bg. Opaque too (2026-11-04); every text pair the
+    // family draws holds AA here (ui-colours.config.spec.ts), the darker
+    // end only raising it.
+    --dhud-panel-top: #18306b;
+    // The family's personality (owner 2026-11-04: "All the UI lacks
+    // personality [...] Levels should be a different color. Better looking
+    // dividers with a little gem piece in the middle"): a level reads in
+    // the gold primary, and a divider is a gold hairline that fades out at
+    // both ends with a small cut gem at its centre (chrome.gem-divider,
+    // app-hud-divider). The gem has a lit facet and a shade facet.
+    --dhud-level-text: var(--pmd-gold);
+    --dhud-divider: rgba(255, 215, 106, 0.5);
+    --dhud-gem: var(--pmd-gold);
+    --dhud-gem-lit: #fff3c4;
+    --dhud-gem-shade: #b8862b;
     // The one-pixel ring round every wall and marker on that plate: what
     // keeps the red, blue and orange marks at 3:1 over a white floor
     // (dungeon-minimap.component.spec).
@@ -111,7 +133,19 @@
     // still shows between the rows while a muted line keeps 4.5:1. The plate's
     // 0.7 would leave a peer's --pmd-info name at 4.3:1.
     --dhud-log-bg: rgba(14, 20, 44, 0.8);
+    // The coloured log (doc 69 §5.2): a foe's bold name, and the text of a
+    // `hurt` or `danger` line. Salmon and rose, so the two never read as one
+    // another or as the gold, green and blue the log already speaks in. Each
+    // holds 4.5:1 on the log scrim and the panel over a white floor
+    // (ui-colours.config.spec.ts); colour only ever adds to the words, weight
+    // and the line's glyph (SC 1.4.1). Canvas mirrors: DHUD_LOG_* in
+    // ui-colours.config.ts.
+    --dhud-log-foe: #ff9e8f;
+    --dhud-log-danger: #ffa0be;
     --dhud-frame: rgba(168, 192, 255, 0.55);
+    // The panel's own hairline edge, softer than --dhud-frame (which stays
+    // the divider and ring colour): a card's edge, not a box's.
+    --dhud-frame-soft: rgba(140, 176, 255, 0.45);
     // A header strip (the floor plate, a card's title row) is a wash of
     // white over the panel, not a second fill.
     --dhud-header-bg: rgba(255, 255, 255, 0.08);
@@ -125,7 +159,10 @@
     --dhud-hp-ok: #4fd16b;
     --dhud-hp-warn: #ffb733;
     --dhud-hp-low: #ff5b4f;
-    --dhud-belly: #52aaff;
+    // Belly burnt orange and EXP light blue (owner 2026-11-03), each 3:1 or
+    // better against the track.
+    --dhud-belly: #e0782e;
+    --dhud-exp: #7fd3ff;
     // A condition chip (Poison, Reflect, the floor's weather).
     --dhud-chip-bg: rgba(255, 255, 255, 0.1);
     --dhud-chip-edge: rgba(255, 255, 255, 0.35);
@@ -208,6 +245,93 @@
     zoom: var(--ui-magnification);
 }
 
+// ── Chrome sizing: text scales, chrome does not balloon ────────────────────
+//
+// The owner, 2026-11-03, on a 2560x1440 monitor: "220 pixels high for a
+// button is a lot [...] The text size is fine, its the padding/spacing all
+// around that is an issue." A pane zooms EVERY authored px by the
+// magnification (3.46 there), so a 24px target floor became 83 CSS px, the
+// 6px ring clearance 21, a 44px icon cell 152. Text is meant to scale that
+// way; chrome is not. UI_CHROME_MAX_MAGNIFICATION (ui-scale.config.ts) is the
+// model; these tokens are how a component uses it.
+//
+//   --ui-chrome        unitless: multiply a CHROME length by it (padding,
+//                      gap, border, radius, ring, icon cell, scrollbar). 1 in
+//                      design space, siblings and any pane under the cap
+//                      (phones, small windows); under 1 in a big-screen pane.
+//   --ui-target-min    24 CSS px in THIS context (SC 2.5.8), whatever the
+//                      zoom or transform: a floor stated in the units the
+//                      requirement is written in, divided by the context's
+//                      own scale, never multiplied by the magnification.
+//   --ui-target-comfort 40 CSS px, the comfortable size for a primary action.
+//   --ui-space-1..6    2, 4, 6, 8, 12, 16 authored px of chrome.
+//   --ui-icon-sm/md/lg/cell  16, 24, 32, 44 authored px of chrome (a sprite
+//                      icon, a portrait, an icon-grid cell).
+//   --ui-radius-sm/md  4, 8 authored px of chrome.
+//
+// Each context declares them ON ITSELF, because a custom property's var()s
+// resolve where it is declared: a token declared once at :root would carry
+// the root's --ui-chrome into every pane. Hence the three-selector rule.
+// Font sizes never use these: text stays on --ui-font-scale.
+:root {
+    --ui-chrome: 1;
+    // Siblings of the canvas are unscaled: an authored px is a CSS px.
+    --ui-real-px: 1px;
+}
+
+.overlay-wrapper {
+    // Design space is transform: scale(--ui-scale); its px are not ballooned
+    // (1920 design px across the screen), so chrome there is untouched.
+    --ui-chrome: 1;
+    --ui-real-px: calc(1px * var(--ui-font-scale, 3) / var(--ui-magnification, 3));
+}
+
+.pmd-dialog-pane,
+app-full-view {
+    --ui-chrome: var(--ui-pane-chrome, 1);
+    --ui-real-px: calc(1px * var(--ui-dialog-zoom-inv, 0.3333));
+}
+
+:root,
+.overlay-wrapper,
+.pmd-dialog-pane,
+app-full-view {
+    --ui-target-min: calc(24 * var(--ui-real-px));
+    --ui-target-comfort: calc(40 * var(--ui-real-px));
+    --ui-space-1: calc(2px * var(--ui-chrome));
+    --ui-space-2: calc(4px * var(--ui-chrome));
+    --ui-space-3: calc(6px * var(--ui-chrome));
+    --ui-space-4: calc(8px * var(--ui-chrome));
+    --ui-space-5: calc(12px * var(--ui-chrome));
+    --ui-space-6: calc(16px * var(--ui-chrome));
+    --ui-icon-sm: calc(16px * var(--ui-chrome));
+    --ui-icon-md: calc(24px * var(--ui-chrome));
+    --ui-icon-lg: calc(32px * var(--ui-chrome));
+    --ui-icon-cell: calc(44px * var(--ui-chrome));
+    --ui-radius-sm: calc(4px * var(--ui-chrome));
+    --ui-radius-md: calc(8px * var(--ui-chrome));
+
+    // The game focus ring and the room it needs, as chrome: at 1440p the
+    // 2px ring was 7 CSS px and its 6px clearance 21, which is most of what
+    // made every control tall. Same ratios (2 thick, 3 in, 6 of room), so
+    // dialog-focus-indicator.spec.ts's audit of authored px still holds.
+    --lib-game-ring-width: calc(2px * var(--ui-chrome));
+    --lib-game-ring-offset: calc(-3px * var(--ui-chrome));
+    --lib-game-ring-clearance: calc(6px * var(--ui-chrome));
+
+    // The game scrollbar (ngx-ui _game-scrollbar.scss): the custom bar
+    // app-pmd-scroll-shell draws reads these, and so do native scrollbars
+    // (below). Gold thumb, dark track: the thumb is ~11:1 on it (1.4.11).
+    --lib-game-scrollbar-size: calc(10px * var(--ui-chrome));
+    --lib-game-scrollbar-size-thin: calc(6px * var(--ui-chrome));
+    --lib-game-scrollbar-radius: calc(4px * var(--ui-chrome));
+
+    // The game controls' look (brand.config.json, generated): re-declared
+    // per context so its chrome lengths (paddings, radii) resolve against
+    // this context's --ui-chrome rather than the root's.
+    @include brand.declare-tokens();
+}
+
 // The one dialog heading. 23 dialogs write `<h2 class="title" pmdDialogHeader>`
 // verbatim (the frame's own `title` input covers the plain case; these are the
 // ones whose header slot also holds tabs, money rows or a subtitle), so the
@@ -262,8 +386,38 @@
 // (`pmd/no-component-interaction-styles`); never hand-roll a button
 // (`pmd/no-raw-interactive`). The button font is not set: a game button
 // inherits its panel's (--ui-font-family, through --font-family-base).
+// (Declared per context with the chrome tokens, above.)
+
+// Scroll regions must LOOK scrollable (owner, 2026-11-03). Every native
+// scrollbar in the game takes the gold-on-dark game look (scrollbar-color is
+// inherited, so :root reaches all of them); a dialog's own scroll region
+// draws the same look as a focusable custom bar (app-pmd-scroll-shell).
 :root {
-    @include brand.declare-tokens();
+    @include theme.game-scrollbar-tokens();
+    @include theme.game-scrollbar();
+}
+
+// A checkbox is a game control too: the browser's white box was a glaring
+// square on the navy panels and its tick hard to read (owner, 2026-11-03,
+// the world map's Story filter). Native input, game look: ngx-ui
+// _game-check.scss. The box follows its label's font size; the checked fill
+// is the cursor gold with a dark tick (~12:1).
+@include theme.game-checkbox();
+
+:root {
+    --lib-game-check-size: 1.1em;
+    --lib-game-check-bg: rgba(0, 0, 0, 0.45);
+    --lib-game-check-border: rgba(255, 255, 255, 0.8);
+    --lib-game-check-bg-checked: var(--pmd-gold);
+    --lib-game-check-mark: #1a1206;
+}
+
+:root,
+.overlay-wrapper,
+.pmd-dialog-pane,
+app-full-view {
+    --lib-game-check-border-width: calc(2px * var(--ui-chrome));
+    --lib-game-check-radius: calc(3px * var(--ui-chrome));
 }
 
 // Marowak's Colosseum sizes its text the way every design-space HUD does
@@ -343,15 +497,27 @@ app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
 // every rule that did — including the game button's own
 // `--lib-game-btn-padding` (`6px 16px`), which a (0,2,0) selector here would
 // have silently squared down to 6px on all four sides.
-:root {
-    --lib-game-ring-clearance: 6px;
-}
+// The value is declared with the chrome tokens above:
+// `--lib-game-ring-clearance: calc(6px * var(--ui-chrome))`, 6 authored px.
 
 // The scroll region stays content, never a tab stop. Its separate retro
 // scrollbar is the control and gets the standard focus ring and clearance.
 :where(.pmd-dialog-pane, app-pmd-dialog-frame)
     :where(button, input, select, textarea, [tabindex]) {
     padding: var(--lib-game-ring-clearance);
+}
+
+// Hover, pressed, selected and selected+hover for the controls that are not
+// a libGameBtn: the icon-grid cells every shop, box and roster is built from
+// (a `[ngGridCellWidget]` button). Owner, 2026-11-03: "most buttons don't
+// have a way to show you are hovering them". The ladder is ngx-ui's
+// (`game-interactive-states()`, _game-states.scss), read from the SAME
+// tokens as the game button, so a cell and a button answer the pointer
+// alike. Its resting look stays the dialog's own. A plain row or tile built
+// from a non-button takes the same ladder from `data-lib-state` in its
+// template (ngx-ui emits that hook once).
+:where(.pmd-dialog-pane, app-pmd-dialog-frame) [ngGridCellWidget]:not(.lib-game-btn) {
+    @include theme.game-interactive-states(("[aria-selected='true']", "[aria-pressed='true']"));
 }
 
 // Notched/home-indicator devices: dialogs center inside the SAFE viewport,
@@ -421,51 +587,6 @@ cdk-dialog-container {
     }
     to {
         opacity: 1;
-    }
-}
-
-// The world map's region panel (doc 41 §7.2) docks on the side AWAY from the
-// node the player pressed, so that node stays in view behind the panel. The
-// map picks the side (WorldMapOverlayComponent.openRegion); these only honour
-// it. !important for the reason the story box's rule above gives:
-// GlobalPositionStrategy centres with inline styles.
-.cdk-global-overlay-wrapper:has(.pmd-dialog-pane--dock-right) {
-    justify-content: flex-end !important;
-}
-
-.cdk-global-overlay-wrapper:has(.pmd-dialog-pane--dock-left) {
-    justify-content: flex-start !important;
-}
-
-// …and it slides in from that side: 160ms, the travel multiplied by the
-// motion token, so under reduced motion it is the fade alone.
-.pmd-dialog-pane--dock-right cdk-dialog-container {
-    animation: pmd-dialog-dock-right 160ms ease-out both;
-}
-
-.pmd-dialog-pane--dock-left cdk-dialog-container {
-    animation: pmd-dialog-dock-left 160ms ease-out both;
-}
-
-@keyframes pmd-dialog-dock-right {
-    from {
-        opacity: 0;
-        transform: translateX(calc(32px * var(--ui-motion-shift, 1)));
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-@keyframes pmd-dialog-dock-left {
-    from {
-        opacity: 0;
-        transform: translateX(calc(-32px * var(--ui-motion-shift, 1)));
-    }
-    to {
-        opacity: 1;
-        transform: none;
     }
 }
 
@@ -732,4 +853,24 @@ select option:disabled {
     background: rgb(0 0 0 / 70%);
     border-radius: 4px;
     pointer-events: none;
+}
+
+// Visually hidden, still read by a screen reader. ngx-ui ships this utility
+// only under `html.look-retro` (a11y-utilities), and this page never gets
+// that class, so a component that wrote `class="sr-only"` without restating
+// the rule in its own styles drew the text in the browser's default face at
+// the top-left of the game: the dungeon HUD's announcer printed every log
+// line there in plain serif (owner playtest 2026-11-04, read as "the chat
+// is not in the right spot and has no font"). One global rule, so the class
+// means the same thing everywhere.
+.sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
 }

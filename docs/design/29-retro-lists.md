@@ -105,7 +105,7 @@ scrolling, and paging it would be worse than the scrollbar.
 
 | Surface | Scroller | Kind | Answer |
 |---|---|---|---|
-| `dungeon-select-dialog` | `.dungeon-list` | chooser | **cursor list — shipped, §6** |
+| `set-out-dialog` | `.place-list` | chooser | **cursor list — shipped, §6** (the gate; the §6 prototype `dungeon-select-dialog` was retired 2026-11-03, doc 69) |
 | `kecleon-shop-dialog` | `.grid` | chooser | **icon grid — shipped, §6c** (a cursor list first, §7b). A cell is the ware's icon with its PRICE as the badge; all three tabs still share ONE list, and the name, the stock, the shortfall and the description follow its cursor into the label and the info line |
 | `hub-menu.component` | `.menu-scroll` | chooser | **cursor list — shipped, §7b.** Bag + Moves share one list; Bag measures its window, while the bounded four-move set renders together in a content-sized panel; the overlay keeps its own key/pad handling and the directive owns the cursor, so this is still ONE roving model |
 | `rescue-reward-dialog` | body region | chooser | **cursor list — shipped, §7b.** One control a row; a small pick, so the definite box is the `.pane`'s and the panel stays content-sized |

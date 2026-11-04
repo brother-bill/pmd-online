@@ -33,6 +33,16 @@ export type PMDAnimationType =
     | 'beam'; // Head/Body/Tail beam down the hit line (doc 30 §3.3)
 
 /**
+ * Where a move's particle plays (`emitMoveVfx`).
+ *
+ * `target`: on the bodies it reached (Hypnosis, a punch). `user`: once on the
+ * Pokémon USING it, never on the victims — Growl's sound waves come out of
+ * the one growling; the victim's own feedback is its stat/status badge.
+ * Inferred by `inferVfxAnchor` from the move's data, overridable per move.
+ */
+export type PMDVfxAnchor = 'user' | 'target';
+
+/**
  * Which way a move's beam is drawn (doc 30 §3.3).
  *
  * `line` is the ordinary attacker→impact cast. `column` drops the shaft
@@ -80,6 +90,8 @@ export interface PMDMove {
     beamFallbackKey?: string;
     /** Line cast (default) or a strike from above — Thunder. */
     beamShape?: PMDBeamShape;
+    /** `user`: the particle plays once on the user, not on the victims. Absent = target. */
+    vfxAnchor?: PMDVfxAnchor;
 
     // Flags
     isLinked: boolean; // part of a linked move combo

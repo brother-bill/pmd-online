@@ -455,6 +455,19 @@ describe('parseLogLine (doc 30 §1.7 lines on the wire)', () => {
         expect(parseLogLine({ key: '' })).toBeNull();
     });
 
+    it('passes entity-ref params and an explicit tone (doc 69 §5.1)', () => {
+        const line = {
+            key: 'dungeon.log.combat.took-damage',
+            params: { name: { ref: 'foe', name: 'Rattata' }, damage: 4, hp: 2, maxHp: 6 },
+            tone: 'hit',
+        };
+        expect(parseLogLine(wire(line))).toEqual(line);
+        expect(parseLogLine({ key: 'dungeon.log.x', params: { name: { ref: 'nemesis', name: 'A' } } })).toBeNull();
+        expect(parseLogLine({ key: 'dungeon.log.x', params: { name: { ref: 'foe', name: 'x'.repeat(129) } } })).toBeNull();
+        expect(parseLogLine({ key: 'dungeon.log.x', params: { name: { ref: 'foe' } } })).toBeNull();
+        expect(parseLogLine({ key: 'dungeon.log.x', tone: 'loud' })).toBeNull();
+    });
+
     it('bounds nesting depth', () => {
         expect(parseLogLine(nested(3))).not.toBeNull();
         expect(parseLogLine(nested(4))).toBeNull();

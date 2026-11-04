@@ -1,4 +1,7 @@
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { ACT2_CAFE_DEX_NOS, CAFE_STATION, CAFE_VISITOR_BEAT, playCafeVisitor } from './act2-cafe-cutscene';
+import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew } from './act3-soul-dew-cutscene';
+import { LATIAS_HOME_CHOICE_ID } from '../dungeon/keeper-scenes.act2';
 import { ColosseumGateService } from '../../services/colosseum/colosseum-gate.service';
 import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
@@ -306,6 +309,61 @@ export class GuildGroundsScene extends DistrictScene {
             kind: 'hub-enter',
             where: this.descriptor.key,
         });
+        // The one beat that DOES play on arrival: Act 2's café visitor
+        // (doc 68 §2.4). The director hands one beat per moment, so an
+        // arrival handed the café is never the yard's.
+        void this.arrivalBeat.then(due => (due?.beat.id === CAFE_VISITOR_BEAT ? this.playCafeVisitorBeat(due) : undefined));
+        // …and Act 3's Soul Dew coming home to the café (doc 70 A3-3c).
+        void this.arrivalBeat.then(due => (due?.beat.id === SOUL_DEW_BEAT ? this.playSoulDewBeat(due) : undefined));
+    }
+
+    /** A3-3c at Spinda's door (`act3-soul-dew-cutscene.ts`). */
+    private async playSoulDewBeat(due: DueStoryBeat): Promise<void> {
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            const home = await this.storyState.getChoice(LATIAS_HOME_CHOICE_ID);
+            const latiasHome = home === 'stay' || home === 'come' ? home : null;
+            await this.runStoryScene(script, [...ACT3_SOUL_DEW_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
+                playSoulDew(
+                    {
+                        scene: this,
+                        director: this.sceneDirector!,
+                        script,
+                        speciesName: species => this.storyState.speciesName(species),
+                        say: lines => this.sayStory(lines),
+                        cafeAt: () => this.stationAt(CAFE_STATION),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    },
+                    { latiasHome },
+                ),
+            );
+            await this.recordStoryBeat(due, SOUL_DEW_BEAT);
+        } catch (error) {
+            this.crashReports.reportRejection('guild-grounds/soul-dew')(error);
+        }
+    }
+
+    /** A2-2a at Spinda's door (`act2-cafe-cutscene.ts`). */
+    private async playCafeVisitorBeat(due: DueStoryBeat): Promise<void> {
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            await this.runStoryScene(script, [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
+                playCafeVisitor({
+                    scene: this,
+                    director: this.sceneDirector!,
+                    script,
+                    speciesName: species => this.storyState.speciesName(species),
+                    say: lines => this.sayStory(lines),
+                    cafeAt: () => this.stationAt(CAFE_STATION),
+                    restoreCamera: () => this.restoreCameraFollow(),
+                }),
+            );
+            await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
+        } catch (error) {
+            this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
+        }
     }
 
     // ─── the stations (doc 32 §3) ───

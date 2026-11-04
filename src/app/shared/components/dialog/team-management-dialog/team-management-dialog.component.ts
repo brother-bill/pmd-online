@@ -623,7 +623,10 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                         <app-registered-seal class="seal" [registered]="m.registered === true" />
                         {{ registerLine(m) }}
                     </p>
+                    <!-- Read-only status, not a control: a labelled row like
+                         Type and Ability, its value drawn as the note's chip. -->
                     <p class="detail-row" appAutoScrollLine>
+                        <span class="detail-key">{{ t('story.register.detail.art') }}</span>
                         <app-species-art-note [status]="art.status(m.species, m.shiny === true)" />
                     </p>
                     <p class="detail-row stats" appAutoScrollLine>{{ statLine(m) }}</p>
@@ -704,8 +707,8 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                48, not residents' 44: the face carries four corner markers
                and a level, and 44 left the portrait under them 26px wide. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(48px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: calc(48px * var(--ui-chrome, 1));
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             /* The whole header, as two wrapping rows. Every child states
@@ -715,14 +718,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .board-head {
                 display: flex;
                 flex-direction: column;
-                gap: 3px;
+                gap: calc(3px * var(--ui-chrome, 1));
             }
 
             .head-row {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 3px 10px;
+                gap: calc(3px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
                 min-width: 0;
             }
 
@@ -766,7 +769,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .cap-hint {
-                margin-left: 6px;
+                margin-left: var(--ui-space-3);
                 font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
@@ -794,9 +797,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 display: flex;
                 flex-wrap: wrap;
                 align-items: flex-end;
-                gap: 4px 8px;
-                margin-bottom: 8px;
-                padding-bottom: 6px;
+                gap: var(--ui-space-2) var(--ui-space-4);
+                margin-bottom: var(--ui-space-4);
+                padding-bottom: var(--ui-space-3);
                 border-bottom: 1px solid rgba(255, 255, 255, 0.15);
             }
 
@@ -809,14 +812,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .filter {
                 display: flex;
                 flex-direction: column;
-                gap: 2px;
+                gap: var(--ui-space-1);
                 font-size: calc(10px * var(--ui-font-scale, 1));
             }
 
             .filter.check {
                 flex-direction: row;
                 align-items: center;
-                gap: 4px;
+                gap: var(--ui-space-2);
             }
 
             .filter.narrow .filter-input {
@@ -835,19 +838,19 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 background: rgba(0, 0, 0, 0.35);
                 color: white;
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 3px;
-                padding: 6px;
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                padding: var(--ui-space-3);
             }
 
             .prize {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 background: rgba(255, 215, 0, 0.08);
                 border: 1px solid rgba(255, 215, 0, 0.4);
-                border-radius: 4px;
-                padding: 5px 8px;
-                margin-bottom: 4px;
+                border-radius: var(--ui-radius-sm);
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
+                margin-bottom: var(--ui-space-2);
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
@@ -862,12 +865,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 display: flex;
                 flex: 1 1 auto;
                 min-height: 0;
-                gap: 10px;
+                gap: calc(10px * var(--ui-chrome, 1));
             }
 
             .box-area.portrait {
                 flex-direction: column;
-                gap: 6px;
+                gap: var(--ui-space-3);
             }
 
             /* The box and, over it, the note an empty storage page gets. A
@@ -954,7 +957,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 height: 100%;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
                 cursor: pointer;
@@ -1025,12 +1028,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .detail {
                 display: flex;
                 flex-direction: column;
-                gap: 3px;
+                gap: calc(3px * var(--ui-chrome, 1));
                 flex: 0 0 calc(210px * var(--ui-font-scale, 1));
                 min-width: 0;
                 min-height: 0;
                 overflow: hidden;
-                padding-left: 10px;
+                padding-left: calc(10px * var(--ui-chrome, 1));
                 border-left: 1px solid rgba(255, 255, 255, 0.2);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
@@ -1038,7 +1041,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
             .box-area.portrait .detail {
                 flex: 0 0 auto;
-                padding: 6px 0 0;
+                padding: var(--ui-space-3) 0 0;
                 border-left: 0;
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
             }
@@ -1051,7 +1054,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .detail-head {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
             }
 
             .detail-portrait {
@@ -1063,7 +1066,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 width: calc(40px * var(--ui-font-scale, 1));
                 height: calc(40px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
                 image-rendering: pixelated;
             }
@@ -1095,14 +1098,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .detail-key {
                 display: inline-block;
                 min-width: 4.5em;
-                margin-right: 4px;
+                margin-right: var(--ui-space-2);
                 color: var(--pmd-info);
                 text-transform: uppercase;
                 font-size: calc(9px * var(--ui-font-scale, 1));
             }
 
             .detail .seal {
-                margin-right: 4px;
+                margin-right: var(--ui-space-2);
                 vertical-align: middle;
             }
 
@@ -1112,7 +1115,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .sticky-mark {
-                margin-left: 4px;
+                margin-left: var(--ui-space-2);
                 letter-spacing: 0.04em;
             }
 
@@ -1126,24 +1129,24 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .panel-title {
-                margin: 0 0 6px;
+                margin: 0 0 var(--ui-space-3);
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 color: var(--pmd-gold-bright);
             }
 
             .back {
-                margin-top: 8px;
+                margin-top: var(--ui-space-4);
             }
 
             .detail-line {
-                margin: 0 0 3px;
+                margin: 0 0 calc(3px * var(--ui-chrome, 1));
             }
 
             .detail-label {
                 display: inline-block;
                 min-width: 5.5em;
-                margin-right: 4px;
+                margin-right: var(--ui-space-2);
                 color: var(--pmd-info);
                 text-transform: uppercase;
                 font-size: calc(9px * var(--ui-font-scale, 1));
@@ -1151,30 +1154,30 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
             .detail-moves {
                 list-style: none;
-                margin: 4px 0;
+                margin: var(--ui-space-2) 0;
                 padding: 0;
             }
 
             .detail-moves li {
-                margin-bottom: 4px;
+                margin-bottom: var(--ui-space-2);
                 opacity: 0.85;
             }
 
             .pp {
                 color: #9fe8a8;
-                margin-left: 6px;
+                margin-left: var(--ui-space-3);
             }
 
             .detail-footer {
-                margin-top: 4px;
+                margin-top: var(--ui-space-2);
                 opacity: 0.6;
             }
 
             .give-picker {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 4px;
-                padding-top: 6px;
+                gap: var(--ui-space-2);
+                padding-top: var(--ui-space-3);
                 align-items: center;
             }
 
@@ -1189,17 +1192,16 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .action {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
-                padding: 6px 10px;
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .footer {
                 display: flex;
                 flex-direction: column;
                 flex: 0 0 auto;
-                margin-top: 4px;
-                padding-top: 4px;
-                border-top: 1px solid rgba(255, 255, 255, 0.25);
+                /* No rule of its own above it: the frame's foot band draws
+                   the divider and the padding (a second hr here doubled it). */
             }
 
             /* Wraps, so on a portrait phone the controls stack instead of
@@ -1210,7 +1212,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 flex-wrap: wrap;
                 align-items: center;
                 justify-content: flex-end;
-                gap: 4px 8px;
+                gap: var(--ui-space-2) var(--ui-space-4);
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
 
@@ -1226,7 +1228,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .notice {
-                margin: 4px 0 0;
+                margin: var(--ui-space-2) 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: #ffab91;
             }
@@ -1342,9 +1344,18 @@ export class TeamManagementDialogComponent {
         ...this.rows().map(member => ({ key: member.id, member, partySlot: -1 })),
     ]);
 
-    /** Storage matched nobody, but the party's cells still stand. */
+    /**
+     * A tab or filter narrowed storage to nobody, while the party's cells
+     * still stand. Only then: an unfiltered box whose storage is simply
+     * empty (a new save, everyone in the party) is not "no match" — the
+     * party is right there on the page (owner review, 2026-11-04).
+     */
     protected readonly boxEmpty = computed(
-        () => this.partyCells().length > 0 && this.rows().length === 0,
+        () =>
+            this.partyCells().length > 0 &&
+            this.rows().length === 0 &&
+            !this.store.loading() &&
+            this.filterCount() > 0,
     );
 
     /** Each species' portrait (a missing one is a "?") and art status. */

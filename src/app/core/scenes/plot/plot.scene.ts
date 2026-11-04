@@ -24,6 +24,7 @@ import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body
 import { interactInRoom, roomInteractionCell, handoffRoom } from './room-input';
 import { groundMove, visitGround } from './visit-ground';
 import { Scenes } from '../../../shared/enums/scenes';
+import { HOME_3D_WALK } from '../../../shared/config/home-3d-walk.config';
 import {
     ROOM_ORIGIN,
     atRoomDoor,
@@ -71,7 +72,9 @@ import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual'
 import { HouseVisualController } from './house-visual-controller';
 import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
-import { blockedYardCells, seedYardPlacements, yardOrigin } from './base-ground';
+import { blockedYardCells, dressingYardCells, seedYardPlacements, yardOrigin } from './base-ground';
+import { campDressingItems } from '../../../shared/config/camp-dressing.config';
+import { drawPlacedItem } from './placed-props';
 import { plotPropColliders } from './plot-prop-colliders';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../district/collider-swap';
@@ -170,7 +173,7 @@ import {
 import type { InteriorSet, YardGroundArt } from './interior-set';
 import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home/yard-ground';
 import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts } from '../../services/home/home-3d-overlay.service';
-import { buildYardSet, yardStructureDepth, yardWalkerDepth } from './yard-set';
+import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
 import { SHADOW_SHEET, WALL_FACE_PX } from '../../../shared/lib/home/furniture-draw';
@@ -565,6 +568,13 @@ export class PlotScene extends DistrictScene {
     private propObstacles?: Phaser.Physics.Arcade.StaticGroup;
     /** The walker against `propObstacles`; off while the walker sits. */
     private propCollider?: Phaser.Physics.Arcade.Collider;
+    /**
+     * The camp's own pieces that stand (`camp-dressing.config.ts`, the
+     * Forest's campfire), as `plotPropColliders` kept them: drawn here, solid
+     * in `propObstacles`, and handed to the 3D view in `campFacts`.
+     */
+    private dressingStanding: PlacedItem[] = [];
+    private dressingObjects: Phaser.GameObjects.GameObject[] = [];
 
     // ─── the garden (doc 31 §2.1, D4) ───
     /**
@@ -1700,17 +1710,18 @@ export class PlotScene extends DistrictScene {
         // `blockedGround` describes — but a visitor never places, so the
         // editor is not told about it (MP-1: render, never write).
         if (this.visits.readOnly()) return;
-        this.editor.setBlockedGround(
-            blockedYardCells({
-                size: this.yardSize(),
-                origin: this.yardOrigin,
-                door,
-                house,
-                colliders: this.map.colliders,
-                mapWidthPx: this.map.widthPx,
-                mapHeightPx: this.map.heightPx,
-            }),
-        );
+        const blocked = blockedYardCells({
+            size: this.yardSize(),
+            origin: this.yardOrigin,
+            door,
+            house,
+            colliders: this.map.colliders,
+            mapWidthPx: this.map.widthPx,
+            mapHeightPx: this.map.heightPx,
+        });
+        // The camp's own campfire's cells are never the owner's to build on.
+        for (const cell of dressingYardCells(this.campDressing())) blocked.add(cell);
+        this.editor.setBlockedGround(blocked);
     }
 
     /**
@@ -2106,7 +2117,10 @@ export class PlotScene extends DistrictScene {
         releaseCollider(stale);
         this.propObstacles?.destroy(true, true);
         this.propObstacles = undefined;
-        if (this.roomScene || !this.scene.isActive() || !hasPlotPropColliders(this.terrain.id)) return;
+        if (this.roomScene || !this.scene.isActive() || !hasPlotPropColliders(this.terrain.id)) {
+            this.drawDressing([]);
+            return;
+        }
         const house = this.viewStructure();
         const props = plotPropColliders({
             door: this.doorPoint(),
@@ -2121,9 +2135,42 @@ export class PlotScene extends DistrictScene {
                 .filter((entry): entry is [string, MapPoint] => entry[0] !== 'door' && !!entry[1])
                 .map(([, point]) => point),
             exit: this.exitRects.get('hub'),
+            dressing: this.campDressing(),
         });
         if (props.colliders.length > 0) this.propObstacles = buildColliders(this, props.colliders);
         this.attachPropCollider();
+        const standing = new Set(props.dressing.map(piece => piece.instanceId));
+        this.drawDressing(this.campDressing().filter(item => standing.has(item.instanceId)));
+    }
+
+    /** This camp's own pieces on the yard's grid at today's tier (`campDressingItems`). */
+    private campDressing(): PlacedItem[] {
+        return campDressingItems(this.terrain.id, this.yardSize());
+    }
+
+    /**
+     * Draw the camp's own pieces that stand, as the yard draws a piece
+     * (`drawPlacedItem`, its depth band), replacing what was drawn before.
+     */
+    private drawDressing(items: readonly PlacedItem[]): void {
+        for (const object of this.dressingObjects) object.destroy();
+        this.dressingObjects = [];
+        this.dressingStanding = [...items];
+        for (const item of items) {
+            this.dressingObjects.push(...drawPlacedItem(item, {
+                scene: this,
+                origin: this.yardOrigin,
+                depthFor: (def, _item, bottomRow) => yardPropDepth(def, bottomRow),
+                animatedProp: (def: FurnitureDef) => animatedPropHandle(this, this.sheetLoader, def.baseTexture),
+                reducedMotion: this.prefersReducedMotion,
+                shadow: this.shadowArt,
+                debug: this.debugMarkers,
+                text: (x, y, text, size, overrides) => this.addDistrictText(x, y, text, size, overrides),
+                nameOf: (def: FurnitureDef) => this.storyText(def.nameKey),
+                propKey,
+                labelDepth: yardStructureDepth(item.y) + 10,
+            }));
+        }
     }
 
     /** The map's collider, then ours: a rebuilt walker sprite needs both. */
@@ -3563,6 +3610,7 @@ export class PlotScene extends DistrictScene {
         if (this.departing || !this.player?.sprite) return false;
         this.departing = true;
         this.player.inputLocked = true;
+        await this.coverBefore3dLeaves(Scenes.Zone, this.camp3dWalk.isOpen());
         await this.camp3dWalk.leavePlot();
         await this.fadeOut(300);
         if (!this.scene.isActive()) return false;
@@ -3785,6 +3833,9 @@ export class PlotScene extends DistrictScene {
      * so a visited tent is the same transient `tentRoom()` the host stands
      * in at home — never the visitor's own furnishings.
      */
+    /** The tent's room, one object for the visit (`walkRoom`). */
+    private readonly tentLayout = tentRoom();
+
     private viewRoom(): RoomLayout | undefined {
         const lot = this.lotView();
         if (lot) return this.lotRoom(lot);
@@ -3839,9 +3890,18 @@ export class PlotScene extends DistrictScene {
         }
         // The camp's 3D view goes before the fade and the hand-off, awaited
         // as the room's is on the way out (ticket #3303). A scene that shut
-        // down meanwhile is somebody else's to walk.
+        // down meanwhile is somebody else's to walk. Walking it in 3D, the
+        // curtain covers it FIRST, so the 2D camp it gives back is never on
+        // screen (owner 2026-11-04), and the room opens in 3D too: the
+        // choice crosses the door with the walker.
+        const from3d = this.camp3dWalk.isOpen();
+        if (from3d) this.home3dWalk.carryThroughDoor('3d');
+        await this.coverBefore3dLeaves(Scenes.HomeRoom, from3d);
         await this.camp3dWalk.leavePlot();
-        if (!current()) return;
+        if (!current()) {
+            if (from3d) this.sceneLoading?.abandon(Scenes.HomeRoom);
+            return;
+        }
         try {
             await this.handoffInterior(
                 () => this.fadeOut(BALANCE.homeRoomFadeMs),
@@ -3852,6 +3912,7 @@ export class PlotScene extends DistrictScene {
         } catch (error) {
             // `handoffInterior` has already given back the walker and the light.
             if (this.scene.isActive()) this.houseVisuals?.stage('closed');
+            if (from3d) this.home3dWalk.leaveRoom(true).catch(() => undefined);
             throw error;
         }
     }
@@ -3878,7 +3939,7 @@ export class PlotScene extends DistrictScene {
             // too, read-only (doc 58 §1.6), but no editor and no residents
             // (the editor and the residents are the house's).
             this.detachHome3d = this.home3d.attachScene({
-                room: () => this.viewRoom(),
+                room: () => this.walkRoom(),
                 facts: () => ({
                     style: this.homeStyle().id,
                     yard: this.home3dYardFacts(),
@@ -3905,7 +3966,10 @@ export class PlotScene extends DistrictScene {
             this.editor.setInsideHouse(!!saved && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
             await this.spawnResidents(room);
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
-            if (saved && (!isOutdoorRoom(room) || this.lotView())) this.home3dWalk.enterRoom();
+            // Every room walks in 3D, the tent included (owner 2026-11-04:
+            // "in the house, its only in 2d"): a tier-0 tent has no saved
+            // room, and walk mode used to wait for one.
+            if (!isOutdoorRoom(room) || this.lotView()) this.enterWalk();
         } catch (error) {
             if (visit !== this.stagingGeneration) throw error;
             this.teardownInterior();
@@ -3944,7 +4008,7 @@ export class PlotScene extends DistrictScene {
                     // The same door `mountRoom` opened: my house, or my own deed's lot.
                     const lot = this.lotView();
                     this.editor.setInsideHouse(this.houseOpen && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
-                    const room = this.viewRoom();
+                    const room = this.walkRoom();
                     if (room && (!isOutdoorRoom(room) || this.lotView())) this.home3dWalk.enterRoom();
                 }
                 this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
@@ -3964,10 +4028,11 @@ export class PlotScene extends DistrictScene {
     }
 
     private async openRoomDoor(): Promise<void> {
-        await this.home3dWalk.leaveRoom();
-        if (this.lotView()) return this.leaveInterior();
+        // Straight out, the 3D room stays up until the curtain covers it
+        // (`leaveInterior`); only the rooms dialog takes it down first.
         const rooms = this.interiorRooms();
-        if (rooms.length <= 1) return this.leaveInterior();
+        if (this.lotView() || rooms.length <= 1) return this.leaveInterior();
+        await this.home3dWalk.leaveRoom();
         this.dialogBusy = true;
         try {
             const ref = this.dialogService.open<HomeRoomsDialogComponent, HomeRoomsData, string>(
@@ -3994,7 +4059,10 @@ export class PlotScene extends DistrictScene {
         if (!this.roomScene || this.departing) return;
         this.departing = true;
         this.player.inputLocked = true;
-        await this.home3dWalk.leaveRoom();
+        // Walking the room in 3D, the curtain covers it before it goes, so
+        // the 2D room it gives back is never on screen (owner 2026-11-04).
+        await this.coverBefore3dLeaves(Scenes.Plot, this.home3dWalk.isOpen());
+        await this.home3dWalk.leaveRoom(true);
         this.editor.setInsideHouse(false);
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
@@ -5104,6 +5172,47 @@ export class PlotScene extends DistrictScene {
             facts: () => this.campFacts(),
             frame: () => this.campFrame(),
         });
+        // Arriving under the curtain (out of the house, back from a road):
+        // it lifts onto the camp's first 3D frame, not the 2D camp.
+        if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());
+    }
+
+    /**
+     * Before a 3D view on screen goes for a handoff to `target`: fade the
+     * loading curtain on over it first (doc 66's door cover), so the 2D
+     * canvas the view gives back is never seen (owner 2026-11-04: "it
+     * switches from 3d to 2d very briefly"). The handoff's own `begin` then
+     * finds the curtain already down for `target` and keeps it. Nothing when
+     * no 3D view is up: the 2D scene fades itself out under the curtain.
+     */
+    private async coverBefore3dLeaves(target: Scenes, up: boolean): Promise<void> {
+        if (!up || !this.sceneLoading) return;
+        this.sceneLoading.begin(target, { cover: true });
+        // Black on screen, not just on the clock: the 3D canvas goes next.
+        await this.sceneLoading.whenCoverPainted();
+    }
+
+    /**
+     * Keep the arrival's curtain down until a 3D view has drawn its first
+     * frame (`FullViewHost.whenDrawn`), within `HOME_3D_WALK.doorHoldMs`. A
+     * lost context, a toggle or a leave closes the view, which releases it.
+     */
+    private hold3dReveal(drawn: Promise<void>): void {
+        this.sceneLoading?.holdReveal(this.scene.key, drawn, HOME_3D_WALK.doorHoldMs);
+    }
+
+    /** Into walk mode for the room on screen, holding the arrival's curtain for its first 3D frame. */
+    private enterWalk(): void {
+        this.home3dWalk.enterRoom();
+        if (this.home3dWalk.willShow()) this.hold3dReveal(this.home3dWalk.whenDrawn());
+    }
+
+    /**
+     * The room walk mode draws: the one on screen (`viewRoom`), or the tent
+     * (tier 0 has no saved room, `tentRoom()`) while the interior is up.
+     */
+    private walkRoom(): RoomLayout | undefined {
+        return this.viewRoom() ?? (this.interiorOpen && !this.lotView() ? this.tentLayout : undefined);
     }
 
     /** J / L3: the room's walk toggle inside, the camp's outside; neither while UI owns input. */
@@ -5131,7 +5240,10 @@ export class PlotScene extends DistrictScene {
                 h: this.map.heightPx,
             },
             yardOrigin: { ...this.yardOrigin },
-            yard: this.yardRoom() ?? null,
+            // A new camp has no yard room until its first piece: the campfire
+            // still stands on the yard's grid, so it gets an empty one.
+            yard: this.yardRoom() ?? (this.dressingStanding.length ? { id: EXTERIOR_ID, ...this.yardSize(), placed: [] } : null),
+            dressing: this.dressingStanding.map(item => ({ ...item })),
             house: this.sheetLoader.exists('objects', house.sheet)
                 ? home3dYardHouse(house, this.doorPoint(), this.loadedHouseVisual(house))
                 : null,
@@ -5246,6 +5358,9 @@ export class PlotScene extends DistrictScene {
             this.propCollider = undefined;
             this.propObstacles?.destroy(true, true);
             this.propObstacles = undefined;
+            // The display list's, like the pickups'; only the index is ours.
+            this.dressingObjects = [];
+            this.dressingStanding = [];
             // Leaving the plot ends any visit: presence must stop claiming a
             // plot we are not standing on, or a teammate's ghost pass keeps us.
             // …unless this shutdown is the scene restarting itself onto the camp

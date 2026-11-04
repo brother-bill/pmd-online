@@ -290,8 +290,8 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                 align-items: center;
                 gap: 2px;
                 /* 44px pointer target (WCAG 2.5.8) before the pane zoom. */
-                min-width: 44px;
-                min-height: 44px;
+                min-width: calc(44 * var(--ui-real-px, 1px));
+                min-height: calc(44 * var(--ui-real-px, 1px));
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 padding: 6px 8px;
             }

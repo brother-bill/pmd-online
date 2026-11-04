@@ -181,6 +181,24 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
         expect(covered).toHaveBeenCalledOnce();
     });
 
+    it('whenCoverPainted() waits past the clock for the curtain to report black, within its grace', async () => {
+        const visit = loading.begin('HomeRoomScene', { cover: true });
+        const painted = vi.fn();
+        void loading.whenCoverPainted(300).then(painted);
+        await vi.advanceTimersByTimeAsync(LIMITS.coverMs + 50);
+        expect(painted).not.toHaveBeenCalled();
+        loading.coverPainted(visit);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(painted).toHaveBeenCalledOnce();
+
+        const late = vi.fn();
+        loading.clear();
+        loading.begin('PlotScene', { cover: true });
+        void loading.whenCoverPainted(300).then(late);
+        await vi.advanceTimersByTimeAsync(LIMITS.coverMs + 300);
+        expect(late).toHaveBeenCalledOnce();
+    });
+
     it('a road (no cover) is black at once, and covered() does not wait', async () => {
         loading.begin('PlotScene');
         expect(loading.curtain()?.coverMs).toBe(0);
@@ -198,6 +216,20 @@ describe('SceneLoadingService — the curtain over a scene handoff (doc 66)', ()
         await vi.advanceTimersByTimeAsync(0);
         expect(covered).toHaveBeenCalledOnce();
         expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('an arrival under a held reveal keeps the curtain down until the 3D view reports its first frame', async () => {
+        loading.begin('HomeRoomScene', { cover: true });
+        let drawn!: () => void;
+        loading.holdReveal('HomeRoomScene', new Promise<void>(resolve => { drawn = resolve; }), 10_000);
+        const arrived = loading.arrive('HomeRoomScene');
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(loading.curtain()).toMatchObject({ target: 'HomeRoomScene', revealing: false });
+        drawn();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(loading.curtain()?.revealing).toBe(true);
+        await vi.advanceTimersByTimeAsync(LIMITS.fadeInMs);
+        expect(await arrived).toBe(true);
     });
 
     it('clear leaves no timer running', () => {

@@ -387,6 +387,24 @@ export const BALANCE = {
     /** Entry negotiation window for every connected member's mission manifest. */
     partyMissionPlanWaitMs: 6_000,
     /**
+     * A guest's story credit in someone else's party (doc 68 §3.8, the
+     * owner's "70–80%"): the share of a story run's objectives a guest must
+     * have done for the run's story mission to count on their own save. A
+     * story run's objectives are its floors, the boss floor included
+     * (`storyMissionTally`, `shared/lib/story/party-story.ts`). Below it the
+     * guest still WITNESSES the key scene they saw; the beat stays theirs to
+     * play.
+     */
+    storyGuestCreditShare: 0.75,
+    /**
+     * `loyal-mercy` (doc 71 §13, the campaign's one mechanical ripple): a
+     * Loyal Three member the team told "It wasn't your fault." comes into
+     * the Chasm's finale with this share of its HP, so its wave breaks
+     * sooner (`crewHpScales`, `story-descents.config.ts`). Solo only: a
+     * party's clients must agree on every boss's HP.
+     */
+    loyalMercyHpScale: 0.7,
+    /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
      * boss arena's spawn slots, the retired cutscene channel's roster parse
@@ -408,10 +426,11 @@ export const BALANCE = {
     partyFullRefusalWindowMs: 30_000,
     /**
      * The most one inbound party message may weigh (audit 2026-11-01 F1): its
-     * JSON length in `PartySessionService.admittedOnly`, its wire bytes in the
-     * patched Trystero (`patches/@trystero-p2p__core.patch` in the
-     * superproject, which pins its own copy of this number). A peer that
-     * sends more is refused for the rest of the session. The largest honest
+     * wire bytes in Trystero (the party room's `maxReceiveBytes`, refused from
+     * the declared size before anything is assembled; it also caps all
+     * half-received transfers at once), and its JSON length in
+     * `PartySessionService.admittedOnly`, which refuses the sender for the
+     * rest of the session. The largest honest
      * message is a full-roster spar `seal`, ~733 KB (`MAX_SEAL_ATTESTATION_B64`);
      * a floor `snap` or `floorHist` page is tens to a few hundred KB.
      */
@@ -647,7 +666,19 @@ export const BALANCE = {
     /** Base-stat-total square divisor for the dex-derived base XP estimate. */
     xpBstDivisor: 1500,
     /** XP yield divisor; four regular defeats per floor keeps a first-clear lead near the next gate. */
-    xpYieldDivisor: 80,
+    xpYieldDivisor: 100,
+    /**
+     * Levels added to the defeated enemy's level in the XP yield
+     * (`xpYield`: base × (enemyLv + this) ÷ divisor). The yield is linear in
+     * enemy level, so on the Lv 3–7 floors of the first dungeons it starved:
+     * 2 XP of the 91 a Lv 5 starter needs (2%) per Tiny Woods B1F kill, and a
+     * whole 3-floor first clear without a level-up — the failure doc 03 §5's
+     * flat +1 was added to stop, back when Tiny Woods had 5 floors (owner
+     * report 2026-11-03). The offset matters at low levels and fades with
+     * level; the divisor rose 80 → 100 with it so the mid and late game hold
+     * the same pace (`progression.spec.ts`'s ±3 simulation).
+     */
+    xpYieldLevelOffset: 6,
     /** Recommended level increase per dungeon unlock, before rounding. */
     dungeonLevelSlope: 0.95,
     /** Regular-floor level range above the dungeon's recommended level. */
@@ -757,6 +788,16 @@ export const BALANCE = {
     },
 
     /**
+     * Jirachi's Week (doc 68 §2.6). One day-scene per game day; days never
+     * skip, so a player who stayed away comes back to the next day, and
+     * Jirachi complains first when the gap reached `lateAfterDays` game days
+     * ("I aged a whole century. Look at me."). Presentation only.
+     */
+    jirachiWeek: {
+        lateAfterDays: 3,
+    },
+
+    /**
      * The front door (doc 40): loading screen → intro film → title screen.
      *
      * Every number here is presentation or a give-up bound; none of it is
@@ -829,7 +870,7 @@ export const BALANCE = {
      * holds them equal.
      */
     bootWatch: {
-        /** "Still loading — your connection to our servers is slow", with progress. */
+        /** "Still loading: your connection to our servers is slow", with progress. */
         slowAfterMs: 8_000,
         /** …and Try again / Reload beside it. */
         stuckAfterMs: 30_000,
@@ -1007,6 +1048,19 @@ export const BALANCE = {
      * means more damage per boss turn, so the wall grows with the crowd.
      */
     bossHpPerExtraMember: 1.5,
+    /**
+     * A mochi-bound mini-boss (doc 70 §8.1, `floor-encounter.ts`): a few
+     * levels over the floor it stands on, and this much tougher. Not a
+     * guardian: one body on a normal floor, so far less than
+     * bossHpMultiplier, and the same on every client of a party (no
+     * per-member scaling, which would split a kill-mirrored fight).
+     */
+    storyMiniBossLevelBonus: 3,
+    storyMiniBossHpMultiplier: 2.5,
+    /** How close (tiles, Chebyshev) the leader comes before a floor encounter speaks. */
+    storyEncounterReachTiles: 3,
+    /** A3-5c: how long the dreaming star waits for the player's wave before the Partner waves. */
+    storyStarWaveWaitMs: 5000,
     /**
      * Boss damage skips the ranged penalty, but NOT at raw calc: 1.0 with a
      * real kit two-shot on-curve players (level-10 Zapdos vs level-9
@@ -4680,6 +4734,31 @@ export const BALANCE = {
         reclaimAfterDays: 7,
         /** How long a settled partner row is kept to answer a late `give`. */
         tombstoneDays: 90,
+    },
+
+    /**
+     * Save slots (`SaveSlotsService`). A switch backs the slot it is leaving
+     * up before it reloads, and waits at most this long for that push: a slow
+     * or silent server must not hold the switch, and the save it did not back
+     * up is still on this device, pushed the next time that slot is played.
+     */
+    saveSlotSwitchPushMs: 8_000,
+
+    /**
+     * The Dungeon Gate (doc 69 §4). `wildlifeTierCuts` sorts a dungeon's
+     * wild species into rarity tiers by `r = share / max share` (doc 69
+     * §4.1, `wildlifeTiers()`): common above `common`, uncommon at or above
+     * `uncommon`, rare at or above `rare`, very rare below. Checked against
+     * both table shapes: the generator's 10/5/1 gives common / uncommon /
+     * rare, EoS percentages 30/20/10/5/2 give common, common, uncommon,
+     * rare, very rare.
+     */
+    gate: {
+        wildlifeTierCuts: {
+            common: 0.5,
+            uncommon: 0.2,
+            rare: 0.08,
+        },
     },
 } as const;
 

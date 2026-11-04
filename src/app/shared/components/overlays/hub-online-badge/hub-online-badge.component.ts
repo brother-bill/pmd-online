@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { PopulationService } from '../../../../core/services/presence/population.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -61,9 +63,11 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
             }
             .hub-online {
                 position: absolute;
-                /* Under the hub clock: its top, its 20px time line at 1.2,
-                   its 4px padding and 2px border each side, and a gap. */
-                top: calc(16px + 24px * var(--ui-font-scale, 1) + 12px + 6px);
+                /* Under the hub clock (hub-clock.component.ts): its top, its
+                   11px header and 20px time lines at 1.2 (37.2px of text),
+                   their 5px + 9px padding, its 1px frame each side, and a
+                   gap. Change the two together. */
+                top: calc(16px + 37.2px * var(--ui-font-scale, 1) + 16px + 6px);
                 right: 16px;
                 margin: 0;
                 padding: 2px 10px;
@@ -89,7 +93,7 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 .hub-online {
                     top: calc(
-                        16px + 24px * var(--ui-font-scale, 1) + 12px + 6px + var(--hud-dock-block-size, 0px) /
+                        16px + 37.2px * var(--ui-font-scale, 1) + 16px + 6px + var(--hud-dock-block-size, 0px) /
                             var(--ui-scale, 1)
                     );
                 }
@@ -102,6 +106,17 @@ export class HubOnlineBadgeComponent {
     private readonly loading = inject(SceneLoadingService);
     private readonly population = inject(PopulationService);
     private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly hubMenu = inject(HubMenuService);
+
+    /**
+     * Something is over the square — a dialog (the story box included) or a
+     * scripted scene — so the badge steps aside, like the clock above it
+     * (owner review, 2026-11-04). A visit waits for it to clear before its
+     * few seconds start, and one already up is hidden rather than drawn
+     * over the pane or the cutscene.
+     */
+    private readonly covered = computed(() => this.dialogs.hasOpenDialogs() || this.hubMenu.cutscene());
 
     protected readonly fadeMs = BALANCE.presence.hubOnlineBadge.fadeMs;
 
@@ -121,6 +136,7 @@ export class HubOnlineBadgeComponent {
 
     protected readonly shownText = computed(() => {
         const state = this._state();
+        if (this.covered()) return '';
         return state === 'entering' || state === 'fading' ? this.text() : '';
     });
 
@@ -145,7 +161,7 @@ export class HubOnlineBadgeComponent {
 
         // Up once the square is seen with a count to show; the clock starts then.
         effect(() => {
-            if (this._state() !== 'waiting' || !this.seen() || !this.text()) return;
+            if (this._state() !== 'waiting' || !this.seen() || this.covered() || !this.text()) return;
             untracked(() => this.enter());
         });
 

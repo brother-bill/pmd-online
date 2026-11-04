@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
@@ -14,6 +15,9 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
+import { StatusPanelDialogComponent } from '../../dialog/status-panel-dialog/status-panel-dialog.component';
+import { PartyStatusDialogComponent } from '../../dialog/party-status-dialog/party-status-dialog.component';
 import { enNode } from '../../../../../testing/en-pack';
 import { AppEvents, EventBus } from '../../../events';
 
@@ -59,15 +63,21 @@ function snapshot(
 
 const PARTNER = 'roster-partner';
 
-function render() {
+function render(opts: { peers?: { peerId: string; name: string; species: string }[] } = {}) {
     const pad = new Subject<{ type: string; action: string }>();
+    const dialogs = { hasOpenDialogs: () => false, open: vi.fn() };
+    const session = {
+        isActive: signal((opts.peers?.length ?? 0) > 0),
+        peers: signal(opts.peers ?? []),
+    };
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonActionService, useValue: { submitAction: vi.fn() } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: dialogs },
+            { provide: PartySessionService, useValue: session },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: translations },
             {
@@ -112,7 +122,7 @@ function render() {
         [...host().querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')].map(b =>
             (b.querySelector('.item-name') ?? b).textContent?.trim(),
         );
-    return { store, fixture, host, key, click, listbox, option, rowLabels };
+    return { store, fixture, host, key, click, listbox, option, rowLabels, dialogs };
 }
 
 describe('ground menu — Party rows after the leader joined the list (#3111)', () => {
@@ -123,24 +133,25 @@ describe('ground menu — Party rows after the leader joined the list (#3111)', 
         expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
     });
 
-    it('an ally still has Tactics and Switch (then Take); the leader has neither', () => {
+    it('an ally has Status, Tactics and Switch (then Take); the leader Status and Take', () => {
         const view = render();
         view.key('Tab');
         view.click('Party');
         view.click('Charmander');
-        expect(view.rowLabels()).toEqual(['Tactics', 'Switch to Charmander', 'Take a held item']);
+        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Switch to Charmander', 'Take a held item']);
 
         view.key('Backspace');
         view.click('Squirtle (you)');
-        expect(view.rowLabels()).toEqual(['Take a held item']);
+        expect(view.rowLabels()).toEqual(['Status', 'Take a held item']);
     });
 
-    it('Enter on the second row is still Switch for an ally', () => {
+    it('Enter on the third row is still Switch for an ally', () => {
         const view = render();
         const emit = vi.spyOn(EventBus, 'emit');
         view.key('Tab');
         view.click('Party');
         view.click('Charmander');
+        view.key('ArrowDown');
         view.key('ArrowDown');
         view.key('Enter');
         // Either the swap was asked for, or refused with its reason logged:
@@ -192,7 +203,43 @@ describe('ground menu — Party → Tactics writes the order the AI reads', () =
         // Escape leaves the page with the order standing.
         view.key('Escape');
         expect(view.listbox()).toBeNull();
-        expect(view.rowLabels()).toEqual(['Tactics', 'Switch to Charmander', 'Take a held item']);
+        expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Switch to Charmander', 'Take a held item']);
         expect(view.store.allyTacticFor(PARTNER)).toBe('wait-there');
+    });
+});
+
+describe('ground menu — Status lives in Party, for every member (owner 2026-11-03)', () => {
+    it('Status on an ally opens the Status panel on THAT ally', () => {
+        const view = render();
+        view.key('Tab');
+        view.click('Party');
+        view.click('Charmander');
+        view.click('Status');
+        expect(view.dialogs.open).toHaveBeenCalledOnce();
+        const [component, config] = view.dialogs.open.mock.calls[0];
+        expect(component).toBe(StatusPanelDialogComponent);
+        expect((config as { data: { subject: { id: string } } }).data.subject.id).toBe(PARTNER);
+    });
+
+    it('Status on the leader opens the panel on the leader', () => {
+        const view = render();
+        view.key('Tab');
+        view.click('Party');
+        view.click('Squirtle (you)');
+        view.click('Status');
+        const [, config] = view.dialogs.open.mock.calls[0];
+        expect((config as { data: { subject: { id: string } } }).data.subject.id).toBe('player');
+    });
+
+    it('lists online teammates after the team; their one row is Status, the co-op screen', () => {
+        const view = render({ peers: [{ peerId: 'p1', name: 'Mira', species: 'Eevee' }] });
+        view.key('Tab');
+        view.click('Party');
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'Mira (Eevee)']);
+        view.click('Mira (Eevee)');
+        expect(view.rowLabels()).toEqual(['Status']);
+        view.click('Status');
+        expect(view.dialogs.open).toHaveBeenCalledOnce();
+        expect(view.dialogs.open.mock.calls[0][0]).toBe(PartyStatusDialogComponent);
     });
 });

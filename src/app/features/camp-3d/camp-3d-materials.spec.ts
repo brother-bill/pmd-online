@@ -33,9 +33,28 @@ describe('stylize', () => {
         expect(shader.uniforms['uRimK'].value).toBe(0.55);
     });
 
-    it('leaves the fragment shader alone without a rim', () => {
+    it('adds no rim light without a rim', () => {
         const shader = compiled(stylize(new THREE.MeshLambertMaterial(), foliageUniforms(), { amp: 0.05, key: 'bark' }));
-        expect(shader.fragmentShader).toBe(THREE.ShaderLib.lambert.fragmentShader);
+        expect(shader.fragmentShader).not.toContain('uRimK');
+        expect(shader.fragmentShader).toContain('#include <opaque_fragment>');
+    });
+
+    it('fades what crowds the lens or hides the leader by discarding against a dither, never by blending (owner 2026-11-04)', () => {
+        const uniforms = foliageUniforms();
+        const material = stylize(new THREE.MeshLambertMaterial(), uniforms, { amp: 0.05, key: 'bark' });
+        const shader = compiled(material);
+        // The fragment's world point, wind and instance included, after three's own projection.
+        expect(shader.vertexShader).toMatch(/#include <project_vertex>[\s\S]*fadeAt = instanceMatrix \* fadeAt;[\s\S]*vFadeWorld = /);
+        // Near the lens, and in the capsule from the lens to the focus.
+        expect(shader.fragmentShader).toMatch(/#include <clipping_planes_fragment>\s*if \(uFadeOn > 0\.5\)/);
+        expect(shader.fragmentShader).toContain('distance(vFadeWorld, cameraPosition)');
+        expect(shader.fragmentShader).toContain('uFocus - cameraPosition');
+        expect(shader.fragmentShader).toContain('discard;');
+        expect(shader.uniforms['uFocus']).toBe(uniforms.uFocus);
+        expect(shader.uniforms['uFadeOn']).toBe(uniforms.uFadeOn);
+        // Off until a scene turns it on, and the material stays opaque.
+        expect(uniforms.uFadeOn.value).toBe(0);
+        expect(material.transparent).toBe(false);
     });
 
     it('names each program by its wind and rim', () => {

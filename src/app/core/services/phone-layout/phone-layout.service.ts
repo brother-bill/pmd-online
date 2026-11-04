@@ -18,12 +18,25 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system';
  * Through `MediaMatcher`, so a spec says "this is a phone" with
  * `FakeMediaMatcher` instead of stubbing `window.matchMedia`.
  */
+/** The viewport is taller than it is wide. */
+export const PORTRAIT_QUERY = '(orientation: portrait)';
+
 @Injectable({ providedIn: 'root' })
 export class PhoneLayoutService {
     private readonly store = inject(DungeonTurnStore);
 
+    private readonly media = inject(MediaMatcher);
+    private readonly destroyRef = inject(DestroyRef);
+
     /** The screen is a phone, either way up (or a window that small). */
-    readonly phone = trackMediaQuery(inject(MediaMatcher), inject(DestroyRef), UI_PHONE_LAYOUT_QUERY);
+    readonly phone = trackMediaQuery(this.media, this.destroyRef, UI_PHONE_LAYOUT_QUERY);
+
+    /**
+     * Held upright. With `phone`, it picks the dungeon bar's variant (doc 69
+     * §7): a landscape phone keeps two move cards and a "More" card, a
+     * portrait one the leader block only.
+     */
+    readonly portrait = trackMediaQuery(this.media, this.destroyRef, PORTRAIT_QUERY);
 
     /**
      * The dungeon HUD's corners (status panel, minimap, party rail) are

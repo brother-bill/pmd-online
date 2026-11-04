@@ -49,11 +49,6 @@
              scene holds a placement open. -->
         <app-colosseum-placement></app-colosseum-placement>
     }
-    <!-- The dungeon gate's world map (doc 41 §3.1). Design space, not a CDK
-         pane, so the fitted stage lands at the same real pixels at every
-         text-size preference; mounted once and owning its visibility, like
-         the two above, so no scene switch case can leave it unmounted. -->
-    <app-world-map></app-world-map>
     <!-- The loading curtain (doc 66): black and the place's title card over
          every scene handoff, until the scene asked for is ready. LAST, so it
          covers whatever HUD the incoming scene has already mounted. -->

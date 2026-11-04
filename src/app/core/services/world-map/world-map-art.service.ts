@@ -1,15 +1,11 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { AssetService } from '../asset.service';
-import {
-    WORLD_MAP_ART,
-    WORLD_MAP_EMBLEM_KEYS,
-    worldMapEmblemPath,
-} from '../../../shared/config/world-map.config';
+import { WORLD_MAP_ART } from '../../../shared/config/world-map.config';
 
 /**
  * Where the map's painting stands this session:
  * - `idle` — nobody has asked for it yet;
- * - `loading` — the backdrop, the node frame or an emblem is still in flight;
+ * - `loading` — the backdrop or the node frame is still in flight;
  * - `ready` — the backdrop has decoded and the rest has settled (a single
  *   emblem that 404s keeps its placeholder disc; that is not "missing");
  * - `missing` — the backdrop failed: the CDN is down or the art unpublished,
@@ -59,13 +55,7 @@ export class WorldMapArtService {
         const settled = (path: string): boolean => path in urls;
         if (urls[WORLD_MAP_ART.backdrop] === null) return 'missing';
         if (!settled(WORLD_MAP_ART.backdrop) || !settled(WORLD_MAP_ART.nodeFrame)) return 'loading';
-        // The emblems are only asked for once the frame they sit in loaded.
-        if (
-            urls[WORLD_MAP_ART.nodeFrame] &&
-            !WORLD_MAP_EMBLEM_KEYS.every(key => settled(worldMapEmblemPath(key)))
-        ) {
-            return 'loading';
-        }
+        // The emblems are inline SVG region icons (doc 69 R4): nothing to wait on.
         return 'ready';
     });
 
@@ -87,7 +77,6 @@ export class WorldMapArtService {
             this.probe(WORLD_MAP_ART.sky);
         });
         this.probe(WORLD_MAP_ART.nodeFrame, () => {
-            for (const key of WORLD_MAP_EMBLEM_KEYS) this.probe(worldMapEmblemPath(key));
             this.probe(WORLD_MAP_ART.markerParty);
         });
     }

@@ -151,6 +151,43 @@ export const HOME_3D = {
     lotSign: { column: 1, rowsBelow: 0.5 },
     /** Colours where the art has not arrived (or never will). */
     fallback: { floor: 0xd9b06a, wall: 0x6b5a48, background: 0x0a0c14 },
+    /**
+     * A room's cutaway dressing (`buildHome3dDiorama`, owner 2026-11-04: the
+     * "indoor base building small layout" reference). The back wall and the
+     * LEFT wall stand full height; the right and the front are cut to a low
+     * `lip`. A wooden `beam` caps the two standing walls, the floor stands on
+     * a `slab` whose edge shows, a `window` in the left wall lets a shaft of
+     * the hour's daylight across the floor, and `shade` darkens the floor's
+     * edges against the walls (the ambient-occlusion feel, painted). Never
+     * the yard's: it is outdoors.
+     */
+    diorama: {
+        slabDepth: 0.16,
+        slabColour: 0x8a5a34,
+        beamHeight: 0.12,
+        beamDepth: 0.16,
+        beamColour: 0x7a4a2a,
+        lipHeight: 0.1,
+        lipThickness: 0.1,
+        lipColour: 0x9a6a40,
+        shadeReach: 0.45,
+        shadeAlpha: 0.35,
+        window: {
+            /** Its middle, as a share of the left wall's depth from the back. */
+            along: 0.4,
+            sill: 0.36,
+            w: 0.62,
+            h: 0.46,
+            frame: 0.05,
+            dayGlass: 0xfff2b8,
+            nightGlass: 0x2a3550,
+            /** Which way the sun comes in: right (+x), down, and towards the front (+z). */
+            shaft: { x: 1, y: 0.85, z: 0.3 },
+            shaftColour: 0xffd27a,
+            shaftStrength: 0.28,
+            patchAlpha: 0.32,
+        },
+    },
     maxDevicePixelRatio: 2,
     light: {
         /** Pixel art gains little from density above one on a phone. */

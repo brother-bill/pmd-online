@@ -23,7 +23,8 @@ function harness() {
     const flash = new Flash(camera as unknown as Phaser.Cameras.Scene2D.Camera);
     Object.assign(scene, { time: new Clock(scene), tweens: new TweenManager(scene),
         cameras: { main: { ...camera, fadeEffect: fade, flashEffect: flash } },
-        graypatchOverlay: { active: true, alpha: 0.4, scene }, bossFloor: { bossScene: { camera: { holding: true } } },
+        graypatchWash: { tweenTarget: { value: 0.9 },
+            snapshot: () => ({ active: true, amount: 0.9, mode: 'filter', region: false }) }, bossFloor: { bossScene: { camera: { holding: true } } },
     });
     const clock = scene.time as Phaser.Time.Clock & { _active: Phaser.Time.TimerEvent[] };
     const manager = scene.tweens as Phaser.Tweens.TweenManager & { tweens: Phaser.Tweens.Tween[] };
@@ -86,10 +87,10 @@ describe('guarded native dungeon stage observation', () => {
         const h = harness();
         for (let i = 0; i < 25; i++) {
             h.clock._active.push(new TimerEvent({ delay: 100 + i }));
-            h.manager.tweens.push(new Tween(h.manager, [h.scene.graypatchOverlay!]));
+            h.manager.tweens.push(new Tween(h.manager, [h.scene.graypatchWash!.tweenTarget]));
         }
         const report = dungeonStageSnapshot(h.scene, true)!;
-        expect(report).toMatchObject({ tweenManager: { count: 25 }, graypatch: { active: true, alpha: 0.4, belongsToScene: true } });
+        expect(report).toMatchObject({ tweenManager: { count: 25 }, graypatch: { active: true, amount: 0.9, mode: 'filter', region: false } });
         if (!report.available) throw new Error('native report unavailable');
         expect(report.clock.active).toHaveLength(16);
         expect(report.tweenManager.tweens).toHaveLength(16);

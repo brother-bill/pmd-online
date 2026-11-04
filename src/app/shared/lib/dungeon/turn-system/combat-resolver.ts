@@ -15,7 +15,7 @@ import {
     pmdGenerations,
     variableMoveType,
 } from '../../pokemon-data';
-import type { PMDBeamShape, PMDDamageResult, PMDMove } from '../../pokemon-data';
+import type { PMDBeamShape, PMDDamageResult, PMDMove, PMDVfxAnchor } from '../../pokemon-data';
 import { applyEnemyDamageTuning } from '../../../config/balance.config';
 import { DungeonConfig } from '../../../config/dungeon.config';
 import { getItemDef } from '../../../config/item-registry';
@@ -26,7 +26,7 @@ import type {
     StatusType,
     TurnEngineContext,
 } from './entity-types';
-import { logLine, type AddMessage, type LogLine } from './log-line';
+import { logLine, type AddMessage, type LogLine, type LogParams } from './log-line';
 import { statLabel } from './stat-label';
 import {
     floatsOverGround,
@@ -105,6 +105,7 @@ import {
     PERISH_SONG_MOVE,
     WEATHER_SETTING_MOVES,
 } from './move-support';
+import { who } from './log-ref';
 
 
 /**
@@ -200,6 +201,7 @@ function moveVfx(
         beamKey?: string;
         beamFallbackKey?: string;
         beamShape?: PMDBeamShape;
+        vfxAnchor?: PMDVfxAnchor;
     } | null,
 ): Pick<
     CombatResult,
@@ -209,6 +211,7 @@ function moveVfx(
     | 'beamKey'
     | 'beamFallbackKey'
     | 'beamShape'
+    | 'vfxAnchor'
 > {
     return {
         particleKey: move?.particleKey,
@@ -217,6 +220,7 @@ function moveVfx(
         beamKey: move?.beamKey,
         beamFallbackKey: move?.beamFallbackKey,
         beamShape: move?.beamShape,
+        vfxAnchor: move?.vfxAnchor,
     };
 }
 
@@ -239,6 +243,8 @@ export interface CombatResult {
     beamFallbackKey?: string;
     /** `column` = a strike from above rather than a cast along the line. */
     beamShape?: PMDBeamShape;
+    /** `user`: the particle plays on the attacker, not here (`inferVfxAnchor`). */
+    vfxAnchor?: PMDVfxAnchor;
     attackerPosition?: { x: number; y: number };
     targetPosition?: { x: number; y: number };
     /** Multiplayer replication (doc 10 §2): what this resolution actually
@@ -267,41 +273,41 @@ export interface CombatResult {
 const usedMove = (attacker: DungeonEntity, move: string): LogLine =>
     logLine('dungeon.log.combat.used-move', {
         level: attacker.stats.level,
-        name: attacker.speciesName,
+        name: who(attacker),
         move,
     });
 
 const usedMoveOn = (attacker: DungeonEntity, move: string, target: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.used-move-on', {
         level: attacker.stats.level,
-        name: attacker.speciesName,
+        name: who(attacker),
         move,
         targetLevel: target.stats.level,
-        target: target.speciesName,
+        target: who(target),
     });
 
 const fainted = (entity: DungeonEntity): LogLine =>
-    logLine('dungeon.log.combat.fainted', { name: entity.speciesName });
+    logLine('dungeon.log.combat.fainted', { name: who(entity) });
 
 const tookDamage = (target: DungeonEntity, damage: number): LogLine =>
     logLine('dungeon.log.combat.took-damage', {
-        name: target.speciesName,
+        name: who(target),
         damage,
         hp: Math.max(0, target.stats.hp),
         maxHp: target.stats.maxHp,
     });
 
 const recovered = (target: DungeonEntity, amount: number): LogLine =>
-    logLine('dungeon.log.combat.recovered', { name: target.speciesName, amount });
+    logLine('dungeon.log.combat.recovered', { name: who(target), amount });
 
 const superEffective = (target: DungeonEntity): LogLine =>
-    logLine('dungeon.log.combat.super-effective', { target: target.speciesName });
+    logLine('dungeon.log.combat.super-effective', { target: who(target) });
 
 const notVeryEffective = (target: DungeonEntity): LogLine =>
-    logLine('dungeon.log.combat.not-very-effective', { target: target.speciesName });
+    logLine('dungeon.log.combat.not-very-effective', { target: who(target) });
 
 const noEffect = (target: DungeonEntity): LogLine =>
-    logLine('dungeon.log.combat.no-effect', { target: target.speciesName });
+    logLine('dungeon.log.combat.no-effect', { target: who(target) });
 
 /**
  * A stat's display name — the ONE table, now next to nothing else
@@ -454,7 +460,7 @@ export class CombatResolver {
         // fright, not a free retry.
         if (isRegularAttack && hasStatus(attacker, 'terrified')) {
             const scared = logLine('dungeon.log.status.terrified.blocked', {
-                name: attacker.speciesName,
+                name: who(attacker),
             });
             context.addMessage(scared);
             return [
@@ -509,7 +515,7 @@ export class CombatResolver {
                     direction: action.direction ?? attacker.direction,
                 };
                 const chargeMsg = logLine('dungeon.log.combat.charging', {
-                    name: attacker.speciesName,
+                    name: who(attacker),
                 });
                 context.addMessage(chargeMsg);
                 return [
@@ -635,11 +641,11 @@ export class CombatResolver {
                 isRegularAttack
                     ? logLine('dungeon.log.combat.attacked-nothing', {
                           level: attacker.stats.level,
-                          name: attacker.speciesName,
+                          name: who(attacker),
                       })
                     : logLine('dungeon.log.combat.used-move-nothing', {
                           level: attacker.stats.level,
-                          name: attacker.speciesName,
+                          name: who(attacker),
                           move: moveName,
                       }),
             );
@@ -731,7 +737,7 @@ export class CombatResolver {
                 : undefined;
         if (damp) {
             context.addMessage('dungeon.log.ability.prevents-explosions', {
-                name: damp.speciesName,
+                name: who(damp),
                 ability: damp.stats.ability ?? '',
             });
         }
@@ -739,7 +745,7 @@ export class CombatResolver {
             emitCombat(context, AppEvents.SCREEN_FLASH, { preset: 'explosion' });
             context.recordFatalDamage?.(attacker, { source: attacker.speciesName, move: moveName, damage: attacker.stats.hp });
             attacker.stats.hp = 0;
-            context.addMessage('dungeon.log.combat.blew-up', { name: attacker.speciesName });
+            context.addMessage('dungeon.log.combat.blew-up', { name: who(attacker) });
             context.addMessage(fainted(attacker));
             emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
@@ -802,9 +808,9 @@ export class CombatResolver {
         if (hit.miss) {
             messages.push(
                 logLine('dungeon.log.combat.missed', {
-                    name: attacker.speciesName,
+                    name: who(attacker),
                     move: moveName,
-                    target: target.speciesName,
+                    target: who(target),
                 }),
             );
             for (const msg of messages) context.addMessage(msg);
@@ -980,7 +986,7 @@ export class CombatResolver {
         if (cost > 0) {
             attacker.stats.hp -= cost;
             const paid = logLine('dungeon.log.combat.curse-cost', {
-                name: attacker.speciesName,
+                name: who(attacker),
                 amount: cost,
             });
             context.addMessage(paid);
@@ -1029,7 +1035,7 @@ export class CombatResolver {
         const messages: LogLine[] = [];
         const decoy = context.spawnDecoy?.(attacker) ?? null;
         if (decoy) {
-            const msg = logLine('dungeon.log.combat.decoy', { name: attacker.speciesName });
+            const msg = logLine('dungeon.log.combat.decoy', { name: who(attacker) });
             context.addMessage(msg);
             messages.push(msg);
         } else {
@@ -1075,7 +1081,7 @@ export class CombatResolver {
     ): CombatResult[] {
         context.addMessage('dungeon.log.combat.used-move', {
             level: attacker.stats.level,
-            name: attacker.speciesName,
+            name: who(attacker),
             move: PERISH_SONG_MOVE,
         });
         const hearers = (context.getAllCombatants?.() ?? []).filter(
@@ -1161,7 +1167,7 @@ export class CombatResolver {
                     direction < 0
                         ? 'dungeon.log.combat.speed-floor'
                         : 'dungeon.log.combat.speed-ceiling',
-                    { name: target.speciesName },
+                    { name: who(target) },
                 ),
             );
             return 0;
@@ -1175,7 +1181,7 @@ export class CombatResolver {
                     : landed < 0
                       ? 'dungeon.log.combat.speed-down'
                       : 'dungeon.log.combat.speed-up',
-                { name: target.speciesName },
+                { name: who(target) },
             ),
         );
         return landed;
@@ -1214,7 +1220,7 @@ export class CombatResolver {
             if (newStage !== oldStage) applied[stageKey] = newStage - oldStage;
             messages.push(
                 logLine(delta > 0 ? 'dungeon.log.stat.rose' : 'dungeon.log.stat.fell', {
-                    name: target.speciesName,
+                    name: who(target),
                     stat: statLabel(key),
                 }),
             );
@@ -1333,8 +1339,8 @@ export class CombatResolver {
                     iqBodyguard(guard)
                 ) {
                     context.addMessage('dungeon.log.combat.shielded', {
-                        name: guard.speciesName,
-                        target: target.speciesName,
+                        name: who(guard),
+                        target: who(target),
                     });
                     return guard;
                 }
@@ -1357,19 +1363,19 @@ export class CombatResolver {
         if (isRegularAttack) {
             return logLine('dungeon.log.combat.attacked', {
                 level: attacker.stats.level,
-                name: attacker.speciesName,
+                name: who(attacker),
                 targetLevel: target.stats.level,
-                target: target.speciesName,
+                target: who(target),
             });
         }
         const dist = chebyshev(attacker.position, target.position);
         if (dist > 1) {
             return logLine('dungeon.log.combat.used-move-on-ranged', {
                 level: attacker.stats.level,
-                name: attacker.speciesName,
+                name: who(attacker),
                 move: moveName,
                 targetLevel: target.stats.level,
-                target: target.speciesName,
+                target: who(target),
                 distance: dist,
             });
         }
@@ -1407,7 +1413,7 @@ export class CombatResolver {
         if (target.id !== attacker.id && isMoveProof(target)) {
             const blocked = move?.category === 'Status'
                 ? statusUnaffectedMessage(target)
-                : logLine('dungeon.log.combat.protected', { name: target.speciesName });
+                : logLine('dungeon.log.combat.protected', { name: who(target) });
             context.addMessage(blocked);
             return {
                 hit: false,
@@ -1417,6 +1423,7 @@ export class CombatResolver {
                 targetId: target.id,
                 particleKey: move?.particleKey,
                 animationType: move?.animationType,
+                vfxAnchor: move?.vfxAnchor,
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
@@ -1433,7 +1440,7 @@ export class CombatResolver {
             abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)
         ) {
             const blocked = logLine('dungeon.log.ability.blocked-move', {
-                name: target.speciesName,
+                name: who(target),
                 ability: target.stats.ability ?? '',
                 move: moveName,
             });
@@ -1457,13 +1464,13 @@ export class CombatResolver {
         if (!this.checkAccuracy(moveAccuracy, attacker, target, context.getWeather?.())) {
             const missMsg = typeless
                 ? logLine('dungeon.log.combat.missed-attack', {
-                      name: attacker.speciesName,
-                      target: target.speciesName,
+                      name: who(attacker),
+                      target: who(target),
                   })
                 : logLine('dungeon.log.combat.missed', {
-                      name: attacker.speciesName,
+                      name: who(attacker),
                       move: moveName,
-                      target: target.speciesName,
+                      target: who(target),
                   });
             context.addMessage(missMsg);
             // Practice Swinger IQ: a whiff pumps the holder's offenses briefly.
@@ -1496,7 +1503,7 @@ export class CombatResolver {
             chance(INTIMIDATOR_CHANCE)
         ) {
             const blockMsg = logLine('dungeon.log.combat.intercepted', {
-                name: target.speciesName,
+                name: who(target),
             });
             context.addMessage(blockMsg);
             return {
@@ -1710,7 +1717,7 @@ export class CombatResolver {
         // one does and the determinism golden is unmoved.
         if (floatsOverGround(target, effectType)) {
             const floated = logLine('dungeon.log.status.magnetRise.floated', {
-                name: target.speciesName,
+                name: who(target),
             });
             messages.push(floated);
             for (const msg of messages) context.addMessage(msg);
@@ -1738,19 +1745,19 @@ export class CombatResolver {
                 messages.push(
                     healed > 0
                         ? logLine('dungeon.log.ability.absorbed-heal', {
-                              name: target.speciesName,
+                              name: who(target),
                               ability: ability ?? '',
                               amount: healed,
                           })
                         : logLine('dungeon.log.ability.absorbed', {
-                              name: target.speciesName,
+                              name: who(target),
                               ability: ability ?? '',
                           }),
                 );
             } else {
                 messages.push(
                     logLine('dungeon.log.ability.absorbed', {
-                        name: target.speciesName,
+                        name: who(target),
                         ability: ability ?? '',
                     }),
                 );
@@ -1803,7 +1810,7 @@ export class CombatResolver {
         // swings (the regular attack, a thrown item) go through, per its text.
         if (abilityWondersGuard(target, damageResult.typeEffectiveness, typeless)) {
             const shrugged = logLine('dungeon.log.ability.shrugged', {
-                name: target.speciesName,
+                name: who(target),
                 ability: target.stats.ability ?? '',
             });
             messages.push(shrugged);
@@ -1828,7 +1835,7 @@ export class CombatResolver {
         if (screenScalar !== 1) {
             messages.push(
                 logLine('dungeon.log.combat.screen-softened', {
-                    name: target.speciesName,
+                    name: who(target),
                     screen: move?.category === 'Physical' ? 'Reflect' : 'Light Screen',
                 }),
             );
@@ -1862,13 +1869,13 @@ export class CombatResolver {
         if (sturdyGuard) {
             messages.push(
                 logLine('dungeon.log.ability.endured', {
-                    name: target.speciesName,
+                    name: who(target),
                     ability: target.stats.ability ?? '',
                 }),
             );
         }
         if (mercyGuard) {
-            messages.push(logLine('dungeon.log.combat.grit', { name: target.speciesName }));
+            messages.push(logLine('dungeon.log.combat.grit', { name: who(target) }));
         }
 
         context.addDamageTrace?.({
@@ -1900,7 +1907,7 @@ export class CombatResolver {
             : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
         if (xpPerDamage > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
             target.stats.xp = (target.stats.xp ?? 0) + finalDamage * xpPerDamage;
-            messages.push(logLine('dungeon.log.item.joy-ribbon', { name: target.speciesName }));
+            messages.push(logLine('dungeon.log.item.joy-ribbon', { name: who(target) }));
         }
 
         // Check for defeat — Reviver Seed intercepts player-side faints first
@@ -1976,8 +1983,8 @@ export class CombatResolver {
                 });
                 attacker.stats.hp = Math.max(0, attacker.stats.hp - share);
                 context.addMessage('dungeon.log.ability.liquid-ooze', {
-                    name: attacker.speciesName,
-                    source: target.speciesName,
+                    name: who(attacker),
+                    source: who(target),
                     ability: target.stats.ability ?? '',
                 });
                 emitCombat(context, AppEvents.ENTITY_DAMAGED, {
@@ -1998,7 +2005,7 @@ export class CombatResolver {
                 if (drained > 0) {
                     attacker.stats.hp += drained;
                     context.addMessage('dungeon.log.combat.drained', {
-                        name: attacker.speciesName,
+                        name: who(attacker),
                         amount: drained,
                     });
                 }
@@ -2018,7 +2025,7 @@ export class CombatResolver {
             );
             context.recordFatalDamage?.(attacker, { source: 'Recoil', move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
-            context.addMessage('dungeon.log.combat.recoil', { name: attacker.speciesName });
+            context.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });
             emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                 entityId: attacker.id,
                 damage: recoil,
@@ -2053,7 +2060,7 @@ export class CombatResolver {
                     stages.spAtk = 20;
                     showStageArrows(context, target, deltas);
                     context.addMessage('dungeon.log.ability.anger-point', {
-                        name: target.speciesName,
+                        name: who(target),
                         ability: target.stats.ability ?? '',
                     });
                     Object.assign(secondaries.boostDeltas, deltas);
@@ -2220,7 +2227,7 @@ export class CombatResolver {
             if (stocks < PMD_VARIABLE_DAMAGE.maxStockpile) {
                 target.stats.stockpile = stocks + 1;
                 messages.push(logLine('dungeon.log.combat.stockpiled', {
-                    name: target.speciesName,
+                    name: who(target),
                     count: stocks + 1,
                 }));
             } else {
@@ -2253,7 +2260,7 @@ export class CombatResolver {
                 healed = healAmount;
                 messages.push(recovered(target, healAmount));
             } else {
-                messages.push(logLine('dungeon.log.combat.hp-full', { name: target.speciesName }));
+                messages.push(logLine('dungeon.log.combat.hp-full', { name: who(target) }));
             }
         }
 
@@ -2364,7 +2371,7 @@ export class CombatResolver {
                     dusted = true;
                     messages.push(
                         logLine('dungeon.log.ability.shield-dust', {
-                            name: target.speciesName,
+                            name: who(target),
                             ability: target.stats.ability ?? '',
                         }),
                     );
@@ -2441,7 +2448,7 @@ export class CombatResolver {
             ) {
                 messages.push(
                     logLine('dungeon.log.ability.prevents-stat-loss', {
-                        name: target.speciesName,
+                        name: who(target),
                         ability: target.stats.ability ?? '',
                     }),
                 );
@@ -2465,7 +2472,7 @@ export class CombatResolver {
             // Defense, Sp. Atk, Sp. Def, accuracy and evasiveness, so a
             // String Shot still costs the holder movement.
             if (change < 0 && mistBlocksStatDrop(target, source)) {
-                messages.push(logLine('dungeon.log.combat.mist', { name: target.speciesName }));
+                messages.push(logLine('dungeon.log.combat.mist', { name: who(target) }));
                 continue;
             }
 
@@ -2484,7 +2491,7 @@ export class CombatResolver {
             if (newStage !== oldStage) {
                 messages.push(
                     logLine(change > 0 ? 'dungeon.log.stat.rose' : 'dungeon.log.stat.fell', {
-                        name: target.speciesName,
+                        name: who(target),
                         stat: statName,
                     }),
                 );
@@ -2492,7 +2499,7 @@ export class CombatResolver {
                 messages.push(
                     logLine(
                         change > 0 ? 'dungeon.log.stat.capped' : 'dungeon.log.stat.floored',
-                        { name: target.speciesName, stat: statName },
+                        { name: who(target), stat: statName },
                     ),
                 );
             }
@@ -2585,7 +2592,7 @@ export class CombatResolver {
             return { ...base, messages: [logLine('dungeon.log.combat.failed')] };
         }
         if (isMoveProof(target)) {
-            context.addMessage('dungeon.log.combat.protected', { name: target.speciesName });
+            context.addMessage('dungeon.log.combat.protected', { name: who(target) });
             return { ...base, targetId: target.id, targetPosition: { ...target.position } };
         }
         return this.landFlatHit(attacker, target, moveName, damage, moveData, context);
@@ -2650,7 +2657,7 @@ export class CombatResolver {
                 direction: action.direction ?? attacker.direction,
             };
             attacker.stats.lastDamageTaken = { ...attacker.stats.lastDamageTaken, bide: 0 };
-            const storing = logLine('dungeon.log.combat.bide-storing', { name: attacker.speciesName });
+            const storing = logLine('dungeon.log.combat.bide-storing', { name: who(attacker) });
             context.addMessage(storing);
             return {
                 hit: false,
@@ -2715,7 +2722,7 @@ export class CombatResolver {
             if (context.placeEntity?.(mate, tile)) summoned++;
         }
         const line = summoned > 0
-            ? logLine('dungeon.log.combat.beat-up', { name: attacker.speciesName, count: summoned })
+            ? logLine('dungeon.log.combat.beat-up', { name: who(attacker), count: summoned })
             : logLine('dungeon.log.combat.failed');
         context.addMessage(line);
         return {
@@ -2787,21 +2794,21 @@ export class CombatResolver {
             ...moveVfx(moveData),
             attackerPosition: { ...attacker.position },
         };
-        const fail = (key = 'dungeon.log.combat.failed', params?: Record<string, string | number>) => {
+        const fail = (key = 'dungeon.log.combat.failed', params?: LogParams) => {
             const line = logLine(key, params);
             context.addMessage(line);
             return [{ ...base, messages: [line] }];
         };
         const thrown = this.frontEntity(attacker, action, context);
         if (!thrown || thrown.isBoss || thrown.isDecoy || thrown.isPassive) return fail();
-        if (isMoveProof(thrown)) return fail('dungeon.log.combat.protected', { name: thrown.speciesName });
+        if (isMoveProof(thrown)) return fail('dungeon.log.combat.protected', { name: who(thrown) });
         if (abilityResistsWarp(thrown)) {
             return fail('dungeon.log.ability.suction-cups', {
-                name: thrown.speciesName,
+                name: who(thrown),
                 ability: thrown.stats.ability ?? '',
             });
         }
-        if (isRooted(thrown)) return fail('dungeon.log.status.ingrain.anchored', { name: thrown.speciesName });
+        if (isRooted(thrown)) return fail('dungeon.log.status.ingrain.anchored', { name: who(thrown) });
 
         const struck = (context.getAllCombatants?.() ?? [])
             .filter(other =>
@@ -2819,9 +2826,9 @@ export class CombatResolver {
         if (!struck) return fail();
 
         const flung = logLine('dungeon.log.combat.flung', {
-            name: attacker.speciesName,
-            target: thrown.speciesName,
-            other: struck.speciesName,
+            name: who(attacker),
+            target: who(thrown),
+            other: who(struck),
         });
         context.addMessage(flung);
         const landing = this.freeTileAround(struck.position, thrown, context, attacker.position);
@@ -2851,7 +2858,7 @@ export class CombatResolver {
         );
         const line = heal > 0
             ? recovered(target, heal)
-            : logLine('dungeon.log.combat.hp-full', { name: target.speciesName });
+            : logLine('dungeon.log.combat.hp-full', { name: who(target) });
         if (heal > 0) target.stats.hp += heal;
         context.addMessage(line);
         return {
@@ -2915,8 +2922,8 @@ export class CombatResolver {
         });
         attacker.stats.hp = Math.max(0, attacker.stats.hp - amount);
         context.addMessage(REFLECTED_KEYS[state], {
-            name: attacker.speciesName,
-            source: holder.speciesName,
+            name: who(attacker),
+            source: who(holder),
             amount,
         });
         emitCombat(context, AppEvents.ENTITY_DAMAGED, {

@@ -9,6 +9,7 @@ import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
+import { PmdModelLibrary, type PmdModelLibraryDeps } from '../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets } from '../../shared/lib/three/pmd-sprite-sheets';
 import { createStageRenderer, ThreeStage, type ThreeStageBench } from '../../shared/lib/three/three-stage';
@@ -17,7 +18,8 @@ import { Home3dCursor, type Home3dCursorState } from './home-3d-cursor';
 import { home3dPieces, home3dPiecesOn, home3dShell } from './home-3d-layout';
 import type { Home3dHouseLook } from './home-3d-house';
 import { Home3dPicker, type Home3dPick, type Home3dViewRect } from './home-3d-pick';
-import { Home3dRoom, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
+import { home3dModelSpots } from './home-3d-models';
+import { Home3dRoom, type Home3dModelSource, type Home3dRoomArt, type Home3dRoomCounts } from './home-3d-room';
 import { Home3dOccluders } from './home-3d-see-through';
 
 const NONE: ReadonlySet<string> = new Set();
@@ -55,7 +57,16 @@ export interface Home3dSceneOptions {
      * (owner playtest 2026-10-07). Absent: the yard is lit at noon.
      */
     readonly outdoorLight?: () => { readonly tint: number; readonly nightStrength: number; readonly duskMix: number };
+    /**
+     * The room's furniture models (owner 2026-11-04): the library's deps
+     * but its URLs and its renderer, which are the scene's. Absent, no
+     * piece is asked for as a model and every one stays its picture.
+     */
+    readonly models?: Omit<PmdModelLibraryDeps, 'resolveUrl' | 'textureSupport'>;
 }
+
+/** The placeholder a model load hands back when there is no model: never drawn. */
+const NO_MODEL = new THREE.Object3D();
 
 /** A resident to stand in the room: who, which coat, which cell. */
 export interface Home3dSceneResident {
@@ -86,6 +97,13 @@ export class Home3dScene {
     private lightSampledAt = Number.NEGATIVE_INFINITY;
     private readonly textures: PmdAssetTextures;
     private readonly sprites: PmdSpriteSheets;
+    private readonly models: PmdModelLibrary | null = null;
+    /** The room's pictures and models still on their way, for `whenSettled`. */
+    private readonly loading = new Set<Promise<unknown>>();
+    private readonly modelSource: Home3dModelSource = {
+        load: id => this.track(this.models ? this.models.load(id, NO_MODEL) : Promise.resolve(NO_MODEL))
+            .then(model => (model === NO_MODEL ? null : model)),
+    };
     private room: Home3dRoom;
     private layout: RoomLayout;
     private surfaceKey: string;
@@ -137,6 +155,13 @@ export class Home3dScene {
         // would leave the view no scene to dispose, so free it before rethrowing.
         let room: Home3dRoom | null = null;
         try {
+            if (options.models) {
+                this.models = new PmdModelLibrary({
+                    ...options.models,
+                    textureSupport: this.stage.renderer,
+                    resolveUrl: options.resolveAssetUrl,
+                });
+            }
             this.stage.scene.background = new THREE.Color(HOME_3D.fallback.background);
 
             const { keyPosition } = HOME_3D.lighting;
@@ -152,6 +177,7 @@ export class Home3dScene {
         } catch (error) {
             this.disposed = true;
             room?.dispose();
+            this.models?.dispose();
             this.sprites.dispose();
             this.textures.dispose();
             this.stage.dispose();
@@ -177,6 +203,25 @@ export class Home3dScene {
         return false;
     }
 
+    /**
+     * Resolves once every picture and model the room has asked for so far
+     * has landed or failed, or after `maxMs`: the first frame worth showing
+     * (`Home3dViewComponent` holds the door's cover until then). Pictures
+     * asked for while waiting are waited for too.
+     */
+    async whenSettled(maxMs: number): Promise<void> {
+        const deadline = new Promise<void>(resolve => setTimeout(resolve, maxMs));
+        const drained = (async () => {
+            while (!this.disposed && this.loading.size > 0) await Promise.allSettled([...this.loading]);
+        })();
+        await Promise.race([drained, deadline]);
+    }
+
+    /** The instance ids drawn as a 3D model now: the probe's view of the furniture. */
+    modelled(): string[] {
+        return this.disposed ? [] : this.room.modelled();
+    }
+
     start(): void {
         if (this.disposed) return;
         this.stage.start();
@@ -199,6 +244,7 @@ export class Home3dScene {
         this.subjects = this.subjectsOf(this.cursorState);
         if (sameShell) {
             this.room.sync(home3dPieces(layout));
+            this.room.syncModels(home3dModelSpots(layout), this.modelSource);
             return;
         }
         this.surfaceKey = surfaceKey;
@@ -231,16 +277,20 @@ export class Home3dScene {
     private light(nowMs: number): void {
         const { indoor, outdoor, outdoorSampleMs } = HOME_3D.lighting;
         if (!this.room.shell.outdoors) {
-            if (this.lightSampledAt !== Number.POSITIVE_INFINITY) {
+            if (this.lightSampledAt === Number.NEGATIVE_INFINITY) {
                 this.ambient.color.set(indoor.ambient.colour);
                 this.ambient.intensity = indoor.ambient.intensity;
                 this.key.color.set(indoor.key.colour);
                 this.key.intensity = indoor.key.intensity;
                 this.tint.set(0xffffff);
                 this.room.setLightTint(0xffffff);
-                // Indoors never changes; mark it done until the room does.
-                this.lightSampledAt = Number.POSITIVE_INFINITY;
             }
+            // The room's own light never changes; only the window's daylight
+            // follows the town's clock (no clock: noon).
+            if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
+            this.lightSampledAt = nowMs;
+            const night = this.options.outdoorLight?.().nightStrength ?? 0;
+            this.room.setDaylight(1 - Math.max(0, Math.min(1, night)));
             return;
         }
         if (nowMs - this.lightSampledAt < outdoorSampleMs) return;
@@ -411,6 +461,7 @@ export class Home3dScene {
         this.actors.dispose();
         this.cursor.dispose();
         this.room.dispose();
+        this.models?.dispose();
         this.sprites.dispose();
         this.textures.dispose();
         this.stage.dispose();
@@ -426,7 +477,8 @@ export class Home3dScene {
     private buildRoom(layout: RoomLayout, art: Home3dRoomArt): Home3dRoom {
         const shell = home3dShell(layout);
         this.pivot.set(shell.centre.x, shell.centre.y, shell.centre.z);
-        const room = new Home3dRoom(shell, home3dPieces(layout), art, { load: next => this.loadArt(next) });
+        const room = new Home3dRoom(shell, home3dPieces(layout), art, { load: next => this.track(this.loadArt(next)) });
+        room.syncModels(home3dModelSpots(layout), this.modelSource);
         this.stage.scene.add(room.group);
         return room;
     }
@@ -453,6 +505,14 @@ export class Home3dScene {
         const cursor = new Home3dCursor(layout, { load: art => this.loadArt(art) });
         this.stage.scene.add(cursor.group);
         return cursor;
+    }
+
+    /** Count a load towards `whenSettled` until it lands or fails. */
+    private track<T>(load: Promise<T>): Promise<T> {
+        this.loading.add(load);
+        const done = () => { this.loading.delete(load); };
+        load.then(done, done);
+        return load;
     }
 
     private loadArt(art: Home3dArt): Promise<THREE.Texture> {

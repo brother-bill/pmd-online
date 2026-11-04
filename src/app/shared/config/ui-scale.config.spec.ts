@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import {
     MAX_UI_MAGNIFICATION,
     MIN_UI_MAGNIFICATION,
+    UI_CHROME_MAX_MAGNIFICATION,
     UI_DESIGN_FONT_SCALE,
     UI_DESIGN_HEIGHT,
     UI_DESIGN_WIDTH,
@@ -1538,13 +1539,14 @@ describe('UI magnification — the formulas behind the retired browser probes', 
     it('keeps the dungeon status panel readable on a portrait phone', () => {
         // mobile-dialogs.spec's HUD half: at the 390x180 portrait strip the
         // raw fit scale was 0.167 and the panel rendered 38px wide. The floor
-        // makes its authored minimum width a readable one. The panel is the
-        // leader strip since layout B of #3114 (it was .status-panel).
-        const panel = read(
-            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-status-panel.component.ts',
+        // makes its authored width a readable one. The leader block is a
+        // row of the party panel since the 2026-11-04 rework (its own
+        // min-width before), so the width is the panel's phone width.
+        const overlay = read(
+            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component.ts',
         );
-        const minWidth = /\.leader-strip\s*\{[^}]*min-width:\s*(\d+)px/.exec(panel);
-        expect(minWidth, '.leader-strip min-width').not.toBeNull();
+        const minWidth = /\$phone-side-width:\s*(\d+)px/.exec(overlay);
+        expect(minWidth, '$phone-side-width').not.toBeNull();
         const scale = num(computeUiScaleVars(390, 180), '--ui-scale');
         expect(Number(minWidth![1]) * scale).toBeGreaterThan(60);
     });
@@ -1574,3 +1576,78 @@ describe('UI layout — the phone edge', () => {
         );
     });
 });
+
+/**
+ * Chrome vs text in a pane (owner, 2026-11-03, a 2560x1440 monitor: "220
+ * pixels high for a button is a lot [...] The text size is fine, its the
+ * padding/spacing all around that is an issue"). The pane still zooms by the
+ * one magnification; `--ui-pane-chrome` is what chrome lengths multiply by so
+ * they stop growing past UI_CHROME_MAX_MAGNIFICATION.
+ */
+describe('UI chrome sizing — text scales, chrome does not balloon', () => {
+    const chromeMagnification = (vars: Record<string, string>) =>
+        num(vars, '--ui-magnification') * num(vars, '--ui-pane-chrome');
+
+    for (const { name, w, h } of VIEWPORTS) {
+        it(`never magnifies chrome past the cap, nor past the text, on ${name}`, () => {
+            const vars = computeUiScaleVars(w, h);
+            const magnification = num(vars, '--ui-magnification');
+            expect(num(vars, '--ui-pane-chrome')).toBeLessThanOrEqual(1);
+            expect(chromeMagnification(vars)).toBeCloseTo(
+                Math.min(magnification, UI_CHROME_MAX_MAGNIFICATION),
+                10,
+            );
+        });
+    }
+
+    it('leaves phones and small windows exactly as they were', () => {
+        for (const [w, h] of [[390, 844], [844, 390], [320, 480]]) {
+            expect(num(computeUiScaleVars(w, h), '--ui-pane-chrome')).toBe(1);
+        }
+    });
+
+    it('draws a 1440p pane’s 6px padding at 12 CSS px, not 21', () => {
+        const vars = computeUiScaleVars(2560, 1440);
+        expect(6 * chromeMagnification(vars)).toBeCloseTo(12, 6);
+        expect(6 * num(vars, '--ui-magnification')).toBeGreaterThan(20);
+    });
+
+    it('keeps the chrome cap while the player asks for bigger text', () => {
+        // SC 1.4.4: the preference still doubles the TEXT; chrome holds.
+        const at1 = computeUiScaleVars(1920, 1080, 1);
+        const at2 = computeUiScaleVars(1920, 1080, 2);
+        expect(num(at2, '--ui-magnification')).toBeCloseTo(2 * num(at1, '--ui-magnification'), 6);
+        expect(chromeMagnification(at2)).toBe(UI_CHROME_MAX_MAGNIFICATION);
+    });
+
+    describe('the CSS tokens', () => {
+        const css = read('src/styles.scss');
+
+        it('turns the published ratio into --ui-chrome in the zoomed contexts only', () => {
+            expect(css).toMatch(/:root \{\s*--ui-chrome: 1;/);
+            expect(css).toMatch(/\.overlay-wrapper \{[^}]*--ui-chrome: 1;/);
+            expect(css).toMatch(/\.pmd-dialog-pane,\s*app-full-view \{\s*--ui-chrome: var\(--ui-pane-chrome, 1\);/);
+        });
+
+        it('states the target floors in REAL px, never times the magnification', () => {
+            // A floor multiplied by the zoom is what made a 24px floor 83 CSS px.
+            expect(css).toMatch(/--ui-target-min: calc\(24 \* var\(--ui-real-px\)\);/);
+            expect(css).toMatch(/\.pmd-dialog-pane,\s*app-full-view \{[^}]*--ui-real-px: calc\(1px \* var\(--ui-dialog-zoom-inv/);
+            const tokens = /:root,\s*\.overlay-wrapper,\s*\.pmd-dialog-pane,\s*app-full-view \{([^}]*)\}/.exec(css)?.[1] ?? '';
+            expect(tokens).not.toMatch(/--ui-magnification\)/);
+            expect(tokens).not.toMatch(/--ui-font-scale/);
+        });
+
+        it('declares the tokens on each context, so var() resolves there', () => {
+            // A custom property's var()s resolve where it is DECLARED: a
+            // token declared only at :root would carry the root's chrome (1)
+            // into every pane.
+            const tokens = /:root,\s*\.overlay-wrapper,\s*\.pmd-dialog-pane,\s*app-full-view \{([^}]*)\}/.exec(css)?.[1] ?? '';
+            for (const token of ['--ui-space-3', '--ui-icon-cell', '--lib-game-ring-clearance', '--lib-game-ring-width']) {
+                expect(tokens, token).toMatch(new RegExp(`${token}: calc\\([\\d.-]+px \\* var\\(--ui-chrome\\)\\);`));
+            }
+            expect(tokens).toContain('@include brand.declare-tokens();');
+        });
+    });
+});
+

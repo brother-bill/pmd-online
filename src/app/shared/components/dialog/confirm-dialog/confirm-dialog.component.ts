@@ -61,18 +61,18 @@ export interface ConfirmData {
             }
 
             .title {
-                margin: 0 0 8px;
+                margin: 0 0 var(--ui-space-4);
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .body {
-                margin: 0 0 14px;
+                margin: 0 0 calc(14px * var(--ui-chrome, 1));
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.5;
             }
 
             .note {
-                margin: -8px 0 14px;
+                margin: calc(-1 * var(--ui-space-4)) 0 calc(14px * var(--ui-chrome, 1));
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.4;
                 opacity: 0.85;
@@ -80,7 +80,7 @@ export interface ConfirmData {
 
             .actions {
                 display: flex;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 justify-content: flex-end;
             }
         `,

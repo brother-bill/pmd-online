@@ -4,7 +4,6 @@ import { WorldMapArtService } from './world-map-art.service';
 import {
     WORLD_MAP_ART,
     WORLD_MAP_EMBLEM_KEYS,
-    worldMapEmblemPath,
 } from '../../../shared/config/world-map.config';
 
 /**
@@ -82,23 +81,19 @@ describe('WorldMapArtService', () => {
         expect(art.url(WORLD_MAP_ART.backdrop)).toBe(`cdn/${WORLD_MAP_ART.backdrop}`);
     });
 
-    it('is ready once the backdrop, the frame and every emblem have settled', async () => {
+    it('is ready once the backdrop and the frame have settled; emblems are inline icons, never fetched', async () => {
         art.ensureLoaded();
         byPath(WORLD_MAP_ART.backdrop).load();
-        byPath(WORLD_MAP_ART.nodeFrame).load();
-        await flush();
-        // The frame's riders are asked for now, and the reveal waits on them.
         expect(art.status()).toBe('loading');
-        const [first, ...rest] = WORLD_MAP_EMBLEM_KEYS;
-        // One emblem missing keeps its placeholder disc; it is not "missing".
-        byPath(worldMapEmblemPath(first)).fail();
-        for (const key of rest) byPath(worldMapEmblemPath(key)).load();
+        byPath(WORLD_MAP_ART.nodeFrame).load();
         await flush();
         expect(art.status()).toBe('ready');
         // The optional strips and the flag are not waited on.
         expect(art.url(WORLD_MAP_ART.sea)).toBeNull();
-        expect(art.snapshot()[worldMapEmblemPath(first)]).toBeNull();
-        expect(art.snapshot()[worldMapEmblemPath(rest[0])]).toBe(`cdn/${worldMapEmblemPath(rest[0])}`);
+        // No emblem PNG is asked for (doc 69 R4: the region icons replaced them).
+        for (const key of WORLD_MAP_EMBLEM_KEYS) {
+            expect(Object.keys(art.snapshot()).some(path => path.includes(`/emblem/${key}`))).toBe(false);
+        }
     });
 
     it('is missing as soon as the backdrop fails — the placeholder is the map', () => {

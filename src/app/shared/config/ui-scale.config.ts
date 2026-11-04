@@ -234,6 +234,48 @@ export const UI_OVERSIZE_TRACKING = 0.5;
 export const MAX_UI_MAGNIFICATION = UI_DESIGN_FONT_SCALE * 1.5;
 
 /**
+ * The most a CDK pane magnifies its CHROME — padding, gaps, borders, the
+ * focus ring, target floors, icon cells, the scrollbar — as opposed to its
+ * text.
+ *
+ * ## Why chrome and text part ways
+ *
+ * A pane is `zoom: --ui-magnification`, so every authored px in it is
+ * multiplied by the same number, text and padding alike. Text should be:
+ * that number is the legibility model above. Padding should not, and on a
+ * big monitor the difference is what the owner reported (playtest
+ * 2026-11-03, 2560x1440 at 100%): "220 pixels high for a button is a lot.
+ * WCAG only requires things be at minimum ~40x40px [...] The text size is
+ * fine, its the padding/spacing all around that is an issue." Measured on
+ * that screen (magnification 3.46): a tab was 91 CSS px tall around 41px of
+ * text, the dialog's X 83px square, the scrollbar 62px wide, a shop's icon
+ * cell 152px — all because a `24px` target floor, a `6px` ring clearance and
+ * a `44px` cell were authored as if they were screen px and then zoomed
+ * 3.46x like the words.
+ *
+ * So the pane publishes a second, UNITLESS ratio, `--ui-pane-chrome`, which
+ * a chrome length multiplies by (styles.scss turns it into the `--ui-chrome`
+ * token family): `min(magnification, this) / magnification`. Under this
+ * many times authored size it is 1 and nothing changes — every phone and
+ * small window, where chrome is already tight. Above it, chrome stops
+ * growing while the text keeps going: at 1440p a 6px padding draws 12 CSS
+ * px instead of 21, and the X, the tab and the cell follow.
+ *
+ * It is not a second magnification chain and not a floor: it never touches
+ * text, it is derived from the one magnification, and it can only ever make
+ * chrome SMALLER than the zoom alone would. The minimum target sizes stay
+ * honest because they are not chrome lengths: `--ui-target-min` (24 CSS px,
+ * SC 2.5.8) is stated in real px and divided by the zoom, so it holds at
+ * every magnification whatever this ratio is.
+ *
+ * 2 because that is where a 2px ring is still 4 CSS px (crisp, and the
+ * 2.4.13 focus-appearance area) and a 6px gap 12, which is roughly what the
+ * same controls measure on a 1080p screen at a 67% pane zoom, i.e. where the
+ * owner's own feedback says they read right.
+ */
+export const UI_CHROME_MAX_MAGNIFICATION = 2;
+
+/**
  * WCAG 2.2 SC 1.4.10 (Reflow): content must be usable at 320 CSS px of
  * width. Inside a `zoom`ed CDK pane the app's authored px are exactly those
  * CSS px, so this is a width in AUTHORED px — the layout budget every dialog
@@ -560,6 +602,7 @@ export const UI_SCALE_VARS = [
     '--ui-box-w',
     '--ui-box-h',
     '--ui-dialog-zoom-inv',
+    '--ui-pane-chrome',
 ] as const;
 
 export type UiScaleVarName = (typeof UI_SCALE_VARS)[number];
@@ -636,5 +679,11 @@ export function computeUiScaleVars(
         // Inside a zoomed pane vh/vw are multiplied by the zoom factor;
         // viewport-relative caps multiply by this to undo that.
         '--ui-dialog-zoom-inv': (1 / magnification).toString(),
+        // What a pane's CHROME lengths multiply by (UI_CHROME_MAX_MAGNIFICATION):
+        // 1 until the zoom passes the cap, then the cap over the zoom, so
+        // chrome stops growing with the text.
+        '--ui-pane-chrome': (
+            Math.min(magnification, UI_CHROME_MAX_MAGNIFICATION) / magnification
+        ).toString(),
     };
 }
