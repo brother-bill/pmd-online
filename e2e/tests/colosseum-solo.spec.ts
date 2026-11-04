@@ -105,7 +105,7 @@ test.describe("Marowak's Colosseum, solo (doc 64 v2)", () => {
                 await api.markStoryBeat('square.dojo');
                 await api.earnMoney(1000);
             });
-            // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
+            // Open whatever the launch switch says (`BALANCE.colosseum.playerOpen`).
             api.colosseumGate(true);
             // A device that never chose a view, not the reset's 2D.
             api.colosseumRendererPreference.clear();

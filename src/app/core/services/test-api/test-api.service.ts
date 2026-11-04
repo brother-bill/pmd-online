@@ -2914,9 +2914,10 @@ export class TestApiService {
             },
 
             /**
-             * Open (or close) Marowak's Colosseum for this session — its dojo
-             * tab and arena gate — while `BALANCE.colosseum.playerOpen` is off
-             * (`ColosseumGateService`). Set before entering the Guild Grounds.
+             * Open (or close) Marowak's Colosseum for this session — its arena
+             * gate and building — whatever `BALANCE.colosseum.playerOpen` says
+             * (`ColosseumGateService`; closing only bites while it is off). Set
+             * before entering the Guild Grounds.
              */
             colosseumGate: (open: boolean) => {
                 this.colosseumGate.useTestGate(open);
