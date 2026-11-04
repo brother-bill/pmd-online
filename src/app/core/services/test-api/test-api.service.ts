@@ -50,6 +50,7 @@ import { AssetService } from '../asset.service';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
+import { districtTextureLedger, textureBudgetReport } from '../../scenes/district/district-texture-budget';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -4342,6 +4343,25 @@ export class TestApiService {
             spriteLoadStats: (scope?: string) =>
                 scope === 'all' ? spriteLoadMeter.reports() : spriteLoadMeter.report(scope),
             weighSpriteLoad: (scope?: string) => spriteLoadMeter.weigh(scope),
+
+            /**
+             * Resident texture memory and the town-art budget (#3298,
+             * `district-texture-budget.ts`): every texture's RGBA estimate,
+             * the budget, the town art left after the last sweep, and the
+             * recent evictions.
+             *
+             *   __pmdTestApi.textureBudget()
+             *   __pmdTestApi.textureBudget({ mb: 16 })    // probe a phone's budget; { mb: null } for the device's
+             */
+            textureBudget: (opts?: { mb?: number | null }) => {
+                const scene = this.scenes.getCurrentScene();
+                if (!scene) return null;
+                if (opts && 'mb' in opts) {
+                    districtTextureLedger(scene.textures).budgetOverrideBytes =
+                        typeof opts.mb === 'number' && opts.mb >= 0 ? opts.mb * 1024 * 1024 : null;
+                }
+                return textureBudgetReport(scene.textures);
+            },
 
             /**
              * Display-list census of the active scene: texture keys of all

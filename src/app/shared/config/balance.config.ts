@@ -4039,6 +4039,27 @@ export const BALANCE = {
     /** Stationary glints fade over a two-second cycle. */
     districtWaterShimmerFps: 6,
     districtWaterShimmerFrames: 12,
+    /**
+     * How much town-map art stays resident once its map is left (#3298,
+     * `district-texture-budget.ts`): paintings, a map's own baked or loaded
+     * sheets, the square's v5 atlas, plot furniture. Pokémon sheets are not
+     * counted here (they are evicted on every entry already), nor is the
+     * boot and title art.
+     *
+     * Measured 2026-11-04 (docs/audit/2026-11-04-district-texture-budget.md):
+     * the square holds ~11 MB of its own, the Guild Grounds ~2.4, the
+     * Landing ~3.9, a plot ~3.5 (2.4 of it 263 furniture files): ~21 MB for
+     * the core loop. A phone keeps all of that, because 16 MB (square + one
+     * map) made every plot return refetch its furniture, 0.08 s → 5.7 s;
+     * what it drops is the friend areas, regions and interiors walked
+     * beyond it, oldest first. A desktop keeps twice as much.
+     */
+    districtTextureBudget: {
+        phoneMb: 24,
+        desktopMb: 48,
+        /** Recent evictions the debug readout keeps. */
+        logEntries: 40,
+    },
     districtWaterShimmerMin: 0.25,
     /** Neighbouring patches shimmer at different phases, in painting pixels. */
     districtWaterShimmerCellPx: 16,

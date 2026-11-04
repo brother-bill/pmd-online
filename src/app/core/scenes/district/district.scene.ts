@@ -11,6 +11,9 @@ import { DistrictAmbience, readAmbiencePixels } from './ambience/district-ambien
 import type { DistrictAmbienceOptions } from './ambience/district-ambience';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import type { DistrictWorldArt } from './district-descriptor';
+import {
+    districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
+} from './district-texture-budget';
 import { DistrictLighting, DistrictLightingVisit } from './district-lighting';
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingTarget, LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
@@ -441,6 +444,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     // ─── preload ───
 
     override onPreload(): void {
+        // This visit's claims on town-map art start here, before anything is
+        // queued; the previous visit's claims lapse with it (#3298).
+        districtTextureLedger(this.textures).beginVisit(this.scene.key, this.districtTexturePrefixes());
         if (!this.resolvesDescriptorLate) this.queueDistrictAssets(this.descriptor);
         // A map with points of interest needs the objects manifest to name
         // their art by; every outdoor map queues it already, and this skips
@@ -458,6 +464,13 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     private queueDistrictAssets(descriptor: DistrictDescriptor): void {
         const key = districtCacheKey(descriptor);
+        // Held by name, held or not yet loaded: the home room draws a camp it
+        // is not standing on, and that painting is this visit's too.
+        districtTextureLedger(this.textures).hold(this.scene.key, [
+            ...(descriptor.image ? [belowTextureKey(descriptor)] : []),
+            ...(descriptor.imageAbove ? [aboveTextureKey(descriptor)] : []),
+            ...(descriptor.tileset ? [descriptor.tileset.textureKey] : []),
+        ]);
         if (descriptor.ambience?.biome) this.poiSheets.preloadManifests(this, ['bg']);
         if (!this.cache.tilemap.exists(key)) {
             this.load.tilemapTiledJSON(
@@ -529,6 +542,41 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /** Extra art this map needs. */
     protected onDistrictPreload(): void {}
+
+    /**
+     * Key prefixes of the art this map owns, for the texture budget
+     * (`district-texture-budget.ts`): its own namespace, from the
+     * descriptor this visit resolved, plus `extraTexturePrefixes`.
+     */
+    private districtTexturePrefixes(): string[] {
+        return [...districtTexturePrefixes(districtCacheKey(this.descriptor)), ...this.extraTexturePrefixes()];
+    }
+
+    /** Art this map owns outside its own namespace (the square's v4 river, a plot's furniture). */
+    protected extraTexturePrefixes(): readonly string[] {
+        return [];
+    }
+
+    /**
+     * The entry-side texture sweep (#3298): once this map is on screen, and
+     * so after the map that was left has shut down, art past the budget goes,
+     * oldest visit first. Never this visit's, never anything a live scene
+     * draws. Logged behind the debug gate.
+     */
+    private sweepTownTextures(): void {
+        try {
+            const ledger = districtTextureLedger(this.textures);
+            ledger.declarePrefixes(this.scene.key, this.districtTexturePrefixes());
+            const plan = sweepDistrictTextures(this);
+            if (isDevMode() || this.debugTools.canUseDebugTools()) {
+                const resident = textureRows(this.textures).reduce((sum, row) => sum + row.bytes, 0);
+                console.info(formatTextureSweep(this.scene.key, plan, resident));
+            }
+        } catch (error) {
+            // A sweep that fails keeps everything: memory, never a blank map.
+            console.warn('[Textures] sweep skipped', error);
+        }
+    }
 
     // ─── create ───
 
@@ -819,6 +867,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.cameras.main.fadeIn(400, 0, 0, 0);
             revealed = true;
             markDistrictStage(this.scene.key, 'reveal');
+            this.sweepTownTextures();
         } catch (error) {
             if (!(error instanceof SceneLoadCancelled)) throw error;
         } finally {

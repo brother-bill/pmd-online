@@ -864,6 +864,11 @@ export class PlotScene extends DistrictScene {
         return !this.stagingSettled && this.stagingOwner !== this.visits.operation();
     }
 
+    /** The furniture this map loads (`onDistrictPreload`) counts against the texture budget. */
+    protected override extraTexturePrefixes(): readonly string[] {
+        return ['furniture-'];
+    }
+
     protected override onDistrictPreload(): void {
         // icon/objects/bg/beam registries (doc 30 §3), 404-tolerant — the
         // animated plot props (A6) and the structure sheet read their

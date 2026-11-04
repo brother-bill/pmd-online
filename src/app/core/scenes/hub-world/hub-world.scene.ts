@@ -635,6 +635,15 @@ export class HubWorldScene extends DistrictScene {
         this.hillPoint = { ...layout.hillPoint };
     }
 
+    /**
+     * The square's art beyond its painting's namespace, for the texture
+     * budget: every square layout (shipped, v4, v5) names its sheets under
+     * the scene key, and v5 still draws v4's river.
+     */
+    protected override extraTexturePrefixes(): readonly string[] {
+        return [`${Scenes.HubWorld}-`];
+    }
+
     protected override onDistrictPreload(): void {
         // Install the sprite policy at admission, before preload starts. A later
         // manager joins this File and its original deadline rather than adopting
