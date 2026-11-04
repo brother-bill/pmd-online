@@ -6146,6 +6146,10 @@
                         "name": "Ultra",
                         "desc": "Everything at full: the largest textures, the most plants, the farthest view and extra resolution. For fast graphics cards."
                     },
+                    "software": {
+                        "name": "Lightest",
+                        "desc": "Auto's choice when the browser draws without a graphics chip: Low with far fewer plants and distant trees, and simpler far-off hills."
+                    },
                     "custom": {
                         "name": "Custom",
                         "desc": "Your own mix, set under Advanced settings."

@@ -347,15 +347,16 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(scene().setGraphics).toHaveBeenLastCalledWith(graphicsPreset('medium'));
         });
 
-        it('builds the camp at the guess: a software rasteriser\'s first frame, models and post chain are Low\'s, never High\'s', async () => {
+        it('builds the camp at the guess: a software rasteriser\'s first frame, models and post chain are the software row\'s, never High\'s', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto', gpu: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)' });
             // Before any 3D view, a desktop's blind guess is High.
             expect(rig.graphics.preset()).toBe('high');
             await rig.settle();
             expect(rig.scene().gpuRenderer).toHaveBeenCalledOnce();
-            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'low', probed: false });
-            // The scene was built at Low (its model tier with it), not told afterwards.
-            expect(rig.scene().currentGraphics).toEqual(graphicsPreset('low'));
+            // Final at once: no probe on a software rasteriser.
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'software', probed: true });
+            // The scene was built at the software row (its model tier with it), not told afterwards.
+            expect(rig.scene().currentGraphics).toEqual(graphicsPreset('software'));
             TestBed.tick();
             expect(rig.scene().setGraphics).not.toHaveBeenCalledWith(graphicsPreset('high'));
         });

@@ -599,14 +599,21 @@ The camp draws at the row `GraphicsSettingsService.settings` holds
 (`setGraphics`, `setLimits`). The presets are the vertical slice's table,
 `GRAPHICS.presets` (`shared/config/graphics.config.ts`):
 
-| | Low | Medium | High | Ultra |
-|---|---|---|---|---|
-| Textures (model tier) | 512 (`phone`) | 512 (`phone`) | 1024 (`desktop`) | 2048 (`high`) |
-| Sun shadow map | off (contact blobs) | 1024 | 2048 | 4096 |
-| AO / bloom | off / off | off / on | on / on | on / on |
-| Foliage density / draw distance | 0.35 / 45 | 0.6 / 65 | 0.85 / 90 | 1.0 / 130 |
-| Render scale (× `min(dpr, cap)`) | 0.75 | 1.0 | 1.0 | 1.5 |
-| Trees as impostors from | 22 | 30 | 40 | 70 |
+| | Software (Auto only, §9.2) | Low | Medium | High | Ultra |
+|---|---|---|---|---|---|
+| Textures (model tier) | 512 (`phone`) | 512 (`phone`) | 512 (`phone`) | 1024 (`desktop`) | 2048 (`high`) |
+| Sun shadow map | off (contact blobs) | off (contact blobs) | 1024 | 2048 | 4096 |
+| AO / bloom | off / off | off / off | off / on | on / on | on / on |
+| Foliage density / draw distance | 0.35 / 45 | 0.35 / 45 | 0.6 / 65 | 0.85 / 90 | 1.0 / 130 |
+| Render scale (× `min(dpr, cap)`) | 0.75 | 0.75 | 1.0 | 1.0 | 1.5 |
+| Trees as impostors from | 0 (every tree a billboard) | 22 | 30 | 40 | 70 |
+| Ground spacing outside the camp (`groundStepScale`) | ×3 | ×1 | ×1 | ×1 | ×1 |
+| Cover drawn (`coverShare`) | 0.25 | 1 | 1 | 1 | 1 |
+| Trees past `thinTreesFrom` drawn (`farTreeShare`) | 0.3 past 16 | all | all | all | all |
+
+The last three rows are the software row's levers; on the four player
+presets they are "no change", so a GPU draws exactly what it drew before
+the row existed.
 
 - **The settings section** (`VideoSettingsSectionComponent`, in the Settings
   dialog): Quality as a radio group (Auto, Low, Medium, High, Ultra, and
@@ -627,7 +634,8 @@ The camp draws at the row `GraphicsSettingsService.settings` holds
   on this device, it guesses from the view's own context's GPU string,
   `navigator.deviceMemory` (8 GB where hidden) and whether the screen is a
   phone (`UI_PHONE_LAYOUT_QUERY`), by the slice's rule (`guessGraphicsPreset`;
-  any software renderer the graphics notice knows is Low). The guess is
+  any software renderer the graphics notice knows is the `software` row,
+  §9.2). The guess is
   made as the context is created, before the camp is built
   (`Camp3dSceneOptions.graphics` as a function of the GPU string), so the
   first frame, the model tier and the post chain are the guess's, never the
@@ -709,9 +717,72 @@ It is not on `main`, so the names below are its own:
   a phone-profile probe (390×844 @3x, touch, SwiftShader; Full and Light,
   Phaser headless against parked) with its own Playwright config.
 
-**Owed: the browser numbers.** Nobody has measured fps, buffer px, heap or
-texture counts in a browser. Fleet jobs cannot launch one
-(`config/fleet-e2e-guard.mjs`), and the probe has never run. The target is
+### 9.2 The software row (owner, 2026-11-04)
+
+On a software WebGL renderer (SwiftShader, llvmpipe, softpipe, Windows'
+"Microsoft Basic Render Driver") the Forest camp ran at about 4 fps even at
+Low. It is not fill-bound: render scale barely moves it. It is bound by
+**instances and vertices**: SwiftShader runs an instanced draw instance by
+instance, so each instance costs about 50 to 75 µs at Low however small it
+is (658 flowers, two instances each, cost about 4 fps alone), a mesh tree's
+overlapping double-sided leaf cards cost far more than its billboard, and
+the ground's 188k-triangle grid cost ~40 ms by itself (measured by hiding
+each part in turn, 2026-11-04).
+
+So Auto picks a fifth row, `software`, below Low, and only there:
+
+- **Detection** is the GPU string the camp's own context tells
+  (`readGpuRenderer`: `WEBGL_debug_renderer_info`'s unmasked renderer; where
+  a browser hides that extension, the plain `RENDERER` string, read only
+  when it names a software rasteriser, so a masked "WebKit WebGL" still
+  reads as hidden), tested by the graphics notice's rule
+  (`isSoftwareRenderer`, through `isSoftwareGraphicsDevice`).
+- **Auto** guesses it before the camp is built, and `GraphicsAutoRun.begin`
+  makes it final at once (`noteSoftwareRenderer`): no probe, and the probe
+  and the watch never step to it or from it. It also replaces a verdict an
+  earlier visit stored (Low, from before the row existed).
+- **It is not a choice.** Settings → Video still lists Auto, Low, Medium,
+  High and Ultra; Auto's line names it ("Using Lightest on this device").
+  A player on software GL can pick Low (or anything) and gets exactly that
+  preset; Auto or "Reset to Auto" brings the row back. An Advanced control
+  moved from it makes a Custom row that keeps its levers. A GPU's Auto never
+  reaches it: the watch still stops at Low.
+- **What it thins**, and what never: every Advanced control is Low's. Every
+  tree is a billboard (`impostorFrom` 0), and the billboards then take the
+  meshes' camera fade (`uCardFade`, on only when every tree is one), so a
+  card between the lens and the leader never hides him. Every tree out to
+  16 units from the camp's centre stays (the ring round the clearing and
+  the bank's trees); past it, 30 % of the trees are drawn, picked evenly
+  over every distance (`keptAtShare`). A quarter of the flowers, ferns,
+  bushes and scattered rocks are drawn; the pond's ring of rocks always
+  stays. The ground's grid outside the camp is three times coarser (the
+  camp's own heightfield grid is untouched, and the hills are fogged). The
+  house, the yard, the tents, the campfire, the pickups, the path and the
+  actors are not foliage and are drawn as at Low.
+
+Measured 2026-11-04 on the Forest camp at the top home tier, the e2e build,
+headless Chromium on SwiftShader (`--use-angle=swiftshader`), 960×540 at
+DPR 1 (buffer 720×405 at render scale 0.75), `taskset -c 0,1`, Phaser
+stepping headless beside the camp, 10 s benches (`__pmdTestApi.camp3d.bench`):
+
+| Camera | Row | fps | Draw calls | Triangles | Trees (mesh / billboard) | Flowers | Ferns | Bushes | Rocks |
+|---|---|---|---|---|---|---|---|---|---|
+| Start (8.5 units) | Low (before) | 4.1–4.4 | 43 | 679,168 | 152 / 557 | 658 | 147 | 119 | 124 |
+| Start (8.5 units) | Software (after) | 18.4–19.3 | 27 | 77,656 | 0 / 260 | 164 | 36 | 28 | 39 |
+| Zoomed out (15 units) | Low (before) | 3.3 | 46 | 679,174 | 152 / 557 | 658 | 147 | 119 | 124 |
+| Zoomed out (15 units) | Software (after) | 17.9–18.0 | 30 | 77,662 | 0 / 260 | 164 | 36 | 28 | 39 |
+
+Phaser parked made no real difference (19.0 against 19.2 at the start).
+The levers, one at a time from Low's counts, were what showed where the time
+goes: every tree a billboard took Low from 4.1 to 6.0 fps; the ground
+three times coarser with no foliage took 13.7 to 33 fps; no flowers at all
+added 3 to 8 fps depending on what else stood. Render scale 0.5 instead of
+0.75 bought ~1 fps while the foliage stood, so the row keeps Low's 0.75.
+
+**Owed: the phone-profile numbers.** The table above (§9.2, desktop
+SwiftShader) is the only browser measurement so far. Fleet jobs cannot
+launch a browser (`config/fleet-e2e-guard.mjs`), and the phone probe has
+never run. The target is
 doc 58 §1.7's: at least 30 fps at Light on the software floor. The e2e test
 (§11) records one `camp3d-bench` annotation per CI run at the device's
 quality, and that is the only browser number the suite takes. Auto's probe

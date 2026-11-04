@@ -5,27 +5,54 @@
  * settings"), which the slice was tuned against on real hardware. Types
  * and the rules that read this are `shared/lib/graphics/graphics-settings.ts`.
  *
+ * A fifth row, `software`, sits below Low and is never offered as a choice:
+ * Auto picks it when the view's context is a software rasteriser
+ * (SwiftShader, llvmpipe, Windows' Basic Render Driver), where the camp is
+ * bound by its instance count rather than its pixels (doc 67 §9.2).
+ *
  * Deliberately free of three.js: settings code and the main chunk may read it.
  */
 export const GRAPHICS = {
+    /**
+     * The last four columns are the software row's levers and change
+     * nothing on the four player presets: `groundStepScale` multiplies the
+     * ground's vertex spacing outside the camp (`CAMP_3D.world.coarseStep`;
+     * the camp's own heightfield grid never changes), `coverShare` is the
+     * share of the scattered flowers, ferns, bushes and rocks drawn after
+     * the density and its floors (the pond's ring of rocks always stays),
+     * and `farTreeShare` the share of the trees past `thinTreesFrom`
+     * (world units from the camp's centre) drawn, spread evenly over every
+     * distance: the far forest thins, the ring round the camp stays.
+     */
     presets: {
+        software: {
+            modelTier: 'phone', textureSize: 512, shadowMapSize: 0, ambientOcclusion: false, bloom: false,
+            foliageDensity: 0.35, drawDistance: 45, renderScale: 0.75, impostorFrom: 0,
+            groundStepScale: 3, coverShare: 0.25, thinTreesFrom: 16, farTreeShare: 0.3,
+        },
         low: {
             modelTier: 'phone', textureSize: 512, shadowMapSize: 0, ambientOcclusion: false, bloom: false,
             foliageDensity: 0.35, drawDistance: 45, renderScale: 0.75, impostorFrom: 22,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
         },
         medium: {
             modelTier: 'phone', textureSize: 512, shadowMapSize: 1024, ambientOcclusion: false, bloom: true,
             foliageDensity: 0.6, drawDistance: 65, renderScale: 1, impostorFrom: 30,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
         },
         high: {
             modelTier: 'desktop', textureSize: 1024, shadowMapSize: 2048, ambientOcclusion: true, bloom: true,
             foliageDensity: 0.85, drawDistance: 90, renderScale: 1, impostorFrom: 40,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
         },
         ultra: {
             modelTier: 'high', textureSize: 2048, shadowMapSize: 4096, ambientOcclusion: true, bloom: true,
             foliageDensity: 1, drawDistance: 130, renderScale: 1.5, impostorFrom: 70,
+            groundStepScale: 1, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1,
         },
     },
+    /** The most a stored Custom row may coarsen the ground by (`groundStepScale`). */
+    maxGroundStepScale: 4,
     /** Render scale multiplies the device pixel ratio clamped to this. */
     maxDevicePixelRatio: 2,
     /**

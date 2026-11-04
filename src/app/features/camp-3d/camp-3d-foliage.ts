@@ -8,7 +8,7 @@ import {
     OAK_PALETTES, oak, rock, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
-import { foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
+import { CARD_FADE, foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
 import type { CampWorld } from './camp-world';
 
 /**
@@ -73,6 +73,26 @@ export interface FoliageCounts {
 }
 
 const Y_UP = new THREE.Vector3(0, 1, 0);
+
+/** The golden ratio's fraction: `i × it mod 1` spreads any share evenly over a list. */
+const GOLDEN = 0.6180339887498949;
+
+/**
+ * Is the `i`th of a list kept at `share`? Every one at 1 or more; below it,
+ * a low-discrepancy pick (`frac((i + 1) × φ) < share`), so the kept ones
+ * spread evenly over a list sorted by distance, and a smaller share keeps a
+ * subset of a larger one's.
+ */
+export function keptAtShare(i: number, share: number): boolean {
+    if (share >= 1) return true;
+    return (((i + 1) * GOLDEN) % 1) < share;
+}
+
+/** A placed rock: the pond's ring always stays; the scattered ones thin with `coverShare`. */
+interface PlacedRock {
+    readonly matrix: THREE.Matrix4;
+    readonly pond: boolean;
+}
 
 /** A model's solid for the camera, about its own up axis: radius, bottom and top, unscaled. */
 interface Shape {
@@ -142,19 +162,32 @@ export function show(mesh: THREE.InstancedMesh, count: number): void {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
 }
 
-/** A cylindrical billboard: each instance turns to the camera about its own up axis. */
-function impostorMaterial(texture: THREE.Texture): THREE.MeshBasicMaterial {
+/**
+ * A cylindrical billboard: each instance turns to the camera about its own
+ * up axis. It takes the meshes' camera fade (`CARD_FADE`) only while
+ * `uCardFade` is on: when the setting draws every tree as a billboard
+ * (`impostorFrom` 0, the software row), so a card between the lens and the
+ * leader never hides him. Off, the cards draw exactly as they always have.
+ */
+function impostorMaterial(texture: THREE.Texture, uniforms: FoliageUniforms, cardFade: THREE.IUniform<number>): THREE.MeshBasicMaterial {
     const material = new THREE.MeshBasicMaterial({ map: texture, alphaTest: CAMP_3D.forest.impostor.alphaTest, transparent: false });
     material.onBeforeCompile = shader => {
-        shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', /* glsl */ `
+        Object.assign(shader.uniforms, { uFocus: uniforms.uFocus, uFadeOn: uniforms.uFadeOn, uCardFade: cardFade });
+        shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>\n${CARD_FADE.vertexPars}`)
+            .replace('#include <project_vertex>', /* glsl */ `
             vec3 impostorAt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
             float impostorScale = length(instanceMatrix[0].xyz);
             vec3 impostorRight = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0]));
             vec3 impostorWorld = impostorAt + impostorRight * position.x * impostorScale + vec3(0.0, position.y * impostorScale, 0.0);
             vec4 mvPosition = viewMatrix * vec4(impostorWorld, 1.0);
-            gl_Position = projectionMatrix * mvPosition;`);
+            gl_Position = projectionMatrix * mvPosition;
+            vFadeWorld = impostorWorld;`);
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>\n${CARD_FADE.fragmentPars}uniform float uCardFade;\n`)
+            .replace('#include <clipping_planes_fragment>', CARD_FADE.fragment('uCardFade'));
     };
-    material.customProgramCacheKey = () => 'camp-impostor';
+    material.customProgramCacheKey = () => 'camp-impostor-fade';
     return material;
 }
 
@@ -177,15 +210,19 @@ export class CampFoliage {
     private readonly treeShapes: Shape[][] = [];
     private solid: FoliageBound[] = [];
     private readonly rocks: THREE.InstancedMesh[] = [];
+    /** Each rock variant's rocks, in the order they were placed. */
+    private readonly rockPlaced: PlacedRock[][] = [];
     private readonly coverMax: { flowers: number; ferns: number };
     private readonly impostorScene = new THREE.Scene();
     private readonly impostorHemi = new THREE.HemisphereLight();
     private readonly impostorSun = new THREE.DirectionalLight();
     private readonly impostorCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+    /** 1 while every tree is a billboard (`impostorFrom` 0): the cards take the camera's fade. */
+    private readonly cardFade: THREE.IUniform<number> = { value: 0 };
     private nearTrees = 0;
     private farTrees = 0;
 
-    constructor(private readonly world: CampWorld, uniforms: FoliageUniforms, detail: FoliageDetail = FULL_FOLIAGE) {
+    constructor(private readonly world: CampWorld, private readonly uniforms: FoliageUniforms, detail: FoliageDetail = FULL_FOLIAGE) {
         this.group.name = 'camp-3d-foliage';
         this.leafTexture = leafClusterTexture(CAMP_3D.forest.leafTexels);
         this.materials = foliageMaterials(uniforms, this.leafTexture);
@@ -260,36 +297,46 @@ export class CampFoliage {
         }
 
         const rockMax = scaled(cover.rocks) + cover.pondRocks;
-        const rockCount = [0, 0, 0, 0];
         for (const [seed, moss] of [[1, true], [2, true], [3, true], [4, false]] as const) {
             this.rocks.push(this.add(`rock:${seed - 1}`, instanced(rock(seed, moss), this.materials.rock, rockMax, true, true), false));
+            this.rockPlaced.push([]);
         }
-        const putRock = (x: number, z: number, s: number, v: number, sink: number) => {
-            this.rocks[v].setMatrixAt(rockCount[v]++, compose(x, world.heightAt(x, z) - sink * s, z, rng() * Math.PI * 2, s));
+        const putRock = (x: number, z: number, s: number, v: number, sink: number, pond: boolean) => {
+            this.rockPlaced[v].push({ matrix: compose(x, world.heightAt(x, z) - sink * s, z, rng() * Math.PI * 2, s), pond });
         };
         for (const [x, z] of scatter(scaled(cover.rocks), (x, z) => world.pondField(x, z) > 1.05 && world.dirtWeight(x, z) < 0.5 && wild(x, z))) {
-            putRock(x, z, 0.25 + rng() * 0.5, Math.floor(rng() * 4), 0.12);
+            putRock(x, z, 0.25 + rng() * 0.5, Math.floor(rng() * 4), 0.12, false);
         }
         const { pond } = world;
         for (let i = 0; i < cover.pondRocks; i++) {
             const a = (i / cover.pondRocks) * Math.PI * 2;
-            putRock(pond.x + Math.cos(a) * pond.rx * 1.02, pond.z + Math.sin(a) * pond.rz * 1.02, 0.2 + rng() * 0.3, 3, 0.25);
+            putRock(pond.x + Math.cos(a) * pond.rx * 1.02, pond.z + Math.sin(a) * pond.rz * 1.02, 0.2 + rng() * 0.3, 3, 0.25, true);
         }
-        this.rocks.forEach((mesh, v) => show(mesh, rockCount[v]));
+        this.showRocks(1);
         this.coverMax = { flowers: flowersAt.length, ferns: fernsAt.length };
     }
 
-    /** Draw at a setting: the cover's share, and each tree as a mesh, a billboard or nothing. */
-    applyGraphics(settings: Pick<GraphicsSettings, 'foliageDensity' | 'drawDistance' | 'impostorFrom'>): void {
+    /**
+     * Draw at a setting: the cover's share (the density, its floors, then
+     * `coverShare`), and each tree as a mesh, a billboard or nothing (past
+     * the draw distance, or past `thinTreesFrom` and left out by
+     * `farTreeShare`).
+     */
+    applyGraphics(
+        settings: Pick<GraphicsSettings, 'foliageDensity' | 'drawDistance' | 'impostorFrom' | 'coverShare' | 'thinTreesFrom' | 'farTreeShare'>,
+    ): void {
         const density = settings.foliageDensity;
+        const share = settings.coverShare;
         const { cover } = CAMP_3D;
-        const flowers = Math.floor(this.coverMax.flowers * Math.max(cover.flowerFloor, density));
+        const flowers = Math.floor(this.coverMax.flowers * Math.max(cover.flowerFloor, density) * share);
         show(this.flowerHeads, flowers);
         show(this.flowerStems, flowers);
-        show(this.ferns, Math.floor(this.coverMax.ferns * density));
+        show(this.ferns, Math.floor(this.coverMax.ferns * density * share));
+        this.showRocks(share);
+        this.cardFade.value = settings.impostorFrom <= 0 ? 1 : 0;
         const solid: FoliageBound[] = [];
         this.bushes.forEach((mesh, v) => {
-            const count = Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density));
+            const count = Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density) * share);
             show(mesh, count);
             for (const matrix of this.bushMatrices[v].slice(0, count)) solid.push(boundAt(this.bushShapes[v], matrix));
         });
@@ -300,11 +347,15 @@ export class CampFoliage {
         this.trees.forEach((tree, v) => {
             let a = 0;
             let b = 0;
+            // Every tree past `thinTreesFrom`, counted whether kept or not, so the pick never shifts.
+            let thinned = 0;
             for (const placed of this.placed[v]) {
                 if (placed.r > settings.drawDistance) break;
+                if (placed.r >= settings.thinTreesFrom && !keptAtShare(thinned++, settings.farTreeShare)) continue;
+                const mesh = placed.r < settings.impostorFrom;
                 for (const shape of this.treeShapes[v]) solid.push(boundAt(shape, placed.matrix));
                 tint.setScalar(placed.tint);
-                if (placed.r < settings.impostorFrom) {
+                if (mesh) {
                     tree.bark.setMatrixAt(a, placed.matrix);
                     tree.leaves.setMatrixAt(a, placed.matrix);
                     tree.leaves.setColorAt(a, tint);
@@ -423,6 +474,22 @@ export class CampFoliage {
         this.impostorScene.clear();
     }
 
+    /** Every pond rock, and the first `share` of each variant's scattered ones, in the order they were placed. */
+    private showRocks(share: number): void {
+        this.rocks.forEach((mesh, v) => {
+            const placed = this.rockPlaced[v];
+            const scattered = placed.filter(rock => !rock.pond).length;
+            const keep = Math.floor(scattered * share);
+            let seen = 0;
+            let count = 0;
+            for (const rock of placed) {
+                if (!rock.pond && seen++ >= keep) continue;
+                mesh.setMatrixAt(count++, rock.matrix);
+            }
+            show(mesh, count);
+        });
+    }
+
     /** Name a draw (`camp-3d-<what>`), add it, and keep it from the AO pass if it is a card. */
     private add(name: string, mesh: THREE.InstancedMesh, hideFromAo: boolean): THREE.InstancedMesh {
         mesh.name = `camp-3d-${name}`;
@@ -477,7 +544,7 @@ export class CampFoliage {
             const max = this.placed[v].length;
             const leaves = geometry.kind === 'oak' ? this.materials.leaves : this.materials.conifer;
             const target = new THREE.WebGLRenderTarget(impostor.w, impostor.h, { samples: impostor.samples });
-            const far = this.add(`tree-far:${v}`, instanced(new THREE.PlaneGeometry(1, 1), impostorMaterial(target.texture), max, false, false), true);
+            const far = this.add(`tree-far:${v}`, instanced(new THREE.PlaneGeometry(1, 1), impostorMaterial(target.texture, this.uniforms, this.cardFade), max, false, false), true);
             this.trees.push({
                 geometry,
                 bark: this.add(`tree-bark:${v}`, instanced(geometry.bark, this.materials.bark, max, true, true), false),

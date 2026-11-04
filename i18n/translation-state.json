@@ -8104,6 +8104,8 @@
         "story.settings.video.preset.low.name": [null,null],
         "story.settings.video.preset.medium.desc": [null,null],
         "story.settings.video.preset.medium.name": [null,null],
+        "story.settings.video.preset.software.desc": [null,null],
+        "story.settings.video.preset.software.name": [null,null],
         "story.settings.video.preset.ultra.desc": [null,null],
         "story.settings.video.preset.ultra.name": [null,null],
         "story.settings.video.qualityLabel": [null,null],

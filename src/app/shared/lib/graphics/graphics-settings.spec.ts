@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { GRAPHICS } from '../../config/graphics.config';
 import {
     DEFAULT_GRAPHICS_LIMITS, GRAPHICS_MODES, GRAPHICS_PRESET_ORDER, GraphicsFpsWatchdog, GraphicsFrameCap, GraphicsFrameProbe,
-    detectGraphicsDevice, graphicsPixelRatio, graphicsPreset, guessGraphicsPreset, parseGraphicsLimits,
-    parseGraphicsSettings, probeGraphicsPreset, readGpuRenderer, stepDownGraphicsPreset, tierForTextureSize, withGraphicsControl,
+    detectGraphicsDevice, graphicsPixelRatio, graphicsPreset, guessGraphicsPreset, isGraphicsMode, isGraphicsPreset,
+    isSoftwareGraphicsDevice, parseGraphicsLimits, parseGraphicsSettings, probeGraphicsPreset, readGpuRenderer, stepDownGraphicsPreset,
+    tierForTextureSize, withGraphicsControl,
 } from './graphics-settings';
 
 /**
@@ -25,6 +26,35 @@ describe('graphics presets', () => {
         expect(GRAPHICS_PRESET_ORDER).toEqual(['low', 'medium', 'high', 'ultra']);
     });
 
+    it('leave the four player presets exactly as they were: the software row\'s levers are all at "no change"', () => {
+        for (const preset of GRAPHICS_PRESET_ORDER) {
+            expect(graphicsPreset(preset), preset).toMatchObject({ groundStepScale: 1, coverShare: 1, farTreeShare: 1 });
+        }
+    });
+
+    it('put the software row below Low: Low\'s controls, with fewer mesh trees and the three levers pulled', () => {
+        const low = graphicsPreset('low');
+        const software = graphicsPreset('software');
+        // Every Advanced control at Low's value, so Custom from it starts where the sliders can show.
+        for (const control of ['textureSize', 'shadowMapSize', 'ambientOcclusion', 'bloom', 'foliageDensity', 'drawDistance', 'renderScale'] as const) {
+            expect(software[control], control).toBe(low[control]);
+        }
+        expect(software.impostorFrom).toBeLessThan(low.impostorFrom);
+        expect(software.groundStepScale).toBeGreaterThan(1);
+        expect(software.groundStepScale).toBeLessThanOrEqual(GRAPHICS.maxGroundStepScale);
+        expect(software.coverShare).toBeGreaterThan(0);
+        expect(software.coverShare).toBeLessThan(1);
+        expect(software.farTreeShare).toBeGreaterThan(0);
+        expect(software.farTreeShare).toBeLessThan(1);
+        // The far forest thins; the ring round the camp stays.
+        expect(software.thinTreesFrom).toBeGreaterThan(software.impostorFrom);
+        expect(software.thinTreesFrom).toBeLessThan(software.drawDistance);
+        // A verdict, never a choice.
+        expect(GRAPHICS_PRESET_ORDER).not.toContain('software');
+        expect(isGraphicsPreset('software')).toBe(true);
+        expect(isGraphicsMode('software')).toBe(false);
+    });
+
     it('scale the device pixel ratio, clamped to 2 first', () => {
         expect(graphicsPixelRatio(graphicsPreset('high'), 3)).toBe(2);
         expect(graphicsPixelRatio(graphicsPreset('ultra'), 3)).toBe(3);
@@ -35,9 +65,26 @@ describe('graphics presets', () => {
 });
 
 describe('Auto', () => {
+    it('knows a software rasteriser by its GPU string, and nothing else for one', () => {
+        for (const gpu of [
+            'Google SwiftShader',
+            'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)',
+            'llvmpipe (LLVM 15.0.7, 256 bits)',
+            'softpipe',
+            'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)',
+        ]) {
+            expect(isSoftwareGraphicsDevice({ gpu }), gpu).toBe(true);
+        }
+        for (const gpu of ['', 'Mali-G78', 'Apple GPU', 'ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'NVIDIA GeForce RTX 3070']) {
+            expect(isSoftwareGraphicsDevice({ gpu }), gpu).toBe(false);
+        }
+    });
+
     it('guesses from the GPU string and the memory', () => {
-        expect(guessGraphicsPreset({ gpu: 'Google SwiftShader', mobile: false })).toBe('low');
-        expect(guessGraphicsPreset({ gpu: 'llvmpipe (LLVM 15.0.7, 256 bits)', mobile: false })).toBe('low');
+        expect(guessGraphicsPreset({ gpu: 'Google SwiftShader', mobile: false })).toBe('software');
+        expect(guessGraphicsPreset({ gpu: 'llvmpipe (LLVM 15.0.7, 256 bits)', mobile: false })).toBe('software');
+        // A software rasteriser on a phone-sized screen is still one.
+        expect(guessGraphicsPreset({ gpu: 'Google SwiftShader', memoryGb: 2, mobile: true })).toBe('software');
         expect(guessGraphicsPreset({ gpu: 'Mali-G78', memoryGb: 8, mobile: true })).toBe('medium');
         expect(guessGraphicsPreset({ gpu: 'Adreno (TM) 610', memoryGb: 4, mobile: true })).toBe('low');
         expect(guessGraphicsPreset({ gpu: '', memoryGb: 4, mobile: true })).toBe('low');
@@ -59,15 +106,39 @@ describe('Auto', () => {
         expect(probeGraphicsPreset('high', 60, { memoryGb: 4 })).toBe('high');
         expect(probeGraphicsPreset('ultra', 120, { memoryGb: 16 })).toBe('ultra');
         expect(probeGraphicsPreset('medium', 45, { memoryGb: 8 })).toBe('medium');
+        // Never to or from the software row: a slow Low stays Low, and software stays itself.
+        expect(probeGraphicsPreset('low', 5, { memoryGb: 2 })).toBe('low');
+        expect(probeGraphicsPreset('software', 5, {})).toBe('software');
+        expect(probeGraphicsPreset('software', 120, { memoryGb: 16 })).toBe('software');
     });
 
-    it('reads the unmasked GPU string, or nothing where it is hidden', () => {
+    it('the watch steps down to Low and no further, and never moves the software row', () => {
+        expect(stepDownGraphicsPreset('medium')).toBe('low');
+        expect(stepDownGraphicsPreset('low')).toBe('low');
+        expect(stepDownGraphicsPreset('software')).toBe('software');
+    });
+
+    it('reads the unmasked GPU string; where it is hidden, the plain RENDERER only when it names a software rasteriser', () => {
         const UNMASKED = 0x9246;
+        const RENDERER = 0x1f01;
         const gl = (ext: unknown, value: unknown) =>
             ({ getExtension: () => ext, getParameter: () => value }) as unknown as Pick<WebGLRenderingContext, 'getExtension' | 'getParameter'>;
         expect(readGpuRenderer(gl({ UNMASKED_RENDERER_WEBGL: UNMASKED }, 'Mali-G78'))).toBe('Mali-G78');
         expect(readGpuRenderer(gl(null, 'ignored'))).toBe('');
         expect(readGpuRenderer(gl({ UNMASKED_RENDERER_WEBGL: UNMASKED }, null))).toBe('');
+        // The extension hidden: a masked string that says nothing reads as hidden, as before…
+        expect(readGpuRenderer(gl(null, 'WebKit WebGL'))).toBe('');
+        // …and one naming a software rasteriser is read, asked for by RENDERER.
+        const asked: unknown[] = [];
+        const masked = {
+            getExtension: () => null,
+            getParameter: (p: unknown) => {
+                asked.push(p);
+                return 'llvmpipe (LLVM 15.0.7, 256 bits)';
+            },
+        } as unknown as Pick<WebGLRenderingContext, 'getExtension' | 'getParameter'>;
+        expect(readGpuRenderer(masked)).toBe('llvmpipe (LLVM 15.0.7, 256 bits)');
+        expect(asked).toEqual([RENDERER]);
     });
 });
 
@@ -136,6 +207,11 @@ describe('Custom: one Advanced control off a preset', () => {
         expect(parseGraphicsSettings({ shadowMapSize: 65536, foliageDensity: 'lots', bloom: 'yes', textureSize: 512 }, high))
             .toEqual({ ...high, shadowMapSize: 4096, textureSize: 512, modelTier: 'phone' });
         expect(parseGraphicsSettings(null, high)).toBeNull();
+        // The software row's levers read back, held to their ranges; a record from before them is the fallback's.
+        expect(parseGraphicsSettings({ ...graphicsPreset('software') }, high)).toEqual(graphicsPreset('software'));
+        expect(parseGraphicsSettings({ groundStepScale: 40, coverShare: -1, thinTreesFrom: -5, farTreeShare: 'x' }, high))
+            .toEqual({ ...high, groundStepScale: GRAPHICS.maxGroundStepScale, coverShare: 0, thinTreesFrom: 0, farTreeShare: 1 });
+        expect(parseGraphicsSettings({ groundStepScale: 0.2 }, high)).toEqual({ ...high, groundStepScale: 1 });
         expect(parseGraphicsSettings([1, 2], high)).toBeNull();
     });
 
@@ -163,13 +239,13 @@ describe('Auto\'s inputs', () => {
         expect(guessGraphicsPreset(device)).toBe('low');
     });
 
-    it('takes every software renderer the graphics notice knows as Low', () => {
+    it('takes every software renderer the graphics notice knows as the software row, below Low', () => {
         // The last is Chromium's own name for its software GL, under `--disable-gpu`.
         for (const gpu of [
             'Google SwiftShader', 'llvmpipe', 'softpipe', 'Microsoft Basic Render Driver',
             'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)',
         ]) {
-            expect(guessGraphicsPreset({ gpu, mobile: false }), gpu).toBe('low');
+            expect(guessGraphicsPreset({ gpu, mobile: false }), gpu).toBe('software');
         }
     });
 });

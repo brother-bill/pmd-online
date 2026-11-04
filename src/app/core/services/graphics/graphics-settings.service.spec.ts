@@ -182,8 +182,71 @@ describe('GraphicsSettingsService', () => {
             service.setMode('low');
             service.resetToAuto();
             expect(service.autoVerdict()).toBeNull();
-            expect(service.preset()).toBe('low');
+            expect(service.preset()).toBe('software');
             expect(service.autoWanted()).toBe(true);
+        });
+
+        describe('on a software rasteriser', () => {
+            const swiftShader = { gpu: 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', mobile: false };
+            const llvmpipe = { gpu: 'llvmpipe (LLVM 15.0.7, 256 bits)', mobile: false };
+
+            it('Auto\'s verdict is the software row at once, final, and kept for the next visit', () => {
+                const service = make();
+                service.noteSoftwareRenderer(swiftShader);
+                expect(service.autoVerdict()).toEqual({ preset: 'software', probed: true });
+                expect(service.autoWanted()).toBe(false);
+                expect(service.settings()).toEqual(graphicsPreset('software'));
+                // The watch never steps below it, and a probe never moves it.
+                expect(service.autoStepDown()).toBeNull();
+                service.recordAutoProbe(120, swiftShader);
+                expect(service.preset()).toBe('software');
+                expect(reopen().autoVerdict()).toEqual({ preset: 'software', probed: true });
+            });
+
+            it('replaces a verdict an earlier visit stored, and the guess alone picks it too', () => {
+                localStorage.setItem(KEY, JSON.stringify({ v: 1, mode: 'auto', limits: DEFAULT_GRAPHICS_LIMITS, auto: { preset: 'low', probed: true } }));
+                const service = make();
+                expect(service.preset()).toBe('low');
+                service.noteSoftwareRenderer(llvmpipe);
+                expect(service.autoVerdict()).toEqual({ preset: 'software', probed: true });
+
+                service.setMode('auto');
+                service.recordAutoGuess({ gpu: 'Microsoft Basic Render Driver', mobile: false });
+                expect(service.autoVerdict()).toEqual({ preset: 'software', probed: false });
+            });
+
+            it('leaves a chosen preset alone: the player can still pick Low to Ultra, and Auto brings it back', () => {
+                const service = make();
+                service.setMode('low');
+                service.noteSoftwareRenderer(swiftShader);
+                expect(service.autoVerdict()).toBeNull();
+                expect(service.settings()).toEqual(graphicsPreset('low'));
+                service.setMode('medium');
+                expect(service.preset()).toBe('medium');
+                service.setMode('auto');
+                service.noteSoftwareRenderer(swiftShader);
+                expect(service.preset()).toBe('software');
+            });
+
+            it('does nothing for a graphics chip, so every other device keeps its verdict', () => {
+                const service = make();
+                service.recordAutoProbe(30, rtx);
+                service.noteSoftwareRenderer(rtx);
+                service.noteSoftwareRenderer({ gpu: '', mobile: false });
+                expect(service.autoVerdict()).toEqual({ preset: 'high', probed: true });
+            });
+
+            it('Custom from the software row keeps its levers across a reload; a stored "software" mode is not a choice', () => {
+                const service = make();
+                service.noteSoftwareRenderer(swiftShader);
+                service.setControl('bloom', true);
+                const custom = { ...graphicsPreset('software'), bloom: true };
+                expect(service.settings()).toEqual(custom);
+                expect(reopen().settings()).toEqual(custom);
+
+                localStorage.setItem(KEY, JSON.stringify({ v: 1, mode: 'software', limits: DEFAULT_GRAPHICS_LIMITS }));
+                expect(reopen().mode()).toBe('auto');
+            });
         });
 
         it('reads the device off navigator and the phone layout query', () => {
