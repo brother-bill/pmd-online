@@ -1,4 +1,5 @@
 import { GIFT_ERRORS, GIFT_ERROR_CODES, type GiftErrorCode } from '@singularity/pmd-contracts';
+import { slotScopedKey } from '../save-slots/save-slot-pointer';
 
 /**
  * Player gifts' client rules (#2662), as pure functions: how a refusal is
@@ -131,6 +132,8 @@ export function giftRefusalKey(reason: GiftRefusal): string {
  * entry costs nothing to lose — at worst a replay is not made.
  */
 export const GIFT_ACCEPT_LEDGER_KEY = 'pmd.gifts.accepting';
+// Per save slot (`slotScopedKey`): a replay places the gift in the roster of
+// the save that accepted it, never in the other slot's. Slot 1 keeps this key.
 
 export interface AcceptLedgerEntry {
     readonly giftId: string;
@@ -140,7 +143,7 @@ export interface AcceptLedgerEntry {
 
 export function readAcceptLedger(): AcceptLedgerEntry[] {
     try {
-        const raw: unknown = JSON.parse(localStorage.getItem(GIFT_ACCEPT_LEDGER_KEY) ?? '[]');
+        const raw: unknown = JSON.parse(localStorage.getItem(slotScopedKey(GIFT_ACCEPT_LEDGER_KEY)) ?? '[]');
         if (!Array.isArray(raw)) return [];
         return raw.flatMap((row: unknown): AcceptLedgerEntry[] => {
             const fields = (row ?? {}) as Record<string, unknown>;
@@ -155,8 +158,8 @@ export function readAcceptLedger(): AcceptLedgerEntry[] {
 
 function writeAcceptLedger(entries: readonly AcceptLedgerEntry[]): void {
     try {
-        if (entries.length === 0) localStorage.removeItem(GIFT_ACCEPT_LEDGER_KEY);
-        else localStorage.setItem(GIFT_ACCEPT_LEDGER_KEY, JSON.stringify(entries));
+        if (entries.length === 0) localStorage.removeItem(slotScopedKey(GIFT_ACCEPT_LEDGER_KEY));
+        else localStorage.setItem(slotScopedKey(GIFT_ACCEPT_LEDGER_KEY), JSON.stringify(entries));
     } catch {
         /* storage full or disabled: the accept still happens, just unguarded */
     }

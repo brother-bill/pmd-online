@@ -1,6 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
+import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
+import { keyName } from '../../dialog/controls-dialog/controls-labels';
 
 /**
  * The mark at the head of each row, by state: a checklist's tick and its
@@ -12,11 +18,23 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
  */
 export const OBJECTIVE_MARK = { done: '✓', open: '○' } as const;
 
+/** `Requests {{done}}/{{taken}}`'s two numbers (doc 69 §3 [D], §13 Q2). */
+export function requestCounts(objectives: readonly { done: boolean }[]): { done: number; taken: number } {
+    return { done: objectives.filter(o => o.done).length, taken: objectives.length };
+}
+
 /**
- * In-run job tracker (doc 05, 2026-07-15): the accepted missions that
- * target THIS dungeon, pinned under the status bar so nobody has to
- * remember what they signed up for. Lines tick off (○ becomes ✓, plus a
- * strike-through) as objectives complete mid-run.
+ * In-run requests tracker (doc 05, 2026-07-15; doc 69 §3 [D], ticket H6):
+ * the accepted missions that target THIS dungeon, on the right edge above
+ * the bottom bar, so nobody has to remember what they signed up for. Lines
+ * tick off (○ becomes ✓, plus a strike-through) as objectives complete.
+ *
+ * The header counts objectives done out of missions taken into this run
+ * (`Requests 1/2`), not the board's cap of 8 (owner, §13 Q2). With none
+ * taken it says so, and where to get some. It folds to its header with the
+ * chevron or `J` (`dhud.fold-requests`, the overlay's key), remembered per
+ * device (`DungeonHudPrefs.requests`); the chevron is a `libGameBtn` with
+ * `aria-expanded`, so its state is spoken.
  *
  * The tick and the strike-through are presentation only, so a done line
  * also carries a visually hidden "Completed:" before its label (WCAG 1.3.1 /
@@ -30,27 +48,53 @@ export const OBJECTIVE_MARK = { done: '✓', open: '○' } as const;
     selector: 'app-dungeon-mission-tracker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective],
     template: `
-        @if (store.missionObjectives().length > 0) {
-        <aside class="tracker" [attr.aria-label]="t('dungeon.hud.tracker.aria')">
-            <div class="title">{{ t('dungeon.hud.tracker.title') }}</div>
-            <ul class="objectives">
-                @for (objective of store.missionObjectives(); track objective.label) {
-                <li class="objective" [class.done]="objective.done">
-                    <span class="mark" aria-hidden="true">{{
-                        objective.done ? mark.done : mark.open
-                    }}</span>
-                    <span class="label">
-                        @if (objective.done) {
-                        <span class="sr-only">{{ t('dungeon.hud.tracker.done') }} </span>
-                        }
-                        {{ objective.label }}
-                    </span>
-                </li>
+        <aside class="tracker" [class.collapsed]="collapsed()" [attr.aria-label]="t('dungeon.hud.requests.aria')">
+            <div class="title">
+                <span class="count" aria-hidden="true">{{
+                    t('dungeon.hud.requests.title', { done: counts().done, taken: counts().taken })
+                }}</span>
+                <span class="sr-only">{{
+                    t('dungeon.hud.requests.title_aria', { done: counts().done, taken: counts().taken })
+                }}</span>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="ghost"
+                    class="fold"
+                    aria-controls="dhud-requests-list"
+                    [attr.aria-expanded]="!collapsed()"
+                    [attr.aria-label]="t('dungeon.hud.requests.fold')"
+                    [title]="foldKey()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="toggle()">
+                    <span class="key" aria-hidden="true">{{ foldKey() }}</span>
+                    <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
+                </button>
+            </div>
+            <div id="dhud-requests-list" class="body" [hidden]="collapsed()">
+                @if (store.missionObjectives().length > 0) {
+                <ul class="objectives">
+                    @for (objective of store.missionObjectives(); track objective.label) {
+                    <li class="objective" [class.done]="objective.done">
+                        <span class="mark" aria-hidden="true">{{
+                            objective.done ? mark.done : mark.open
+                        }}</span>
+                        <span class="label">
+                            @if (objective.done) {
+                            <span class="sr-only">{{ t('dungeon.hud.tracker.done') }} </span>
+                            }
+                            {{ objective.label }}
+                        </span>
+                    </li>
+                    }
+                </ul>
+                } @else {
+                <p class="none">{{ t('dungeon.hud.requests.none') }}</p>
                 }
-            </ul>
+            </div>
         </aside>
-        }
     `,
     styles: [
         `
@@ -68,11 +112,55 @@ export const OBJECTIVE_MARK = { done: '✓', open: '○' } as const;
                 @include chrome.panel-frame;
             }
 
-            /* The card's title row, in the header tokens like the leader
-               strip's floor plate */
+            /* The card's title row, in the header tokens: the count, then
+               the fold chevron with its key at the row's end */
             .title {
                 @include chrome.header-strip(11px, top);
-                padding: 3px 10px;
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 3px 4px 3px 10px;
+                letter-spacing: 1px;
+            }
+
+            .tracker.collapsed .title {
+                border-radius: 4px;
+            }
+
+            .count {
+                flex: 1 1 auto;
+                font-variant-numeric: tabular-nums;
+            }
+
+            /* The chevron: a ghost button, 44px tall to the touch (SC 2.5.8)
+               while it reads as a small key chip. The panel takes no clicks;
+               this button does. */
+            .fold {
+                pointer-events: auto;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                min-width: 44px;
+                min-height: 44px;
+                margin: -10px 0;
+                padding: 0 6px;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .key {
+                padding: 1px 4px;
+                border: 1px solid var(--dhud-chip-edge);
+                border-radius: 3px;
+            }
+
+            .none {
+                margin: 0;
+                padding: 5px 10px 7px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: chrome.$line-height;
+                color: var(--dhud-text-dim);
             }
 
             /* Rows sit well apart and a wrapped label's lines close
@@ -134,9 +222,27 @@ export const OBJECTIVE_MARK = { done: '✓', open: '○' } as const;
 export class DungeonMissionTrackerComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly trans = inject(TranslationService);
+    private readonly ui = inject(UiSettingsService);
+    private readonly layout = inject(PhoneLayoutService);
+    private readonly bindings = inject(InputBindingsService);
     protected readonly mark = OBJECTIVE_MARK;
 
-    protected t(key: string): string {
-        return String(this.trans.instant(key));
+    protected readonly counts = computed(() => requestCounts(this.store.missionObjectives()));
+    protected readonly collapsed = computed(
+        () => this.ui.dungeonHudPrefs(this.layout.phone()).requests === 'collapsed',
+    );
+
+    protected t(key: string, params?: object): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    /** The bound fold key, as the Controls dialog names it ("J"). */
+    protected foldKey(): string {
+        const token = this.bindings.keysFor(INPUT_ACTIONS.DUNGEON_FOLD_REQUESTS)[0];
+        return token ? keyName(token, (key, params) => this.t(key, params)) : '';
+    }
+
+    toggle(): void {
+        this.ui.toggleDungeonHudFold('requests', this.layout.phone());
     }
 }

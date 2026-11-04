@@ -48,7 +48,9 @@ describe('party sidebar i18n', () => {
         const bound = [...SOURCE.matchAll(/\[attr\.aria-label\]="([^"]*)"/g)].map(m => m[1]);
         expect(bound.length).toBeGreaterThanOrEqual(5);
         for (const expression of bound) {
-            expect(expression).toMatch(/t\(\s*\n?\s*(?:sparring\(\) \? )?'story\./);
+            // A team card's reading is a dungeon HUD key (doc 69 §6.1): HUD
+            // keys are English-first like the rest of `dungeon.hud.*`.
+            expect(expression).toMatch(/(?:t\(\s*\n?\s*(?:sparring\(\) \? )?'(?:story|dungeon\.hud)\.|^miniLabel\()/);
         }
     });
 

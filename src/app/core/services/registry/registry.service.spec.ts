@@ -11,6 +11,7 @@ import { FakeCollection } from '../database/database.testing';
 import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
 import { SavePushedEvents } from '../sync/save-pushed';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
+import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-local',
@@ -911,6 +912,26 @@ describe('RegistryService — shipped route contracts', () => {
             body: { nature: 'Brave', species: 'Pikachu' },
         });
         expect(registry.failure()).toBeNull();
+    });
+
+    it('mints a second save slot its own starter and partner, and slot 1 exactly as before', async () => {
+        const server = fakeRegister();
+        server.install();
+        localStorage.setItem(
+            SAVE_SLOT_POINTER_KEY,
+            JSON.stringify({ active: 2, unlocked: true, devUnlocked: false, started: [1, 2] }),
+        );
+        const { registry } = setup([entry({ id: 'local-a' }), entry({ id: 'local-b' })]);
+        await registry.register(entry({ id: 'local-a' }), 'quiz', { nature: 'Brave' });
+        await registry.register(entry({ id: 'local-b' }), 'partner');
+        expect(server.registrationCalls().map(call => call.body)).toEqual([
+            { nature: 'Brave', species: 'Pikachu', slot: 2 },
+            { species: 'Pikachu', slot: 2 },
+        ]);
+
+        localStorage.removeItem(SAVE_SLOT_POINTER_KEY);
+        await registry.register(entry({ id: 'local-a' }), 'partner');
+        expect(server.registrationCalls().at(-1)?.body).toEqual({ species: 'Pikachu' });
     });
 
     it('sends a raid claim using the acquisition week, including after an offline wait', async () => {

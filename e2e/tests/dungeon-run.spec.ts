@@ -7,15 +7,15 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 /**
  * The one browser smoke of a dungeon run (doc 11 §4): the REAL flow — main
  * menu → hub → the gate's world map → the Hometown Wilds → Tiny Woods →
- * three turns on floor 1 — driven through the DOM menu, the map overlay
- * (doc 41), its region panel (the CDK dungeon-select dialog, scoped), the
+ * three turns on floor 1 — driven through the DOM menu, the gate's Map
+ * view (doc 69, 2026-11-03), its list scoped to the chosen region, the
  * party panel and the Phaser scenes, asserted through window.__pmdTestApi
  * instead of pixels.
  *
  * The map is walked by real keypresses: they reach it through the window,
  * past Phaser's own capture, which is the seam a unit spec cannot stand in
  * for. The pad's half of the same contract is in
- * world-map-overlay.component.spec.ts.
+ * set-out-dialog.component.spec.ts.
  *
  * ONE RELOAD of the shared page, deliberately. Its subject is the four
  * screens between a start and a floor, so it has to start at the first of
@@ -111,37 +111,40 @@ test.describe('dungeon run through the real scenes', () => {
         // square is staged; everything from the map on is clicked for real.
         const map = await openGateMap(page);
 
-        // It opens where the player IS (doc 41 §6.2): a fresh save stands in
-        // the Hometown Wilds, and focus is already on that node.
+        // The map is the gate's Map view (doc 69, 2026-11-03). Its cursor
+        // starts where the player IS: a fresh save stands in the Hometown
+        // Wilds, whose node is the one tab stop. Opening the view moves no
+        // focus (owner 2026-11-03), so the walk starts by focusing it.
         const home = map.locator('button.node[aria-current="location"]');
-        await expect(home).toBeFocused();
         await expect(home).toHaveAttribute('data-node', 'the-hometown-wilds');
+        await expect(home).toHaveAttribute('tabindex', '0');
 
-        // Focus lands only once the map is drawn, and it is drawn as the
-        // painting off the live CDN — the square preloaded it — never the
-        // CSS placeholder first (owner, 2026-10-13).
+        // Drawn as the painting off the live CDN — the square preloaded it —
+        // never the CSS placeholder first (owner, 2026-10-13).
         await expect(map.locator('.stage-loading')).toHaveCount(0);
         await expect(map.locator('img.backdrop')).toBeVisible();
-        await expect(map.locator('.placeholder-void')).toHaveCount(0);
+        await expect(map.locator('.placeholder-sky')).toHaveCount(0);
 
-        // Walk the road by keypress and back: every arrow is "along the
-        // road", and the cursor list clamps rather than wraps.
+        // Walk by keypress and back: an arrow goes to the nearest node that
+        // way on screen.
+        await home.focus();
         await page.keyboard.press('ArrowRight');
         await expect(map.locator('button.node[data-node="the-sealed-coast"]')).toBeFocused();
         await page.keyboard.press('ArrowLeft');
         await expect(home).toBeFocused();
 
-        // Enter opens the region's own list — the second level, a dialog.
+        // Enter scopes the gate's list to the region; its places are rows.
         await page.keyboard.press('Enter');
-        const tinyWoods = page
-            .locator('app-dungeon-select-dialog')
-            .getByRole('button', { name: /^\s*\d*\s*tiny woods\b/i });
+        const gate = page.locator('app-set-out-dialog');
+        const tinyWoods = gate
+            .locator('.place-list button.place')
+            .filter({ hasText: /tiny woods/i });
         await expect(tinyWoods).toBeVisible();
         await tinyWoods.click();
 
-        // The info pane (doc 08 §1 + player feedback 2026-09-24): level, floors,
-        // boss, party and bag — then Enter!, the second and explicit press.
-        await page.getByRole('button', { name: /enter!/i }).click();
+        // Choosing the row shows its detail (doc 08 §1 + player feedback
+        // 2026-09-24) and enters nothing: Enter! is the second, explicit press.
+        await gate.locator('[data-set-out-enter]').click();
 
         // The dungeon scene builds floor 1 off the CDN tileset and the turn
         // engine registers — the same wait every floor spec uses

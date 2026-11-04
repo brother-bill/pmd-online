@@ -49,7 +49,9 @@ describe('buildGameOverview', () => {
 
     it('counts what the registries hold, not a hand list', () => {
         expect(section(sections, 'acts').count).toBe(BUILT_IN_STORY_CAMPAIGNS.length);
-        expect(section(sections, 'chapters').count).toBe(BUILT_IN_STORY_CAMPAIGNS.reduce((n, c) => n + c.beats.length, 0));
+        // A rival pair (Act 3's dragons, `excludes`) plays one of the two on the line.
+        const rivalPairs = BUILT_IN_STORY_CAMPAIGNS.flatMap(c => c.beats).filter(b => (b.excludes?.length ?? 0) > 0).length / 2;
+        expect(section(sections, 'chapters').count).toBe(BUILT_IN_STORY_CAMPAIGNS.reduce((n, c) => n + c.beats.length, 0) - rivalPairs);
         expect(section(sections, 'dungeons').count).toBe(DUNGEON_REGISTRY.length);
         expect(section(sections, 'quests').count).toBe(STORY_QUESTS.length);
         expect(section(sections, 'maps').count).toBe(MAP_PREVIEW_ENTRIES.length);
@@ -58,8 +60,10 @@ describe('buildGameOverview', () => {
 
     it('names the acts the gates wait on but nobody wrote', () => {
         const ids = section(sections, 'acts').rows.map(row => row.id);
-        expect(ids).toContain('unwritten:act2.rayquaza-summons');
-        expect(ids).toContain('unwritten:act3.the-road-north');
+        expect(ids).not.toContain('unwritten:act2.clash');
+        // Act 3's campaign declares the road north now (A3-7a, planned); the cipher's beat is still nobody's.
+        expect(ids).not.toContain('unwritten:act3.the-road-north');
+        expect(ids).toContain('unwritten:cipher.scholars-hired');
     });
 
     it('resolves campaign names through the pack', () => {
@@ -91,7 +95,10 @@ describe('buildGameOverview', () => {
         const everything = everythingSnapshot(BUILT_IN_STORY_CAMPAIGNS);
         const shut = new Set(section(sections, 'shut').rows.map(row => row.name));
         for (const { owner, gate } of allGates()) expect(shut.has(owner)).toBe(!evaluateGate(gate, everything));
-        expect(shut.has('zone legendary-island')).toBe(true);
+        // Act 2's zones open with the Clash; Act 3's with the road north, which
+        // Act 3's campaign declares (planned until part 2 builds A3-7a).
+        expect(shut.has('zone legendary-island')).toBe(false);
+        expect(shut.has('zone final-island')).toBe(false);
     });
 
     it('keeps the modes table unique', () => {

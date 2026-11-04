@@ -1,0 +1,293 @@
+import type { DungeonDef } from '../../../config/dungeon-registry';
+import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
+import type { StoryQuestDef } from '../../../config/story-quests';
+import { BALANCE } from '../../../config/balance.config';
+import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_NAME, PIT_SEGMENT_FLOORS } from '../../../config/pit-config';
+import { RAID_FLOORS, RAID_ID } from '../../../config/raid-config';
+import {
+    bossMatchup,
+    firstClearCapPreview,
+    partyFirstClearCapPreview,
+    raidRecommendedLevel,
+    recommendedLevelFor,
+    type PartyFirstClearCapPreview,
+} from './dungeon-entry-info';
+import { RAID_LEVELS, type DungeonRow, type GateTranslate } from './gate-rows';
+import { revealsFloorCount } from '../../../lib/dungeon/floor-reveal';
+
+/**
+ * The gate's INFO builders: what a chosen entry says before anything is
+ * entered (player feedback 2026-09-24). Extracted from the retired
+ * `DungeonSelectDialogComponent` (doc 69 §11 G1/G2, G9); Set Out
+ * Exploring's detail pane states these facts and rules.
+ */
+
+/** What an info pane is open on. */
+export type EntryTarget = { kind: 'dungeon'; row: DungeonRow } | { kind: 'pit' } | { kind: 'raid' };
+
+/** One line of the info pane's fact list. */
+export interface EntryFact {
+    /** The fact's id (`dungeon_select.info.label.<key>`), so a pane can pick its own. */
+    key: string;
+    label: string;
+    value: string;
+}
+
+/** The info pane, resolved: every string translated, every number derived. */
+export interface EntryInfo {
+    kind: EntryTarget['kind'];
+    /** What the dialog closes with on Enter (a def, or the Pit/Raid sentinel). */
+    result: DungeonDef;
+    title: string;
+    band: string;
+    /** Null for the Pit: everyone enters at the same level, so none is recommended. */
+    recommended: number | null;
+    /**
+     * The first-clear cap (doc 02 §3.1) the party WILL enter under: null once
+     * cleared, for the Pit/Raid, and online when only a teammate's record
+     * could bring it (the note says so instead: no member reads "capped").
+     */
+    levelCap: number | null;
+    /**
+     * The cap the party MAY enter under (online, the viewer has cleared it):
+     * the new gate's level-cap tile states it as a possibility. Null when no
+     * cap can apply at all.
+     */
+    possibleCap: number | null;
+    /** Online only: why the party is, or may be, capped (doc 55 §4.7). */
+    partyCapNote: string | null;
+    facts: EntryFact[];
+    rules: string[];
+    storyQuests: StoryQuestDef[];
+}
+
+/** Someone who will enter: you, or a connected player. */
+export interface GateEntrant {
+    id: string;
+    species: string;
+    level: number;
+    name: string;
+    slot: string;
+}
+
+/** What the info builders read beyond the row. */
+export interface GateInfoContext {
+    readonly t: GateTranslate;
+    /** An online expedition: the entrants are the players, not the roster. */
+    readonly onlineParty: boolean;
+    readonly party: readonly PmdRosterEntry[];
+    readonly onlineEntrants: readonly GateEntrant[];
+    readonly raidClaimed: boolean;
+    readonly raidBoss: string;
+    readonly raidName: string;
+    storyQuestsFor(dungeonId: string): StoryQuestDef[];
+}
+
+/** The peer slice the entrant list reads. */
+export interface GatePeer {
+    peerId: string;
+    species: string;
+    level?: number;
+    name: string;
+}
+
+/** You + every connected player (allies sit out of multiplayer runs). */
+export function gateEntrants(
+    t: GateTranslate,
+    party: readonly PmdRosterEntry[],
+    peers: readonly GatePeer[],
+): GateEntrant[] {
+    const leader = party.find(m => m.partySlot === 0);
+    const you: GateEntrant = {
+        id: 'self',
+        species: leader?.species ?? t('dungeon_select.info.your_leader'),
+        level: leader?.level ?? 1,
+        name: '',
+        slot: t('dungeon_select.info.slot_you'),
+    };
+    return [
+        you,
+        ...peers.map(p => ({
+            id: p.peerId,
+            species: p.species,
+            level: p.level ?? 1,
+            name: p.name,
+            slot: t('dungeon_select.info.slot_online'),
+        })),
+    ];
+}
+
+type FactOf = (key: string, value: string) => EntryFact;
+
+/**
+ * The fact builder, bound to a translator. Every call site names its key
+ * as a quoted literal (`fact('floors', …)`): `i18n-keys.spec.ts` reads those
+ * calls in THIS file to know which `dungeon_select.info.label.*` rows exist.
+ */
+function factOf(t: GateTranslate): FactOf {
+    return (key, value) => ({ key, label: t(`dungeon_select.info.label.${key}`), value });
+}
+
+/** Boss type and weaknesses: only for a boss the player may already name. */
+function matchupFacts(fact: FactOf, species: string): EntryFact[] {
+    const matchup = bossMatchup(species);
+    if (!matchup) return [];
+    const facts = [fact('boss_type', matchup.types.join(' / '))];
+    if (matchup.weakTo.length > 0) facts.push(fact('weak_to', matchup.weakTo.join(', ')));
+    return facts;
+}
+
+/**
+ * What the first-clear cap does here: to your party, or online to every
+ * entrant (partners stay home, and any entrant's first clear caps everyone,
+ * you included: `partyFirstClearCapPreview`).
+ */
+export function firstClearPreview(ctx: GateInfoContext, row: DungeonRow): PartyFirstClearCapPreview | null {
+    if (ctx.onlineParty) return partyFirstClearCapPreview(row.def, row.cleared, ctx.onlineEntrants);
+    const solo = firstClearCapPreview(row.def, row.cleared, ctx.party);
+    return solo && { ...solo, certain: true };
+}
+
+/**
+ * The pane's first-clear lines (doc 02 §3.1): the cap, who it touches, the
+ * terms, in the conditional when only a teammate's first clear could bring it.
+ */
+function firstClearRules(t: GateTranslate, cap: PartyFirstClearCapPreview): string[] {
+    const names = cap.affected
+        .map(member =>
+            t('dungeon_select.info.first_clear.member', { species: member.species, level: member.ownLevel }),
+        )
+        .join(', ');
+    const affects =
+        cap.affected.length === 0
+            ? t('dungeon_select.info.first_clear.affects_none')
+            : cap.certain
+              ? t('dungeon_select.info.first_clear.affects', { level: cap.level, names })
+              : t('dungeon_select.info.first_clear.affects_party', { level: cap.level, names });
+    return [
+        cap.certain
+            ? t('dungeon_select.info.first_clear.rule', { level: cap.level })
+            : t('dungeon_select.info.first_clear.rule_party', { level: cap.level }),
+        affects,
+        t('dungeon_select.info.first_clear.terms', { min: BALANCE.firstClearCapMinRecommendedLevel }),
+    ];
+}
+
+/** Online: why the party is, or may be, capped. Solo has nothing to add. */
+function partyCapNote(ctx: GateInfoContext, cap: PartyFirstClearCapPreview | null): string | null {
+    if (!cap || !ctx.onlineParty) return null;
+    return cap.certain
+        ? ctx.t('dungeon_select.info.first_clear.party_self', { level: cap.level })
+        : ctx.t('dungeon_select.info.first_clear.party_any', { level: cap.level });
+}
+
+export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryInfo {
+    const { t } = ctx;
+    const fact = factOf(t);
+    const recommended = recommendedLevelFor(row.def);
+    const cap = firstClearPreview(ctx, row);
+    const boss = row.def.boss;
+    const bossValue = !row.cleared
+        ? t('dungeon_select.info.value.boss_hidden', { level: row.bossLv })
+        : (boss.count ?? 1) > 1
+          ? t('dungeon_select.info.value.boss_swarm', {
+                species: boss.species,
+                count: boss.count ?? 1,
+                level: row.bossLv,
+            })
+          : t('dungeon_select.info.value.boss', { species: boss.species, level: row.bossLv });
+    return {
+        kind: 'dungeon',
+        result: row.def,
+        title: row.def.displayName,
+        band: t('dungeon_select.info.band', { band: row.band }),
+        recommended,
+        levelCap: cap?.certain ? cap.level : null,
+        possibleCap: cap ? cap.level : null,
+        partyCapNote: partyCapNote(ctx, cap),
+        facts: [
+            fact('recommended', t('dungeon_select.info.value.recommended', { level: recommended })),
+            fact('enemies', t('dungeon_select.info.value.enemies', { min: row.levelMin, max: row.levelMax })),
+            // The depth is a first-clear reveal too (owner 2026-11-03,
+            // `floor-reveal.ts`): the HUD pill hides its total by the same rule.
+            fact(
+                'floors',
+                revealsFloorCount(row.cleared)
+                    ? t('dungeon_select.info.value.floors', { floors: row.def.floors })
+                    : t('dungeon_select.info.value.floors_hidden'),
+            ),
+            fact('boss', bossValue),
+            // The boss is a silhouette until the first clear (doc 08 §1),
+            // and its types would name it, so they wait too.
+            ...(row.cleared ? matchupFacts(fact, boss.species) : []),
+        ],
+        rules: cap ? firstClearRules(t, cap) : [],
+        storyQuests: ctx.storyQuestsFor(row.def.id),
+    };
+}
+
+export function pitEntryInfo(ctx: Pick<GateInfoContext, 't'>): EntryInfo {
+    const { t } = ctx;
+    const fact = factOf(t);
+    return {
+        kind: 'pit',
+        result: { id: PIT_ID } as unknown as DungeonDef,
+        title: PIT_NAME,
+        band: t('dungeon_select.pit_band'),
+        recommended: null,
+        levelCap: null,
+        possibleCap: null,
+        partyCapNote: null,
+        facts: [
+            fact('floors', t('dungeon_select.info.value.floors_endless')),
+            fact('entry_level', t('dungeon_select.info.value.pit_level', { level: PIT_ENTRY_LEVEL })),
+            fact('boss', t('dungeon_select.info.value.pit_boss', { interval: PIT_BOSS_INTERVAL })),
+        ],
+        rules: [
+            t('dungeon_select.info.pit_rule.copies', { level: PIT_ENTRY_LEVEL }),
+            t('dungeon_select.info.pit_rule.segments', { floors: PIT_SEGMENT_FLOORS }),
+            t('dungeon_select.info.pit_rule.items'),
+        ],
+        storyQuests: [],
+    };
+}
+
+export function raidEntryInfo(ctx: GateInfoContext): EntryInfo {
+    const { t } = ctx;
+    const fact = factOf(t);
+    const boss = ctx.raidBoss;
+    const recommended = raidRecommendedLevel();
+    const claimed = ctx.raidClaimed;
+    return {
+        kind: 'raid',
+        result: { id: RAID_ID } as unknown as DungeonDef,
+        title: ctx.raidName,
+        band: t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band'),
+        recommended,
+        levelCap: null,
+        possibleCap: null,
+        partyCapNote: null,
+        facts: [
+            fact('recommended', t('dungeon_select.info.value.recommended', { level: recommended })),
+            fact('enemies', t('dungeon_select.info.value.enemies', { min: RAID_LEVELS.min, max: RAID_LEVELS.max })),
+            fact('floors', t('dungeon_select.info.value.floors', { floors: RAID_FLOORS })),
+            fact('boss', t('dungeon_select.info.value.boss_shiny', { species: boss, level: RAID_LEVELS.boss })),
+            // A raid names its legendary up front: it is the headline.
+            ...matchupFacts(fact, boss),
+        ],
+        rules: [
+            t(claimed ? 'dungeon_select.info.raid_rule.claimed' : 'dungeon_select.info.raid_rule.claim', { boss }),
+            t('dungeon_select.info.raid_rule.hp'),
+            t('dungeon_select.info.raid_rule.enrage', {
+                percent: Math.round(BALANCE.raidBossEnrageAtHpFraction * 100),
+            }),
+        ],
+        storyQuests: [],
+    };
+}
+
+/** The info for any target, the one switch both gates share. */
+export function entryInfo(ctx: GateInfoContext, target: EntryTarget): EntryInfo {
+    if (target.kind === 'dungeon') return dungeonEntryInfo(ctx, target.row);
+    return target.kind === 'pit' ? pitEntryInfo(ctx) : raidEntryInfo(ctx);
+}

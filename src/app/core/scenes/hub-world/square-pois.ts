@@ -301,6 +301,12 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
         response: {
             kind: 'talk',
             sets: [
+                // Back home after the mochi (doc 70 §8.1), and proud of the
+                // word, until the act ends on the map.
+                {
+                    requires: { beats: ['act3.pachirisu-bound'], notBeats: ['act3.map'] },
+                    lines: ['story.square.townsfolk.pachirisu.4', 'story.square.townsfolk.pachirisu.5'],
+                },
                 {
                     pick: 'daily',
                     lines: [

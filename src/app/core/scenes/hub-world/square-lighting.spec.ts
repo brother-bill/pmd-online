@@ -328,17 +328,20 @@ describe('square local-day integration', () => {
     });
 
     it('does not install a second guild light when station loading resumes in a later visit', async () => {
-        let finishStations!: () => void;
+        let finishStations: (() => void) | undefined;
         const registerLightAnchor = vi.fn();
         const scene = {
             hubVisitId: 1, featureGates: { refresh: () => Promise.resolve({}) },
             scene: { isActive: () => true },
             particleLoader: { initFromCache: vi.fn() }, sheetLoader: { initFromCache: vi.fn() },
+            // The party post's keeper by beat (doc 70 A3-3a), read before the stations.
+            applyPartyPostKeeper: () => Promise.resolve(false),
             createStations: () => new Promise<void>(resolve => { finishStations = resolve; }),
             registerLightAnchor,
         };
         const pending = call(scene, 'onDistrictCreate');
-        await Promise.resolve();
+        // Wait until the stations are actually loading (the post keeper is read first).
+        while (!finishStations) await Promise.resolve();
         scene.hubVisitId++;
         finishStations(); await pending;
         expect(registerLightAnchor).not.toHaveBeenCalled();

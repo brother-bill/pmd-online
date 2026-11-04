@@ -81,8 +81,14 @@ describe('dialog scrollbar — at the frame edge, gutter held', () => {
         ).replace(/\/\*[\s\S]*?\*\//g, ' ');
         const base = paddingPair(/:host\s*\{([^}]*)\}/.exec(frameSource)![1]);
         const full = paddingPair(/:host\(\.size-full\)\s*\{([^}]*)\}/.exec(frameSource)![1]);
-        expect(base).toEqual({ inline: '18px', padX: '18px' });
-        expect(full).toEqual({ inline: '8px', padX: '8px' });
+        // The frame pads its inline sides WITH the token, so the bleed and
+        // the padding are one value by construction (chrome px since the
+        // owner's 2026-11-03 sizing pass); size="full" only re-states it.
+        expect(base).toEqual({
+            inline: 'var(--pmd-dialog-pad-x)',
+            padX: 'calc(16px * var(--ui-chrome, 1))',
+        });
+        expect(full).toEqual({ inline: undefined, padX: 'calc(8px * var(--ui-chrome, 1))' });
 
         const { shell } = await render('body');
         expect(style(shell, '--pmd-scroll-shell-bleed')).toBe('var(--pmd-dialog-pad-x)');

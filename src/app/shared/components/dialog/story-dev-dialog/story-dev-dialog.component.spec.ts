@@ -69,6 +69,9 @@ function mount(opts: { tab?: 'story' | 'flags' | 'overview'; point?: number | nu
         setFlag: vi.fn(async () => null),
         setBeat: vi.fn(async () => null),
         addClear: vi.fn(async () => null),
+        jirachiWeek: vi.fn(async () => ({ played: 1, next: 2, waiting: 'tomorrow', finished: false, asleepOnStone: true, daysAway: 0 })),
+        forceJirachiDay: vi.fn(async () => null),
+        unlockNextJirachiDay: vi.fn(async () => null),
         restoreRealSave: vi.fn(async () => true),
         playDialog: vi.fn(async () => undefined),
     };
@@ -235,5 +238,25 @@ describe('StoryDevDialogComponent — the Flags tab', () => {
         expect(dev.jumpTo).not.toHaveBeenCalled();
         expect(dialogRef.close).not.toHaveBeenCalled();
         expect(text('[data-testid="story-dev-status"]')).toBe('act1.vignette-bell marked played.');
+    });
+
+    it("shows Jirachi's Week and sets, plays or unlocks a day", async () => {
+        const { dev, dialogRef, q, text, click } = mount({ tab: 'flags' });
+        await click('[data-testid="story-dev-tab-flags"]');
+        expect(text('[data-testid="story-dev-jirachi-week"] .note')).toBe('Day 1 played; day 2 waits for the next game day.');
+
+        const pick = q<HTMLSelectElement>('[data-testid="story-dev-week-day"]')!;
+        pick.value = '5';
+        pick.dispatchEvent(new Event('change'));
+        await click('[data-testid="story-dev-week-set"]');
+        expect(dev.forceJirachiDay).toHaveBeenCalledWith(5, { travel: false });
+        expect(dialogRef.close).not.toHaveBeenCalled();
+
+        await click('[data-testid="story-dev-week-unlock"]');
+        expect(dev.unlockNextJirachiDay).toHaveBeenCalledTimes(1);
+
+        await click('[data-testid="story-dev-week-play"]');
+        expect(dev.forceJirachiDay).toHaveBeenCalledWith(5, { travel: true });
+        expect(dialogRef.close).toHaveBeenCalledTimes(1);
     });
 });

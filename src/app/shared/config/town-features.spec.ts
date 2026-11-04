@@ -38,9 +38,9 @@ function satisfying(gate: Gate): GateSnapshot {
 }
 
 describe('TOWN_FEATURES', () => {
-    it('covers the seven features with unique ids, beats, keyBases and stations', () => {
+    it('covers the eight features with unique ids, beats, keyBases and stations', () => {
         expect(TOWN_FEATURES.map(f => f.id).sort()).toEqual(
-            ['chat', 'dojo', 'plot', 'pond', 'post', 'restaurant', 'yard'],
+            ['chat', 'dojo', 'oldwell', 'plot', 'pond', 'post', 'restaurant', 'yard'],
         );
         const uniq = (values: (string | undefined)[]) =>
             new Set(values.filter(Boolean)).size === values.filter(Boolean).length;
@@ -53,7 +53,7 @@ describe('TOWN_FEATURES', () => {
             // HAS a writer is `town-beat-writers.spec.ts`'s job.
             expect(f.beat).toMatch(new RegExp(`^square\\.${f.id}(-intro)?$`));
             expect(f.keyBase).toBe(`story.square.${f.id}`);
-            if (f.id === 'chat') expect(f.station).toBeUndefined();
+            if (f.id === 'chat' || f.id === 'oldwell') expect(f.station).toBeUndefined();
             else expect(f.station).toBe(f.id);
         }
     });

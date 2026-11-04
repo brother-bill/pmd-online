@@ -6,7 +6,7 @@ import type { BossFloor } from './boss-floor';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { BossEncounterContext } from './boss-cutscene';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { bossEncounter, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
 import { PartyVoteService, PartyVoteCancelledError, PartyVoteUnsupportedError } from '../../services/party/party-vote.service';
 import { PartySessionService } from '../../services/party/party-session.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -368,7 +368,7 @@ describe('local boss cutscenes', () => {
             run: { ...h.scene.run, setPartyVotesEnabled: vi.fn() },
         });
         const intro = vi.spyOn(bossEncounter('tiny-woods').first, 'intro').mockRejectedValue(new PartyVoteUnsupportedError());
-        const fallback = vi.spyOn(GUARDIAN_TEMPLATE, 'intro').mockResolvedValue();
+        const fallback = vi.spyOn(GUARDIAN_TEMPLATE_SHORT, 'intro').mockResolvedValue();
         try {
             await invokeBoss(h.boss, 'runBossIntroCinematic', []);
             expect(fallback).toHaveBeenCalledWith(h.ctx);

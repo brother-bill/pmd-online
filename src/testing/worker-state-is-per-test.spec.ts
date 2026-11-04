@@ -74,7 +74,7 @@ describe('worker-shared state is reset between tests', () => {
         expect(localStorage.getItem('pmd:input-bindings')).not.toBeNull();
         expect(window.location.search).toBe('?title=0&debug');
         expect(virtualGamepad()?.buttons[0].pressed).toBe(true);
-        expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'stale-dlc']);
+        expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'act2', 'act2-epilogue', 'act3', 'act3-epilogue', 'act4', 'act4-epilogue', 'stale-dlc']);
         expect(vi.isMockFunction(console.error)).toBe(true);
     });
 

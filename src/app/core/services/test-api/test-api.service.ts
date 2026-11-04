@@ -2127,6 +2127,11 @@ export class TestApiService {
                 const { enterZone } = await import('../../scenes/zone/enter-zone');
                 return enterZone(() => this.scenes.getCurrentScene() as BaseScene | undefined, slug);
             },
+            /** Walk into a region map by its scene key (`SaltlightScene`, doc 68 §5). Dev and e2e builds only. */
+            enterRegion: async (key: string) => {
+                const { enterRegion } = await import('../../scenes/region/region-scene-loaders');
+                return enterRegion(() => this.scenes.getCurrentScene() as BaseScene | undefined, key, isDevMode() || environment.debugHooks);
+            },
             /**
              * Pin the seed of the run the HUB is about to start, so a probe
              * meets a known floor while still entering through the dungeon

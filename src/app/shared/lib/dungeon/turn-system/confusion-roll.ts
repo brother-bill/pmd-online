@@ -4,6 +4,7 @@ import { pick } from '../rng';
 import type { DungeonEntity, GridPosition } from './entity-types';
 import { iqNontraitor } from './iq-skills';
 import type { AddMessage } from './log-line';
+import { who } from './log-ref';
 
 /** What a confusion roll needs from whoever is asking. */
 export interface ConfusionRollDeps {
@@ -29,7 +30,7 @@ export function rollConfusedDirection(
     deps: ConfusionRollDeps,
 ): Direction8 | 'hold' | null {
     if (!deps.confusionRoll(entity)) return null;
-    deps.addMessage('dungeon.log.status.confusion.flailed', { name: entity.speciesName });
+    deps.addMessage('dungeon.log.status.confusion.flailed', { name: who(entity) });
 
     const dirs = Object.keys(DIRECTION_OFFSETS) as Direction8[];
 

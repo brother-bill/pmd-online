@@ -1,10 +1,14 @@
 import { Injectable, inject, signal } from '@angular/core';
 import {
+    DEFAULT_SAVE_SLOT,
     SAVE_SCHEMA_VERSION,
     PmdSaveBlobSchema,
     SaveResponseSchema,
+    parseSaveSlot,
+    withoutParkedSlots,
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -101,6 +105,20 @@ export class SyncService {
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
+
+    /**
+     * The save slot this page plays (`save-slot-pointer.ts`), read once: a
+     * switch reloads the page, so it never changes under this service.
+     */
+    private readonly slot = activeSaveSlot();
+
+    /**
+     * Has api-time said, this session, that it keeps save slots (a GET or PUT
+     * answering with this slot's `slot`)? Slot 1 never needs it. Any other
+     * slot pushes only once it is true: an api-time from before slots strips
+     * `slot` and would store this save OVER slot 1's.
+     */
+    private serverKeepsSlots = false;
 
     /** Reconciliation in flight; every push waits on it. See `pushSnapshot`. */
     private reconciling: Promise<unknown> | null = null;
@@ -241,6 +259,8 @@ export class SyncService {
             ...(townRecords === undefined ? {} : { townRecords }),
             savedAt: new Date().toISOString(),
             schemaVersion: SAVE_SCHEMA_VERSION,
+            // Slot 1 says nothing, exactly as before slots: absent IS slot 1.
+            ...(this.slot === DEFAULT_SAVE_SLOT ? {} : { slot: this.slot }),
         };
         // Validate locally with the exact schema the server enforces
         return PmdSaveBlobSchema.parse(blob);
@@ -322,6 +342,9 @@ export class SyncService {
         // The story browser's dev slot (`StoryDevStateService`) is never a
         // save anybody played, so no path pushes it, reconciliation included.
         if (this.storyDev.active()) return 'failed';
+        // Another save slot is backed up only by an api-time that keeps slots
+        // (`serverKeepsSlots`); until one has said so, it stays on this device.
+        if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return 'failed';
         const token = await this.auth.getValidAccessToken();
         if (!token) return 'failed';
         try {
@@ -345,6 +368,7 @@ export class SyncService {
                 // Read ONCE: a Response body is a stream, and both the echo
                 // and the away reports below live in it.
                 const body = await responseBody(res);
+                this.noteSlotEcho(body);
                 // Pokémon the server left out of what it stored, because
                 // brobot or Minecraft holds them now (brobot migration plan
                 // §4). Dropped BEFORE the stamp, and the stamp describes the
@@ -430,7 +454,7 @@ export class SyncService {
      */
     private async raiseConflictFrom(body: unknown, local: PmdSaveBlob): Promise<void> {
         const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
-        const server = parsed.success ? parsed.data : await this.pullSnapshot();
+        const server = parsed.success ? oneSlot(parsed.data) : await this.pullSnapshot();
         if (server) this._conflict.set({ server, local });
     }
 
@@ -447,16 +471,29 @@ export class SyncService {
         const token = await this.auth.getValidAccessToken();
         if (!token) return null;
         try {
-            const res = await fetch(pmdApiUrl('/pmd/save'), {
+            // Slot 1 asks as it always has; api-time answers slot 1 by default.
+            const path = this.slot === DEFAULT_SAVE_SLOT ? '/pmd/save' : `/pmd/save?slot=${this.slot}`;
+            const res = await fetch(pmdApiUrl(path), {
                 headers: bearerHeader(token),
             });
             if (!res.ok) return null;
             const body = (await res.json()) as { blob?: unknown } | null;
-            const blob = body?.blob ? PmdSaveBlobSchema.parse(body.blob) : null;
+            this.noteSlotEcho(body);
+            // An api-time that does not keep slots answered with slot 1's
+            // save, which is not this slot's: as good as unreachable, so this
+            // slot neither restores it nor (`put`) pushes over it.
+            if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return null;
+            const blob = body?.blob ? oneSlot(PmdSaveBlobSchema.parse(body.blob)) : null;
             return { blob, revision: responseRevision(body) };
         } catch {
             return null;
         }
+    }
+
+    /** Remember an answer that names this page's slot: that api-time keeps slots. */
+    private noteSlotEcho(body: unknown): void {
+        const echoed = parseSaveSlot((body as { slot?: unknown } | null)?.slot);
+        if (echoed === this.slot) this.serverKeepsSlots = true;
     }
 
     // ─── the revision handshake (#2669) ───
@@ -521,7 +558,10 @@ export class SyncService {
             this.notices.show('transfer.sync.adopted');
             return;
         }
-        if (localIsFresh) {
+        // Another slot reads "no save" whenever it has never been pushed, which
+        // is not the reset this branch is for: an admin reset empties every
+        // slot, and slot 1 carries it out. Never wipe a slot on that silence.
+        if (localIsFresh || this.slot !== DEFAULT_SAVE_SLOT) {
             writeAdoptedRevision(server.revision, this.userId());
             return;
         }
@@ -792,6 +832,15 @@ export class SyncService {
             /* offline — the local claim already went through */
         }
     }
+}
+
+/**
+ * One slot's save: a server blob never carries the parked slots back to a
+ * client (api-time serves one slot's view), and this makes sure of it, so a
+ * restore or a content comparison only ever sees the save it is about.
+ */
+function oneSlot(blob: PmdSaveBlob): PmdSaveBlob {
+    return withoutParkedSlots(blob) as PmdSaveBlob;
 }
 
 /** An accepted PUT's JSON body, or null for anything that is not JSON. */

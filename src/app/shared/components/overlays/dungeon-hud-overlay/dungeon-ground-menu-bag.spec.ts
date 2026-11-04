@@ -154,7 +154,7 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         expect(lookup(said[0].key)).toMatch(/stuck to your bag/i);
     });
 
-    it('titles Items and Throw with slots used out of the cap, and a pickup moves it', () => {
+    it('titles Items with slots used out of the cap, and a pickup moves it', () => {
         const view = render(store => {
             // Two rows' worth of berries is two slots, a held item is one
             store.addToInventory('oran_berry', 120);
@@ -173,11 +173,6 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         // …and topping up a partial stack costs no slot
         view.store.addToInventory('oran_berry', 5);
         view.fixture.detectChanges();
-        expect(counter().querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('Bag 4/16');
-
-        // Back to the main page, then the Throw list wears the same counter
-        view.key('Backspace');
-        view.click('Throw');
         expect(counter().querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('Bag 4/16');
     });
 

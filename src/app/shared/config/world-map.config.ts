@@ -20,6 +20,7 @@
  * one that noticed. The Northern Reach sits at (1425, 735), not (1425, 759),
  * because the info card had to move off the chat pill (see `cardRect`).
  */
+import type { RegionIconId } from '../components/region-icon/region-icon.types';
 import type { Gate } from '../lib/progression/gate';
 import type { RegionDef } from './regions.config';
 import { REGIONS, placementFor } from './regions.config';
@@ -39,8 +40,12 @@ export interface WorldMapNodeDef {
     readonly y: number;
     /** Which side of the node its label plate sits (doc 41 §3.3). */
     readonly label: 'above' | 'below';
-    /** File stem under `feature/world-map/emblem/` (doc 41 §4.3). */
-    readonly emblemKey: string;
+    /**
+     * The node's emblem: a `RegionIconId` (doc 69 §8.2), drawn by
+     * `app-region-icon` since R4 retired the PNG emblems (owner: animated
+     * SVGs on the map). `WORLD_MAP_EMBLEM_KEYS` lists them.
+     */
+    readonly emblemKey: RegionIconId;
     /**
      * Where the decorative thread spur ends, as an offset from the centre —
      * a stub of road to a pip that says "there is more in here than the
@@ -256,13 +261,11 @@ export const WORLD_MAP_ART = {
     markerParty: `${WORLD_MAP_ART_BASE}/marker-party.png`,
 } as const;
 
-/** 32x32, transparent, drawn inside the node frame (§4.3). */
-export function worldMapEmblemPath(emblemKey: string): string {
-    return `${WORLD_MAP_ART_BASE}/emblem/${emblemKey}.png`;
-}
-
-/** The twelve emblem stems the owner's art list names (§4.3), in table order. */
-export const WORLD_MAP_EMBLEM_KEYS: readonly string[] = [
+/**
+ * The twelve emblems (§4.3), in table order: region icon ids (doc 69 R4).
+ * The PNGs once under `feature/world-map/emblem/` are no longer fetched.
+ */
+export const WORLD_MAP_EMBLEM_KEYS: readonly RegionIconId[] = [
     'the-hometown-wilds',
     'the-sealed-coast',
     'the-spine-of-the-sky',

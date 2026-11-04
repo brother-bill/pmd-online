@@ -48,6 +48,7 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
     host: {
         '[class.pmd-scroll-shell--fill]': 'fill()',
         '[class.pmd-scroll-shell--gutter]': 'reserved()',
+        '[class.pmd-scroll-shell--thin]': 'thin()',
     },
     template: `
         <ng-content />
@@ -91,8 +92,23 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
 
             /* A FIXED column, not auto: the content's width must not depend
                on whether the bar is showing (see the class doc). */
+            /* The bar's look and width are ngx-ui's game scrollbar tokens
+               (_game-scrollbar.scss, declared in styles.scss), the same ones
+               every native scrollbar in the game reads, so the two never
+               drift. The width is CHROME (--ui-chrome): an 18px bar was 62
+               CSS px at 1440p (owner, 2026-11-03). The column stays FIXED
+               while the bar is reserved, not auto: the content's width must
+               not depend on whether the bar is showing (see the class doc). */
+            :host {
+                --pmd-scrollbar-w: var(--lib-game-scrollbar-size, 10px);
+            }
+
+            :host(.pmd-scroll-shell--thin) {
+                --pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);
+            }
+
             :host(.pmd-scroll-shell--gutter) {
-                grid-template-columns: minmax(0, 1fr) 18px;
+                grid-template-columns: minmax(0, 1fr) var(--pmd-scrollbar-w);
                 column-gap: var(--pmd-scroll-shell-bleed, 0px);
                 margin-inline-end: calc(-1 * var(--pmd-scroll-shell-bleed, 0px));
             }
@@ -101,50 +117,56 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
                 flex: 1 1 auto;
             }
 
+            /* The control is the whole column (a 24 CSS px wide hit area at
+               least, SC 2.5.8, centred on the drawn bar), so a thin bar is
+               still an easy target. */
             .pmd-scrollbar {
                 box-sizing: border-box;
                 position: relative;
                 grid-column: 2;
                 grid-row: 1;
-                width: 18px;
-                min-height: 24px;
+                width: var(--pmd-scrollbar-w);
+                min-height: var(--ui-target-min, 24px);
                 padding: 0;
                 touch-action: none;
                 user-select: none;
                 cursor: pointer;
-                image-rendering: pixelated;
                 border: 0;
-                border-radius: 0;
-                background:
-                    linear-gradient(rgba(6, 12, 29, 0.9), rgba(6, 12, 29, 0.9)),
-                    repeating-linear-gradient(
-                        0deg,
-                        rgba(255, 255, 255, 0.12) 0 2px,
-                        transparent 2px 4px
-                    );
+                border-radius: var(--lib-game-scrollbar-radius, 4px);
+                background: none;
+            }
+
+            .pmd-scrollbar::before {
+                content: '';
+                position: absolute;
+                inset-block: 0;
+                inset-inline: calc((var(--pmd-scrollbar-w) - max(var(--pmd-scrollbar-w), var(--ui-target-min, 24px))) / 2);
             }
 
             .pmd-scrollbar-track {
                 position: absolute;
                 inset: 0;
                 display: block;
-                border: 2px solid #e3ca82;
-                background: rgba(0, 0, 0, 0.55);
+                box-sizing: border-box;
+                border: calc(1px * var(--ui-chrome, 1)) solid var(--lib-game-scrollbar-track-edge, rgba(227, 202, 130, 0.55));
+                border-radius: inherit;
+                background: var(--lib-game-scrollbar-track, rgba(0, 0, 0, 0.45));
             }
 
             .pmd-scrollbar-thumb {
                 position: absolute;
-                inset-inline: 1px;
+                inset-inline: calc(1px * var(--ui-chrome, 1));
                 box-sizing: border-box;
                 display: block;
-                min-height: 12px;
-                border: 2px solid #482b1e;
-                background: var(--pmd-gold-bright, #f6d66f);
-                box-shadow: inset 0 0 0 1px #fff3be;
+                min-height: var(--ui-space-5, 12px);
+                border: calc(1px * var(--ui-chrome, 1)) solid var(--lib-game-scrollbar-thumb-edge, rgba(72, 43, 30, 0.9));
+                border-radius: inherit;
+                background: var(--lib-game-scrollbar-thumb, #f6d66f);
             }
 
+            .pmd-scrollbar:hover .pmd-scrollbar-thumb,
             .pmd-scrollbar:active .pmd-scrollbar-thumb {
-                background: #fff0a6;
+                background: var(--lib-game-scrollbar-thumb-hover, #fff0a6);
             }
         `,
     ],
@@ -152,6 +174,8 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
 export class PmdScrollShellComponent {
     /** Let a scroll owner claim the remaining height in its flex column. */
     readonly fill = input(false, { transform: booleanAttribute });
+    /** The slim bar (`--lib-game-scrollbar-size-thin`), for a HUD list or a tight panel. */
+    readonly thin = input(false, { transform: booleanAttribute });
 
     protected readonly region = contentChild(PmdDialogScrollDirective);
 

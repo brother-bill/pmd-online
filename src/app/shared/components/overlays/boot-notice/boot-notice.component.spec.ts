@@ -14,7 +14,7 @@ import type { InlineBootFallback } from '../../../../core/boot/boot-watch';
 import { BOOT_NOTICE_PAD_BUTTONS, BootNoticeComponent } from './boot-notice.component';
 
 /**
- * The boot notice (2026-10-28): "Still loading — your connection to our
+ * The boot notice (2026-10-28): "Still loading: your connection to our
  * servers is slow" from 8s, Try again / Reload from 30s, gone when the
  * loading screen is through. The clock is the spec's; the boot underneath
  * is a hanging step that never reports.

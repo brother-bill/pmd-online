@@ -63,6 +63,14 @@ export class StoryScript {
         };
     }
 
+    /**
+     * The same cast with more params (doc 70 §14 item 9: `{{nib}}`, the name
+     * the team gave Nib). The standard params stay; `extra` adds or overrides.
+     */
+    with(extra: Record<string, string>): StoryScript {
+        return new StoryScript(this.trans, this.cast, { ...this.params, ...extra });
+    }
+
     /** Resolve one key to prose (string result only; objects mean a bad key). */
     t(key: string, extra?: Record<string, string>): string {
         const value = this.trans.instant(key, { ...this.params, ...extra });

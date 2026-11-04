@@ -465,8 +465,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             /* One cell size for the dialog, so the arithmetic here and the
                directive's measurement cannot drift apart. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             /* Grid mode is size="full" — a counter is a workspace, and the
@@ -711,8 +711,8 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 position: absolute;
                 top: 4px;
                 right: 4px;
-                min-width: calc(24px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;

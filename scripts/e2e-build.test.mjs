@@ -128,11 +128,14 @@ test('an output location with no "complete" line before it fails when killed', a
 
 test('a build still working is never cut short by the watchdog; an abort stops it', async () => {
     const controller = new AbortController();
-    const started = Date.now();
+    // Monotonic: Date.now() is the wall clock, which WSL2's time sync can
+    // step backwards mid-test (the test lasted 909 ms by node's own clock
+    // while Date.now() said under 850).
+    const started = performance.now();
     // Three graces with nothing printed, then the abort a SIGINT would send.
     setTimeout(() => controller.abort(), 900);
     const outcome = await run(fakeBuild({ lines: ['Building...\n'], hang: true }), { signal: controller.signal });
-    assert.ok(Date.now() - started >= 850, "not before the abort");
+    assert.ok(performance.now() - started >= 850, "not before the abort");
     assert.deepEqual([outcome.code, outcome.killed, outcome.aborted], [1, false, true]);
     assert.deepEqual(outcome.logs, []);
     assert.equal(alive(servicePid(outcome.out)), false);

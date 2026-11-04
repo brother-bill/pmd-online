@@ -6,20 +6,29 @@ import { BIDOOF_SAVINGS_CHOICE_ID, playBossIntro } from '../../core/scenes/dunge
 import type { BossEncounterContext } from '../../core/scenes/dungeon/boss-cutscene';
 import {
     BOSS_ENCOUNTERS,
-    GUARDIAN_TEMPLATE,
+    GUARDIAN_TEMPLATE_SHORT,
     bossEncounter,
     bossEncounterScript,
     bossFirstMetFlag,
+    bossStoryBeatOf,
     bossVisitFor,
 } from './boss-encounters.config';
 import type { BossEncounterScript } from './boss-encounters.config';
 import { playLugiaIntro, playLugiaOutro } from '../../core/scenes/dungeon/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../../core/scenes/dungeon/mewtwo-cutscene';
+import { ACT1_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act1';
+import { keeperSceneKeys } from '../../core/scenes/dungeon/keeper-scene';
+import { ACT2_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act2';
+import { ACT3_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act3';
+import { ACT4_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act4';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, STORY_RUNS } from './story-runs.config';
+import en from '../../../../public/i18n/en.json';
 
 /**
  * Owner brief 2026-10-13: boss scenes are keyed per dungeon, first visit vs
- * revisit. The "You have come here to destroy me!" template is every
- * guardian's revisit, and Bidoof's FIRST battle too (it is the joke).
+ * revisit. Owner 2026-11-03: every Act 1 legendary has its own lines both
+ * ways; the (short) template is only for a guardian with no scene yet, a
+ * raid and the pit. Bidoof's FIRST battle keeps the full template (the joke).
  */
 
 /** Every director/music/sfx call resolves at once — only the lines matter. */
@@ -72,15 +81,50 @@ async function linesOf(
 }
 
 const ACT_1 = Array.from({ length: 10 }, (_, i) => getDungeonByIndex(i + 1)!.id);
+/** Act 2's Keeper rows (doc 68 §2.3 to §2.5) and the chase's story run. */
+const ACT_2_ROWS = [
+    'mt-faraway',
+    'purity-forest',
+    'pitfall-valley',
+    'northern-range',
+    RASCAL_CHASE_ID,
+    // Movements 3 to 5: the weathers, the sky, the wish and the lake trio
+    'stormy-sea',
+    'magma-cavern',
+    'sky-tower',
+    'wish-cave',
+    'foggy-forest',
+    'quicksand-cave',
+    'crystal-crossing',
+];
+/** Act 3's Keeper rows (doc 70 §4, §6 to §10) and Chime's story run. */
+/** Act 4's story Keepers (doc 71, Movements 1 to 3), and Pecharunt at the Silent Chasm (Movement 5). */
+const ACT_4_ROWS = ['apple-woods', 'tiny-meadow', 'rock-path', 'side-path', 'forest-path', 'uproar-forest', 'crystal-cave-depths', 'silent-chasm'];
+
+const ACT_3_ROWS = [
+    'temporal-tower',
+    'spacial-rift',
+    'miracle-sea',
+    SKYREACH_BELL_ID,
+    'world-abyss',
+    'concealed-ruins',
+    'the-nightmare',
+    'dark-crater',
+    'hidden-land',
+    'sky-peak-summit',
+    'wyvern-hill',
+    'far-amp-plains',
+    'vast-ice-mountain',
+];
 
 describe('the boss-encounter table', () => {
-    it('keys every row on a real dungeon id', () => {
-        const ids = new Set(DUNGEON_REGISTRY.map(d => d.id));
+    it('keys every row on a real dungeon id (or a story run)', () => {
+        const ids = new Set([...DUNGEON_REGISTRY.map(d => d.id), ...Object.keys(STORY_RUNS)]);
         for (const id of Object.keys(BOSS_ENCOUNTERS)) expect(ids).toContain(id);
     });
 
     it('lists every Act 1 guardian, so the next first scene has a row to change', () => {
-        expect(Object.keys(BOSS_ENCOUNTERS).sort()).toEqual([...ACT_1].sort());
+        expect(Object.keys(BOSS_ENCOUNTERS).sort()).toEqual([...ACT_1, ...ACT_2_ROWS, ...ACT_3_ROWS, ...ACT_4_ROWS].sort());
     });
 
     it('gives the story bosses their bespoke first scene', () => {
@@ -94,21 +138,34 @@ describe('the boss-encounter table', () => {
         });
     });
 
-    it('plays the template on every revisit', () => {
-        for (const def of DUNGEON_REGISTRY) {
-            expect(bossEncounter(def.id).revisit, def.id).toBe(GUARDIAN_TEMPLATE);
+    it('gives every Act 1 legendary its own revisit scene, not the template', () => {
+        for (const id of ACT_1.filter(id => id !== 'tiny-woods')) {
+            const row = bossEncounter(id);
+            expect(row.revisit, id).not.toBe(GUARDIAN_TEMPLATE_SHORT);
+            expect(row.revisitWithStory, id).toBeDefined();
         }
+        expect(bossEncounter('tiny-woods').revisit).toBe(GUARDIAN_TEMPLATE_SHORT);
     });
 
-    it('plays the template on the first visit wherever the table names no scene', () => {
-        const bespoke = new Set(['tiny-woods', 'frosty-forest', 'western-cave', 'buried-relic', 'surrounded-sea']);
-        for (const def of DUNGEON_REGISTRY.filter(d => !bespoke.has(d.id))) {
-            expect(bossEncounter(def.id).first, def.id).toBe(GUARDIAN_TEMPLATE);
+    it('plays the short template wherever the table names no scene', () => {
+        for (const def of DUNGEON_REGISTRY.filter(d => !(d.id in BOSS_ENCOUNTERS))) {
+            expect(bossEncounter(def.id).first, def.id).toBe(GUARDIAN_TEMPLATE_SHORT);
+            expect(bossEncounter(def.id).revisit, def.id).toBe(GUARDIAN_TEMPLATE_SHORT);
         }
         expect(bossEncounter('not-a-dungeon')).toEqual({
-            first: GUARDIAN_TEMPLATE,
-            revisit: GUARDIAN_TEMPLATE,
+            first: GUARDIAN_TEMPLATE_SHORT,
+            revisit: GUARDIAN_TEMPLATE_SHORT,
         });
+    });
+
+    it('has an English line for every key a Keeper scene can say', () => {
+        const lookup = (key: string): unknown =>
+            key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en);
+        for (const [name, spec] of Object.entries({ ...ACT1_KEEPER_SCENES, ...ACT2_KEEPER_SCENES, ...ACT3_KEEPER_SCENES, ...ACT4_KEEPER_SCENES })) {
+            for (const key of keeperSceneKeys(spec)) {
+                expect(typeof lookup(key), `${name}: ${key}`).toBe('string');
+            }
+        }
     });
 });
 
@@ -123,15 +180,15 @@ describe('first or revisit', () => {
     it('picks the row by visit', () => {
         const story = { storyGuardian: true };
         expect(bossEncounterScript('western-cave', 'first', story).intro).toBe(playMewtwoIntro);
-        expect(bossEncounterScript('western-cave', 'revisit', story)).toBe(GUARDIAN_TEMPLATE);
+        expect(bossEncounterScript('western-cave', 'revisit', story)).toBe(bossEncounter('western-cave').revisit);
         expect(bossEncounterScript('surrounded-sea', 'first', story).intro).toBe(playLugiaIntro);
-        expect(bossEncounterScript('surrounded-sea', 'revisit', story)).toBe(GUARDIAN_TEMPLATE);
+        expect(bossEncounterScript('surrounded-sea', 'revisit', story)).toBe(bossEncounter('surrounded-sea').revisit);
     });
 
-    it('forces the template for a raid or the pit, whose id is borrowed', () => {
+    it('forces the short template for a raid or the pit, whose id is borrowed', () => {
         for (const id of ['tiny-woods', 'western-cave', 'buried-relic', 'surrounded-sea', 'sky-tower']) {
             for (const visit of ['first', 'revisit'] as const) {
-                expect(bossEncounterScript(id, visit, { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE);
+                expect(bossEncounterScript(id, visit, { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE_SHORT);
             }
         }
     });
@@ -173,8 +230,34 @@ describe("Bidoof's first battle is the template", () => {
     });
 
     it('is the only guardian whose template outro carries the choice', async () => {
-        const lines = await linesOf(bossEncounter('mt-thunder').first.outro, 'mt-thunder');
+        const lines = await linesOf(bossEncounter('sky-tower').first.outro, 'sky-tower');
         expect(lines).not.toContain(BIDOOF_SAVINGS_CHOICE_ID);
         expect(lines).toContain('story.guardian.chest.4');
+    });
+});
+
+describe("Act 2's story Keepers (doc 68 §2.3, §2.4)", () => {
+    it('names the beat each Act 2 row plays', () => {
+        expect(bossStoryBeatOf('mt-faraway')).toBe('act2.ho-oh');
+        expect(bossStoryBeatOf('purity-forest')).toBe('act2.celebi');
+        expect(bossStoryBeatOf('pitfall-valley')).toBe('act2.latias');
+        expect(bossStoryBeatOf('northern-range')).toBe('act2.latios');
+        expect(bossStoryBeatOf('tiny-woods')).toBeNull();
+    });
+
+    it('plays the Keeper scene only when the director hands the floor its beat', async () => {
+        const handed = bossEncounterScript('purity-forest', 'first', { storyGuardian: true, storyBeat: 'act2.celebi' });
+        expect(await linesOf(handed.intro, 'purity-forest')).toContain('story.keeper.celebi.first.intro.1');
+
+        // Not handed (Act 1, or Act 2 unreleased): the template.
+        const template = bossEncounterScript('purity-forest', 'first', { storyGuardian: true, storyBeat: null });
+        expect(await linesOf(template.intro, 'purity-forest')).not.toContain('story.keeper.celebi.first.intro.1');
+
+        // Met already: the Keeper's revisit.
+        const again = bossEncounterScript('purity-forest', 'revisit', { storyGuardian: true, storyMet: true });
+        expect(await linesOf(again.intro, 'purity-forest')).toContain('story.keeper.celebi.revisit.intro.1');
+
+        // A raid wearing the id never gets the Keeper.
+        expect(bossEncounterScript('purity-forest', 'first', { storyGuardian: false, storyBeat: 'act2.celebi' })).toBe(GUARDIAN_TEMPLATE_SHORT);
     });
 });

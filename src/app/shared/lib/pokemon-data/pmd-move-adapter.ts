@@ -1,6 +1,6 @@
 import type { Move, TypeName } from '@pkmn/data';
 
-import type { PMDMove, PMDMoveRange, PMDMoveTarget, PMDAnimationType } from './pmd-types';
+import type { PMDMove, PMDMoveRange, PMDMoveTarget, PMDAnimationType, PMDVfxAnchor } from './pmd-types';
 import { assertMovePower } from './pmd-move-power';
 import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
@@ -129,6 +129,42 @@ function inferAnimationType(category: string, range: PMDMoveRange): PMDAnimation
     return 'projectile';
 }
 
+/** Ranges that are an area around (or beyond) the user rather than an aim at one tile. */
+const AREA_RANGES: ReadonlySet<PMDMoveRange> = new Set<PMDMoveRange>([
+    'around-1',
+    'around-2',
+    'front-area',
+    'room',
+    'floor',
+]);
+
+/**
+ * Where a move's particle plays (`PMDVfxAnchor`), from its data.
+ *
+ * A `status`-animated move that acts on OTHERS (target `enemy` or `all`)
+ * plays on its USER when either:
+ * - its range is an area (room, floor, around, cone): the move goes out from
+ *   the user to whoever is there — Growl, Leer, Tail Whip, Sweet Scent,
+ *   Stun Spore, the weathers, terrains and hazards; or
+ * - it is a sound move (dex `sound` flag): the noise comes out of the user —
+ *   Screech, Sing, Supersonic, Metal Sound.
+ *
+ * Everything else plays on the target: an aimed status (Hypnosis, Glare),
+ * any attack (melee lands, projectiles travel, specials already cast at the
+ * user and land on each victim), and self/party buffs, which play on the
+ * bodies they buff (Swords Dance on the user, Howl on each member).
+ */
+export function inferVfxAnchor(input: {
+    animationType: PMDAnimationType;
+    range: PMDMoveRange;
+    target: PMDMoveTarget;
+    isSound: boolean;
+}): PMDVfxAnchor {
+    if (input.animationType !== 'status') return 'target';
+    if (input.target !== 'enemy' && input.target !== 'all') return 'target';
+    return AREA_RANGES.has(input.range) || input.isSound ? 'user' : 'target';
+}
+
 /**
  * Resolve a move name to a full PMDMove.
  * Falls back to Tackle behavior if the move is not found in @pkmn/data.
@@ -180,6 +216,14 @@ function adaptMove(move: Move): PMDMove {
     const cutsCorners = override?.cutsCorners ?? inferred.cutsCorners;
     const category = override?.pmdCategory ?? move.category;
     const animationType = override?.animationType ?? inferAnimationType(category, range);
+    const vfxAnchor =
+        override?.vfxAnchor ??
+        inferVfxAnchor({
+            animationType,
+            range,
+            target,
+            isSound: !!(move.flags as Record<string, unknown> | undefined)?.['sound'],
+        });
     // A typeless move is cast AS Normal, so it also looks Normal — the
     // fallback follows the resolved type, not the dex one.
     const type = (override?.isTypeless ? 'Normal' : move.type) as TypeName;
@@ -212,6 +256,7 @@ function adaptMove(move: Move): PMDMove {
         beamKey: override?.beamKey,
         beamFallbackKey: override?.beamFallbackKey ?? fallbackBeamKeyForType(type),
         beamShape: override?.beamShape,
+        ...(vfxAnchor === 'user' ? { vfxAnchor } : {}),
 
         isLinked: false,
         isSealable: true,

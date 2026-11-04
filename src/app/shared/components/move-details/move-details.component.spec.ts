@@ -80,7 +80,7 @@ describe('MoveDetailsComponent', () => {
     it('gives a status move no power, and a self move its own range and target', () => {
         const sleep = render('Sleep Powder');
         expect(field(sleep, 'category').value).toBe('Status');
-        expect(field(sleep, 'power').value).toBe('—');
+        expect(field(sleep, 'power').value).toBe('None');
         expect(field(sleep, 'accuracy').value).toBe('75%');
         expect(field(sleep, 'range').value).toBe('All 8 tiles around the user');
 

@@ -9,6 +9,17 @@ import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-
 import type { MemoryRoom } from '../../../shared/lib/dungeon/tutorial/memory-room';
 import type { GridPosition } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { StoryScript } from '../../../shared/lib/story/story-script';
+import { GraypatchWash } from '../../../shared/lib/story/graypatch-wash';
+
+/**
+ * The memory room's own graypatch: softer than Mt. Thunder's (the child is
+ * only starting to forget), on while the leader is in the room, healed for
+ * good when the child agrees to leave the circle.
+ */
+const MEMORY_WASH_AMOUNT = 0.55;
+const MEMORY_WASH_IN_MS = 900;
+const MEMORY_WASH_OUT_MS = 600;
+const MEMORY_WASH_HEAL_MS = 2000;
 
 export interface TutorialMemoryRoomDeps {
     scene: Scene;
@@ -26,6 +37,10 @@ export class TutorialMemoryRoom {
     private loadingExpired = false;
     private actor?: StageActor;
     private circuit?: Tweens.TweenChain;
+    private wash?: GraypatchWash;
+    /** The child agreed to go home: the room's colour is back for good. */
+    private healed = false;
+    private leaderInside = false;
 
     constructor(
         private readonly deps: TutorialMemoryRoomDeps,
@@ -50,13 +65,19 @@ export class TutorialMemoryRoom {
         const { script, child, say } = this.deps;
         const speak = script.as({ ...child, name: child.species });
         const lines = TUTORIAL_LINES.room;
+        // The colour comes back the moment the child agrees to leave the
+        // circle — as that line appears, not when the box closes
+        const childHome: StoryLine = {
+            ...speak(lines.childHome),
+            onShow: () => this.healWash(),
+        };
         await say([
             speak(lines.childFound),
             script.partner(lines.partnerQuestion),
             speak(lines.childTask),
             speak(lines.childMemory),
             script.hero(lines.hero),
-            speak(lines.childHome),
+            childHome,
             script.partner(lines.partnerHome),
         ]);
         if (this.isDestroyed()) return;
@@ -64,8 +85,42 @@ export class TutorialMemoryRoom {
         await this.deps.onFound();
     }
 
+    /**
+     * Per-frame: is the leader inside the child's room? Washes the view to a
+     * partial gray on the way in and gives it back on the way out, until the
+     * child's agreement heals it for good. Pure presentation, local only.
+     */
+    trackLeader(inside: boolean): void {
+        if (this.healed || this.isDestroyed() || inside === this.leaderInside) return;
+        this.leaderInside = inside;
+        if (inside) {
+            this.wash ??= new GraypatchWash(this.deps.scene);
+            void this.wash.wash(MEMORY_WASH_AMOUNT, MEMORY_WASH_IN_MS);
+        } else {
+            void this.wash?.heal(MEMORY_WASH_OUT_MS);
+        }
+    }
+
+    /** The wash, while it exists (specs and diagnostics). */
+    get roomWash(): GraypatchWash | undefined {
+        return this.wash;
+    }
+
+    private healWash(): void {
+        if (this.healed) return;
+        this.healed = true;
+        const wash = this.wash;
+        if (!wash) return;
+        void wash.heal(MEMORY_WASH_HEAL_MS).then(() => {
+            wash.destroy();
+            if (this.wash === wash) this.wash = undefined;
+        });
+    }
+
     destroy(): void {
         this.state = 'destroyed';
+        this.wash?.destroy();
+        this.wash = undefined;
         this.stopCircuit();
         if (this.actor) this.deps.stage.remove(this.actor);
         this.actor = undefined;

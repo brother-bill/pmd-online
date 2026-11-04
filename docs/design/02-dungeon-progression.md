@@ -2,6 +2,11 @@
 
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): partly stale.** The mapping, spawn rules, terrain,
+bonus pool and validators (§4–§7) are current. The linear chain and the
+index-derived curves were superseded by doc 21 in September; the "104-dungeon
+main quest" framing is superseded by the owner's 2026-11-03 decision below.
+
 > **Superseded in part, 2026-09-08 — see [doc 21](21-progression-web.md).**
 > The **linear unlock chain** ("Shape of the main quest", below) and the
 > **index-derived curves** in §3 (`dungeonLevel`, `floorsForDungeon`,
@@ -15,6 +20,13 @@ _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have s
 > spawn-table generation rules (§5 — note the generated table is keyed by
 > `id`, not `index`), terrain traversal (§5.5), the bonus pool (§6), and the
 > validation scripts (§7). The 104-boss roster is unchanged.
+>
+> **2026-11-03 (owner).** The 104 registry entries stay, but the main story no
+> longer means "every one of them as a boss in dex order": the first campaign
+> covers roughly 30 to 40 dungeons with a reachable ending, and the dex-order
+> gauntlet is a fallback. [Doc 68](68-four-act-spine.md) (four-act spine,
+> draft) holds the plan. Level curves still read `index` today
+> (`dungeonLevel` in `dungeon-registry.ts`); there is no authored `tier` yet.
 
 ## Shape of the main quest
 

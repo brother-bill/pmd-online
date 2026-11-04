@@ -1,4 +1,5 @@
 import {
+    afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
@@ -9,7 +10,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';
@@ -72,6 +73,13 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
+
+/** What the gate passes when it opens the board for one posting (doc 69 G4). */
+export interface BulletinBoardDialogData {
+    readonly tab?: 'daily' | 'accepted';
+    /** The posting's mission id: the cursor starts on it. */
+    readonly missionId?: string;
+}
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -471,7 +479,7 @@ interface BoardRow {
                 --pmd-gold: #4a3b22;
                 align-self: flex-start;
                 max-width: 100%;
-                min-height: 44px;
+                min-height: calc(44 * var(--ui-real-px, 1px));
                 padding: 8px 12px;
                 color: #4a3b22;
                 background: #ead9b3;
@@ -606,6 +614,8 @@ interface BoardRow {
 })
 export class BulletinBoardDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    /** Optional: opened from the gate's "requests for this place" (doc 69 G4). */
+    private readonly openedFor = inject<BulletinBoardDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
@@ -837,17 +847,29 @@ export class BulletinBoardDialogComponent {
                 // reason is the empty message — not a separate branch that
                 // would have taken the list out of the DOM under a viewChild.
                 if (!this.signedIn()) return codes;
-                const owned: BoardRow[] = this.mineJobs().filter(job => this.ownsSos(job)).map(job => ({
-                    id: `my-sos-${job.id}`,
-                    title: `${String(this.trans.instant('story.rescue.my-sos'))} · ${this.dungeonName(job.dungeonId)}`,
-                    detail: String(this.trans.instant({ open: 'story.rescue.status-open', claimed: 'story.rescue.status-claimed', rescued: 'story.rescue.status-rescued', expired: 'story.rescue.status-expired', cancelled: 'story.rescue.status-cancelled' }[job.status])) + this.claimDetail(job),
-                    bonus: '',
-                    action: String(this.trans.instant('story.rescue.withdraw')),
-                    actionAria: String(this.trans.instant('story.rescue.withdraw-title')),
-                    claim: false,
-                    disabled: job.status !== 'open' && job.status !== 'claimed',
-                    run: () => this.withdrawSos(job),
-                }));
+                // Only a LIVE SOS (open or claimed) is listed: Withdraw is
+                // its one action, and it means nothing once the call ended.
+                // `/pmd/rescues/mine` also returns the account's finished
+                // history (up to 50 rows, with no way to delete one), and
+                // listing that here left every expired, rescued or withdrawn
+                // SOS on the board for good behind a disabled Withdraw. A
+                // finished call still owed to a frozen run on this device is
+                // settled by the Hub's expedition review (the Expeditions
+                // tab), which is also what tells the player it expired.
+                const owned: BoardRow[] = this.mineJobs()
+                    .filter((job): job is RescueJob & { status: 'open' | 'claimed' } =>
+                        (job.status === 'open' || job.status === 'claimed') && this.ownsSos(job))
+                    .map(job => ({
+                        id: `my-sos-${job.id}`,
+                        title: `${String(this.trans.instant('story.rescue.my-sos'))} · ${this.dungeonName(job.dungeonId)}`,
+                        detail: String(this.trans.instant({ open: 'story.rescue.status-open', claimed: 'story.rescue.status-claimed' }[job.status])) + this.claimDetail(job),
+                        bonus: '',
+                        action: String(this.trans.instant('story.rescue.withdraw')),
+                        actionAria: String(this.trans.instant('story.rescue.withdraw-title')),
+                        claim: false,
+                        disabled: false,
+                        run: () => this.withdrawSos(job),
+                    }));
                 return codes.concat(owned, this.rescueJobs().map(job => ({
                     id: String(job.id),
                     title: `🆘 ${job.teamName} (${job.leaderSpecies})`,
@@ -1005,6 +1027,27 @@ export class BulletinBoardDialogComponent {
         void this.initWrongness();
         void this.initNotices();
         void this.db.listRunStates().then(states => this.runStates.set(states));
+        this.openOnRequestedPosting();
+    }
+
+    /**
+     * Opened for one posting (the gate's request row, doc 69 G4): start on
+     * its tab, and put the cursor on it once its row exists. One shot: the
+     * player's own moves are never overridden after that.
+     */
+    private openOnRequestedPosting(): void {
+        const wanted = this.openedFor;
+        if (!wanted?.tab) return;
+        this.tab.set(wanted.tab);
+        if (!wanted.missionId) return;
+        // After render: the cursor list's own input is bound by then.
+        const watch = afterRenderEffect(() => {
+            const list = this.list();
+            const index = this.rows().findIndex(row => row.id === wanted.missionId);
+            if (!list || index < 0) return;
+            list.moveTo(index);
+            watch.destroy();
+        });
     }
 
     /**

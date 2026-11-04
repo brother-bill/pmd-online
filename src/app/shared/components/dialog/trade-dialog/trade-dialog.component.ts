@@ -374,8 +374,8 @@ function itemName(itemId: string): string {
     styles: [
         `
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             .title {
@@ -576,8 +576,8 @@ function itemName(itemId: string): string {
                 position: absolute;
                 top: 4px;
                 right: 4px;
-                min-width: calc(24px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -605,7 +605,7 @@ function itemName(itemId: string): string {
             /* 24px floor against WCAG 2.2 AA's target size (2.5.8). */
             .qty-step {
                 min-width: calc(28px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -704,8 +704,8 @@ function itemName(itemId: string): string {
                 align-items: center;
                 justify-content: center;
                 flex: 0 0 auto;
-                width: calc(24px * var(--ui-font-scale, 1));
-                height: calc(24px * var(--ui-font-scale, 1));
+                width: var(--ui-icon-md, 24px);
+                height: var(--ui-icon-md, 24px);
                 image-rendering: pixelated;
             }
 
@@ -713,7 +713,7 @@ function itemName(itemId: string): string {
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1;
                 padding: 6px 10px;
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .action[aria-disabled='true'] {
@@ -750,7 +750,7 @@ function itemName(itemId: string): string {
                 padding: 6px 14px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1;
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .ready.on {

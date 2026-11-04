@@ -124,6 +124,23 @@ export interface DungeonDef {
      * `docs/handoffs/2026-09-21-darkness-floors.md` proposes which rows.
      */
     darkness?: DungeonDarkness;
+    /**
+     * The unique halfway floor of a long dungeon, in free play (doc 68 §3.9,
+     * doc 71 §1's table): a place with a name, said when the team arrives.
+     * Filled with `halfwayAt` for Act 4's eight; a story descent is shorter
+     * than it and never reaches it.
+     */
+    halfway?: DungeonHalfway;
+}
+
+/** A dungeon's halfway floor (doc 68 §3.9). */
+export interface DungeonHalfway {
+    /** The floor number (B29F is 29). */
+    floor: number;
+    /** The i18n key the dungeon log says on arrival. */
+    key: string;
+    /** The floor feeds the team (Apple Woods' King's Table): the belly fills. */
+    feast?: true;
 }
 
 // ─── Floor count (doc 02 §3, doc 21 M-C) ───
@@ -427,6 +444,11 @@ export function darkened(dungeon: DungeonDef, darkness: DungeonDarkness): Dungeo
     return { ...dungeon, darkness };
 }
 
+/** Wrap a registry row with its halfway floor (doc 68 §3.9), as `darkened` does darkness. */
+export function halfwayAt(dungeon: DungeonDef, halfway: DungeonHalfway): DungeonDef {
+    return { ...dungeon, halfway };
+}
+
 // ─── Lookup helpers ───
 
 export function getDungeonByIndex(index: number): DungeonDef | undefined {
@@ -556,18 +578,18 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(88, 'Southern Cavern Pit', 'SouthernCavern2', 'Regidrago', 895, ['cave']),
     def(89, 'Snow Path', 'SnowPath', 'Glastrier', 896, ['ice']),
     def(90, 'Dusk Forest', 'DuskForest1', 'Spectrier', 897, ['spooky', 'forest']),
-    def(91, 'Apple Woods', 'AppleWoods', 'Calyrex', 898, ['forest', 'grass']),
-    def(92, 'Tiny Meadow', 'TinyMeadow', 'Enamorus', 905, ['meadow']),
+    halfwayAt(def(91, 'Apple Woods', 'AppleWoods', 'Calyrex', 898, ['forest', 'grass']), { floor: 29, key: 'story.act4.halfway.apple-woods', feast: true }),
+    halfwayAt(def(92, 'Tiny Meadow', 'TinyMeadow', 'Enamorus', 905, ['meadow']), { floor: 28, key: 'story.act4.halfway.tiny-meadow' }),
     def(93, 'Deep Dusk Forest', 'DeepDuskForest1', 'Wo-Chien', 1001, ['spooky', 'forest']),
     def(94, 'Ice Maze', 'IceMaze', 'Chien-Pao', 1002, ['ice']),
     def(95, 'Desert Region', 'DesertRegion', 'Ting-Lu', 1003, ['desert']),
     def(96, 'Golden Chamber', 'GoldenChamber', 'Chi-Yu', 1004, ['ruin', 'fire']),
     def(97, 'Deep Limestone Cavern', 'DeepLimestoneCavern', 'Koraidon', 1007, ['cave', 'crystal']),
     def(98, 'Future Temporal Tower', 'FutureTemporalTower', 'Miraidon', 1008, ['space', 'steel']),
-    def(99, 'Rock Path', 'RockPathTDS', 'Okidogi', 1014, ['rock', 'poison']),
-    def(100, 'Side Path', 'SidePath', 'Munkidori', 1015, ['meadow', 'poison']),
-    def(101, 'Forest Path', 'ForestPath', 'Fezandipiti', 1016, ['forest', 'poison']),
-    def(102, 'Uproar Forest', 'UproarForest', 'Ogerpon', 1017, ['forest', 'grass']),
-    def(103, 'Crystal Cave Depths', 'CrystalCave2', 'Terapagos', 1024, ['crystal', 'cave']),
-    def(104, 'Silent Chasm', 'SilentChasm', 'Pecharunt', 1025, ['spooky', 'poison']),
+    halfwayAt(def(99, 'Rock Path', 'RockPathTDS', 'Okidogi', 1014, ['rock', 'poison']), { floor: 37, key: 'story.act4.halfway.rock-path' }),
+    halfwayAt(def(100, 'Side Path', 'SidePath', 'Munkidori', 1015, ['meadow', 'poison']), { floor: 38, key: 'story.act4.halfway.side-path' }),
+    halfwayAt(def(101, 'Forest Path', 'ForestPath', 'Fezandipiti', 1016, ['forest', 'poison']), { floor: 40, key: 'story.act4.halfway.forest-path' }),
+    halfwayAt(def(102, 'Uproar Forest', 'UproarForest', 'Ogerpon', 1017, ['forest', 'grass']), { floor: 42, key: 'story.act4.halfway.uproar-forest' }),
+    halfwayAt(def(103, 'Crystal Cave Depths', 'CrystalCave2', 'Terapagos', 1024, ['crystal', 'cave']), { floor: 45, key: 'story.act4.halfway.crystal-cave-depths' }),
+    halfwayAt(def(104, 'Silent Chasm', 'SilentChasm', 'Pecharunt', 1025, ['spooky', 'poison']), { floor: 49, key: 'story.act4.halfway.silent-chasm' }),
 ];

@@ -14,6 +14,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { enNode } from '../../../../../testing/en-pack';
 
 /**
@@ -72,6 +73,8 @@ async function render() {
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
+            // Solo: the Party page lists no online teammates.
+            { provide: PartySessionService, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
             {
                 provide: LibGamepadService,
@@ -147,9 +150,9 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         const view = await render();
         await view.open();
         await view.press('dungeonGroundMenuDown', 3);
-        expect(view.label(view.focused())).toBe('Wait');
+        expect(view.label(view.focused())).toBe('Co-op');
         await view.press('dungeonGroundMenuUp');
-        expect(view.label(view.focused())).toBe('Throw');
+        expect(view.label(view.focused())).toBe('Party');
     });
 
     it('a key on the focused row steps the listbox once, not twice', async () => {
@@ -158,7 +161,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         await view.keyOnFocus('ArrowDown');
         expect(view.label(view.focused())).toBe('Items');
         await view.keyOnFocus('ArrowDown');
-        expect(view.label(view.focused())).toBe('Throw');
+        expect(view.label(view.focused())).toBe('Party');
     });
 
     it('left and right on a list page step nothing (they only ever turn the bag)', async () => {
@@ -173,36 +176,37 @@ describe('ground menu — the cursor row holds DOM focus', () => {
     it('Enter on the focused row is the row’s own click: the menu does not run it a second time', async () => {
         const view = await render();
         await view.open();
-        await view.press('dungeonGroundMenuDown', 3);
-        // jsdom synthesises no click from a keydown, so a run here could only
-        // have come from the menu's own document handler.
+        await view.press('dungeonGroundMenuDown', 2);
+        // jsdom synthesises no click from a keydown, so a page change here
+        // could only have come from the menu's own document handler.
         await view.keyOnFocus('Enter');
-        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.label(view.focused())).toBe('Party');
         view.focused()!.click();
-        expect(view.submitAction).toHaveBeenCalledTimes(1);
-        expect(view.submitAction).toHaveBeenCalledWith({ type: 'wait' });
+        await view.settle();
+        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
     });
 
     it('back from a submenu restores focus to the row it came from, and the next key steps from there', async () => {
         const view = await render();
         await view.open();
-        await view.press('dungeonGroundMenuDown', 5);
+        await view.press('dungeonGroundMenuDown', 2);
         expect(view.label(view.focused())).toBe('Party');
         await view.press('dungeonGroundMenuConfirm');
         expect(view.label(view.focused())).toBe('Squirtle (you)');
         await view.press('dungeonGroundMenuBack');
         expect(view.label(view.focused())).toBe('Party');
         await view.keyOnFocus('ArrowDown');
-        expect(view.label(view.focused())).toBe('Status');
+        expect(view.label(view.focused())).toBe('Co-op');
     });
 
     it('on Tactics, a pad step moves focus AND the standing order (the radio read)', async () => {
         const view = await render();
         await view.open();
-        await view.press('dungeonGroundMenuDown', 5);
+        await view.press('dungeonGroundMenuDown', 2);
         await view.press('dungeonGroundMenuConfirm'); // Party
         await view.press('dungeonGroundMenuDown');
         await view.press('dungeonGroundMenuConfirm'); // Charmander
+        await view.press('dungeonGroundMenuDown'); // past Status
         await view.press('dungeonGroundMenuConfirm'); // Tactics
         const before = view.store.allyTacticFor(PARTNER);
         const start = view.rows().indexOf(view.focused()!);

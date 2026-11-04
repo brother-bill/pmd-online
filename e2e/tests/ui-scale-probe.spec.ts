@@ -304,38 +304,67 @@ const GOLD = 'rgb(255, 215, 106)';
  * (app-hud-dock), and inside app-chat-widget only when the player parked
  * the log somewhere, so both places are read. Polled until the floor's HUD
  * and the button have both laid out, then held to no overlap at all.
+ *
+ * Doc 69 (H1-H10): the leader block is inside the bottom bar now, beside the
+ * move cards and quick items, with the floor pill top-centre and the view
+ * toolbar over the bar; on a desktop the battle log and its button dock
+ * bottom-left, beside the bar, so the bar is also held clear of the resting
+ * log itself. A portrait phone's bar is the leader block (and Bag/Menu)
+ * only: its move cards are not drawn, so `pieces` there leaves them out.
  */
-async function expectHudClearOfChat(page: Page, where: string): Promise<void> {
+const DUNGEON_HUD_PIECES = [
+    'app-dungeon-status-panel',
+    'app-dungeon-minimap',
+    'app-party-sidebar',
+    'app-dungeon-floor-pill',
+    'app-dungeon-hud-overlay .bottom-bar',
+    'app-dungeon-move-cards',
+    'app-dungeon-quick-items',
+];
+const PORTRAIT_PHONE_HUD_PIECES = DUNGEON_HUD_PIECES.filter(sel => sel !== 'app-dungeon-move-cards');
+
+async function expectHudClearOfChat(page: Page, where: string, pieces: readonly string[] = DUNGEON_HUD_PIECES): Promise<void> {
     await expect
         .poll(
             () =>
-                page.evaluate(() => {
+                page.evaluate((pieces: readonly string[]) => {
                     const box = (el: Element | null) => {
                         const r = el?.getBoundingClientRect();
                         return r && r.width > 0 && r.height > 0 ? r : null;
                     };
+                    // On a floor the way into chat is the log panel's own
+                    // footer, the chat input (2026-11-03); the pill-shaped
+                    // button is the town's resting form.
                     const chat = box(
-                        document.querySelector('app-hud-dock .dungeon-chat-open, app-chat-widget .dungeon-chat-open'),
+                        document.querySelector(
+                            'app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row, app-hud-dock .dungeon-chat-open, app-chat-widget .dungeon-chat-open',
+                        ),
                     );
                     if (!chat) return 'no chat button on the floor';
-                    const pieces = ['app-dungeon-status-panel', 'app-dungeon-minimap', 'app-party-sidebar'];
                     const missing = pieces.filter(sel => !box(document.querySelector(sel)));
                     if (missing.length > 0) return `HUD not laid out: ${missing.join(', ')}`;
                     const hud = [
                         ...Array.from(document.querySelectorAll('app-dungeon-hud-overlay .hud-region')),
                         ...pieces.map(sel => document.querySelector(sel)!),
                         document.querySelector('app-dungeon-mission-tracker'),
+                        document.querySelector('app-dungeon-hud-toolbar'),
                     ];
+                    const over = (a: DOMRect, b: DOMRect) =>
+                        // One CSS px of slack: boxes that only share an edge do not overlap.
+                        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+                        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+                    const name = (el: Element) => `${el.tagName.toLowerCase()}.${el.className || ''}`.trim();
                     const overlaps = hud.flatMap(el => {
                         const r = box(el);
-                        if (!r) return [];
-                        // One CSS px of slack: boxes that only share an edge do not overlap.
-                        const x = Math.min(r.right, chat.right) - Math.max(r.left, chat.left);
-                        const y = Math.min(r.bottom, chat.bottom) - Math.max(r.top, chat.top);
-                        return x > 1 && y > 1 ? [`${el!.tagName.toLowerCase()}.${el!.className || ''}`.trim()] : [];
+                        return r && over(r, chat) ? [name(el!)] : [];
                     });
-                    return overlaps.length > 0 ? `over the chat button: ${overlaps.join(', ')}` : 'clear';
-                }),
+                    if (overlaps.length > 0) return `over the chat button: ${overlaps.join(', ')}`;
+                    // The bar beside the resting log (desktop: both along the bottom)
+                    const log = box(document.querySelector('app-hud-dock .chat-panel.in-dungeon'));
+                    const bar = box(document.querySelector('app-dungeon-hud-overlay .bottom-bar'));
+                    if (log && bar && over(log, bar)) return 'the bottom bar is over the battle log';
+                    return 'clear';
+                }, pieces),
             { message: `${where}: the dungeon HUD and the chat button`, timeout: 15_000 },
         )
         .toBe('clear');
@@ -441,7 +470,7 @@ test.describe('desktop, 2560x1440', () => {
         // The chat's resting form is the bare pill until a line exists, then
         // the resting transcript (chat-widget's surface). The shared page
         // keeps lines an earlier spec said, so either may be the one here.
-        // ('.dungeon-chat-open' is the dungeon's form, never the house's.)
+        // (A floor's log panel is never the house's form.)
         await expect(dock.locator('.chat-pill, .chat-panel.in-dock')).toBeVisible();
         await expect(dock.getByRole('button', { name: /Decorate/ })).toBeVisible();
         await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
@@ -825,13 +854,14 @@ test.describe('portrait phone, 390x844', () => {
             read: readWithLeaderDamageNumber(page),
         });
 
-        const hud = await page.evaluate(() =>
-            ['app-dungeon-status-panel', 'app-dungeon-minimap', 'app-party-sidebar'].map(sel => {
+        const hud = await page.evaluate((pieces: readonly string[]) =>
+            pieces.map(sel => {
                 const r = document.querySelector(sel)?.getBoundingClientRect();
                 return r
                     ? { sel, left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }
                     : { sel, missing: true as const };
             }),
+            PORTRAIT_PHONE_HUD_PIECES,
         );
         for (const panel of hud) {
             expect('missing' in panel, `${panel.sel} not rendered`).toBe(false);
@@ -842,7 +872,15 @@ test.describe('portrait phone, 390x844', () => {
             // What the bottom must keep clear is the chat's corner, below.
             expectOnScreen(box.sel, { ...box, bottom: Math.min(box.bottom, VIEWPORT.height) }, VIEWPORT);
         }
-        await expectHudClearOfChat(page, 'portrait phone');
+        await expectHudClearOfChat(page, 'portrait phone', PORTRAIT_PHONE_HUD_PIECES);
+        // A portrait phone's bar draws no move cards (doc 69 §7): the wheel casts
+        expect(
+            await page.evaluate(() => {
+                const r = document.querySelector('app-dungeon-move-cards')?.getBoundingClientRect();
+                return r ? r.width * r.height : 0;
+            }),
+            'move cards drawn on a portrait phone',
+        ).toBe(0);
         await expectDockBelowStrip(page, 'portrait phone, a dungeon floor');
 
         // R22 on the phone: a 2338-wide game in a 390-wide strip was a 6x

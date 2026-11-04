@@ -6,6 +6,7 @@ import { PMD_NEUTRAL } from '../../pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../config/balance.config';
 import { raiseTravelSpeedBase } from './travel-speed';
 import type { TypeName } from '@pkmn/data';
+import { who } from './log-ref';
 
 /**
  * Runtime for PMD ability MECHANICS. The data (per-ability `mechanic` specs)
@@ -432,8 +433,8 @@ export function resolveDefenderOnHit(
                 hooks.applyStatus(attacker, mechanic.status, defender)
             ) {
                 hooks.addMessage('dungeon.log.ability.affected', {
-                    name: attacker.speciesName,
-                    source: defender.speciesName,
+                    name: who(attacker),
+                    source: who(defender),
                     ability,
                 });
             }
@@ -444,8 +445,8 @@ export function resolveDefenderOnHit(
                 const pick = mechanic.statuses[Math.floor(hooks.rng() * mechanic.statuses.length)];
                 if (pick && hooks.applyStatus(attacker, pick)) {
                     hooks.addMessage('dungeon.log.ability.affected', {
-                        name: attacker.speciesName,
-                        source: defender.speciesName,
+                        name: who(attacker),
+                        source: who(defender),
                         ability,
                     });
                 }
@@ -456,8 +457,8 @@ export function resolveDefenderOnHit(
             const amount = Math.max(1, Math.floor(damageDealt * mechanic.fraction));
             hooks.dealRecoil(attacker, amount);
             hooks.addMessage('dungeon.log.ability.hurt', {
-                name: attacker.speciesName,
-                source: defender.speciesName,
+                name: who(attacker),
+                source: who(defender),
                 ability,
             });
             break;
@@ -478,8 +479,8 @@ export function resolveDefenderOnHit(
                 hooks.applyStatus(attacker, 'immobilized')
             ) {
                 hooks.addMessage('dungeon.log.ability.immobilized', {
-                    name: attacker.speciesName,
-                    source: defender.speciesName,
+                    name: who(attacker),
+                    source: who(defender),
                     ability,
                 });
             }
@@ -499,7 +500,7 @@ export function resolveDefenderOnHit(
             const pinched = defender.stats.hp < defender.stats.maxHp * mechanic.hpFraction;
             if (pinched && hooks.applyStatus(defender, 'terrified')) {
                 hooks.addMessage('dungeon.log.ability.terrified', {
-                    name: defender.speciesName,
+                    name: who(defender),
                     ability,
                 });
             }

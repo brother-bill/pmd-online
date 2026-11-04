@@ -2,6 +2,15 @@
 
 _Provenance: **written by the owner** (2026-07-11, `9f54e5b`). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): partly stale.** Current: the dialog i18n pipeline (§3),
+the choice system (§4, built), backgrounds (§5), music (§6), the decisions and
+the stories-as-modules rule (§8, built as the campaign registry of doc 35).
+Corrected in place on 2026-11-03: §1's gap table now says which gaps closed.
+Historical: §2's build order (P0 shipped in Sprint A, 2026-07-12; P1 is
+partly built and the order things landed in differs). Superseded: §7's
+content sequencing past Sprint A, which plans Acts 2 onward on the eight-act
+spine; [doc 68](68-four-act-spine.md) (four-act spine, draft) replaces it.
+
 _Status: first pass, 2026-07-11. Companion to [doc 13](13-story-and-narrative.md):
 doc 13 says what the story is; this doc says what it costs and what has to be
 built. Verified against code on this date — the inventory below is what is
@@ -29,25 +38,35 @@ built. Verified against code on this date — the inventory below is what is
 
 ### Gaps (build order in §2)
 
-| Gap | Why story needs it |
-|---|---|
-| **Dialog choices** | §8 of doc 13 (tone/ripples/vows). StoryTextDialog advances linearly; no option UI. Closest widget to borrow: `MenuControllerService` + ngx-ui `<lib-game-menu>` (already drives quiz answers) |
-| **i18n-keyed dialog** | All narrative text is hardcoded TS strings today (guardian scene, Team Alakazam, all quest intros). Doc 13 §14 makes keys mandatory for new content |
-| **Partner marker + name interpolation** | **Half closed 2026-09-21.** The marker shipped as `PmdProfile.partnerRosterId` (a pointer on the profile, not an `isPartner` boolean per roster entry — see doc 13 §13's correction), resolved in `story-state.service.ts`. Still open: the hero renders as "You", and there is no `{{partner}}` templating |
-| **Keeper mood templates** | Doc 13 §11 Layer 1: registry `mood` enum + per-species line tables + per-mood staging variants of the guardian cinematic |
-| **Board notices/wrongness** | Doc 13 §7: text-only, flag-gated postings (no mission payload). New posting kind in the board model |
-| **Mid-floor scripted rooms** | Graypatch discoveries, inscriptions, Rascal run-ins on a fixed floor. Needs: a registry hook (dungeon+floor → event id) and a fixed-room injection into generation |
-| **Graypatch treatment** | Palette desaturation + music duck + footstep silence. Phaser camera post-pipeline (or tile-tint fallback) + `MusicService.stop/duck` — no new art |
-| **Story-quest dialog upgrade** | Quest intro/outro are plain string arrays; should accept `StoryLine[]` (portraits/emotions) and i18n keys |
-| **Letter/mailbox UI** | Rascal-run mailbox (Act 3+), dead letters, thank-you notes. Pure UI panel + i18n text |
-| **Dream sequence format** | Black bg + portraits + music. Trivial: StoryTextDialog over a full-screen fade — mostly a convention, barely a feature |
-| **Festival/crowd scene** | CutsceneStage can already spawn many actors; needs a lantern prop + crowd choreography helper |
-| **Vow recording UI** | One-shot "the game writes it down" animation (doc 13 open q3) |
-| **Story beacon on dungeon-select** | Doc 13 §4 retro drops: a lit-lamp badge on dungeons holding an anchored event the player's story record hasn't seen. Computed from arc-manifest anchors vs. `StoryStateService` — no per-drop UI code |
-| **World-map recolor** | Graypatches shrinking on the dungeon-select map as Keepers are freed. Later; cosmetic |
-| **Cutscene backgrounds** | No painted-still system exists (scenes play over live maps). See §5 |
+_Status column added 2026-11-03 from the code. ✅ shipped, ◐ partly, ✗ not
+built._
+
+| Gap | Why story needs it | Status (2026-11-03) |
+|---|---|---|
+| **Dialog choices** | §8 of doc 13 (tone/ripples/vows). StoryTextDialog advances linearly; no option UI. Closest widget to borrow: `MenuControllerService` + ngx-ui `<lib-game-menu>` (already drives quiz answers) | ✅ Shipped in Sprint A: inline options in `StoryTextDialog`, party votes in co-op (`story-party-choice.spec.ts`) |
+| **i18n-keyed dialog** | All narrative text is hardcoded TS strings today (guardian scene, Team Alakazam, all quest intros). Doc 13 §14 makes keys mandatory for new content | ✅ Shipped: every Act 1 line, the guardian template (`story.guardian.*`), Team Alakazam and the quest dialogue (#845) are keys |
+| **Partner marker + name interpolation** | **Half closed 2026-09-21.** The marker shipped as `PmdProfile.partnerRosterId` (a pointer on the profile, not an `isPartner` boolean per roster entry — see doc 13 §13's correction), resolved in `story-state.service.ts`. The other half, name interpolation, closed later (see the status column) | ✅ Shipped: `StoryScript` (`shared/lib/story/story-script.ts`) injects `{{player}}`/`{{partner}}` from `cast()` and names the speakers; the hero no longer renders as "You" |
+| **Keeper mood templates** | Doc 13 §11 Layer 1: registry `mood` enum + per-species line tables + per-mood staging variants of the guardian cinematic | ✗ Not built: one guardian template, no `mood` field |
+| **Board notices/wrongness** | Doc 13 §7: text-only, flag-gated postings (no mission payload). New posting kind in the board model | ◐ `BOARD_NOTICES` (`shared/config/board-notices.ts`) carries the town's notices; the wrongness posting is still its own hand-rolled note |
+| **Mid-floor scripted rooms** | Graypatch discoveries, inscriptions, Rascal run-ins on a fixed floor. Needs: a registry hook (dungeon+floor → event id) and a fixed-room injection into generation | ◐ One room: the first graypatch (`core/scenes/dungeon/graypatch-room.ts`); nothing else uses the floor hook |
+| **Graypatch treatment** | Palette desaturation + music duck + footstep silence. Phaser camera post-pipeline (or tile-tint fallback) + `MusicService.stop/duck` — no new art | ◐ Music cut and silence hole shipped; the desaturation is a flat gray overlay stand-in, not a camera pipeline |
+| **Story-quest dialog upgrade** | Quest intro/outro are plain string arrays; should accept `StoryLine[]` (portraits/emotions) and i18n keys | ◐ Keyed (#845) but still a speaker name typed into the string, no portraits or `StoryLine[]` |
+| **Letter/mailbox UI** | Rascal-run mailbox (Act 3+), dead letters, thank-you notes. Pure UI panel + i18n text | ✗ Not built |
+| **Dream sequence format** | Black bg + portraits + music. Trivial: StoryTextDialog over a full-screen fade — mostly a convention, barely a feature | ✗ Not built |
+| **Festival/crowd scene** | CutsceneStage can already spawn many actors; needs a lantern prop + crowd choreography helper | ✗ Not built |
+| **Vow recording UI** | One-shot "the game writes it down" animation (doc 13 open q3) | ✗ Not built |
+| **Story beacon on dungeon-select** | Doc 13 §4 retro drops: a lit-lamp badge on dungeons holding an anchored event the player's story record hasn't seen. Computed from arc-manifest anchors vs. `StoryStateService` — no per-drop UI code | ✗ Not built |
+| **World-map recolor** | Graypatches shrinking on the dungeon-select map as Keepers are freed. Later; cosmetic | ✗ Not built |
+| **Cutscene backgrounds** | No painted-still system exists (scenes play over live maps). See §5 | ◐ The beach is painted at runtime as a placeholder (doc 15 A1-1); no painted-still system |
 
 ## §2 Build order (P0 → P2)
+
+> **Historical, 2026-11-03.** P0 (items 1–3) shipped in Sprint A on
+> 2026-07-12 (doc 15 §2). Of P1, item 6 shipped as one room and item 5 as the
+> town's notice list; items 4 (mood templates), 7 (`StoryLine[]` quests) and
+> 8 (vow flourish and Team Log story page) are open. Nothing in P2 is built.
+> The list below is kept as the original plan, not as the order work landed
+> in.
 
 **P0 — blocks all new writing** (do before authoring Act 1 content):
 1. **i18n dialog pipeline** (§3): key-based `say()`, interpolation params,
@@ -214,6 +233,13 @@ Gaps/tasks:
 
 ## §7 Content sequencing
 
+> **Superseded 2026-11-03 by [doc 68](68-four-act-spine.md) (four-act spine,
+> draft).** Sprint A shipped as written. Sprints B and C plan the eight-act
+> spine and every Keeper on a mood template; the owner has since condensed
+> the story to four acts, made the dex-order Keeper gauntlet a fallback, and
+> asked for one act at a time with owner approval, Act 2's playout first.
+> Only English is required for new acts.
+
 Writing lands in the same order players meet it, one act-band per content
 sprint, each independently shippable (doc 13 §16):
 
@@ -246,6 +272,8 @@ sprint, each independently shippable (doc 13 §16):
      a friend's Act-7 reveal must not spoil-skip your own Act-2 game), but
      witnessed scenes replay fast-forwardable and carry a small RP bonus.
      Fiction: you heard the story from a friend first — which is the theme.
+     _(2026-11-03: `witnessed` is declared on the story record and
+     defaulted, but nothing writes it yet.)_
    - **Level sync (mentor play): temporary level cap** (decided). An
      over-leveled player joining a lower-band room is constructed at the
      room's cap level for the run (restored on leave), **keeping their real

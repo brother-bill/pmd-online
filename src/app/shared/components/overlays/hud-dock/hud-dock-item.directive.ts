@@ -1,6 +1,6 @@
 import { DestroyRef, Directive, TemplateRef, inject, input } from '@angular/core';
 
-import { HudDockService } from './hud-dock.service';
+import { HudDockService, type HudDockSide } from './hud-dock.service';
 
 /**
  * Puts the template it sits on into the HUD dock (`app-hud-dock`) for as
@@ -29,9 +29,11 @@ import { HudDockService } from './hud-dock.service';
 export class HudDockItemDirective {
     /** Lower is nearer the corner. */
     readonly dockOrder = input(100);
+    /** The bottom corner it docks to: `end` (right, the default) or `start`. */
+    readonly dockSide = input<HudDockSide>('end');
 
     constructor() {
-        const remove = inject(HudDockService).register(inject(TemplateRef), this.dockOrder);
+        const remove = inject(HudDockService).register(inject(TemplateRef), this.dockOrder, this.dockSide);
         inject(DestroyRef).onDestroy(remove);
     }
 }

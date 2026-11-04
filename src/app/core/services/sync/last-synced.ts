@@ -1,3 +1,5 @@
+import { slotScopedKey } from '../save-slots/save-slot-pointer';
+
 /**
  * "Which cloud snapshot has this device already agreed with?", persisted.
  *
@@ -24,6 +26,8 @@
  * and refusing the stamp then would bring the repeating prompt straight back.
  */
 export const LAST_SYNCED_KEY = 'pmd.sync.lastSynced';
+// Per save slot (`slotScopedKey`): it describes the save it was written beside.
+// Slot 1 keeps this bare key.
 
 export interface LastSyncedStamp {
     /** `savedAt` of the snapshot last accepted from, or sent to, the server. */
@@ -40,7 +44,7 @@ export interface LastSyncedStamp {
 
 export function readLastSynced(): LastSyncedStamp | null {
     try {
-        const raw = localStorage.getItem(LAST_SYNCED_KEY);
+        const raw = localStorage.getItem(slotScopedKey(LAST_SYNCED_KEY));
         if (!raw) return null;
         const parsed = JSON.parse(raw) as Partial<LastSyncedStamp>;
         if (typeof parsed?.savedAt !== 'string' || !parsed.savedAt) return null;
@@ -59,7 +63,7 @@ export function readLastSynced(): LastSyncedStamp | null {
 
 export function writeLastSynced(stamp: LastSyncedStamp): void {
     try {
-        localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify(stamp));
+        localStorage.setItem(slotScopedKey(LAST_SYNCED_KEY), JSON.stringify(stamp));
     } catch {
         /* storage full or disabled: the sync still happened, we just re-ask */
     }

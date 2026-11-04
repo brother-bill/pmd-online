@@ -1,0 +1,1009 @@
+# 69 — The dungeon HUD and the Dungeon Gate, after the owner's two references
+
+_Provenance: written 2026-11-03 in an operator session, from the owner's
+brief the same day (quoted in §0) and doc 68 §0's "UI" line, which names
+this doc. **Design + implementation spec, nothing built.** The owner's words
+are marked **Owner**; every other decision is this planning run's and is
+marked **Proposed**, so a later reader does not mistake it for an owner
+ruling (README's provenance rule). Four questions only the owner can answer
+are in §13. File:line references were read on 2026-11-03 at pmd-online
+`98077de7`; lines drift, so open the file before trusting one._
+
+**Status 2026-11-03: §13 answered; Phase 0 (F1-F6) and R1 built the same
+day** (marked in §11, deviations noted there).
+
+---
+
+## §0 The brief
+
+**Owner (2026-11-03), verbatim:**
+
+> "The 'image1' image is the in dungeon UI I would like to make similar.
+> Having a bottom bar with a UI portrait of the pokemon you are, with its
+> moves and items on the right, and other settings/icons/toggles to click on
+> would be really nice. The minimap preview being in the top right. Partner /
+> multiplayer players appear as portraits with their improved UI/health bar
+> that is also collapsible. And the dungeon chat being in the bottom left,
+> also collapsible, but the UI text should be more colored and bolded and
+> makes it easy to see what is going on."
+
+> "The other image ('dungeongate-ui'), is an example of how we can improve
+> the UI for dungeon gates (use more icons/portraits of pokemon instead of
+> just plain text). A left side section with 'Featured', or 'Story - Chapter
+> X / Act x', Free Exploration, Base Camps, Events, Raids. We can have all
+> that on the side since they might not all be map nodes anymore. Then also
+> async loading the local wildlife for a dungeon (only show the common
+> pokemon, uncommon, rare, and very rare would remain question marks until
+> you complete that dungeon for the first time). Showing the requests in a
+> list for the place is a good idea too."
+
+> "Region visits should be distinguishable icons/animated svgs in the
+> dungeon gate/menus where its used."
+
+> "Creating a new dungeon gate map to more connect with the story would make
+> sense too."
+
+Context the brief leans on: doc 68 §1 (four acts, regions per act) and §5
+(region visits: the gate gets **Visit [region]** per region node, each region
+map is a `DistrictScene` and a Zosma world room, party status shows where
+each member is).
+
+### The two references
+
+| HUD (`assets/ref-dungeon-hud.png`) | Gate (`assets/ref-dungeon-gate.png`) |
+|---|---|
+| ![The in-dungeon HUD the owner wants ours to resemble](assets/ref-dungeon-hud.png) | ![The "Set Out Exploring" Dungeon Gate the owner wants](assets/ref-dungeon-gate.png) |
+
+They are references for **layout and information density**, not art to copy
+pixel for pixel. Our panel family (`--dhud-*`, `_dungeon-hud-chrome.scss`),
+our font and our focus ring stay.
+
+---
+
+## §1 Goals
+
+1. **One glance tells you how you are doing.** Your face, HP, belly, EXP,
+   status and four moves are in one bar at the bottom, always visible,
+   without opening a menu.
+2. **Your team is faces, not text.** Partner, recruits and multiplayer peers
+   are portrait cards with real HP bars, statuses and (for peers) where they
+   are. The group folds to a compact strip.
+3. **The log reads like a fight, not a terminal.** Names bold and coloured
+   by side, numbers bold, a tone glyph per line. Colour adds; it never
+   carries the meaning alone.
+4. **The gate shows places, not rows.** A category rail (Featured, Story,
+   Free Exploration, Base Camps, Events, Raids), a list with thumbnails and
+   portraits, and a detail pane with the local wildlife, flags and the
+   place's requests.
+5. **Discovery is a reward.** Rare and very rare wildlife stay "?" until the
+   first clear.
+6. **Regions are recognisable at a glance** wherever they appear: an
+   animated SVG icon per region, the same icon in the gate, the map, the
+   party cards and the loading card.
+7. **Nothing regresses for keyboard, pad, touch or screen readers.** Every
+   new panel has a focus order, a pad path and a spoken name. WCAG 2.2 AA.
+8. **Mergeable in small pieces.** Each ticket in §11 lands on its own and
+   leaves the game shippable.
+
+**Non-goals.** No change to combat, damage, the turn system or RNG
+(`combat-replay.golden.spec.ts` stays bit-identical). No new party editor in
+the gate (doc 59 §3.1: the party is edited at Chansey). No rebuild of the
+world map's graph (doc 41 §2 stands); §9 adds a story layer over it.
+
+---
+
+## §2 What exists today (the inventory this spec builds on)
+
+### 2.1 The HUD
+
+| Piece | Today | Where |
+|---|---|---|
+| Root overlay | `app-dungeon-hud-overlay`, design space inside `.overlay-wrapper`; grid `'leader leader rail' / 'map banner rail'`, rail 260px (200px phone) | `shared/components/overlays/dungeon-hud-overlay/dungeon-hud-overlay.component.ts:15`, grid `:108-124`; mounted at `core/components/phaser-game/base-ui/base-ui-overlay.component.html:7` |
+| Leader strip | floor plate, name + level, HP meter, belly meter, weather/status chips (icon + text), ally HP pills under it. **No portrait, no EXP bar** | `dungeon-status-panel.component.ts:21`, chips `:49-59`, ally tray `:62-86` |
+| Meter | `app-dungeon-hud-meter`, tones `ok/warn/low/belly`, host `role="img"` + aria-label | `leader-panel/hud-meter.component.ts:37`, tones `:8-18` |
+| Minimap | Angular 2D `<canvas>`, 6px/tile, max 600×400, **top-left** under the strip, no size toggle | `dungeon-minimap.component.ts:126`, consts `:19-21`, markers `:35-45` |
+| Party rail | solo: turn banner + buffered action; MP: round banner, sync chip (`aria-live`), peer cards (badge, name, crown, mute, down chip, location, ping, HP meter). **No portraits, no peer status chips, no collapse** | `party-sidebar.component.ts:66`, peer card `:219-317` |
+| Job tracker | `missionObjectives(): {label, done}[]`, labels pre-resolved by the scene. **No N/M count** | `dungeon-mission-tracker.component.ts:30`; store `dungeon-turn.store.ts:207`; published `core/scenes/dungeon/dungeon.scene.ts:10173` |
+| Floor / turn | floor in the strip's plate only; `turnNumber` is in the store but **nothing renders it** | store `dungeon-turn.store.ts:133` |
+| Message log | lives in the **chat widget**, a screen-space canvas sibling; `LogLine {key, params}` resolved at render time; one plain `<p>` per line, **no colouring**; `role="log"`, `aria-live="off"` | store `addMessage` `dungeon-turn.store.ts:421-424`; types `shared/lib/dungeon/turn-system/log-line.ts:30-39`; render `shared/components/overlays/chat/chat-widget.component.ts:284-294` |
+| Move wheel | hold Q / LT / RT; four spokes with name and PP; casts through `DungeonActionService.submitAction`. **No always-on move cards** | `dungeon-move-wheel.component.ts:62`, cast `:527-533`; `MoveSlotSnapshot` `shared/lib/dungeon/turn-system/entity-types.ts:787` |
+| Ground menu | Tab/Esc/Start/X; pages main, moves, items, throw, party, tactics, more. **No item quick slots** | `dungeon-ground-menu.component.ts:190`, toggles `:1080-1099`, `:1174-1196` |
+| HUD dock | `app-hud-dock`, screen space, bottom-right desktop / top-right touch-landscape | `shared/components/overlays/hud-dock/hud-dock.component.ts` |
+| Touch deck | shoulders, Start, stick, face diamond into `virtual-pad.ts` | `shared/components/overlays/touch-controls/touch-controls.component.ts:39` |
+| Folding | only automatic: `PhoneLayoutService.hudFolded` (phone, cutscene); the chat's resting/idle fade. **No player-facing collapse, no persisted HUD prefs** | `core/services/phone-layout/phone-layout.service.ts:34`; prefs `core/services/ui-settings/ui-settings.service.ts:9-19` |
+
+Input today: arrows/WASD move, Space attacks (`dungeon-player.ts:1252-1260`),
+Z/C/R face (`shared/config/dungeon.config.ts:52`), Tab/Esc ground menu, hold Q
+wheel, Enter chat. **No number keys, no item hotkeys, no log/map key.**
+Rebinding exists (`shared/config/input-bindings.config.ts:25,427`,
+`core/services/input/input-bindings.service.ts`) but has **no dungeon group**.
+HUD panels are `pointer-events: none` and have no tab stops except the party
+rail's buttons and the open chat log.
+
+### 2.2 The Dungeon Gate
+
+| Piece | Today | Where |
+|---|---|---|
+| Door | the square's gate station → `openDungeonSelect()` → `WorldMapService.open()`; step-on latch | `core/scenes/hub-world/hub-world.scene.ts:882`, `:3226`, `:3248-3274`; `core/scenes/hub-world/gate-step-in.ts:73` |
+| World map | one node per region + Pit + Raid; activating a region docks the dialog beside it. **No "Visit region"** | `shared/components/overlays/world-map/world-map-overlay.component.ts`, `activate()` `:1643`, `openPanel` `:1664-1684` |
+| Gate dialog | `DungeonSelectDialogComponent`, one list (`DungeonRow`, `GroupRow`, `SpecialRow`), info pane (facts, rules, story quests, party, bag), footer (under-level warning, accept story quests, Cancel/Enter, two-step `guardConfirm`) | `shared/components/dialog/dungeon-select-dialog/dungeon-select-dialog.component.ts` rows `:74-160`, template `:242-574`, confirm `:1565-1620`; helpers `dungeon-entry-info.ts` |
+| Confirm | Pit → `launchPit`, Raid → `launchRaid`, else `launchRun(def)` (SOS refusal, parked run resume, rescue seed, `startPartyRun` when in a party) | `hub-world.scene.ts:3264-3272`, `:3456-3493` |
+| Categories / filters | **none**; only collapsible region/route groups | `:1280-1309` |
+| Difficulty | **does not exist** (rank band words are cosmetic) | `shared/config/dungeon-registry.ts:350-359` |
+| Party in gate | read-only `save.getParty()`; Play Together is Chimecho's | `:1436`; `party-dialog.component.ts:376` |
+
+### 2.3 Region and story data
+
+- `REGIONS` (10, ids `the-hometown-wilds` … `the-worlds-edge`) and `THREADS`
+  (10 lateral routes): `shared/config/regions.config.ts:133`, `:288`;
+  `placementFor(id)` `:545`.
+- World-map nodes, edges, node state, emblems:
+  `shared/config/world-map.config.ts:27-176`, `:327`, `:344-371`;
+  `WORLD_MAP_EMBLEM_KEYS` (12 stems) `:265`. The emblem PNGs (32×32) are
+  **committed but not on the CDN** (doc 41, W2 art package); the game draws
+  W1 placeholders.
+- Campaigns: only `act1` and `square`
+  (`shared/lib/story/campaigns/index.ts`); a beat's `home` can name a
+  dungeon (`shared/lib/story/campaign.ts:43-87`); `StoryStateService.hasBeat`
+  (`core/services/story/story-state.service.ts:136`).
+- **No dungeon → act field.** Act bands survive only as comments over
+  `DUNGEON_FLOORS` (`dungeon-registry.ts:167-182`, the old eight acts).
+
+---
+
+## §3 The HUD: layout, region by region
+
+Mapped to `assets/ref-dungeon-hud.png`, as revised after the owner's
+2026-11-03 playtest (the "2026-11-03 pass" notes below). Lengths are
+design-space px (1920×1080) unless a piece is a canvas sibling (§7).
+
+```
+┌───────────────────────────────────────────────────────────────────────┐
+│ [A] status panel         [B] Floor 2 · Turn 44          [C] minimap   │
+│ ┌──────────────────┐                                   ┌──────────┐  │
+│ │ ⟂ Exploring       │                                   │          │  │
+│ │ (weather) (status)│                                   └──────────┘  │
+│ └──────────────────┘                                                  │
+│                         (the dungeon)                                 │
+│                                                       [D] REQUESTS 0/8│
+│ ┌[F] LOG ────── ˅┐  [A'] Team · 2 ˅ ┌card┐┌card┐          [E] ◎ Face Z│
+│ │ HP +3, Atk +2 …│  ┌[G] portrait┬[H] moves 1–4 ────┬[I] items┬[J]┐  │
+│ │ Mira: hello    │  │ ◉ Turtwig  │ Tackle │ Withdraw│ ▢▢▢▢   │ 🎒 │  │
+│ │[Quick][Enter to chat][⌨][➤]│ EXP ▬ BELLY ▬│ … │ ▢▢▢▢   │ … │  │
+│ └────────────────┘  └────────────┴────────┴─────────┴────────┴───┘  │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+**The family.** Every panel is `_dungeon-hud-chrome.scss`'s `panel-frame`:
+a dark-blue gradient (`--dhud-panel-top` to `--dhud-panel-bg`), a 1px soft
+frame (`--dhud-frame-soft`), a 12px radius. Bars (`bar-track`/`bar-fill`)
+and chips are fully rounded. No emoji anywhere in the HUD: icons are
+`app-hud-icon` (inline 16-unit SVGs in `currentColor`, always decorative,
+never carrying a meaning their words do not). Every text colour is held to
+4.5:1 on the gradient's light end over a white floor
+(`ui-colours.config.spec.ts`).
+
+### [A] Status panel, top-left (2026-11-03 pass: "one combined panel")
+
+The old "In combat"/"Exploring" banner, the weather and status chips and
+the multiplayer rail are ONE panel (`app-party-sidebar part="rail"`):
+
+- a state line: icon + word, **Exploring** / **In combat** / **Down** (the
+  down line says what revives you); multiplayer adds the round, whose turn,
+  "Enemy near" and the sync chip;
+- the leader's conditions: the weather chip and status chips (icon + text);
+- the buffered-action chip; multiplayer adds the host line (crown icon) and
+  the Status / Co-op / Forfeit buttons.
+
+### [A'] Team cards, above the bottom bar (2026-11-03 pass)
+
+The teammate cards (`app-party-sidebar part="team"`, `data-hud-group="party"`)
+moved from the top-left to a collapsible strip directly above the bottom
+bar, left-aligned with it. Its fold is a tab on top ("Team · n", chevron;
+`P` still folds it). One card per teammate other than the leader: local
+allies (`store.allyEntities()`) first, then multiplayer peers
+(`PartySessionService.peers()`). A card: round portrait, name, level, HP bar
++ numerals, status chips; peers add the host crown, the ping chip and the
+location line (§8). A downed teammate's portrait is greyscale with a "Down"
+chip (text, not just grey). Collapsed: portrait + HP bar per card.
+
+### [B] Floor and turn pill, top-centre
+
+`Floor {{n}}/{{total}} · Turn {{t}}`, where `total` is `def.floors + 1`
+(boss floor included). **2026-11-03 pass:** the total is shown only once
+the local save has cleared the dungeon (`floorCountKnown` in
+`shared/lib/dungeon/floor-reveal.ts`, the gate's own rule); before that it
+reads `Floor n · Turn t`. The tutorial's two floors are the whole of it and
+always show their total; the Pit and raids never have one. `role="status"`
+is **not** put on it (the turn changes every step; see §6.1).
+
+### [C] Minimap, top-right (Owner: "The minimap preview being in the top right")
+
+The existing canvas component in the top-right grid cell. Three sizes,
+cycled by `M` / pad View (Back): **small** (default), **large**, **hidden**.
+Persisted (§3.1). The toolbar's map button is gone (2026-11-03 pass); M is
+the way.
+
+### [D] Requests tracker, right edge above the bar
+
+The reference's "REQUESTS 0/3" card: a header `Requests {{done}}/{{taken}}`
+plus the objective lines it lists today, collapsible (chevron, `J`). The
+count is *objectives done / missions taken into this run*. With none taken
+it says "No requests taken. The square's board has some."
+
+### [E] HUD toolbar: Face only (2026-11-03 pass)
+
+"All the buttons aren't even needed … the Face button is helpful though."
+The toolbar is one `aria-pressed` toggle, **Face in place**, at the right
+end of the strip above the bar, still a `libRovingToolbar` named "HUD view"
+(HUD focus mode's first group). Beside its word it draws the input that does
+the same thing, `app-input-glyph` (`shared/components/input-glyph/`): a **Z**
+key cap on a keyboard (C and R also work; `aria-keyshortcuts="Z C R"`), the
+pad's yellow **Y** once a pad is in use, nothing on touch. No conflicts:
+the floor's `dhud.*` keys are digits, M, P, L, J and F6; Y is the move
+wheel's up spoke only while the wheel is open. The glyph component is
+reusable for any control that wants its key drawn.
+
+### [F] Log + chat, bottom-left (2026-11-03 pass: "one panel")
+
+The chat widget's dungeon transcript (chat and log are one transcript), as
+ONE HUD panel docked in the HUD dock's start lane, resting **and** composing
+(touch keeps its own corner):
+
+- head: the word "Log" and, top-right, the **fold arrow** (newest line only /
+  all; `L` too). No close button: Esc, pad B or sending puts the composer
+  away and the panel stays.
+- the transcript: scrollable with the wheel (the panel takes pointer
+  events, and the scene only answers a wheel over the canvas,
+  `shared/lib/dungeon/wheel-target.ts`, so scrolling the log or Quick Chat
+  never says "Your eyes won't pull that far"); a thin game scrollbar; no idle
+  fade on a floor.
+- footer: **the chat input**, always there: Quick Chat, the field ("Press
+  Enter to chat"; a click or tap on it opens it too), the on-screen keyboard
+  and send as small icon buttons. A sent line lands in the transcript.
+- **Line styling:** §5.
+
+### [G] Leader portrait block, bottom bar left
+
+- 96px portrait in a ring; the **ring is the HP meter** (a conic arc,
+  `--dhud-hp-*` tones) *and* the numerals sit under it, so HP never depends
+  on reading an arc.
+- Name, level pill, mega and shiny marks.
+- **EXP bar** (light blue, `--dhud-exp`) and **Belly bar** (burnt orange,
+  `--dhud-belly`): rounded, each a label/value row over a full-width track.
+- The leader's conditions moved to [A].
+
+### [H] Move cards, bottom bar centre
+
+Four cards on a fixed five-row grid so every card's sections line up whatever
+their text (2026-11-03 pass: "Physical · power" wrapping pushed the rest):
+1. slot key, move name, linked mark (link icon);
+2. type chip and range ("Front", "Self", "Room");
+3. category and power (`—` when it has none);
+4. `PP cur/max` and the state word (Sealed / No PP / Allies in range);
+5. PP pips.
+
+Rows never wrap (ellipsis; the key ring never clips). The bottom bar is ~15%
+wider than before: cards are `width: 210px` (a width, not a basis, so the bar
+sizes to them), giving to a 140px floor beside the log while the leader block
+and quick items keep their size (about 170px each at 1080p). Click/tap or key 1–4 casts through `submitAction`; the wheel
+stays. An empty slot is a dashed card that says "Empty".
+
+### [I] Item quick slots, bottom bar right
+
+Eight slots (2×4): the first eight *usable* stacks in the bag's own order,
+each `app-item-icon` with a count badge. Click/tap uses it on the leader;
+Shift+1…8 uses slot n. A throwable opens the throw page.
+
+### [J] Bag and menu buttons, bottom bar far right
+
+**Bag** opens the ground menu on its items page; **Menu** opens the main
+page. **2026-11-03 pass:** Bag is disabled ("The bag is empty") while the bag
+is empty, and the menu's Items row is greyed out the same way.
+
+### The ground menu's main page (2026-11-03 pass)
+
+Moves, Items, Party, Co-op, Options (then Rest, Mega, the tutorial skip when
+they apply):
+
+- **Wait** is gone (the only voluntary turn-pass; nothing else used the
+  row). **Throw** is gone: choose the item, then Throw (its submenu is Use /
+  Give / Throw; throw-only ammunition opens the Throw page directly).
+- **Status** moved into **Party**: every member's submenu starts with
+  Status. The leader and allies open the Status panel on that body; online
+  teammates (listed after the team, "Name (Species)", "Online") open the
+  co-op status screen, fed from their own presence.
+- **Co-op Status** reads **Co-op**.
+- **Unstuck** (the softlock rescue) moved to **Options**, shown only while a
+  floor is live (`app-unstuck-row`): same run, same cooldown, same log line.
+
+### 3.1 Fold and size state
+
+One new pref object, **Proposed** in `UiSettingsService`
+(`pmd:ui-settings`), not the save (it is per-device, like UI scale):
+
+```ts
+interface DungeonHudPrefs {
+    partyCards: 'expanded' | 'collapsed';
+    log: 'expanded' | 'collapsed';
+    requests: 'expanded' | 'collapsed';
+    minimap: 'small' | 'large' | 'hidden';
+}
+```
+
+Defaults: everything expanded, minimap small; on a phone layout the party
+cards and log default to collapsed. Reads go through try/catch like the
+other prefs.
+
+---
+
+## §4 The Dungeon Gate: layout, region by region
+
+Mapped to `assets/ref-dungeon-gate.png`. The gate becomes a **CDK pane
+through `DialogService`**, chromed by `PmdDialogFrameComponent`, so it is in
+*screen space, zoomed* (§7): author real px.
+
+```
+┌ [K] ◎ Set Out Exploring     [M] Requests 2/8                    [X] ┐
+├[N] rail ────┬[O] list ────────────────────┬[P] detail ─────────────────────────────┤
+│★ Featured   │ CONTINUE THE STORY          │ [banner art]  STORY · CURRENT CHAPTER  │
+│▤ Story · A2 │ ▣ The Thickets  12 notices  │ The Thickets                           │
+│◎ Free expl. │ EVENT                       │ Chapter 1 · Them Again · Act I         │
+│⌂ Base camps │ ▣ The Underside   EVENT     │ [3 floors][Lv 3–5][Lv 8 cap]           │
+│✦ Events     │ REQUESTS ON THE BOARD       │ LOCAL WILDLIFE                         │
+│⚔ Raids      │ ▣ The Thickets  ONGOING     │ Common    ▣▣▣▣▣▣▣▣                     │
+│◈ Regions    │ COMING SOON                 │ Uncommon  ▣                            │
+│             │ ▣ Thunderstruck Plain       │ Rare      ?                            │
+│ FILTER      │                             │ Very rare ?                            │
+│ ☐ with      │                             │ [Recruiting][Monster House][Story]     │
+│   notices   │                             │ REQUESTS FOR THIS PLACE                │
+│             │                             │ ▤ Drive off 1 Rattata     On the board │
+├[Q] SETTING OUT: ▣ Turtwig Lv6  ▣ Bulbasaur Lv6   · rules line   [Play Together][▶ Enter]┤
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 4.0 Decided 2026-11-03 after the owner's playtest (supersedes the sketch above where they differ)
+
+Built the same day (`set-out-dialog/**`, `overlays/world-map/gate-map.component.ts`):
+
+1. **One surface.** A **List / Map** toggle in the header (two `aria-pressed`
+   buttons, `data-set-out-view`); pressing one never moves focus. The Map
+   view (`app-gate-map`) draws the painting, the region nodes with their
+   animated icons, the story route (always on, subtle: 8px at 0.7 opacity)
+   and its beacons; the act banners are gone and so is the Story checkbox
+   (dropped, not restyled). Moving over or onto a node selects it (the
+   detail follows); activating a region node switches to the List view on
+   Free Exploration **scoped** to that region (a removable "{{region}} ✕"
+   chip), focus on its first open place; the Pit and Raid nodes open their
+   rows on Events. The doc 41 overlay, its own dungeon list (the region
+   panel, `DungeonSelectDialogComponent`) and `StoryRouteStateService` are
+   deleted; `WorldMapService.openGate()` is the door and `isOpen`/`close()`
+   track the gate. "How do I get back from the map?": you never leave.
+2. **Rail**: vertical on every desktop (the breakpoint is the pane's own
+   width, `setOutLayoutFor`: ≥560 zoomed px, which a 1080p screen (≈614) and
+   the owner's 1440p (≈710) both clear; a phone below pages list then
+   detail). Tabs: **Story, Free Exploration, Events** (Regions stays dormant
+   until a region has a map). Default: Story when a story scene waits in an
+   open place of the current act (`storyWaiting`), else Free Exploration.
+   An empty tab is hidden. Featured is gone, and Raids folded into Events
+   with type chips (All / Events / Raids / Trials, shown when two or more
+   kinds are on).
+3. **Nesting**: regions (and Story's acts, and routes) are fold headers
+   styled as labels; places sit indented under them with a guide line
+   (`data-depth` 0/1/2, the indent a margin). Rows are one fixed 36px
+   stride (places and headers alike: 5px padding on every side, the inset
+   focus ring's clearance), a 32×24 thumbnail, 12px name, 10px line: five
+   rows at 1080p (the short-pane chrome, `setOutShortFor` < 350 zoomed px,
+   folds the footer to one line), six at 1440p, two on a phone held
+   sideways.
+4. **Filter**: "Has requests" (was "Places with notices"), a pressed-state
+   chip over the list on Story and Free Exploration; the filter rows' padding
+   went with the rail's old filter box.
+5. **Emblem**: a 16×16 pixel signpost (inline SVG, crispEdges, drawn at 32px)
+   replaces the compass, centred in the header.
+6. **No focus hijack**: choosing a place marks it (gold edge, Back appears)
+   and leaves focus on the row; activating the chosen row again (A, Enter,
+   a click) enters, guarded by `guardConfirm`. Under the recommended level,
+   Enter asks in `DialogService.confirm({ defaultTo: 'cancel' })`, the old
+   focus-on-Back rule kept only inside that question. The only focus moves
+   left are where the focused element disappears (a phone's detail page, a
+   map node).
+7. **Floors hidden until the first clear**: ONE helper,
+   `shared/lib/dungeon/floor-reveal.ts` (`floorCountKnown(id, reads)`,
+   `revealsFloorCount(cleared)`, `revealedFloorTotal(total, run)`), read by
+   the gate's Floors tile ("Unknown until cleared") and the HUD floor pill.
+8. **Requests stay fresh**: the gate re-reads the save's missions and its
+   story quests whenever a board it opened closes and after taking quests
+   (`refreshRequests`), so a quest abandoned on the board can be taken again
+   at once (the playtest bug).
+9. **Detail**: one scroller with a "More below ▾" fade while content waits
+   under the fold; tighter banner and tiles. **Footer**: one row, 28px faces,
+   Enter's triangle drawn (SVG, vertically centred) with a 6px gap.
+
+### [K] Header
+
+Compass icon, title "Set Out Exploring" (`pmdDialogHeader`, the shared
+`h2.title`), subtitle "Choose a place. Prepare your team. Off you go."
+(reference copy, i18n-keyed). The frame's X is the one Close (#3392's rule).
+
+### [L] Difficulty: removed
+
+The game has no difficulty levels (owner, 2026-11-03, §13 Q1).
+
+### [M] Requests taken
+
+`taken / BOARD.maxAcceptedMissions` with a board icon; `role="status"` is not
+needed (it only changes when you take one, which already announces). Count
+source: missions with `status === 'accepted'`
+(`dungeon-select-dialog.component.ts:1925-1934`).
+
+### [N] Category rail (Owner: "A left side section with …")
+
+A vertical tab list (Angular Aria tabs pattern,
+`guidelines/frontend/a11y/angular-aria/tabs.md`; the local `pmd-tab-strip`
+in its vertical form until ngx-ui owns one). Each tab is an icon + name +
+one-line state, as in the reference:
+
+| Tab | Second line | Contents of [O] |
+|---|---|---|
+| **Featured** | "Pick up here" | Continue the story (the next dungeon holding an unplayed beat of the pinned campaign), live events, places with requests you took, the weekly raid if unclaimed. At most 6 rows |
+| **Story** | "Act 2 · The Toll" (from the pinned campaign) | The pinned campaign's acts as groups; each act lists its dungeons, **bold = required** (doc 68 §1), with the story beacon (doc 68 §3.6) on any with an unplayed scene. Locked acts show "Locked" + the hint; unshipped ones "Coming soon" |
+| **Free Exploration** | "All open places" | Today's list: every unlocked dungeon grouped by region (and lateral route), the existing `DungeonRow` data |
+| **Base Camps** | "{{n}} owned" | Owned camps (doc 65), each with its habitat art and resident count; Enter = visit the camp (§13 Q3) |
+| **Events** | "Open" / "Nothing on" | Time-boxed entries from a new `GATE_EVENTS` registry (§10.5); the first real one is doc 68 §2.6's Jirachi countdown |
+| **Raids** | "Weekly: {{boss}}" | The weekly raid (`RaidScheduleService.current`, `raid-schedule.service.ts:54`) and the Pit of 104 Trials (`pit-config.ts:18-26`) as "Trials" |
+| **Regions** | "{{n}} to visit" | Every region with its animated icon (§8.2) and two actions: **Visit [region]** and **Enter a dungeon** (doc 68 §5). Before a region has a map, Visit is absent, not disabled |
+
+Under the rail: the reference's **Filter** box, one checkbox, "Places with
+notices" (requests on the board for that dungeon), applies to Story and Free
+Exploration. Remembered per device.
+
+Owner: "they might not all be map nodes anymore". So the rail is the
+primary navigation and the map becomes one view (§9), not the door.
+
+### [O] Place list
+
+`appPmdCursorList` rows (`shared/components/cursor-list/pmd-cursor-list.directive.ts`),
+with section headers as in the reference (Featured, Requests on the board,
+Coming soon). A row:
+
+- **thumbnail** 64×48: the dungeon's tileset thumbnail (§10.4); before those
+  exist, the boss portrait once cleared, else the region icon;
+- kicker line in a category colour **plus** its word ("CONTINUE THE STORY",
+  "EVENT", "ONGOING"): the word carries the meaning;
+- name (bold), then `Ch. / Act · floors · Lv min–max`;
+- right chips: `N notices`, ★ cleared, story beacon, lock + reason. A locked
+  place says why in words (today's `lockLabel`).
+
+### [P] Detail pane
+
+For the selected row (selection, not activation, updates it):
+
+1. **Banner**: the thumbnail scaled up behind the title, the kicker chips
+   ("STORY", "CURRENT CHAPTER") and the subtitle `Chapter / Act` line.
+2. **Fact tiles**: floors (`Depth`), enemy level range (`Wild`), team level
+   cap (only when `firstClearCapPreview` applies,
+   `dungeon-entry-info.ts:57,96`; otherwise the tile reads "No level cap").
+   Boss tile after the first clear (today's rule).
+3. **Local wildlife** (§4.1).
+4. **Flag chips**, each icon + text: "Recruiting possible" (false in the Pit,
+   "Boss only" in a raid, `raid-config.ts:134`); "A Monster House may be
+   hiding here" (all regular dungeons today, the 20% global,
+   `dungeon-generator.ts:161`; per-dungeon data is §12); "The story moves on
+   when you clear it" (a beat homed here, not yet played).
+5. **Requests for this place**: the board notices and accepted missions
+   whose `dungeonId` is this one, one row each with a state on the right
+   ("Taken", "On the board"). Activating a row on the board opens the board
+   dialog scoped to it (a second door that the board would not refuse, doc 59
+   §2 rule 4).
+6. **Story quests** and **rules** as today's pane has them, below.
+
+### [Q] Footer: Setting out
+
+- **Party cards**: portrait + name + level for each member who will go (local
+  party, then online entrants, as today's pane computes), read-only (doc 59
+  §3.1). A member who cannot go says why on the card.
+- The rules line ("Fainting sends the team back … with an empty bag; the
+  team and recruits stay.") from today's rules text.
+- **Play Together** (secondary): opens the existing party dialog
+  (`party-dialog.component.ts`), the same surface as Chimecho (§13 Q3,
+  approved). The party strip lists everyone who will embark, multiplayer
+  members included, and has an **Invite** button for players in your
+  Zosma world room (§13 Q3).
+- **Enter** (primary, the reference's gold "Leave"; we keep "Enter" as the
+  verb, Proposed: "Leave" reads as "cancel"). Keeps the two-step
+  `guardConfirm` and the under-level focus-on-Cancel rule (`:1584`).
+
+### 4.1 Local wildlife: the reveal rule
+
+**Tiers.** There is no rarity field; `SpawnEntry` has only `weight`
+(`dungeon-registry.ts:39-54`). A new pure function derives tiers:
+
+```ts
+// shared/lib/dungeon/wildlife/wildlife-tiers.ts (new)
+export type WildTier = 'common' | 'uncommon' | 'rare' | 'veryRare';
+export function wildlifeTiers(dungeonId: string): readonly { species: string; tier: WildTier }[];
+```
+
+- For each floor `f` of the dungeon, a species' share is
+  `weight / Σ weights of entries live on f` (an entry without `floors` is
+  live on every floor). Its **dungeon share** is the mean over floors where
+  the dungeon spawns anything; a species absent on a floor contributes 0.
+- `r = share / max share in the dungeon`. **Common** `r > 0.5`, **uncommon**
+  `r ≥ 0.2`, **rare** `r ≥ 0.08`, **very rare** below. The cut points live in
+  `BALANCE.gate.wildlifeTierCuts`. Checked against both table shapes: the
+  generator's 10/5/1 (`scripts/generate-spawn-tables.ts:262-266`) gives
+  common / uncommon / rare; EoS percentages such as 30/20/10/5/2 give
+  common, common, uncommon, rare, very rare.
+- The boss is excluded; species without a sprite are already out of pools
+  (`hasSprite`).
+- Pit: "Changes every five floors" instead of a list. Raid: the source
+  dungeon's pool at the raid's band.
+
+**Reveal (Owner).** Common and uncommon show their portraits always. Rare and
+very rare show **one "?" tile per tier** until `ProgressService.isCleared(id)`
+(`core/services/progress/progress.service.ts:109`); after the first clear
+every species shows. **Proposed:** one "?" per tier rather than one per
+species, so the count is not spoiled either. In a party, the local player's
+own clear decides (no peer data needed, no leak). A tier with no species is
+omitted, not shown empty.
+
+**Async loading (Owner).** The tables are already in the main bundle
+(`dungeon-spawn-tables.generated.ts`, imported by
+`dungeon-run.service.ts:19`), so the tier maths is synchronous and cheap
+(memoised per dungeon). What is async is the **faces**: the pane uses an
+Angular `resource()` keyed on the selected dungeon that asks
+`SpeciesArtCache.load` (`shared/components/species-art-note/species-art-cache.ts:21`)
+for the visible species; tiles render as skeletons with the species' name
+for screen readers, and fill as faces arrive. Changing the selection aborts
+the previous request's pending faces (the cache keeps what landed).
+`app-pokemon-icon` (`shared/components/pokemon-icon/pokemon-icon.component.ts`)
+already draws the "?" placeholder, but it requires a `level`; the wildlife
+tile is a small new component that wraps the same portrait URL without one.
+
+---
+
+## §5 The log: colour and bold that still mean something without colour
+
+**Owner:** "more colored and bolded and makes it easy to see what is going on."
+
+### 5.1 The data change
+
+`LogLine` stays `{key, params}` and keeps render-time translation (CLAUDE.md
+"Content rules"). Two additive pieces:
+
+1. **An entity reference param.** `LogParamValue` gains
+   `{ ref: 'self' | 'ally' | 'foe' | 'peer' | 'neutral'; name: string }`.
+   The engine already knows the side when it writes `{{name}}`; call sites
+   switch one at a time (the plain string still renders, uncoloured).
+2. **A tone per line**, derived, not stored: from the key family
+   (`dungeon.log.<family>.*`, 27 families in `en.json`, e.g. `combat`,
+   `status`, `exp`, `recruit`, `item`, `belly`, `trap`) through one table,
+   `LOG_TONES` in a new `log-tone.ts`: `hit`, `hurt` (self or ally took
+   damage), `heal`, `status`, `levelUp`, `reward` (item, money, recruit),
+   `danger` (belly empty, ally down, trap), `info`. A call site can override
+   with an explicit `tone`.
+
+### 5.2 Rendering
+
+Translate with each param replaced by a sentinel, split on sentinels, render
+segments: an entity segment is `<b>` + its side class, a number segment is
+`<b>`. The line gets a **leading tone glyph** (an inline SVG,
+`aria-hidden`, since the sentence already says what happened) and a
+`data-tone` for its colour. Older lines dim, but only to the floor in §6.3.
+
+| Element | Weight | Colour token (new where marked) |
+|---|---|---|
+| Your leader's name | bold | `--pmd-gold` |
+| Ally name | bold | `--pmd-ok` |
+| Peer name | bold | `--pmd-info` (as chat names today) |
+| Foe name | bold | `--dhud-log-foe` (new, ~#ff9e8f) |
+| Numbers (damage, HP, EXP) | bold | inherit the line |
+| `levelUp`, `reward` lines | regular | `--pmd-gold` text, ▲ / ✦ glyph |
+| `hurt`, `danger` lines | regular | `--dhud-log-danger` (new) text, ! glyph |
+| `heal` | regular | `--pmd-ok`, ✚ glyph |
+| `status` | regular | the status's own chip colour if it passes, else `--pmd-warn` |
+
+**Not by colour alone (SC 1.4.1).** Every coloured meaning is also in the
+words (the sentence names who and what), in weight (names are bold whatever
+their side), and in the glyph's shape. A player who sees no colour loses
+nothing they need.
+
+---
+
+## §6 Accessibility, per panel
+
+### 6.1 Screen readers
+
+| Panel | Name / role | What is spoken, and when |
+|---|---|---|
+| Party cards [A] | `region` "Team", each card a `group` named by the teammate | Nothing live per card (HP changes every turn). Changes that matter go to the HUD announcer: "{{name}} is down", "{{name}} is at low HP" (once per crossing of 25%), "{{peer}} went to Saltlight" |
+| Floor pill [B] | plain text | Floor change is already announced by the floor card; turn count is not announced |
+| Minimap [C] | `img`, name "Map: {{explored}}% explored, stairs found / not found" | Not live |
+| Requests [D] | `region` "Requests", list of objectives | "Request done: {{label}}" through the announcer |
+| Toolbar [E] | `toolbar` "HUD view" | Buttons say their state: "Party cards, expanded" (`aria-expanded`) |
+| Log [F] | `role="log"`, focusable, scrollable | See below |
+| Leader block [G] | `region` "{{name}}, you" | HP/belly meters keep `role="img"` + label; low HP and hunger thresholds go to the announcer |
+| Move cards [H] | `toolbar` "Moves", each a `libGameBtn` | Name reads "1, Tackle, Normal, Front, Physical 35, 35 of 35 PP"; sealed/no-PP states in the name |
+| Item slots [I] | `toolbar` "Quick items" | "Oran Berry, 3, Shift+1" |
+| Bag/Menu [J] | buttons | |
+
+**The HUD announcer.** One visually-hidden `role="status"` (polite) owned by
+the HUD overlay, rate-limited to one message per 700ms with coalescing (the
+last of a burst wins, except `danger`, which queues). **The log stays
+`aria-live="off"`** as today: a dungeon writes several lines a turn and a
+live log is unusable. Instead, a new setting **"Read battle log aloud: Off /
+Important / Everything"** (default *Important*) forwards lines whose tone is
+`danger`, `levelUp`, `reward` or `hurt`-to-self to the announcer;
+*Everything* forwards all, coalesced. The log itself is reviewable: focus
+it (§6.2) and read with arrow keys like any `role="log"`.
+
+### 6.2 Keyboard, pad, touch
+
+**Focus model.** Gameplay keeps the keyboard; the HUD is not in the Tab
+order while walking (Tab is the ground menu's, and must stay so). A new
+**HUD focus mode**: `F6` (keyboard) or pad **R3** enters it, putting focus on
+the toolbar [E]; `F6` cycles panel groups (toolbar → moves → items → bag/menu
+→ party cards → requests → log → back to the game), arrows move within a
+group (roving tabindex), Enter/A activates, Esc/B returns to the game. While
+in it, Phaser's walker input is suppressed through the existing flag pattern
+(`groundMenuOpen`, `moveWheelOpen`) with a new `hudFocusActive`. The scoped
+keyboard capture (`shared/lib/input/scope-phaser-keyboard.ts`) already lets
+the focused control keep its keys.
+
+**Direct keys** (a new `dungeon` group in `INPUT_ACTIONS`, so all rebindable
+in the Controls dialog):
+
+| Action | Default key | Pad |
+|---|---|---|
+| Use move 1–4 | 1–4 | wheel (LT/RT hold) as today |
+| Use quick item 1–8 | Shift+1–8 | (menu) |
+| Minimap size | M | View/Back |
+| Fold party cards | P | |
+| Fold log | L | |
+| Fold requests | J | |
+| HUD focus mode | F6 | R3 |
+
+The ground menu (Tab/Esc/Start/X) and wheel (Q/LT/RT) are unchanged. Every
+on-screen key hint names the bound key and the pad button.
+
+**Touch.** Every toolbar button, move card, item slot, fold chevron and the
+Bag/Menu buttons are ≥ 44×44 CSS px (the deck's floor). A tap on a move card
+casts it with the same two-step friendly-fire confirm the wheel uses
+(`friendly-fire-confirm.ts`). The fold chevrons are the touch player's way to
+fold.
+
+**Gate.** Rail: Up/Down within the rail, Right/Enter moves to the list.
+List: the cursor list's paging (doc 59 §3.5: LB/RB or PgUp/PgDn page the
+active list); Left returns to the rail. **LB/RB with focus anywhere cycle
+the rail's tabs** (Proposed; matches the paging rule's "acts on the active
+list"). Tab order: header → difficulty → rail → filter → list → detail
+(a focusable scroll region, `data-lib-focus-target`) → footer buttons.
+Detail pane's request rows are buttons. Pad: A select / enter, B back/close,
+X Play Together, Y open the selected region's Visit. All prompts name the
+key and the button.
+
+### 6.3 Contrast and motion
+
+- Every new text token is held to **4.5:1** (bold names too: they are below
+  the 18.66px-bold large-text size) against `--dhud-log-bg` and
+  `--dhud-panel-bg` **composited over pure white** (the existing rule in
+  `ui-colours.config.spec.ts`). The new tokens (`--dhud-log-foe`,
+  `--dhud-log-danger`) join that spec. Dimmed older lines and the idle fade
+  stop at 4.5:1, not at an opacity.
+- Non-text (meter fills, ring arc, type chips' edges, fold chevrons, the
+  minimap marks) at **3:1** (SC 1.4.11).
+- Focus: the game ring (`game-focus-ring()`) everywhere; the HUD root takes
+  `.lib-game-focus-strong` (over a busy game view). No component focus CSS
+  (`pmd/no-component-interaction-styles`).
+- `prefers-reduced-motion` and the in-game reduce-motion setting: the region
+  icons hold their first frame; the HP ring and meters snap; skeleton
+  shimmer is off.
+- SC 2.5.8 target size, SC 2.4.11 focus not obscured: the fold states must
+  never cover the focused element (the HUD announcer and the log do not
+  overlap the bar).
+
+---
+
+## §7 Scaling: `--ui-scale`, phones and landscape
+
+The model is `shared/config/ui-scale.config.ts`; nothing here adds a scale.
+
+| Piece | Mount | How it authors lengths |
+|---|---|---|
+| Party cards, floor pill, minimap, requests, **the bottom bar** (portrait, moves, items, toolbar, Bag/Menu) | inside `app-dungeon-hud-overlay` → design space | raw 1920×1080 px; font sizes × `--ui-font-scale`; no `vh`/`vw`, no `--ui-scale` |
+| Log | chat widget, canvas sibling | as today: one magnified font size on the host, everything else in `em` |
+| Touch deck, HUD dock | canvas siblings | as today |
+| Gate | CDK pane | real px; `zoom` applied by the pane; explicit unitless `line-height` (`UI_FONT_LINE_HEIGHT` for game-font text) |
+
+`ui-scale.config.spec.ts` sweeps canvas siblings; the bottom bar is in design
+space, so it does not add one.
+
+**Bottom-bar budget.** At 1920 design px: log 560, gap, portrait 300, moves
+4×190, items 4×64 + gaps, Bag/Menu 72. The bar is 150 tall; the overlay
+reserves it like `--hud-dock-block-size` today (`dungeon-hud-overlay.component.ts:83`).
+
+**Breakpoints** (`PhoneLayoutService.phone`, `UI_PHONE_LAYOUT_QUERY`,
+short side ≤ 500px):
+
+- **Desktop / tablet**: as §3.
+- **Phone, landscape (e.g. 844×390)**: the bar keeps the portrait block and
+  **2 move cards visible + a "More" card** that opens the wheel; item slots
+  collapse into the Bag button with a count. Party cards and log default
+  collapsed. Minimap defaults small. The touch deck keeps its corners; the
+  bar sits between them.
+- **Phone, portrait**: the bar is the portrait block only (moves by wheel,
+  items by Bag); party cards collapsed; log one line above the bar.
+- **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.
+
+**Gate breakpoints** (pane width in zoomed px): **≥ 1100** three columns;
+**700–1099** rail becomes a horizontal tab strip over the list, detail pane
+stays right; **< 700** rail as strip, list full width, selecting pushes the
+detail as a page with a Back button (focus goes to its heading; Back returns
+focus to the row). Doc 29 §6.1's row-budget lesson applies: the thumbnail row
+height is fixed, text clamps to two lines with the full name in the row's
+accessible name.
+
+---
+
+## §8 Multiplayer portraits and region-visit icons
+
+### 8.1 Peers in the HUD
+
+Peer cards [A] read `PeerPresence` (`core/services/party/party-session.service.ts:233-367`):
+`species`, `shiny`, `mega` (portrait), `level`, `hp/maxHp`, `st` (statuses,
+comma-joined; parse to chips with the same `STATUS_META`), `name`, rank
+badge, host. **Location today is coarse** (`PresenceLocation` = hub, dungeon,
+zone, plot, north, south, club, restaurant; `shared/config/scene-registry.ts:111-119`)
+and a dungeon shows only `B{floor}F`
+(`party-status-dialog.component.ts:508-515`). Doc 68 §5 wants
+"Saltlight", "Mt. Faraway B6F", "the square". That needs two optional
+presence fields (§12): `dungeonId` and `placeKey` (a region map / district
+id). Labels then come from one function, `locationLabelFor(presence)`, used
+by the HUD card, the party status dialog and the gate footer, so the three
+never disagree. In a shared run, peers are on your floor by construction; the
+location line shows only when it differs ("on B5F", "in town").
+
+The Zosma world presence strips `floor` and `hp`
+(`libs/pmd-contracts/src/world.ts:90-110`); strangers keep that rule. The new
+fields are party-room only.
+
+### 8.2 Region icons (Owner: "distinguishable icons/animated svgs … where its used")
+
+- **One icon per region** (the 10 `REGIONS`), plus Pit, Raid and Base Camp:
+  13 icons. Each is an **inline SVG component** (`app-region-icon`,
+  `[region]` input, sizes 16/24/32/48), animated with CSS on its own groups
+  (a 1.5-3s loop: waves lapping on the Sealed Coast, a wind streak on the
+  Spine of the Sky, a clock hand stutter on the Riven Hours …), static under
+  reduced motion.
+- **Distinguishable without colour**: each has a unique silhouette (the
+  world map's emblems' brief, doc 41 §4.3, is the starting sketch) and its
+  own hue; tested at 16px in greyscale.
+- **Decorative where a name is beside it** (`aria-hidden`), `role="img"` +
+  the region's name where it stands alone.
+- **Where it appears**: gate rail rows and the Regions tab, Story act group
+  headers, list row fallback thumbnails, the detail banner's chip, the
+  world map node (replacing the unpublished PNG emblems, or beside them:
+  §13 Q4), party cards' location line, the party status dialog, the loading
+  curtain's title card for a region map (doc 66), and the region map's own
+  board.
+- **Why SVG, not PNG strips**: crisp at every `--ui-magnification`, tiny,
+  themeable through tokens, and CSS animation pauses with reduced motion for
+  free. Pixel style is kept by drawing on a 32-unit grid with
+  `shape-rendering: crispEdges`.
+
+---
+
+## §9 A new gate map that follows the story (Owner: "a new dungeon gate map to more connect with the story")
+
+**Decided 2026-11-03 (§4.0 item 1):** the story layer is the gate's Map view, always on and subtle; no act banners, no toggle.
+
+The world map (doc 41) draws the graph of regions. **Proposed:** a **story
+layer** over the same painting, shown from the gate's **Story** tab with a
+"Map" toggle (list ↔ map), and from the Regions tab:
+
+- **The pinned campaign's route** drawn as a path through its regions in act
+  order (doc 68 §1: Hometown Wilds → Sealed Coast → Spine of the Sky →
+  Riven Hours → World's Edge), each segment labelled with its act, walked
+  segments solid, the next one dashed.
+- **Act banners** at each region: "Act 2 · The Toll", with required /
+  total dungeons cleared.
+- **Story beacons** (doc 68 §3.6's lamp) on any region holding an unplayed
+  scene; the pinned campaign's beacons bright, others dim (doc 68 §4).
+- **Region nodes get both actions** (doc 68 §5): Enter a dungeon (opens the
+  Story/Free list scoped to that region) and Visit [region] (when a map
+  exists).
+- **Your party** on it: a small portrait flag per member at their region
+  (from §8.1's `placeKey`).
+- Regions outside the pinned campaign stay drawn but desaturated (still
+  enterable: "Dungeons stay enterable from the plaza gate so nobody gets
+  lost", doc 68 §5).
+
+Data: a new `CAMPAIGN_ROUTE` per campaign (ordered `{act, regionId,
+dungeonIds, required}`) beside the campaign module, the single source for
+the Story tab, the map layer and the act card (doc 68 §3.6). Art: one
+overlay layer (path, banners, lamps) in SVG over the existing backdrop; no
+new painting is needed for v1. A repainted map with the act regions
+foregrounded is an art ticket for later (§11 G7).
+
+---
+
+## §10 Data the screens need: what exists, and what has to be made
+
+### 10.1 Exists
+
+| Need | Source |
+|---|---|
+| Spawn pools with weights and floor bands | `DUNGEON_SPAWN_TABLES` `shared/config/dungeon-spawn-tables.generated.ts:5`; `SpawnEntry` `dungeon-registry.ts:39-54`; floor filter `buildEnemyPool` `core/services/dungeon-run/dungeon-run.service.ts:853-883` |
+| First clear | `PmdProgress.clearedIds`, `firstClearedAt` `core/services/database/database.service.ts:399-415`; `ProgressService.clearedIds`/`isCleared` `progress.service.ts:52,109` |
+| Floors, levels, boss, band | `DungeonDef` `dungeon-registry.ts:104-127`, `DUNGEON_FLOORS` `:166-183`, `enemyLevelForFloor` `:297`, `bossLevel` `:308`, `recommendedLevel` `:345` |
+| Team level cap | `firstClearLevelCap` `shared/lib/dungeon/progression/first-clear-cap.ts:92`; previews `dungeon-entry-info.ts:57,96`; threshold `BALANCE.firstClearCapMinRecommendedLevel` `balance.config.ts:694` |
+| Accepted missions per dungeon | `dungeon-select-dialog.component.ts:1925-1934`; cap `BOARD.maxAcceptedMissions` `balance.config.ts:4888-4891` |
+| Story quests per dungeon | `shared/config/story-quests.ts:14-35`, `availableStoryQuests` `:487` |
+| Story beats homed in a dungeon | `StoryBeatDef.home` `shared/lib/story/campaign.ts:43-87`; Act 1 anchors `campaigns/act1.campaign.ts:69-149`; `StoryStateService.hasBeat` `:136` |
+| Regions, threads, placements, gates | `regions.config.ts:63-118`, `:133`, `:288`, `:545`; `ProgressionService` `progression.service.ts:65-101` |
+| Raid, Pit | `RAID_SCHEDULE` `libs/pmd-contracts/src/raid-gen.ts:65`; `RaidScheduleService.current` `:54`; `raid-config.ts:51-101`; `pit-config.ts:18-50` |
+| Base camps | `camps.config.ts:33-125`; `habitatOf` `shared/lib/camps/camp-housing.ts:71`; doc 65 §5 |
+| Portraits | `loadSpeciesPortraitUrl`/`loadSpeciesArt` `shared/lib/dungeon/dungeon-player/species-portrait.ts:67,76`; `PortraitLoaderService` `portrait-loader.service.ts:33` (URL shape `:53-57`); `SpeciesArtCache` `species-art-cache.ts:21`; `app-pokemon-icon` |
+| Moves | `PMDMove` `shared/lib/pokemon-data/pmd-types.ts:4-46`; `moveDetails` `pmd-move-adapter.ts:251-282`; range keys `move-details.component.ts:8,11` |
+| Items | `ITEM_REGISTRY` `shared/config/item-registry.ts:681`, `ItemDef` `:201`; icons `item/<texture>.png` `shared/lib/items/item-icon.ts:40`; `app-item-icon` |
+| Type colours | `TYPE_COLOURS`, `typeChipColours` `shared/config/type-colours.config.ts:7,47`; `app-type-chip` |
+| EXP | `EntityStats.xp` `entity-types.ts:322`; `levelForXp` `xp-engine.ts:52` |
+| Peer state | `PeerPresence` `party-session.service.ts:233-367`; `peers` `:803`; `party-status.ts:78-130` |
+| Log lines | `LogLine` `log-line.ts:36-39`; `addMessage` `dungeon-turn.store.ts:421` |
+| HUD tokens | `src/styles.scss:70-135` (`--pmd-*`, `--hud-panel-*`, `--dhud-*`); `_dungeon-hud-chrome.scss` mixins |
+
+### 10.2 Does not exist (the screens need it)
+
+| # | Missing | Proposed home | Blocks |
+|---|---|---|---|
+| D1 | **Wildlife rarity tiers** | `wildlifeTiers()` (§4.1), derived from weights; cut points in `BALANCE.gate` | gate wildlife |
+| D2 | **Dungeon → campaign act** | `CAMPAIGN_ROUTE` per campaign (§9); Act 1 from `act1.campaign.ts`, Acts 2-4 from doc 68 §1 as each act is approved | Story tab, Featured, map layer |
+| D3 | **Per-dungeon thumbnail art** | `feature/gate/thumb/<tileset>.png` (128×96), cut offline from each tileset's atlas by a script; fallback chain in §4 [O] | list rows, banner |
+| D4 | **Events registry** | `GATE_EVENTS`: `{id, kind, startsAt, endsAt (server day), dungeonId?, titleKey, iconKey}`, read on the server game day (doc 68: Jirachi on the server clock) | Events tab |
+| D5 | **Difficulty** setting | none until §13 Q1 | [L] |
+| D6 | **Peer location detail** | presence fields `dungeonId?`, `placeKey?` + `parse.ts` validator + `locationLabelFor` | location lines, map flags |
+| D7 | **Region maps** | doc 68 §5 / §3.2 item 2 (Saltlight, Skyreach Steps as `DistrictScene` + Zosma rooms) | Visit [region] |
+| D8 | **Region icons** (animated SVG) | `app-region-icon` + 13 SVGs | §8.2 everywhere |
+| D9 | **Log entity refs and tones** | `LogParamValue` ref variant + `LOG_TONES` | §5 |
+| D10 | **HUD prefs** | `DungeonHudPrefs` in `UiSettingsService` | folds, minimap size |
+| D11 | **Dungeon input group** | `INPUT_ACTIONS` `dungeon` group | 1-4, Shift+1-8, M/P/L/J, F6 |
+| D12 | Per-dungeon **recruit** and **monster house** flags | `DungeonDef` optional `recruit?: 'yes'|'boss'|'no'`, `monsterHouse?: number`; the generator reads the latter. Until then the chips use the global rules | flag chips (accurate per dungeon) |
+| D13 | **Quick-slot pinning** (v2) | a save field (needs a schema bump) or a per-device pref | pinned [I] |
+| D14 | Dungeon **name i18n** | `DungeonDef.displayName` is English only. Not required (doc 68: English only for new acts); noted | es/ja gate |
+| D15 | A **"seen" dex** | not needed: the reveal is tied to the clear (Owner rule). Noted because a later "seen in the wild" reveal would need it | none |
+| D16 | **Story descent length** ("Story: N of M floors", doc 71 §15 items 3 and 4) | `storyDescentFor(dungeonId, beat)` in `story-descents.config.ts` (the floors) and the director's `bossBeatAt(dungeonId)` (whether the descent applies now); the full depth is the registry's `floors + 1`. TODO: the detail pane's `Depth` tile and the Story row say both while a descent applies (eight Act 4 dungeons; the Silent Chasm's is 40 of 99). Today only the Keeper floor's log line says it | Story tab, [P] Depth tile |
+
+---
+
+## §11 Phased plan: independently mergeable tickets
+
+Each ticket names its narrow `touches`. All paths under `src/app/` unless
+written in full. Every ticket follows the app's checklist (lint, typecheck,
+`test:dir` while iterating, one full `pnpm run test`), adds i18n keys with an
+English row (`i18n-keys.spec.ts`), and keeps `combat-replay.golden.spec.ts`
+green. UI tickets prove keyboard, pad and screen-reader paths in specs; e2e
+changes go into an existing probe (`ui-scale-probe` for layout), not a new
+file (CLAUDE.md "A browser test has to need a browser").
+
+### Phase 0: foundations (no visible change; parallel)
+
+| # | Ticket | Touches | Depends |
+|---|---|---|---|
+| F1 | **Built 2026-11-03.** `wildlifeTiers()` + `BALANCE.gate.wildlifeTierCuts` + table spec over every registry dungeon (each has ≥1 common; no species twice). Also exports the pure `tierWildlife(table, floors)`; sprite-less species are dropped exactly as `buildEnemyPool` drops them | `shared/lib/dungeon/wildlife/**` (new), `shared/config/balance.config.ts` | — |
+| F2 | **Built 2026-11-03.** Log entity refs + `LOG_TONES` + segment renderer (pure: `segmentLine(line, translate)`), specs; no call site changes. Deviations: `LogTone` lives in `log-line.ts` (so `LogLine.tone` needs no import cycle); tone is family default, then `LOG_TONE_OVERRIDES` per key, then a side rule for damage and faint keys (your side, peers included: `hurt`/`danger`; a foe: `hit`). The two readers of stored/wire lines learned the ref variant so H9 cannot drop lines: `parseLogLine` (refs and an optional `tone`, validated) and the last-run log reader in `dungeon-run.service.ts` | `shared/lib/dungeon/turn-system/log-line.ts`, `log-tone.ts` (new), specs | — |
+| F3 | **Built 2026-11-03.** `DungeonHudPrefs` in `UiSettingsService` (`dungeon-hud-prefs.ts`). Only CHOSEN fields are stored (`dungeonHud` in `pmd:ui-settings`); `dungeonHudPrefs(phone)` fills the rest from the layout default, so a phone keeps its folded cards/log until unfolded. `toggleDungeonHudFold`, `cycleMinimapSize` for H1/H5-H7 | `core/services/ui-settings/**` | — |
+| F4 | **Built 2026-11-03.** `dungeon` input group (move 1-4, item 1-8, M, P, L, J, F6/R3) in `INPUT_ACTIONS` + Controls dialog section "In a dungeon". Deviations: the minimap ships with **no pad button**, not View: SELECT already toggles chat in a dungeon and is the report shortcut (the pad reaches the map button through focus mode, and can bind one); digits are matched by physical key (`event.code`) in `eventToken`, so Shift+1 is item 1 on US and AZERTY alike; the section is listed after the town surfaces so their refusals still name their own action first. P is also the ?debug species picker in a dungeon (developer only); H5 should move that hotkey; the action ids are `dhud.*` (`dhud.move-1`, `dhud.minimap`, …), not `dungeon.*`, which is an en.json namespace the key spec would read them as | `shared/config/input-bindings.config.ts`, `shared/components/dialog/controls-dialog/**` | — |
+| F5 | **Built 2026-11-03.** `app-region-icon` + 13 inline pixel-art SVGs (32-unit grid, crispEdges, doc 31 outline) + reduced motion (in-game or OS, live) + greyscale-distinct spec (pairwise silhouette and luminance margins, also at 16px). Art is run-length data in `region-icon.art.ts`; each icon loops 1.5-3s on its own layers | `shared/components/region-icon/**` (new), inline | — |
+| F6 | **Built 2026-11-03.** New tokens `--dhud-log-foe` (#ff9e8f, 4.9:1 on the log scrim) and `--dhud-log-danger` (#ffa0be, 5.1:1; rose, not the doc's unspecified red, so it reads apart from the foe salmon) + contrast rows for every log colour on the scrim and the panel over white; canvas mirrors `DHUD_LOG_FOE`/`DHUD_LOG_DANGER` | `src/styles.scss`, `shared/config/ui-colours.config.ts` + spec | — |
+
+### Phase 1: the HUD
+
+| # | Ticket | Touches | Depends |
+|---|---|---|---|
+| H1 | **Built 2026-11-03.** Grid re-layout: minimap to top-right, floor/turn pill top-centre, bottom-bar slot reserved. Areas `party pill map / party banner map / party . requests / bar bar bar`; M cycles the map large, small (360x240 cap), hidden (its Specs/Blinder notices stay up). The pill (`floorPillTotal`: `def.floors + 1` counting the boss floor; none in the Pit, raids, dojo bouts) is plain text, not live. Deviations: the chat log stays in the HUD dock (bottom-right) until H8, so the bar sits above the dock's reach; the bar folds in any cutscene (the story box covers it) and with the phone fold, so it is NOT a boss-camera cover: `measureHudCovers` now reads the team, the pill and the map. The camera framing offset for the bar (§12 risk 1) is not done: the bar is translucent over the floor edge, measure it with H10 | `dungeon-hud-overlay.component.ts`, `dungeon-minimap.component.ts` (size input), new `dungeon-floor-pill.component.ts`, `shared/lib/dungeon/cutscene/scene-covers.ts` | F3 |
+| H2 | **Built 2026-11-03.** Leader block [G]: the face (`app-dungeon-hud-portrait`, greyscale when down) inside a conic ring that IS the HP meter (`role=img`, "HP 14 of 19"; its edge goes solid, dashed, dotted with the tone, so not colour alone), numerals under the ring, name row, weather and status chips, EXP bar (`expProgress`: this level's threshold to the next; a capped body fills toward its REAL next level; "top level reached" at 100), belly. The top strip, floor plate and ally tray are gone (the floor is the pill's, allies are H5's cards). Deviation: no "Pain" face swap (portraits load the Normal emotion only) | `dungeon-hud-overlay/leader-panel/**` (`hud-portrait.component.ts`, `exp-progress.ts` new), `dungeon-status-panel.component.ts` | H1 |
+| H3 | **Built 2026-11-03.** Move cards [H]: four `libGameBtn` cards in ONE roving toolbar "Moves" (key, name, linked flag, type chip, short range word, category/power, PP and 10 pips, state word); named in reading order with the state ("Sealed", "no PP", "Allies in range"), refused cards `aria-disabled`, empty slots dashed cells. Keys 1-4 through the overlay. Cast via `castMoveSlot` (new `move-cast.ts`), the SAME guard and friendly-fire confirm the wheel now calls (§12 risk 2). Blocked while the ground menu, wheel, a dialog or a scene owns input; a pointer press never takes focus (Space stays the walker's). Deviation: hidden on a phone until H10 (the wheel is the phone's caster) | new `dungeon-move-cards.component.ts`, `move-cast.ts`, `dungeon-move-wheel.component.ts`, `dungeon-hud-overlay.component.ts` | H1, F4 |
+| H4 | **Built 2026-11-03.** Quick items [I] (auto-fill: `quickItemSlots`, berries, seeds, orbs, then the rest, bag order inside each, sticky stacks left out) in a 4x2 roving toolbar named "Oran Berry, 3, Shift + 1"; Shift+1-8 through the overlay. A slot goes through the ground menu's OWN Use path (`quickUse`: target picker where the bag would ask, sticky refusal, throw-only opens Throw). Bag/Menu buttons [J] (`openFromHud('items'/'main')`, a second press closes). Deviation: "usable" read as every non-sticky stack; on a phone the slots fold away (the Bag shows the count) until H10 | new `dungeon-quick-items.component.ts`, `quick-items.ts`, `dungeon-ground-menu.component.ts` (`openFromHud`, `quickUse`) | H1, F4 |
+| H5 | **Built 2026-11-03.** Party cards [A]: AI allies first, then peers, each a `role=group` card labelled by its name, with portrait, level, HP meter, Down and status chips (peers' from presence `st`); a peer's place (`locationLabelFor`) only when it is not our floor. Folds (P or the chevron, `aria-expanded`) to a strip of faces whose bars are `role=img` "Bulbasaur, 13 of 22 HP" / "…, down". The `?debug` species picker moved from P to O. Deviations: kept as `party-sidebar.component.ts` (no rename); the rail's MP controls (chat, mute, report) stay in the rail under the cards and hide while the cards are folded, rather than moving into a group footer | `party-sidebar.component.ts`, `dungeon-status-panel.component.ts` (ally tray removed), `dungeon.scene.ts` (debug key) | H1, F3 |
+| H6 | **Built 2026-11-03.** Requests tracker [D]: headed `Requests {{done}}/{{taken}}` (spoken "Requests: 1 of 2 done"), always shown, with "No requests taken. The square's board has some." when empty; folds with the chevron (`aria-expanded`, `aria-controls`) or J. Deviation: no store change, `taken` is `missionObjectives().length` (one objective per accepted mission today); the cap stays 8 | `dungeon-mission-tracker.component.ts` | F3, F4 |
+| H7 | **Built 2026-11-03.** Toolbar [E] (`app-dungeon-hud-toolbar`, a roving toolbar "HUD view" over the bar: Map cycles the size and names it, Team and Log fold with `aria-expanded`, Face in place is an `aria-pressed` toggle read by `DungeonPlayer` through `faceInPlaceToggled`; pointer presses never take focus). HUD focus mode: F6 / pad R3 (`dhud.hud-focus`) walks `HUD_FOCUS_GROUPS` (toolbar, moves, items, Bag/Menu, party, requests, log) and past the last hands the game back; Escape / pad B leave and restore focus; d-pad is arrows and A presses inside it; focus leaving every group, the floor ending or a scene ends it. `hudFocusActive` is read by the scene's `isDungeonInputCaptured`, the ground menu (keys and pad), the move wheel, the emote wheel, the chat picker and `reportPadClaimed`. Announcer: one hidden polite `role=status`, `HudAnnouncerService` (700 ms gap, a burst coalesces to its newest, urgent lines queue, cap 4); `hudAnnouncements` says crossings only (down, low HP at a quarter, a peer's new place, a request done). Deviations: no Shift+F6 (backwards); "is down" is left to the log when read-aloud already speaks danger lines (§12 risk 5); peers' place words are said only where the watch has them (no new wire field) | `dungeon-hud-overlay.component.ts`, new `dungeon-hud-toolbar.component.ts`, `hud-announcer.service.ts`, `hud-announcements.ts`, `hud-focus.ts`, `dungeon-turn.store.ts`, `dungeon.scene.ts`, `dungeon-player.ts`, ground menu, move wheel, emote wheel, `phaser-game.component.ts`, specs | `dungeon-hud-overlay.component.ts`, new `dungeon-hud-toolbar.component.ts`, `hud-announcer.service.ts` (new), the scene's input-suppression read | H2-H6 |
+| H8 | **Built 2026-11-03.** Dungeon rows render `dungeonLogView` (new `chat/dungeon-log-view.ts`): `data-tone`, an `aria-hidden` 8-unit glyph whose SHAPE differs per tone (SC 1.4.1), names bold and coloured by side, numbers and terms bold; the row's name stays the plain sentence. Fold: L, the toolbar's Log and a chevron on the resting log (`aria-expanded`) fold it to its newest line. "Read battle log aloud" (Off / Important / Everything, default Important, stored once chosen) is a native radio row in Settings under Language; Important forwards danger, level-ups, rewards and your own hurt, through the H7 announcer. The log moves bottom-left on a desktop (§3 [F]): the HUD dock gained a start lane (`dockSide`), publishing `--hud-dock-start-inline-size` / `-block-size`, which the bar's width and the party column's height give way to. Deviations: older-line dimming not done; on a touch device the log stays in the end corner (the dock's touch anchors) | `chat-widget.component.ts`, `dungeon-log-view.ts`, `hud-dock.*`, `audio-settings-dialog.component.ts`, `ui-settings.service.ts`, `en.json`, specs | `chat-widget.component.ts` (dungeon line template), settings dialog row | F2, F3, F6, H7 |
+| H9 | **Built 2026-11-03.** One pass, not several PRs: `who(entity)` (new `log-ref.ts`: peer, self, ally, neutral for passives, else foe) replaces the bare `speciesName` in every `dungeon.log.*` call in ability, combat, confusion, IQ, item-use, party-strike, adapter, status, tile, trap and turn-engine code (combat, status, exp, item and belly families); recruit lines tag the asking wild `neutral` and the joiner `ally`. Received lines map a sender's `self` to `peer` (`multiplayer/parse.ts`). Words and outcomes unchanged: `combat-replay.golden` green and not regenerated; `party-strike.golden.spec`'s replacer prints refs as their names, so its fixture is unchanged too. Deviation: lines emitted outside `turn-system/**` (boss floor, the scene's declined recruit) still pass bare names and render plain bold | `shared/lib/dungeon/turn-system/**`, `multiplayer/parse.ts`, `testing/log-text.ts`, specs | `shared/lib/dungeon/turn-system/**` | F2 |
+| H10 | **Built 2026-11-03.** Landscape phone: two move cards and a "More" card that opens the wheel latched (`requestMoveWheel`; a tap, Escape or a spoke closes it, a Q release does not), the quick slots stay folded behind the Bag count. Portrait phone (`PhoneLayoutService.portrait`): the bar is the leader block plus Bag/Menu, no move cards (the wheel casts). Camera framing (§12 risk 1): the overlay measures the bar's cover (`hudBarCover`) into `DungeonTurnStore.hudBarCover`, and the scene sets `followOffset.y = hudBarFollowOffsetY(...)` every frame (new `rendering/hud-bar-framing.ts`). `ui-scale-probe` now checks the pill, `.bottom-bar`, move cards (not on a portrait phone, where they must have no box), quick items and the toolbar against the chat button, and the bar against the resting log. **Playwright NOT run.** Deviations: the offset is measured, not a constant; the minimap's pad button is still unset. Original note: Note from H1-H6 (not run, no e2e in that batch): the probe's `expectHudClearOfChat` and portrait-phone box checks still read `app-dungeon-status-panel` (now the leader block, inside the bottom bar), the minimap and the rail; add `app-dungeon-floor-pill`, `.bottom-bar`, `app-dungeon-move-cards` and `app-dungeon-quick-items`, and hold the bar clear of the dock's chat button on every viewport | HUD components above, `e2e/tests/ui-scale-probe.spec.ts` | H2-H8 |
+
+### Phase 2: the gate
+
+| # | Ticket | Touches | Depends |
+|---|---|---|---|
+| G1 | **Built 2026-11-03.** The square's gate (`hub-world.scene.ts` `openDungeonSelect`) now calls `WorldMapService.openGate()`, which opens Set Out Exploring; the doc 41 map stays one press inside it (header **World map** button, `data-set-out-world-map`) and `open()`/`close()` are unchanged. Row builders extracted to `dungeon-select-dialog/gate-rows.ts` and the entry facts to `gate-info.ts`; the old dialog uses both, its specs unchanged. Breakpoints follow the pane's own width (`setOutLayoutFor`: wide ≥1100 is three columns with a vertical rail, medium ≥700 puts the rail on top, narrow pages list then detail). `PmdTabStrip` gained `orientation="vertical"` (Up/Down, Home/End) and a per-tab state line. Deviations: tabs are partial. Free Exploration (the default) is today's region list; Raids already lists the Pit and the weekly raid (a head start on G6); Featured, Story and Events show a `role=status` empty state; Regions is hidden until R2. The header [M] count (taken / `BOARD.maxAcceptedMissions`, in words for a screen reader) is built here; G4's per-place requests and filter are not. The list's thumbnail slot keeps the index glyph (TODO(G7)). Follow-up outside these files: `libs/pmd-capture`'s `openGateMap` expects the map straight off the door, so `e2e/helpers/boot.ts` wraps it locally (open the gate, press World map); the lib's copy should learn that step. e2e not run | `shared/components/dialog/set-out-dialog/**` (new), `dungeon-select-dialog/gate-rows.ts` + `gate-info.ts` (extracted), `core/services/world-map/world-map.service.ts` (door), `pmd-tab-strip/**`, `e2e/helpers/boot.ts` | — |
+| G2 | **Built 2026-11-03.** Pure model `gateDetail()` (every word decided there, spec'd) + presentational `app-set-out-detail`: banner (kickers Story/Cleared/New/Trials/Raid/Locked, title, region + band subtitle, F5's `app-region-icon` at 48px, decorative), the old pane's facts as tiles plus a level-cap tile that always states an answer (cap / possible cap online / none), flag chips (recruit, recruit-boss, recruit-none, Monster Houses, Story), story quests with their take button, rules and the party-cap note. Selecting a row updates it; choosing arms it. A shut door shows `???` and its reason only. Deviations: Wildlife is G3, requests are G4; no placeholders left for them. The Story flag reads `playableStoryCampaigns` beats homed in the dungeon (`dungeonBeatHomes`) that the save has not played | `set-out-dialog/detail/**` | G1 |
+| G3 | **Built 2026-11-03.** Pure `gateWildlife()` / `revealTiers()` (`detail/wildlife.ts`, spec'd): common and uncommon always show; rare and very rare are ONE "?" tile per tier until the local player's first clear (`ProgressService.isCleared`), so neither species nor count leaks; empty tiers are left out; the Pit gets a sentence (its wildlife changes every five floors), the raid reads its source dungeon. `app-set-out-wildlife` loads faces with a `resource()` keyed on the dungeon, four at a time, stopping between batches when the selection changes; tiles (`app-wildlife-tile`) are named skeletons (shimmer off under reduced motion) until the face lands, one list per tier named by its label. Deviation: faces go through `SpeciesArtCache` (gained `has()`), not a new cache | `set-out-dialog/detail/wildlife.ts`, `wildlife-tile.component.ts`, `set-out-wildlife.component.ts` (new), `species-art-note/species-art-cache.ts` | G2, F1 |
+| G4 | **Built 2026-11-03.** `placeRequests()` / `requestCounts()` (`detail/place-requests.ts`, spec'd): a place's taken requests first (by doc id, the board's Accepted row id), then today's untaken notices, each a button whose name says title, floor, difficulty, state in words and that it opens the board; pressing it opens the bulletin board on that tab with the cursor on that posting (new optional `BulletinBoardDialogData`; the board's one-shot cursor move is an `afterRenderEffect`). Rows carry a "N on the board" chip. The rail's "Places with notices" filter (Story and Free Exploration) is an `aria-pressed` toggle remembered per device (`gate-prefs.ts`, guarded storage). Deviations: the board is the day's seeded `generateDailyBoard(serverClock.gameDay())`, the board's own offline source, rather than a new board-service read; a toggle button stands in for a checkbox (ngx-ui has no checkbox primitive) | `set-out-dialog/**`, `bulletin-board-dialog.component.ts` (`DIALOG_DATA`) | G2 |
+| G5 | **Built 2026-11-03.** `CAMPAIGN_ROUTE` derived from the campaign modules for Acts 1-3 only (a spec holds it to three; Act 4 is unapproved): Act 1 is dungeons 1-10 with seven required (its beats' dungeons plus the Frosty Forest and Buried Relic boss scenes), Acts 2-3 from `movements`, Act 3's required groups from `completionRequires` (Wyvern Hill OR Far Amp Plains is one group). Featured is now the gate's first tab: continue the story (the current act's first open place with an unplayed scene, else its first needed one), events on now, places with a request taken ("Ongoing"), the weekly raid while unclaimed; at most six, each place once, every kicker a word. Story lists each act as a fold (state word, required met/needed; a locked act says which act opens it, an unreleased one "Coming soon"), its places marked Required/Optional with the "Story waits" beacon chip, and a **Show on the map** button that opens the world map with the story layer (R3). Deviations: one module `shared/lib/story/campaigns/campaign-route.ts` for all three acts rather than `act1.route.ts`; Act 1's two boss-scene dungeons are listed by hand (no beat names them) | `set-out-dialog/**` (`set-out-rows.ts`, `detail/route-detail.ts` new), `shared/lib/story/campaigns/campaign-route.ts` (new) | G1, D2 |
+| G6 | **Built 2026-11-03.** Raids lists the Pit under a "Trials" kicker and the weekly raid under "Weekly raid"; Events lists `GATE_EVENTS` that are on (`activeGateEvents`: dated events by game day, inclusive; Jirachi's Week from day 1 until its last day is played, "Day 3 of 7" in the row), else a status line; the rail's line counts what is on. No Base Camps tab. Deviation: Jirachi's Week is per save (it follows the save's Jirachi day beats), not a server event | `set-out-dialog/**`, `shared/config/gate-events.ts` (new) | G1 |
+| G7 | **Built 2026-11-03** (art not uploaded). `pnpm run gate:thumbs [--from dir] [--out dir] [Tileset...]` cuts a 128x96 room (wall band, floor, a strip of the secondary terrain) from each tileset's dungeon atlas (`composeGateThumb`, pure and spec'd) and prints the upload list; tested on TinyWoods and MtBlaze. `app-gate-thumb` (decorative) follows `gateThumbSource`: the thumbnail once `GATE_THUMBS_PUBLISHED`, else the boss portrait once cleared, else the region icon, else the row glyph; a failed image falls on down the chain. **Operator step:** run the script, then `aws s3 cp dist/gate-thumbs/feature/gate/thumb/ s3://pmd-online-images/feature/gate/thumb/ --recursive --profile r2-prod --content-type image/png --cache-control "public, max-age=31536000, immutable"`, then set `GATE_THUMBS_PUBLISHED = true` in `shared/lib/gate/gate-thumb.ts` | `scripts/gate-thumbs.ts` (new), `shared/lib/gate/gate-thumb.ts` (new), `set-out-dialog/gate-thumb.component.ts` (new), `package.json` | G1 (art upload by operator) |
+| G8 | **Built 2026-11-03.** `settingOutMembers()` (pure, spec'd) + `app-set-out-footer`: solo, the local team in slot order (leader, ally); online, you plus every connected player with a state in words (ready, in a dungeon, in a scene: only ready ones go), and partners stay home; invites from `PartyInviteService.outcomes()` named from the Zosma roster (pending, declined, busy, full, no answer; a joiner folds into their presence card). Each card is one spoken label (species, level or capped level, state). Bag summary and a rule line beside the heading; Invite (only inside a world room) opens `openWorldRoster(…, { invitableOnly: true })`; Play Together (pad X, `pmdSetOutPlayTogether`) opens the party dialog; Enter names its place, is `aria-disabled` with nothing chosen and guarded by `claimInput({ guardConfirm: true })`; under the recommended level focus opens on Back and the warning describes both. Deviations: the rule line is the place's first rule or its party-cap note, since §4 [Q]'s "defeat empties the bag" rule could not be confirmed in code; the Invite filter is a new optional `WorldRosterDialogData` | `set-out-dialog/footer/**`, `world-roster/world-roster-dialog.component.ts` | G1 |
+| G9 | **Done 2026-11-03** with §4.0: `DungeonSelectDialogComponent` and its two specs deleted (its only opener was the map overlay's region panel); `dungeon-entry-info`'s helper tests moved to `dungeon-entry-info.spec.ts`; `gate-rows.ts`/`gate-info.ts` stay. Doc 29's sweep now lists `set-out-dialog` | `dungeon-select-dialog/**` | G1-G8 |
+
+### Phase 3: regions, the story map, multiplayer location
+
+| # | Ticket | Touches | Depends |
+|---|---|---|---|
+| R1 | **Built 2026-11-03** (dialog half; HUD cards adopt it in H5). Presence `dungeonId?`/`placeKey?` (party room only, not in `WORLD_PRESENCE_KEYS`: no `libs/pmd-contracts` change) + `parse.ts` slug validator (sender checks it too, since a refused field drops the whole heartbeat) + `locationLabelFor` (`shared/lib/multiplayer/location-label.ts`) used by the party status dialog. The dungeon scene sends `dungeonId`; nothing sends `placeKey` until region maps exist (D7) | `core/services/party/party-session.service.ts`, `shared/lib/multiplayer/parse.ts`, `shared/lib/multiplayer/party-status.ts`, `party-status-dialog.component.ts` | — |
+| R2 | **Built 2026-11-03** (dormant: no region has a map yet). `RegionDef.mapSceneKey?`; the Regions tab exists only once a region sets one. Each region row's detail offers **Visit [region]** (primary, pad Y) only for an open region with a map, absent otherwise, and **Enter a dungeon**, which jumps to the region in Free Exploration; a shut region shows its reason. Visit closes the gate with `{ kind: 'visit', regionId, sceneKey }` and the square transitions to that scene (curtain titled by the region, R4). `DistrictDescriptor.placeKey?` is sent as presence `placeKey`, so a region map built on `DistrictScene` places its party members. Deviations: activating a region row moves focus to its actions rather than arming it; world map nodes keep their own region panel, Visit lives on the gate | `set-out-dialog/**`, `regions.config.ts`, `world-map.service.ts`, `hub-world.scene.ts`, `district-descriptor.ts`, `district.scene.ts` (one line) | G1, F5, D7 |
+| R3 | **Built 2026-11-03.** Pure `storyLayer()` (spec'd) + `app-story-route-layer` in the stage's own transform, between the painting and the node buttons: each drawn act's road node to node (Act 1 from the square; an unwritten act draws nothing), an act banner with required met/needed over its first region, a beacon on each region where a scene waits (bright in the current act, still under reduced motion), and a flag per party member (their dungeon's region, the Pit or raid node, a region map's region, else the square). The art is `aria-hidden`; its facts are a polite live summary line and a sentence added to each node's accessible name. The map gains an `aria-pressed` **Story** toggle; the gate's Story tab opens the map with it on (`WorldMapService.layer`). Data (`StoryRouteStateService`, the party) is fetched only when the layer is first shown | `world-map-overlay.component.ts`, `overlays/world-map/story-layer.ts` + `story-route-layer.component.ts` (new), `core/services/story/story-route-state.service.ts` (new), `world-map.service.ts` | G5, R1, F5 |
+| R4 | **Built 2026-11-03.** World map nodes draw the animated `app-region-icon` (48, doubled to the old 96 emblem; a shut node greys it with the old filter); the PNG emblems are no longer fetched or waited on (`WorldMapArtService`), and `emblemKey` is typed `RegionIconId`. Party status: a 16px icon beside each member's location (`locationRegionIcon`: dungeon region, Pit, raid, region map; none in town). Loading curtain: `LoadingTitle.regionId?` draws a 48px icon over the card, set for a dungeon floor (`dungeonCardRegion`, by the floor card's dungeon name, so `dungeon.scene.ts` is untouched) and for a region map. All decorative beside words. Deviation: subregion drill-down is later, as briefed | `world-map-overlay.component.ts`, `world-map-art.service.ts`, `world-map.config.ts`, `party-status-dialog.component.ts`, `scene-loading-curtain.component.ts`, `scene-loading.service.ts`, `loading-titles.ts`, `dungeon-floor-entry.service.ts`, `location-label.ts` | F5 |
+
+Phase 3's region maps themselves (Saltlight, Skyreach Steps) are doc 68
+§3.2 item 2's tickets, not this doc's.
+
+**Order.** F1-F6 in parallel → H1 → H2-H6 in parallel (2-3 at a time, the
+fleet batch rule) → H7 → H8/H9 → H10. G1 can start beside H1; G2-G8 after it.
+R1 any time.
+
+---
+
+## §12 Risks
+
+1. **The bottom bar eats the playfield.** 150 design px is 14% of the height.
+   Mitigations: the bar is translucent over the floor's bottom edge, the
+   camera's framing offset accounts for it (as the HUD dock's reserve does),
+   and phone variants shrink it. Measure on the boss floor camera
+   (`BossSceneCamera`) before H2 merges.
+2. **Two ways to cast.** Move cards and the wheel must go through one
+   `submitAction` path, or a sealed/no-PP rule will diverge. H3 reuses the
+   wheel's guard functions; no copy.
+3. **Focus mode vs. gameplay input.** A missed suppression flag means a key
+   both moves the cursor and walks. H7 adds `hudFocusActive` to the same
+   place the ground menu's flag is read, with a spec per key.
+4. **Log colour drift.** Colour is only as good as the side passed in.
+   Partial sweeps (H9) are safe: an untagged name renders plain bold.
+5. **Live-region noise.** "Everything" read-aloud can still flood. Coalescing
+   and the default *Important* are the guard; get a screen-reader pass before
+   H8 merges.
+6. **Spawn tables in the main bundle (604 KB).** Not new, but the gate makes
+   it more visible. Moving them to a lazy chunk is a separate perf ticket;
+   §4.1's `resource()` already tolerates an async source.
+7. **Doc 59 door rules.** Play Together and Base Camps in the gate are second
+   doors. Rule 4 permits a shortcut its home door would not refuse; §13 Q3
+   asks the owner anyway.
+8. **Difficulty touches determinism.** Any Easy/Hard scalar changes combat
+   outputs; Normal must stay 1.0 and the golden must stay green; a party
+   runs at the host's choice. Not in this doc's tickets until §13 Q1.
+9. **Unpublished art.** Region emblems (doc 41 W2) and thumbnails (D3) need
+   an operator CDN upload. The SVG icons do not; the thumbnails' fallback
+   chain keeps G7 non-blocking.
+10. **Doc 68 is a draft.** Acts 2-4's routes (D2) must not be written into
+    `CAMPAIGN_ROUTE` until the owner approves each act.
+11. **The old gate's specs.** `dungeon-select-dialog` carries a lot of
+    behaviour (SOS refusal, parked runs, under-level focus). G1 extracts row
+    builders rather than rewriting them, and G9 only deletes once every spec
+    has a new home.
+
+---
+
+## §13 Questions for the owner: answered 2026-11-03
+
+1. **Difficulty: none.** The game has no difficulty levels. Slot [L] is
+   removed from the gate for good, along with D5 and risk 8.
+2. **Requests: the cap stays 8** (`BOARD.maxAcceptedMissions`). The gate's
+   [M] reads `taken / 8`. The HUD's [D] header reads
+   `Requests {{done}}/{{taken}}`: objectives done out of missions taken
+   into this run, as §3 [D] proposed.
+3. **Play Together: yes, on the gate.** The footer [Q] carries Play
+   Together, and its party strip shows **the whole party that will set
+   out**: the local team and every multiplayer member who will embark,
+   with portrait, name, level and whether they are ready. Base Camps was
+   not asked for, so it stays on the plot's sign (doc 59 §2).
+   **Joining from the Zosma world:** the invite already exists (doc 50
+   §7a.2: the world roster's Invite sends the party code privately in one
+   targeted `pInvite`, and the other player gets an Accept/Decline prompt),
+   but it is hidden in the roster dialog. The gate's party strip gets an
+   **Invite** button that opens the same roster filtered to players in your
+   world room, and the strip shows each invite's state (waiting, joined,
+   declined, busy) from `PartyInviteService.outcomes()`. A team code stays
+   the way to play with someone who is not in your world room.
+4. **Region icons: yes, on the world map too.** The animated SVGs replace
+   the PNG emblems on the world map nodes. Drilling down into subregions is
+   a later idea; build for the regions that exist now.

@@ -658,7 +658,7 @@ export class EmoteWheelComponent {
     private tryOpen(): void {
         if (this.open() || !this.emotes.enabled()) return;
         if (this.dialogService.hasOpenDialogs()) return;
-        if (this.turnStore.moveWheelOpen() || this.turnStore.groundMenuOpen()) return;
+        if (this.turnStore.moveWheelOpen() || this.turnStore.groundMenuOpen() || this.turnStore.hudFocusActive()) return;
         const scene = this.sceneService.getCurrentScene()?.scene?.key;
         if (!scene || !WORLD_SCENES.includes(scene)) return;
         this.played = false;

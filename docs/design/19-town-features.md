@@ -2,6 +2,12 @@
 
 _Provenance: **written by the owner** (PR #18, 2026-09-11 — an owner-written PR body, no fleet-runner footer; folds in the owner's decisions of 2026-09-09). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): current.** The thread, the Charter and the feature
+registry are built as written (`shared/config/town-features.ts`,
+`shared/lib/story/campaigns/square.campaign.ts`). §3.1's ladder is the
+2026-09 recommendation; the shipped ladder and the owner's 2026-11-03 order
+are in the note under it.
+
 _Status: first pass, 2026-09-09. Umbrella for six feature documents:
 [doc 22 — home building](22-home-building.md), [doc 23 — chat](23-chat.md),
 [doc 24 — trading and the market](24-trading-and-market.md),
@@ -168,6 +174,20 @@ the recommendation this document argues for**, on one principle: the features
 should arrive across Act 1 and the first rank band, because they are the
 game's reason to stay in town, and a town with no reason to stay in it is a
 loading screen between dungeons.
+
+> **The order, decided 2026-11-03 (owner, answering doc 61 §4.4 question
+> 5).** The Square Remembers plays in the campaign registry's order: the
+> charter, then the chat badge and the plot, then the pond (after Frosty
+> Forest), then the yard (after Mt. Thunder), then the post. That is what
+> `square.campaign.ts` declares. The feature ledger in `town-features.ts`
+> still disagrees and needs a code change to match: it opens chat on the
+> guild induction alone (before the charter), the pond on the first
+> graypatch plus Tiny Woods (no charter, no Frosty Forest), the plot on the
+> charter plus rank tier 3 and the post on the charter plus rank tier 4. The
+> guild desk also hands the chat badge over straight after the induction
+> (`guildBeatWithoutDirector` in `hub-world.scene.ts`, "Kept until the owner
+> says which order is meant"). Doc 61 §3.1 has the full list. The dojo (Act 1 finished) and the café (charter plus Tiny
+> Woods) are not in the owner's list and keep their gates.
 
 ### 3.2 Upgrades inside a feature are also gates
 

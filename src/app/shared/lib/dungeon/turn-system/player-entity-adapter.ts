@@ -19,6 +19,7 @@ import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { STATUS_ACTIONS, showsSleepPose, walkBlocker } from './status-engine';
 import { isCalmShopkeeper } from './entity-queries';
 import type { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
+import { who } from './log-ref';
 
 export class PlayerEntityAdapter implements DungeonEntity {
     readonly id = 'player';
@@ -604,7 +605,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
         const key = blocker ? STATUS_ACTIONS[blocker].refusedKey : undefined;
         if (!key || !this.promptEngine) return;
         this.stepRefusalShown = true;
-        this.promptEngine.addMessage(key, { name: this.speciesName });
+        this.promptEngine.addMessage(key, { name: who(this) });
     }
 
     destroy(): void {

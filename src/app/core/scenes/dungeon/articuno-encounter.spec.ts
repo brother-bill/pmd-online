@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { playArticunoIntro } from './articuno-encounter';
 import type { ArticunoEncounterContext } from './articuno-encounter';
-import { bossEncounterScript, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { bossEncounter, bossEncounterScript, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
 import { DungeonScene } from './dungeon.scene';
@@ -97,11 +97,12 @@ describe('Articuno’s first encounter', () => {
         expect(h.calls[0]).toBe('loaded');
     });
 
-    it('routes only the first story visit here, never revisits or raids', () => {
+    it('routes only the first story visit here; a revisit is Articuno remembering, a raid the template', () => {
         expect(bossEncounterScript('frosty-forest', 'first', { storyGuardian: true }).intro).toBe(playArticunoIntro);
-        expect(bossEncounterScript('frosty-forest', 'revisit', { storyGuardian: true })).toBe(GUARDIAN_TEMPLATE);
+        expect(bossEncounterScript('frosty-forest', 'revisit', { storyGuardian: true })).toBe(bossEncounter('frosty-forest').revisit);
+        expect(bossEncounter('frosty-forest').revisit).not.toBe(GUARDIAN_TEMPLATE_SHORT);
         for (const visit of ['first', 'revisit'] as const) {
-            expect(bossEncounterScript('frosty-forest', visit, { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE);
+            expect(bossEncounterScript('frosty-forest', visit, { storyGuardian: false })).toBe(GUARDIAN_TEMPLATE_SHORT);
         }
     });
 

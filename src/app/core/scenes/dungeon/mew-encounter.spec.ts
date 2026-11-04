@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { setGameplayRng } from '../../../shared/lib/dungeon/rng';
-import { bossEncounter, GUARDIAN_TEMPLATE } from '../../../shared/config/boss-encounters.config';
+import { bossEncounter, GUARDIAN_TEMPLATE_SHORT } from '../../../shared/config/boss-encounters.config';
 import { BOSS_CUTSCENE_BGM } from '../../../shared/config/music-registry';
 import type { BossEncounterContext, BossPartyChoice } from './boss-cutscene';
 import { drawMewQuestions, MEW_GIFT, MEW_QUESTIONS, mewQuestionKey, playMewIntro } from './mew-encounter';
@@ -35,9 +35,10 @@ function harness(mode: 'fight' | 'quiz' | 'tie' = 'quiz', wrongAt = 0) {
 }
 
 describe('Mew first-visit party quiz', () => {
-    it('registers only the Buried Relic first visit', () => {
+    it('registers the quiz on the Buried Relic first visit only', () => {
         expect(bossEncounter('buried-relic').first.intro).toBe(playMewIntro);
-        expect(bossEncounter('buried-relic').revisit).toBe(GUARDIAN_TEMPLATE);
+        expect(bossEncounter('buried-relic').revisit).not.toBe(GUARDIAN_TEMPLATE_SHORT);
+        expect(bossEncounter('buried-relic').revisit.intro).not.toBe(playMewIntro);
     });
     it.each(['fight', 'tie'] as const)('offer %s starts the normal fight', async mode => {
         const h = harness(mode);

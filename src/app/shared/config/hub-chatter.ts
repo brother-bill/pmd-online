@@ -1,4 +1,5 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { PARTY_POST_HANDOVER_BEAT, PARTY_POST_RETURN_BEAT } from '../lib/story/party-post-keeper';
 
 /**
  * Ambient hub chatter (design doc 20 §5) — the town talking without being
@@ -118,6 +119,12 @@ export interface ChatterRequires {
     /** Story beats WITHOUT the `spine.` prefix, exactly as StoryStateService takes them. */
     beats?: readonly string[];
     notBeats?: readonly string[];
+    /**
+     * Away between two beats: false once `from` has played, true again once
+     * `until` has (Chime leaves the party post at Act 3's empty post and
+     * comes back at Act 4's `epilogue.post`, doc 70 A3-3a, doc 71 A4-7b).
+     */
+    away?: { from: string; until: string };
     /** A recorded choice (doc 13 §8), by bare choice id. */
     choice?: { id: string; is: string };
     /**
@@ -149,6 +156,9 @@ export interface ChatterRequires {
      */
     needsCast?: boolean;
 }
+
+/** Chime's absence from the party post (`party-post-keeper.ts`): the empty post to its return. */
+const CHIME_AWAY = { from: PARTY_POST_HANDOVER_BEAT, until: PARTY_POST_RETURN_BEAT } as const;
 
 export interface ChatterDef {
     id: string;
@@ -215,6 +225,7 @@ export function requiresMet(req: ChatterRequires | undefined, state: ChatterCond
     if (req.maxRankTier !== undefined && state.rankTier > req.maxRankTier) return false;
     if (req.beats?.some(beat => !state.beats.has(beat))) return false;
     if (req.notBeats?.some(beat => state.beats.has(beat))) return false;
+    if (req.away && state.beats.has(req.away.from) && !state.beats.has(req.away.until)) return false;
     if (req.choice && state.choices[req.choice.id] !== req.choice.is) return false;
     if (req.standing) {
         const value = state.standing[req.standing.npc] ?? 0;
@@ -428,6 +439,9 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         speakers: ['party', 'tmshop'],
         keyBase: 'story.chatter.chimecho-roll-call',
         lines: 3,
+        // Chime is gone from the post from Act 3's empty post (doc 70 A3-3a)
+        // until it comes back at Act 4's `epilogue.post` (doc 71 A4-7b).
+        requires: { away: CHIME_AWAY },
     },
     {
         id: 'kangaskhan-ledger',
@@ -527,6 +541,87 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         speakers: ['party'],
         keyBase: 'story.chatter.chimecho-unlisted',
         lines: 2,
+        requires: { away: CHIME_AWAY },
+    },
+
+    // ── Act 3 (doc 70 §10.2): the square through Movements 0 to 3 ──
+    // The brothers, after four seconds side by side (A3-0a).
+    {
+        id: 'act3-kecleon-seventy-five',
+        speakers: ['shop'],
+        keyBase: 'story.chatter.act3-kecleon-seventy-five',
+        lines: 1,
+        requires: { beats: ['act3.square-skips'] },
+    },
+    // Zangoose keeps the party post (A3-3a on); the 'party' speaker is
+    // Zangoose by then (`partyPostKeeper`).
+    {
+        id: 'act3-zangoose-post-count',
+        speakers: ['party'],
+        keyBase: 'story.chatter.act3-zangoose-post-count',
+        lines: 2,
+        requires: { beats: ['act3.empty-post'] },
+    },
+    {
+        id: 'act3-zangoose-post-slips',
+        speakers: ['party', 'team'],
+        keyBase: 'story.chatter.act3-zangoose-post-slips',
+        lines: 2,
+        requires: { beats: ['act3.empty-post'] },
+    },
+    // The town guards the stash in turns once the gang joins openly (A3-4a).
+    {
+        id: 'act3-kangaskhan-stash-shelf',
+        speakers: ['storage'],
+        keyBase: 'story.chatter.act3-kangaskhan-stash-shelf',
+        lines: 2,
+        requires: { beats: ['act3.nib'] },
+    },
+    {
+        id: 'act3-persian-stash-storage',
+        speakers: ['bank'],
+        keyBase: 'story.chatter.act3-persian-stash-storage',
+        lines: 2,
+        requires: { beats: ['act3.nib'] },
+    },
+    // After the map (A3-7e, doc 70 §10.2): the square says it in its own registers.
+    {
+        id: 'act3-chansey-form-1d',
+        speakers: ['team'],
+        keyBase: 'story.chatter.act3-chansey-form-1d',
+        lines: 1,
+        requires: { beats: ['act3.map'] },
+    },
+    {
+        id: 'act3-ampharos-lamp',
+        speakers: ['guild'],
+        keyBase: 'story.chatter.act3-ampharos-lamp',
+        lines: 1,
+        requires: { beats: ['act3.map'] },
+    },
+    // The M shell, back with Whiscash (A3-4b).
+    {
+        id: 'act3-whiscash-half-a-name',
+        speakers: ['pond'],
+        keyBase: 'story.chatter.act3-whiscash-half-a-name',
+        lines: 1,
+        requires: { beats: ['act3.return-to-sender'] },
+    },
+
+    // ── Act 4 (doc 71 §3): Tyranitar on the crossroads stone, Starly on his head ──
+    {
+        id: 'act4-kangaskhan-stone',
+        speakers: ['storage'],
+        keyBase: 'story.chatter.act4-kangaskhan-stone',
+        lines: 1,
+        requires: { beats: ['act4.two-seats'] },
+    },
+    {
+        id: 'act4-persian-stone',
+        speakers: ['bank'],
+        keyBase: 'story.chatter.act4-persian-stone',
+        lines: 1,
+        requires: { beats: ['act4.two-seats'] },
     },
     {
         id: 'manaphy-approach',

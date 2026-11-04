@@ -2,6 +2,29 @@
 
 _Provenance: **written by the owner** (2026-07-11, `9433083`). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): partly stale.** Current: the thesis (kept by the owner
+on 2026-11-03), the premise, leads and antagonist (§1–§3, pending how
+[doc 68](68-four-act-spine.md) uses them), the S/H/E/Q/A tiers (§5), the
+register (§12), cast anchoring (§13, shipped) and the localisation rules
+(§14, with the English-only amendment below). Superseded: §6's eight acts and
+beat maps (by doc 68's four-act spine; Act 2 approved 2026-11-03) and
+§10's hub-event list (by doc 20 §5). Partly stale: §4's arc spans, §5's
+budget, §8's ripple act numbers and §16, which all count eight acts and the
+dex-order Keeper gauntlet. The premise's vocabulary (the Silence, Refrains,
+the toll, the wish, Pecharunt) is not yet spoken anywhere in the shipped text
+(doc 61 §3.2). [Doc 61](61-story-audit-2026-11.md) is the audit behind this
+line.
+
+> **Superseded in part, 2026-11-03, by the owner's answers to doc 61.** The
+> thesis stays: "the difference between love that binds and love that lets
+> go." The eight acts condense to four (doc 61 §4.3 Option B), written up in
+> [doc 68](68-four-act-spine.md) (Act 2 approved 2026-11-03). The first
+> campaign covers roughly 30 to 40 dungeons and has a reachable ending. Not
+> every legendary is used, and the dex-order Keeper gauntlet (every legendary
+> as a boss in dex order) is a fallback, not the plan. Work proceeds one act
+> at a time with owner approval; Act 2's playout is next. Only English is
+> required for new acts.
+
 > **Superseded in part, 2026-09-08 — see [doc 20](20-story-overhaul.md).**
 > **§6's act↔rank-band beat maps** and **§10's hub-event list** are replaced.
 > Acts stop being `index` bands (that mapping is the structural cause of the
@@ -17,6 +40,8 @@ _Provenance: **written by the owner** (2026-07-11, `9433083`). Fleet jobs have s
 > Keeper moods (§11), the Bidoof register (§12 — doc 20 §3 appends rules 8–11
 > rather than replacing any of the seven), cast anchoring (§13), and the
 > localisation rules (§14). Act 1 ([doc 15](15-act-1-playout.md)) is untouched.
+>
+> _This list was true on 2026-09-08. The 2026-11-03 status line above narrows it._
 
 _Status: second pass, 2026-07-11. Pass 1 locked the emotional architecture.
 This pass locks **pacing** (no more 60-dungeon droughts between reveals),
@@ -139,6 +164,10 @@ which is the one thing it never believed anyone would do for *it*.
 
 ## §4 Canon shape: one spine, many stories
 
+> **Partly stale, 2026-11-03.** The layering rules below stand. "The eight
+> acts" and the dungeon spans in the arc table count the eight-act,
+> dex-order plan, which doc 68 (four-act spine; Act 2 approved 2026-11-03) replaces.
+
 **Rule: the main story is a culmination, not a monolith.** The game must
 never treat "The Answered Wish" as the only story it has. Canon is layered:
 
@@ -249,25 +278,41 @@ H-tier, which is a line table, not a production.
 
 ## §6 Act structure with beat maps
 
+> **Superseded 2026-11-03 by [doc 68](68-four-act-spine.md) (four-act spine,
+> Act 2 approved 2026-11-03).** The owner condensed the eight acts below to four, with a reachable
+> ending inside the first 30 to 40 dungeons, and not every Keeper here will
+> appear. The tables are kept as the owner's source material: doc 68 decides
+> which beats survive and where. Act 1 below is the shipped act; its
+> **Shipped** column was added on 2026-11-03 from the code. The dungeon
+> numbers and rank bands in the headings were already superseded by doc 21's
+> regions on 2026-09-08.
+
 The rank bands (doc 02 §3) are acts. Each act below has its emotional job,
 then a beat map. (Q beats marked ✅ are already coded in `story-quests.ts`.)
 
 ### Act 1 — "Wake Up" (Normal, 1–10)
 *Job: fall in love with the world before we threaten it.*
 
-| Where | Beat | Tier |
-|---|---|---|
-| 1 Tiny Woods | Beach awakening, quiz-as-prologue, Partner intro; **Bidoof ×2** comedy opener (the current registry cast) | S ✅ built |
-| after 1 | **Team Alakazam** appears in the square: the forest remembers its song; stay together while seeking lost memories, because the silence spreads. | E ✅ built |
-| 2 | **Lampkeepers' Guild induction** — hub tour, the lamp oath, first mission. Guild's founding duty predates rescue work: keeping named things lit | E |
-| 1–2 | Whismur siblings arc | Q ✅ |
-| 3, floor 3 | **First graypatch** — a scripted room: music ducks out, palette desaturates, footsteps make no sound. The Partner goes quiet. No explanation offered | E |
-| 3–4 | Magnemite outlaw + Torchic escort (the board becomes routine — deliberately, so we can break the routine later) | Q ✅ |
-| after 4 | **Partner vignette #1** (evening hill): the bell, shown not explained; the Partner renews the beach promise to seek the hero’s memories | E |
-| 5 Western Cave | **Mewtwo** — Testing mood + the hook: "You are not the first to be called. Ask yourself who called you." The crossing cost memories; this does not prove them destroyed | H |
-| 6 | Board **wrongness #1**: a client asks for an escort home, then cancels — the client remembers the road, but its place is empty. A staged Partner reaction remains a separate follow-up | A |
-| 7–9 | Roaming beasts arc (Growlithe/Arcanine) — warm, funny, establishes that legends walk | Q ✅ |
-| 10 Surrounded Sea | **Lugia** — first Keeper found *grieving*: sings a Refrain over a graypatched sea; the patch heals on victory. Names itself and its duty, explains why fear made it fight, and asks the friends to help other Keepers remember together. The hero’s old memories remain missing | **S** |
+| Where | Beat | Tier | Shipped (2026-11-03) |
+|---|---|---|---|
+| 1 Tiny Woods | Beach awakening, quiz-as-prologue, Partner intro; **Bidoof ×2** comedy opener (the current registry cast) | S ✅ built | Yes. The awakening is now the beach cold open (doc 15 A1-1); Bidoof plays the shared template on purpose |
+| after 1 | **Team Alakazam** appears in the square: the forest remembers its song; stay together while seeking lost memories, because the silence spreads. | E ✅ built | Yes (`team-alakazam-cutscene.ts`) |
+| 2 | **Lampkeepers' Guild induction** — hub tour, the lamp oath, first mission. Guild's founding duty predates rescue work: keeping named things lit | E | Yes, after the Alakazam sighting rather than after dungeon 2 (`act1.guild-induction`) |
+| 1–2 | Whismur siblings arc | Q ✅ | Yes (`story-quests.ts`) |
+| 3, floor 3 | **First graypatch** — a scripted room: music ducks out, palette desaturates, footsteps make no sound. The Partner goes quiet. No explanation offered | E | Yes, on Mt. Thunder floor 3 (`graypatch-room.ts`); the desaturation is a flat gray overlay stand-in |
+| 3–4 | Magnemite outlaw + Torchic escort (the board becomes routine — deliberately, so we can break the routine later) | Q ✅ | Yes |
+| after 4 | **Partner vignette #1** (evening hill): the bell, shown not explained; the Partner renews the beach promise to seek the hero’s memories | E | Yes, after Mt. Blaze is cleared (`act1.vignette-bell`) |
+| 5 Western Cave | **Mewtwo** — Testing mood + the hook: "You are not the first to be called. Ask yourself who called you." The crossing cost memories; this does not prove them destroyed | H | Yes, as a bespoke scene (`mewtwo-cutscene.ts`) |
+| 6 | Board **wrongness #1**: a client asks for an escort home, then cancels — the client remembers the road, but its place is empty. A staged Partner reaction remains a separate follow-up | A | Yes, gated on the bell vignette in the campaign and on dungeon 6 unlocked at the board; the optional "Talk to your partner" reply shipped too (#2354) |
+| 7–9 | Roaming beasts arc (Growlithe/Arcanine) — warm, funny, establishes that legends walk | Q ✅ | Yes (quests only; the three beast guardians play the template) |
+| 10 Surrounded Sea | **Lugia** — first Keeper found *grieving*: sings a Refrain over a graypatched sea; the patch heals on victory. Names itself and its duty, explains why fear made it fight, and asks the friends to help other Keepers remember together. The hero’s old memories remain missing | **S** | Yes (`lugia-cutscene.ts`), the act finale |
+
+Shipped in Act 1 but not in the table above (2026-11-03): the Tiny Woods
+tutorial rescue and the home arrival on the plot; Articuno's guided pass on
+Frosty Forest (no fight); the Mt. Blaze quarrel vote between Moltres and
+Zapdos; Mew's quiz-or-fight on Buried Relic. Mt. Thunder, Lightning Field,
+Deep Dark Crater and Northwind Field play the guardian template on the first
+visit. Doc 61 §1 tells the whole act as shipped.
 
 ### Act 2 — "The Toll" (Bronze, 11–25)
 *Job: the amnesia becomes a mystery; someone is buying memories.*
@@ -406,6 +451,14 @@ feel *inhabited* without a single staged scene.
 
 ## §8 Dialog choices: tone, ripples, vows
 
+> **Partly stale, 2026-11-03.** The three tiers stand. The ripple table's act
+> numbers and the vow placements (Azelf at 25, Arceus at 36, the farewell at
+> 104) are the eight-act plan; doc 68 (four-act spine; Act 2 approved 2026-11-03) re-places them.
+> Shipped so far: `bidoof-savings` (two chatter readers, gated backwards, doc
+> 60 R1), a tone choice on the bell (`bell-response`, no reader yet) and the
+> Mt. Blaze side vote (`mt-blaze-quarrel`). The vow flourish and the Team Log
+> story page are not built.
+
 Players get choices. Three tiers, all writing `storyFlags`
 (`choice_<id> = <option>`), none branching the plot's spine:
 
@@ -504,6 +557,17 @@ stay lit because someone keeps them.
 
 ## §10 Hub-world story events (fixing "nothing happens outside dungeons")
 
+> **Superseded 2026-09-08 by doc 20 §5** (the ambient layer, shipped as
+> `shared/config/hub-chatter.ts`). The events stay as the owner's list of
+> scenes. State on 2026-11-03: the bell vignette shipped (doc 15 A1-6) and
+> Kangaskhan's storage line shipped as ambient chatter. There is **no well**
+> in the square (its points of interest are a crossroads stone, a walled
+> grove, a moat, a mailbox, a standing stone, a stump and a river), so the
+> Well row and the wish at "the old well" (§2) need a place the square has
+> (doc 61 §5 item 20). The quiz tent is **Wobbuffet's**, which is where its
+> line shipped; Xatu runs the appraisal counter. Team Rascal, Nib, the
+> festival, the refugee camp and Cosmog's naps are not built.
+
 Cheap, high-yield, reusing shipped systems (CutsceneStage staging, story
 dialog with portraits, station triggers — all proven by the Team Alakazam
 scene):
@@ -596,18 +660,18 @@ All humor calibrates against the shipped guardian cutscene
   per-species variant of that one line, keyed as an i18n sibling
   (`<key>.species_<slug>` falling back to `<key>`). Budget: garnish, never
   structure — the scene must play identically without the override.
-- The hero speaker is currently rendered as "You" with the leader's
-  portrait; the Partner needs a real `isPartner` roster marker and name
-  interpolation in the dialog pipeline (gap tracked in doc 14 §2).
-  **Corrected 2026-09-21: the marker shipped, under a different shape.** It
-  is not a boolean on the roster entry — it is
-  `PmdProfile.partnerRosterId` (`libs/pmd-contracts/src/save-schema.ts:73`,
-  "the one-time post-quiz partner pick", added in profile v2), resolved by
-  `core/services/story/story-state.service.ts:181-192`. A pointer on the
-  profile rather than a flag per entry, so benching or promoting the Partner
-  cannot orphan the story cast — which is exactly the rule the next paragraph
-  demands. **`isPartner` does not exist; do not add it.** Name interpolation
-  is the part still outstanding.
+- **Cast names in dialog (shipped).** The Partner marker is
+  `PmdProfile.partnerRosterId` (`libs/pmd-contracts/src/save-schema.ts`,
+  "the one-time post-quiz partner pick", added in profile v2), resolved with
+  `heroRosterId` by `StoryStateService.cast()`
+  (`core/services/story/story-state.service.ts`). It is a pointer on the
+  profile rather than a flag per roster entry, so benching or promoting the
+  Partner cannot orphan the story cast, which is the rule the next paragraph
+  demands. **`isPartner` does not exist; do not add it.** `StoryScript`
+  (`shared/lib/story/story-script.ts`) injects `{{player}}` and `{{partner}}`
+  from the cast into every keyed line and names both speakers' nameplates
+  and portraits from it, so the hero no longer renders as "You" (corrected
+  2026-11-03).
 
 **The story cast vs. the active party (decided, 2026-07-11).** Players can
 recruit, re-order the party, bench the Partner, and promote any roster
@@ -641,6 +705,11 @@ member to leader — and none of that may bend the story. The rules:
    Recognition-as-memory is the theme; the mechanic gets to say it.
 
 ## §14 Localization rules (non-negotiable for new content)
+
+> **Amended 2026-11-03 (owner):** only English is required for new acts. The
+> rules below still hold (every line is a key, interpolation over
+> concatenation), but a new act ships with `en.json` values and es/ja may
+> follow later. Act 1 is keyed in all three languages.
 
 The i18n plumbing is live in pmd-online today (`TranslationService` from
 `@singularity/ngx-utils`, `public/i18n/{en,es,ja}.json`, `.instant()` proven
@@ -678,6 +747,9 @@ inside Phaser scenes by the personality quiz). Rules for story content:
   entire existence). Nothing sad happens that the theme didn't promise.
 
 ## §16 Scope honesty
+
+> **Partly stale, 2026-11-03.** "Dex-order bosses (Keepers)" and the budget
+> below assume the eight-act gauntlet, which is now a fallback (doc 68).
 
 - Fits every locked decision: dex-order bosses (Keepers), Silent Chasm finale
   (registry #104), Loyal Three Path arc + Cosmog escort + rival gang (doc 05),

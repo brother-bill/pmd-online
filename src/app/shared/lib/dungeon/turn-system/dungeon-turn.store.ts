@@ -174,6 +174,31 @@ export interface DungeonTurnState {
     /** True while the ground menu owns input — gameplay polling must pause. */
     groundMenuOpen: boolean;
     /**
+     * True while the HUD focus mode owns input (doc 69 §6.2, ticket H7: F6
+     * or pad R3 puts focus on the HUD's toolbar). Same suppression as the
+     * ground menu: the walker, the menu's openers, the wheel and the chat's
+     * keys all stand down, so a key never both moves the HUD's cursor and
+     * walks.
+     */
+    hudFocusActive: boolean;
+    /**
+     * The HUD toolbar's "Face in place" toggle (doc 69 §3 [E]): while on,
+     * the leader turns instead of walking, as if Z (pad Y) were held. The
+     * dungeon player reads it each frame (`isFaceToggled`).
+     */
+    faceInPlaceToggled: boolean;
+    /**
+     * Bumped to ask the move wheel to open, latched, from the HUD (doc 69 §7:
+     * the phone bar's "More" card). A counter, so two asks in a row are two.
+     */
+    moveWheelRequests: number;
+    /**
+     * The share of the view's height the HUD's bottom bar covers (doc 69
+     * §12 risk 1): 0 when folded. The overlay measures it; the dungeon
+     * camera follows the leader that much higher (`hud-bar-framing.ts`).
+     */
+    hudBarCover: number;
+    /**
      * Per-ally AI orders from the ground-menu Party page (doc 30 §1.5),
      * keyed by the ally's roster id. Persists for the RUN: a floor rebuild
      * and a mid-dungeon leader switch both re-spawn allies under the same
@@ -271,6 +296,10 @@ const initialState: DungeonTurnState = {
     damageTraceEnabled: false,
     bagCap: 16,
     groundMenuOpen: false,
+    hudFocusActive: false,
+    faceInPlaceToggled: false,
+    moveWheelRequests: 0,
+    hudBarCover: 0,
     allyTactics: {} as Record<string, AllyTactic>,
     leaderSwitchLocked: false,
     moveWheelOpen: false,
@@ -485,6 +514,19 @@ export const DungeonTurnStore = signalStore(
         },
         setGroundMenuOpen(open: boolean) {
             patchState(store, { groundMenuOpen: open });
+        },
+        setHudFocusActive(active: boolean) {
+            patchState(store, { hudFocusActive: active });
+        },
+        setFaceInPlaceToggled(on: boolean) {
+            patchState(store, { faceInPlaceToggled: on });
+        },
+        setHudBarCover(cover: number) {
+            patchState(store, { hudBarCover: cover });
+        },
+        /** Ask the move wheel to open, latched (the phone bar's "More" card). */
+        requestMoveWheel() {
+            patchState(store, { moveWheelRequests: store.moveWheelRequests() + 1 });
         },
         /** Mirrors the dungeon scene's own cutscene flag (see the state doc). */
         setCutsceneActive(active: boolean) {
@@ -998,6 +1040,8 @@ export const DungeonTurnStore = signalStore(
             patchState(store, {
                 dungeonActive: false,
                 cutsceneActive: false,
+                hudFocusActive: false,
+                faceInPlaceToggled: false,
                 phase: 'idle' as TurnPhase,
                 defeatMessages: store.endReason() === 'defeat'
                     ? store.messages().slice(-BALANCE.defeatLogLines).map(message => ({ ...message }))

@@ -34,6 +34,14 @@ export interface PmdTab<K extends string = string> {
      * that number appears before you do.
      */
     readonly badge?: string | number;
+    /**
+     * A second, quieter line under the label: a vertical rail's state line
+     * ("Free Exploration / All open places", doc 69 §4 [N]). Part of the
+     * accessible name, like the badge: it is visible text (2.5.3).
+     */
+    readonly detail?: string;
+    /** A decorative glyph before the label (`aria-hidden`: the label names it). */
+    readonly glyph?: string;
 }
 
 /**
@@ -168,7 +176,7 @@ const FOCUSABLE_SELECTOR = [
              tablist owns TABS, and a stray span among them is both an ARIA
              structure error and the thing that makes ":nth-child(2)" stop
              meaning "the second tab". -->
-        <div class="row">
+        <div class="row" [class.vertical]="vertical()">
             @if (cue(); as shortcut) {
             <span class="cue" aria-hidden="true">{{ shortcut.prev }}</span>
             }
@@ -177,6 +185,8 @@ const FOCUSABLE_SELECTOR = [
                 class="strip"
                 role="tablist"
                 data-pmd-arrow-owner
+                [class.vertical]="vertical()"
+                [attr.aria-orientation]="vertical() ? 'vertical' : null"
                 [attr.aria-label]="ariaLabel() || null"
                 [attr.aria-describedby]="cue() ? hintId : null"
                 (keydown)="onKeydown($event)">
@@ -192,10 +202,18 @@ const FOCUSABLE_SELECTOR = [
                     [attr.aria-controls]="selected() === tab.key ? panelId(tab.key) : null"
                     [attr.tabindex]="selected() === tab.key ? 0 : -1"
                     (click)="choose(tab.key, true)">
-                    {{ tab.label }}
-                    @if (tab.badge !== undefined) {
-                    <span class="badge">{{ tab.badge }}</span>
+                    @if (tab.glyph) {
+                    <span class="glyph" aria-hidden="true">{{ tab.glyph }}</span>
                     }
+                    <span class="text">
+                        <span class="label">{{ tab.label }}
+                        @if (tab.badge !== undefined) {
+                        <span class="badge">{{ tab.badge }}</span>
+                        }</span>
+                        @if (tab.detail) {
+                        <span class="detail">{{ tab.detail }}</span>
+                        }
+                    </span>
                 </button>
                 }
             </div>
@@ -216,7 +234,7 @@ const FOCUSABLE_SELECTOR = [
             .row {
                 display: flex;
                 align-items: stretch;
-                gap: 4px;
+                gap: var(--ui-space-2, 4px);
             }
 
             .strip {
@@ -225,7 +243,7 @@ const FOCUSABLE_SELECTOR = [
                 align-items: stretch;
                 flex: 1 1 auto;
                 min-width: 0;
-                gap: 4px;
+                gap: var(--ui-space-2, 4px);
             }
 
             /*
@@ -247,17 +265,23 @@ const FOCUSABLE_SELECTOR = [
                    state the exact target instead (the home editor does), since
                    the font scale is a fixed 3 there and over-provisions it by
                    the whole magnification. */
-                min-height: var(--pmd-tab-min-height, calc(24px * var(--ui-font-scale, 1)));
+                /* --ui-target-min is 24 CSS px in whatever context the strip
+                   is mounted in (styles.scss "Chrome sizing"). It used to be
+                   24px x --ui-font-scale, which a 1440p pane then zoomed to 83
+                   CSS px (owner, 2026-11-03: "the height taken by the tabs
+                   [...] is too much"). */
+                min-height: var(--pmd-tab-min-height, var(--ui-target-min, 24px));
                 box-sizing: border-box;
                 /* 5px, not less: the frame paints its focus ring 5px in from
                    the border edge, so anything tighter puts the ring on the
-                   label (dialog-focus-indicator.spec.ts). */
-                padding: 5px 8px;
+                   label (dialog-focus-indicator.spec.ts). Chrome px: the ring
+                   and this padding shrink together on a big screen. */
+                padding: calc(5px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
                 font-size: var(--pmd-tab-font-size, calc(12px * var(--ui-font-scale, 1)));
                 /* Screen space re-resolves AND re-rounds 'normal' at every
                    used font size, so a strip in a zoomed pane stops tracking
                    the viewport — state the box (ui-scale.config.ts). */
-                line-height: 1.2;
+                line-height: 1.1;
                 cursor: pointer;
             }
 
@@ -265,11 +289,50 @@ const FOCUSABLE_SELECTOR = [
                attribute, not a class, so the style cannot drift from what AT
                is told. */
             .tab[aria-selected='true'] {
-                background: rgba(255, 255, 255, 0.25);
-                color: var(--pmd-gold-bright);
-                border-color: var(--pmd-gold-bright);
+                /* The fill, the gold edge and the selected+hover stripe are
+                   the lib's (libGameBtn reads aria-selected as selected); the
+                   underline is the tab's own second cue. */
                 text-decoration: underline;
-                text-underline-offset: 3px;
+                text-underline-offset: 0.15em;
+            }
+
+            /* The vertical form (doc 69 §4 [N]): a rail of tabs, each an
+               icon, a name and a state line. Up/Down move along it (see
+               onKeydown); the cues sit above and below it. */
+            .row.vertical,
+            .strip.vertical {
+                flex-direction: column;
+                flex-wrap: nowrap;
+            }
+
+            .strip.vertical .tab {
+                flex: none;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                text-align: left;
+            }
+
+            .text {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            .glyph {
+                flex: none;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .detail {
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                opacity: 0.8;
+            }
+
+            .row.vertical .cue {
+                justify-content: center;
             }
 
             .badge {
@@ -322,6 +385,13 @@ export class PmdTabStripComponent<K extends string = string> {
      */
     readonly selectedChange = output<K>();
     readonly ariaLabel = input('');
+    /**
+     * `vertical` lays the tabs out as a rail (doc 69 §4 [N]) and moves the
+     * strip's own arrows to Up/Down; Left/Right are then handed to the
+     * dialog walk, so Right leaves the rail for the list beside it.
+     */
+    readonly orientation = input<'horizontal' | 'vertical'>('horizontal');
+    protected readonly vertical = computed(() => this.orientation() === 'vertical');
     /**
      * Who the strip answers to: a CDK dialog (the default — only the dialog
      * the pad is driving) or an overlay that owns input while it is up (any
@@ -424,6 +494,10 @@ export class PmdTabStripComponent<K extends string = string> {
      */
     protected onKeydown(event: KeyboardEvent): void {
         const tabs = this.tabs();
+        if (this.vertical()) {
+            this.onVerticalKeydown(event);
+            return;
+        }
         switch (event.key) {
             case 'ArrowRight':
                 this.cycle(1, true);
@@ -447,6 +521,34 @@ export class PmdTabStripComponent<K extends string = string> {
             default:
                 // Enter/Space belong to the focused tab button; taking them
                 // here would double-fire the selection.
+                return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+    }
+
+    /** `onKeydown` for a rail: the axes swap, Home/End stay. */
+    private onVerticalKeydown(event: KeyboardEvent): void {
+        const tabs = this.tabs();
+        switch (event.key) {
+            case 'ArrowDown':
+                this.cycle(1, true);
+                break;
+            case 'ArrowUp':
+                this.cycle(-1, true);
+                break;
+            case 'Home':
+                if (tabs.length > 0) this.choose(tabs[0].key, true);
+                break;
+            case 'End':
+                if (tabs.length > 0) this.choose(tabs[tabs.length - 1].key, true);
+                break;
+            case 'ArrowLeft':
+            case 'ArrowRight':
+                if (this.owner() !== 'dialog') return;
+                this.dialogs.walkFocus(event.key === 'ArrowRight' ? 1 : -1);
+                break;
+            default:
                 return;
         }
         event.preventDefault();

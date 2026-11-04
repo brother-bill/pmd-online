@@ -31,8 +31,8 @@ interface Neighbour {
  * fire from here (`story-dev-arrival.ts`). And the last write's what-changed
  * readout stays under it, so a jump's effect is visible in the world.
  *
- * Screen space, a sibling of the canvas like the map preview's banner, and
- * sits just under it. It steps aside while a dialog is open (the panel, a
+ * Screen space, a sibling of the canvas like the map preview's banner, in
+ * the top-left corner so the scene being watched stays clear. It steps aside while a dialog is open (the panel, a
  * story box), which owns the screen then. Every control is a lib button, so
  * Tab reaches each with the gold ring, and the pad's focus walk does too.
  *
@@ -95,18 +95,20 @@ interface Neighbour {
                 font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
             }
 
+            /* The top-left corner, out of the way (owner playtest
+               2026-11-04: centred a third of the way down, it sat over the
+               leader and every scene played around them). The top-centre
+               rows stay the rejoin, transfer and map preview banners'. */
             .banner {
                 position: fixed;
-                /* Under the map preview's row (9em), one banner row down. */
-                top: 12.75em;
-                left: 50%;
-                transform: translateX(-50%);
+                top: max(8px, 0.4em);
+                left: max(8px, 0.4em);
                 z-index: 70;
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 0.65em;
-                max-width: min(63em, 92vw);
+                max-width: min(40em, calc(100vw - 16px));
                 padding: 0.5em 0.85em;
                 border: max(1px, 0.08em) solid var(--pmd-warn);
                 border-radius: 0.5em;

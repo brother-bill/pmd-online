@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
     enterDungeon,
     bootToHub as captureBootToHub,
@@ -23,7 +23,6 @@ export {
     enterSouth,
     type DungeonOptions,
     enterDungeon,
-    openGateMap,
     waitForFloor,
     atPlayerPhase,
 } from '@singularity/pmd-capture/automation';
@@ -74,4 +73,30 @@ export async function enterBossFloor(page: Page, dungeonId: string, seed: number
         return api.bossEncounter()?.dungeonId === id;
     }, dungeonId);
     await page.locator('app-story-text-dialog').waitFor({ state: 'visible' });
+}
+
+/**
+ * The square's gate, through to its world map.
+ *
+ * Since doc 69 (decided 2026-11-03) the map is Set Out Exploring's own Map
+ * view, behind its header's List / Map toggle, not a separate overlay. The
+ * same helper as `libs/pmd-capture`'s `openGateMap`: open the gate the way
+ * a step onto it does, switch to Map, hand back the embedded map.
+ */
+export async function openGateMap(page: Page): Promise<Locator> {
+    const gate = page.locator('app-set-out-dialog');
+    const map = gate.locator('app-gate-map');
+    interface GateApi { __pmdTestApi: { hubStations(): { promptReady?: boolean } | null; openDistrictStation(key: string): unknown } }
+    await page.waitForFunction(() => (window as unknown as GateApi).__pmdTestApi.hubStations()?.promptReady === true);
+    // The step-in can be refused while the square is still settling, so ask
+    // until the gate is up.
+    const deadline = Date.now() + 30_000;
+    while (!(await gate.isVisible())) {
+        if (Date.now() > deadline) throw new Error('the dungeon gate never opened');
+        await page.evaluate(() => (window as unknown as GateApi).__pmdTestApi.openDistrictStation('gate'));
+        await gate.waitFor({ state: 'visible', timeout: 1000 }).catch(() => undefined);
+    }
+    if (!(await map.isVisible())) await gate.locator('[data-set-out-view="map"]').click();
+    await map.waitFor({ state: 'visible' });
+    return map;
 }

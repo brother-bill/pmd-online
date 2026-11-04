@@ -515,6 +515,18 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
     }
 }
 
+// regions.config.ts: a story road (doc 71 §16.3, `STORY_ROADS`) renders
+// `${keyBase}.name` and `${keyBase}.blurb`. Only the `story.*` bases are the
+// story's; the regions' own `dungeon_select.*` bases are not scanned here.
+{
+    const file = 'app/shared/config/regions.config.ts';
+    const bases = scrape(file, /keyBase:\s*'(story\.[a-z0-9.-]+)'/g);
+    if (bases.length === 0) fail(`${file}: no story road keyBase values found — scraper broken?`);
+    for (const base of bases) {
+        for (const suffix of ['name', 'blurb']) CONFIG_KEYS.push({ key: `${base}.${suffix}`, from: file });
+    }
+}
+
 // board-notices.ts: every notice renders `${keyBase}.notice`.
 {
     const file = 'app/shared/config/board-notices.ts';

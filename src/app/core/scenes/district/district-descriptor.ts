@@ -96,6 +96,12 @@ export interface DistrictDescriptor {
     fitViewportWidth?: boolean;
     bgm: string;
     presence: PresenceLocation;
+    /**
+     * The region this map IS, for a region's own map (doc 69 R2/R3): sent
+     * as presence `placeKey`, so party cards and the world map's story layer
+     * place a member in that region. Absent on town maps.
+     */
+    placeKey?: string;
     /** Used when the map's "Stations" layer has no matching spawn point. */
     spawnDefault: MapPoint;
     /**

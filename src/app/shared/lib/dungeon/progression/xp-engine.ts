@@ -29,11 +29,16 @@ import { MAX_LEVEL } from '../../../types/pokemon';
  * a level-5 lead, four regular defeats per floor, and the authored boss count
  * through dungeons 1–20; the configured divisor keeps every post-clear lead
  * within three levels of the next dungeon's recommendation.
+ *
+ * The enemy level enters as `enemyLevel + BALANCE.xpYieldLevelOffset`: a
+ * small offset that lifts the starved Lv 3–7 floors of the first dungeons
+ * (a Lv 5 starter's Tiny Woods B1F kill 2 → 4 XP) and fades as levels rise.
  */
 export function xpYield(bst: number, enemyLevel: number, receiverLevel = enemyLevel): number {
     const baseExp = Math.round((bst * bst) / BALANCE.xpBstDivisor);
     const scale = ((2 * enemyLevel + 10) / (enemyLevel + receiverLevel + 10)) ** 2.5;
-    return Math.max(1, Math.floor((baseExp * enemyLevel * scale) / BALANCE.xpYieldDivisor) + 1);
+    const levelTerm = enemyLevel + BALANCE.xpYieldLevelOffset;
+    return Math.max(1, Math.floor((baseExp * levelTerm * scale) / BALANCE.xpYieldDivisor) + 1);
 }
 
 /** PMD share rule: the killer earns full XP, other party members half. */

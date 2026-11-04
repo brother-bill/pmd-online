@@ -1,5 +1,6 @@
 import { TUTORIAL_REWARD } from './shared/config/tutorial.config';
 import { MEW_QUESTIONS } from './core/scenes/dungeon/mew-encounter';
+import { NIB_NICKNAME_CHOICE } from './core/scenes/hub-world/act3-square-cutscenes';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
@@ -277,6 +278,17 @@ const STATION_TAGS = members<StationTag | HudStage>()([
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    // Nib's nickname (doc 70 A3-4a, `nibNameKey`): the choice's options.
+    'story.act3.nib.name.*': one(NIB_NICKNAME_CHOICE.options),
+    // Act 4's Keeper scenes (keeper-scenes.act4.ts): `story.act4.<keeper>.first`
+    // is a subtree ROOT its lines hang off; every line under it is a Keeper
+    // line, checked against en.json by keeperSceneKeys in
+    // boss-encounters.config.spec.ts and story-script-catalog.spec.ts.
+    'story.act4.*.first': { open: 'subtree roots; their lines are checked by keeperSceneKeys (boss-encounters.config.spec.ts)' },
+    // `revisitOf()`'s short revisit, one per Keeper it is built for.
+    'story.act4.*.revisit.intro.1': one(['okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos']),
+    'story.act4.*.revisit.challenge.1': one(['okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos']),
+    'story.act4.*.revisit.outro.1': one(['okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos']),
     'story.act1.mew.questions.*': one(MEW_QUESTIONS.flatMap(q =>
         ['prompt', ...q.optionKeys].map(option => `${q.id}.${option}`))),
     // ── combat log + status panel ──
@@ -741,6 +753,33 @@ describe('tutorial skip warning', () => {
         for (const key of Object.keys(values)) expect(warning).toContain(`{{${key}}}`);
         expect(warning.replace(/{{(\w+)}}/g, (_match, key: keyof typeof values) => String(values[key]))).not.toContain('{{');
         expect(resolve('story.tutorial.skip.cancel', pack)).not.toBe(resolve('story.tutorial.skip.confirm', pack));
+    });
+});
+
+/**
+ * No em dashes in any translation (owner rule, 2026-11-03: "we need to remove
+ * all em dashes from all translations. Use ellipsis if needed."). An
+ * interruption or trailing-off is an ellipsis (`…`, or `……` in ja); an aside
+ * or explanation is a comma, colon or full stop. U+2015 (`―`, ja's
+ * horizontal bar, used as the same dash) is held to the same rule. En dashes
+ * (U+2013) in numeric ranges are fine.
+ */
+describe('no em dashes in translations', () => {
+    const DASH = /[—―]/;
+    function dashed(node: Tree | string, path: string, out: string[]): string[] {
+        if (typeof node === 'string') {
+            if (DASH.test(node)) out.push(`${path}: ${node}`);
+        } else {
+            for (const [key, child] of Object.entries(node)) dashed(child, path ? `${path}.${key}` : key, out);
+        }
+        return out;
+    }
+
+    it.each(['en', 'es', 'ja'])('%s.json has no U+2014 or U+2015 (owner rule 2026-11-03)', lang => {
+        expect(
+            dashed(readPack(lang), '', []),
+            `${lang}: owner rule 2026-11-03, no em dashes in translations; use an ellipsis, comma, colon or full stop`,
+        ).toEqual([]);
     });
 });
 

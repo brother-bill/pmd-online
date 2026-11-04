@@ -134,6 +134,439 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
         title: "Pelipper's post station",
         scene: 'The Landing (south road).',
     },
+    'act2.sea-sound': {
+        chapter: 'A2-0a',
+        title: 'The sea sound',
+        scene: 'Planned. The Landing at dawn, the first visit after Lugia.',
+    },
+    'act2.team-alakazam': {
+        chapter: 'A2-0b',
+        title: 'Team Alakazam, again',
+        scene: 'Planned. Square entry after Act 1: the team walks in by the gate.',
+    },
+    'act2.jirachi-day-1': {
+        chapter: 'A2-0c',
+        title: "A star that yawned (Jirachi's Week, day 1)",
+        scene: 'Square entry after Act 1, at night: Jirachi lands on the crossroads stone.',
+    },
+    'act2.saltlight': {
+        chapter: 'A2-1a',
+        title: 'Saltlight',
+        scene: 'Planned. The Saltlight region map, first visit, at dusk.',
+    },
+    'act2.ho-oh': {
+        chapter: 'A2-1b',
+        title: 'Ho-Oh on the burned tower',
+        scene: 'Planned. Boss floor of Mt. Faraway.',
+    },
+    'act2.celebi': {
+        chapter: 'A2-1c',
+        title: 'Celebi (optional)',
+        scene: 'Planned. Boss floor of Purity Forest.',
+    },
+    'act2.cafe-visitor': {
+        chapter: 'A2-2a',
+        title: "The visitor who isn't there",
+        scene: 'Planned. The café, a cup that moves on its own.',
+    },
+    'act2.latias': {
+        chapter: 'A2-2b',
+        title: 'Latias at Pitfall Valley',
+        scene: 'Planned. Boss floor of Pitfall Valley (the choice latias-home).',
+    },
+    'act2.rascal-heist': {
+        chapter: 'A2-2c',
+        title: "Team Rascal's heist",
+        scene: 'Planned. Square entry the night after Pitfall Valley.',
+    },
+    'act2.rascal-chase': {
+        chapter: 'A2-2c+',
+        title: 'The back-lanes chase',
+        scene: 'Planned. A new three-floor chase and the Team Rascal fight.',
+    },
+    'act2.latios': {
+        chapter: 'A2-2d',
+        title: 'Latios at Northern Range',
+        scene: 'Planned. Boss floor of Northern Range.',
+    },
+    'act2.two-weathers': {
+        chapter: 'A2-3a',
+        title: 'Two weathers',
+        scene: 'Planned. The square, once Movement 1 or 2 is done.',
+    },
+    'act2.kyogre': {
+        chapter: 'A2-3b',
+        title: 'Kyogre at Stormy Sea',
+        scene: 'Planned. Boss floor of Stormy Sea.',
+    },
+    'act2.groudon': {
+        chapter: 'A2-3c',
+        title: 'Groudon at Magma Cavern',
+        scene: 'Planned. Boss floor of Magma Cavern.',
+    },
+    'act2.clash': {
+        chapter: 'A2-3d',
+        title: 'The Clash',
+        scene: 'Planned. The Sealed Coast, after Kyogre and Groudon.',
+    },
+    'act2.rayquaza': {
+        chapter: 'A2-3e',
+        title: 'Rayquaza at Sky Tower',
+        scene: 'Planned. Boss floor of Sky Tower.',
+    },
+    'act2.jirachi-day-2': {
+        chapter: 'A2-4 d2',
+        title: "Kecleon's wish (Jirachi's Week, day 2)",
+        scene: 'Square entry, the next game day after day 1.',
+    },
+    'act2.jirachi-day-3': {
+        chapter: 'A2-4 d3',
+        title: "Chime and the star (Jirachi's Week, day 3)",
+        scene: 'Square entry, the next game day after day 2.',
+    },
+    'act2.jirachi-day-4': {
+        chapter: 'A2-4b',
+        title: "The Lantern Festival (Jirachi's Week, day 4)",
+        scene: 'Planned. The Landing pond, the evening of day 4.',
+    },
+    'act2.jirachi-day-5': {
+        chapter: 'A2-4 d5',
+        title: "Whiscash's wish (Jirachi's Week, day 5)",
+        scene: 'Square entry, the next game day after day 4.',
+    },
+    'act2.jirachi-day-6': {
+        chapter: 'A2-4 d6',
+        title: "The Partner almost wishes (Jirachi's Week, day 6)",
+        scene: 'Square entry at dusk, the next game day after day 5.',
+    },
+    'act2.jirachi-day-7': {
+        chapter: 'A2-4c',
+        title: "Wish Cave (Jirachi's Week, day 7)",
+        scene: 'Planned. Boss floor of Wish Cave; also needs Sky Tower.',
+    },
+    'act2.uxie': {
+        chapter: 'A2-5a',
+        title: 'Uxie, knowledge',
+        scene: 'Planned. Boss floor of Foggy Forest.',
+    },
+    'act2.mesprit': {
+        chapter: 'A2-5b',
+        title: 'Mesprit, emotion',
+        scene: 'Planned. Boss floor of Quicksand Cave.',
+    },
+    'act2.azelf': {
+        chapter: 'A2-5c',
+        title: 'Azelf, willpower: the first vow',
+        scene: 'Planned. Boss floor of Crystal Crossing.',
+    },
+    'act2.old-well': {
+        chapter: 'A2-5d',
+        title: 'The old well',
+        scene: 'Planned. Square entry at night, after the three lakes.',
+    },
+    'act2.epilogue.kecleon-dinner': {
+        chapter: 'A2-5e',
+        title: "The Kecleon brothers' dinner",
+        scene: 'Square entry at dusk, the first after the act card (the epilogue campaign).',
+    },
+    'act2.epilogue.saltlight': {
+        chapter: 'A2-5e',
+        title: 'Ampharos goes to Saltlight',
+        scene: 'Landing arrival after the act card, told over black (no Saltlight map).',
+    },    'act3.square-skips': {
+        chapter: 'A3-0a',
+        title: 'The square skips',
+        scene: 'Square entry after the Kecleon dinner: the light stutters, the brothers side by side.',
+    },
+    'act3.briefing': {
+        chapter: 'A3-0b',
+        title: 'The Refrain',
+        scene: "Square entry: Team Alakazam by the gate; the Refrain named, the map's blank corner.",
+    },
+    'act3.halfturn': {
+        chapter: 'A3-1a',
+        title: 'Halfturn',
+        scene: 'Square entry after the Refrain, told over black (no Halfturn map).',
+    },
+    'act3.dialga': {
+        chapter: 'A3-1b',
+        title: 'Dialga',
+        scene: 'Temporal Tower boss floor.',
+    },
+    'act3.corsola-bound': {
+        chapter: '§8.1',
+        title: 'Corsola, mochi-bound',
+        scene: 'Spacial Rift floor 12, a mid-run mini-boss by the stairs.',
+    },
+    'act3.palkia': {
+        chapter: 'A3-1c',
+        title: 'Palkia',
+        scene: 'Spacial Rift boss floor.',
+    },
+    'act3.phione': {
+        chapter: 'M1 opt',
+        title: 'Phione',
+        scene: 'Miracle Sea boss floor (optional).',
+    },
+    'act3.offer': {
+        chapter: 'A3-2a',
+        title: 'The Hour Before',
+        scene: 'Square entry after both Keepers, over black at dusk; the refusal (personal).',
+    },
+    'act3.long-walk': {
+        chapter: 'A3-2b',
+        title: 'The Long Walk',
+        scene: 'Square entry at or after the next dusk (the real-time wait).',
+    },
+    'act3.empty-post': {
+        chapter: 'A3-3a',
+        title: 'The empty post',
+        scene: 'Square entry the morning after; Zangoose keeps the post.',
+    },
+    'act3.stash': {
+        chapter: 'A3-3b',
+        title: 'The stash',
+        scene: 'Square entry, told over black (no hideout set).',
+    },
+    'act3.soul-dew': {
+        chapter: 'A3-3c',
+        title: 'The Soul Dew',
+        scene: 'Guild Grounds arrival, the café (never pushed).',
+    },
+    'act3.chime': {
+        chapter: 'A3-3d',
+        title: 'Under the waystation bell',
+        scene: "Square offers the climb; the Skyreach story run's boss plays it.",
+    },
+    'act3.nib': {
+        chapter: 'A3-4a',
+        title: 'Nib',
+        scene: 'Square entry the morning after Chime, over black; nib-nickname.',
+    },
+    'act3.return-to-sender': {
+        chapter: 'A3-4b',
+        title: 'Return to sender',
+        scene: 'Square entry after A3-4a, a montage over black; the M shell to Whiscash.',
+    },
+    'act3.worst-oath': {
+        chapter: 'A3-4c',
+        title: 'The worst oath',
+        scene: 'The guild desk, any visit after A3-4a.',
+    },
+    'act3.giratina': {
+        chapter: 'A3-4d',
+        title: 'Giratina',
+        scene: 'World Abyss boss floor; yveltal-question.',
+    },
+    'act3.grief-talk': {
+        chapter: 'A3-4e',
+        title: 'The grief talk',
+        scene: 'Square entry after Giratina, under a night grade.',
+    },
+    'act3.regigigas': {
+        chapter: 'M4 opt',
+        title: 'Regigigas',
+        scene: 'Concealed Ruins boss floor (optional).',
+    },
+    'act3.star-dreaming': {
+        chapter: 'A3-5c',
+        title: 'A star, dreaming',
+        scene: 'The Nightmare floor 6, a sleeper by the stairs; wave at it.',
+    },
+    'act3.wingull-bound': {
+        chapter: '§8.1',
+        title: 'A Wingull twin, mochi-bound',
+        scene: 'The Nightmare floor 9, a mid-run mini-boss by the stairs.',
+    },
+    'act3.cresselia': {
+        chapter: 'A3-5a',
+        title: 'Cresselia',
+        scene: 'The Nightmare boss floor.',
+    },
+    'act3.pachirisu-bound': {
+        chapter: '§8.1',
+        title: 'Pachirisu, mochi-bound',
+        scene: 'Dark Crater floor 14, a mid-run mini-boss by the stairs.',
+    },
+    'act3.darkrai': {
+        chapter: 'A3-5b',
+        title: 'Darkrai',
+        scene: 'Dark Crater boss floor; darkrai-verdict.',
+    },
+    'act3.arceus': {
+        chapter: 'A3-6a',
+        title: 'Arceus',
+        scene: 'Hidden Land boss floor; Vow 2.',
+    },
+    'act3.shaymin': {
+        chapter: 'M6 opt',
+        title: 'Shaymin',
+        scene: 'Sky Peak Summit boss floor (optional).',
+    },
+    'act3.the-road-north': {
+        chapter: 'A3-7a',
+        title: 'The Observatory',
+        scene: 'Square entry after Arceus, over black (no Observatory map).',
+    },
+    'act3.reshiram': {
+        chapter: 'A3-7b',
+        title: 'Reshiram',
+        scene: 'Wyvern Hill boss floor, if the first door taken.',
+    },
+    'act3.zekrom': {
+        chapter: 'A3-7b',
+        title: 'Zekrom',
+        scene: 'Far Amp Plains boss floor, if the first door taken.',
+    },
+    'act3.charizard-goes': {
+        chapter: 'A3-7c',
+        title: 'Charizard goes',
+        scene: 'Square entry after the dragon, under a dawn grade; records north-dragon.',
+    },
+    'act3.kyurem': {
+        chapter: 'A3-7d',
+        title: 'Kyurem',
+        scene: 'Vast Ice Mountain boss floor.',
+    },
+    'act3.map': {
+        chapter: 'A3-7e',
+        title: 'The map',
+        scene: 'Square entry after Kyurem with the eight dungeons cleared, over grey; the act card.',
+    },
+    'act3.epilogue.charizard-letter': {
+        chapter: '§10.1',
+        title: "Charizard's letter",
+        scene: 'Square entry after the card, at the board; the P.S. reads north-dragon.',
+    },
+    'act3.epilogue.charter': {
+        chapter: '§10.1',
+        title: 'The OVERDUE charter',
+        scene: 'Square entry after the letter, at the bank; alakazam-charter.',
+    },    'act4.two-seats': {
+        chapter: 'A4-0a',
+        title: 'Two seats',
+        scene: 'Square entry after Charizard\'s letter (and the charter): Tyranitar on the stone, the map\'s margin note.',
+    },
+    'act4.harrowfield': {
+        chapter: 'A4-1a',
+        title: 'Harrowfield',
+        scene: 'Square entry after Two seats, over black (no Harrowfield map); the shrine carrot is this beat.',
+    },
+    'act4.calyrex': {
+        chapter: 'A4-1b',
+        title: 'Calyrex and the crossing',
+        scene: 'Apple Woods boss floor, a 20-floor story descent: the steeds, the meal, the little dance, the crossing over black; crossing-reply. Personal.',
+    },
+    'act4.hold-it': {
+        chapter: 'A4-1c',
+        title: 'Hold it for me',
+        scene: 'Square entry after Calyrex, under a night grade.',
+    },
+    'act4.enamorus': {
+        chapter: 'A4-1d',
+        title: 'Enamorus',
+        scene: 'Tiny Meadow boss floor (optional), a 15-floor story descent.',
+    },
+    'act4.lastlight': {
+        chapter: 'A4-2a',
+        title: 'Lastlight',
+        scene: 'Square entry after Hold it for me, over black (no Lastlight map).',
+    },
+    'act4.okidogi': {
+        chapter: 'A4-2b',
+        title: 'Okidogi',
+        scene: 'Rock Path boss floor, a 15-floor story descent: the chain snaps; loyal-mercy-okidogi.',
+    },
+    'act4.munkidori': {
+        chapter: 'A4-2c',
+        title: 'Munkidori',
+        scene: 'Side Path boss floor, a 15-floor story descent: the chain snaps; loyal-mercy-munkidori.',
+    },
+    'act4.fezandipiti': {
+        chapter: 'A4-2d',
+        title: 'Fezandipiti',
+        scene: 'Forest Path boss floor, a 15-floor story descent: the chain snaps; loyal-mercy-fezandipiti.',
+    },
+    'act4.masks': {
+        chapter: 'A4-2',
+        title: 'Kirlia and the three masks',
+        scene: 'Square entry after the third Path, over black.',
+    },
+    'act4.ogerpon': {
+        chapter: 'A4-3a',
+        title: 'Ogerpon',
+        scene: 'Uproar Forest boss floor, a 20-floor story descent; reads the three loyal-mercy choices.',
+    },
+    'act4.terapagos': {
+        chapter: 'A4-3b',
+        title: 'Terapagos',
+        scene: 'Crystal Cave Depths boss floor (optional), a 20-floor story descent; the Stellar Lamp is this beat.',
+    },
+    'act4.festival': {
+        chapter: 'A4-4a',
+        title: 'Lantern Festival #2',
+        scene: 'The Landing pond, evening, on arrival there; reads bidoof-savings and blank-lantern; the Lamp oath.',
+    },
+    'act4.walk': {
+        chapter: 'A4-4b',
+        title: 'The walk to the gate',
+        scene: 'Square entry on the game day after the festival; opens the Chasm on the map road.',
+    },
+    'act4.mouth': {
+        chapter: 'A4-5a',
+        title: 'The mouth',
+        scene: 'Silent Chasm B1F, a story floor encounter; darkrai-verdict.',
+    },
+    'act4.lost-and-found': {
+        chapter: 'A4-5b',
+        title: 'The Lost and Found',
+        scene: 'Silent Chasm B20F, a story floor encounter: Chime, bound.',
+    },
+    'act4.pecharunt': {
+        chapter: 'A4-5c',
+        title: 'Pecharunt',
+        scene: 'Silent Chasm B40F, the 40-floor descent\'s Keeper; Phase 1 together, with the re-bound Loyal Three (loyal-mercy).',
+    },
+    'act4.unbinding': {
+        chapter: 'A4-5c',
+        title: 'The unbinding',
+        scene: 'Played by Pecharunt\'s scene after its own beat, per client. Personal.',
+    },
+    'act4.farewell': {
+        chapter: 'A4-5d',
+        title: 'The farewell',
+        scene: 'Straight on from the unbinding, in Pecharunt\'s scene; Vow 3, the bell rings, then the credits. Personal.',
+    },
+    'act4.three-seats': {
+        chapter: 'A4-6b',
+        title: 'Three seats',
+        scene: 'Square entry after the farewell, the hill over black; the Return follows when due.',
+    },
+    'act4.return': {
+        chapter: 'A4-6c',
+        title: 'The Return',
+        scene: 'The Old Well and the hill at dusk; the act card. Needs the act\'s required clears. Personal.',
+    },
+    'epilogue.names': {
+        chapter: 'A4-7a',
+        title: 'Names, out loud',
+        scene: 'Square entry, the guild hall over black; Nib\'s name back.',
+    },
+    'epilogue.post': {
+        chapter: 'A4-7b',
+        title: 'The post',
+        scene: 'The square; Chime takes the party post back (chime-post).',
+    },
+    'epilogue.evensong': {
+        chapter: 'A4-7c',
+        title: 'Evensong',
+        scene: 'Square entry, the Partner\'s town at dusk over black; blank-lantern.',
+    },
+    'epilogue.well': {
+        chapter: 'A4-7d',
+        title: 'The well',
+        scene: 'Square entry, the Old Well at dusk; played only if faraway-ember = take, recorded either way.',
+    },
 };
 
 /** Effects keyed by beat id, for `buildStoryTimeline`. */

@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { CONNECTION_HEALTH } from './connection-health';
+import type { RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
 
 /** A line of the title card: an i18n key, or text a registry already named (a dungeon). */
 export type LoadingText = { key: string; params?: Record<string, unknown> } | { text: string };
@@ -10,6 +11,8 @@ export type LoadingText = { key: string; params?: Record<string, unknown> } | { 
 export interface LoadingTitle {
     place: LoadingText;
     detail?: LoadingText;
+    /** The region icon over the card (doc 69 R4): a dungeon's region, or a region map's. */
+    regionId?: RegionIconId;
 }
 
 export interface LoadingCurtain {

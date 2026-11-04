@@ -72,7 +72,7 @@ function fixture() {
         turnEngine: { setSpawnerContext: vi.fn(), setExperienceYieldLevel: vi.fn(), setFloorEntryPickupDisabled: vi.fn() },
         dungeonTurnStore: {
             turnNumber: () => turn, phase: () => phase,
-            groundMenuOpen: () => false, moveWheelOpen: () => false,
+            groundMenuOpen: () => false, moveWheelOpen: () => false, hudFocusActive: () => false,
             belly: () => 100, maxBelly: () => 100, floorNumber: () => 1,
             endDungeon: vi.fn(), setCutsceneActive: vi.fn(),
         },

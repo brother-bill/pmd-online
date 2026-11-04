@@ -17,6 +17,9 @@ import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/stor
 import { pointForBeat, pointForFlag } from '../../../lib/story-dev/story-dev-arrival';
 import { beatChain, writtenBeatIds } from '../../../lib/story-dev/story-timeline';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { StoryScriptReaderComponent } from './story-script-reader.component';
+import { JIRACHI_WEEK_LENGTH } from '../../../lib/story/jirachi-week';
+import type { JirachiWait, JirachiWeekState } from '../../../lib/story/jirachi-week';
 
 /** One act's points, as the Story tab lists them. */
 interface PointSection {
@@ -34,9 +37,18 @@ interface RecordView {
     rankPoints: number;
 }
 
+/** Why the Week's next day is not playing, as the Flags tab says it. */
+const JIRACHI_WAITS: Readonly<Record<JirachiWait, string>> = {
+    'act-not-started': 'Act 2 has not begun (act1.complete is not played).',
+    tomorrow: 'waits for the next game day.',
+    'sky-tower': 'waits for Sky Tower (act2.rayquaza).',
+    'not-built': 'is declared but not built yet, so it never plays.',
+};
+
 const TABS: readonly { id: StoryDevTab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
     { id: 'story', label: 'Story' },
+    { id: 'script', label: 'Script' },
     { id: 'dialogs', label: 'Dialogs' },
     { id: 'flags', label: 'Flags' },
     { id: 'coverage', label: 'Coverage' },
@@ -55,6 +67,9 @@ export const STORY_DEV_LEGEND: Readonly<Record<StoryDevTab, string>> = {
         'Play = write the save to just before the point and go where it plays. Set only = write the save and stay here. ' +
         'Quests: Start now = write the save, accept the quest and go into its dungeon; Set progress here = write the save to just before it and stay. ' +
         'Intro / Outro = read the lines only; nothing is written.',
+    script:
+        'The whole story as a screenplay, scene by scene in story order: who says what, every choice with its replies, ' +
+        'and the lines only some saves hear. Play = the Story tab\'s Play for that scene. A key shown raw is not in the pack yet.',
     dialogs: 'Play = read the lines in the real story box, then come back here. Nothing is written.',
     flags:
         'Flags change the record and play nothing. Use Story › Play to watch a scene; where a beat or flag is recorded by a point of the line, ' +
@@ -75,6 +90,8 @@ const REOPEN_ON: ReadonlySet<StoryDevRefusal> = new Set<StoryDevRefusal>(['gate'
  * - **Story**: every point on the story line (`buildStoryTimeline`), by act:
  *   Play writes the save as it stands just before that point and goes where
  *   it plays; Next / Back step along the line; each row shows what it needs.
+ * - **Script**: the whole story as a screenplay (`story-script-catalog.ts`),
+ *   read-only, each scene with a Play that jumps the save to it.
  * - **Dialogs**: every dialog in the `story` pack, searchable, played in the
  *   real story box on top of this panel.
  * - **Flags**: the live story record, editable.
@@ -91,7 +108,7 @@ const REOPEN_ON: ReadonlySet<StoryDevRefusal> = new Set<StoryDevRefusal>(['gate'
     selector: 'app-story-dev-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, StoryScriptReaderComponent],
     templateUrl: './story-dev-dialog.component.html',
     styleUrl: './story-dev-dialog.component.scss',
 })
@@ -263,6 +280,7 @@ export class StoryDevDialogComponent {
             clears: raw.clears,
             rankPoints: raw.rankPoints,
         });
+        await this.loadWeek();
     }
 
     protected async toggleFlag(flag: string, on: boolean): Promise<void> {
@@ -285,6 +303,44 @@ export class StoryDevDialogComponent {
     protected async addClear(): Promise<void> {
         const id = this.clearPick();
         await this.inPlace(() => this.dev.addClear(id), `${id} recorded as cleared.`);
+        await this.loadRecord();
+    }
+
+    // ─── Jirachi's Week (doc 68 §2.6) ───
+
+    protected readonly week = signal<JirachiWeekState | null>(null);
+    protected readonly weekDays = Array.from({ length: JIRACHI_WEEK_LENGTH }, (_, i) => i + 1);
+    protected readonly weekPick = signal(2);
+
+    protected async loadWeek(): Promise<void> {
+        this.week.set(await this.dev.jirachiWeek());
+    }
+
+    /** "Day 3 played; day 4 is declared but not built yet, so it never plays." */
+    protected weekText(week: JirachiWeekState): string {
+        if (week.finished) return 'All seven days played: Jirachi has gone home.';
+        const played = week.played ? `Day ${week.played} played` : 'No day played';
+        const next = week.waiting ? `day ${week.next} ${JIRACHI_WAITS[week.waiting]}` : `day ${week.next} plays on the next square entry.`;
+        const away = week.daysAway ? ` ${week.daysAway} game day(s) since the last one.` : '';
+        return `${played}; ${next}${away}`;
+    }
+
+    /** Set the Week to the picked day and go to the square, where it plays. */
+    protected async weekPlay(): Promise<void> {
+        const day = this.weekPick();
+        await this.travel(() => this.dev.forceJirachiDay(day, { travel: true }));
+    }
+
+    /** Set the Week to the picked day; the panel stays. */
+    protected async weekSet(): Promise<void> {
+        const day = this.weekPick();
+        await this.inPlace(() => this.dev.forceJirachiDay(day, { travel: false }), `Jirachi's Week set: day ${day} is due.`);
+        await this.loadRecord();
+    }
+
+    /** The next day due today instead of tomorrow. */
+    protected async weekUnlock(): Promise<void> {
+        await this.inPlace(() => this.dev.unlockNextJirachiDay(), 'The next Jirachi day is due now.');
         await this.loadRecord();
     }
 

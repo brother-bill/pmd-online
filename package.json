@@ -49,6 +49,7 @@
         "probe:mp-restaurant": "node scripts/mp-restaurant.mjs",
         "probe:signaling": "node docs/audit/probe-signaling-relays.mjs",
         "convert:wardrobe-art": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/convert-wardrobe-art.ts",
+        "gate:thumbs": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/gate-thumbs.ts",
         "author:zone-collision": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-zone-collision.ts",
         "author:camp-heightmap": "pnpm run check:libraries:scripts && node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-camp-heightmap.ts",
         "emit:map-obstacles": "node --experimental-strip-types scripts/emit-map-obstacles.ts",

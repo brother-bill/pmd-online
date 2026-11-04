@@ -1,0 +1,1740 @@
+# 71: Act 4, "The Silent Chasm": the playout
+
+_Provenance: written 2026-11-03 in an operator session (story designer
+brief), from [doc 68](68-four-act-spine.md) (the approved four-act spine),
+[doc 70](70-act-3-playout.md) (Act 3's playout, written the same day) and the
+source docs 13 (§2, §3, §8, §9 above all), 14, 15, 20, 60 and 61. Design
+only: no code was changed. Part 1 of the build (Movements 0 to 3, the map
+road, story descents) and part 2 (Movements 4 to 7, the credits, the
+epilogue, the release) landed 2026-11-03; §19 to §21 record what the build
+changed, the lines it wrote, and the decisions it took._
+
+**Status: approved by the owner 2026-11-03** ("I like the writeup… begin
+working on Act 4"). The §17 questions are taken as recommended, as the
+owner did for Act 3; the owner may revisit any of them. **Built and
+released 2026-11-03** (both `act4` campaigns; every beat built). The owner
+may trim it after testing Act 2: every scene is marked **core** or
+**trimmable**, and §16a shows the act with only its core scenes.
+
+**How to read this.** §1 is the act on one page. §2 is the cast. §3 to §10
+are the movements, scene by scene (id, tier, where, gate, what happens, full
+dialogue for every S scene and the key H scenes), in the format of doc 68
+§2. §11 is why the ending holds together, §12 sound and light, §13 the
+ripples, §14 the voice sheets, §15 what must be built, §16 multiplayer,
+offline and the wait, §16a core and trimmed, §17 the owner's questions, and
+§18 the continuity check for the whole campaign.
+
+---
+
+## §0 What this act must do, and what it honours
+
+**Job:** the answer to Azelf's question; a farewell; a return.
+
+**The mirror** (doc 68 §1): Pecharunt, who binds so it will never be left,
+and the Partner, who lets go. Under it, three smaller ones, each new here:
+- **The hero.** Calyrex shows that the hero crossed *because they were
+  holding on* (to someone already gone, so tightly their hands were full).
+  The hero's last choice is to keep the grief and go: to let go of the
+  person, not of the memory.
+- **The Loyal Three and Ogerpon.** Three friends bound by sweets, and the
+  "ogre" they robbed, who asks for them to be unchained rather than broken.
+- **Spiritomb at Lastlight**, a hundred and eight spirits bound to one
+  stone, cheerful about it, played entirely for comedy, so the theme has a
+  joke in it before it has a farewell.
+
+**The second mirror** (doc 68 §1): the Partner and the hero.
+
+**Settled decisions this playout honours** (owner, 2026-11-03):
+- The hero's loss: "someone who used to do a little dance when they ate
+  something delicious". Never named, never shown (A4-1b).
+- The Partner refused Dialga and does not undo time. The Partner's town
+  **returns at the unbinding without its lost years**: the people are old,
+  or gone (Urashima Tarō, doc 68 §7). Chime came from its Chimecho tower
+  (A4-7c).
+- Alakazam wakes at Pecharunt's unbinding. Charizard is seen at a distance
+  at the return. Mid-credits: Tyranitar and Alakazam on the hill, with an
+  empty third seat they leave empty (A4-6b).
+- Zangoose keeps the party post until Chime, freed, asks for it back
+  (A4-7b). Chime returns its own small bell to the Partner (A4-7b).
+- Ho-Oh's cracked bell hangs at the Old Well if the team took it; only the
+  Partner's bell rings at the farewell (A4-4b, A4-5d).
+- Jirachi stays asleep. It is heard once, as a yawn among the voices at the
+  return, and nothing reads it (A4-6c).
+- `loyal-mercy` is the campaign's one mechanical ripple (A4-5c).
+- Every act ends on an S scene: this one ends on the return (A4-6c).
+- No em dashes. English only.
+
+---
+
+## §1 Shape
+
+Seven movements, then credits, the return, and an epilogue. The act opens on
+`act3.complete`.
+
+| # | Movement | Required dungeons | Optional, read by the story | Gate | Key scenes | Wait proposed |
+|---|---|---|---|---|---|---|
+| 0 | Two Seats | (town) | | `act3.complete` | A4-0a | |
+| 1 | The Forgotten King | **Apple Woods** (Calyrex) | Tiny Meadow (Enamorus) | A4-0a | A4-1b, A4-1c | |
+| 2 | Chains | **Rock Path** (Okidogi), **Side Path** (Munkidori), **Forest Path** (Fezandipiti), any order | | A4-1c | A4-2b, A4-2c, A4-2d | |
+| 3 | The Ogre's Masks | **Uproar Forest** (Ogerpon) | Crystal Cave Depths (Terapagos) | all three Paths | A4-3a | |
+| 4 | The Last Night | (town: Festival #2, the walk to the gate) | | A4-3a | A4-4a | **the descent opens the game day after the festival** (§16.3) |
+| 5 | The Silent Chasm | **Silent Chasm** (Pecharunt), story descent | | the next game day | A4-5a, A4-5c, A4-5d | |
+| 6 | Credits and the return | | | A4-5d | A4-6b, A4-6c | |
+| 7 | Epilogue | (town, the Partner's town) | | A4-6c | A4-7a, A4-7b, A4-7c | |
+| | | **6** required | **2** optional | | | |
+
+This matches doc 68 §1 (6 required of 8). The campaign's total stays **31
+required of 44**: Act 1's 7 of 10, Act 2's 10 of 15, Act 3's 8 of 11, and
+these 6 of 8.
+
+**Regions.** Apple Woods and Tiny Meadow are in **the Hollow Crown**
+(registry 86 to 96); the Paths, Uproar Forest, Crystal Cave Depths and the
+Silent Chasm are in **the World's Edge** (97 to 104). Doc 68 §1 said "the
+World's Edge, by a road the Act 3 map opens"; it now says both regions. Both
+are closed to an Act 3 player by their travel gates today (Sunless Span or
+rank 7; Hollow Crown or rank 8). **The map opens a road**: a new story road,
+`the-map-road` (`STORY_ROADS` in `regions.config.ts`, §19), gated on
+`act3.map`, which unlocks exactly this act's eight dungeons and nothing else
+in those two regions (§17 Q3). On the Dungeon
+Gate, the road is drawn in Alakazam's handwriting from the Northern Reach to
+the edge of the world.
+
+**Floors: every dungeon in this act is a story descent.** The registry's
+lengths here are 56 to 99 floors (Apple Woods 59F, Tiny Meadow 56F, Rock
+Path 75F, Side Path 77F, Forest Path 81F, Uproar Forest 85F, Crystal Cave
+Depths 91F, Silent Chasm 99F), so each runs as doc 68 §3.9's capped descent
+at Act 4's level band (proposed: tier 6 to 7, a step above the Northern
+Reach), with the stairs below the Keeper roped off and the full depth left
+to free play. Proposed descent lengths (§17 Q4):
+
+| Dungeon | Story descent | Full | Halfway floor (free play, registry `halfway`) |
+|---|---|---|---|
+| Apple Woods | 20 | 59F | B29F **the King's Table**: an apple-wood table laid for guests; eating there fills the belly (Calyrex's rule: kings feed their guests) |
+| Tiny Meadow | 15 | 56F | B28F **the Ribbon Field**: a meadow of untied ribbons and one merchant |
+| Rock Path | 15 | 75F | B37F **the Toll House**: the Loyal Three's empty toll booth after the unbinding, a mural of three friends sharing sweets |
+| Side Path | 15 | 77F | B38F **the Bush by the River**: Munkidori's berry bush, which always has berries |
+| Forest Path | 15 | 81F | B40F **the Mirror Pool**: Fezandipiti's pool; the reflections are a step behind |
+| Uproar Forest | 20 | 85F | B42F **the Festival Clearing**: Ogerpon's own small festival, lanterns in the trees |
+| Crystal Cave Depths | 20 | 91F | B45F **the Stellar Hollow**: Terapagos's sleeping chamber, a rest floor |
+| Silent Chasm | **40** | 99F | Story: B20F **the Lost and Found** (A4-5b). Free play: B49F **the Empty Hoard**, chains hanging slack, a camp, Pecharunt's spare shell |
+
+The game says there is more, every time (doc 68 §3.9): the Keeper's last
+line in each scene leaves room for it, and the Dungeon Gate reads "Story:
+20 of 59 floors".
+
+**Order of play, as most players will meet it:** Tyranitar on the stone
+with the map; Harrowfield and its carrot; Calyrex, the meal, the little
+dance, the crossing; the bell offered and refused that night; Lastlight, and
+the three Paths in any order, a chain snapping on each; Ogerpon and her
+masks; the second Lantern Festival; the town walks the team to the gate;
+Darkrai at the Chasm's mouth; the Lost and Found at B20F; Pecharunt at B40F;
+the unbinding, the farewell, the bell; credits; the hill; the return; the
+names; the post; the Partner's town at dusk.
+
+---
+
+## §2 Cast
+
+### §2.1 New places and their people
+
+Rows in doc 60's format; doc 20's rule (a want, a grudge, opinions before
+omens) for each.
+
+**The Hollow Crown: Harrowfield**, a harvest village at the edge of Apple
+Woods, where the first carrot of every harvest is left on an old stone "for
+nobody, apparently". Calyrex's forgotten shrine (canon: Calyrex lost its
+power when the people of the Crown Tundra forgot it). Map: the
+`fertile-valley` friend-area painting or an EoS farmland ground (art check,
+§15). Zosma world room. **Trimmable** as a map; A4-1b does not need it, but
+the carrot does (fallback: Calyrex asks for "harvest" without the carrot,
+§4).
+
+| Who | Archetype | Want | Grudge | Quirk | Tic | Two lines |
+|---|---|---|---|---|---|---|
+| **Miltank**, the farm's matron | Brisk, kind, unsentimental | The harvest in before the rain | The rain | Leaves the first carrot on the stone every year and doesn't know why | **"Saves me the walk."** | "First carrot goes on the stone. For nobody, apparently. Take it up the woods if you're going. Saves me the walk." · "Rain Tuesday. Rain Wednesday. Rain owes me a week." |
+| **Skwovet**, the village hoarder | Anxious, generous with everyone else's things | Enough for winter | Greedent, "who hoards like it's a personality" | Stuffs everything into its cheeks (canon) | **"Stockpiling."** | "Stockpiling. For winter. It's always nearly winter, if you think about it." · "I've got four apples and a spoon in here. I don't know whose spoon." |
+| **Applin**, who will not come out | Shy, dry, inside an apple | To be left in the apple | Anyone who knocks on the apple | Lives inside an apple (canon) | **"No."** as a complete answer | "No." · "…Still no. Nice try, though." |
+
+**The World's Edge: Lastlight**, the Lampkeepers' farthest outpost, a single
+lamp on a post at the end of the road, unlit for years. The mirror of
+Saltlight's lighthouse: the guild's first lamp and its last. Map: an EoS
+cliff-top ground with a lamp post. Zosma world room. **Trimmable** (fallback:
+the Paths open straight from the Dungeon Gate).
+
+| Who | Archetype | Want | Grudge | Quirk | Tic | Two lines |
+|---|---|---|---|---|---|---|
+| **Kirlia**, keeper of Lastlight's board (from the shipped `loyal-three-*` quests) | Calm, perceptive, tired | Travellers to get through the Paths in one piece | The Loyal Three, at first; later, whoever bound them | Feels the moods of the people near it (canon: Kirlia senses its trainer's feelings) | **Names your mood before you do**: "You're nervous. It's fine. So am I." | "You're nervous. It's fine. Everyone who reads this board is nervous." · "They're not bullies. They're the bullied, in masks." |
+| **Spiritomb**, the outpost's groundskeeper | Cheerful, crowded, comic | To be one of something | The keystone, "and the hundred and seven others, frankly" | It is a hundred and eight spirits bound to one stone (canon: the Odd Keystone) | **Speaks as "we", then argues with itself** | "We're a hundred and eight. We're fine. Nobody asks how we're fine." · "We'd like a holiday. Forty of us would like a holiday. The rest are being difficult." |
+| **Lampent**, the lamplighter | Gloomy, trying very hard to be less ominous | To light a lamp without anyone flinching | Its own reputation (canon: Lampent lingers where someone is about to pass on) | Hovers too close and apologises for it | **"I'm not waiting for anyone. I'm just… near."** | "I'm not waiting for anyone. I'm just near. Helpfully near." · "I lit the lamp. Somebody screamed. I'm working on it." |
+
+**The Partner's town: Evensong** (placeholder name, keyed like every
+placeholder, doc 13 decision 1): the town of the evening song, returned at
+the unbinding without its lost years (A4-7c). A new district map, the most
+expensive set in the campaign (doc 13 §9: "the single most expensive tear in
+the budget and worth it"); its fallback is the still painting the Act 3
+door already needs (doc 70 §14 item 4), with narrated subtitles.
+
+| Who | Archetype | Want | Grudge | Quirk | Tic | Two lines |
+|---|---|---|---|---|---|---|
+| **Someone small**, now old (proposed species: **Togekiss**, who was a Togepi then, §17 Q1) | Warm, wry, unhurried | Nothing now; it waited long enough | The Partner, for always being late to the evening song | Sits on the blue step it used to wait on | **"Same step."** | "I waited on the step. Then I got old and sat on it instead. Same step." · "Late for the song. Same as always. Same step." |
+| **Slurpuff**, the baker's apprentice, now the old baker | Proud, slow, smells of sugar | To open the bakery one more morning | The new oven "that nobody remembers lighting" | Can smell what someone wants to eat (canon: Slurpuff's nose) | **Tells you what you're hungry for** | "You're hungry for a bun. With the sugar on top. You always were." · "I'm too old to open. I open anyway." |
+
+### §2.2 Returning, and changed
+
+- **Tyranitar**, alone, with Alakazam's spoon, and Starly perched on his
+  head. A guest ally on the Paths and the descent (trimmable).
+- **Team Rascal** in the town openly; **{{nib}}** by the nickname from
+  `nib-nickname` until A4-7a.
+- **Zangoose** at the party post until A4-7b.
+- **Chime**, bound, at the Chasm's halfway floor (A4-5b); freed at the
+  unbinding; back at the post in A4-7b.
+- **Darkrai** at the Chasm's mouth, by `darkrai-verdict` (A4-5a).
+- **The lake trio** at the edge of the unbinding (A4-5c): Uxie remembers its
+  third point.
+- **Alakazam**, Silenced since doc 70 A3-7e; wakes at the unbinding (A4-6b).
+- **Charizard**, at a distance, once (A4-6c).
+- **The whole square** at the Festival, the walk to the gate, and the return.
+
+### §2.3 The Keepers and bosses of this act
+
+Calyrex (with Glastrier and Spectrier), the Loyal Three (Okidogi, Munkidori,
+Fezandipiti), Ogerpon, Pecharunt; optional Enamorus and Terapagos. Voice
+sheets in §14.
+
+---
+
+## §3 Movement 0: Two Seats
+
+**A4-0a, "Two seats"** (E, **core**, key, the square, the morning after Act
+3's card; beat `act4.two-seats`). Tyranitar is sitting on the crossroads
+stone where Jirachi slept, holding a spoon. He has been there all night.
+
+> **Starly:** Seventeen hurrying, two strolling, one sitting. Chirp! Sorry. Habit. …Can I perch?
+> **Tyranitar:** …Stay.
+
+Starly perches on his head. Tyranitar does not move for the rest of the
+scene, or, as far as the town can tell, the rest of the act.
+
+> **Partner:** Hi.
+> **Tyranitar:** Hi.
+> **Tyranitar:** Map?
+> **Hero:** We've got it.
+> **Tyranitar:** Good. Read.
+
+The hero unrolls it. The road is there: under the mountain, along the edge
+of the world, and down. In the margin, in Alakazam's hand: *Should have
+drawn where it went.*
+
+> **Partner:** …He wrote it in the margin. He actually wrote it.
+> **Tyranitar:** Always does.
+> **Partner:** Come with us.
+> **Tyranitar:** _(a long pause; he looks up, at the bird on his head)_ …Bird stays.
+> **Starly:** Chirp!
+> **Tyranitar:** Yes. Come.
+
+The Dungeon Gate opens `the-map-road`: a dotted line drawn in Alakazam's
+handwriting across the Hollow Crown to the World's Edge, with the eight
+doors of this act along it. Tyranitar joins as a guest ally (the doc 05
+path) for the Paths and the descent; Starly stays in the square and perches
+on the stone instead. If this is trimmed, Tyranitar stays on the stone and
+the scene ends on "Good. Read." As built (part 1), the guest ally is not
+built yet (§15 item 5), so the scene plays to the margin note ("Always
+does."), then the road line, and leaves out "Come with us" to "Yes. Come."
+(§21).
+
+---
+
+## §4 Movement 1: The Forgotten King
+
+**A4-1a, "Harrowfield"** (E, trimmable, region map, first visit). Miltank at
+the old stone with a carrot.
+
+> **Miltank:** First carrot of the harvest goes on that stone. My gran did it. Her gran did it. Nobody remembers who for.
+> **Miltank:** Take it up the woods, if you're going. Saves me the walk.
+
+The **shrine carrot** goes in the bag (a key item, read in A4-1b). Skwovet
+offers the team a spoon from its cheek. Applin says no.
+
+**A4-1b, Apple Woods: Calyrex** (S, **core**, key; beat `act4.calyrex`).
+Story descent, 20 floors. The scene runs in three parts, on doc 13 §12 rule
+6 (comedy is placed one breath before the gut-punch): the steeds, the meal,
+the crossing.
+
+*The steeds.* A clearing of old apple trees. Glastrier and Spectrier, the
+king's two horses (canon, the Crown Tundra), nose to nose.
+
+> **Glastrier:** _(a snort like a pond cracking)_ I carry the king.
+> **Spectrier:** _(a whinny from the wrong direction)_ I carry the king.
+> **Glastrier:** You carried him to a picnic.
+> **Spectrier:** It was a state banquet.
+> **Glastrier:** There were sandwiches.
+> **Spectrier:** STATE sandwiches.
+> **Calyrex:** _(a rustle of leaves, like a bow)_ We are standing right here. We can hear you both. We would prefer to walk, today.
+> **Calyrex:** Ah. Guests. Welcome to our kingdom. It is these woods. And the field. Half the field. The half with the fence.
+> **Calyrex:** We are the King of the Bountiful… _(a pause)_ …the Bountiful… We had a word. It was a good word.
+
+*With the shrine carrot:*
+
+> **Hero:** _(holding it out)_ Somebody in the village left this on a stone. For nobody, they said.
+> **Calyrex:** _(very still)_ …For US. For… HARVEST. There it is. The King of the Bountiful Harvest. _(to the steeds)_ You see? Somebody remembered.
+> **Glastrier:** I remembered.
+> **Spectrier:** I remembered first.
+
+*Without it:* "**Partner:** …Harvest? / **Calyrex:** Harvest. Yes. Thank
+you. People stopped leaving us carrots, and the words went first."
+
+> **Calyrex:** It is a dreadful thing, being a forgotten king. One is still obliged to be fought. Shall we get it over with? Gently. We are mostly leaves.
+
+Fight (Testing; Calyrex alone, the steeds watching and commentating in the
+battle log, one line each per phase).
+
+*The meal.* Afterwards, a long table of apple wood appears where the fight
+was: apples, roots, a pie.
+
+> **Calyrex:** Now. Kings feed their guests. It is the one rule we still remember perfectly. Sit.
+
+The team eats. The hero takes a bite of something very good and, without
+meaning to, **does a little dance**: a small two-step wiggle in place (a new
+hero emote, any species, §15 item 9).
+
+> **Partner:** …What was that?
+> **Hero:** What was what?
+> **Partner:** You did a… a thing. A little dance.
+> **Hero:** I didn't.
+> **Partner:** You DID! Just now! With your feet!
+
+(Species garnish, doc 13 §13: a Totodile Partner, whose own tic is a little
+celebration dance, doc 60 §2.1, says instead: "That's MY dance. …No. It
+isn't, is it." The scene plays the same without it.)
+
+> **Calyrex:** _(no longer joking; every leaf on it still)_ …You did. Where did you learn it?
+> **Hero:** I… don't know.
+> **Calyrex:** We do. A harvest king sees what a meal remembers. It is the one gift that did not leave us with our name.
+> **Calyrex:** Would you like to see where it came from? You may say no. It will hurt either way. Later, or now.
+
+One-option prompt: **"Show me."** (the hero's choice to look, not a branch).
+
+*The crossing* (doc 13 §2's third twist, unabridged, rewritten for the
+owner's loss). Black screen. Narrated subtitles, second person, no portrait,
+each after its sound, in the cold open's format (A1-1). Music: "I Saw
+Something Again…", low, then nothing.
+
+1. *(a kettle)* A kitchen. Somebody's. The light is the yellow of a lamp
+   that was always on.
+2. *(a chair creaks)* Someone across the table takes a bite of something
+   good, and does a little dance in their chair. A small one. They always
+   did.
+3. *(a laugh, close)* You laugh. You always did, too.
+4. *(nothing)* …The kitchen again. The chair is empty. You leave the lamp on
+   anyway.
+5. You keep everything where they left it. The cup. The coat on the hook.
+   You hold on so tightly there is no room in your hands for anything else.
+6. Nobody can reach you. You make sure of that.
+7. **(Vow 2 colours one line, doc 13 §8)**: `answered`: *You don't know yet
+   that you are about to answer something.* / `both`: *Somewhere very far
+   away, somebody is about to make a wish.* / `look`: *Somewhere very far
+   away, somebody small is sitting on the edge of a well.*
+8. *(wind, very far off)* One night, in the dark, a voice. Small. Very far
+   away. Asking for someone. Anyone. To remember with.
+9. It sounds like them.
+10. *(a cup set down)* You let go of the cup to answer.
+11. **(`yveltal-question` adds one shot, doc 13 §8)**: `admit`: *The room
+    you couldn't get into is a kitchen. The door was always open.* /
+    `deny`: *You told a Keeper "no one". The chair is someone.* / `silent`:
+    *You never said it out loud. You don't have to. It's a kitchen.*
+
+Nothing is named and nothing is shown: no species, no face, no name. The
+player fills it in (owner).
+
+Back to the woods. A long silence (4 seconds, no box). The Partner's first
+line reads `yveltal-question`:
+- `admit`: "…That's the sad room. Isn't it."
+- `deny`: "…You said no one."
+- `silent`: "…"
+
+> **Partner:** You came because it sounded like them.
+> **Partner:** You came across all that dark because you thought I was somebody you'd lost.
+
+**Choice `crossing-reply`** (new ripple; a tone choice):
+- "I came because somebody asked. That was you." (`asked`)
+- "I'd come again. Knowing." (`again`)
+- "(Do the little dance.)" (`dance`)
+
+The Partner's reply:
+- `asked`: "…Yeah. It was me. It was just me."
+- `again`: "Don't. Don't say that like it's easy." _(beat)_ "…Thank you."
+- `dance`: The hero does the little dance, badly, on purpose. The Partner
+  laughs, and the laugh turns into crying halfway through, and neither of
+  them stops. "That's so unfair. That is SO unfair."
+
+Then Calyrex, thinking out loud, the scene's one revelation (and not a new
+one: Uxie's rule from A2-5a, made personal):
+
+> **Calyrex:** _(a long rustle)_ …The lake one. The one with the shelves. It told you the rule? The ties and the place go home together.
+> **Calyrex:** When the chained one at the edge of the world opens its hands, everything it holds goes home. Your memories with them. And then…
+> **Calyrex:** We would rather not finish that sentence at dinner.
+> **Partner:** Then I'll finish it. Then you go home.
+> **Partner:** _(the bell in their paw)_ …I knew. Uxie said. I just didn't… I didn't KNOW.
+> **Calyrex:** We are sorry. Remembering is what a harvest king has left to give. We hand it out with the pie.
+
+The steeds, for once, both lower their heads and say nothing. Calyrex's
+last line, as the team leaves, is the descent's "there is more" (doc 68
+§3.9): "The orchard goes down another thirty-nine floors. We planted them in
+a hurry, a long time ago. Come back and eat there, one day." **Writes**
+`act4.calyrex`, `crossing-reply`.
+
+**A4-1c, "Hold it for me"** (E, **core**, key, Harrowfield at night, or the
+plot if the map is trimmed; beat `act4.hold-it`). Doc 13 Act 7's scene,
+kept, with its line whole. The vignette format (A1-6).
+
+> **Partner:** Here. Take it.
+> **Hero:** It's yours.
+> **Partner:** It's the only thing I've got from before. You don't have anything from before. Not yet. So you'd have one thing that's yours, when you… if you…
+> **Hero:** Hold it for me.
+> **Hero:** Then I have a reason to come back.
+> **Partner:** _(a long beat)_ …That's not fair. That's such a good line. I'd decided to be sad.
+> **Partner:** _(putting the bell away)_ Okay. I'll hold it.
+> **Partner:** I started counting again, by the way. Don't ask what from.
+
+(They lost count in Act 3's long walk, doc 70 A3-2b. What they are counting
+now is the days left. Nobody says so.)
+
+**A4-1d, Tiny Meadow: Enamorus** (H, trimmable, optional). Doc 13's "love
+that binds vs love that frees, said plainly", made into a character with a
+want instead of a speech: a matchmaker who ties people together with
+ribbons, and is just beginning to notice it never holds.
+
+> **Enamorus:** _(a gust of spring wind, then a laugh)_ Love! Love, love, love. Hello! Are you two together? You look together. Let me tie you.
+> **Partner:** Tie us?
+> **Enamorus:** A ribbon. Wrist to wrist. Then you never lose each other! _(beat)_ …People mostly take them off. I don't know why. They're lovely ribbons.
+> **Enamorus:** I tied the two shopkeepers in your square, once. And the lighthouse to the lamp. And the dragon to the one with the spoons.
+> **Enamorus:** _(thinking)_ …It didn't hold. It never holds, when I'm the one doing the tying.
+> **Enamorus:** Hm. Maybe the tying is the… no. Lovely ribbons. …Hm.
+
+Fight (Gimmick-lite: Enamorus ties two party members together for a turn).
+Outro: Enamorus gives the team **a ribbon, untied**: "Here. Not tied. Just a
+ribbon. You decide what it's for. I'm told that's better. I'm trying it."
+Read at the Festival (A4-4a): the Partner ties it, loosely, to their
+lantern.
+
+---
+
+## §5 Movement 2: Chains
+
+**A4-2a, "Lastlight"** (E, trimmable, region map, first visit). The guild's
+farthest lamp, unlit. A letter from Ampharos is pinned to the post ("…I'll
+get there. Light it if you pass. I meant to come myself. I write letters
+instead. Lanturn says I should stop doing that."). Lampent lights it; Kirlia
+flinches, then apologises; Spiritomb is delighted ("Forty of us cheered.
+The rest are being difficult."). Kirlia's board carries the shipped
+`loyal-three-rumor` and `loyal-three-hunt` quests, unchanged in substance
+and moved to unlock from this scene (§15 item 16).
+
+> **Kirlia:** You're nervous. It's fine. Everyone who reads this board is nervous.
+> **Kirlia:** Three masked bullies hold the Paths. They take a toll. The toll is always something you'd miss.
+> **Kirlia:** _(feeling something from the hero)_ …You've been somewhere sad. Recently. Be careful on the Paths. They can smell it.
+
+**The Loyal Three** (S ×3, **core**, key, one per Path, any order; beats
+`act4.okidogi`, `act4.munkidori`, `act4.fezandipiti`). Doc 13 Act 8's arc,
+kept: each fight ends in **the chain snapping**, three lines as themselves,
+then Pecharunt's toxin drags them back down.
+
+Canon, kept accurate: the Loyal Three (Okidogi, Munkidori, Fezandipiti) are
+Pecharunt's retainers in Kitakami, bound to it by its mochi, with the Toxic
+Chain ability it gave them; in the legend they stole Ogerpon's three masks.
+Here each wears one stolen mask over its face as a trophy (the shipped
+quests' "masked bullies"), and drops it when its chain snaps:
+Okidogi the **Cornerstone Mask**, Munkidori the **Wellspring Mask**,
+Fezandipiti the **Hearthflame Mask**.
+
+All three share one staging (§15 item 6): a fight; the chain glows and
+breaks; the voice changes (portrait palette back to warm, slower text); three
+lines; the chain re-forms and pulls them away up the path toward the Chasm;
+the choice; the mask on the ground.
+
+**`loyal-mercy`**, asked after each (doc 13 §8, the one mechanical ripple;
+as built, three choice ids, one per friend: `loyal-mercy-okidogi`,
+`loyal-mercy-munkidori`, `loyal-mercy-fezandipiti`, §19):
+- "It wasn't your fault." (`kind`)
+- "(Say nothing.)" (`silent`)
+
+Each `kind` makes that one's wave in the finale break **one turn sooner**
+(A4-5c). On `kind`, each gets one more line as the chain takes them.
+
+**A4-2b, Rock Path: Okidogi** (Cornerstone Mask).
+
+> **Okidogi:** _RAWF._ Toll road. Pay up. Everybody pays.
+> **Hero:** What's the toll?
+> **Okidogi:** Something you'd miss. That's the toll. That's always the toll.
+> **Okidogi:** _(flexing; the chain on its neck glows)_ Nobody gets past. Guarding is what I do. Best guard there is.
+> **Partner:** What are you guarding?
+> **Okidogi:** The road. The… _(the chain flares)_ THE ROAD. Pay up.
+
+Fight. The chain snaps.
+
+> **Okidogi:** _(slower; younger)_ …Oh. Oh, no. Where are the other two? I'm supposed to guard them. That's my job. Not a road. Them.
+> **Okidogi:** We were friends. Three of us. Somebody small gave us sweets and said, "Now you'll never leave me." We thought that was a nice thing to say.
+> **Okidogi:** Don't let me go back to…
+> **Okidogi:** _(the chain re-forms; the voice comes back)_ _RAWF._ Toll's paid. Off my road.
+
+On `kind`: "…Guard them for me."
+
+**A4-2c, Side Path: Munkidori** (Wellspring Mask).
+
+> **Munkidori:** _Ki-ki-ki._ I know something you don't know.
+> **Partner:** What?
+> **Munkidori:** _(beat)_ …Forgot. _Ki-ki._ That's the joke. That's the whole joke. _Ki-ki-ki._
+> **Munkidori:** _(its eyes glowing; a psychic itch)_ Your head's full of a kitchen. Can I have it? I'd keep it ever so carefully.
+
+Fight. The chain snaps.
+
+> **Munkidori:** …I used to know where all the good berries were. Every bush. I'd tell the other two first. Always first.
+> **Munkidori:** It said it would remember us forever. It does. It's the only thing it does.
+> **Munkidori:** Tell the big one I still know the bush by the river. He'll…
+> **Munkidori:** _(the chain re-forms)_ _Ki-ki-ki._ Forgot again.
+
+On `kind`: "…Ki. Thanks. Forget I said that. No. Don't."
+
+**A4-2d, Forest Path: Fezandipiti** (Hearthflame Mask).
+
+> **Fezandipiti:** _(a preening flutter)_ Look at me. No. LOOK. Isn't this chain becoming? Say it's becoming.
+> **Hero:** …It's very purple.
+> **Fezandipiti:** It's DIVINE.
+
+Fight. The chain snaps.
+
+> **Fezandipiti:** …It isn't becoming. It's heavy. It was heavy the very first day. I said it was pretty so I wouldn't have to say that.
+> **Fezandipiti:** The other two think I'm vain. I am. I'm also the one who took the sweets first and held them out to the others. Tell them I'm sorry about that part.
+> **Fezandipiti:** _(the chain re-forms; a flutter)_ Don't LOOK at me.
+
+On `kind`: "…You can look. Just for a second."
+
+After the third of the three (whichever it is), Kirlia, at Lastlight:
+
+> **Kirlia:** They're not bullies. They're the bullied, in masks.
+> **Kirlia:** _(holding the three masks the team brought back)_ These aren't theirs. There's a forest past the last Path. Something lives there that everybody calls an ogre. I'd start there.
+
+---
+
+## §6 Movement 3: The Ogre's Masks
+
+**A4-3a, Uproar Forest: Ogerpon** (S, **core**, key; beat `act4.ogerpon`).
+Doc 13's "the betrayed loner saved by being befriended, not bound: the
+thesis proven positive one dungeon before it's tested at scale". Canon,
+kept: Ogerpon of Kitakami, called an ogre by a village that told the story
+wrong and honoured the Loyal Three as heroes for "defeating" it.
+
+The boss floor plays in the Hiding mood (doc 13 §11): Ogerpon is not in the
+arena. A teal mask peeks out of a bush, and a cry, _Gapon!_, comes from
+somewhere else. The team follows the cry three times across the floor
+(§15 item 7). On the third, Ogerpon jumps out, frightened.
+
+> **Ogerpon:** _(a clack of a wooden mask)_ _GAPON!_ …You smell like my masks. THIEVES.
+
+Fight. Ogerpon fights scared, and hits hard (its canon Ivy Cudgel, the mask
+swapping type with each phase).
+
+Afterwards, the hero holds out the first mask.
+
+> **Hero:** Here.
+> **Ogerpon:** …_Gapon?_
+> **Ogerpon:** _(taking it; the mask changes; stone-grey; it stands taller)_ You're… giving it back?
+> **Partner:** And this one. And this one.
+> **Ogerpon:** _(blue; then red; then back to its own teal)_ Nobody gives things back.
+> **Ogerpon:** In the village they told the story wrong. They said the three were heroes and I was the ogre. I let them say it. Nobody asked me.
+> **Ogerpon:** _(thinking; swapping masks without noticing, one mood after another)_ The three… they took my masks. They were mean. They were also… hungry-sad. All the time. Not ogres. Same as me.
+> **Ogerpon:** Don't break them. Unchain them. Okay? _Pon?_
+
+`loyal-mercy` read:
+- all three `kind`: "You were kind to them. I can smell it on the masks."
+- any `silent`: "One of the masks smells sad. Be kinder. Next time is soon."
+
+> **Ogerpon:** _(the teal mask, a little crooked)_ There's a festival in your town? With lights? I've never been to a festival as a guest. Only as the ogre.
+> **Ogerpon:** Can I come?
+> **Partner:** You can come.
+> **Ogerpon:** _GAPON!_
+
+Ogerpon is befriended, not bound: it does not join the team here (§17 Q5
+covers recruitment). It comes to the Festival. **Writes** `act4.ogerpon`.
+
+**A4-3b, Crystal Cave Depths: Terapagos** (H, trimmable, optional). The
+sleeping protector (doc 13) tests rather than fights. Its crowning of the
+team (doc 13 Act 8) is replaced by Alakazam's map (doc 68 §1.3); what it
+gives instead is light.
+
+> **Terapagos:** _(a single crystal note)_ …Mm-hm. Small ones. Going down?
+> **Terapagos:** Down there the quiet eats the light. Take some of mine.
+> **Terapagos:** It's a shell. It's for keeping. Not keeping people. Keeping off.
+
+A short test (it shields, the team must break the shell; canon: Tera Shell).
+Reward: **the Stellar Lamp**, a key item that keeps the Chasm's dark floors
+lit in the descent (A4-5a). No ripple; an item.
+
+---
+
+## §7 Movement 4: The Last Night
+
+**A4-4a, Lantern Festival #2** (E, **core**, key, Whiscash's pond, evening;
+beat `act4.festival`). Doc 13 Act 8's "the Partner's lantern is full this
+time", with doc 68 §1.3's restorations: `blank-lantern` and
+`bidoof-savings` are read here, and the town says the Lamp oath together for
+the first time since Act 1. The festival helper from Act 2 (doc 68 §3.2 item
+6), with the lantern wall (doc 20 §6: closed vocabulary; offline, the
+authored set).
+
+Every townsperson has a lantern line, carried by the chatter layer. The ones
+that pay something off:
+
+- **Bidoof** (`bidoof-savings`): on `refuse`, the whole gang carries one big
+  lantern reading **THE NICE ONE**. "From the Fund. The Fund is up nine
+  hundred Poké, business associate. That's growth." On `take`: a small
+  lantern reading **MY BUSINESS PARTNER**. "Who TOOK my savings. Respect."
+- **Tyranitar:** his lantern says **BOSS. CHARIZARD.** Two words.
+- **Zangoose:** "CHIME (the post's yours when you want it)".
+- **Team Rascal:** {{nib}}'s lantern is blank. Sableye: "Leave it blank.
+  We'll fill it in when we know."
+- **Whiscash:** a lantern with **M** on it.
+- **The Kecleon brothers** (`kecleon-messages`, read as the beat
+  `act2.epilogue.kecleon-dinner` having played, §19): if the dinner happened,
+  one lantern carried by both, **MUM'S SHOP**. If not, two lanterns that
+  bump on the water and drift apart and bump again.
+- **Latias and Latios** (`latias-home`): `stay`, two lanterns tied
+  together; `come`, one lantern carried by both.
+- **Ogerpon:** a lantern that says **THE THREE**.
+- **Lanturn** cannot come; Saltlight's lighthouse is visible on the
+  horizon, lit, for the whole festival.
+- **Celebi** (if met at Purity Forest, A2-1c), at the pond's edge again:
+  > **Celebi:** _(a giggle from nowhere)_ Told you. Full.
+  > **Partner:** You were right.
+  > **Celebi:** I'm always right. It's very lonely. _(the wrong tense)_ I'll have been at the next part too. I won't say which.
+- **For Jirachi:** the Partner floats a blank lantern, the way Jirachi did
+  at the first festival. "For the star. So it knows." (Nothing reads it.)
+
+**The Partner's lantern is full** (`blank-lantern`, doc 13 §8, written as
+promised):
+- **one name:** one name, written large. The camera does not show it. "I
+  picked one. The others don't mind. I asked them."
+- **the song:** the lantern is covered in small notes: the evening song,
+  written out. "I heard it again. At the tower. So I can write it down now."
+- **some things don't fit on lanterns:** every inch is covered in tiny
+  writing: names, doors, the bakery, the blue step. "You said some things
+  don't fit on lanterns. So I wrote really small."
+
+If the team has Enamorus's ribbon, it is tied to the Partner's lantern,
+loosely.
+
+**The hero's lantern** has no words on it: a small drawing of someone doing
+a little dance. The Partner sees it and says nothing.
+
+Then Ampharos, at the water's edge, with the guild's lamp:
+
+> **Ampharos:** …I'll get there. Everyone. Like at the start.
+> **Everyone** _(one box, every portrait in a row, the words written letter by letter in unison)_**:** While one lamp is lit, nothing lit is lost.
+
+The lanterns go out on the water. Music: the calmest night track from Act
+2's festival, picked from the library (doc 68 §0.1: no preference).
+
+> **Partner:** Tomorrow, then.
+> **Hero:** Tomorrow.
+
+The descent opens **the next game day** (the proposed wait, §16.3).
+
+**A4-4b, "The walk to the gate"** (E, trimmable, the square, the next
+morning; beat `act4.walk`). Doc 13's "the whole town walks the team to the
+gate", and doc 68 §1.2's "the town walking down to the well". The town
+walks the team across the square to the Dungeon Gate, past the Old Well.
+Whiscash touches the rim on the way past ("For luck. Ho ho. It is now."),
+and everyone behind him does the same. *If `faraway-ember` is `take`*, the
+Partner hangs Ho-Oh's cracked bell on the well's rope post: "Hold this for
+Ho-Oh. It's finished. It can wait here."
+
+One line each, as the team passes (in the order they stand along the way):
+
+> **Kangaskhan:** Third shelf. It'll be here.
+> **Chansey:** Form 0, dear. There isn't a Form 0. Come back and I'll make one.
+> **Persian:** I've opened you an account. Interest accrues while you're away. …Come back for it.
+> **Magnemite:** BZZT. Return ratio required: one hundred percent. BZZT.
+> **Kecleon (green):** Eighty. When you're back. Eighty.
+> **Kecleon (purple):** A goodbye is a decision. Don't make it.
+> **Munchlax:** Best of three. Best of five. Best of… best of you coming back.
+> **Pelipper:** Regulation 7-C. All parcels returned to sender. All of them.
+> **Manaphy:** Return. Properly.
+> **Wobbuffet:** Will you come back? …That one isn't rhetorical either.
+> **Sentret:** Nothing gets past me! …Except you lot, today.
+> **Smeargle:** _(holding up a smudge)_ This is you two. It's a smudge. Smudges are honest. Signed, Smeargle.
+
+(Smeargle's tic is a signature; written here as "signed, Smeargle" without
+the dash in the shipped text, doc 60 §5.)
+
+If trimmed, the Old Well bell moves to A4-7d and the walk is a fade.
+
+---
+
+## §8 Movement 5: The Silent Chasm
+
+Story descent, 40 floors (B1F to B40F), at Act 4's band. BRT's "Silent
+Chasm" track (it exists for dungeon 104, doc 14 §6) is the dungeon's music.
+The graypatch grammar runs throughout: the deeper floors lose colour, then
+music, then footsteps (A1-5's treatment, floors 25, 30, 35). Tyranitar
+walks with the team if A4-0a was kept.
+
+**A4-5a, "The mouth"** (E, **core** (tiny), key, B1F entry; beat
+`act4.mouth`). Reads `darkrai-verdict` (doc 68 §2.9):
+- `concede`: the Chasm's mouth is black with nightmares. Darkrai stands in
+  it. "I kept it dark. Nothing else wanders in. You understand now." It
+  parts the dark for the team and no one else. "Get out. …Come back out, I
+  mean. Come back out."
+- `condemn`: Darkrai has lifted its nightmares, everywhere. The mouth is lit
+  instead by a line of the guild's lamps. Darkrai stands among them,
+  uneasy. "You were right. I'm glad I was not. Lamps. It's lamps now.
+  They're so BRIGHT."
+
+With Terapagos's **Stellar Lamp**, the descent's dark floors (B30F to B39F)
+are lit; without it, they play as dark floors.
+
+**A4-5b, "The Lost and Found"** (E, trimmable, B20F, the story descent's
+halfway floor, doc 68 §3.9). A unique floor: the hoard's outer room.
+Shelves like the Rascals' stash, but with no labels at all. On them: the
+song of Vast Ice Mountain, as a frozen note hanging in the air; Alakazam's
+map-pen, dry; a shell with the rest of an M scratched on it; a sign reading
+EVENSONG, HOME OF THE EVENING SONG; and an empty hook, labelled in nobody's
+handwriting, THE BELL.
+
+Chime is here. Bound, keeping the shelves. It does not fight.
+
+> **Chime:** _(no chime at all)_ One, two, three. _(with Tyranitar; without: "One, two.")_ Good.
+> **Chime:** It's lonely down there. It's always been lonely down there. Go on.
+> **Partner:** Why are you helping?
+> **Chime:** I'm not. I'm counting. _(a soft chime)_ …I'm helping a little.
+
+**A4-5c, Pecharunt** (S, **core**, key, B40F; beats `act4.pecharunt`,
+`act4.unbinding`). The finale. Doc 13 §9, reconciled with doc 68: an
+unbinding, not a kill.
+
+Canon, kept accurate: Pecharunt is the Mythical Poison/Ghost Pokémon of
+Kitakami that hides in a peach-shaped shell, makes mochi that bind whoever
+eats them to it, and gave the Loyal Three their Toxic Chain; its own ability
+is Poison Puppeteer (what it poisons, it also confuses) and its signature
+move is Malignant Chain.
+
+Staging: the bottom of the Chasm, a hollow where everything ever taken
+hangs on chains like wind chimes: a music box, a mountain's song, a front
+door, a name. They sway. Nothing rings. In the middle, a peach-shaped shell,
+wobbling.
+
+> **Pecharunt:** _(the shell pops open)_ _Ehehe~!_ Visitors! Nobody visits! Did you bring me something? You brought me something.
+> **Pecharunt:** Oh. OH. It's the bell. You brought me the BELL. Mine.
+> **Partner:** It isn't yours.
+> **Pecharunt:** Everything down here is mine. Everybody too. Look. _(the chains sway; nothing rings)_ They never leave. Never ever. Isn't that nice?
+> **Pecharunt:** Up there everybody leaves. They go home. They grow up. They forget you. Down here I keep them, and they keep me. I'm a very good keeper.
+> **Hero:** You're a very good jailer.
+> **Pecharunt:** _(the shell snaps shut; muffled)_ …Rude.
+> **Pecharunt:** _(popping back out)_ Have a mochi! Everybody loves my mochi. You'll never be lonely. You'll never be sad. _(sing-song)_ You'll never have to remember the dancing one.
+> **Hero:** …
+> **Pecharunt:** I hear everything people forget. It's very noisy, being me.
+
+To the Partner, reading `refusal` (doc 70 A3-2a):
+
+> **Pecharunt:** And YOU. The old clock offered you home! The whole town! And you shut the door! Who shuts the DOOR?
+
+The Partner answers with their own words from the tower:
+- `trade`: "**Partner:** I'm not trading them. Not even for my town."
+- `well`: the line they chose there, said again, word for word.
+- `door`: "**Partner:** I didn't say anything. I just shut it." _(and the
+  Partner reaches out and shuts Pecharunt's shell lid, gently)_
+
+> **Pecharunt:** _(muffled, then out again)_ That's STUPID. Get them, my friends!
+
+**Phase 1** (the fight, doc 13 §9): Pecharunt (Malignant Chain, Poison
+Puppeteer) with three waves of the re-bound Loyal Three, one at a time.
+**`loyal-mercy`**: each `kind` makes that one's wave break one turn sooner.
+When a wave breaks, its line:
+- Okidogi: "…I'm trying. I'm trying to guard you."
+- Munkidori: "_Ki_… I remember the bush."
+- Fezandipiti: "Don't look. I'm not pretty like this. …Look, actually."
+
+**Phase 2** (scripted, no fight). The chains come for the party. The Partner
+steps into them on purpose, bell in paw. Pecharunt speaks to the hero, in a
+voice that is almost not its own, and the words are **Azelf's, verbatim**
+(doc 68 §2.7, Vow 1):
+
+> **Pecharunt:** Knowing the price now. Would you still have come?
+
+The hero answers again, as they did at the lake (Vow 1 read):
+- "Yes." → **Hero:** "Yes."
+- "Ask me again at the end." → **Hero:** "This is the end. Yes."
+- "(Say nothing.)" → the hero says nothing; **Partner:** "They don't have
+  to say it. I was there."
+
+> **Pecharunt:** I don't understand. You LOST everything. Why would you…
+> **Partner:** _(stepping further in; the chains wind round the Partner's arms, and the Partner doesn't stop)_ You want somebody to stay. I'll stay. Not like that. I'll come and visit. I'll remember you. I remember a whole town. I can fit one more.
+> **Partner:** You can be remembered without owning anyone. But you have to open your hands.
+> **Pecharunt:** If I open them, everybody leaves.
+> **Partner:** Yeah. Some of them. _(looking at the hero)_ That's how you know they were really there.
+
+The Partner quotes the hero, reading `confession-reply` (doc 68 §2.9):
+- "You didn't know." → "Somebody told me I didn't know. I didn't. You
+  didn't either. That's allowed."
+- "I'm glad it was you." → "Somebody told me they were glad it was me. I
+  didn't believe it for ages. I do now."
+- "(Take their paw.)" → "Somebody took my paw once, after I'd done
+  something awful." _(holding a paw out, through the chains)_ "Here."
+
+> **Pecharunt:** _(a very long time)_ …You'll visit?
+> **Partner:** I've decided.
+
+**The unbinding.** Pecharunt opens its hands. The shell opens all the way.
+Every chain goes slack at once, and everything hanging in the hollow
+**lifts**, slowly, like the festival's lanterns on the water going the
+wrong way: up. A music box. A mountain's song. A spoon-shaped light. A
+little one's name. A front door with a blue step. Three friends, falling
+gently out of their chains and landing in a heap ("…There you two are,"
+Okidogi says, from the bottom of it). A Chimecho, dropping to the floor,
+free. A town. Music: "Don't Ever Forget…", rising.
+
+At the edge of the light, three small shapes: the lake trio.
+
+> **Uxie:** _Mm._ Shelf four. Everything on it. One: it's yours. Two: it was always yours.
+> **Uxie:** Three. _(a pause)_ …I remembered three. Three is: I'm sorry it hurts.
+> **Mesprit:** _Tee-hee…_ _(not laughing; nervous for the hero)_ Go on. Hold the other end.
+> **Azelf:** _Hah._ _(says nothing else, and waits)_
+
+(Uxie lost its third point in A2-5a: "Three… I've forgotten three. That has
+never happened before." It comes back with everything else.)
+
+**The hero remembers.** The screen fills with the lamp-yellow of the
+kitchen, and the narrator, in the cold open's format: "You remember. All of
+it. The kitchen. The cup. The little dance. Their name, which is yours to
+know." Still nothing named, nothing shown.
+
+Pecharunt, very small now, holds out one mochi in both hands.
+
+> **Pecharunt:** …I can take it. The sad one. One mochi. You'd never have to…
+
+One-option prompt, written by the pen of the Vow UI: **"Keep it."**
+
+> **Hero:** No. I'll keep it. All of it. It's what's left of them.
+> **Pecharunt:** …Even the sad bit?
+> **Hero:** Especially that.
+> **Pecharunt:** _(looking at the mochi for a long time, then putting it away)_ …Okay.
+
+**Writes** `act4.unbinding`, and every Silenced thing's return (Alakazam,
+Nib, Kyurem's Refrain, the Partner's town, the mochi-bound, the Loyal Three,
+Chime).
+
+**A4-5d, "The farewell"** (S, **core**, key; straight on from A4-5c; beat
+`act4.farewell`, Vow 3). Doc 13 §12 rule 7: no jokes. The pull begins. The
+edges of the hero go faint, **not grey but bright**: this is the crossing
+reversing, not the Silence (the colour grammar matters; §15 item 10).
+
+> **Partner:** Oh. Oh, no. It's now. Isn't it.
+> **Partner:** I knew. Uxie said. Calyrex said. I knew, and I did it anyway. I'd do it again. I hate that I'd do it again.
+> **Partner:** _(holding the hero's paw, tight; then looking down at their own paws, holding on)_ …Look at me. Holding on. Like that.
+> **Partner:** _(opening their paw; putting the bell into the hero's)_ You said hold it for you. I held it. Now you hold it for me.
+> **Partner:** Then I've got a reason for you to come back.
+
+**Vow 3** (doc 13 §8: what the hero says as they fade; echoed on the hill).
+The Vow UI: the screen dims, the Partner watches, the pen.
+- "I'll remember you."
+- "Thank you for wishing."
+- "Keep count for me."
+
+The hero says it. **The Partner lets go.**
+
+**The bell rings.** For the first time in the game. One clear ring, the one
+new sound effect of the campaign (doc 14 §6), with everything else silent.
+The hero is gone, and the sound goes with them.
+
+The Partner, alone in the light of the opened Chasm, with Chime, the Loyal
+Three and a small Pecharunt at the edges of the frame:
+
+> **Partner:** …It rang.
+> **Partner:** _(a beat)_ Day one.
+
+Cut to black. **Writes** `act4.farewell`, Vow 3. Ho-Oh's cracked bell, if
+it hangs at the well, does not ring; nothing else rings (doc 68 §1.3).
+
+---
+
+## §9 Movement 6: Credits and the return
+
+**A4-6a, Credits** (**core**, system). Over the Partner at the guild, telling
+new recruits the story (doc 13 §9: "remembering out loud"). Stills from the
+player's own Team Log: the act cards' three moments each, the vows in the
+player's own answers. Three subtitled lines in the Partner's voice, between
+the credit blocks:
+
+> *So there's this beach.*
+> *And somebody's face-down in the sand, and I'm like, you'd better be breathing.*
+> *…No, it's a good story. It's got a bell in it.*
+
+Music: "Ending Theme" (EoS), then "Epilogue Theme".
+
+**A4-6b, Mid-credits: "Three seats"** (E, **core**, key; beat
+`act4.three-seats`). The hill above town, dusk. Tyranitar is sitting on the
+grass with two empty places beside him; Starly on his head. Footsteps.
+Alakazam walks up the hill, sits down in the middle place, and floats a
+spoon out of somewhere.
+
+> **Alakazam:** The map in the guild is out of date.
+> **Tyranitar:** Yes.
+> **Alakazam:** _(looking at the third place, for a while)_
+> **Tyranitar:** Leave it?
+> **Alakazam:** Leave it.
+
+`alakazam-charter` (doc 13 §8; doc 70 §10.1): on `pay`, one more exchange.
+"**Alakazam:** …At least the paperwork survived. / **Tyranitar:** Yes."
+
+The third place stays empty. Nobody moves into it. Cut.
+
+**A4-6c, "The Return"** (S, **core**, key, act finale, post-credits; beat
+`act4.return`, then `act4.complete`). Doc 13 §9, kept: "A world's worth of
+remembering brings them back."
+
+The Old Well in the square, at dusk. No child this time. Faint voices rise
+out of the well, many at once, every one telling the same story by a
+different fireside: subtitles drift up from the well one after another, each
+in its speaker's own tic, overlapping, fading as the next one comes:
+
+> *Ho ho. So there's this well, small one…*
+> *Eighty. …The story's eighty. Worth it.*
+> *BZZT. Witness statement follows. BZZT.*
+> *Crossing four hundred and two. They were on it.*
+> *It is dusk. …It is still dusk. Hoo. Good.*
+> *Did you hear? Did you hear the bell?*
+> *Kekeke. We nicked it first.*
+> *One, two, three, four. Good.*
+> *First carrot of the harvest goes on the stone…*
+> _(a low hum, from the sea)_
+> *Grrf. Still running. Toward it, this time.* _(Raikou; on `raikou-wait` = `forever`: "Grrf. Still waiting. Not for long.")_
+> *RAWF. Guarding it. The story.*
+> *Gapon!*
+> *…Fwaah.* _(very faint; Jirachi, asleep; nothing reads it)_
+
+Far off on the horizon, Saltlight's lighthouse is lit.
+
+Narration, in the cold open's format:
+> *One small wish brought you here.*
+> *This time, nobody wished.*
+> *Everybody remembered.*
+
+**The bell is heard before the sprite** (doc 13 §9): a ring, from the hill
+path. At the well, the Partner turns round.
+
+Cut to the hill above town. The hero is there, the bell in their paw. No
+dialogue (doc 13 §9). They sit down together, where the Act 1 vignette sat.
+Far off on the ridge behind the town, **a tail flame** rises into the dusk,
+circles once, and is gone: Charizard, seen at a distance (owner). Nobody on
+the hill sees it. The player does.
+
+Then the first thing said on the hill, the farewell vow's echo (doc 13 §8):
+- "I'll remember you." → **Partner:** "You did. I can tell. You came back
+  the right way up."
+- "Thank you for wishing." → **Partner:** "I didn't wish this time.
+  Everybody else did."
+- "Keep count for me." → **Partner:** "Day one hundred. I kept count. It's
+  a round number. I'd have been annoyed if you'd come back on ninety-nine."
+
+> **Partner:** _(after a while)_ …You've got a dance, you know. I saw.
+
+The hero does the little dance, sitting down. The Partner leans on them.
+Hold. The card: **ACT 4: THE SILENT CHASM. Complete.**, then **THE ANSWERED
+WISH**, then "The lamps stay lit." The Story page marks the campaign
+Complete once the epilogue's three key scenes are seen (§10).
+
+---
+
+## §10 Movement 7: Epilogue
+
+A small campaign, `act4-epilogue`, gated on `act4.complete`, one scene per
+hub entry, on the days after the return (doc 13 §4: the spine is append-only,
+so these live in their own campaign).
+
+**A4-7a, "Names, out loud"** (E, **core**, key; beat `epilogue.names`). The
+guild hall. Ampharos has a list of every name that came home. Doc 13 §9:
+the guild says Nib's name aloud, all together, and it rings.
+
+> **Ampharos:** …I'll get there. One name left on the list. All together, please.
+> **Everyone:** Nib.
+
+The nameplate's last ▯ goes, letter by letter, and the name rings: a small
+chime of the UI, the "name returned" stinger (doc 14 §6).
+
+> **Nib:** …Oh. That's me. That's what I sound like.
+> **Nib:** You can still call me [nickname]. I liked being that too.
+> **Sableye:** _Kekeke._ We're calling you Nib.
+> **Zangoose:** Sorry. Nib. Sorry. Nib.
+
+(`nib-nickname`, doc 13 §8, paid exactly as written.)
+
+**A4-7b, "The post"** (E, **core**, key, the square; beat
+`epilogue.post`). Chime comes back across the square, slowly, holding a
+small bell of its own.
+
+> **Chime:** _(a soft chime; then, surprised)_ …Oh. That one wasn't nerves. I don't think I've ever done one that wasn't nerves.
+> **Chime:** I've come to give something back. It's not the same bell. It's mine. It rings. I'm told that's a selling point.
+
+The Partner, reading `chime-verdict` (doc 70 A3-3d):
+- `forgive`: "Somebody told me you didn't know what you were doing. I
+  didn't believe them. I'm trying to." _(takes it)_
+- `blame`: "Somebody told me you knew enough. You did." _(a long beat)_
+  "…Give it here."
+- `silent`: the Partner takes it without a word, and then, after a while:
+  "…Thanks."
+
+> **Chime:** And… I'd like the post back. If that's allowed. I'll hand every slip back by morning. I'll never read one I wasn't handed.
+
+**Choice `chime-post`** (tone): "It's yours." / "Ask Zangoose." / "(Point
+at the post.)"
+
+> **Zangoose:** _(to any)_ Took you long enough. One, two… you count. I'm rubbish at it. Sorry. _(handing over the slips)_ Every one. I promised.
+> **Chime:** _(at its post)_ One, two, three, four. Good.
+
+The party post's keeper is Chime again from here (doc 68 §1.1). The Partner
+now carries Chime's bell, which rings; the hero carries the Partner's.
+
+**A4-7c, "Evensong"** (S, **core**, key, the Partner's town at dusk; beat
+`epilogue.evensong`). The Partner's town is on the map again (doc 68 §1.3:
+it returns because the unbinding frees the places Pecharunt took, and
+because Dialga and Palkia held its hour and its room, doc 70 A3-2a; the
+years it lost do not come back). The team walks in at dusk.
+
+The lane. The bakery: Slurpuff, very old, is opening it anyway ("You're
+hungry for a bun with the sugar on top. You always were."). Many of the
+houses are dark. The guild has come too: Ampharos and the Lampkeepers are
+lighting **a lamp for every name that is gone**, door by door. That is what
+the guild was for, all along.
+
+> **Persian:** _(paying for the lamps)_ Put it on the guild's account. …Yes. I thought of that myself.
+
+(Persian's grudge against "the lamps are an expense", doc 60 §4, paid.)
+
+The blue step. Someone small is sitting on it, old.
+
+> **Someone small:** …You're late for the evening song.
+> **Partner:** _(breaking)_ …I'm always late for it.
+> **Someone small:** I waited on the step. Every evening. Then I got old and I sat on it instead. Same step.
+> **Partner:** I'm sorry. I'm so sorry. I was away, and then there was a meadow, and…
+> **Someone small:** Shh. I know. A big Keeper with a clock came by this morning. It said you shut a door. _(beat)_ Good. I'd have hated you to miss all this.
+> **Someone small:** _(seeing the bell in the hero's paw)_ …That's my bell. The little one. I gave it you so you'd come home on time. Did it work?
+> **Partner:** …Eventually.
+> **Someone small:** Keep it. It rang for somebody. That's all a bell's for.
+
+Then the tower. Chime goes up into the empty Chimecho tower, for the first
+time in years, and **sings the evening song** from it (music: "Goodnight",
+the cue from doc 70 A3-2a, now from its own tower). The whole town stops to
+listen. This is why the tower plays at dusk again: its voice came home.
+
+Under the tower, at dusk, the Partner says the hero's Act 2 words back
+(`blank-lantern`, doc 13 §8: "in the restored town, at dusk, under the
+Chimecho tower, the Partner says your Act 2 words back to you"):
+- **one name:** "You told me a lantern should hold one name. I've got
+  one now. It's this town's."
+- **the song:** "You said the song. Listen. That's it. That's the song."
+- **some things don't fit on lanterns:** "You said some things don't fit
+  on lanterns. This doesn't. It fits on a hill. With you on it."
+
+By the river, Whiscash, holding the shell with the M on it (doc 70 A3-4b):
+
+> **Whiscash:** Ho ho. Mantine. Her name was Mantine. She lived by this river.
+> **Whiscash:** _(beat)_ She's not here. She'd be very old. Ho ho. I'm very old. I'll sit here a while.
+
+Evensong stays on the map as a visitable district (a Zosma room), the tower
+playing at every dusk.
+
+**A4-7d, "The well"** (A, trimmable, the square). If `faraway-ember` is
+`take`, Ho-Oh's cracked bell hangs at the Old Well (doc 68 §1.3). Once, at
+dusk, Ho-Oh lands on the rim, looks at it, and says: "_Kshaaa…_ Ash can be
+carried. So can a bell, it seems. Good." and flies home. It never rings.
+
+**A4-7e, the ambient epilogue** (A, trimmable, chatter and board, over the
+following days):
+- Vast Ice Mountain sings at night now (Kyurem's Refrain home). Board, from
+  Cubchoo: "Mister Ala-*snf*-kazam came back. I have a scarf. Unrelated."
+- Mewtwo, on a revisit: "You came back. That I did not predict. …Interesting."
+- Pecharunt in the square, by the lantern wall, holding a lantern wrong: "Is
+  it mine? It's mine if I let it go? That's stupid. …Okay." (§17 Q5.)
+- The Loyal Three at Lastlight: Okidogi guarding Kirlia's door, politely.
+- Corsola selling shells badly at Saltlight again.
+- The Kecleon brothers: "Eighty." "Seventy-five." "…Eighty, then." "Fine."
+- The crossroads stone, where Jirachi slept, has a small star drawn on it in
+  chalk. Nobody says who drew it. (Jirachi wakes in a later campaign, doc 68
+  §4; nothing here wakes it.)
+- **Post-game:** the Story page shows *The Answered Wish: Complete*; the
+  second save slot unlocks (doc 68 §3.10); the next campaigns appear as
+  beacons and board postings (doc 68 §4).
+
+---
+
+## §11 Why the ending holds together (the logic, in one place)
+
+For whoever builds or reviews this, every mechanism of the ending is set up
+earlier:
+
+1. **Why the hero leaves.** Uxie's rule (A2-5a): the ties and the place go
+   home together. Calyrex makes it personal (A4-1b). Unbinding Pecharunt
+   returns everything it holds, including the hero's toll, so the crossing
+   reverses (doc 13 §9).
+2. **Why the Partner does it anyway.** The Act 3 refusal (doc 70 A3-2a)
+   already chose the hero over undoing the past; here the Partner chooses
+   everyone else's return over keeping the hero. The same choice, larger.
+3. **Why the town comes back, old.** Dialga and Palkia held its hour and its
+   room after the refusal (doc 70 A3-2a). The people were in the hoard, and
+   the years went by there (Urashima Tarō). The hour and the room are what
+   come back new.
+4. **Why the bell rings.** It is the town's last unfinished thing (doc 70
+   A3-3d: "while somebody outside still remembers the town, it isn't
+   finished"). When the town is finished being lost, and the Partner opens
+   their hands, it rings (doc 13 §2).
+5. **Why the hero can return.** One wish brought them; a world's worth of
+   remembering brings them back (doc 13 §9). The voices at the well are
+   every place the team helped.
+6. **Why Pecharunt is not killed.** It is unbound by being offered what it
+   wanted, freely (doc 13 §3). The Partner promised to visit; Pecharunt
+   stays in the world, small and sulky (A4-7e).
+
+---
+
+## §12 Act 4's sound and light
+
+| Scene | Time of day | Ambience (new unless marked) | Music |
+|---|---|---|---|
+| Two seats | morning | the square, quiet; one bird | none |
+| Harrowfield | day | wind in barley, a cart, distant cows | existing calm theme |
+| Calyrex: the steeds | day | apple leaves, hooves on moss | "Team Skull"-light comedy cue, or none |
+| Calyrex: the meal | golden hour | cutlery, leaves | none |
+| Calyrex: the crossing | black | a kettle, a chair creak, a laugh, then nothing, then far wind | "I Saw Something Again…", low; out before line 8 |
+| Hold it for me | night | crickets (Act 2) | "At the End of the Day" |
+| Lastlight | dusk | cliff wind, a lamp catching | none |
+| The Loyal Three | day | chain links, a toll gate's creak | "Rising Fear" in the fight; silence for the snap |
+| Uproar Forest | day | a forest full of hiding things; a wooden mask's clack | the dungeon's own; "Heartwarming" for the masks |
+| Festival #2 | evening | water lapping, paper lanterns, crowd murmur (Act 2) | the festival track from Act 2 |
+| The walk to the gate | morning | the whole town walking: footsteps on cobbles | none |
+| Silent Chasm | none | the graypatch tone grows by floor | BRT "Silent Chasm", cut at B25F |
+| The Lost and Found | none | shelves creaking in no wind | none |
+| Pecharunt | none | chains swaying, silent wind chimes (the absence of their ring) | "The Power of Darkness" in Phase 1; none in Phase 2 |
+| The unbinding | light | everything lifting: a rising rush of air | "Don't Ever Forget…" |
+| The farewell | light | nothing | none; then **the bell** |
+| Credits | | | "Ending Theme", "Epilogue Theme" |
+| Three seats | dusk | the hill's wind | none |
+| The Return | dusk | the well: faint voices, a drip (Act 2), then the bell on the path | "A Wish for Peace", from the bell on |
+| Evensong | dusk | swifts, a bakery shutter (from the Act 3 door), voices; the tower | "Goodnight", sung from the tower |
+
+**The bell** rings exactly once in the campaign's story (A4-5d), and is
+heard again only as itself coming home (A4-6c).
+
+---
+
+## §13 Ripples, choices and what reads them
+
+### §13.1 Read in this act (set in Acts 1 to 3)
+
+| Ripple | Set | Read here |
+|---|---|---|
+| **Vow 1** (Azelf) | A2-5c | A4-5c: Pecharunt asks it verbatim; the hero answers again |
+| **Vow 2** (Arceus) | doc 70 A3-6a | A4-1b: one line of Calyrex's vision |
+| `confession-reply` | A2-5b | A4-5c: the Partner quotes the hero to Pecharunt |
+| `refusal` | doc 70 A3-2a | A4-5c: the Partner's own words, to Pecharunt |
+| `yveltal-question` | doc 70 A3-4d | A4-1b: the vision's extra shot and the Partner's first line |
+| `blank-lantern` | A2-4b | A4-4a (the full lantern) and A4-7c (the words under the tower) |
+| `bidoof-savings` | A1-2 | A4-4a: THE NICE ONE, or MY BUSINESS PARTNER |
+| `darkrai-verdict` | doc 70 A3-5b | A4-5a: the Chasm's mouth dark or lit |
+| `nib-nickname` | doc 70 A3-4a | all act ({{nib}}); A4-7a |
+| `chime-verdict` | doc 70 A3-3d | A4-7b |
+| `faraway-ember` | A2-1b | A4-4b and A4-7d: the cracked bell at the Old Well |
+| `alakazam-charter` | doc 70 §10.1 | A4-6b |
+| `kecleon-messages` (no such choice is recorded; the beat `act2.epilogue.kecleon-dinner` stands in, §19) | Act 2 | A4-4a lanterns; A4-7e |
+| `latias-home` | A2-2b | A4-4a lanterns |
+| `raikou-wait` | Act 1 | A4-6c: Raikou's voice at the well |
+| `rascal-report` | A2-2c | not read again (its payoffs were Act 3's) |
+| `well-reply` | A2-5d | through `refusal` (A4-5c) |
+| Celebi met | A2-1c | A4-4a |
+| Jirachi day 5 (Whiscash's M) | Act 2 | A4-4a (the M lantern), A4-7c (Mantine) |
+| `loyal-mercy` (×3: `loyal-mercy-<friend>`) | this act | A4-3a (Ogerpon), A4-5c (the waves) |
+
+### §13.2 Recorded in this act
+
+| Choice | Where | Options | Read by |
+|---|---|---|---|
+| `crossing-reply` (new) | A4-1b | `asked` / `again` / `dance` | the Team Log; the Partner's reply in A4-1b (a tone choice, line-swap only) |
+| `loyal-mercy` ×3 (`loyal-mercy-okidogi`, `-munkidori`, `-fezandipiti`) | A4-2b, A4-2c, A4-2d | `kind` / `silent` each | A4-3a; A4-5c waves (the one mechanical ripple) |
+| "Keep it." | A4-5c | one option | the Team Log ("What you kept") |
+| **Vow 3** | A4-5d | `remember` / `thanks` / `count` | A4-6c, the first words on the hill; the Team Log |
+| `chime-post` (tone) | A4-7b | `yours` / `zangoose` / `point` | Zangoose's line only |
+
+---
+
+## §14 Voice sheets: this act's Keepers and bosses
+
+Same columns as doc 68 §2.10, checked against doc 68's sheet and doc 70 §13
+for collisions (Okidogi's _RAWF._ is not Raikou's _Grrf._; Pecharunt's
+_Ehehe~_ is not Sableye's _Kekeke._; Spectrier's whinny is not Darkrai's
+_Hssss._).
+
+| Keeper | Sound | Voice | Want | Habit |
+|---|---|---|---|---|
+| Calyrex | _(a rustle of leaves, like a bow)_ | regal "we", gentle, wry about being forgotten | a carrot left out for it | loses the last word of its own title; feeds every guest |
+| Glastrier | _(a snort like a pond cracking)_ | blunt, proud, literal | to be the steed | "I carry the king." |
+| Spectrier | _(a whinny from the wrong direction)_ | haughty, dramatic | to be the steed | upgrades every story ("state sandwiches") |
+| Enamorus | _(a gust of spring wind, then a laugh)_ | over-eager matchmaker | everyone paired | ties ribbons, and starts to wonder why they come off |
+| Ogerpon | _Gapon!_ | shy, joyful, quick to hide | to go to a festival as a guest | swaps masks with its mood without noticing |
+| Terapagos | _(a single crystal note)_ | sleepy, ancient, few words | to keep the light on | speaks in very short rumbles: "Mm-hm." |
+| Pecharunt | _Ehehe~_ | spoiled, sing-song child, lonely | never to be left | says "Mine." about everything; offers mochi; hides in its shell when hurt |
+
+| Boss (not a Keeper) | Sound | Voice | Want | Habit |
+|---|---|---|---|---|
+| Okidogi | _RAWF._ | loud brawler; slow and young when free | to guard someone | flexes; "Toll road." |
+| Munkidori | _Ki-ki-ki._ | twitchy trickster psychic | to know a secret first | tells a joke and forgets the punchline |
+| Fezandipiti | _(a preening flutter)_ | vain, theatrical, honest when free | to be looked at | asks to be complimented |
+
+The lake trio, Darkrai, Ho-Oh, Raikou, Celebi and Jirachi use their sheets
+in doc 68 §2.10 and doc 70 §13 unchanged.
+
+---
+
+## §15 What Act 4 needs built (beyond Act 2's and Act 3's lists)
+
+1. **`act4.campaign.ts`** gated on `act3.complete`, and
+   **`act4-epilogue`** gated on `act4.complete`; the Story page's "Campaign
+   complete" state (doc 68 §3.6) and the post-game handoff (doc 68 §4).
+2. **Region maps**: Harrowfield and Lastlight (both trimmable, with
+   fallbacks above), with region icons (doc 69): an apple that sways, a lamp
+   that lights.
+3. **`the-map-road`**: a story road (`STORY_ROADS` in `regions.config.ts`,
+   not doc 21's `ThreadDef`, §19) gated on the beat `act3.map`, listing this
+   act's eight dungeons, drawn on the Dungeon Gate as a dotted line in
+   Alakazam's hand (§17 Q3). **Built** (part 1), except the dotted line on
+   the Gate (UI-owned; item 20).
+4. **Story descents** (doc 68 §3.9) for all eight dungeons at Act 4's band,
+   with the "keeps going" bottom and "Story: N of M floors" on the gate,
+   plus the registry `halfway` field filled for these eight (§1's table).
+5. **Tyranitar as a guest ally** (doc 05's path) on the Paths and the
+   descent; Starly on the stone in the square meanwhile.
+6. **Chain-snap staging**: a chain overlay on a boss that breaks on defeat,
+   a portrait palette swap to "free", slower text, then re-binding (overlay
+   back) and a walk-off; the three masks as key items.
+7. **Ogerpon's Hiding floor**: the boss floor without its boss; three peeks
+   and a cry to follow; the boss spawns on the third.
+8. **The festival helper, second use**: the lantern wall with the closed
+   vocabulary (doc 20 §6) and authored offline set; a **choral line** (every
+   present portrait in one box, written letter by letter in unison) for the
+   oath.
+9. **The crossing**: the cold open's narrated black screen (A1-1) reused;
+   **the little dance**, a new hero emote for any species (a two-step
+   wiggle, two frames of the walk cycle and a hop); the harvest table
+   props.
+10. **The finale**: a two-phase boss (Pecharunt plus three re-bound waves,
+    each wave's break turn shortened by `loyal-mercy`); a scripted Phase 2
+    room; the lifting of every hanging thing (a particle sweep upward); the
+    lake trio's cameo; the one-option "Keep it." prompt with the pen;
+    the hero fading **bright, not grey**; **the bell ring** (the one new SFX
+    worth sourcing, doc 14 §6).
+11. **Credits** (none exist): a scrolling roll over the guild scene and the
+    player's Team Log stills; then a mid-credits scene and a post-credits
+    scene.
+12. **Vow 3 UI** and the Team Log's last page: "What you said when you
+    left", "What you kept".
+13. **The Return**: rising subtitles from the well (each line a keyed
+    chatter line, several on screen at once), the bell heard before the
+    sprite, the hill set from A1-6, the tail flame on the ridge.
+14. **Evensong**, a new district map (S-tier set; fallback: the Act 3 door
+    painting with narrated subtitles), a Zosma room after the epilogue;
+    lamps that light door by door; the tower's song as a district cue at
+    every dusk.
+15. **Party post swap back** to Chime at `epilogue.post`; Chime's bell (the
+    Partner's) and the Partner's bell (the hero's) as key items. Each rings
+    when its holder emotes, as a small cosmetic.
+16. **Quest board**: the shipped `loyal-three-rumor` and `loyal-three-hunt`
+    (Kirlia) move to Lastlight's board, unlocking after A4-2a. Their text
+    already fits ("masked bullies", "Ogerpon's forest is next"); the only
+    change is that the enforcer in `loyal-three-hunt` flees "toward the
+    Chasm", not Uproar Forest.
+17. **Darkrai at the mouth**, two lighting variants (the dark, or the
+    lamps).
+18. **Sound** (ElevenLabs): barley wind, apple leaves and hooves, a kitchen
+    (kettle, chair, laugh), cliff wind with a lamp catching, chain links, a
+    toll gate's creak, a forest of hiding things, a wooden mask clack,
+    footsteps of a crowd on cobbles, silent wind chimes swaying, a rising
+    rush of air, the well's many voices (a murmur bed for the subtitles).
+19. **Recruitment** (doc 68 §6): Calyrex, Enamorus, Terapagos and Ogerpon
+    use the approved formula on revisit; the Loyal Three and Pecharunt are
+    not recruitable in the first campaign (§17 Q5).
+20. **Left open by part 1 of the build** (2026-11-03; §21 says why each was
+    deferred):
+    - **Maps**: Harrowfield and Lastlight (item 2) are told over black;
+      Hold it for me plays in the square at night. A staged Tyranitar on the
+      crossroads stone (A4-0a plays with portraits only).
+    - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
+      with us" to "Yes. Come."
+    - **The chain overlay and palette swap** (item 6): the snap is narrated
+      (`story.act4.<friend>.first.snap.0` and `.snap.4`).
+    - **Ogerpon's Hiding floor** (item 7): narrated (`hide.0`, `hide.1`)
+      before the fight on an ordinary Keeper floor.
+    - **The three masks, the Stellar Lamp and Enamorus's ribbon as key
+      items**: today each is the beat having played.
+    - **The little dance emote** (item 9) and the crossing's own music cue:
+      the crossing plays over the scene's heartwarming track.
+    - **The Gate's "Story: N of M floors"** and the dotted road line (items
+      3 and 4): the Dungeon Gate is the UI lane's. The capped descent says it
+      on the Keeper floor instead, as a dungeon log line.
+    - **The quest move** (item 16): quests cannot gate on a beat yet, and
+      Lastlight has no board; `loyal-three-rumor` and `loyal-three-hunt` are
+      unchanged.
+    - **Rescue runs** of a story descent are not capped (the rescuer plays
+      the dungeon's full length); the party word still carries the beat.
+    - **The Totodile garnish** at Calyrex's table (A4-1b) is not staged.
+
+    **Left open by part 2** (2026-11-03):
+    - **Maps and sets**: the guild hall (A4-7a), the hill (A4-6b, A4-6c's
+      second half) and the Evensong district (item 14, A4-7c) are told over
+      black; the Return's well half plays in the square at dusk. Evensong
+      is not a visitable district or a Zosma room yet.
+    - **The festival's choral oath box** (every portrait in a row, letter by
+      letter in unison) and **the lantern wall's closed vocabulary** (item
+      8): the oath is a narrated line; the lanterns are the authored set.
+    - **The Return's rising subtitles** (item 13): the voices are story
+      boxes, one after another, not several drifting on screen at once.
+    - **Phase 1 as three waves** (item 11): one fight with Pecharunt and the
+      re-bound three as its crew; each friend's break line is said after it.
+      `loyal-mercy` lowers that friend's HP (`BALANCE.loyalMercyHpScale`),
+      solo only (a party's HP must match on every client).
+    - **The Stellar Lamp lit floors and the graypatch floors** (B25F to
+      B39F's colour, music and footsteps): the Chasm's floors play as
+      ordinary floors at the descent's band.
+    - **The hero's bright fade** is the room going white (the Keeper
+      engine's fade), not a sprite effect; the lifting of the hoard and the
+      kitchen's lamp-yellow are narrated.
+    - **The credits** are a narrated roll over black inside Pecharunt's
+      scene, with the three Partner lines; no Team Log stills, no name list.
+    - **The bell's sound** (item 12): the stand-in is `EVT_Assembly_Bell`
+      (`BELL_RING_SFX`) until the sourced ring lands. The "name returned"
+      stinger at A4-7a is not separate.
+    - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
+      counts "One, two." (the without-Tyranitar line), and the walk's
+      "Tyranitar walks with the team" is not staged.
+    - **A party member who has not reached the festival** sees Pecharunt's
+      scene only if the starter's save calls for it (the party word); there
+      is no template boss for them.
+    - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
+      yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
+      bargain, the chalk star). Post-game slot 2 and campaign beacons are
+      doc 68 §3.10 and §4's.
+
+---
+
+## §16 Multiplayer, offline, and the wait
+
+### §16.1 Multiplayer (doc 68 §3.8)
+
+- The host's save drives each scene; guests witness; choices are asked on
+  each player's own save.
+- **Personal key scenes** (doc 70 §17 Q2): Calyrex's crossing (A4-1b), the
+  farewell (A4-5d) and the return (A4-6c) belong to each player's own hero
+  and Partner. Recommended: a guest who witnesses them in someone else's
+  party sees a replay or a preview, and must play them on their own save to
+  complete the act.
+- **The Chasm's last floor.** Recommended: B40F lets a party fight Phase 1
+  together when every member is at `act4.festival` or later on their own
+  save; Phase 2, the unbinding and the farewell then play **per client**,
+  each player's own Partner and their own choices, and the run ends for
+  everyone at once ("This part is yours."). A member before that beat sees
+  the template boss and no scene.
+- **The Loyal Three waves** read the host's `loyal-mercy` for timing (the
+  host drives combat, doc 55); each guest's own answers are recorded on
+  their save.
+- **The party post** is per-client: a player before A4-7b sees Zangoose, a
+  player after it sees Chime.
+- **Evensong** and **Lastlight** and **Harrowfield** are world rooms; a
+  player who has not reached them sees the gate locked, as with any region.
+
+### §16.2 Offline
+
+Every scene is local. The lantern wall, the sky-of-wells pulse (Act 3) and
+the world rooms have authored offline faces (doc 20 §6). No gate reads a
+server-only source; the wait below uses the clock's local source.
+
+### §16.3 The real-time wait
+
+Proposed (doc 68 §3.7, wait 3; the owner decides after playing Act 2): the
+Silent Chasm's story descent opens **the game day after the second Lantern
+Festival** (server day at 02:00 New York, or the device's day offline), so
+the town's last night together is a real night. The Dungeon Gate's banner
+says "The Chasm, tomorrow." Every other dungeon stays open, and the
+walk-to-the-gate scene plays on the first square visit of the new day. If
+dropped, the descent opens as soon as A4-4a ends.
+
+---
+
+## §16a Core and trimmable
+
+| Scene | Tier | Core or trimmable |
+|---|---|---|
+| A4-0a Two seats | E | **core** (Tyranitar as guest ally trimmable) |
+| A4-1a Harrowfield | E | trimmable |
+| A4-1b Calyrex | S | **core** (the steeds' opening trimmable inside it) |
+| A4-1c Hold it for me | E | **core** |
+| A4-1d Enamorus | H | trimmable (optional dungeon) |
+| A4-2a Lastlight | E | trimmable |
+| A4-2b Okidogi | S | **core** (trim: shared H staging, three lines each) |
+| A4-2c Munkidori | S | **core** (same) |
+| A4-2d Fezandipiti | S | **core** (same) |
+| A4-3a Ogerpon | S | **core** (trim: H, masks returned and "Unchain them") |
+| A4-3b Terapagos | H | trimmable (optional dungeon) |
+| A4-4a Festival #2 | E | **core** |
+| A4-4b The walk to the gate | E | trimmable |
+| A4-5a The mouth | E | **core** (one Darkrai line and a lighting swap) |
+| A4-5b The Lost and Found | E | trimmable |
+| A4-5c Pecharunt and the unbinding | S | **core** |
+| A4-5d The farewell | S | **core** |
+| A4-6a Credits | system | **core** |
+| A4-6b Three seats | E | **core** |
+| A4-6c The Return | S | **core** |
+| A4-7a Names, out loud | E | **core** |
+| A4-7b The post | E | **core** |
+| A4-7c Evensong | S | **core** (staging may fall back to the painting) |
+| A4-7d The well | A | trimmable |
+| A4-7e Ambient epilogue | A | trimmable |
+
+**Trimmed version (core only).** Tyranitar hands over the map on the stone.
+Calyrex, fought and then feeding the team, sees the hero's little dance and
+shows them the crossing: a kitchen, an empty chair, a voice that sounded
+like them. That night the Partner offers the bell: "Hold it for me. Then I
+have a reason to come back." On the three Paths the Loyal Three's chains
+snap for three lines each, on one shared staging, and the team chooses to be
+kind or silent; Ogerpon takes her masks back and asks for the three to be
+unchained. At the second festival the Partner's lantern is full, the Bidoof
+lantern says what it says, and the town says the oath together. Darkrai's
+choice lights or darkens the Chasm's mouth; at B40F Pecharunt asks Azelf's
+question, the Partner steps into the chains and asks it to open its hands,
+the hoard lifts, Uxie remembers its third point, the hero keeps their grief,
+and the farewell: the bell into the hero's paws, Vow 3, the ring. Credits.
+Tyranitar and Alakazam on the hill beside an empty place. The well's voices,
+the bell on the path, the hill, a tail flame on the ridge. Nib's name said
+by everyone; Chime's bell and the post; Evensong at dusk, someone small on
+the blue step, the tower singing. **6 required dungeons, 18 core scenes
+(9 S, 8 E, the credits) of the full act's 25.**
+
+---
+
+## §17 Questions for the owner: taken as recommended 2026-11-03
+
+(1) someone small is alive and old (Togekiss); (2) personal key scenes count
+only on the guest's own save, Phase 1 of the Chasm's last floor is played
+together and the unbinding and farewell per client; (3) the map opens only
+this act's eight dungeons; (4) the descent table is approved as written, to
+tune after playtests; (5) Pecharunt and the Loyal Three are not recruitable
+in the first campaign.
+
+
+1. **Someone small, at the return.** The Partner's bell was given to them by
+   "someone small" (A1-6, A2-5d) who waited on the blue step. This playout
+   has them **alive and old** (Urashima Tarō: the years went by; doc 68
+   §1.3's "people there are old, or gone"), still sitting on the step, and
+   giving the bell to the hero for good ("It rang for somebody. That's all
+   a bell's for."). The alternative is that they are gone, and the step is
+   empty. **Recommendation: alive and old.** The game has already spent
+   Alakazam, Nib's name and the hero's own loss; this is the one place the
+   ending can be kind without undoing anything. Species proposed: Togepi
+   then, **Togekiss** now (canon: it appears where people are kind), one
+   data row if the owner prefers another.
+2. **Personal key scenes in multiplayer** (shared with doc 70 §17 Q2), and
+   the Chasm's last floor: Phase 1 together, the unbinding and farewell per
+   client. **Recommendation: yes to both.**
+3. **What the map opens.** A road that opens only this act's eight
+   dungeons, or the whole Hollow Crown and World's Edge (twenty-three
+   dungeons, most of them tier 9 to 10)? **Recommendation: the eight**; the
+   regions open as they do today (by rank or the regions before them) for
+   free play after the campaign.
+4. **Story descent lengths and level band** (§1's table: 15 to 20 floors for
+   most, 40 for the Chasm, at tier 6 to 7). **Recommendation: approve the
+   table as written**; tune after Act 3's playtest. The full depths stay for
+   free play with their halfway floors.
+5. **Pecharunt and the Loyal Three after the unbinding.** This playout
+   keeps Pecharunt in the world, small and sulky, visiting the square
+   (A4-7e), and the Loyal Three working at Lastlight. **Recommendation:
+   neither is recruitable in the first campaign**; a post-game side
+   campaign (doc 68 §4) can make Pecharunt's friendship its subject, and
+   recruiting it there would mean something.
+
+---
+
+## §18 Continuity self-check: the whole campaign
+
+Every setup from Acts 1 to 3 (ripples, promises, objects), and where it pays
+off. "Doc 70" rows are Act 3's own payoffs; the rest pay in this act.
+
+| Setup | Set in | Pays off |
+|---|---|---|
+| **The bell**, silent, carried | A1-6, all of Acts 2 and 3 | A4-1c offered and refused ("Hold it for me"); A4-5d put in the hero's paws, **rings** as the Partner lets go; A4-6c heard before the hero is seen; A4-7c someone small gives it for good |
+| "Someone small's" bell (`bell-response`) | A1-6, A2-5d | doc 70 A3-2a (the step), A3-4d (the height chart); A4-7c, someone small, old, on the blue step |
+| The day count | A1-6 (19), A2-5d (51), doc 70 A3-2b (lost count) | A4-1c "I started counting again"; A4-5d "Day one."; A4-6c "Day one hundred" (on Vow 3 `count`) |
+| The beach promise ("We'll find your missing memories together. I've decided.") | A1-1, A1-6, A1-9 | A4-5c: the memories come home; "I've decided." is the Partner's answer to Pecharunt |
+| **Vow 1**, Azelf's question | A2-5c | A4-5c, verbatim, from Pecharunt |
+| **Vow 2**, Arceus's question | doc 70 A3-6a | A4-1b, one line of the crossing |
+| **Vow 3**, the farewell words | A4-5d | A4-6c, the first words on the hill |
+| `confession-reply` | A2-5b | A4-5c, the Partner to Pecharunt |
+| `well-reply` | A2-5d | doc 70 A3-2a; through `refusal`, A4-5c |
+| `refusal` | doc 70 A3-2a | A4-5c |
+| Uxie's rule (ties and place go home together) | A2-5a | A4-1b (Calyrex), A4-5c (the unbinding), A4-5d (the farewell) |
+| Uxie's forgotten "three" | A2-5a | A4-5c: "Three is: I'm sorry it hurts." |
+| Mewtwo's "who called you" | A1-7 | answered A2-5e ("the small one"); doc 70 A3-6a; A4-1b (the voice in the dark); A4-7e "…Interesting." |
+| Lugia's song, the Refrain | A1-9; named doc 70 A3-0b | Kyurem's Refrain taken (doc 70 A3-7d), held at A4-5b, home in A4-7e; Lugia's hum in A4-6c |
+| Lugia "help the other Keepers remember together" | A1-9 | the whole spine; A4-6c, the voices |
+| The Lamp oath | A1-4 | doc 70 A3-4c (Rascal's, wrong); **A4-4a, the town together, the first time since Act 1** (doc 15's promise) |
+| Ampharos and Lanturn (the lighthouse) | Act 2 epilogue | A4-2a (Ampharos writes letters instead of visiting, still); A4-4a and A4-6c (the lighthouse lit) |
+| The guild "lights a lamp for every name" | A1-4 | A4-7c: a lamp for every name that is gone, door by door |
+| Persian, "the lamps are an expense" | doc 60 | A4-7c: Persian pays for the lamps |
+| `bidoof-savings` | A1-2 | A4-4a: THE NICE ONE or MY BUSINESS PARTNER |
+| `mt-blaze-quarrel`, `zapdos-quiet`, `shore-side` | Acts 1 and 2 | closed in Act 2 (doc 68 §2.9) |
+| `raikou-wait`, `entei-fire`, Suicune's promise | Act 1 | Ho-Oh (A2-1b); Raikou's voice at the well (A4-6c) |
+| `faraway-ember` (Ho-Oh's cracked bell) | A2-1b | doc 70 A3-2b (Chime doesn't want it); A4-4b hung at the Old Well; A4-7d Ho-Oh's visit; never rings |
+| Celebi's "Your lantern is full" | A2-1c | A4-4a: "Told you. Full." |
+| `blank-lantern` | A2-4b | A4-4a, the full lantern; A4-7c, the words under the tower |
+| Jirachi's Week; "Wave at me" | A2-0c to A2-4c | doc 70 A3-5c (a dream wave, trimmable); A4-4a (a blank lantern for it); A4-6c (a faint yawn); A4-7e (a chalk star). Not woken (doc 68 §4) |
+| Whiscash's M (Jirachi day 5) | Act 2 | doc 70 A3-4b (the shell); A4-4a (the M lantern); A4-7c "Mantine" |
+| The Kecleon brothers | Acts 1 and 2 | doc 70 A3-0a; A4-4a (MUM'S SHOP); A4-7e |
+| Latias and Latios, the Soul Dew | A2-2b to A2-2d | doc 70 A3-3b, A3-3c; A4-4a lanterns |
+| Team Rascal, "things people would miss" | A2-2c | doc 70 A3-3b (the stash); A4-4a; A4-6c ("We nicked it first") |
+| `rascal-report` | A2-2c | doc 70 A3-3a, A3-3b, A3-4c |
+| `nib-nickname`, Nib's name | doc 70 A3-4a | A4-7a, the name said by everyone, and the nickname kept |
+| **Chime**: the slips, the tower, the mochi | Act 2, doc 70 A3-3d | A4-5b (counting, helping a little); A4-5c freed; A4-7b its own bell and the post; A4-7c sings from its tower |
+| Zangoose's promise ("I'll give them all back. Every one.") | doc 70 A3-3a | A4-7b: "Every one. I promised." |
+| `chime-verdict` | doc 70 A3-3d | A4-7b |
+| The mochi-bound townsfolk | doc 70 §8.1 | freed in Act 3; Corsola in A4-7e |
+| `darkrai-verdict` | doc 70 A3-5b | A4-5a |
+| `yveltal-question`, the grief talk ("I'll remember for you that you're sad about it") | doc 70 A3-4d, A3-4e | A4-1b: the sad room is a kitchen |
+| The door from home, the height chart | doc 70 A3-4d | A4-5c (lifts with everything else); A4-7c (the blue step, the house) |
+| Dialga and Palkia hold the town's hour and room | doc 70 A3-2a | A4-7c: the town comes back; someone small: "A big Keeper with a clock came by" |
+| The evening song ("Goodnight") | doc 70 A3-2a | A4-7c, from its own tower; §12 |
+| **Alakazam's map** | A2-0b, doc 70 A3-7e | A4-0a (the margin note), `the-map-road`, the descent |
+| Alakazam, Silenced mid-sentence | doc 70 A3-7e | A4-5b (the dry pen); A4-6b, awake: "The map in the guild is out of date." |
+| `alakazam-charter` | doc 70 §10.1 | A4-6b |
+| Charizard leaves; his letter | doc 70 A3-7c, §10.1 | A4-4a (Tyranitar's lantern); A4-6c, seen at a distance |
+| Tyranitar walking home alone; the spoon; likes birds | doc 70 A3-7e | A4-0a (Starly, the spoon); A4-6b (the empty third place) |
+| `north-dragon` | doc 70 A3-7a | closed in Act 3 (Charizard's letter) |
+| The Loyal Three, Kirlia's quests | shipped quests | A4-2a to A4-2d; A4-3a; A4-5c; A4-7e |
+| `loyal-mercy` | A4-2b to A4-2d | A4-3a; A4-5c (the waves) |
+| The hero's loss (owner) | (owner decision) | A4-1b (the dance, the kitchen); A4-4a (the hero's lantern); A4-5c ("Keep it."); A4-6c (the dance on the hill) |
+| The Partner's town returns, its years do not (owner) | doc 68 §1.3 | A4-7c |
+| Terapagos's crown (doc 13) | replaced by the map | A4-3b gives a lamp instead (optional) |
+| Doc 13 §9 "No one is gone who is still called for" | doc 13 | A4-6c: the voices at the well (the tagline is shown, not said) |
+
+---
+
+## §19 Reconciled with the build (part 1, 2026-11-03)
+
+Where this playout and the build disagreed, the build's shape was kept and
+the text above was corrected:
+
+1. **`the-map-road` is a story road, not a thread.** Doc 21's `ThreadDef`
+   is a questline inside one region; this road crosses two regions and
+   opens doors. It is `STORY_ROADS` in `regions.config.ts`: a road names
+   its gate (the beat `act3.map`) and its dungeons, and each of those
+   dungeons' placement gate becomes "its own gate, **or** the road's". Two
+   doors on it keep a rule of their own (`alsoNeeds`): Uproar Forest still
+   waits for the three Paths, and the Silent Chasm waits for `act4.walk`.
+   No other Hollow Crown or World's Edge dungeon opens with it.
+2. **The road opens at `act3.map`**, as the map is handed over, not at
+   A4-0a. A4-0a waits for Charizard's letter
+   (`act3.epilogue.charizard-letter`) and plays after the charter (priority 30), so Act 3's epilogue finishes
+   first.
+3. **`loyal-mercy` is three choice ids**, `loyal-mercy-okidogi`,
+   `loyal-mercy-munkidori` and `loyal-mercy-fezandipiti`, one per friend,
+   each `kind` / `silent`. "All three kind" (A4-3a, A4-5c) is an `all` of
+   the three.
+4. **`kecleon-messages` is not a recorded choice.** The build reads the
+   Kecleon dinner (`act2.epilogue.kecleon-dinner`) having played instead,
+   wherever this act reads it (A4-4a, A4-7e).
+5. **Story descents are a new mechanism** (doc 68 §3.9 named them; nothing
+   built them): `story-descents.config.ts` lists the eight, with the floor
+   count (the Keeper's floor included) and a level index. A run of one of
+   these dungeons while its story Keeper is due is capped to the descent,
+   at the descent's level band; the boss floor says the rest is roped off
+   ("Story: N of M floors"). The registry's `halfway` field is filled for
+   the eight, and is said (and the King's Table fills the belly) only in
+   free play.
+6. **`{{nib}}`** comes from the director's story params, as Act 3 left it;
+   Act 4 adds nothing.
+7. **The epilogue keeps the `epilogue.*` ids** the build already reads
+   (`PARTY_POST_RETURN_BEAT` is `epilogue.post`, `party-post-keeper.ts`).
+   Its well scene (A4-7d) reads `faraway-ember` when it plays, not as a
+   gate: the story timeline cannot pass a choice gate.
+8. **Credits (A4-6a) have no beat**: they are what Pecharunt's scene plays
+   after the farewell.
+9. **The unbinding (A4-5c) and the farewell (A4-5d)** are hub beats that
+   are never pushed (`pushAt: []`): Pecharunt's scene records them as it
+   plays them, the way Act 3's paired scenes are recorded.
+10. **Chatter and campaign keys** keep the build's conventions
+    (`story.chatter.<id>.<n>`, `story.campaign.<id>.name`), outside
+    `story.act4.*`.
+11. **Quests cannot gate on a beat** and Lastlight has no board: §15 item 16
+    waits (§15 item 20).
+
+**Part 2** (2026-11-03):
+
+12. **The festival's home is the Landing** (`Scenes.DistrictSouth`, as
+    Act 2's), found there and never pushed; `LandingScene` plays it on
+    arrival (`act4-festival-cutscene.ts`). It reads `bidoof-savings`,
+    `latias-home`, `blank-lantern`, Celebi (`act2.celebi` having played),
+    the Kecleon dinner and the ribbon (`act4.enamorus` having played).
+13. **The mouth and the Lost and Found are story floor encounters**
+    (`story-floor-encounters.config.ts`, a new `scene` kind): a Keeper
+    spec's intro said on arrival, with its variants, no fight. A guest in
+    someone's party who sees a key floor scene is credited as a witness.
+14. **Pecharunt's Phase 1 is one fight** with a crew (`StoryDescentDef.crew`,
+    `CHASM_CREW`): Pecharunt and the re-bound Loyal Three on one floor.
+15. **The unbinding and the farewell are recorded by the boss floor**, after
+    Pecharunt's own beat (`BossEncounter.story.alsoPlays`), each with
+    `playedBeat`, which is a no-op unless the beat is due on this save:
+    that is what makes them personal. The square records either if a client
+    lost the write between the beats (nothing plays; it never strands).
+16. **Vow 3 is this client's own**: a `local` Keeper choice (no party
+    vote), `vow-3` (`remember` / `thanks` / `count`), echoed on the hill.
+17. **Three seats and the Return are one sitting** when the act's required
+    clears are already in: the square plays the seats, then the Return
+    straight on, then the act card (`ACT4_COMPLETE_CARD`). A save whose
+    clears come later gets the Return on a later square entry.
+18. **`{{nib}}` is "Nib" again after `epilogue.names`**
+    (`NIB_NAME_RETURNED_BEAT`, `nib-name.ts`), in the story params and the
+    square's chatter.
+19. **`chime-post`** is recorded by the square; the post's keeper is read
+    from `epilogue.post` having played, as part 1 left it.
+20. **The well (A4-7d)** always records its beat; it plays only for a save
+    with `faraway-ember` = `take`.
+
+## §20 As built: lines by key
+
+237 English keys, all in `public/i18n/en.json`. Every line of this playout
+that part 1 plays is used **verbatim**, under the key of its scene:
+`story.act4.two-seats.*`, `harrowfield.*`, `hold-it.*`, `lastlight.*`,
+`masks.*`, `calyrex.first.*` (with the crossing, `crossing.*`, its reply
+`crossing-reply`, and the revelation `rev.*`), `enamorus.first.*`, the
+Loyal Three's `<friend>.first.*`, `ogerpon.first.*`, `terapagos.first.*`.
+Prompts the player answers are `story.act4.calyrex.first.show`,
+`story.act4.calyrex.crossing-reply` and `story.act4.loyal-mercy.ask`, each
+with its `-opt` subtree.
+
+**Written by the builder** (not in this playout; the owner may rewrite any
+of them):
+
+- Campaign cards: `story.campaign.act4.blurb` ("Alakazam drew the road…"),
+  `story.campaign.act4-epilogue.blurb` ("Everybody remembered. Now the names
+  come home."). The names are this doc's: "The Silent Chasm" and, for the
+  epilogue, "The Answered Wish".
+- The road: `story.act4.road.name`, `.blurb`, and the scene's road line
+  `story.act4.two-seats.road.1`.
+- The descent: `story.act4.descent.roped` ("The stairs keep going down past
+  here, roped off. Story: {{story}} of {{full}} floors."), and the eight
+  `story.act4.halfway.<dungeon>` lines, from §1's table.
+- Nudges: `story.act4.nudge.festival`, `story.act4.nudge.walk` (part 2's).
+- Townsfolk: `story.chatter.act4-kangaskhan-stone.1`,
+  `story.chatter.act4-persian-stone.1` (Tyranitar and Starly on the stone).
+- Square scenes: the narration that opens each (`*.open.1`), and
+  `harrowfield.3`, `.6`, `.7` (the Partner's "Hello in there?"),
+  `lastlight.2`, `lastlight.3` (Kirlia's "Sorry. Sorry. It's been dark here
+  a long time.").
+- Calyrex: `calyrex.first.intro.9` (the lost word, extended),
+  `calyrex.first.meal.0`, `calyrex.first.reward`, and the revisit
+  (`calyrex.revisit.*`).
+- Enamorus: `enamorus.first.challenge.1`, `.reward`, the revisit.
+- The Loyal Three, each: `.challenge.1`, the narrated snap (`.snap.0`, and
+  the re-binding, `.snap.4` or Fezandipiti's `.snap.3`), `.pulled`,
+  `.reward`, `.mask`, and the revisit; Okidogi's `intro.6`.
+- Ogerpon: `ogerpon.first.hide.0`, `.hide.1` (the hiding, narrated),
+  `.challenge.1`, `.reward`, the revisit.
+- Terapagos: `terapagos.first.challenge.1`, `outro.0` to `outro.2` (the
+  shell cracks, the Stellar Lamp), `.reward`, the revisit.
+
+**Part 2: 253 English keys** (`public/i18n/en.json`). Every line of this
+playout that part 2 plays is used verbatim, under the key of its scene:
+`story.act4.festival.*`, `walk.*`, `mouth.*`, `lost-and-found.*`,
+`pecharunt.first.*` (the hoard `intro.*`, the refusal `refusal.*`, the
+waves `waves.*`, Phase 2 `phase2.*` with `vow1.*` and `confession.*`, the
+unbinding `unbind.*`, the trio `trio.*`, `remember.1`, `mochi.0`, `keep.*`,
+the farewell `farewell.*`, the bell `bell.*`, the credits `credits.*`),
+`three-seats.*`, `return.*`, `names.*`, `post.*`, `evensong.*`, `well.*`.
+Prompts: `story.act4.pecharunt.first.keep-ask` ("Keep it."),
+`story.act4.vow-3.ask` and `story.act4.post.ask`, each with its `-opt`
+subtree. The act card is `story.campaign.act4.card.*`.
+
+**Written by the builder** (part 2; the owner may rewrite any of them):
+
+- Narration that stages each scene where the playout describes it in
+  prose: `festival.open.1`, the lantern lines (`festival.bidoof.*.0`,
+  `tyranitar.1`, `zangoose.1`, `rascal.0`, `whiscash.2`, `kecleon.*`,
+  `latias.*`, `ogerpon.0`, `lanturn.1`, `celebi.0`, `jirachi.0`,
+  `lantern.*.0`, `ribbon.0`, `hero.0`), `oath.0`, `close.0`;
+  `walk.open.*`, `well.1`, `ember.0`, `gate.1`; `mouth.*.0`,
+  `mouth.concede.2`; `lost-and-found.0`, `.1`; Pecharunt's `intro.0`,
+  `intro.12`, `refusal.door.2`, `waves.0`, `phase2.0`, `.1`, `.3`,
+  `vow1.silent.0`, `unbind.1`, `.2`, `.3`, `.5`, `trio.0`, `mochi.0`,
+  `farewell.0`, `farewell.lets-go`, `bell.0`, `bell.1`; `three-seats.open.*`,
+  `.3`, `.close.1`; `return.open.*`, `bell.1`, `hill.*`, `dance.2`;
+  `names.open.1`, `.2`, `.3`; `post.open.1`, `forgive.2`, `blame.2`,
+  `silent.1`, `post.5`, `close.1`; `evensong.open.1`, `lane.*`, `step.0`,
+  `tower.1`, `river.1`; `well.open.1`, `close.1`.
+- Lines with no text in the playout: `festival.whiscash.1` ("Ho ho.
+  Lanterns. The pond remembers the last ones."), `festival.ogerpon.1`
+  ("Gapon!"), `pecharunt.first.challenge.1` (the playout's "That's STUPID.
+  Get them, my friends!" without its stage note), the credits' builder
+  rows (`credits.1`, `.2`, `.4`, `.6`, `.8` "Thank you for playing.", `.9`
+  "Stay a while. There's a hill above town."), Pecharunt's revisit
+  (`pecharunt.revisit.*`), and the act card's three moments and its next
+  line ("The Answered Wish. The lamps stay lit.").
+- `names.5` says `{{nib}}` for "[nickname]": the scene plays before the beat
+  is recorded, so it is still the nickname there.
+
+## §21 Decisions taken by the builder (the owner may revisit)
+
+1. **A4-0a is trimmed** to the map, the margin note and the road: there is
+   no guest-ally support, so "Come with us" to "Yes. Come." waits for it.
+   Tyranitar and Starly speak in portraits; nobody is staged on the stone.
+2. **Harrowfield, Lastlight and the masks are told over black** (no region
+   maps). **Hold it for me** is told in the square at night, to the night
+   theme.
+3. **Glastrier and Spectrier speak as Calyrex's cast** in its Keeper scene,
+   either side of it. The shrine carrot is the beat `act4.harrowfield`
+   having played (the carrot line swaps on it).
+4. **The crossing** uses three new Keeper-scene directions: a fade to
+   black and back (the camera, so the scene's sprites survive it), a held
+   pause, and a one-option prompt ("Show me."). Its music is not swapped;
+   the scene's own track carries it.
+5. **The chain snap and Ogerpon's hiding are narrated** (§15 item 20). Each
+   friend's `loyal-mercy` is asked after its snap; a `kind` answer adds the
+   friend's one reply line, then the chain pulls it away.
+6. **The masks, the Stellar Lamp and the ribbon are beats, not items.**
+7. **Descent levels**: level indices 52 (Apple Woods, Tiny Meadow), 54 (the
+   Paths), 56 (Uproar Forest), 58 (Crystal Cave Depths), 60 (the Chasm), a
+   step above the Northern Reach as §1 proposes. The descent's enemies are
+   drawn from the full dungeon's floor bands, mapped onto the shorter run.
+8. **Where the game says there is more**: a dungeon log line on the
+   Keeper's floor of a capped descent, not the Gate (the Gate is the UI
+   lane's; §15 item 20).
+9. **Halfway floors** say their line only in free play; the King's Table
+   fills the belly when the floor is entered.
+10. **Rescue runs are not capped**; the party word still names the beat for
+    the party.
+11. **The Totodile garnish** is left out of Calyrex's table.
+12. **`act4.walk`** waits for the next game day after the festival on the
+    server's day, or the device's when offline (`ACT4_WALK_CLOCK`), as the
+    real-time wait of §16.3 asks.
+13. **Part 2's staging** (§15 item 20): the Lantern Festival is at the
+    Landing pond under the night grade, to the festival's night track; the
+    walk and the epilogue's post play in the square by day; the well and
+    the Return's first half at dusk; three seats, Names, Evensong and the
+    Return's hill over black.
+14. **Pecharunt's scene carries Movement 5's end and the credits** in one
+    Keeper scene: the outro is Phase 2, the unbinding, the trio, "Keep it."
+    and the farewell; the outro choice is Vow 3; the `after` block is the
+    bell (a fade to white, the ring, a held pause), then the credits over
+    black to "Ending Theme" and "Epilogue Theme". Three new Keeper-scene
+    directions: `white`, `music` and `sfx`. "Don't Ever Forget…" rises at
+    the unbinding; the farewell is silent.
+15. **Mercy is HP, not turns**: a `kind` answer makes that friend 70% of its
+    HP (`BALANCE.loyalMercyHpScale`) in a solo run, the nearest the one
+    fight gets to "breaks one turn sooner". A party plays full HP.
+16. **The bell's ring is a stand-in** (`EVT_Assembly_Bell`) until the
+    sourced sound lands; it is played in the farewell and on the hill.
+17. **Someone small** speaks as a Togekiss under the nameplate "Someone
+    small" (§17 Q1).
+

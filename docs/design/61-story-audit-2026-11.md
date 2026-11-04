@@ -14,6 +14,22 @@ beach scene, `story-quests.ts`, `hub-chatter.ts`, `daily-visitor.ts`,
 what plays are from code reading and the unit and e2e specs, not from a
 fresh browser session; where a spec proves a claim it is named._
 
+**Status (2026-11-03): historical, answered.** This is a dated writeup; its
+body is kept as written. The owner answered §4.4 on 2026-11-03: the thesis
+stays; the eight acts condense to four (Option B), written up in
+[doc 68](68-four-act-spine.md) (Act 2 approved 2026-11-03; continuity check in its §1.3), with a first
+campaign of roughly 30 to 40 dungeons and a reachable ending; not every
+legendary is used and the dex-order Keeper gauntlet is a fallback; work goes
+one act at a time with owner approval, Act 2's playout next; the Square
+Remembers plays in registry order (charter, then chat badge and plot, then
+pond after Frosty Forest, then yard after Mt. Thunder, then post); only
+English is required for new acts. The doc drift in §3.1 and §3.5 was fixed in
+the docs themselves on 2026-11-03; the code items in §5 are still open. One
+correction to §3.5: two of doc 60's six tic collisions are fixed (C4, C5),
+not three. One to §2.4: a generic notice list does exist
+(`shared/config/board-notices.ts`, the town's notices); only the wrongness
+posting is hand-rolled.
+
 _Four docs share the number 61 now. This one keeps the number the ticket
 gave it; the other three are the zone-ambience contract and its two proof
 pages._

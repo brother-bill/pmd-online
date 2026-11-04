@@ -5,8 +5,11 @@ import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dia
 import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
+import { SaveSlotsSectionComponent } from './save-slots-section.component';
+import { SaveSlotsDevRowComponent } from './save-slots-dev-row.component';
+import { UnstuckRowComponent } from '../../overlays/dungeon-hud-overlay/unstuck-row.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
-import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
+import { UiSettingsService, type ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { ChatService } from '../../../../core/services/chat/chat.service';
@@ -46,21 +49,31 @@ import {
  * UiSettingsService. The one exception is Language: it persists at once but
  * applies on the next boot, which "Restart now" starts.
  *
- * All three input worlds reach the sliders without anything extra here:
- * keyboard through the native range input, gamepad through
- * `DialogService.adjustFocusedRange` (the d-pad nudges a focused range and
- * dispatches a real `input` event), touch through the thumb drag.
+ * The rows are a grid, driven by DialogService's roving walk for every
+ * input world (owner, 2026-11-04): Up/Down (arrows, W/S, d-pad) move between
+ * rows, Left/Right change the focused slider or radio choice. Keyboard
+ * Left/Right/Home/End are the native range input's own; the d-pad goes through
+ * `DialogService.adjustFocusedRange` / `cycleFocusedRadio` (a real `input` /
+ * `change` event); touch drags the thumb.
  */
 @Component({
     selector: 'app-audio-settings-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibGameRangeDirective, PmdDialogFrameComponent, MinecraftLinkRowComponent],
+    imports: [
+        LibGameButtonDirective,
+        LibGameRangeDirective,
+        PmdDialogFrameComponent,
+        MinecraftLinkRowComponent,
+        SaveSlotsSectionComponent,
+        SaveSlotsDevRowComponent,
+        UnstuckRowComponent,
+    ],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
              has held audio, chat and the control reference for a while, and
              now interface size too — "Audio settings" named one section. -->
-        <app-pmd-dialog-frame [label]="t('common_settings')">
+        <app-pmd-dialog-frame [title]="t('common_settings')">
             <h2 class="title">Audio</h2>
 
             <div class="row">
@@ -183,10 +196,11 @@ import {
                 {{ t('story.settings.interface.daytimeHint') }}
             </p>
 
-            <!-- Native radios, one name: Tab lands on the checked one and the
-                 arrows move the choice (DialogService leaves a radio's arrows
-                 alone); the pad's d-pad walks each radio and A checks it.
-                 Each name is in its own language and says so (SC 3.1.2). -->
+            <!-- Native radios, one name, one row: Tab (and Up/Down, from
+                 the rows around it) lands on the checked one, Left/Right (keys
+                 or d-pad) move the choice, Up/Down leave the row
+                 (DialogService). Each name is in its own language and says so
+                 (SC 3.1.2). -->
             <div class="row language-row">
                 <span id="language-label">{{ t('story.settings.language.label') }}</span>
                 <div
@@ -220,6 +234,37 @@ import {
                     </button>
                 </div>
             }
+
+            <!-- Read battle log aloud (doc 69 §6.1): native radios like the
+                 language row above, so Tab lands on the checked one and
+                 Left/Right (keys or d-pad) move the choice. -->
+            <div class="row language-row read-aloud-row">
+                <span id="read-aloud-label">{{ t('story.settings.interface.readAloud.label') }}</span>
+                <div
+                    class="read-aloud-options"
+                    role="radiogroup"
+                    aria-labelledby="read-aloud-label"
+                    aria-describedby="read-aloud-hint">
+                    @for (choice of readAloudChoices; track choice.value) {
+                        <label class="language-option">
+                            <input
+                                type="radio"
+                                name="pmd-read-aloud"
+                                [value]="choice.value"
+                                [checked]="choice.value === uiSettings.readLogAloud()"
+                                (change)="uiSettings.setReadLogAloud(choice.value)" />
+                            {{ t(choice.key) }}
+                        </label>
+                    }
+                </div>
+            </div>
+            <p id="read-aloud-hint" class="chat-hint">
+                {{ t('story.settings.interface.readAloud.hint') }}
+            </p>
+
+            <!-- Unstuck (moved here from the dungeon menu, owner 2026-11-03):
+                 renders only while a floor is live. -->
+            <app-unstuck-row />
 
             <!-- Developer settings (owner, 2026-10-20): previews of work that
                  is not the default yet, for an admin under ?dev only
@@ -284,6 +329,7 @@ import {
                     Every act, cutscene, quest and dialog: play one, jump to any story point, edit flags, mark what you reviewed.
                     Runs on a throwaway dev save slot.
                 </p>
+                <app-save-slots-dev-row />
             }
 
             @if (chat.chatEnabled()) {
@@ -352,6 +398,8 @@ import {
             <p class="chat-hint account-hint" role="status" aria-live="polite" aria-atomic="true">{{ linkNotice() }}</p>
             <app-minecraft-link-row />
 
+            <app-save-slots-section />
+
             <h2 class="title controls-title">Controls</h2>
             <ul class="controls" aria-label="Control reference">
                 <li><span class="ctrl">Move</span><span class="desc">{{ inputDevice.choose('Arrow keys / WASD', 'Left stick / d-pad', 'On-screen stick') }}</span></li>
@@ -398,6 +446,12 @@ import {
                     {{ t('story.settings.credits.open') }}
                 </button>
             </div>
+
+            <!-- How the rows move (DialogService): Up/Down walk them, Left/Right
+                 change a slider or a choice. Not on touch, which has no arrows. -->
+            @if (inputDevice.device() !== 'touch') {
+                <p class="nav-hint" pmdDialogFooter>{{ t('story.settings.navHint') }}</p>
+            }
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -436,6 +490,12 @@ import {
             }
 
             .controls .desc {
+                opacity: 0.85;
+            }
+
+            .nav-hint {
+                margin: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 opacity: 0.85;
             }
 
@@ -487,17 +547,10 @@ import {
                 font-variant-numeric: tabular-nums;
             }
 
+            /* The box itself (size, fill, tick, hover) is ngx-ui's game
+               checkbox (styles.scss): only its place in the row is here. */
             .chat-row input[type='checkbox'] {
                 justify-self: start;
-                width: 18px;
-                height: 18px;
-                accent-color: var(--pmd-gold);
-                cursor: pointer;
-            }
-
-            .chat-row input[type='checkbox']:disabled {
-                cursor: not-allowed;
-                opacity: 0.5;
             }
 
             .chat-hint {
@@ -545,7 +598,8 @@ import {
                 overflow-wrap: anywhere;
             }
 
-            .language-options {
+            .language-options,
+            .read-aloud-options {
                 grid-column: 2 / -1;
                 display: flex;
                 flex-wrap: wrap;
@@ -738,6 +792,13 @@ export class AudioSettingsDialogComponent {
             if (!navigating && this.accountAction() === action) this.accountAction.set(null);
         }
     }
+
+    /** "Read battle log aloud" choices (doc 69 §6.1), in order. */
+    protected readonly readAloudChoices: readonly { value: ReadLogAloud; key: string }[] = [
+        { value: 'off', key: 'story.settings.interface.readAloud.off' },
+        { value: 'important', key: 'story.settings.interface.readAloud.important' },
+        { value: 'everything', key: 'story.settings.interface.readAloud.everything' },
+    ];
 
     /** The picker's options, each named in its own language. */
     protected readonly languages = GAME_LANGUAGES.map(code => ({

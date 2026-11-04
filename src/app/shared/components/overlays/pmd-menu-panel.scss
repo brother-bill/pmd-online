@@ -143,3 +143,29 @@
     height: calc(4 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
     overflow: hidden;
 }
+
+/* The blinking arrow on the Tab menus' lib-game-menu rows (owner,
+   2026-11-03: "its showing both the yellow and white arrow at the same time.
+   Not accounting for space for the arrow, it overflows on top of the menu
+   option text"). The arrow is Cursor.png, a 22x11 sprite holding TWO frames
+   side by side; the box below is one 11x11 frame, scaled to the row's text
+   and clipped to the left (yellow) frame, and the row's leading padding
+   makes room for it so it never sits on the label. Set on lib-game-menu
+   itself (closer than the panel's own tokens on .ground-menu), and stated in
+   design px x --ui-font-scale like the row's 14px text. The main menu loads
+   the sprite at boot; were it ever missing, the row's wash and the focus
+   ring still mark the cursor and no stray glyph draws. */
+.ground-menu lib-game-menu {
+    --pmd-menu-cursor-box: calc(9px * var(--ui-font-scale, 1));
+    --lib-game-menu-cursor-image: var(--pmd-menu-cursor-image, none);
+    --lib-game-menu-cursor-content: '';
+    --lib-game-menu-cursor-color: var(--pmd-gold);
+    --lib-game-menu-cursor-width: var(--pmd-menu-cursor-box);
+    --lib-game-menu-cursor-height: var(--pmd-menu-cursor-box);
+    --lib-game-menu-cursor-scale: 1;
+    --lib-game-menu-cursor-bg-size: calc(2 * var(--pmd-menu-cursor-box)) var(--pmd-menu-cursor-box);
+    --lib-game-menu-cursor-bg-position: 0 0;
+    --lib-game-menu-cursor-offset-left: 12px;
+    --lib-game-menu-item-padding: 6px 16px 6px calc(12px + var(--pmd-menu-cursor-box) + 8px);
+}
+

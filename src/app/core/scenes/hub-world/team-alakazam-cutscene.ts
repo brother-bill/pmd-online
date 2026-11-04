@@ -57,8 +57,9 @@ const TEAM = {
  * the move survivable in the first place, and it is what will hold if a
  * later district takes one of these counters away again.
  *
- * Both of her lines survive the swap by design — "that's Team Alakazam" and
- * "they didn't even sign the guest book" are a clerk's lines, not hers.
+ * Her line survives the swap by design: "that's Team Alakazam" is a
+ * clerk's line, not hers. (The guest-book line went to the Partner,
+ * 2026-11-03.)
  */
 const WITNESSES = [
     { station: 'team', species: 'Chansey', dexNo: 113 },
@@ -181,8 +182,11 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
         alakazam('story.act1.alakazam.meet.1'),
         alakazam('story.act1.alakazam.meet.2'),
         alakazam('story.act1.alakazam.meet.3'),
-        charizard('story.act1.alakazam.meet.4', 'Angry'),
-        alakazam('story.act1.alakazam.meet.5'),
+        charizard('story.act1.alakazam.meet.4', 'Surprised'),
+        // Its own box, so the player presses through the "…" into it
+        charizard('story.act1.alakazam.meet.5', 'Angry'),
+        charizard('story.act1.alakazam.meet.6', 'Happy'),
+        alakazam('story.act1.alakazam.meet.7'),
     ]);
 
     // Gone between two flashes
@@ -192,8 +196,9 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     ctx.endSting();
     await director.emote(ctx.playerSprite, '?');
 
-    // The dry-witness button (doc 13 §12 rule 3)
-    await ctx.say([clerk('story.act1.alakazam.after.1')]);
+    // The dry-witness button (doc 13 §12 rule 3), the Partner's aside
+    // since 2026-11-03 (owner): an inside voice, so it is in parentheses
+    await ctx.say([script.partner('story.act1.alakazam.after.1')]);
 
     ctx.restoreCamera();
 }

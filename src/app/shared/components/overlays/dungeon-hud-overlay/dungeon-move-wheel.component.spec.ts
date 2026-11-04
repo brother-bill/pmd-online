@@ -26,6 +26,9 @@ import { InputDeviceService } from '../../../../core/services/input/input-device
  * Translated through the real en pack, so the sentence is what is checked.
  */
 
+/** The phone bar's "More" card asks through this counter (doc 69 §7, H10). */
+const wheelRequests = signal(0);
+
 function render(slots: MoveSlotSnapshot[]) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -36,6 +39,8 @@ function render(slots: MoveSlotSnapshot[]) {
                 dungeonActive: () => true,
                 isPlayerTurn: () => true,
                 groundMenuOpen: () => false,
+                hudFocusActive: () => false,
+                moveWheelRequests: wheelRequests,
                 setMoveWheelOpen: vi.fn(),
             } },
             { provide: DungeonActionService, useValue: { submitAction: vi.fn() } },
@@ -69,7 +74,7 @@ function render(slots: MoveSlotSnapshot[]) {
         document.dispatchEvent(new KeyboardEvent('keyup', { key: 'q', bubbles: true }));
         fixture.destroy();
     };
-    return { host, name, visible, close };
+    return { host, name, visible, close, fixture };
 }
 
 describe('the move wheel names each spoke with everything its card shows', () => {
@@ -109,5 +114,28 @@ describe('the move wheel names each spoke with everything its card shows', () =>
         expect(view.name('down')).toBe('Empty move slot');
         expect(view.host.querySelector('.hint')?.textContent?.trim()).toBe('Q · pick a move');
         view.close();
+    });
+});
+
+describe('the wheel opened from the phone bar’s More card (doc 69 §7, H10)', () => {
+    it('opens latched: releasing Q does not close it, a spoke or Escape does', () => {
+        const { host, fixture, close } = render([{ name: 'Tackle', currentPp: 10, maxPp: 10 }]);
+        const shown = () => host.querySelectorAll('.spoke').length > 0;
+        document.dispatchEvent(new KeyboardEvent('keyup', { key: 'q', bubbles: true }));
+        fixture.detectChanges();
+        expect(shown()).toBe(false);
+
+        wheelRequests.update(n => n + 1);
+        TestBed.tick();
+        fixture.detectChanges();
+        expect(shown()).toBe(true);
+        document.dispatchEvent(new KeyboardEvent('keyup', { key: 'q', bubbles: true }));
+        fixture.detectChanges();
+        expect(shown()).toBe(true);
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        fixture.detectChanges();
+        expect(shown()).toBe(false);
+        close();
     });
 });

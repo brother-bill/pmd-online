@@ -11,10 +11,26 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { HUD_DOCK_BLOCK_SIZE_VAR, HudDockService } from './hud-dock.service';
+import {
+    HUD_DOCK_BLOCK_SIZE_VAR,
+    HUD_DOCK_START_BLOCK_SIZE_VAR,
+    HUD_DOCK_START_INLINE_SIZE_VAR,
+    HudDockService,
+} from './hud-dock.service';
 
 /** The part of a DOMRect the reach arithmetic reads. */
 type Box = Pick<DOMRectReadOnly, 'top' | 'bottom'>;
+
+/**
+ * How far the start corner's lane reaches in from the canvas box's left
+ * edge, in CSS px (its right edge's distance from the box's left edge);
+ * 0 when it sits outside the box.
+ */
+export function hudDockInlineReach(lane: Pick<DOMRectReadOnly, 'left' | 'right'>, box: Pick<DOMRectReadOnly, 'left' | 'right'>): number {
+    const overlap = Math.min(lane.right, box.right) - Math.max(lane.left, box.left);
+    if (overlap <= 0) return 0;
+    return Math.ceil(lane.right - box.left);
+}
 
 /**
  * How far the dock reaches into the game view, in CSS px: its distance from
@@ -74,8 +90,17 @@ export function hudDockReach(dock: Box, box: Box): number {
         '[attr.aria-label]': "hasItems() ? t('story.common.hudDock.label') : null",
     },
     template: `
-        @for (item of dock.items(); track item.id) {
+        @for (item of dock.endItems(); track item.id) {
         <div class="hud-dock-item"><ng-container [ngTemplateOutlet]="item.template" /></div>
+        }
+        <!-- The bottom-left corner (doc 69 §3 [F]): out of the row above,
+             so the right corner's reach is its own. -->
+        @if (dock.startItems().length > 0) {
+        <div class="hud-dock-start" #startLane>
+            @for (item of dock.startItems(); track item.id) {
+            <div class="hud-dock-item"><ng-container [ngTemplateOutlet]="item.template" /></div>
+            }
+        </div>
         }
     `,
     styles: [
@@ -121,6 +146,25 @@ export function hudDockReach(dock: Box, box: Box): number {
                 pointer-events: auto;
             }
 
+            /* The start corner: the bottom-left, at a reading measure of
+               its own. 13em is 468 design px (one design px is 1/36em at
+               every magnification, the chat's recipe): what the dungeon's
+               bottom bar leaves of a 1920 box (doc 69 §7's budget). Out of
+               the flow, so the end corner's reach stays the end corner's. */
+            .hud-dock-start {
+                position: absolute;
+                left: 0;
+                bottom: 0;
+                width: 13em;
+                max-width: 34%;
+                display: flex;
+                flex-direction: row;
+                flex-wrap: wrap-reverse;
+                align-items: end;
+                gap: 0.5em;
+                pointer-events: none;
+            }
+
             /* Same query as TOUCH_DEVICE_QUERY in touch-device.service.ts. */
             @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
                 :host {
@@ -135,6 +179,12 @@ export function hudDockReach(dock: Box, box: Box): number {
                     flex-wrap: wrap;
                     align-items: start;
                 }
+
+                .hud-dock-start {
+                    position: static;
+                    width: auto;
+                    max-width: 100%;
+                }
             }
 
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
@@ -145,6 +195,12 @@ export function hudDockReach(dock: Box, box: Box): number {
                     left: calc(12px + env(safe-area-inset-left));
                     flex-wrap: wrap;
                     align-items: start;
+                }
+
+                .hud-dock-start {
+                    position: static;
+                    width: auto;
+                    max-width: 100%;
                 }
             }
         `,
@@ -169,6 +225,8 @@ export class HudDockComponent {
                 observer?.disconnect();
                 window.removeEventListener('resize', publish);
                 host.parentElement?.style.removeProperty(HUD_DOCK_BLOCK_SIZE_VAR);
+                host.parentElement?.style.removeProperty(HUD_DOCK_START_BLOCK_SIZE_VAR);
+                host.parentElement?.style.removeProperty(HUD_DOCK_START_INLINE_SIZE_VAR);
                 this.dock.blockSize.set(0);
             });
         });
@@ -185,11 +243,17 @@ export class HudDockComponent {
     private publish(host: HTMLElement): void {
         const box = host.parentElement;
         if (!box) return;
-        const reach = this.hasItems()
-            ? hudDockReach(host.getBoundingClientRect(), box.getBoundingClientRect())
-            : 0;
+        const boxRect = box.getBoundingClientRect();
+        // The row is the end corner alone: the start lane is out of flow.
+        const reach = this.dock.endItems().length > 0 ? hudDockReach(host.getBoundingClientRect(), boxRect) : 0;
         this.dock.blockSize.set(reach);
         box.style.setProperty(HUD_DOCK_BLOCK_SIZE_VAR, `${reach}px`);
+        const lane = host.querySelector<HTMLElement>('.hud-dock-start');
+        const laneRect = lane?.getBoundingClientRect();
+        const startBlock = laneRect ? hudDockReach(laneRect, boxRect) : 0;
+        const startInline = laneRect ? hudDockInlineReach(laneRect, boxRect) : 0;
+        box.style.setProperty(HUD_DOCK_START_BLOCK_SIZE_VAR, `${startBlock}px`);
+        box.style.setProperty(HUD_DOCK_START_INLINE_SIZE_VAR, `${startInline}px`);
     }
 
     protected t(key: string): string {

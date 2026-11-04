@@ -46,14 +46,25 @@ function rule(selector: string): Record<string, string> {
     return out;
 }
 
-/** N in `calc(Npx * var(--ui-font-scale, 1))` — or a loud miss. */
+/**
+ * N in `max(calc(Npx * var(--ui-font-scale, 1) * var(--ui-chrome, 1)),
+ * var(--ui-target-min, 24px))` — or a loud miss. The chrome factor is 1 in
+ * design space and shrinks only a zoomed pane's box (styles.scss "Chrome
+ * sizing"); the floor keeps WCAG 2.5.8's 24 CSS px in every context.
+ */
 function scaledPx(value: string | undefined, what: string): number {
-    const match = /^calc\(\s*([\d.]+)px\s*\*\s*var\(--ui-font-scale, 1\)\s*\)$/.exec(value ?? '');
-    if (!match) throw new Error(`${what} is not Npx x --ui-font-scale: ${value}`);
+    const match =
+        /^max\(calc\(\s*([\d.]+)px\s*\*\s*var\(--ui-font-scale, 1\)\s*\*\s*var\(--ui-chrome, 1\)\s*\),\s*var\(--ui-target-min, 24px\)\)$/.exec(
+            value ?? '',
+        );
+    if (!match) throw new Error(`${what} is not Npx x --ui-font-scale x --ui-chrome, floored: ${value}`);
     return Number(match[1]);
 }
 
-const RING_CLEARANCE = Number(/--lib-game-ring-clearance:\s*([\d.]+)px/.exec(GLOBAL_STYLES)![1]);
+/** The clearance in design space, where --ui-chrome is 1. */
+const RING_CLEARANCE = Number(
+    /--lib-game-ring-clearance:\s*(?:calc\()?([\d.]+)px/.exec(GLOBAL_STYLES)![1],
+);
 const chev = rule('.chev');
 const glyph = rule('.glyph');
 const box = scaledPx(chev['width'], '.chev width');

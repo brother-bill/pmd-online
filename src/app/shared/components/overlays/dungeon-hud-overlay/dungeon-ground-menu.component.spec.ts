@@ -66,7 +66,7 @@ function render(
                 downedTeammates: signal(party.downed ?? []),
                 floorNumber: signal(3),
                 addMessage,
-                isPlayerTurn: () => true, moveWheelOpen: () => false,
+                isPlayerTurn: () => true, moveWheelOpen: () => false, hudFocusActive: () => false,
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(onCarpet), shopHostile: signal(false),
             } },
             { provide: DungeonActionService, useValue: { submitAction } },

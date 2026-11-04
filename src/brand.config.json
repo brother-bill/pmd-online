@@ -1,5 +1,5 @@
 {
-    "$comment": "PMD Online. A game, themed through ngx-ui's game primitives (libGameBtn, libGameRange, the game focus ring) rather than its app looks, so what this file drives today is the `game` block (every --lib-game-* value, gated: text 4.5:1 and ring / selected stripe / range accent 3:1 on every fill over every backdrop) and the UI type family. Gold is PMD's cursor: the ring and the selected stripe. The seed is the primary button's navy; the --ui-* palette it generates is not consumed yet (the app's --pmd-* colours in styles.scss are a follow-up). Regenerate with `pnpm --filter @singularity/ngx-ui run gen:theme:pmd-online`.",
+    "$comment": "PMD Online. A game, themed through ngx-ui's game primitives (libGameBtn, libGameRange, the game focus ring) rather than its app looks, so what this file drives today is the `game` block (every --lib-game-* value, gated: text 4.5:1 and ring / selected stripe / range accent 3:1 on every fill over every backdrop) and the UI type family. Gold is PMD's cursor: the ring and the selected stripe. Gold-brown is the primary button (owner 2026-11-03: \"The enter button shouldn't also be a blue color, what about a nice Gold/Brown color?\"), white text on brown with a gold edge, so it reads apart from the translucent white secondary at a glance. Chrome lengths (padding, border, radius) are `calc(N * var(--ui-chrome, 1))`, so a big-screen pane draws them at the chrome cap rather than at the text's magnification (styles.scss, \"Chrome sizing\"). The seed is the old navy; the --ui-* palette it generates is not consumed yet (the app's --pmd-* colours in styles.scss are a follow-up). Regenerate with `pnpm --filter @singularity/ngx-ui run gen:theme:pmd-online`.",
     "name": "pmd-online",
     "seed": "#2d4373",
     "tertiary": null,
@@ -11,7 +11,11 @@
     },
     "game": {
         "$comment": "Backdrops: a HUD over the dark stage, the Tab menus' navy, the full view. Fills are translucent washes, so each is checked composited over all three. No `font`: a game button inherits its panel's (the --ui-font-family above, through --font-family-base), which keeps the monospace debug panels monospace.",
-        "backdrops": ["#000000", "#101830", "#0b1422"],
+        "backdrops": [
+            "#000000",
+            "#101830",
+            "#0b1422"
+        ],
         "ring": {
             "color": "#ffd76a",
             "strongWidth": "max(3px, calc(2.5px / var(--ui-scale, 1)))",
@@ -27,33 +31,37 @@
         },
         "button": {
             "secondary": {
-                "bg": "rgba(255, 255, 255, 0.12)",
-                "bgHover": "rgba(255, 255, 255, 0.25)",
+                "bg": "rgba(255, 255, 255, 0.1)",
+                "bgHover": "rgba(140, 176, 255, 0.3)",
                 "border": "rgba(255, 255, 255, 0.35)",
                 "text": "#ffffff",
-                "borderWidth": "1px",
-                "radius": "4px",
-                "padding": "6px 16px"
+                "borderWidth": "calc(1px * var(--ui-chrome, 1))",
+                "radius": "calc(4px * var(--ui-chrome, 1))",
+                "padding": "calc(6px * var(--ui-chrome, 1)) calc(14px * var(--ui-chrome, 1))",
+                "bgActive": "rgba(140, 176, 255, 0.42)",
+                "borderHover": "rgba(220, 230, 255, 0.85)"
             },
             "primary": {
-                "bg": "#2d4373",
-                "bgHover": "#3a5590",
-                "border": "#f8f8f8",
+                "bg": "#7a4a16",
+                "bgHover": "#8f5a1d",
+                "border": "#e8b84a",
                 "text": "#ffffff",
-                "borderWidth": "2px",
-                "radius": "6px"
+                "borderWidth": "calc(2px * var(--ui-chrome, 1))",
+                "radius": "calc(6px * var(--ui-chrome, 1))",
+                "borderHover": "#ffd76a"
             },
             "card": {
-                "padding": "10px 12px",
-                "gap": "6px",
-                "borderWidth": "2px",
-                "radius": "6px"
+                "padding": "calc(10px * var(--ui-chrome, 1)) calc(12px * var(--ui-chrome, 1))",
+                "gap": "calc(6px * var(--ui-chrome, 1))",
+                "borderWidth": "calc(2px * var(--ui-chrome, 1))",
+                "radius": "calc(6px * var(--ui-chrome, 1))"
             },
             "minHeight": "0",
             "display": "inline-block",
             "gap": "0",
             "activeX": "0",
-            "activeY": "0"
+            "activeY": "0",
+            "lineHeight": "1.1"
         },
         "range": {
             "accent": "#ffd76a"

@@ -82,6 +82,18 @@ interface CanonicalRule {
     colour: string;
 }
 
+/**
+ * An authored px length: `2px`, or a chrome length `calc(2px * var(--ui-chrome))`
+ * (styles.scss "Chrome sizing"). The ring, its clearance and every control's
+ * padding are multiplied by the SAME --ui-chrome, so comparing the authored
+ * numbers is comparing the rendered ones.
+ */
+function authoredPx(value: string): number {
+    return Number(/^(?:calc\(\s*)?(-?[\d.]+)px(?:\s*\*\s*var\(--ui-chrome(?:, 1)?\)\))?$/.exec(value.trim())?.[1]);
+}
+
+const CLEARANCE = /--lib-game-ring-clearance:\s*((?:calc\()?[\d.]+px[^;]*);/;
+
 function canonicalRule(globalCss: string): CanonicalRule {
     const lib = stripComments(readFileSync(LIB_FOCUS_SCSS, 'utf8')).replace(/\s+/g, ' ');
     const css = stripComments(globalCss);
@@ -96,8 +108,8 @@ function canonicalRule(globalCss: string): CanonicalRule {
         new RegExp(`^\\s*${name}:\\s*([^;]+);`, 'm').exec(css)?.[1].trim() ??
         new RegExp(`'${name}': (?:#\\{"([^"]+)"\\}|([^,\\n]+)),`).exec(generated)?.slice(1).find(Boolean)?.trim() ??
         fallback;
-    const width = Number(/^([\d.]+)px$/.exec(resolve('--lib-game-ring-width', /var\(--lib-game-ring-width, ([^)]+)\)/.exec(body)?.[1] ?? ''))?.[1]);
-    const offset = Number(/^(-?[\d.]+)px$/.exec(resolve('--lib-game-ring-offset', /var\(--lib-game-ring-offset, ([^)]+)\)/.exec(body)?.[1] ?? ''))?.[1]);
+    const width = authoredPx(resolve('--lib-game-ring-width', /var\(--lib-game-ring-width, ([^)]+)\)/.exec(body)?.[1] ?? ''));
+    const offset = authoredPx(resolve('--lib-game-ring-offset', /var\(--lib-game-ring-offset, ([^)]+)\)/.exec(body)?.[1] ?? ''));
     return {
         selectors: `${targets} within ${include} :focus`,
         body,
@@ -311,9 +323,9 @@ describe('dialog focus indicator', () => {
         const ringExtent = Math.abs(rule.offset) + rule.width;
 
         it('states the floor as a token, at least as deep as the ring', () => {
-            const declared = /--lib-game-ring-clearance:\s*([\d.]+)px/.exec(globalCss);
+            const declared = CLEARANCE.exec(globalCss);
             expect(declared, 'styles.scss states no --lib-game-ring-clearance').not.toBeNull();
-            expect(Number(declared![1])).toBeGreaterThanOrEqual(ringExtent);
+            expect(authoredPx(declared![1])).toBeGreaterThanOrEqual(ringExtent);
         });
 
         it('applies that floor at ZERO specificity, so declared padding still wins', () => {
@@ -379,7 +391,10 @@ describe('dialog focus indicator', () => {
             const v = value.trim();
             if (v === '0') return 0;
             if (v === 'var(--lib-game-ring-clearance)')
-                return Number(/--lib-game-ring-clearance:\s*([\d.]+)px/.exec(globalCss)![1]);
+                return authoredPx(CLEARANCE.exec(globalCss)![1]);
+            // A chrome token (styles.scss): --ui-space-N is 2, 4, 6, 8, 12, 16.
+            const space = /^var\(--ui-space-(\d)(?:, [\d.]+px)?\)$/.exec(v);
+            if (space) return [2, 4, 6, 8, 12, 16][Number(space[1]) - 1] ?? null;
             const plain = /^(-?[\d.]+)px$/.exec(v);
             if (plain) return Number(plain[1]);
             // calc(13px * var(--ui-font-scale, 1)) — the scale is >= 1 at the
@@ -395,8 +410,20 @@ describe('dialog focus indicator', () => {
                 if (at < 0) continue;
                 const prop = decl.slice(0, at).trim();
                 const value = decl.slice(at + 1).trim();
-                // Split on spaces OUTSIDE parens: calc() values contain both.
-                const parts = value.split(/\s+(?![^(]*\))/);
+                // Split on spaces OUTSIDE parens: calc() values contain both,
+                // and a chrome length nests var() inside calc().
+                const parts: string[] = [];
+                let depth = 0;
+                let part = '';
+                for (const ch of value) {
+                    if (ch === '(') depth++;
+                    if (ch === ')') depth--;
+                    if (/\s/.test(ch) && depth === 0) {
+                        if (part) parts.push(part);
+                        part = '';
+                    } else part += ch;
+                }
+                if (part) parts.push(part);
                 if (prop === 'padding') {
                     const [t, r = t, b = t, l = r] = parts;
                     Object.assign(sides, { top: px(t), right: px(r), bottom: px(b), left: px(l) });

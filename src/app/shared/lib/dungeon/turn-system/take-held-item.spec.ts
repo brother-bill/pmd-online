@@ -14,6 +14,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { AppEvents, EventBus } from '../../../events';
 import type { DungeonEntity, EntityAction } from './entity-types';
+import { entityRef } from './log-line';
 
 /**
  * Take (ticket #3111): a `takeItem` action lifts a party member's held item
@@ -172,7 +173,7 @@ describe('taking a held item back in a dungeon (ticket #3111)', () => {
         expect(store.inventory()).toEqual(bagBefore);
         expect(taken).toEqual([]);
         const refusal = store.messages().find(m => m.key === 'dungeon.log.item.take-bag-full');
-        expect(refusal?.params).toEqual({ item: 'Power Band', name: 'Charmander', used: 2, max: 2 });
+        expect(refusal?.params).toEqual({ item: 'Power Band', name: entityRef('self', 'Charmander'), used: 2, max: 2 });
     });
 
     it('lets a stackable item merge into a full bag', async () => {
@@ -199,7 +200,7 @@ describe('taking a held item back in a dungeon (ticket #3111)', () => {
         expect(taken).toEqual([]);
         expect(store.inventory()).toEqual([]);
         expect(store.messages().find(m => m.key === 'dungeon.log.item.take-nothing')?.params).toEqual({
-            name: 'Pikachu',
+            name: entityRef('ally', 'Pikachu'),
         });
     });
 

@@ -25,7 +25,7 @@ export const BOOT_WATCH_FIRST_STEP = 'boot_notice.step_start';
  * fallback, hears the loading screen's steps, and says, through
  * `BootNoticeComponent`:
  *
- * - from `slowAfterMs`: "Still loading — your connection to our servers is
+ * - from `slowAfterMs`: "Still loading: your connection to our servers is
  *   slow", with the step and how far it has got;
  * - from `stuckAfterMs`: Try again (when something is waiting to be retried)
  *   and Reload.

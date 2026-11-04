@@ -792,6 +792,12 @@ describe('parse gate — runStart', () => {
         });
     });
 
+    it('passes the starter’s story beat, including the empty "none" (doc 68 §3.8)', () => {
+        expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: 'act2.uxie' })?.storyBeat).toBe('act2.uxie');
+        expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: '' })?.storyBeat).toBe('');
+        expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: 7 })).toBeNull();
+    });
+
     it('passes an owner-aware union plan for host and guest missions', () => {
         const payload = {
             dungeonId: 'tiny-woods',
@@ -1182,6 +1188,19 @@ describe('parse gate — presence', () => {
         // A town beat: scene pixels, not tiles.
         const town = { ...presence, location: 'north', floor: 0, x: 1480, y: 612 };
         expect(parsePresence(town)).toEqual(town);
+    });
+
+    it('carries the party-only dungeon id and place key, and refuses a forged one (doc 69 §8.1)', () => {
+        const below = { ...minimal, location: 'dungeon', floor: 3, dungeonId: 'tiny-woods', placeKey: '' };
+        expect(parsePresence(below)).toEqual(below);
+        const above = { ...minimal, location: 'north', dungeonId: '', placeKey: 'the-sealed-coast' };
+        expect(parsePresence(above)).toEqual(above);
+        // Absent on an older peer: nothing is assumed.
+        expect(parsePresence(minimal)).not.toHaveProperty('dungeonId');
+        for (const value of ['Tiny Woods', 'tiny_woods', '-x', 'x-', 'a'.repeat(65), 7, null, '<b>']) {
+            expect(parsePresence({ ...minimal, dungeonId: value }), String(value)).toBeNull();
+            expect(parsePresence({ ...minimal, placeKey: value }), String(value)).toBeNull();
+        }
     });
 
     it('reads the advertised vote protocol without assuming an older peer supports it', () => {

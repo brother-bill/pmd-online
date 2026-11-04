@@ -149,3 +149,29 @@ describe('a tap on the page reads the story on, as a tap on the box does', () =>
         });
     });
 });
+
+describe('StoryLine.onShow — presentation timed to a sentence', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-backdrop').forEach(el => el.remove());
+    });
+
+    it('fires once, as its own line comes up, never before', () => {
+        const onShow = vi.fn();
+        const box = render([FIRST, { text: SECOND, onShow }]);
+        expect(onShow).not.toHaveBeenCalled();
+        box.tap(box.backdrop); // finish the crawl of the first line
+        expect(onShow).not.toHaveBeenCalled();
+        box.tap(box.backdrop); // read on: the second line comes up
+        expect(box.line()).toBe(SECOND);
+        expect(onShow).toHaveBeenCalledOnce();
+        box.tap(box.backdrop); // finishing its crawl does not re-fire it
+        expect(onShow).toHaveBeenCalledOnce();
+    });
+
+    it('fires for the very first line as the box opens', () => {
+        const onShow = vi.fn();
+        render([{ text: FIRST, onShow }]);
+        expect(onShow).toHaveBeenCalledOnce();
+    });
+});

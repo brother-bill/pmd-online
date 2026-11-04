@@ -257,14 +257,7 @@ describe('DialogService', () => {
 
         it('leaves arrows to the controls that DO answer them', () => {
             service.open(InputZooDialogComponent);
-            for (const selector of [
-                '.range',
-                '.text',
-                '.number',
-                '.radio',
-                '.select',
-                '.area',
-            ]) {
+            for (const selector of ['.text', '.number', '.select', '.area']) {
                 const control = document.querySelector(selector)!;
                 (control as HTMLElement).focus();
                 expect(
@@ -272,6 +265,39 @@ describe('DialogService', () => {
                     `${selector} must keep its own arrow keys`,
                 ).toBe(false);
             }
+            // A slider or radio keeps Left/Right: they change its value
+            for (const selector of ['.range', '.radio']) {
+                const control = document.querySelector(selector)!;
+                (control as HTMLElement).focus();
+                expect(
+                    press(control, 'ArrowRight').defaultPrevented,
+                    `${selector} must keep Left/Right`,
+                ).toBe(false);
+            }
+        });
+
+        /**
+         * Owner, 2026-11-04: Up/Down on a slider moved its VALUE, and players
+         * expected the next row. A slider or radio is one row of the list:
+         * Up/Down walk on, as the d-pad already did, the value untouched.
+         */
+        it('walks off a slider or radio on Up/Down, its value untouched', () => {
+            makeElementsVisible();
+            service.open(InputZooDialogComponent);
+            const range = document.querySelector<HTMLInputElement>('.range')!;
+            range.value = '50';
+            range.focus();
+            expect(press(range, 'ArrowDown').defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(document.querySelector('.text'));
+            expect(range.value).toBe('50');
+            range.focus();
+            press(range, 'ArrowUp');
+            expect(document.activeElement).toBe(document.querySelector('.box'));
+            const radio = document.querySelector<HTMLInputElement>('.radio')!;
+            radio.focus();
+            expect(press(radio, 'ArrowDown').defaultPrevented).toBe(true);
+            expect(document.activeElement).toBe(document.querySelector('.select'));
+            expect(radio.checked).toBe(false);
         });
 
         /**

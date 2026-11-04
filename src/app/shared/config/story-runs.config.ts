@@ -1,0 +1,113 @@
+import type { DungeonDef, SpawnEntry } from './dungeon-registry';
+
+/**
+ * Story runs (doc 68 §1.2, §3.2 item 5b): short authored dungeons that
+ * belong to a campaign beat rather than to the 104-dungeon chain. The first
+ * is Team Rascal's back-lanes chase.
+ *
+ * A story run is NOT a registry dungeon, and the run keeps it that way:
+ * its own id (so no mission, parked run, clear or first-clear reward of a
+ * real dungeon can ever attach to it), its own small spawn pool, no
+ * quicksave and no SOS (`DungeonRunService.isStoryRun`), and a solo party
+ * (doc 68 §3.8 wants host-driven story scenes; a story run in a party is
+ * the next step, see doc 68 §3.2). Its boss fight is a Keeper scene keyed by
+ * the run's id in `boss-encounters.config.ts`, and the gang's fall plays the
+ * run's `beat` (`BossFloor.recordBossStoryBeat`).
+ *
+ * The chase wears its own tileset, `BackLanes` (art pass 2, 2026-11-04):
+ * rooftops for walls, lit house fronts where a wall meets the lane, wet
+ * cobbles and a canal, composed into the DTEF layout from PixelLab
+ * textures. Until it is on the CDN the run falls back to the tileset it
+ * borrowed before (`fallbackTileset`). Rain, by the weather pool, because
+ * the heist is on a wet night.
+ */
+export interface StoryRunDef {
+    /** The run's dungeon, with its own id. */
+    def: DungeonDef;
+    /** The enemy pool on every floor (the registry tables are keyed by registry ids). */
+    pool: readonly SpawnEntry[];
+    /** The beat the boss fight's win plays. */
+    beat: string;
+    /** Several boss species on one arena, in spawn-slot order (`BossDef.count` must match). */
+    crew: readonly { species: string; dexNo: number }[];
+    /**
+     * The tileset to wear when `def.tileset` is not on the CDN (yet): a new
+     * story tileset ships before its upload, and the run must still build.
+     */
+    fallbackTileset?: string;
+}
+
+export const RASCAL_CHASE_ID = 'rascal-chase';
+
+const RASCAL_CREW = [
+    { species: 'Sableye', dexNo: 302 },
+    { species: 'Zangoose', dexNo: 335 },
+    { species: 'Shuppet', dexNo: 353 },
+] as const;
+
+/**
+ * Act 3's climb to the Skyreach waystation at night (doc 70 A3-3d): one
+ * floor of the pilgrims' stair, then Chime under the bell. The waystation
+ * has no arena of its own, so the run wears Sky Tower's tileset (doc 70 §14
+ * item 8 records the gap).
+ */
+export const SKYREACH_BELL_ID = 'skyreach-bell';
+
+const CHIME_CREW = [{ species: 'Chimecho', dexNo: 358 }] as const;
+
+export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
+    [RASCAL_CHASE_ID]: {
+        def: {
+            id: RASCAL_CHASE_ID,
+            // Pitfall Valley's band: the chase is the night after it.
+            index: 16,
+            displayName: 'The Back Lanes',
+            tileset: 'BackLanes',
+            floors: 3,
+            boss: { species: RASCAL_CREW[0].species, dexNo: RASCAL_CREW[0].dexNo, count: RASCAL_CREW.length },
+            themeTags: ['ruin', 'spooky'],
+            weatherPool: ['rain'],
+        },
+        // The town's night: strays and things that like the dark.
+        pool: [
+            { species: 'Poochyena', weight: 3 },
+            { species: 'Purrloin', weight: 3 },
+            { species: 'Murkrow', weight: 2 },
+            { species: 'Stunky', weight: 2 },
+            { species: 'Duskull', weight: 1 },
+        ],
+        beat: 'act2.rascal-chase',
+        crew: RASCAL_CREW,
+        fallbackTileset: 'ConcealedRuins',
+    },
+    [SKYREACH_BELL_ID]: {
+        def: {
+            id: SKYREACH_BELL_ID,
+            // Temporal Tower's band: the climb comes after the Hour Before.
+            index: 26,
+            displayName: 'Skyreach Steps, at Night',
+            tileset: 'SkyTower',
+            floors: 1,
+            boss: { species: CHIME_CREW[0].species, dexNo: CHIME_CREW[0].dexNo },
+            themeTags: ['sky', 'spooky'],
+        },
+        // The stair at night: things that keep watch, and things that ring.
+        pool: [
+            { species: 'Hoothoot', weight: 3 },
+            { species: 'Misdreavus', weight: 2 },
+            { species: 'Bronzor', weight: 2 },
+            { species: 'Chingling', weight: 1 },
+        ],
+        beat: 'act3.chime',
+        crew: CHIME_CREW,
+    },
+};
+
+export function storyRun(id: string | null | undefined): StoryRunDef | undefined {
+    return id ? STORY_RUNS[id] : undefined;
+}
+
+/** Is this run id a story run's (never a registry dungeon's)? */
+export function isStoryRunId(id: string | null | undefined): boolean {
+    return storyRun(id) !== undefined;
+}

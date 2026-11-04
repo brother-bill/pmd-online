@@ -94,8 +94,8 @@ describe('the floor banner (doc 30 §1.3)', () => {
         const panel = ruleFor(/\.floor-banner\[[^\]]+\]/);
         // chrome.panel-frame, then the banner's own text colour over it.
         expect(panel).toMatch(/background:\s*var\(--dhud-panel-bg\)/);
-        expect(panel).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
-        expect(panel).toMatch(/border-radius:\s*6px/);
+        expect(panel).toMatch(/border:\s*1px solid var\(--dhud-frame-soft\)/);
+        expect(panel).toMatch(/border-radius:\s*12px/);
         expect(panel).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-header-text\)/);
         expect(panel).toMatch(/font-size:\s*calc\(18px \* var\(--ui-font-scale, 1\)\)/);
         expect(panel).toMatch(/line-height:\s*1\.2(?:;|\s|$)/);

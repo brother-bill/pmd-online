@@ -17,6 +17,7 @@ import type { DungeonEntity, GridPosition, TurnEngineContext } from './entity-ty
 import { toLogLine, type LogLine } from './log-line';
 import { RangeResolver } from './range-resolver';
 import { StatusEngine, hasStatus } from './status-engine';
+import { printedParam } from '../../../../../testing/log-text';
 
 /**
  * An area move resolves its targets one at a time (doc 07 §3.5, #3268):
@@ -234,7 +235,7 @@ describe('area moves: one target at a time', () => {
         expect(results.map(r => r.targetId)).toEqual(['a']);
         expect(b.stats.hp).toBe(b.stats.maxHp);
         expect(begun).toEqual([{ index: 0, id: 'a' }]);
-        expect(log.some(l => l.params?.['target'] === 'Rattata' && l.key.startsWith('dungeon.log.combat.used-move-on'))).toBe(true);
+        expect(log.some(l => printedParam(l.params?.['target']) === 'Rattata' && l.key.startsWith('dungeon.log.combat.used-move-on'))).toBe(true);
         expect(log.filter(l => l.key.startsWith('dungeon.log.combat.used-move-on'))).toHaveLength(1);
     });
 

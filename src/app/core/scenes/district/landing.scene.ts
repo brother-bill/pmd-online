@@ -11,10 +11,13 @@ import type { SouthStationKey } from './landing-stations';
 import type { DistrictPoi } from './district-poi';
 import { LANDING_POIS } from './landing-pois';
 import {
+    POND_WASH_REGION,
     SOUTH_DESCRIPTOR,
     SOUTH_SEA_PROPS,
     SOUTH_STATIONS,
 } from './landing-stations';
+import { DISTRICT_DEPTHS } from './district-plumbing';
+import { GraypatchWash } from '../../../shared/lib/story/graypatch-wash';
 import { belowTextureKey } from './district-descriptor';
 import { ChatService } from '../../services/chat/chat.service';
 import { FishingService } from '../../services/fishing/fishing.service';
@@ -26,13 +29,29 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import type { DueStoryBeat } from '../../../shared/lib/story/story-director';
+import { STORY_BGM } from '../../../shared/config/music-registry';
+import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { LuminousSpringDialogComponent } from '../../../shared/components/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { TradePostDialogComponent } from '../../../shared/components/dialog/trade-post-dialog/trade-post-dialog.component';
+import { ACT2_LANDING_DEX_NOS, playSaltlight, playSeaSound } from './act2-landing-cutscenes';
+import type { Act2LandingContext } from './act2-landing-cutscenes';
+import { ACT2_FESTIVAL_DEX_NOS, BLANK_LANTERN_CHOICE, playLanternFestival } from './act2-festival-cutscene';
+import { ACT4_FESTIVAL_DEX_NOS, playAct4Festival, type Act4FestivalMemory } from './act4-festival-cutscene';
+
+import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
+import { SALTLIGHT_EPILOGUE_BEAT } from '../../../shared/lib/story/campaigns/act2-epilogue.campaign';
+import { jirachiDayBeat } from '../../../shared/lib/story/jirachi-week';
 import {
     POND_CUTSCENE_DEX_NOS,
     playPondUnlock,
     pondCutsceneAnimations,
 } from '../hub-world/pond-cutscene';
+
+/** A4-4a's beat (`act4.campaign.ts`): its home is this district. */
+const ACT4_FESTIVAL_BEAT = 'act4.festival';
+
+/** The pond's colour coming back, during (or instead of) its scene. */
+const POND_HEAL_MS = 3000;
 
 /**
  * The Landing — the town's south district (doc 32 §2–§4, H3).
@@ -67,6 +86,12 @@ export class LandingScene extends DistrictScene {
      * the walk-up line all follow it.
      */
     private pondUnlocked = false;
+    /**
+     * The pond's water, gray while its scene (`square.pond`) has not played
+     * — a real desaturation over the patch of sea round the pier's end,
+     * healed during that scene.
+     */
+    private pondWash?: GraypatchWash;
     /** Last fishing phase seen by the update poll — emotes fire on edges. */
     private lastFishingPhase = 'idle';
 
@@ -86,6 +111,7 @@ export class LandingScene extends DistrictScene {
         this.decorations = undefined;
         this.ambientNpcs = undefined;
         this.sea = undefined;
+        this.pondWash = undefined; // the last visit's shut down with it
         this.lastFishingPhase = 'idle';
     }
 
@@ -125,7 +151,11 @@ export class LandingScene extends DistrictScene {
         // The pond's Gate (doc 27 §1), re-read per visit: a clear or a rank-up
         // since the last one can open it.
         this.pondUnlocked = await this.isPondOpen();
+        // The water stays forgotten until the pond's scene has played — the
+        // door can open first (that is when the scene is due, on arrival)
+        const remembered = await this.hasPondBeat();
         if (!this.scene.isActive()) return;
+        if (!remembered) this.washPond();
         await this.createStations();
         this.createPierDeck();
     }
@@ -165,7 +195,152 @@ export class LandingScene extends DistrictScene {
      */
     private async raiseArrivalMoment(): Promise<void> {
         const due = await this.raiseStoryMoment({ kind: 'hub-enter', where: this.descriptor.key });
+        if (due && (due.beat.id === 'act2.sea-sound' || due.beat.id === 'act2.saltlight')) {
+            await this.playAct2Landing(due);
+            return;
+        }
+        if (due && due.beat.id === jirachiDayBeat(4)) {
+            await this.playLanternFestival(due);
+            return;
+        }
+        if (due && due.beat.id === SALTLIGHT_EPILOGUE_BEAT) {
+            await this.playSaltlightEpilogue(due);
+            return;
+        }
+        if (due && due.beat.id === ACT4_FESTIVAL_BEAT) {
+            await this.playAct4Festival(due);
+            return;
+        }
         await this.maybePlayPondUnlock(due);
+        // An open pond whose scene could not play (no script to tell it with)
+        // still gets its colour back rather than staying gray and open
+        if (this.pondUnlocked && this.scene.isActive()) await this.healPond(POND_HEAL_MS);
+    }
+
+    /** Act 2's Landing scenes (`act2-landing-cutscenes.ts`): the sea sound, and Saltlight. */
+    private async playAct2Landing(due: DueStoryBeat): Promise<void> {
+        if (!this.scene.isActive()) return;
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            const play = due.beat.id === 'act2.sea-sound' ? playSeaSound : playSaltlight;
+            await this.runStoryScene(script, [...ACT2_LANDING_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
+                play({ ...this.act2LandingContext(script), playNightTheme: undefined, restoreTheme: undefined }),
+            );
+            await this.recordStoryBeat(due, due.beat.id);
+        } catch (error) {
+            this.crashReports.reportRejection('landing/act2')(error);
+        }
+    }
+
+    /** A2-5e, after the act card: Ampharos at Saltlight, told over black (`act2-saltlight-epilogue.ts`). */
+    private async playSaltlightEpilogue(due: DueStoryBeat): Promise<void> {
+        if (!this.scene.isActive()) return;
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            await this.runStoryScene(
+                script,
+                [...ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () => playSaltlightEpilogue(this.act2LandingContext(script)),
+            );
+            if (!this.scene.isActive()) return;
+            await this.recordStoryBeat(due, due.beat.id);
+        } catch (error) {
+            this.crashReports.reportRejection('landing/saltlight-epilogue')(error);
+        }
+    }
+
+    /** A4-4a, the second Lantern Festival (`act4-festival-cutscene.ts`): the last night. */
+    private async playAct4Festival(due: DueStoryBeat): Promise<void> {
+        if (!this.scene.isActive()) return;
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            const choice = (id: string) => this.storyState.getChoice(id);
+            const savings = await choice('bidoof-savings');
+            const latias = await choice('latias-home');
+            const lantern = await choice(BLANK_LANTERN_CHOICE.id);
+            const memory: Act4FestivalMemory = {
+                savings: savings === 'take' || savings === 'refuse' ? savings : null,
+                kecleonDinner: await this.storyState.hasBeat('act2.epilogue.kecleon-dinner'),
+                latias: latias === 'stay' || latias === 'come' ? latias : null,
+                celebiMet: await this.storyState.hasBeat('act2.celebi'),
+                lantern: lantern === 'name' || lantern === 'song' || lantern === 'fit' ? lantern : null,
+                ribbon: await this.storyState.hasBeat('act4.enamorus'),
+            };
+            if (!this.scene.isActive()) return;
+            await this.runStoryScene(
+                script,
+                [...ACT4_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () => playAct4Festival(this.act2LandingContext(script), memory),
+            );
+            if (!this.scene.isActive()) return;
+            await this.recordStoryBeat(due, due.beat.id);
+        } catch (error) {
+            this.crashReports.reportRejection('landing/act4-festival')(error);
+        }
+    }
+
+    /** The Act 2 Landing context, shared by its scenes. */
+    private act2LandingContext(script: StoryScript): Act2LandingContext {
+        return {
+            scene: this,
+            director: this.sceneDirector!,
+            script,
+            speciesName: species => this.storyState.speciesName(species),
+            say: lines => this.sayStory(lines),
+            stationAt: key => this.stationAt(key) ?? null,
+            playerSprite: this.player.sprite,
+            reducedMotion: () => this.effectiveReducedMotion(),
+            restoreCamera: () => this.restoreCameraFollow(),
+            playNightTheme: () => this.musicService.play(STORY_BGM.endOfDay, { fadeInMs: 1500, crossfadeMs: 900 }),
+            restoreTheme: () => this.musicService.crossfadeTo(this.descriptor.bgm, 1200),
+        };
+    }
+
+    /**
+     * Jirachi's day 4, the Lantern Festival on the pond (doc 68 A2-4b,
+     * `act2-festival-cutscene.ts`), and the choice `blank-lantern`.
+     */
+    private async playLanternFestival(due: DueStoryBeat): Promise<void> {
+        if (!this.scene.isActive()) return;
+        try {
+            const script = await this.buildStoryScript();
+            if (!script || !this.scene.isActive()) return;
+            const celebiMet = await this.storyState.hasBeat('act2.celebi');
+            const answer = await this.runStoryScene(
+                script,
+                [...ACT2_FESTIVAL_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () => playLanternFestival(this.act2LandingContext(script), { celebiMet }),
+            );
+            if (!this.scene.isActive()) return;
+            if (answer) await this.storyState.setChoice(BLANK_LANTERN_CHOICE.id, answer);
+            await this.recordStoryBeat(due, due.beat.id);
+        } catch (error) {
+            this.crashReports.reportRejection('landing/festival')(error);
+        }
+    }
+
+    // ─── the pond's graypatch ───
+
+    private washPond(): void {
+        if (this.pondWash) return;
+        this.pondWash = new GraypatchWash(this, {
+            region: POND_WASH_REGION,
+            // The fallback overlay sits on the water, under the pier's boards
+            overlayDepth: DISTRICT_DEPTHS.animLayer + 0.5,
+        });
+        void this.pondWash.wash(1, 0);
+    }
+
+    /** Give the water its colour back over `ms`, then take the wash down. */
+    private async healPond(ms: number): Promise<void> {
+        const wash = this.pondWash;
+        if (!wash) return;
+        await wash.heal(ms);
+        wash.destroy();
+        if (this.pondWash === wash) this.pondWash = undefined;
     }
 
     // ─── the sea (doc 32 §2 `animLayers`) ───
@@ -358,6 +533,7 @@ export class LandingScene extends DistrictScene {
                         playerSprite: this.player.sprite,
                         playSfx: key => void this.battleSfx.play(key),
                         restoreCamera: () => this.restoreCameraFollow(),
+                        healPond: ms => this.healPond(ms),
                     }),
                 pondCutsceneAnimations(),
             );
@@ -367,6 +543,8 @@ export class LandingScene extends DistrictScene {
         } catch (error) {
             // A cutscene failure must never gate the feature behind it.
             this.crashReports.reportRejection('landing/pond-unlock')(error);
+            // …and the water does not stay half-healed: the caller heals it
+            // when the pond is open, and an unrecorded scene is due again
         }
     }
 

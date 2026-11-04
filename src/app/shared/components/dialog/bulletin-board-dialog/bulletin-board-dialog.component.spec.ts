@@ -6,7 +6,7 @@ import { BALANCE } from '../../../config/balance.config';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
 import { rescueJobToMission } from '../../../../core/services/rescue/rescue.service';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
 import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
@@ -242,6 +242,22 @@ describe('BulletinBoardDialogComponent', () => {
         expect(rows[0].textContent).toContain('Abandon');
     });
 
+    it("opened for one posting (the gate's request row, doc 69 G4) starts on its tab with the cursor on it", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-10-05T01:30:00Z'));
+        onTestFinished(() => {
+            vi.useRealTimers();
+        });
+        const board = generateDailyBoard(gameDayKey(new Date()));
+        const wanted = board[board.length - 1];
+        TestBed.overrideProvider(DIALOG_DATA, { useValue: { tab: 'daily', missionId: wanted.id } });
+        const el = await render();
+        const current = el.querySelector('.missions li button[aria-current="true"]')!;
+        expect(current.closest('li')!.textContent).toContain(fixture.componentInstance['rows']().find(
+            (row: { id: string }) => row.id === wanted.id,
+        )!.title);
+    });
+
     /**
      * The pinned notes are the one genuinely prose part of this dialog. They
      * must stay OUT of the list: a wrapped note among windowed rows is
@@ -473,9 +489,27 @@ describe('BulletinBoardDialogComponent', () => {
         [...el.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.trim() === 'story.rescue.withdraw')!.click();
         await fixture.whenStable();
         fixture.detectChanges();
-        expect(el.textContent).toContain('story.rescue.status-cancelled');
-        expect(el.textContent).toContain('story.rescue.my-sos');
+        // The re-read list, not the DTO, decides: the withdrawn call is over,
+        // so it leaves the board rather than lingering as "Cancelled".
+        expect(el.textContent).not.toContain('story.rescue.my-sos');
+        expect(el.textContent).not.toContain('story.rescue.status-cancelled');
         expect(h.clearRunState).not.toHaveBeenCalled();
+    });
+
+    it.each(['expired', 'rescued', 'cancelled'] as const)('drops a finished (%s) SOS of my own instead of a dead Withdraw', async status => {
+        rescueProviders([
+            rescueJob({ id: 41, postedByMe: true, status }),
+            rescueJob({ id: 42, postedByMe: true, status: 'open' }),
+        ], [{ id: 'run', status: 'awaiting-rescue', rescueJobId: 41 }]);
+        const el = await render();
+        clickTab(el, 'Rescues');
+        expect(el.textContent).not.toContain(`story.rescue.status-${status}`);
+        const withdraws = [...el.querySelectorAll<HTMLButtonElement>('button')]
+            .filter(button => button.textContent?.trim() === 'story.rescue.withdraw');
+        expect(withdraws).toHaveLength(1);
+        expect(withdraws[0].disabled).toBe(false);
+        expect(withdraws[0].getAttribute('aria-disabled')).not.toBe('true');
+        expect(el.textContent).toContain('story.rescue.status-open');
     });
 
     it('routes withdrawn frozen loot through one real durable Hub review despite concurrent callers', async () => {

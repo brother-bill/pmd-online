@@ -19,18 +19,22 @@ import {
     tickTravelSpeedChanges,
     travelSpeedRestoredKey,
 } from './travel-speed';
-import { logLine, type AddMessage, type LogLine } from './log-line';
+import { logLine, type AddMessage, type LogEntityRef, type LogLine } from './log-line';
+import { who } from './log-ref';
 
 /**
  * One `applyMsg`/`expireMsg` row: the status's own line, named by key.
  * Every entry in STATUS_META goes through here rather than spelling a
  * sentence, which is what keeps the table translatable (doc 30 §1.7).
  */
-const msg = (key: string) => (name: string): LogLine => logLine(key, { name });
+const msg = (key: string) => (name: LogName): LogLine => logLine(key, { name });
+
+/** A status line's subject: a side-tagged ref (doc 69 §5.1), or a bare name. */
+type LogName = string | LogEntityRef;
 
 /** Shared refusal for status gates, including move-only gates in the resolver. */
 export function statusUnaffectedMessage(entity: DungeonEntity): LogLine {
-    return logLine('story.dungeon.status.unaffected', { name: entity.speciesName });
+    return logLine('story.dungeon.status.unaffected', { name: who(entity) });
 }
 
 /**
@@ -182,9 +186,9 @@ interface StatusMeta {
      * meaningless without naming the move it just shut ("had a move sealed!"
      * tells the player nothing they can act on). Every other row ignores it.
      */
-    applyMsg: (name: string, data?: EntityStatus['data']) => LogLine;
+    applyMsg: (name: LogName, data?: EntityStatus['data']) => LogLine;
     /** `null` for the states that vanish without a line (cringe, recharging). */
-    expireMsg: (name: string) => LogLine | null;
+    expireMsg: (name: LogName) => LogLine | null;
 }
 
 export const STATUS_META: Record<StatusType, StatusMeta> = {
@@ -1320,7 +1324,7 @@ export class StatusEngine {
         }
         for (const slept of superseded) this.remove(entity, slept);
         if (type === 'sleepless' && superseded.length > 0) {
-            addMessage?.('dungeon.log.status.sleepless.woke', { name: entity.speciesName });
+            addMessage?.('dungeon.log.status.sleepless.woke', { name: who(entity) });
         }
 
         // Early Bird (sleep/yawn halved) and Natural Cure (nothing outlasts
@@ -1341,7 +1345,7 @@ export class StatusEngine {
         }
         const stored = { ...data, ...(source ? { sourceId: source.id } : {}) };
         entity.statuses.push({ type, turnsLeft, data: stored });
-        addMessage?.(meta.applyMsg(entity.speciesName, stored));
+        addMessage?.(meta.applyMsg(who(entity), stored));
         this.redrawIndicator(entity, entity.statuses);
 
         // Steadfast: a cringe that lands on the holder leaves it faster than
@@ -1350,7 +1354,7 @@ export class StatusEngine {
         if (type === 'cringe' && abilityBoostsSpeedOnCringe(entity)) {
             if (raiseTravelSpeedBase(entity.stats, BALANCE.abilities.speedLevelsPerBoost) !== 0) {
                 addMessage?.('dungeon.log.ability.movement-speed-up', {
-                    name: entity.speciesName,
+                    name: who(entity),
                     ability: entity.stats.ability ?? '',
                 });
             }
@@ -1388,7 +1392,7 @@ export class StatusEngine {
      */
     tickTravelSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
         const changed = tickTravelSpeedChanges(entity.stats);
-        if (changed) addMessage?.(travelSpeedRestoredKey(changed), { name: entity.speciesName });
+        if (changed) addMessage?.(travelSpeedRestoredKey(changed), { name: who(entity) });
     }
 
     private tickStatuses(
@@ -1410,7 +1414,7 @@ export class StatusEngine {
                 for (const s of washed) this.remove(entity, s.type);
                 this.redrawIndicator(entity, entity.statuses ?? []);
                 addMessage?.('dungeon.log.ability.hydration', {
-                    name: entity.speciesName,
+                    name: who(entity),
                     ability: entity.stats.ability ?? '',
                 });
                 return { damage: 0 };
@@ -1425,7 +1429,7 @@ export class StatusEngine {
             for (const s of [...statuses]) this.remove(entity, s.type);
             this.redrawIndicator(entity, entity.statuses ?? []);
             addMessage?.('dungeon.log.ability.shed-status', {
-                name: entity.speciesName,
+                name: who(entity),
                 ability: entity.stats.ability ?? '',
             });
             return { damage: 0 };
@@ -1450,7 +1454,7 @@ export class StatusEngine {
                     if (dealt > 0) {
                         addMessage?.(
                             DOT_HURT_KEY[status.type] ?? 'dungeon.log.status.poison.hurt',
-                            { name: entity.speciesName, amount: dealt },
+                            { name: who(entity), amount: dealt },
                         );
                     }
                 }
@@ -1487,7 +1491,7 @@ export class StatusEngine {
                     // The countdown IS the move: say it out loud every turn,
                     // or the faint four turns later reads as a bug.
                     addMessage?.('dungeon.log.status.perishSong.countdown', {
-                        name: entity.speciesName,
+                        name: who(entity),
                         count: status.turnsLeft,
                     });
                 }
@@ -1513,7 +1517,7 @@ export class StatusEngine {
 
         for (const type of expired) {
             this.remove(entity, type);
-            const msg = STATUS_META[type].expireMsg(entity.speciesName);
+            const msg = STATUS_META[type].expireMsg(who(entity));
             if (msg) addMessage?.(msg);
             if (type === 'yawn' && !isAsleep(entity)) {
                 this.apply(entity, 'sleep', addMessage);
@@ -1525,7 +1529,7 @@ export class StatusEngine {
             if (type === 'napping') this.wakeFromNap(entity, addMessage);
             if (type === 'perishSong') {
                 addMessage?.('dungeon.log.status.perishSong.countdown', {
-                    name: entity.speciesName,
+                    name: who(entity),
                     count: 0,
                 });
             }
@@ -1557,7 +1561,7 @@ export class StatusEngine {
             if (!STATUS_META[status.type].beneficial) this.remove(entity, status.type);
         }
         addMessage?.('dungeon.log.status.napping.expired', {
-            name: entity.speciesName,
+            name: who(entity),
             amount: healed,
         });
     }
@@ -1579,7 +1583,7 @@ export class StatusEngine {
         if (healed <= 0) return;
         entity.stats.hp += healed;
         addMessage?.('dungeon.log.status.ingrain.healed', {
-            name: entity.speciesName,
+            name: who(entity),
             amount: healed,
         });
     }
@@ -1614,7 +1618,7 @@ export class StatusEngine {
                     scaleTickDamage(BALANCE.curseDamage, scale),
                     d =>
                         addMessage?.('dungeon.log.status.curse.sapping', {
-                            name: entity.speciesName,
+                            name: who(entity),
                             amount: d,
                         }),
                 ),
@@ -1645,8 +1649,8 @@ export class StatusEngine {
                     const healed = Math.min(d, seeder.stats.maxHp - seeder.stats.hp);
                     seeder.stats.hp += healed;
                     addMessage?.('dungeon.log.status.leechSeed.sapped', {
-                        name: entity.speciesName,
-                        seeder: seeder.speciesName,
+                        name: who(entity),
+                        seeder: who(seeder),
                         amount: d,
                     });
                 },
@@ -1670,7 +1674,7 @@ export class StatusEngine {
                     scaleTickDamage(BALANCE.bindDamage, scale),
                     d =>
                         addMessage?.('dungeon.log.status.bind.squeezed', {
-                            name: entity.speciesName,
+                            name: who(entity),
                             amount: d,
                         }),
                 ),
@@ -1722,7 +1726,7 @@ export class StatusEngine {
                 this.remove(entity, type);
                 this.redrawIndicator(entity, entity.statuses ?? []);
             }
-            if (rule.refusedKey) addMessage?.(rule.refusedKey, { name: entity.speciesName });
+            if (rule.refusedKey) addMessage?.(rule.refusedKey, { name: who(entity) });
             return false;
         }
         return true;
@@ -1741,7 +1745,7 @@ export class StatusEngine {
         let changed = false;
         if (hasStatus(entity, 'sleep') && this.rng() < BALANCE.wakeOnHitChance) {
             this.remove(entity, 'sleep');
-            addMessage?.('dungeon.log.status.sleep.expired', { name: entity.speciesName });
+            addMessage?.('dungeon.log.status.sleep.expired', { name: who(entity) });
             changed = true;
         }
         // A nap is broken by a hit on the SAME roll an ordinary sleep is —
@@ -1752,7 +1756,7 @@ export class StatusEngine {
         // reaches it. That is the whole risk in casting Rest.
         if (hasStatus(entity, 'napping') && this.rng() < BALANCE.wakeOnHitChance) {
             this.remove(entity, 'napping');
-            addMessage?.('dungeon.log.status.napping.disturbed', { name: entity.speciesName });
+            addMessage?.('dungeon.log.status.napping.disturbed', { name: who(entity) });
             changed = true;
         }
         // Nightmare is deliberately NOT here. A nightmare is slept through —
@@ -1761,12 +1765,12 @@ export class StatusEngine {
         // four turns it runs.
         if (hasStatus(entity, 'freeze') && moveType === 'Fire') {
             this.remove(entity, 'freeze');
-            addMessage?.('dungeon.log.status.freeze.expired', { name: entity.speciesName });
+            addMessage?.('dungeon.log.status.freeze.expired', { name: who(entity) });
             changed = true;
         }
         if (hasStatus(entity, 'petrified')) {
             this.remove(entity, 'petrified');
-            addMessage?.('dungeon.log.status.petrified.expired', { name: entity.speciesName });
+            addMessage?.('dungeon.log.status.petrified.expired', { name: who(entity) });
             changed = true;
         }
         if (changed) {
@@ -1782,7 +1786,7 @@ export class StatusEngine {
     cure(entity: DungeonEntity, type: StatusType, addMessage?: AddMessage, { redraw = true } = {}): boolean {
         if (!hasStatus(entity, type)) return false;
         this.remove(entity, type);
-        const msg = STATUS_META[type].expireMsg(entity.speciesName);
+        const msg = STATUS_META[type].expireMsg(who(entity));
         if (msg) addMessage?.(msg);
         if (redraw) this.redrawIndicator(entity, entity.statuses ?? []);
         return true;
@@ -1808,7 +1812,7 @@ export class StatusEngine {
         if (cured.length === 0) return [];
         for (const type of cured) {
             this.remove(entity, type);
-            const msg = STATUS_META[type].expireMsg(entity.speciesName);
+            const msg = STATUS_META[type].expireMsg(who(entity));
             if (msg) addMessage?.(msg);
         }
         this.redrawIndicator(entity, entity.statuses ?? []);

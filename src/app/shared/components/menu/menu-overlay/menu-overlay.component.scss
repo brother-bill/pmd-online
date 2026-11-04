@@ -137,6 +137,9 @@
     // clip to that frame (background-size: 22px 11px; position: 0 0), then
     // render the 11×11 box scaled 4× so it shows at ~44×44 visual size — this
     // is exactly how the original component rendered the cursor.
+    // The sprite itself is the app token the asset loader publishes (see
+    // menu-overlay.component.ts for why it is not the lib token directly).
+    --lib-game-menu-cursor-image: var(--pmd-menu-cursor-image, none);
     --lib-game-menu-cursor-width: 11px;
     --lib-game-menu-cursor-height: 11px;
     --lib-game-menu-cursor-scale: 4;

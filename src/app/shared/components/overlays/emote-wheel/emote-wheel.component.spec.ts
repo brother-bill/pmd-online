@@ -110,6 +110,7 @@ function setup(
                 useValue: {
                     moveWheelOpen: signal(!!options.moveWheel),
                     groundMenuOpen: signal(false),
+                    hudFocusActive: signal(false),
                 },
             },
         ],

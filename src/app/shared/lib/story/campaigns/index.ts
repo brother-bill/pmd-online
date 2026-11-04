@@ -13,9 +13,24 @@
  */
 import { registerStoryCampaign } from '../campaign-registry';
 import { ACT1_CAMPAIGN } from './act1.campaign';
+import { ACT2_CAMPAIGN } from './act2.campaign';
+import { ACT2_EPILOGUE_CAMPAIGN } from './act2-epilogue.campaign';
+import { ACT3_CAMPAIGN } from './act3.campaign';
+import { ACT3_EPILOGUE_CAMPAIGN } from './act3-epilogue.campaign';
+import { ACT4_CAMPAIGN } from './act4.campaign';
+import { ACT4_EPILOGUE_CAMPAIGN } from './act4-epilogue.campaign';
 import { SQUARE_CAMPAIGN } from './square.campaign';
 
-export const BUILT_IN_STORY_CAMPAIGNS = [ACT1_CAMPAIGN, SQUARE_CAMPAIGN] as const;
+export const BUILT_IN_STORY_CAMPAIGNS = [
+    ACT1_CAMPAIGN,
+    SQUARE_CAMPAIGN,
+    ACT2_CAMPAIGN,
+    ACT2_EPILOGUE_CAMPAIGN,
+    ACT3_CAMPAIGN,
+    ACT3_EPILOGUE_CAMPAIGN,
+    ACT4_CAMPAIGN,
+    ACT4_EPILOGUE_CAMPAIGN,
+] as const;
 
 export function installBuiltInStoryCampaigns(): void {
     for (const campaign of BUILT_IN_STORY_CAMPAIGNS) registerStoryCampaign(campaign);
@@ -23,4 +38,13 @@ export function installBuiltInStoryCampaigns(): void {
 
 installBuiltInStoryCampaigns();
 
-export { ACT1_CAMPAIGN, SQUARE_CAMPAIGN };
+export {
+    ACT1_CAMPAIGN,
+    ACT2_CAMPAIGN,
+    ACT2_EPILOGUE_CAMPAIGN,
+    ACT3_CAMPAIGN,
+    ACT3_EPILOGUE_CAMPAIGN,
+    ACT4_CAMPAIGN,
+    ACT4_EPILOGUE_CAMPAIGN,
+    SQUARE_CAMPAIGN,
+};

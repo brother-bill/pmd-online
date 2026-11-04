@@ -1,3 +1,4 @@
+import { REGION_ICON_IDS } from '../components/region-icon/region-icon.types';
 import { REGIONS, THREADS } from './regions.config';
 import { computeUiScaleVars } from './ui-scale.config';
 import {
@@ -136,10 +137,11 @@ describe('world-map.config (doc 41 §2.4)', () => {
         expect(WORLD_MAP.stageH / WORLD_MAP.artH).toBe(3);
     });
 
-    it('6. every emblem key has a node and every node an emblem key', () => {
+    it('6. every emblem key has a node and every node an emblem key, each a region icon (doc 69 R4)', () => {
         expect([...WORLD_MAP_NODES.map(node => node.emblemKey)].sort()).toEqual(
             [...WORLD_MAP_EMBLEM_KEYS].sort(),
         );
+        for (const key of WORLD_MAP_EMBLEM_KEYS) expect(REGION_ICON_IDS).toContain(key);
     });
 
     it('7. no hit box, label box or spur pip intersects the reserved card rect', () => {

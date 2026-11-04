@@ -5,6 +5,7 @@ import type {
     PMDMoveTarget,
     PMDAnimationType,
     PMDBeamShape,
+    PMDVfxAnchor,
 } from './pmd-types';
 
 /**
@@ -29,6 +30,8 @@ export interface PMDMoveOverride {
     beamFallbackKey?: string;
     /** `column` = a strike from above rather than a cast along the line. */
     beamShape?: PMDBeamShape;
+    /** Where the particle plays, where `inferVfxAnchor`'s rule is wrong for this move. */
+    vfxAnchor?: PMDVfxAnchor;
     damageRule?: MoveDamageRule;
     pmdPower?: number; // override basePower for PMD balance
     /** The EoS category, where the dex's mainline one is a different move. */
@@ -95,7 +98,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // turn, Beat Up summons the team and Fling throws the foe in front.
     // Comeuppance has no EoS counterpart and keeps the mainline payback.
     beatup: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0 }, // EoS "Other"
-    fling: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, particleKey: 'Knock_Off' }, // EoS "Other"; something thrown at them
+    fling: { damageRule: 'resolver', pmdCategory: 'Status', pmdPower: 0, particleKey: 'Knock_Off', vfxAnchor: 'target' }, // EoS "Other"; something thrown at them — it lands on them, not the thrower
     metalburst: { damageRule: 'resolver' },
     comeuppance: { damageRule: 'resolver' },
 

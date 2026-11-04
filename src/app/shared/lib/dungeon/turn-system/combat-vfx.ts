@@ -45,6 +45,10 @@ export interface MoveVfxHit {
     beamFallbackKey?: string;
     /** `column` = a strike from above rather than a cast along the line. */
     beamShape?: PMDBeamShape;
+    /** `user`: played once on the attacker, never on the target
+     *  (`inferVfxAnchor` — Growl comes out of the one growling). Absent =
+     *  the animation type's own anchor. */
+    anchor?: 'user';
     attacker?: { x: number; y: number };
     target?: { x: number; y: number };
 }
@@ -60,6 +64,7 @@ export function vfxHitsFromResults(results: CombatResult[]): MoveVfxHit[] {
             beamKey: r.beamKey,
             beamFallbackKey: r.beamFallbackKey,
             beamShape: r.beamShape,
+            ...(r.vfxAnchor === 'user' ? { anchor: 'user' as const } : {}),
             attacker: r.attackerPosition ? { ...r.attackerPosition } : undefined,
             target: r.targetPosition ? { ...r.targetPosition } : undefined,
         }));
@@ -253,7 +258,7 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
     // handled as a group rather than one at a time (emitBeamVolley).
     const beamHits = hits.filter(hit => hit.animationType === 'beam');
     if (beamHits.length > 0) emitBeamVolley(beamHits, attackerDir);
-    /** The area casts already played on their attacker's tile this call. */
+    /** The area and user-anchored casts already played on their attacker's tile this call. */
     const casts = new Set<string>();
 
     for (const hit of hits) {
@@ -265,6 +270,25 @@ export function emitMoveVfx(hits: MoveVfxHit[], attackerDir?: Direction8): void 
         const atkPos = hit.attacker;
         const tgtPos = hit.target;
         const beamFallback = beamFallbackFor(hit, attackerDir);
+
+        if (hit.anchor === 'user' && atkPos) {
+            // A user-anchored move (Growl, Leer, Sweet Scent, a weather):
+            // ONE play on the user however many it reached, and none on the
+            // victims — their stat/status badge is their feedback (owner
+            // 2026-11-03: Growl played over the Pokémon it lowered).
+            const cast = `${atkPos.x},${atkPos.y}|${hit.particleKey}`;
+            if (casts.has(cast)) continue;
+            casts.add(cast);
+            EventBus.emit(AppEvents.PLAY_PARTICLE, {
+                key: hit.particleKey,
+                fallbackKey: hit.fallbackKey,
+                beamFallback,
+                mode: 'once' as const,
+                worldX: tileToWorld(atkPos.x),
+                worldY: tileToWorld(atkPos.y),
+            });
+            continue;
+        }
 
         switch (hit.animationType) {
             case 'melee': {

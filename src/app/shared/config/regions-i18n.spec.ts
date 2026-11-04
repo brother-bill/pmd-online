@@ -50,20 +50,13 @@ const SHARED_KEYS = [
     'dungeon_select.lock.unknown',
     'dungeon_select.lock.or_other',
     'dungeon_select.list_region',
-    // The world map (doc 41 §9 W1) — the gate's first screen now.
-    'world_map.title',
+    // The world map (doc 41 §9 W1), now the gate's Map view (doc 69 §4.0).
     'world_map.list',
-    'world_map.close',
-    'world_map.routes',
     'world_map.node_name',
     'world_map.short.pit',
     'world_map.short.raid',
     'world_map.state.current',
     'world_map.state.cleared',
-    'world_map.hint.open',
-    'world_map.hint.back',
-    'world_map.hint.move',
-    'world_map.hint.road',
 ];
 
 /** The `{{param}}` names each templated key must keep in every locale. */
@@ -78,7 +71,6 @@ const PARAMS: Readonly<Record<string, readonly string[]>> = {
     'dungeon_select.lock.or_other': ['reason'],
     'dungeon_select.list_region': ['region', 'total'],
     'world_map.list': ['total'],
-    'world_map.routes': ['count'],
     'world_map.node_name': ['name', 'details'],
 };
 

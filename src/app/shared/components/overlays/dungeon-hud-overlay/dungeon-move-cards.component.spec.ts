@@ -1,0 +1,240 @@
+import { vi } from 'vitest';
+vi.mock('phaser', async () =>
+    (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
+);
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { TranslationService } from '@singularity/ngx-utils';
+import { logText } from '../../../../../testing/log-text';
+import { DungeonMoveCardsComponent, MOVE_CARD_PIPS, MOVE_CARD_RANGE_KEYS, ppPips } from './dungeon-move-cards.component';
+import { castMoveSlot, moveCastRefusal } from './move-cast';
+import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
+import type { MoveSlotSnapshot } from '../../../lib/dungeon/turn-system';
+import { DungeonActionService } from '../../../../core/services/dungeon-action/dungeon-action.service';
+import { SceneService } from '../../../../core/services/scene/scene.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PhoneLayoutService } from '../../../../core/services/phone-layout/phone-layout.service';
+
+/**
+ * The bottom bar's move cards (doc 69 §3 [H], ticket H3): four cards in one
+ * roving toolbar, each a real button named with everything it prints (key,
+ * move, type, range, power, PP, and its state), cast by click, tap or key
+ * through the same guard as the move wheel.
+ */
+
+/** Let a confirm's promise settle. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+interface Gates {
+    active?: boolean;
+    groundMenu?: boolean;
+    wheel?: boolean;
+    cutscene?: boolean;
+    dialog?: boolean;
+    answer?: boolean;
+    phone?: boolean;
+}
+
+function render(slots: MoveSlotSnapshot[], gates: Gates = {}) {
+    TestBed.resetTestingModule();
+    const submitAction = vi.fn();
+    const confirm = vi.fn(async () => gates.answer ?? false);
+    const play = vi.fn();
+    const requestMoveWheel = vi.fn();
+    const player = signal({ id: 'player', moveSlots: slots });
+    TestBed.configureTestingModule({
+        imports: [DungeonMoveCardsComponent],
+        providers: [
+            {
+                provide: DungeonTurnStore,
+                useValue: {
+                    playerEntity: player,
+                    dungeonActive: () => gates.active ?? true,
+                    groundMenuOpen: () => gates.groundMenu ?? false,
+                    moveWheelOpen: () => gates.wheel ?? false,
+                    cutsceneActive: () => gates.cutscene ?? false,
+                    requestMoveWheel,
+                },
+            },
+            { provide: PhoneLayoutService, useValue: { phone: signal(gates.phone ?? false), portrait: signal(false) } },
+            { provide: DungeonActionService, useValue: { submitAction } },
+            { provide: SceneService, useValue: { getCurrentScene: () => ({ sound: { play } }) } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => gates.dialog ?? false, confirm } },
+            {
+                provide: TranslationService,
+                useValue: {
+                    instant: (key: string, params?: Record<string, string | number>) => logText(key, params),
+                },
+            },
+        ],
+    });
+    const fixture = TestBed.createComponent(DungeonMoveCardsComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const card = (slot: number) => host.querySelector<HTMLElement>(`[data-slot="${slot}"]`)!;
+    return { fixture, host, card, submitAction, confirm, play, requestMoveWheel, cmp: fixture.componentInstance };
+}
+
+const TACKLE: MoveSlotSnapshot = { name: 'Tackle', currentPp: 12, maxPp: 35 };
+
+describe('the move cards’ shared cast guard (move-cast.ts)', () => {
+    it('refuses an empty slot, then a sealed one, then one out of PP', () => {
+        expect(moveCastRefusal(null)).toBe('empty');
+        expect(moveCastRefusal({ ...TACKLE, sealed: true, currentPp: 0 })).toBe('sealed');
+        expect(moveCastRefusal({ ...TACKLE, currentPp: 0 })).toBe('no-pp');
+        expect(moveCastRefusal(TACKLE)).toBeNull();
+    });
+
+    it('casts through submitAction, and never submits a refused slot', () => {
+        const submitAction = vi.fn();
+        const dialog = { confirm: vi.fn() } as unknown as DialogService;
+        expect(castMoveSlot(TACKLE, { dialog, actions: { submitAction } })).toBe('cast');
+        expect(submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Tackle' });
+        submitAction.mockClear();
+        expect(castMoveSlot({ ...TACKLE, sealed: true }, { dialog, actions: { submitAction } })).toBe('refused');
+        expect(castMoveSlot(undefined, { dialog, actions: { submitAction } })).toBe('refused');
+        expect(submitAction).not.toHaveBeenCalled();
+    });
+});
+
+describe('the move cards say everything they show (doc 69 §6.1)', () => {
+    it('is ONE roving toolbar named Moves, four cells, one tab stop', () => {
+        const view = render([TACKLE]);
+        const toolbars = view.host.querySelectorAll('[role="toolbar"]');
+        expect(toolbars).toHaveLength(1);
+        expect(toolbars[0].getAttribute('aria-label')).toBe('Moves');
+        expect(view.host.querySelectorAll('[data-slot]')).toHaveLength(4);
+        const buttons = [...view.host.querySelectorAll<HTMLButtonElement>('button.card')];
+        expect(buttons).toHaveLength(1);
+        expect(buttons.every(b => b.getAttribute('type') === 'button')).toBe(true);
+    });
+
+    it('names a ready card with its key, move, type, range, power and PP, in reading order', () => {
+        const view = render([TACKLE]);
+        const label = view.card(1).getAttribute('aria-label')!;
+        expect(label.startsWith('1, Tackle, ')).toBe(true);
+        expect(label).toContain('12 of 35 PP');
+        expect(view.card(1).getAttribute('aria-disabled')).toBeNull();
+        expect(view.card(1).querySelector('.name')?.textContent?.trim()).toBe('Tackle');
+        expect(view.card(1).querySelector('.pp')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('PP 12/35');
+    });
+
+    it('marks a sealed card and an empty-PP card refused in words, not only dimmed', () => {
+        const view = render([{ ...TACKLE, sealed: true }, { name: 'Ember', currentPp: 0, maxPp: 25 }]);
+        for (const slot of [1, 2]) expect(view.card(slot).getAttribute('aria-disabled')).toBe('true');
+        expect(view.card(1).getAttribute('aria-label')).toMatch(/, Sealed$/i);
+        expect(view.card(2).getAttribute('aria-label')).toMatch(/no PP/i);
+        expect(view.card(1).querySelector('.state')?.textContent?.trim()).toMatch(/sealed/i);
+    });
+
+    it('warns of teammates in a room-wide blast, and of a linked move', () => {
+        const view = render([
+            { name: 'Surf', currentPp: 10, maxPp: 15, hitsAllies: true, alliesInBlast: 2, linkedToNext: true },
+        ]);
+        const label = view.card(1).getAttribute('aria-label')!;
+        expect(label).toContain('Allies in range');
+        expect(label).toMatch(/linked/i);
+        expect(view.card(1).querySelector('.state.warn')?.textContent?.trim()).toBe('Allies in range');
+    });
+
+    it('draws an empty slot as a dashed cell, never a control', () => {
+        const view = render([TACKLE]);
+        const empty = view.card(4);
+        expect(empty.tagName).toBe('DIV');
+        expect(empty.classList).toContain('empty');
+        expect(empty.querySelector('.key')?.textContent?.trim()).toBe('4');
+    });
+
+    it('keys every card’s range word in the pack, and fills PP pips on the PP share', () => {
+        for (const key of Object.values(MOVE_CARD_RANGE_KEYS)) expect(logText(key)).not.toBe(key);
+        expect(ppPips(35, 35)).toBe(MOVE_CARD_PIPS);
+        expect(ppPips(0, 35)).toBe(0);
+        // A single PP left is still one pip: it is not empty.
+        expect(ppPips(1, 35)).toBe(1);
+        expect(ppPips(12, 35)).toBe(3);
+        const view = render([TACKLE]);
+        expect(view.card(1).querySelectorAll('.pip')).toHaveLength(MOVE_CARD_PIPS);
+        expect(view.card(1).querySelectorAll('.pip.on')).toHaveLength(3);
+    });
+});
+
+describe('casting from a card', () => {
+    it('a click casts in the current facing through submitAction', () => {
+        const view = render([TACKLE]);
+        view.card(1).click();
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Tackle' });
+        expect(view.play).toHaveBeenCalledWith('menuConfirm', expect.anything());
+    });
+
+    it('a pointer press never takes focus, so Space after a tap is still the walker’s', () => {
+        const view = render([TACKLE]);
+        const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        view.card(1).dispatchEvent(press);
+        expect(press.defaultPrevented).toBe(true);
+    });
+
+    it('a refused card submits nothing and says no with the cancel sound', () => {
+        const view = render([{ ...TACKLE, sealed: true }]);
+        expect(view.cmp.cast(0)).toBe('refused');
+        expect(view.cmp.cast(3)).toBe('refused');
+        expect(view.submitAction).not.toHaveBeenCalled();
+        expect(view.play).toHaveBeenCalledWith('menuCancel', expect.anything());
+    });
+
+    it('asks first when teammates stand in the blast, and casts only on yes', async () => {
+        const no = render([{ name: 'Surf', currentPp: 10, maxPp: 15, alliesInBlast: 1 }]);
+        expect(no.cmp.cast(0)).toBe('confirming');
+        await settle();
+        expect(no.confirm).toHaveBeenCalledOnce();
+        expect(no.submitAction).not.toHaveBeenCalled();
+
+        const yes = render([{ name: 'Surf', currentPp: 10, maxPp: 15, alliesInBlast: 1 }], { answer: true });
+        yes.cmp.cast(0);
+        await settle();
+        expect(yes.submitAction).toHaveBeenCalledWith({ type: 'attack', moveName: 'Surf' });
+    });
+
+    it.each<[string, Gates]>([
+        ['no floor', { active: false }],
+        ['the ground menu', { groundMenu: true }],
+        ['the move wheel', { wheel: true }],
+        ['a scripted scene', { cutscene: true }],
+        ['a dialog', { dialog: true }],
+    ])('is blocked while %s owns input', (_what, gates) => {
+        const view = render([TACKLE], gates);
+        expect(view.cmp.cast(0)).toBe('blocked');
+        expect(view.submitAction).not.toHaveBeenCalled();
+    });
+});
+
+describe('the move cards on a phone (doc 69 §7, ticket H10)', () => {
+    const FOUR: MoveSlotSnapshot[] = ['Tackle', 'Growl', 'Ember', 'Smokescreen'].map(name => ({ name, currentPp: 10, maxPp: 10 }));
+
+    it('shows two cards and a More card that opens the wheel latched (a tap, not a hold)', () => {
+        const { host, card, requestMoveWheel } = render(FOUR, { phone: true });
+        expect(card(1)).toBeTruthy();
+        expect(card(2)).toBeTruthy();
+        expect(host.querySelector('[data-slot="3"]')).toBeNull();
+        const more = host.querySelector<HTMLButtonElement>('[data-move-more]')!;
+        expect(more.tagName).toBe('BUTTON');
+        expect(more.getAttribute('aria-label')).toBeTruthy();
+        more.click();
+        expect(requestMoveWheel).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps all four cards and no More card off a phone', () => {
+        const { host } = render(FOUR);
+        expect(host.querySelectorAll('[data-slot]')).toHaveLength(4);
+        expect(host.querySelector('[data-move-more]')).toBeNull();
+    });
+});
+
+describe('the move cards keep their sections aligned (owner 2026-11-03)', () => {
+    it('draws every card on the same fixed rows, none of which wraps', () => {
+        const view = render([TACKLE]);
+        const card = view.card(1);
+        for (const row of ['.head', '.pp']) expect(card.querySelector(row), row).not.toBeNull();
+        const style = getComputedStyle(card);
+        expect(style.display).toBe('grid');
+    });
+});

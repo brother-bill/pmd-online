@@ -1,4 +1,4 @@
-import { HUB_DESCRIPTOR } from './square-stations';
+import { HUB_DESCRIPTOR, regionArrival } from './square-stations';
 import type { SquareRoad, SquareStationKey } from './square-stations';
 import type { SquarePoi } from './square-pois';
 import type { HubAmbientProp } from './hub-ambient-props';
@@ -160,7 +160,11 @@ export function v4Descriptor(
         // grade); the lamps add their own light over it.
         lighting: {},
         spawnDefault: v4Spawn(contract),
-        spawnFallbacks: Object.fromEntries(roads.map(road => [road.name, road.returnSpawn])),
+        spawnFallbacks: {
+            ...Object.fromEntries(roads.map(road => [road.name, road.returnSpawn])),
+            // Home from a region map: just west of the gate (`regionArrival`).
+            ...(contract.stations['gate'] ? { region: regionArrival(contract.stations['gate']) } : {}),
+        },
         exits: Object.fromEntries(roads.map(road => [road.name, road.exit])),
     };
 }

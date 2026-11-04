@@ -245,7 +245,7 @@ interface Hole {
 
             summary {
                 cursor: pointer;
-                min-height: 24px;
+                min-height: var(--ui-target-min, 24px);
             }
 
             /* One line per band, no bullet column: the list is three short
@@ -285,7 +285,7 @@ interface Hole {
             .hud button {
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1;
-                min-height: 24px;
+                min-height: var(--ui-target-min, 24px);
             }
 
             .hud p {

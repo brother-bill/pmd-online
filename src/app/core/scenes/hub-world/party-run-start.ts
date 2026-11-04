@@ -7,11 +7,20 @@ import {
     conflictingStoryMissions,
 } from '../../../shared/lib/missions/run-missions';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
+import type { StoryDirectorService } from '../../services/story/story-director.service';
 
 export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
-    run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'>;
+    run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
+        Partial<Pick<DungeonRunService, 'setPartyStory'>>;
+    /**
+     * Story in a party (doc 68 §3.8): the boss beat this save plays on the
+     * dungeon's boss floor, which the run start carries so every follower
+     * plays the same scene. Absent (a spec, a build without a director): the
+     * run start says nothing and each save decides, as before.
+     */
+    story?: Pick<StoryDirectorService, 'bossBeatAt'> & Partial<Pick<StoryDirectorService, 'floorBeatsAt'>>;
     /**
      * Distinct story quests cannot both advance: the starter picks one (the
      * scene's inline choice). Resolves with the chosen mission id, `''` for
@@ -60,5 +69,14 @@ export async function startPartyRun(
     if (resume) extras.floor = resume.floor;
     // "Everyone has cleared it" is the field's absence — never `false`.
     if (firstClear) extras.hostFirstClear = true;
+    if (deps.story) {
+        const beat = await deps.story.bossBeatAt(dungeonId);
+        // The mid-run encounters (doc 70 §8.1) ride with the boss beat, so
+        // every member stages the same mini-boss on the same floor.
+        const floors = (await deps.story.floorBeatsAt?.(dungeonId)) ?? [];
+        deps.run.setPartyStory?.({ beat, starter: true, floors });
+        extras.storyBeat = beat ?? '';
+        extras.storyFloors = floors;
+    }
     deps.session.broadcastRunStart(dungeonId, deps.run.runSeed(), extras);
 }

@@ -54,10 +54,7 @@ export async function playMewtwoIntro(ctx: BossCutsceneContext): Promise<void> {
         mewtwo('story.act1.mewtwo.intro.4'),
     ]);
 
-    await ctx.say([
-        mewtwo('story.act1.mewtwo.hook.1'),
-        mewtwo('story.act1.mewtwo.hook.2'),
-    ]);
+    await ctx.say([mewtwo('story.act1.mewtwo.hook.1')]);
     // The custom beat (doc 15): silence held one breath too long
     await director.wait(1200);
 
@@ -86,15 +83,13 @@ export async function playMewtwoOutro(ctx: BossCutsceneContext): Promise<StoryTe
     await director.wait(800);
     await director.fadeFromWhite(700);
 
+    // Trimmed 2026-11-03 (owner: "a bit too much"): one thought per box,
+    // the ledger speech cut, the homework kept
     await ctx.say([
         mewtwo('story.act1.mewtwo.outro.1'),
         mewtwo('story.act1.mewtwo.outro.2'),
         mewtwo('story.act1.mewtwo.outro.3'),
-    ]);
-
-    await ctx.say([
         mewtwo('story.act1.mewtwo.outro.4'),
-        mewtwo('story.act1.mewtwo.outro.5'),
     ]);
 
     // A formal grant, not a comedy chest — the money appears where it

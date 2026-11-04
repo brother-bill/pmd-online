@@ -1406,8 +1406,25 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         ]);
     }
 
+    /**
+     * Put a different keeper behind a counter mid-visit (doc 70 A3-3a: the
+     * party post changes hands in the middle of a square scene). The row is
+     * the caller's to have changed; this takes the old keeper off and stages
+     * the row's new one the way `createStation` would have.
+     */
+    protected async restageStationKeeper(station: DistrictStationDef): Promise<void> {
+        const old = this.stationNpcs.get(station.key);
+        if (old) {
+            old.sprite.destroy();
+            old.shadow.destroy();
+            this.stationNpcs.delete(station.key);
+        }
+        this.swappableKeepers.delete(station.key);
+        await this.createStationKeeper(station, this.stationPoint(station), this.stationForgotten(station));
+    }
+
     /** The counter's keeper, if the row names one — silent on failure. */
-    private async createStationKeeper(station: DistrictStationDef, point: MapPoint, forgotten: boolean): Promise<void> {
+    protected async createStationKeeper(station: DistrictStationDef, point: MapPoint, forgotten: boolean): Promise<void> {
         if (!station.npcId) return;
         const currentVisit = this.lightingVisit.current();
         try {
@@ -2107,6 +2124,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (!sprite) return;
         this.session.updateLocalStatus({
             location: this.descriptor.presence,
+            placeKey: this.descriptor.placeKey ?? '',
             ...this.presenceExtras(),
             x: Math.round(sprite.x),
             y: Math.round(sprite.y),
@@ -2319,7 +2337,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     ): Promise<StoryScript | null> {
         const cast = await this.storyState.cast();
         if (!cast) return null;
-        return new StoryScript(this.trans, cast[pair]);
+        // `{{nib}}` and the other story-wide params (doc 70 §14 item 9).
+        return new StoryScript(this.trans, cast[pair], await this.storyState.storyParams());
     }
 
     /**
@@ -2336,7 +2355,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             name: this.storyState.speciesName(leader.species),
             shiny: leader.shiny === true,
         };
-        return new StoryScript(this.trans, { hero: stand, partner: stand });
+        return new StoryScript(this.trans, { hero: stand, partner: stand }, await this.storyState.storyParams());
     }
 
     /**
@@ -2489,6 +2508,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected fadeOut(ms: number): Promise<void> {
         return fadeCameraToBlack(this.cameras.main, ms, CAMERA_FADE_EVENTS);
+    }
+
+    /**
+     * A CDN path as a URL, through the one joiner (`AssetService`). Public
+     * for the story staging kit, which loads a cutscene backdrop on the
+     * scene it is handed (`base/story-backdrops.ts`).
+     */
+    assetUrl(path: string): string {
+        return this.assetService.getAssetUrl(path);
     }
 
     /** One story key to prose (a missing key renders AS the key, doc 14 §3). */

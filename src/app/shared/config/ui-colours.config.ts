@@ -18,6 +18,23 @@ export const PMD_INFO = '#80d8ff';
 export const PMD_GOLD = '#ffd76a';
 
 /**
+ * `--dhud-log-foe` and `--dhud-log-danger` (doc 69 §5.2): a foe's name, and
+ * a `hurt`/`danger` line, in the dungeon log. For a canvas log that wants the
+ * same colours (the Colosseum's, say); the HUD's own log uses the vars.
+ */
+export const DHUD_LOG_FOE = '#ff9e8f';
+export const DHUD_LOG_DANGER = '#ffa0be';
+
+/**
+ * `--dhud-panel-bg`: the dungeon HUD's opaque night blue (owner 2026-11-04).
+ * TypeScript needs the value where it mixes a colour INTO the panel: a move
+ * card's type tint (`typeTint` in type-colours.config.ts) is computed here,
+ * so its contrast can be held to AA by a spec rather than left to the
+ * browser's `color-mix()`.
+ */
+export const DHUD_PANEL_BG = '#0b1633';
+
+/**
  * The party-tag palette (doc 50 §7a.3): `pt mod 8` picks one of these for a
  * party's ghost labels and roster rows, so several parties in one world read
  * apart at a glance. Colour is never the whole mark — `party-tag.config.ts`

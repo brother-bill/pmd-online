@@ -6,7 +6,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { logText } from '../../../../../testing/log-text';
-import { DungeonMissionTrackerComponent, OBJECTIVE_MARK } from './dungeon-mission-tracker.component';
+import { DungeonMissionTrackerComponent, OBJECTIVE_MARK, requestCounts } from './dungeon-mission-tracker.component';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 
 /**
@@ -28,7 +28,10 @@ function render(objectives: { label: string; done: boolean }[]) {
         imports: [DungeonMissionTrackerComponent],
         providers: [
             { provide: DungeonTurnStore, useValue: { missionObjectives: signal(objectives) } },
-            { provide: TranslationService, useValue: { instant: (key: string) => logText(key) } },
+            {
+                provide: TranslationService,
+                useValue: { instant: (key: string, params?: Record<string, string | number>) => logText(key, params) },
+            },
         ],
     });
     const fixture = TestBed.createComponent(DungeonMissionTrackerComponent);
@@ -36,8 +39,15 @@ function render(objectives: { label: string; done: boolean }[]) {
     const host = fixture.nativeElement as HTMLElement;
     const lines = () =>
         [...host.querySelectorAll('li')].map(li => accessibleText(li).replace(/\s+/g, ' ').trim());
-    return { host, lines };
+    const fold = () => host.querySelector<HTMLButtonElement>('button.fold')!;
+    const list = () => host.querySelector<HTMLElement>('#dhud-requests-list')!;
+    return { fixture, host, lines, fold, list };
 }
+
+afterEach(() => {
+    // test:dir shares one realm: a fold left in storage would leak.
+    localStorage.removeItem('pmd:ui-settings');
+});
 
 describe('the dungeon job tracker', () => {
     it('announces a completed job as completed, and an open one without the word', () => {
@@ -48,12 +58,69 @@ describe('the dungeon job tracker', () => {
         expect(view.lines()).toEqual(['Completed: Rescue Caterpie', 'Find an Oran Berry']);
     });
 
-    it('is a named list, in the player’s language', () => {
-        const view = render([{ label: 'Rescue Caterpie', done: false }]);
+    it('is a named panel headed with done out of taken, in the player’s language (doc 69 §3 [D])', () => {
+        const view = render([
+            { label: 'Rescue Caterpie', done: true },
+            { label: 'Find an Oran Berry', done: false },
+        ]);
         const aside = view.host.querySelector('aside')!;
-        expect(aside.getAttribute('aria-label')).toBe('Accepted jobs in this dungeon');
-        expect(aside.querySelector('.title')?.textContent?.trim()).toBe('Jobs');
-        expect(aside.querySelectorAll('ul > li')).toHaveLength(1);
+        expect(aside.getAttribute('aria-label')).toBe('Requests');
+        expect(aside.querySelector('.title .count')?.textContent?.trim()).toBe('Requests 1/2');
+        // The slash is for the eye; the reader hears it in words.
+        expect(aside.querySelector('.title .count')?.getAttribute('aria-hidden')).toBe('true');
+        expect(aside.querySelector('.title .sr-only')?.textContent?.trim()).toBe('Requests: 1 of 2 done');
+        expect(aside.querySelectorAll('ul > li')).toHaveLength(2);
+    });
+
+    it('counts objectives taken into this run, never the board’s cap of 8', () => {
+        expect(requestCounts([])).toEqual({ done: 0, taken: 0 });
+        expect(requestCounts([{ done: true }, { done: false }, { done: true }])).toEqual({ done: 2, taken: 3 });
+    });
+
+    it('stays up with none taken, and says where to get some', () => {
+        const view = render([]);
+        expect(view.host.querySelector('aside')).not.toBeNull();
+        expect(view.host.querySelector('.title .count')?.textContent?.trim()).toBe('Requests 0/0');
+        expect(view.host.querySelector('ul')).toBeNull();
+        expect(view.host.querySelector('.none')?.textContent?.trim()).toBe(
+            "No requests taken. The square's board has some.",
+        );
+    });
+
+    it('folds to its header from the chevron, which says its state and what it controls', () => {
+        const view = render([{ label: 'Rescue Caterpie', done: false }]);
+        const fold = view.fold();
+        expect(fold.getAttribute('type')).toBe('button');
+        expect(fold.getAttribute('aria-label')).toBe('Requests');
+        expect(fold.getAttribute('aria-controls')).toBe('dhud-requests-list');
+        expect(fold.getAttribute('aria-expanded')).toBe('true');
+        expect(view.list().hidden).toBe(false);
+
+        fold.click();
+        view.fixture.detectChanges();
+        expect(fold.getAttribute('aria-expanded')).toBe('false');
+        expect(view.list().hidden).toBe(true);
+        expect(view.host.querySelector('aside')!.classList).toContain('collapsed');
+        // The header (and its count) stays up while folded.
+        expect(view.host.querySelector('.title .count')?.textContent?.trim()).toBe('Requests 0/1');
+
+        view.fixture.componentInstance.toggle();
+        view.fixture.detectChanges();
+        expect(fold.getAttribute('aria-expanded')).toBe('true');
+        expect(view.list().hidden).toBe(false);
+    });
+
+    it('remembers the fold for the device (DungeonHudPrefs.requests)', () => {
+        render([]).fold().click();
+        TestBed.resetTestingModule();
+        const again = render([]);
+        expect(again.fold().getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('shows the fold key on the chevron, from the player’s bindings', () => {
+        const view = render([]);
+        expect(view.fold().querySelector('.key')?.textContent?.trim()).toBe('J');
+        expect(view.fold().querySelector('.key')?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('marks a done row and an open one with different glyphs, not only colours', () => {
@@ -76,12 +143,12 @@ describe('the dungeon job tracker', () => {
         render([{ label: 'Rescue Caterpie', done: true }]);
         const panel = ruleFor(/\.tracker\[[^\]]+\]/);
         expect(panel).toMatch(/background:\s*var\(--dhud-panel-bg\)/);
-        expect(panel).toMatch(/border:\s*2px solid var\(--dhud-frame\)/);
+        expect(panel).toMatch(/border:\s*1px solid var\(--dhud-frame-soft\)/);
         expect(panel).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-text\)/);
         const title = ruleFor(/\.title\[[^\]]+\]/);
         expect(title).toMatch(/background:\s*var\(--dhud-header-bg\)/);
         expect(title).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-header-text\)/);
-        expect(title).toMatch(/border-radius:\s*4px 4px 0 0/);
+        expect(title).toMatch(/border-radius:\s*11px 11px 0 0/);
         expect(ruleFor(/\.objective\.done\[[^\]]+\]/)).toMatch(/(?:^|[;\s])color:\s*var\(--pmd-ok\)/);
         // A done row is at full strength: the pair measured is the pair drawn.
         expect(ruleFor(/\.objective\.done\[[^\]]+\]/)).not.toMatch(/opacity/);

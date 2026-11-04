@@ -53,4 +53,20 @@ export enum Scenes {
      * browser, behind the developer-settings gate. Never reached in play.
      */
     MapPreview = 'MapPreviewScene',
+    /**
+     * The region maps (doc 68 §5, doc 69 R2): each region's own walkable
+     * map, reached from the Dungeon Gate's Visit [region]
+     * (`core/scenes/region/`). Saltlight is the Sealed Coast's, Skyreach
+     * Steps the Spine of the Sky's.
+     */
+    RegionSaltlight = 'SaltlightScene',
+    RegionSkyreach = 'SkyreachStepsScene',
+    /** Halfturn, the Riven Hours' ferry village (doc 70 §2). */
+    RegionHalfturn = 'HalfturnScene',
+    /** The Observatory, the Northern Reach's snow camp (doc 70 §2.1). */
+    RegionObservatory = 'ObservatoryScene',
+    /** Harrowfield, the Hollow Crown's harvest village (doc 71 §2). */
+    RegionHarrowfield = 'HarrowfieldScene',
+    /** Lastlight, the World's Edge's lamp at the end of the road (doc 71 §2). */
+    RegionLastlight = 'LastlightScene',
 }

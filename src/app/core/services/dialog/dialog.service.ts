@@ -146,6 +146,13 @@ const ARROW_NATIVE_INPUT_TYPES = new Set([
     'radio',
 ]);
 
+/** A radio's group name (its row in a settings list), or null for anything else. */
+function radioGroupOf(element: Element | null): string | null {
+    return element instanceof HTMLInputElement && element.type === 'radio' && element.name
+        ? element.name
+        : null;
+}
+
 /** The walker's keys, mirrored onto the dialog cursor (see `navKeyFor`). */
 const WASD_TO_ARROW: Record<string, string> = {
     w: 'ArrowUp',
@@ -290,15 +297,15 @@ export class DialogService {
                 case PAD_ACTIONS.DOWN:
                     if (!this.forwardToArrowOwner('ArrowDown')) this.stepVertical(1);
                     break;
-                // Left/right: on a focused slider they CHANGE THE VALUE
-                // (volume bars were untouchable from a controller);
-                // everywhere else they walk focus like up/down
+                // Left/right: on a focused slider or radio choice they
+                // CHANGE THE VALUE (volume bars were untouchable from a
+                // controller); everywhere else they walk focus like up/down
                 case PAD_ACTIONS.LEFT:
-                    if (this.adjustFocusedRange(-1) || this.forwardToArrowOwner('ArrowLeft')) break;
+                    if (this.adjustFocusedRange(-1) || this.cycleFocusedRadio(-1) || this.forwardToArrowOwner('ArrowLeft')) break;
                     this.moveFocus(-1);
                     break;
                 case PAD_ACTIONS.RIGHT:
-                    if (this.adjustFocusedRange(1) || this.forwardToArrowOwner('ArrowRight')) break;
+                    if (this.adjustFocusedRange(1) || this.cycleFocusedRadio(1) || this.forwardToArrowOwner('ArrowRight')) break;
                     this.moveFocus(1);
                     break;
                 case PAD_ACTIONS.CONFIRM: {
@@ -660,8 +667,8 @@ export class DialogService {
      * False when the pane holds nothing focusable at all — the caller's cue
      * to scroll instead (`stepVertical`).
      */
-    private moveFocus(direction: 1 | -1): boolean {
-        const next = this.walkTarget(direction);
+    private moveFocus(direction: 1 | -1, byRow = false): boolean {
+        const next = this.walkTarget(direction, byRow);
         if (!next) return false;
         const active = this.documentRef.activeElement as HTMLElement | null;
         if (next !== active) {
@@ -673,15 +680,48 @@ export class DialogService {
         return true;
     }
 
-    /** Where `moveFocus` would land, without moving — null when nowhere. */
-    private walkTarget(direction: 1 | -1): HTMLElement | null {
+    /**
+     * Where `moveFocus` would land, without moving — null when nowhere.
+     * `byRow` (Up/Down) steps over the rest of a radio group: its choices
+     * share one row, and Left/Right are what move between them.
+     */
+    private walkTarget(direction: 1 | -1, byRow = false): HTMLElement | null {
         const items = this.focusablesIn(this.topPane());
         if (items.length === 0) return null;
         const active = this.documentRef.activeElement as HTMLElement | null;
         const index = active ? items.indexOf(active) : -1;
-        return index < 0
-            ? items[direction === 1 ? 0 : items.length - 1]
-            : items[(index + direction + items.length) % items.length];
+        if (index < 0) return items[direction === 1 ? 0 : items.length - 1];
+        if (!byRow) return items[(index + direction + items.length) % items.length];
+        const n = items.length;
+        const group = radioGroupOf(active);
+        for (let step = 1; step < n; step++) {
+            const candidate = items[(((index + direction * step) % n) + n) % n];
+            const candidateGroup = radioGroupOf(candidate);
+            if (group && candidateGroup === group) continue;
+            // Into a radio row, land on its checked choice, as Tab does
+            if (!candidateGroup) return candidate;
+            return items.find(el => radioGroupOf(el) === candidateGroup && (el as HTMLInputElement).checked) ?? candidate;
+        }
+        return active;
+    }
+
+    /**
+     * D-pad Left/Right on a radio choice: check the neighbouring choice in its
+     * group, wrapping, as the keyboard's native radio arrows do. A radio row
+     * is one row of a settings list (`isRowValueControl`): Up/Down leave it,
+     * Left/Right change it. False when focus is not on a radio.
+     */
+    private cycleFocusedRadio(direction: 1 | -1): boolean {
+        const active = this.documentRef.activeElement;
+        const group = radioGroupOf(active);
+        if (!group || !this.topPane()?.contains(active)) return false;
+        const choices = this.focusablesIn(this.topPane()).filter(el => radioGroupOf(el) === group);
+        const index = choices.indexOf(active as HTMLElement);
+        if (index < 0) return false;
+        const next = choices[(index + direction + choices.length) % choices.length];
+        next.focus();
+        if (!(next as HTMLInputElement).checked) next.click();
+        return true;
     }
 
     // ─── Scroll regions (`appPmdDialogScroll`, WCAG 2.1.1) ───
@@ -713,7 +753,7 @@ export class DialogService {
                 !!next && next !== active && active.contains(next) && this.inView(next, active);
             if (!nextOnScreen && this.scrollBy(active, direction, 'line')) return;
         }
-        if (!this.moveFocus(direction)) {
+        if (!this.moveFocus(direction, true)) {
             const target = this.scrollTarget();
             if (target) this.scrollBy(target, direction, 'line');
         }
@@ -876,6 +916,22 @@ export class DialogService {
     }
 
     /**
+     * A one-row value control: a slider, or one choice of a radio group. In a
+     * settings list these are rows of a grid (label, value), so Up/Down walk
+     * the rows and only Left/Right change the value, on the keyboard as on
+     * the d-pad. The keyboard used to hand Up/Down to the browser, which
+     * moved the VALUE: a player walking down Settings turned the music off,
+     * or switched the language, on the way past.
+     */
+    private isRowValueControl(target: HTMLElement | null): target is HTMLInputElement {
+        return (
+            target instanceof HTMLInputElement &&
+            (target.type === 'range' || target.type === 'radio') &&
+            !!this.topPane()?.contains(target)
+        );
+    }
+
+    /**
      * Does this control answer the arrow keys itself? Narrowed by `type`,
      * not by tag name.
      *
@@ -938,6 +994,16 @@ export class DialogService {
         const forward = key === 'ArrowDown' || key === 'ArrowRight';
         const backward = key === 'ArrowUp' || key === 'ArrowLeft';
         if (!forward && !backward) return;
+        // Up/Down on a slider or a radio choice is the next ROW, as it
+        // already is on the d-pad (owner, 2026-11-04: "UP/DOWN would move
+        // them to the next UI row"). Left/Right keep the value: the native
+        // slider / radio arrows, Home/End and the pad's `adjustFocusedRange`.
+        if ((key === 'ArrowUp' || key === 'ArrowDown') && this.isRowValueControl(target)) {
+            event.preventDefault();
+            event.stopPropagation();
+            this.stepVertical(forward ? 1 : -1);
+            return;
+        }
         // Sliders/selects/text fields use arrows natively — leave them alone.
         // A checkbox does not, and must keep walking (see usesArrowsNatively).
         // A TYPED direction gets none of that for free, so it is served below
@@ -952,7 +1018,7 @@ export class DialogService {
             target?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
             return;
         }
-        if (typed && this.adjustFocusedRange(forward ? 1 : -1)) {
+        if (typed && (this.adjustFocusedRange(forward ? 1 : -1) || this.cycleFocusedRadio(forward ? 1 : -1))) {
             event.preventDefault();
             event.stopPropagation();
             return;

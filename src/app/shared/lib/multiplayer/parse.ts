@@ -53,7 +53,13 @@ import { DEFAULT_PMD_STAT_STAGES } from '../pokemon-data/pmd-types';
 import { PMD_VARIABLE_DAMAGE } from '../pokemon-data/pmd-move-overrides';
 import { IQ_SKILLS } from '../pokemon-data/pmd-iq-data.generated';
 import { MAX_MOVES } from '../../types/pokemon';
-import type { LogLine, LogParams } from '../dungeon/turn-system/log-line';
+import {
+    LOG_SIDES,
+    LOG_TONE_NAMES,
+    type LogEntityRef,
+    type LogLine,
+    type LogParams,
+} from '../dungeon/turn-system/log-line';
 import type {
     CombatSheet,
     FloorEvent,
@@ -347,10 +353,11 @@ function vfx(value: unknown): PeerVfxHit[] | null {
         const beamKey = optional(entry['beamKey'], v => id(v));
         const beamFallbackKey = optional(entry['beamFallbackKey'], v => id(v));
         const beamShape = optional(entry['beamShape'], v => oneOf(v, ['line', 'column'] as const));
+        const anchor = optional(entry['anchor'], v => oneOf(v, ['user'] as const));
         const attacker = optional(entry['attacker'], tile);
         const target = optional(entry['target'], tile);
         if (bad(particleKey) || bad(animationType) || bad(attacker) || bad(target)) return null;
-        if (bad(fallbackKey) || bad(beamKey) || bad(beamFallbackKey) || bad(beamShape)) return null;
+        if (bad(fallbackKey) || bad(beamKey) || bad(beamFallbackKey) || bad(beamShape) || bad(anchor)) return null;
         return {
             particleKey: particleKey ?? undefined,
             fallbackKey: fallbackKey ?? undefined,
@@ -358,6 +365,7 @@ function vfx(value: unknown): PeerVfxHit[] | null {
             beamKey: beamKey ?? undefined,
             beamFallbackKey: beamFallbackKey ?? undefined,
             beamShape: beamShape ?? undefined,
+            ...(anchor ? { anchor } : {}),
             attacker: attacker ?? undefined,
             target: target ?? undefined,
         };
@@ -482,13 +490,33 @@ export function parseLogLine(raw: unknown, depth = 1): LogLine | null {
     if (depth > MAX_LOG_DEPTH || !isRecord(raw)) return null;
     const key = id(raw['key'], MAX_LOG_KEY_CHARS);
     if (!key || !LOG_KEY_NAMESPACE.test(key)) return null;
-    if (raw['params'] === undefined) return { key };
+    // An explicit tone (doc 69 §5.1) is optional; a forged one is refused.
+    const tone = optional(raw['tone'], value => oneOf(value, LOG_TONE_NAMES));
+    if (bad(tone)) return null;
+    const withTone = tone === undefined ? {} : { tone };
+    if (raw['params'] === undefined) return { key, ...withTone };
     const params = map<LogParams[string]>(raw['params'], MAX_LOG_PARAMS, value => {
         if (typeof value === 'string') return text(value, MAX_LOG_PARAM_CHARS);
         if (typeof value === 'number') return num(value);
+        if (isRecord(value) && 'ref' in value) return logEntityRef(value);
         return parseLogLine(value, depth + 1);
     });
-    return params ? { key, params } : null;
+    return params ? { key, params, ...withTone } : null;
+}
+
+/**
+ * A named entity param (doc 69 §5.1): a known side and a bounded name.
+ *
+ * A side is the SENDER's point of view: its `self` is the sender's own
+ * Pokémon, which on this screen is a peer's. So a received `self` reads as
+ * `peer` here (H9). The sender's `peer` may be us or a third player; it
+ * stays `peer`, still coloured as our team, never as a foe.
+ */
+function logEntityRef(raw: Record<string, unknown>): LogEntityRef | null {
+    const side = oneOf(raw['ref'], LOG_SIDES);
+    const name = text(raw['name'], MAX_LOG_PARAM_CHARS);
+    if (!side || name === null) return null;
+    return { ref: side === 'self' ? 'peer' : side, name };
 }
 
 const logLines = (value: unknown): LogLine[] | null =>
@@ -2033,8 +2061,10 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
     const hostFirstClear = optional(raw['hostFirstClear'], flag);
+    const storyBeat = optional(raw['storyBeat'], v => text(v));
+    const storyFloors = optional(raw['storyFloors'], v => list(v, MAX_STORY_FLOORS, entry => id(entry)));
     if (dungeonId === null || runSeed === null) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
@@ -2046,8 +2076,13 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     // A `false` is the same word as no field at all, so it is not kept: the
     // payload then reads the same whichever way the host spelled "cleared".
     if (hostFirstClear === true) payload.hostFirstClear = true;
+    if (storyBeat !== undefined) payload.storyBeat = storyBeat;
+    if (storyFloors !== undefined) payload.storyFloors = storyFloors;
     return payload;
 }
+
+/** A run start's mid-run story encounters: one dungeon holds a handful at most. */
+const MAX_STORY_FLOORS = 16;
 
 // ─── tables (doc 26 §2) ───
 
@@ -2441,6 +2476,20 @@ const coord = (value: unknown): number | null => {
 };
 const bit = (value: unknown): number | null => int(value, 0, 1);
 
+/** A registry-style id or '' (none): lower-case words joined by '-'. */
+const PRESENCE_SLUG = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
+const MAX_PRESENCE_SLUG = 64;
+const presenceSlug = (value: unknown): string | null => (isPresenceSlug(value) ? value : null);
+
+/**
+ * True for a value `dungeonId` / `placeKey` may carry. The SENDER checks it
+ * too (`PartySessionService.updateLocalStatus`): a field this parser refuses
+ * drops the whole heartbeat on every receiver, so it must never be sent.
+ */
+export function isPresenceSlug(value: unknown): value is string {
+    return typeof value === 'string' && value.length <= MAX_PRESENCE_SLUG && PRESENCE_SLUG.test(value);
+}
+
 /**
  * One parser per OPTIONAL `PeerPresence` field. The mapped type is the
  * guard: a field added to `PeerPresence` without a row here fails to
@@ -2457,6 +2506,9 @@ const PRESENCE_OPTIONAL: {
     rankTier: v => int(v, 1, RANK_TIERS.length),
     location: v => oneOf(v, PRESENCE_LOCATIONS),
     zoneId: v => text(v, MAX_PRESENCE_TEXT),
+    // Doc 69 §8.1: '' or a slug ('tiny-woods', 'the-pit', a region id).
+    dungeonId: presenceSlug,
+    placeKey: presenceSlug,
     homeOwner: v => text(v, MAX_PRESENCE_TEXT),
     homeRoom: v => text(v, MAX_PRESENCE_TEXT),
     dir: v => oneOf(v, DIR_ORDER),

@@ -1,6 +1,13 @@
 import { Injectable, computed, signal } from '@angular/core';
 import type { Signal, TemplateRef } from '@angular/core';
 
+/**
+ * Which bottom corner of the canvas an item docks to: `end` (the default,
+ * bottom-right, where every item lived until doc 69) or `start`
+ * (bottom-left: the dungeon's battle log, doc 69 §3 [F]).
+ */
+export type HudDockSide = 'end' | 'start';
+
 /** One registered dock item: a template rendered by `app-hud-dock`. */
 export interface HudDockEntry {
     /** Registration order, the tie-break between two equal `order`s. */
@@ -8,6 +15,8 @@ export interface HudDockEntry {
     readonly template: TemplateRef<unknown>;
     /** Lower is nearer the corner; the lowest is the corner item. */
     readonly order: Signal<number>;
+    /** The corner it docks to. */
+    readonly side: Signal<HudDockSide>;
 }
 
 /**
@@ -22,6 +31,16 @@ export interface HudDockEntry {
  * `calc(var(--hud-dock-block-size, 0px) / var(--ui-scale, 1))`.
  */
 export const HUD_DOCK_BLOCK_SIZE_VAR = '--hud-dock-block-size';
+
+/**
+ * The same reach for the START (bottom-left) corner's items, and how far
+ * they reach in from the left edge (doc 69 §3 [F]: the dungeon log). Screen
+ * px like the end corner's; `0px` with nothing docked there. The dungeon
+ * HUD keeps its bottom bar right of the second and its team column above
+ * the first.
+ */
+export const HUD_DOCK_START_BLOCK_SIZE_VAR = '--hud-dock-start-block-size';
+export const HUD_DOCK_START_INLINE_SIZE_VAR = '--hud-dock-start-inline-size';
 
 /**
  * The bottom-right HUD dock's registry (#3112).
@@ -50,12 +69,22 @@ export class HudDockService {
         [...this.entries()].sort((a, b) => a.order() - b.order() || a.id - b.id),
     );
 
+    /** The bottom-right corner's items, corner first. */
+    readonly endItems = computed(() => this.items().filter(item => item.side() === 'end'));
+
+    /** The bottom-left corner's items, corner first. */
+    readonly startItems = computed(() => this.items().filter(item => item.side() === 'start'));
+
     /** What `HUD_DOCK_BLOCK_SIZE_VAR` holds, for a reader in TypeScript. */
     readonly blockSize = signal(0);
 
     /** Adds `template` to the dock; the returned function takes it out again. */
-    register(template: TemplateRef<unknown>, order: Signal<number>): () => void {
-        const entry: HudDockEntry = { id: this.nextId++, template, order };
+    register(
+        template: TemplateRef<unknown>,
+        order: Signal<number>,
+        side: Signal<HudDockSide> = signal<HudDockSide>('end'),
+    ): () => void {
+        const entry: HudDockEntry = { id: this.nextId++, template, order, side };
         this.entries.update(list => [...list, entry]);
         return () => this.entries.update(list => list.filter(item => item !== entry));
     }

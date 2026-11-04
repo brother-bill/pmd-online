@@ -186,6 +186,13 @@
             </div>
         }
 
+        @case ('script') {
+            <div role="tabpanel" id="story-dev-panel-script" aria-labelledby="story-dev-tab-script" data-testid="story-dev-script">
+                <p class="hint legend" data-testid="story-dev-legend-script">{{ legend.script }}</p>
+                <app-story-script-reader [steps]="dev.timeline().steps" (jump)="play($event)" />
+            </div>
+        }
+
         @case ('dialogs') {
             <div role="tabpanel" id="story-dev-panel-dialogs" aria-labelledby="story-dev-tab-dialogs" data-testid="story-dev-dialogs">
                 <div class="toolbar">
@@ -283,6 +290,23 @@
                                 </li>
                             }
                         </ul>
+                    </section>
+                    <section class="section" aria-label="Jirachi's Week" data-testid="story-dev-jirachi-week">
+                        <h3 class="section-title">Jirachi's Week</h3>
+                        <p class="note" role="status">{{ week() ? weekText(week()!) : 'Act 2 is not registered.' }}</p>
+                        <div class="toolbar">
+                            <label class="search">
+                                <span>Day</span>
+                                <select data-testid="story-dev-week-day" [value]="'' + weekPick()" (change)="weekPick.set(+value($event))">
+                                    @for (d of weekDays; track d) {
+                                        <option [value]="'' + d">Day {{ d }}</option>
+                                    }
+                                </select>
+                            </label>
+                            <button type="button" libGameBtn variant="secondary" data-testid="story-dev-week-play" (click)="weekPlay()">Play day</button>
+                            <button type="button" libGameBtn variant="secondary" data-testid="story-dev-week-set" (click)="weekSet()">Set only</button>
+                            <button type="button" libGameBtn variant="secondary" data-testid="story-dev-week-unlock" [disabled]="!week() || week()!.played === 0 || week()!.finished" (click)="weekUnlock()">Next day now</button>
+                        </div>
                     </section>
                     <section class="section" aria-label="Clears">
                         <h3 class="section-title">Clears ({{ r.clears.length }})</h3>

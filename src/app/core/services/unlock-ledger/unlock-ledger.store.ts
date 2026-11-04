@@ -5,7 +5,7 @@ import type {
     UnlockPrereqSnapshot,
     UnlockRunRef,
 } from '@singularity/pmd-contracts';
-import { UNLOCK_LEDGER_CONFIG } from '@singularity/pmd-contracts';
+import { DEFAULT_SAVE_SLOT, UNLOCK_LEDGER_CONFIG } from '@singularity/pmd-contracts';
 import {
     DatabaseService,
     type PmdProfile,
@@ -13,6 +13,7 @@ import {
 } from '../database/database.service';
 import { backfillUnlockedIds } from '../progress/progress.service';
 import { mintId } from '../../../shared/lib/util/mint-id';
+import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 
 /**
  * The unlock audit ledger's local outbox (owner, 2026-09-21: "It should be
@@ -123,6 +124,7 @@ export class UnlockLedgerStore {
               ])
             : [];
 
+        const slot = activeSaveSlot();
         return {
             clearedIds: cap(progress?.clearedIds ?? []),
             unlockedIds: cap(unlockedIds),
@@ -132,6 +134,9 @@ export class UnlockLedgerStore {
             ...(extra.homeTier === undefined ? {} : { homeTier: extra.homeTier }),
             ...(extra.run === undefined ? {} : { run: extra.run }),
             ...(extra.prizeSource === undefined ? {} : { prizeSource: extra.prizeSource }),
+            // Which save slot, for the operator reading the ledger; slot 1 says
+            // nothing, as every row before slots did.
+            ...(slot === DEFAULT_SAVE_SLOT ? {} : { slot }),
         };
     }
 

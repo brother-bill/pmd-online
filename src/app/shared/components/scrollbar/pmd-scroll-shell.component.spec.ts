@@ -77,7 +77,8 @@ describe('PmdScrollShellComponent — a stable gutter', () => {
         expect(overflowing).toBe(fitting);
         expect(columns()).toBe(fitting);
         // A FIXED track, not auto — auto is the 0 ↔ 18px flip this removed.
-        expect(fitting).toBe('minmax(0, 1fr) 18px');
+        // Its width is the game scrollbar token (chrome px, styles.scss).
+        expect(fitting).toBe('minmax(0, 1fr) var(--pmd-scrollbar-w)');
     });
 
     it('the bar exactly fills the column it was reserved', async () => {
@@ -111,3 +112,49 @@ describe('PmdScrollShellComponent — a stable gutter', () => {
         expect(style.getPropertyValue('margin-inline-end')).toBe(`calc(-1 * ${gap})`);
     });
 });
+
+/**
+ * The bar is ngx-ui's game scrollbar (owner, 2026-11-03: scroll regions must
+ * look scrollable, with one reusable look): its width and colours are the
+ * `--lib-game-scrollbar-*` tokens every native scrollbar in the game also
+ * reads, and `thin` swaps in the slim size.
+ */
+describe('PmdScrollShellComponent — the game scrollbar look', () => {
+    @Component({
+        standalone: true,
+        imports: [PmdDialogScrollDirective, PmdScrollShellComponent],
+        template: `
+            <app-pmd-scroll-shell thin>
+                <div class="region" [appPmdDialogScroll]="true">rows</div>
+            </app-pmd-scroll-shell>
+        `,
+    })
+    class ThinHostComponent {}
+
+    it('reads its width from the lib token, thin or regular', async () => {
+        const regular = await render();
+        expect(getComputedStyle(regular.shell).getPropertyValue('--pmd-scrollbar-w').trim()).toBe(
+            'var(--lib-game-scrollbar-size, 10px)',
+        );
+
+        const fixture = TestBed.createComponent(ThinHostComponent);
+        fixture.detectChanges();
+        const shell = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-pmd-scroll-shell')!;
+        expect(shell.classList.contains('pmd-scroll-shell--thin')).toBe(true);
+        expect(getComputedStyle(shell).getPropertyValue('--pmd-scrollbar-w').trim()).toBe(
+            'var(--lib-game-scrollbar-size-thin, 6px)',
+        );
+    });
+
+    it('paints thumb and track from the shared tokens, never literals', async () => {
+        const view = await render();
+        setGeometry(view.region, 900, 300);
+        view.directive.remeasure();
+        view.fixture.detectChanges();
+        const thumb = view.bar()!.querySelector<HTMLElement>('.pmd-scrollbar-thumb')!;
+        const track = view.bar()!.querySelector<HTMLElement>('.pmd-scrollbar-track')!;
+        expect(getComputedStyle(thumb).background).toContain('var(--lib-game-scrollbar-thumb');
+        expect(getComputedStyle(track).background).toContain('var(--lib-game-scrollbar-track');
+    });
+});
+

@@ -1,0 +1,208 @@
+import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
+import type { SquareWeather } from '../../../shared/lib/story/square-weather';
+import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
+import type { CutsceneAnimationDecl, StageActor } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { bounded } from '../base/camera-fade';
+import { castLines, sceneLine, type BackdropPoint, type HeldBlack, type SceneCastMember, type SceneLine } from '../base/story-staging';
+import { BACKDROP_LOAD_TIMEOUT_MS, overBackdrop, placeStoryActor } from '../base/story-backdrops';
+import type { Act2SquareContext } from './act2-square-cutscenes';
+
+/**
+ * Act 2's Movement 3 in the square (doc 68 §2.5):
+ *
+ * - A2-3a "Two weathers": the square's weather alternates by game day
+ *   (`square-weather.ts`; the square mounts it on every entry). The scene
+ *   is the first entry after Movement 3 opens: the town complains, a note
+ *   comes from Saltlight, and the Partner points at both ends of the shore.
+ * - A2-3d "The Clash": after Kyogre and Groudon, at the Sealed Coast at
+ *   dusk. There is no Sealed Coast map, and the title screen's legendaries
+ *   are a pre-rendered film, so it is told over the coast's painting with
+ *   the three's own PMD sprites pinned on it (Kyogre in the surf, Groudon
+ *   on the rocks, Rayquaza coming down the light; art pass 2) and the
+ *   weather flaring over them. Without the painting it is plain black.
+ *
+ * Every line is a key in `ACT2_SHORE_LINES` (the Script tab imports it).
+ */
+
+export const ACT2_SHORE_CAST = {
+    kecleon: { species: 'Kecleon', dexNo: 352 },
+    persian: { species: 'Persian', dexNo: 53 },
+    kyogre: { species: 'Kyogre', dexNo: 382 },
+    groudon: { species: 'Groudon', dexNo: 383 },
+    rayquaza: { species: 'Rayquaza', dexNo: 384 },
+} as const satisfies Record<string, SceneCastMember>;
+
+export const ACT2_SHORE_DEX_NOS = Object.values(ACT2_SHORE_CAST).map(member => member.dexNo);
+
+const kecleon = sceneLine('kecleon');
+const persian = sceneLine('persian');
+const kyogre = sceneLine('kyogre');
+const groudon = sceneLine('groudon');
+const rayquaza = sceneLine('rayquaza');
+const partner = sceneLine('partner');
+const hero = sceneLine('hero');
+const narrator = sceneLine('narrator');
+
+export const ACT2_SHORE_LINES = {
+    weathers: {
+        rain: [narrator('story.act2.weathers.rain.1')],
+        sun: [narrator('story.act2.weathers.sun.1')],
+        town: [
+            kecleon('story.act2.weathers.kecleon.1', 'Angry'),
+            persian('story.act2.weathers.persian.1'),
+        ],
+        note: [narrator('story.act2.weathers.note.1'), narrator('story.act2.weathers.note.2')],
+        close: [
+            partner('story.act2.weathers.partner.1', 'Worried'),
+            hero('story.act2.weathers.hero.1'),
+            partner('story.act2.weathers.partner.2', 'Happy'),
+        ],
+    },
+    clash: {
+        open: [narrator('story.act2.clash.open.1')],
+        fight: [
+            kyogre('story.act2.clash.kyogre.1', 'Angry'),
+            groudon('story.act2.clash.groudon.1', 'Angry'),
+            narrator('story.act2.clash.fight.1'),
+        ],
+        silence: [narrator('story.act2.clash.silence.1')],
+        sky: [
+            rayquaza('story.act2.clash.rayquaza.1', 'Angry'),
+            rayquaza('story.act2.clash.rayquaza.2', 'Angry'),
+            groudon('story.act2.clash.groudon.2', 'Sad'),
+            kyogre('story.act2.clash.kyogre.2', 'Sad'),
+            rayquaza('story.act2.clash.rayquaza.3', 'Angry'),
+            rayquaza('story.act2.clash.rayquaza.4'),
+            rayquaza('story.act2.clash.rayquaza.5'),
+        ],
+        apart: [narrator('story.act2.clash.apart.1'), narrator('story.act2.clash.apart.2')],
+        close: [
+            partner('story.act2.clash.partner.1', 'Surprised'),
+            hero('story.act2.clash.hero.1'),
+            partner('story.act2.clash.partner.2', 'Determined'),
+        ],
+    },
+} as const satisfies Record<string, Record<string, readonly SceneLine[]>>;
+
+/** The weathers' colours in the dark: the sea's storm, the land's heat, the sky's green. */
+export const CLASH_LIGHT = { rain: 0x4a7dff, sun: 0xff8a3a, sky: 0x5cff9a } as const;
+
+function linesFor(ctx: Act2SquareContext): (table: readonly SceneLine[]) => StoryLine[] {
+    return castLines(ctx.script, ACT2_SHORE_CAST, ctx.speciesName);
+}
+
+/**
+ * A2-3a: the first square entry of Movement 3. The square already wears
+ * today's weather (mounted by the square itself); the scene adds nothing
+ * to the look, only the town's complaints and the note from Saltlight.
+ */
+export async function playTwoWeathers(ctx: Act2SquareContext, weather: SquareWeather): Promise<void> {
+    const say = linesFor(ctx);
+    const L = ACT2_SHORE_LINES.weathers;
+    try {
+        await ctx.say(say(weather === 'sun' ? L.sun : L.rain));
+        const shop = ctx.npcAt('shop');
+        if (shop) await ctx.director.emote(shop, '!', 600);
+        await ctx.say(say(L.town));
+        await ctx.say(say(L.note));
+        await ctx.say(say(L.close));
+    } finally {
+        ctx.restoreCamera();
+    }
+}
+
+/** The Clash's three on the coast painting (painting px): where each stands, and where it goes. */
+export const CLASH_STAGING = {
+    kyogre: { species: 'Kyogre', facing: 'right', at: { x: 72, y: 150 }, exit: { x: 72, y: 186 } },
+    groudon: { species: 'Groudon', facing: 'left', at: { x: 246, y: 130 }, exit: { x: 350, y: 130 } },
+    rayquaza: { species: 'Rayquaza', facing: 'down', at: { x: 160, y: -40 }, land: { x: 160, y: 58 }, exit: { x: 160, y: -60 } },
+} as const satisfies Record<string, { species: string; facing: Direction8; at: BackdropPoint; exit: BackdropPoint; land?: BackdropPoint }>;
+
+/** What the Clash loads before it plays (the hub passes it to `playAct2Square`). */
+export const CLASH_ANIMATIONS: CutsceneAnimationDecl = Object.values(CLASH_STAGING).map(member => ({
+    species: member.species,
+    animations: CUTSCENE_WALK_ANIMATIONS,
+}));
+
+/**
+ * Spawn a species and pin it on the painting, or null: plain black, a
+ * sprite that will not load in time (a late one is struck as it lands), or
+ * the painting gone.
+ */
+async function stageInPainting(
+    ctx: Act2SquareContext,
+    held: HeldBlack,
+    member: { species: string; facing: Direction8; at: BackdropPoint },
+    inMs: number,
+): Promise<StageActor | null> {
+    if (!held.hasBackdrop) return null;
+    let late = false;
+    const work = ctx.stage.spawn(member.species, ctx.waypoint('spawn'), { facing: member.facing }).then(actor => {
+        if (late && actor) ctx.stage.remove(actor);
+        return late ? null : actor;
+    });
+    const actor = (await bounded(work, BACKDROP_LOAD_TIMEOUT_MS)) ?? null;
+    if (!actor) {
+        late = true;
+        return null;
+    }
+    if (!(await placeStoryActor(held, actor, member.at, { inMs }))) {
+        ctx.stage.remove(actor);
+        return null;
+    }
+    return actor;
+}
+
+/** A2-3d: the Clash at the Sealed Coast, over its painting with the three on it (plain black without it). */
+export async function playClash(ctx: Act2SquareContext): Promise<void> {
+    const say = linesFor(ctx);
+    const L = ACT2_SHORE_LINES.clash;
+    const still = ctx.reducedMotion();
+    const black = await overBackdrop(ctx.scene, 'sealed-coast-clash', still ? 0 : 900);
+    const S = CLASH_STAGING;
+    const cast: StageActor[] = [];
+    const keep = (actor: StageActor | null) => {
+        if (actor) cast.push(actor);
+        return actor;
+    };
+    try {
+        ctx.playNightTheme();
+        const [kyogre, groudon] = await Promise.all([
+            stageInPainting(ctx, black, S.kyogre, still ? 0 : 600).then(keep),
+            stageInPainting(ctx, black, S.groudon, still ? 0 : 600).then(keep),
+        ]);
+        await ctx.say(say(L.open));
+        // Rain and sun across the screen at once.
+        await Promise.all([
+            black.flare(CLASH_LIGHT.rain, { peak: 0.45, inMs: still ? 0 : 500, holdMs: 300, outMs: still ? 0 : 700 }),
+            black.flare(CLASH_LIGHT.sun, { peak: 0.35, inMs: still ? 0 : 700, holdMs: 300, outMs: still ? 0 : 700 }),
+        ]);
+        await ctx.say(say(L.fight));
+        // Thunder and an earthquake, the same rumble.
+        if (!still) ctx.scene.cameras.main.shake(900, 0.008);
+        await ctx.director.wait(still ? 300 : 1200);
+        await ctx.say(say(L.silence));
+        // A roar from straight above: the sky comes down, down the light.
+        const rayquaza = keep(await stageInPainting(ctx, black, S.rayquaza, 0));
+        await Promise.all([
+            black.flare(CLASH_LIGHT.sky, { peak: 0.5, inMs: still ? 0 : 900, holdMs: 400, outMs: still ? 0 : 1200 }),
+            rayquaza ? black.moveTo(rayquaza.sprite, S.rayquaza.land, still ? 0 : 1600) : Promise.resolve(),
+        ]);
+        await ctx.say(say(L.sky));
+        // Kyogre sinks, Groudon stomps off inland, Rayquaza goes back up.
+        groudon?.driver.playWalk('right');
+        if (kyogre) void black.moveTo(kyogre.sprite, S.kyogre.exit, still ? 0 : 1400, { alpha: 0 });
+        if (groudon) void black.moveTo(groudon.sprite, S.groudon.exit, still ? 0 : 2600);
+        await ctx.say(say([L.apart[0]]));
+        if (rayquaza) void black.moveTo(rayquaza.sprite, S.rayquaza.exit, still ? 0 : 1600);
+        await ctx.say(say(L.apart.slice(1)));
+        await black.lift(still ? 0 : 900);
+        await ctx.say(say(L.close));
+    } finally {
+        black.destroy();
+        for (const actor of cast) ctx.stage.remove(actor);
+        ctx.restoreTheme();
+        ctx.restoreCamera();
+    }
+}

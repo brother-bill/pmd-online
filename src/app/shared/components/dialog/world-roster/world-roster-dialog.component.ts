@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -222,6 +223,7 @@ export class WorldRosterDialogComponent {
     protected readonly session = inject(PartySessionService);
     private readonly invites = inject(PartyInviteService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly data = inject<WorldRosterDialogData | null>(DIALOG_DATA, { optional: true });
 
     /** What a row says about the invite we sent them (doc 50 §7a.2). */
     protected readonly outcomeKeys: Record<PartyInviteOutcome, string> = {
@@ -233,8 +235,8 @@ export class WorldRosterDialogComponent {
         'no-answer': 'story.zosma.invite.status.no-answer',
     };
 
-    protected readonly rows = computed(() =>
-        buildWorldRosterRows({
+    protected readonly rows = computed(() => {
+        const rows = buildWorldRosterRows({
             roster: this.session.worldRoster(),
             selfId: this.session.worldSelfId(),
             partyWorldIds: new Set(
@@ -244,8 +246,11 @@ export class WorldRosterDialogComponent {
                     .filter(wid => wid !== ''),
             ),
             isMuted: alias => this.chat.isMuted(alias),
-        }),
-    );
+        });
+        // Opened from the dungeon gate's Invite (doc 69 §13 Q3): only the
+        // players you can ask along, never yourself or your own party.
+        return this.data?.invitableOnly ? rows.filter(row => row.canInvite) : rows;
+    });
 
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));
@@ -280,7 +285,21 @@ export class WorldRosterDialogComponent {
     }
 }
 
-/** The one way in: the Zosma row's "Who's here" and the town Tab menu. */
-export function openWorldRoster(dialogService: DialogService): void {
-    dialogService.open(WorldRosterDialogComponent);
+/** What the roster can be opened with. */
+export interface WorldRosterDialogData {
+    /** List only the players an Invite can reach (the dungeon gate's door). */
+    invitableOnly?: boolean;
+}
+
+/**
+ * The ways in: the Zosma row's "Who's here" and the town Tab menu (the
+ * whole roster), and the dungeon gate's Invite (`invitableOnly`).
+ */
+export function openWorldRoster(dialogService: DialogService, data?: WorldRosterDialogData): void {
+    // Unchanged call shape without data: the hub menu's callers pin it.
+    if (!data) {
+        dialogService.open(WorldRosterDialogComponent);
+        return;
+    }
+    dialogService.open<WorldRosterDialogComponent, WorldRosterDialogData>(WorldRosterDialogComponent, { data });
 }

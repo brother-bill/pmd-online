@@ -124,20 +124,18 @@ describe('dialog frame: the header X', () => {
             expect(controls.at(-1)).toBe(x);
         });
 
-        it('keeps a title clear of it, and the body’s own bar too when the head is empty', () => {
-            // Source-level: jsdom lays nothing out. The head pads its end by
-            // the X's column; an EMPTY head (a dialog titled in its body)
-            // takes the X's drop only while the body's scrollbar shows,
-            // which is where the X covered the bar (Controls, 2026-11-03).
+        it('sits in the header row, beside the title, while staying last in the DOM', () => {
+            // Source-level: jsdom lays nothing out. The frame is a grid whose
+            // head row is [head | close]; the X takes the close area, centred
+            // on the title, so it lines up and scales with the header
+            // (owner, 2026-11-03) rather than floating over the corner.
+            expect(FRAME_SOURCE).toMatch(/grid-template-areas:\s*'head close'\s*'body body'\s*'foot foot'/);
+            expect(FRAME_SOURCE).toMatch(/\.frame-close \{[^}]*grid-area: close;[^}]*align-self: center;/);
+            expect(FRAME_SOURCE).not.toMatch(/\.frame-close \{[^}]*position: absolute;/);
+            // Sized as chrome, never under the 24 CSS px minimum.
             expect(FRAME_SOURCE).toMatch(
-                /:host\(\.closable\) \.frame-head \{\s*padding-inline-end: var\(--pmd-frame-close-size\);/,
+                /--pmd-frame-close-size: max\(var\(--ui-target-min, 24px\), calc\(28px \* var\(--ui-chrome, 1\)\)\);/,
             );
-            expect(FRAME_SOURCE).toMatch(
-                /:host\(\.closable\.body-bar\) \.frame-head:empty \{\s*min-height: calc\(var\(--pmd-frame-close-size\) - 6px\);/,
-            );
-            // A body with nothing to scroll leaves the head collapsed.
-            const { frame } = render({ ref: { close: vi.fn() } });
-            expect(frame.classList.contains('body-bar')).toBe(false);
         });
 
         it('closes on a press', () => {

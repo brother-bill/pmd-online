@@ -12,6 +12,8 @@ import { TownRecordsService } from '../../../../core/services/town-records/town-
 import { bloomKey, emptyGardenRecord } from '../../../lib/home/garden';
 import type { PmdGardenRecord } from '../../../lib/home/garden';
 import { enText } from '../../../../../testing/en-pack';
+import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
+import type { StoryJournalRow } from '../../../lib/story/story-journal';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
@@ -48,6 +50,12 @@ function recordsStub(garden: PmdGardenRecord = emptyGardenRecord()) {
     return { garden: async () => garden };
 }
 
+/** The Story page's rows (doc 68 §3.6), as the director would hand them over. */
+const JOURNAL: StoryJournalRow[] = [
+    { id: 'act1', nameKey: 'story.campaign.act1.name', status: 'complete', done: 8, total: 8 },
+    { id: 'act2', nameKey: 'story.campaign.act2.name', status: 'in-progress', done: 3, total: 20 },
+];
+
 async function render(
     rememberedIds: TownFeatureId[],
     overheard: OverheardLine[] = [],
@@ -61,6 +69,7 @@ async function render(
             { provide: FeatureGateService, useValue: gatesStub(rememberedIds) },
             { provide: HubChatterService, useValue: { overheard: signal(overheard) } },
             { provide: TownRecordsService, useValue: recordsStub(garden) },
+            { provide: StoryDirectorService, useValue: { journal: async () => JOURNAL } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(TeamLogDialogComponent);
@@ -102,13 +111,15 @@ describe('TeamLogDialogComponent', () => {
         expect(el.textContent).toContain(enText('story.square.log.state.forgotten'));
     });
 
-    it('has a Charter/Garden/Town tablist; the Town tab shows the keyed placeholder', async () => {
+    it('has a Charter/Garden/Town/Story tablist; the Town tab shows the keyed placeholder', async () => {
         const { fixture, el } = await render([]);
         const tabs = el.querySelectorAll('[role="tablist"] [role="tab"]');
-        // Three since D4 added the Garden Ledger (doc 31 §2.1), and Town is
-        // the LAST one — asserting the index rather than the label is what
-        // makes a re-ordered strip fail here instead of in a player's hands.
-        expect(tabs.length).toBe(3);
+        // Three since D4 added the Garden Ledger (doc 31 §2.1), four since
+        // the Story page (doc 68 §3.6) joined LAST, so Town stays third:
+        // asserting the index rather than the label is what makes a
+        // re-ordered strip fail here instead of in a player's hands.
+        expect(tabs.length).toBe(4);
+        expect(tabs[3].textContent).toContain(enText('story.square.log.tab.story'));
         expect(el.querySelector('.town-placeholder')).toBeNull();
         (tabs[2] as HTMLButtonElement).click();
         fixture.detectChanges();
@@ -116,6 +127,20 @@ describe('TeamLogDialogComponent', () => {
             enText('story.square.log.town.placeholder'),
         );
         expect(el.querySelector('.feature-row')).toBeNull();
+    });
+
+    it('the Story tab lists each campaign with its state as text, and progress while in it', async () => {
+        const { fixture, el } = await render([]);
+        (el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const rows = el.querySelectorAll('.feature-row');
+        expect(rows.length).toBe(JOURNAL.length);
+        expect(rows[0].textContent).toContain(enText('story.campaign.act1.name'));
+        expect(rows[0].textContent).toContain(enText('story.square.log.story.state.complete'));
+        expect(rows[1].textContent).toContain(enText('story.square.log.story.state.in-progress'));
+        // The stub translates without params, so the progress line is its key's text.
+        expect(rows[1].querySelector('.feature-keeper')?.textContent).toContain(enText('story.square.log.story.progress'));
+        expect(rows[0].querySelector('.feature-keeper')).toBeNull();
     });
 
     it('the Town tab reprints overheard chatter as text (the a11y copy)', async () => {

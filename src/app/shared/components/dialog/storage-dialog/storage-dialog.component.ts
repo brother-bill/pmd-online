@@ -544,8 +544,8 @@ interface StorageCell {
             /* One cell size for the dialog, so the arithmetic here and the
                directive's measurement cannot drift apart. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             /* size="full", unconditionally: a grid of icons is a WORKSPACE
@@ -605,7 +605,7 @@ interface StorageCell {
             .filter-input {
                 flex: 1 1 auto;
                 max-width: 100%;
-                min-height: 24px;
+                min-height: var(--ui-target-min, 24px);
                 min-width: 0;
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.25);
@@ -818,8 +818,8 @@ interface StorageCell {
                 position: absolute;
                 top: 4px;
                 right: 4px;
-                min-width: calc(24px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-width: var(--ui-target-min, 24px);
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -894,7 +894,7 @@ interface StorageCell {
                 /* A tap's way to the moves (the hover card is off on touch):
                    stated against WCAG 2.2 AA's 24px target (2.5.8) rather
                    than left to the padding to add up to it. */
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .footer {
@@ -960,7 +960,7 @@ interface StorageCell {
             /* 24px floor against WCAG 2.2 AA's target size (2.5.8). */
             .qty-step {
                 min-width: calc(28px * var(--ui-font-scale, 1));
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
                 display: flex;
                 align-items: center;
                 justify-content: center;

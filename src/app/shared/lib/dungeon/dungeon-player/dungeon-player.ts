@@ -114,6 +114,15 @@ export class DungeonPlayer {
     /** When this returns true a UI layer (ground menu) owns input — gameplay polling pauses. */
     public isUiCaptured?: () => boolean;
     /**
+     * The HUD toolbar's "Face in place" toggle (doc 69 §3 [E], ticket H7):
+     * while it reads true the leader turns instead of walking, exactly as if
+     * Z (pad Y) were held. A level, not an edge: releasing a held Z while
+     * the toggle is on leaves the lock on.
+     */
+    public isFaceToggled?: () => boolean;
+    /** The toggle's value last frame, for its off edge. */
+    private faceToggleWas = false;
+    /**
      * Is the player's Sprint binding held on this pad or the keyboard
      * (`INPUT_ACTIONS.SPRINT` — Shift / B / pad Ⓑ by default)? Wired by the
      * scene to `HeldInputService`, which owns the bindings and the keyboard.
@@ -394,6 +403,17 @@ export class DungeonPlayer {
                         this.prevGamepadA = aPressed;
                     }
                     this.readRunHeld(gamepad, uiCaptured);
+
+                    const faceToggled = this.isFaceToggled?.() ?? false;
+                    if (faceToggled && !this.rotationLocked) {
+                        this.rotationLocked = true;
+                        this.drawRotationGrid();
+                        this.drawRotationHighlight();
+                    } else if (!faceToggled && this.faceToggleWas && this.rotationLocked) {
+                        this.rotationLocked = false;
+                        this.clearRotationOverlay();
+                    }
+                    this.faceToggleWas = faceToggled;
 
                     // A Z press swallowed mid-step fires now that we're free
                     if (

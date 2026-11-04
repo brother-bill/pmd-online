@@ -3,8 +3,10 @@ import {
     Component,
     DestroyRef,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DOCUMENT } from '@angular/common';
@@ -17,7 +19,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
-import { confirmFriendlyFire } from './friendly-fire-confirm';
+import { castMoveSlot, moveCastRefusal } from './move-cast';
 
 /** Screen positions for the four move slots (up / right / down / left). */
 type WheelDir = 'up' | 'right' | 'down' | 'left';
@@ -64,7 +66,7 @@ const PAD = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (open()) {
-        <div class="wheel-backdrop" [class.tappable]="touch()" (pointerdown)="onBackdrop($event)">
+        <div class="wheel-backdrop" [class.tappable]="tapMode()" (pointerdown)="onBackdrop($event)">
             <div
                 class="wheel"
                 role="dialog"
@@ -327,6 +329,16 @@ export class DungeonMoveWheelComponent {
     /** Phones/tablets (hover:none + pointer:coarse) — drives the latch. */
     protected readonly touch = this.inputDevice.isTouch;
 
+    /**
+     * Opened from the HUD (the phone bar's "More" card, doc 69 §7), not by
+     * a hold: there is no release to close on, so it behaves like touch: a
+     * spoke casts and closes, the backdrop or Escape cancels.
+     */
+    private readonly latched = signal(false);
+
+    /** Tap a spoke to cast, tap outside to cancel: touch, or opened from the HUD. */
+    protected readonly tapMode = computed(() => this.touch() || this.latched());
+
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));
     }
@@ -369,12 +381,12 @@ export class DungeonMoveWheelComponent {
         this.cast(dir);
         // A tap has no "release" to close on (the L/R pill's pointerup may
         // already have fired), so drop capture here.
-        if (this.touch()) this.close();
+        if (this.tapMode()) this.close();
     }
 
     /** Tap outside the spokes = cancel, the standard mobile dismiss. */
     protected onBackdrop(event: PointerEvent): void {
-        if (!this.touch()) return;
+        if (!this.tapMode()) return;
         event.preventDefault();
         event.stopPropagation();
         this.playSound('menuCancel');
@@ -398,6 +410,16 @@ export class DungeonMoveWheelComponent {
 
 
     constructor() {
+        // The HUD's ask to open (DungeonTurnStore.requestMoveWheel)
+        let seenRequests = this.store.moveWheelRequests();
+        effect(() => {
+            const requests = this.store.moveWheelRequests();
+            untracked(() => {
+                if (requests === seenRequests) return;
+                seenRequests = requests;
+                this.openLatched();
+            });
+        });
         this.document.addEventListener('keydown', this.onKeyDown, true);
         this.document.addEventListener('keyup', this.onKeyUp, true);
         this.registerPad();
@@ -408,7 +430,7 @@ export class DungeonMoveWheelComponent {
                 if (e.action === PAD.HOLD) {
                     if (e.type === 'down') {
                         this.tryOpen();
-                    } else if (!this.touch()) {
+                    } else if (!this.tapMode()) {
                         // Touch LATCHES: the L/R pill is a tap, not a hold, so
                         // closing on release would shut the wheel before a
                         // finger could reach a move. It closes on a spoke tap
@@ -476,6 +498,13 @@ export class DungeonMoveWheelComponent {
             return;
         }
         if (!this.open()) return;
+        if (key === 'escape' && this.latched()) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.playSound('menuCancel');
+            this.close();
+            return;
+        }
         const dir = KEY_TO_DIR[key];
         if (!dir) return;
         // While the wheel owns input, arrows/WASD pick a spoke, never move
@@ -485,14 +514,15 @@ export class DungeonMoveWheelComponent {
     };
 
     private readonly onKeyUp = (e: KeyboardEvent): void => {
-        if (e.key.toLowerCase() === 'q') this.close();
+        // A latched wheel (opened from the HUD) has no hold to release
+        if (e.key.toLowerCase() === 'q' && !this.latched()) this.close();
     };
 
     /** Open only when the player can actually act. */
     private tryOpen(): void {
         if (this.open()) return;
         if (!this.store.dungeonActive() || !this.store.isPlayerTurn()) return;
-        if (this.store.groundMenuOpen() || this.dialogService.hasOpenDialogs()) return;
+        if (this.store.groundMenuOpen() || this.store.hudFocusActive() || this.dialogService.hasOpenDialogs()) return;
         if (this.moveSlots().length === 0) return;
         this.casted.set(false);
         this.open.set(true);
@@ -503,6 +533,7 @@ export class DungeonMoveWheelComponent {
     private close(): void {
         // No early-return on !open(): after a cast the wheel is hidden but
         // capture is still armed — the hold release must always clear it.
+        this.latched.set(false);
         this.open.set(false);
         this.store.setMoveWheelOpen(false);
     }
@@ -511,33 +542,37 @@ export class DungeonMoveWheelComponent {
         if (this.casted()) return;
         const slot = this.moveSlots()[DIR_TO_SLOT[dir]];
         if (!slot) return;
-        // A Seal Trap shuts the slot as surely as an empty PP bar does
-        if (slot.currentPp <= 0 || slot.sealed) {
+        // The guard the move cards share (move-cast.ts): a Seal Trap shuts
+        // the slot as surely as an empty PP bar does
+        if (moveCastRefusal(slot) !== null) {
             this.playSound('menuCancel');
             return;
         }
         this.casted.set(true);
         this.playSound('menuConfirm');
-        // Room-wide moves hit teammates too (canon). Only ask when someone
-        // is genuinely standing in the blast — a Surf with nobody nearby
-        // fires without a prompt.
-        if ((slot.alliesInBlast ?? 0) > 0) {
-            this.open.set(false);
-            void confirmFriendlyFire(this.dialogService, slot.name, slot.alliesInBlast ?? 0).then(go => {
-                if (go) this.actionService.submitAction({ type: 'attack', moveName: slot.name });
-            });
-            return;
-        }
-        // Same entry the ground menu uses — fires in the current facing,
-        // respects PP / turn gate / MP round lockstep
-        this.actionService.submitAction({ type: 'attack', moveName: slot.name });
+        // Room-wide moves hit teammates too (canon): castMoveSlot asks only
+        // when someone is genuinely standing in the blast, and otherwise
+        // submits through the same entry the ground menu uses, which fires
+        // in the current facing and respects PP / turn gate / MP lockstep.
+        castMoveSlot(slot, { dialog: this.dialogService, actions: this.actionService });
         // The cast ends this hold's business: hide the wheel NOW (a lit
         // wheel that ignores presses read as broken, 2026-07-22). Input
         // capture (store.moveWheelOpen) deliberately stays on until the
         // physical hold releases — a second face-button press while the
         // trigger's still down must not leak into the ground menu or fire
         // a gameplay attack. close() clears capture on Q-up / trigger-up.
-        this.open.set(false);
+        // Opened from the HUD there is no hold to release: close outright.
+        if (this.latched()) this.close();
+        else this.open.set(false);
+    }
+
+    /**
+     * Open from the HUD (the phone bar's "More" card), latched: the same
+     * gates as a hold (the player's turn, nothing else owning input).
+     */
+    openLatched(): void {
+        this.tryOpen();
+        if (this.open()) this.latched.set(true);
     }
 
     private playSound(type: 'menuSelect' | 'menuConfirm' | 'menuCancel'): void {

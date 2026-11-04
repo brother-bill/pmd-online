@@ -19,7 +19,7 @@ describe('SceneLoadingCurtainComponent', () => {
 
     beforeEach(() => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-        vi.stubGlobal('matchMedia', () => ({ matches: false }));
+        vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }));
         TestBed.configureTestingModule({
             imports: [SceneLoadingCurtainComponent],
             providers: [
@@ -70,5 +70,17 @@ describe('SceneLoadingCurtainComponent', () => {
         await vi.advanceTimersByTimeAsync(1_000);
         await arrived;
         expect(render().querySelector('.curtain')).toBeNull();
+    });
+
+    it("puts a region's icon over the card, decorative, only when the title names a region (doc 69 R4)", () => {
+        loading.begin('DungeonScene', {
+            title: { place: { text: 'Tiny Woods' }, detail: { text: 'B2F' }, regionId: 'the-hometown-wilds' },
+        });
+        const svg = render().querySelector('.card app-region-icon svg')!;
+        expect(svg.getAttribute('data-icon')).toBe('the-hometown-wilds');
+        expect(svg.getAttribute('aria-hidden')).toBe('true');
+        loading.clear();
+        loading.begin('ClubScene', { title: { place: { key: 'story.loading.place.club' } } });
+        expect(render().querySelector('.card app-region-icon')).toBeNull();
     });
 });

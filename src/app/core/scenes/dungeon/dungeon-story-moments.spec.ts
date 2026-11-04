@@ -69,13 +69,19 @@ function makeScene(options: {
             isPit: () => mode === 'pit',
             isRaid: () => mode === 'raid',
             isDojo: () => mode === 'dojo',
+            isStoryRun: () => false,
+            runInstanceId: () => 'run-1',
+            partyStory: () => null,
             dungeon: () => ({ id: options.dungeonId }),
         },
+        session: { isActive: () => false },
         dungeonTurnStore: { floorNumber: () => options.floor },
         storyDirector: director,
         storyState: { markBeat: vi.fn(async (beat: string) => void marked.push(beat)) },
-        // Spawn in room 1 (the left strip), so the patch lands in room 2.
+        // Spawn in room 1 (the left strip), so the patch lands in room 2 —
+        // which also holds the stairs, the room the patch now prefers.
         roomIndexAt: (pos: { x: number }) => (pos.x < 4 ? 1 : 2),
+        dungeonState: { getStairLocations: () => [{ x: 6, y: 0 }] },
         buildDungeonStoryScript: async () => ({ partner: (key: string) => ({ key }) }),
         dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
     }) as DungeonScene;
@@ -118,6 +124,31 @@ describe('DungeonScene floor-enter moment — the graypatch room (A1-5)', () => 
 
         expect(director.moments).toEqual([{ kind: 'floor-enter', where: 'mt-thunder', floor: 3 }]);
         expect(graypatchOf(scene)).toBeDefined();
+        expect((graypatchOf(scene) as unknown as { roomIndex: number }).roomIndex).toBe(2);
+    });
+
+    it("taking the stairs from inside the patch still plays the exit line on the next floor", async () => {
+        const { scene, director } = makeScene({ dungeonId: 'mt-thunder', floor: 3 });
+        await enterFloor(scene);
+        const patch = graypatchOf(scene) as unknown as { update(pos: { x: number; y: number }): void };
+        const rect = { setScrollFactor: () => rect, setDepth: () => rect, setAlpha: () => rect, destroy: vi.fn() };
+        Object.assign(scene, {
+            crashReports: { reportRejection: () => () => undefined },
+            musicService: { stop: vi.fn(), play: vi.fn() },
+            cameras: { main: { width: 320, height: 180 } },
+            add: { rectangle: () => rect },
+            tweens: { add: () => ({ stop: vi.fn() }) },
+        });
+        patch.update({ x: 6, y: 0 }); // into the stairs' room — the patch
+        (scene as unknown as { dungeonTurnStore: { floorNumber: () => number } })
+            .dungeonTurnStore.floorNumber = () => 4;
+
+        await enterFloor(scene); // down the stairs without walking back out
+        await vi.waitFor(() => expect(director.played).toHaveBeenCalledOnce());
+
+        expect(director.played.mock.calls[0]![0].beat.id).toBe('act1.first-graypatch');
+        expect(graypatchOf(scene)).toBeUndefined();
+        expect(rect.destroy).toHaveBeenCalled(); // the wash went with the floor
     });
 
     it('plays the beat through the director when the player leaves the room', async () => {

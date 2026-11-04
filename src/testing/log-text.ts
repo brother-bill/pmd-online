@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+    isEntityRef,
     toLogLine,
     translateLine,
     type LogLine,
     type LogParams,
+    type LogParamValue,
 } from '../app/shared/lib/dungeon/turn-system/log-line';
 
 /**
@@ -82,4 +84,28 @@ export function pushLog(out: string[]): (key: string | LogLine, params?: LogPara
     return (key, params) => {
         out.push(logText(key, params));
     };
+}
+
+/**
+ * One param as the words it prints: an entity ref (doc 69 §5.1) is its
+ * name, anything else itself. For specs that look a line up by WHO it names
+ * and do not care which side the name is on.
+ */
+export function printedParam(value: LogParamValue | undefined): LogParamValue | undefined {
+    return value !== undefined && typeof value === 'object' && isEntityRef(value) ? value.name : value;
+}
+
+/** A line's param values, each as the words it prints (`printedParam`). */
+export function printedParams(line: LogLine): (LogParamValue | undefined)[] {
+    return Object.values(line.params ?? {}).map(printedParam);
+}
+
+/** A line with every entity ref replaced by its name: the side dropped. */
+export function withoutSides(line: LogLine): LogLine {
+    if (!line.params) return line;
+    const params: LogParams = {};
+    for (const [name, value] of Object.entries(line.params)) {
+        params[name] = printedParam(value) as LogParamValue;
+    }
+    return { ...line, params };
 }

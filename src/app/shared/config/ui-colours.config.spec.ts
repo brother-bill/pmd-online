@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PMD_GOLD, PMD_INFO } from './ui-colours.config';
+import { DHUD_LOG_DANGER, DHUD_LOG_FOE, DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from './ui-colours.config';
 
 /**
  * The guard for the UI-audit colour sweep (docs/audit/2026-09-11-ui-chrome.md
@@ -57,6 +57,15 @@ describe('semantic colour tokens (UI audit #9)', () => {
 
     it('mirrors --pmd-gold for the loading screen at the same value', () => {
         expect(PMD_GOLD).toBe(token('pmd-gold'));
+    });
+
+    it('mirrors the coloured log tokens at the same value (doc 69 §5.2)', () => {
+        expect(DHUD_LOG_FOE).toBe(token('dhud-log-foe'));
+        expect(DHUD_LOG_DANGER).toBe(token('dhud-log-danger'));
+    });
+
+    it('mirrors the HUD panel blue the move cards mix their tint into', () => {
+        expect(DHUD_PANEL_BG).toBe(token('dhud-panel-bg'));
     });
 
     it.each(['pmd-info', 'pmd-ok', 'pmd-warn'])('spells --%s only in its definition', name => {
@@ -284,15 +293,20 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         return alias ? solid(alias[1]) : rgb(value);
     }
 
-    /** An `rgba()` token laid over an opaque `under`. */
+    /** A fill token laid over an opaque `under`: an `rgba()`, or an opaque hex (alpha 1). */
     function over(name: string, under: Rgb): Rgb {
-        const parts = /^rgba\(([^)]+)\)$/.exec(raw(name))?.[1].split(',').map(Number);
-        expect(parts, `--${name} is an rgba() fill`).toHaveLength(4);
+        const value = raw(name);
+        if (/^#[0-9a-f]{6}$/i.test(value)) return rgb(value);
+        const parts = /^rgba\(([^)]+)\)$/.exec(value)?.[1].split(',').map(Number);
+        expect(parts, `--${name} is an rgba() or hex fill`).toHaveLength(4);
         const [r, g, b, a] = parts!;
         return [r, g, b].map((channel, i) => channel * a + under[i] * (1 - a)) as Rgb;
     }
 
     const PANEL = over('dhud-panel-bg', WHITE);
+    // The panel gradient's LIGHT end (panel-frame, 2026-11-03): the worst
+    // case for light text anywhere on a panel, the floor's log included.
+    const PANEL_TOP = over('dhud-panel-top', WHITE);
     const HEADER = over('dhud-header-bg', PANEL);
     const CHIP = over('dhud-chip-bg', PANEL);
     const TRACK = over('dhud-track', PANEL);
@@ -303,8 +317,12 @@ describe('dungeon HUD panel family over a pure white floor', () => {
     // (chat-widget's .line.muted .text), so its colour is the blend.
     const MUTED_TEXT_OPACITY = 0.62;
 
-    it('composites the panel to the colour its comment names', () => {
-        expect(PANEL.map(Math.round)).toEqual([38, 43, 65]);
+    // Opaque since 2026-11-04 (owner: no transparency, a richer dark blue):
+    // the floor no longer reaches the text at all.
+    it('paints the panel opaque, whatever the floor', () => {
+        expect(raw('dhud-panel-bg')).toMatch(/^#[0-9a-f]{6}$/i);
+        expect(raw('dhud-panel-top')).toMatch(/^#[0-9a-f]{6}$/i);
+        expect(over('dhud-panel-bg', [0, 0, 0])).toEqual(PANEL);
     });
 
     it('composites the log scrim to the colour the chat widget names', () => {
@@ -322,6 +340,48 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         ],
     ])('%s holds 4.5:1 on the log scrim', (_name, text) => {
         expect(contrast(text(), LOG)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    // The coloured log (doc 69 §5.2, ticket F6). Every colour a line or a
+    // bold name can take, on the log scrim and on the panel, both over a
+    // white floor. Bold names are below the 18.66px-bold large-text size, so
+    // 4.5:1, not 3:1.
+    const LOG_COLOURS: [string, string][] = [
+        ['your leader (--pmd-gold)', 'pmd-gold'],
+        ['an ally (--pmd-ok)', 'pmd-ok'],
+        ['a peer (--pmd-info)', 'pmd-info'],
+        ['a foe (--dhud-log-foe)', 'dhud-log-foe'],
+        ['a hurt or danger line (--dhud-log-danger)', 'dhud-log-danger'],
+        ['a status line (--pmd-warn)', 'pmd-warn'],
+    ];
+    it.each(LOG_COLOURS)('%s holds 4.5:1 on the log scrim and the panel, both ends', (_name, token) => {
+        expect(contrast(solid(token), LOG)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(solid(token), PANEL)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(solid(token), PANEL_TOP)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it.each(['dhud-text', 'dhud-text-dim', 'dhud-header-text', 'pmd-gold-bright'])(
+        '--%s holds 4.5:1 on the gradient’s light end',
+        token => {
+            expect(contrast(solid(token), PANEL_TOP)).toBeGreaterThanOrEqual(4.5);
+        },
+    );
+
+    // The gem divider and the gold level (2026-11-04): the level is text,
+    // the gem's body a UI part (1.4.11), each on both ends of the gradient.
+    it('holds the level gold to 4.5:1 and the gem to 3:1 on both gradient ends', () => {
+        for (const surface of [PANEL, PANEL_TOP]) {
+            expect(contrast(solid('dhud-level-text'), surface)).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(solid('dhud-gem'), surface)).toBeGreaterThanOrEqual(3);
+        }
+    });
+
+    it('keeps the foe and danger colours apart from each other and from the hp red', () => {
+        expect(raw('dhud-log-foe')).not.toBe(raw('dhud-log-danger'));
+        // Not --dhud-hp-low: that red is 3.2:1 on the log scrim, a meter
+        // colour, never text there.
+        expect(raw('dhud-log-foe')).not.toBe(raw('dhud-hp-low'));
+        expect(raw('dhud-log-danger')).not.toBe(raw('dhud-hp-low'));
     });
 
     const TEXT: [string, string, Rgb][] = [
@@ -349,7 +409,7 @@ describe('dungeon HUD panel family over a pure white floor', () => {
         expect(contrast(solid(token), surface)).toBeGreaterThanOrEqual(4.5);
     });
 
-    it.each(['dhud-hp-ok', 'dhud-hp-warn', 'dhud-hp-low', 'dhud-belly'])(
+    it.each(['dhud-hp-ok', 'dhud-hp-warn', 'dhud-hp-low', 'dhud-belly', 'dhud-exp'])(
         '--%s holds 3:1 against its track',
         token => {
             expect(contrast(solid(token), TRACK)).toBeGreaterThanOrEqual(3);

@@ -1,5 +1,5 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
-import type { LogLine, LogParamValue } from '../../../shared/lib/dungeon/turn-system/log-line';
+import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/dungeon/turn-system/log-line';
 import type { TurnMessage } from '../../../shared/lib/dungeon/turn-system/entity-types';
 import type { DojoStartPayload, RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo.config';
@@ -16,6 +16,12 @@ import {
     DEFAULT_RAMP_FLOORS,
     getDungeonById,
 } from '../../../shared/config/dungeon-registry';
+import {
+    storyDescentDungeon,
+    storyDescentFor,
+    storyDescentLevel,
+    type StoryDescentDef,
+} from '../../../shared/config/story-descents.config';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/dungeon/rng';
@@ -43,9 +49,13 @@ import {
     type DojoBout,
 } from '../../../shared/config/dojo.config';
 import { tutorialDungeonDef } from '../../../shared/config/tutorial.config';
+import { isStoryRunId, storyRun } from '../../../shared/config/story-runs.config';
+import { storyMissionTally, type PartyStoryWord, type StoryMissionTally } from '../../../shared/lib/story/party-story';
+import type { StoryRunDef } from '../../../shared/config/story-runs.config';
 import { TownRecordsService } from '../town-records/town-records.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { slotScopedKey } from '../save-slots/save-slot-pointer';
 
 /**
  * State of the active main-quest dungeon run (design doc 02).
@@ -119,6 +129,7 @@ export interface RunResume {
  * fails the shape check on read is treated as no slot at all.
  */
 export const LAST_RUN_LOG_KEY = 'pmd.dungeon.lastRunLog';
+// Per save slot (`slotScopedKey`); slot 1 keeps this bare key.
 
 /** Lines kept: what a reader can reasonably page through. */
 export const LAST_RUN_LOG_LINES = BALANCE.lastRunLogLines;
@@ -195,8 +206,8 @@ export function defaultLastRunLogStorage(): LastRunLogStorage | null {
 /** Write the slot, or clear it with null. A full or blocked quota costs the page, nothing more. */
 export function writeLastRunLog(storage: LastRunLogStorage | null, log: LastRunLog | null): void {
     try {
-        if (log) storage?.setItem(LAST_RUN_LOG_KEY, serialise(log));
-        else storage?.removeItem(LAST_RUN_LOG_KEY);
+        if (log) storage?.setItem(slotScopedKey(LAST_RUN_LOG_KEY), serialise(log));
+        else storage?.removeItem(slotScopedKey(LAST_RUN_LOG_KEY));
     } catch {
         /* see above */
     }
@@ -205,7 +216,7 @@ export function writeLastRunLog(storage: LastRunLogStorage | null, log: LastRunL
 /** Read the slot, shape-checked; null when there is nothing usable. */
 export function readLastRunLog(storage: LastRunLogStorage | null): LastRunLog | null {
     try {
-        const raw = storage?.getItem(LAST_RUN_LOG_KEY);
+        const raw = storage?.getItem(slotScopedKey(LAST_RUN_LOG_KEY));
         if (!raw || raw.length > LAST_RUN_LOG_MAX_CHARS) return null;
         const parsed: unknown = JSON.parse(raw);
         if (!isRecord(parsed) || parsed['v'] !== LAST_RUN_LOG_VERSION) return null;
@@ -247,6 +258,10 @@ function isLogLine(value: unknown, depth: number): value is LogLine {
 function isParam(value: unknown, depth: number): value is LogParamValue {
     if (typeof value === 'string') return true;
     if (typeof value === 'number') return Number.isFinite(value);
+    // An entity ref (doc 69 §5.1): a side and the name it prints.
+    if (isRecord(value) && 'ref' in value) {
+        return (LOG_SIDES as readonly unknown[]).includes(value['ref']) && typeof value['name'] === 'string';
+    }
     return depth < MAX_PARAM_DEPTH && isLogLine(value, depth + 1);
 }
 
@@ -263,6 +278,9 @@ export class DungeonRunService {
     readonly lastRunLog = this._lastRunLog.asReadonly();
 
     private readonly _dungeon = signal<DungeonDef | null>(null);
+    /** The story descent this run is (doc 68 §3.9, `story-descents.config.ts`), or null. */
+    private readonly _descent = signal<StoryDescentDef | null>(null);
+    readonly descent = this._descent.asReadonly();
     private readonly _onBossFloor = signal(false);
     /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
     private readonly _runSeed = signal<number>(0);
@@ -339,6 +357,12 @@ export class DungeonRunService {
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
+    /**
+     * A story run (`story-runs.config.ts`, doc 68 §1.2): an authored chase
+     * under its own id, never a registry dungeon. Read from the def's id, so
+     * every run start (each sets the def) clears it with no flag to reset.
+     */
+    readonly isStoryRun = computed(() => isStoryRunId(this._dungeon()?.id));
 
     /**
      * Which entry rule governs this run's levels. Only an `'expedition'` —
@@ -347,6 +371,7 @@ export class DungeonRunService {
      */
     capRunKind(): CapRunKind {
         if (this.isTutorial()) return 'tutorial';
+        if (this.isStoryRun()) return 'story';
         if (this.isPit()) return 'pit';
         if (this.isRaid()) return 'raid';
         if (this.isDojo()) return 'dojo';
@@ -361,7 +386,7 @@ export class DungeonRunService {
      */
     notePartyPresence(present: boolean): void {
         this._partyPresent = present;
-        if (present && this.isActive() && !this.isTutorial()) this._partyRun.set(true);
+        if (present && this.isActive() && !this.isTutorial() && !this.isStoryRun()) this._partyRun.set(true);
     }
 
     /**
@@ -398,6 +423,8 @@ export class DungeonRunService {
         this._missionPlan = null;
         this._sharedMissions = null;
         this._hostFirstClear = false;
+        this._partyStory = null;
+        this._descent.set(null);
         this._dungeon.set(def);
         this._onBossFloor.set(false);
         this._tutorial.set(false);
@@ -433,6 +460,8 @@ export class DungeonRunService {
         this._sparring.set(null);
         this._dojoUnrestricted.set(unrestricted);
         this._hostFirstClear = false;
+        this._partyStory = null;
+        this._descent.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
         this.resetRested(false);
@@ -521,6 +550,8 @@ export class DungeonRunService {
         this._sparring.set(null);
         this._raidWeekKey.set(week.weekKey);
         this._hostFirstClear = false;
+        this._partyStory = null;
+        this._descent.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
         this.resetRested(false);
@@ -537,6 +568,29 @@ export class DungeonRunService {
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(false);
         this.resetRested(false);
+    }
+
+    /**
+     * Enter a story run (doc 68 §1.2: Team Rascal's chase), solo, like the
+     * tutorial: no missions, no quicksave, no party, no Well rested. False
+     * for an id `story-runs.config.ts` does not declare.
+     */
+    startStoryRun(id: string, runSeed?: number): boolean {
+        const story = storyRun(id);
+        if (!story) return false;
+        this.endRun();
+        this._joinFloor = null;
+        this._dungeon.set(story.def);
+        this._dojoUnrestricted.set(false);
+        this._runSeed.set(this.seedForNewRun(runSeed));
+        this._partyRun.set(false);
+        this.resetRested(false);
+        return true;
+    }
+
+    /** The active story run's declaration, or undefined outside one. */
+    storyRun(): StoryRunDef | undefined {
+        return storyRun(this._dungeon()?.id);
     }
 
     /** The ISO week key of the active raid run (null outside a raid). */
@@ -565,7 +619,7 @@ export class DungeonRunService {
      * under the same cap as the party it is rejoining.
      */
     describeForParty(floor: number): RunStartPayload | null {
-        if (this.isDojo() || this.isTutorial()) return null;
+        if (this.isDojo() || this.isTutorial() || this.isStoryRun()) return null;
         const def = this._dungeon();
         if (!def) return null;
         const dungeonId = this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
@@ -576,6 +630,13 @@ export class DungeonRunService {
         if (weekKey !== null) payload.raidWeekKey = weekKey;
         if (this.hostFirstClear()) payload.hostFirstClear = true;
         if (this.partyVotesEnabled()) payload.partyVoteVersion = 1;
+        // A rejoiner plays the same scene as the party it rejoins.
+        const story = this.partyStory();
+        if (story) payload.storyBeat = story.beat ?? '';
+        if (story?.floors) payload.storyFloors = [...story.floors];
+        // A solo descent a member joins late: the joiner caps the same way.
+        const descent = this._descent();
+        if (!story && descent) payload.storyBeat = descent.beat;
         return payload;
     }
 
@@ -589,6 +650,8 @@ export class DungeonRunService {
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._hostFirstClear = false;
+        this._partyStory = null;
+        this._descent.set(null);
         this._runSeed.set(this.seedForNewRun(runSeed));
         this._partyRun.set(this._partyPresent);
         this.resetRested(false);
@@ -618,6 +681,7 @@ export class DungeonRunService {
 
     endRun(): void {
         this._dungeon.set(null);
+        this._descent.set(null);
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
@@ -630,6 +694,7 @@ export class DungeonRunService {
         this._missionPlan = null;
         this._sharedMissions = null;
         this._hostFirstClear = false;
+        this._partyStory = null;
         this.resetRested(false);
     }
 
@@ -763,6 +828,83 @@ export class DungeonRunService {
         return this._hostFirstClear && this.capRunKind() === 'expedition';
     }
 
+    /**
+     * The starter's word on this run's story (doc 68 §3.8,
+     * `RunStartPayload.storyBeat`): the boss beat the starter's save plays,
+     * and whether this client IS the starter. Null solo, and for a follower
+     * of a starter too old to say, where each save decides for itself. Every
+     * run start clears it, like `hostFirstClear`.
+     */
+    private _partyStory: PartyStoryWord | null = null;
+
+    setPartyStory(word: PartyStoryWord | null): void {
+        this._partyStory = word;
+        // The starter's boss beat decides the descent for every member, so
+        // a party walks the same number of floors (doc 71 §16.1).
+        this.applyStoryDescent(word?.beat ?? null);
+    }
+
+    /**
+     * Make this run a story descent (doc 68 §3.9) when `beat` is the boss
+     * beat one is declared for, or the dungeon's full depth when it is not.
+     * Only an expedition of a registry dungeon is ever capped; idempotent,
+     * so the solo launch and the party word may both say it.
+     */
+    applyStoryDescent(beat: string | null): void {
+        const current = this._dungeon();
+        if (!current || this.capRunKind() !== 'expedition') return;
+        const source = getDungeonById(current.id);
+        if (!source) return;
+        const descent = storyDescentFor(source.id, beat) ?? null;
+        this._descent.set(descent);
+        this._dungeon.set(descent ? storyDescentDungeon(source, descent) : source);
+    }
+
+    /** Only an expedition carries story: a raid, the pit, a dojo bout and a story run never do. */
+    partyStory(): PartyStoryWord | null {
+        return this.capRunKind() === 'expedition' ? this._partyStory : null;
+    }
+
+    /**
+     * A mid-run story encounter was freed (or waved at) this run: drop it
+     * from the starter's word, so a rejoiner (`describeForParty`) and a
+     * same-floor rebuild never stage it again.
+     */
+    settleFloorBeat(beatId: string): void {
+        const word = this._partyStory;
+        if (!word?.floors?.includes(beatId)) return;
+        this._partyStory = { ...word, floors: word.floors.filter(id => id !== beatId) };
+    }
+
+    /**
+     * The floors this client has entered in this run (doc 68 §3.8): a guest's
+     * story credit is its share of them. Keyed by the run's shared identity
+     * (`runInstanceId`), NOT reset by a run start, so a guest who drops and
+     * rejoins the same run keeps the floors it already did. `firstFloor` is
+     * where this client met the run: the resume floor for a resumed run,
+     * floor 1 for a fresh one, and floor 1 for a cold join too (a member who
+     * walked in late did not do the floors before it).
+     */
+    private _floorTally: { runId: string; firstFloor: number; floors: Set<number> } | null = null;
+
+    /** The scene entered a floor of this run (`DungeonScene.beginFloorEntry`). */
+    notePresentOnFloor(floor: number): void {
+        const runId = this._runInstanceId;
+        if (!runId) return;
+        if (this._floorTally?.runId !== runId) {
+            const firstFloor = this._joiningInProgress ? 1 : Math.min(floor, this.peekResumeFloor());
+            this._floorTally = { runId, firstFloor, floors: new Set() };
+        }
+        this._floorTally.floors.add(floor);
+    }
+
+    /** This client's share of the run's floors up to `bossFloor` (`storyMissionTally`). */
+    storyTally(bossFloor: number): StoryMissionTally {
+        const tally = this._floorTally;
+        if (!tally || tally.runId !== this._runInstanceId) return storyMissionTally(new Set(), 1, bossFloor);
+        return storyMissionTally(tally.floors, tally.firstFloor, bossFloor);
+    }
+
     /** Mixed-build bridge; new party runs carry owner-aware missionPlan. */
     setSharedMissions(missions: Mission[] | null): void {
         this._sharedMissions = missions;
@@ -808,6 +950,8 @@ export class DungeonRunService {
         // Raids sit at a fixed endgame DL regardless of the week's skin, so
         // the mode stays a wall instead of tracking story progress.
         if (this.isRaid()) return RAID_DUNGEON_LEVEL;
+        const descent = this._descent();
+        if (descent) return storyDescentLevel(descent);
         const def = this._dungeon();
         return def ? dungeonLevel(def.index) : 1;
     }
@@ -856,9 +1000,11 @@ export class DungeonRunService {
         if (this.isTutorial()) return [];
         const def = this._dungeon();
         if (!def) return [];
-        const table = DUNGEON_SPAWN_TABLES[def.id] ?? [];
-        // A raid keeps its source's id (and so its bands) at RAID_FLOORS deep.
-        const source = this.isRaid() ? getDungeonById(def.id) : undefined;
+        // A story run has its own small pool; the generated tables are keyed by registry ids.
+        const table = storyRun(def.id)?.pool ?? DUNGEON_SPAWN_TABLES[def.id] ?? [];
+        // A raid keeps its source's id (and so its bands) at RAID_FLOORS deep;
+        // a story descent its own dungeon's, at the descent's depth.
+        const source = this.isRaid() || this._descent() ? getDungeonById(def.id) : undefined;
         const band =
             floor === undefined || !source ? floor : bandFloorFor(floor, def.floors, source.floors);
         return table

@@ -12,7 +12,7 @@ import { StatusEngine } from './status-engine';
 import { PPTracker } from './pp-tracker';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
-import { toLogLine, type LogLine, type LogParams } from './log-line';
+import { entityRef, toLogLine, type LogLine, type LogParams } from './log-line';
 
 /**
  * "Restore which move?" — the engine half (owner, 2026-09-22).
@@ -147,7 +147,7 @@ describe('Elixir — the chosen move is the one that fills', () => {
         expect(h.count('elixir')).toBe(0);
         expect(h.logged).toContainEqual({
             key: 'dungeon.log.item.pp-one',
-            params: { name: 'Charmander', item: 'Elixir', move: 'Ember' },
+            params: { name: entityRef('self', 'Charmander'), item: 'Elixir', move: 'Ember' },
         });
     });
 
@@ -248,7 +248,7 @@ describe('Elixir — a pick that no longer applies is refused, never redirected'
         ).toBe(false);
         expect(h.logged).toContainEqual({
             key: 'dungeon.log.item.pp-move-gone',
-            params: { name: 'Charmander', move: 'Solar Beam' },
+            params: { name: entityRef('self', 'Charmander'), move: 'Solar Beam' },
         });
         expect(h.count('elixir')).toBe(1);
     });

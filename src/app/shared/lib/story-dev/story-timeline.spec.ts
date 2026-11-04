@@ -203,15 +203,42 @@ describe('the shipped story line', () => {
         expect(timeline.unreached).toEqual([]);
         const played = new Set(timeline.steps.flatMap(step => step.adds.beats));
         for (const campaign of campaigns) {
-            for (const beat of campaign.beats) expect(played.has(beat.id), beat.id).toBe(true);
+            for (const beat of campaign.beats) {
+                // The dragon pick (doc 70 §7.2): the rival of a played dragon is never due.
+                if (beat.excludes?.some(id => played.has(id))) continue;
+                expect(played.has(beat.id), beat.id).toBe(true);
+            }
             expect(played.has(campaign.completionBeat!), campaign.completionBeat).toBe(true);
         }
     });
 
-    it('opens on the beach and ends on Lugia', () => {
+    it('opens on the beach, closes Act 1 on Lugia and Act 2 at the old well, then its epilogue', () => {
         expect(stepId(timeline.steps[0])).toBe('beat:act1.awakening');
         expect(stepId(timeline.steps[1])).toBe('beat:act1.tutorial');
-        expect(stepId(timeline.steps[timeline.steps.length - 1])).toBe('beat:act1.lugia');
+        const ids = timeline.steps.map(stepId);
+        const lugia = ids.indexOf('beat:act1.lugia');
+        expect(lugia).toBeGreaterThan(0);
+        // Nothing of Act 2 comes before Act 1 is over.
+        expect(ids.slice(0, lugia).some(id => id.includes('act2.'))).toBe(false);
+        // Act 2 ends at the old well; only its epilogue (A2-5e) and Act 3 come after.
+        const well = ids.indexOf('beat:act2.old-well');
+        expect(well).toBeGreaterThan(lugia);
+        // Clears on the way (Act 3's dungeons) are steps too; every BEAT after the well is the epilogue's or Act 3's.
+        const beatsAfter = ids.slice(well + 1).filter(id => id.startsWith('beat:'));
+        expect(beatsAfter.filter(id => !id.includes('act2.epilogue.') && !id.includes('act3.') && !id.includes('act4.') && !id.startsWith('beat:epilogue.'))).toEqual([]);
+        expect(ids.slice(well + 1).length).toBeGreaterThan(0);
+        // Act 3 opens on the square's stutter, after the Kecleon dinner, and ends at the map, then its epilogue.
+        const skips = ids.indexOf('beat:act3.square-skips');
+        expect(skips).toBeGreaterThan(ids.indexOf('beat:act2.epilogue.kecleon-dinner'));
+        const map = ids.indexOf('beat:act3.map');
+        expect(map).toBeGreaterThan(skips);
+        expect(ids.slice(map + 1).filter(id => id.startsWith('beat:') && !id.includes('act3.epilogue.') && !id.includes('act2.epilogue.') && !id.includes('act4.') && !id.startsWith('beat:epilogue.'))).toEqual([]);
+        // Act 4 opens on Two seats, after Charizard's letter and the charter, and ends on the return, then its epilogue.
+        const twoSeats = ids.indexOf('beat:act4.two-seats');
+        expect(twoSeats).toBeGreaterThan(ids.indexOf('beat:act3.epilogue.charter'));
+        const ret = ids.indexOf('beat:act4.return');
+        expect(ret).toBeGreaterThan(twoSeats);
+        expect(ids.slice(ret + 1).filter(id => id.startsWith('beat:') && !id.startsWith('beat:epilogue.'))).toEqual([]);
     });
 
     it('holds each step to its dependency chain: every beat and clear the chain names is in the state before it', () => {

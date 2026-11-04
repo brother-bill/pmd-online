@@ -25,6 +25,7 @@ import {
     type ResetMigration,
     type SaveDatabaseOpenError,
 } from './open-save-database';
+import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
 import type { PmdPickupsRecord } from '../../../shared/lib/home/camp-pickups';
@@ -915,7 +916,12 @@ export class DatabaseService {
         return (this.saveOperations ?? Promise.resolve()).then(() => undefined);
     }
 
-    private readonly DB_NAME = 'pmd_online_db';
+    /**
+     * The active save slot's database (`save-slot-pointer.ts`), fixed for the
+     * life of the page: slot 1 is `pmd_online_db`, as it always was, and a
+     * switch to another slot reloads rather than reopening.
+     */
+    private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
     /** One storage for the life of the service: `recreate` removes through the same one. */
     private readonly storage = wrappedValidateAjvStorage({
         storage: getRxStorageDexie(),

@@ -431,19 +431,20 @@ describe('ground menu — Right never confirms, Left never backs out', () => {
     it('Right in Throw does not throw', () => {
         const view = render(ITEMS.slice(0, 3));
         view.key('Tab');
-        view.key('ArrowDown');
-        view.key('ArrowDown');
-        view.key('Enter');
+        // The Throw page has no main-page row since 2026-11-03 (throw-only
+        // ammunition opens it); open it the way that path does.
+        (view.fixture.componentInstance as unknown as { openThrow(): void }).openThrow();
+        view.fixture.detectChanges();
         expect(view.title()).toMatch(/^Throw/);
         view.key('ArrowRight');
         view.press('dungeonGroundMenuRight');
         expect(view.submitted).toEqual([]);
     });
 
-    it('Right on the main page does not Wait, and on Moves does not attack', () => {
+    it('Right on the main page does not open a row, and on Moves does not attack', () => {
         const view = render();
         view.key('Tab');
-        down(view, 3); // Wait
+        down(view, 2); // Party
         view.key('ArrowRight');
         view.press('dungeonGroundMenuRight');
         expect(view.submitted).toEqual([]);

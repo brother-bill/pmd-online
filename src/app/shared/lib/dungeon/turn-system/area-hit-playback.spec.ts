@@ -17,6 +17,7 @@ import type { PPTracker } from './pp-tracker';
 import { STATUS_META } from './status-engine';
 import { hitLogGroups } from './replicated-hits';
 import { TurnEngine, type PlayerStrike } from './turn-engine';
+import { printedParams } from '../../../../../testing/log-text';
 
 /**
  * An area move's hits, played one target at a time (doc 07 §3.5, #3268):
@@ -143,7 +144,7 @@ function harness(
 
 /** When each foe's lines reached the log: every line that names it. */
 function logTimes(log: { at: number; line: LogLine }[], species: string): number[] {
-    return [...new Set(log.filter(({ line }) => Object.values(line.params ?? {}).includes(species)).map(e => e.at))];
+    return [...new Set(log.filter(({ line }) => printedParams(line).includes(species)).map(e => e.at))];
 }
 
 describe('area moves: playback one target at a time', () => {
@@ -182,7 +183,7 @@ describe('area moves: playback one target at a time', () => {
         }
 
         // The log reads in hit order, each target's lines together.
-        const owner = (line: LogLine) => h.foes.findIndex(f => Object.values(line.params ?? {}).includes(f.speciesName));
+        const owner = (line: LogLine) => h.foes.findIndex(f => printedParams(line).includes(f.speciesName));
         const owners = h.log.map(e => owner(e.line)).filter(i => i >= 0);
         expect(owners).toEqual([...owners].sort());
         expect(new Set(owners)).toEqual(new Set([0, 1, 2]));
@@ -297,7 +298,7 @@ describe('area moves in a party: each hit with its own lines', () => {
     });
 
     const names = (lines: readonly LogLine[]) =>
-        new Set(lines.flatMap(line => Object.values(line.params ?? {}).filter(v => typeof v === 'string')));
+        new Set(lines.flatMap(line => printedParams(line).filter(v => typeof v === 'string')));
 
     it("a mirrored strike's hits carry logTo, and each group is that target's lines", async () => {
         const h = harness([{ x: 6, y: 5 }, { x: 5, y: 3 }, { x: 8, y: 8 }]);

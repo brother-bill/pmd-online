@@ -207,3 +207,83 @@ describe('TutorialMemoryRoom', () => {
         room.destroy();
     });
 });
+
+describe('TutorialMemoryRoom — the memory room\'s soft graypatch', () => {
+    /** The setup scene plus what the fallback wash draws through. */
+    function washSetup() {
+        const ctx = setup();
+        const rects: { alpha: number; destroyed: boolean }[] = [];
+        const tweens: { value: number; onComplete?: () => void; targets: { value: number } }[] = [];
+        Object.assign(ctx.deps.scene, {
+            cameras: { main: { width: 320, height: 180 } },
+            add: {
+                rectangle: () => {
+                    const rect = {
+                        alpha: 1, destroyed: false,
+                        setScrollFactor: () => rect, setDepth: () => rect,
+                        setAlpha: (a: number) => ((rect.alpha = a), rect),
+                        destroy: () => void (rect.destroyed = true),
+                    };
+                    rects.push(rect);
+                    return rect;
+                },
+            },
+            tweens: {
+                ...(ctx.deps.scene as unknown as { tweens: object }).tweens,
+                add: (cfg: (typeof tweens)[number]) => (tweens.push(cfg), { stop: vi.fn() }),
+            },
+        });
+        const land = (i: number) => {
+            const tw = tweens[i]!;
+            tw.targets.value = tw.value;
+            tw.onComplete?.();
+        };
+        return { ...ctx, rects, tweens, land };
+    }
+
+    it('washes partway while the leader is inside, and gives it back outside', () => {
+        const { room, rects, tweens, land } = washSetup();
+        room.trackLeader(true);
+        land(0);
+        expect(room.roomWash?.amount).toBeGreaterThanOrEqual(0.5);
+        expect(room.roomWash?.amount).toBeLessThanOrEqual(0.6);
+        room.trackLeader(true); // no re-trigger while still inside
+        expect(tweens).toHaveLength(1);
+        room.trackLeader(false);
+        land(1);
+        expect(room.roomWash?.active).toBe(false);
+        expect(rects[0]!.destroyed).toBe(true);
+        room.destroy();
+    });
+
+    it('heals over ~2s as the child agrees to go home, and stays healed', async () => {
+        const { room, floor, say, tweens, land } = washSetup();
+        room.trackLeader(true);
+        land(0);
+        await room.start();
+        await room.update(floor.approachAt);
+        const lines = say.mock.calls[0]![0] as StoryLine[];
+        const agree = lines.find(line => line.text === TUTORIAL_LINES.room.childHome)!;
+        // Nothing heals until that line is on screen
+        expect(tweens).toHaveLength(1);
+        agree.onShow?.();
+        expect(tweens).toHaveLength(2);
+        expect((tweens[1] as unknown as { duration: number }).duration).toBe(2000);
+        expect(tweens[1]!.value).toBe(0);
+        land(1);
+        await Promise.resolve();
+        expect(room.roomWash).toBeUndefined();
+        room.trackLeader(false);
+        room.trackLeader(true); // healed for good: no new wash
+        expect(room.roomWash).toBeUndefined();
+        room.destroy();
+    });
+
+    it('destroy takes the wash down', () => {
+        const { room, rects } = washSetup();
+        room.trackLeader(true);
+        room.destroy();
+        expect(rects[0]!.destroyed).toBe(true);
+        expect(room.roomWash).toBeUndefined();
+    });
+});

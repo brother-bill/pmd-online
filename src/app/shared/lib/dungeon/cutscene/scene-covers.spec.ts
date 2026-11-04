@@ -42,25 +42,33 @@ describe('measureHudCovers', () => {
     function place(tag: string, rect: { left: number; top: number; width: number; height: number }): void {
         const region = document.createElement('div');
         region.className = 'hud-region';
-        const el = document.createElement(tag);
+        const [name, cls] = tag.split('.');
+        const el = document.createElement(name);
+        if (cls) el.className = cls;
         el.getBoundingClientRect = () => DOMRect.fromRect({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
         region.append(el);
         document.body.append(region);
     }
 
-    it('measures the status panel, the minimap and the party rail inside their regions', () => {
-        place('app-dungeon-status-panel', { left: 16, top: 16, width: 300, height: 64 });
-        place('app-dungeon-minimap', { left: 16, top: 88, width: 336, height: 192 });
-        place('app-party-sidebar', { left: 1644, top: 16, width: 260, height: 120 });
+    it('measures the party panel, the floor pill and the minimap inside their regions (doc 69 §3)', () => {
+        place('section.side-panel', { left: 16, top: 16, width: 300, height: 140 });
+        place('app-dungeon-floor-pill', { left: 860, top: 16, width: 200, height: 32 });
+        place('app-dungeon-minimap', { left: 1528, top: 16, width: 376, height: 256 });
         expect(measureHudCovers(document)).toEqual([
-            { left: 16, top: 16, width: 300, height: 64 },
-            { left: 16, top: 88, width: 336, height: 192 },
-            { left: 1644, top: 16, width: 260, height: 120 },
+            { left: 16, top: 16, width: 300, height: 140 },
+            { left: 860, top: 16, width: 200, height: 32 },
+            { left: 1528, top: 16, width: 376, height: 256 },
         ]);
     });
 
+    it('never measures the bottom bar: it folds for a scene, under the story box', () => {
+        place('app-dungeon-move-cards', { left: 400, top: 900, width: 300, height: 150 });
+        place('app-dungeon-minimap', { left: 1528, top: 16, width: 376, height: 256 });
+        expect(measureHudCovers(document)).toEqual([{ left: 1528, top: 16, width: 376, height: 256 }]);
+    });
+
     it('skips a piece with no box (not rendered yet, or display: none)', () => {
-        place('app-dungeon-status-panel', { left: 16, top: 16, width: 300, height: 64 });
+        place('section.side-panel', { left: 16, top: 16, width: 300, height: 64 });
         place('app-dungeon-minimap', { left: 0, top: 0, width: 0, height: 0 });
         expect(measureHudCovers(document)).toHaveLength(1);
     });

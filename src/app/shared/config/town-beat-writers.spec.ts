@@ -33,10 +33,12 @@ const SCENE_WRITERS: Readonly<Record<string, { file: string; marks: string }>> =
         file: 'core/services/restaurant/restaurant-records.service.ts',
         marks: "getTownFeature('restaurant').beat",
     },
+    'square.oldwell': { file: 'core/scenes/hub-world/hub-world.scene.ts', marks: "getTownFeature('oldwell').beat" },
 };
 
 /** Gate beats of acts that are designed but not written: doors that are shut on purpose for now. */
-const FUTURE_ACT_BEATS: readonly string[] = ['act2.rayquaza-summons', 'act3.the-road-north', 'cipher.scholars-hired'];
+// `act3.the-road-north` left this list when Act 3's campaign declared it (doc 70 A3-7a).
+const FUTURE_ACT_BEATS: readonly string[] = ['cipher.scholars-hired'];
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const SRC = join(nodeProcess?.cwd() ?? '', 'src/app');

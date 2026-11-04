@@ -1,0 +1,2234 @@
+# 68: The four-act spine, and Act 2 "The Toll"
+
+_Provenance: written 2026-11-03 in an operator session, from the owner's
+answers to the doc 61 story audit the same day; revised the same day with
+the owner's review (§0.1). **Act 2 is APPROVED with the owner's edits
+(§0.1), which this revision folds in. Act 3 is not built until Act 2 is
+in the game and the owner has played it.** English only for new acts. This doc supersedes doc 13 §6's eight act
+tables and doc 20 §3's Keeper-per-dungeon plan. Doc 13's premise, leads,
+antagonist, ending and voice rules (§1–3, §7–9, §11–14) still stand.
+**Acts 3 and 4 are now played out at Act 2's depth in [doc 70](70-act-3-playout.md)
+and [doc 71](71-act-4-playout.md)** (2026-11-03, draft, awaiting owner
+approval); the outline in §1.3's last section points to them and was
+brought in line with them._
+
+**How to read this.** §1 is the whole first campaign on one page. §2 is the
+Act 2 playout: every scene, where it is, what it looks and sounds like,
+the lines that set its voice, and the choices. §3 lists the systems Act 2
+needs that do not exist yet. §4 is campaigns after this one. §5 is the
+region visits. §6 is legendary recruitment. §7 is the folklore this draws
+on. §8 is the questions only the owner can answer. Acts 3 and 4 are played
+out in docs 70 and 71; §1 here keeps only their outline.
+
+---
+
+## §0 What the owner decided (2026-11-03)
+
+- **Thesis kept, and sharpened.** "The difference between love that binds
+  and love that lets go." It should land for older players who have lost
+  someone: the memories are precious, and if you could go back and change
+  things, you would not, because that would cost you the memories.
+- **Four acts, not eight.** The first campaign is ~30–40 dungeons and its
+  ending is reachable. It is not the end of the game: other campaigns follow.
+- **Not every legendary is used.** The dex-order gauntlet is a fallback for
+  a Keeper with nothing to say, not the plan.
+- **Intertwined, not one Keeper per dungeon.** Keepers interrupt each other,
+  fight each other, remember the team, and turn up in town. Not every
+  dungeon has to be cleared for the story to move.
+- **Each new area gets its own cast and map.** Region maps are visitable,
+  multiplayer rooms.
+- **Cutscenes use what we have**: the day/night/evening cycle, fades to
+  black over ambient sound, the title screen's legendary animations, the
+  camp and friend-area paintings. Where art is missing, a black screen with
+  narrated subtitles is acceptable.
+- **Sound**: ElevenLabs for ambience and scene sound (waves, leaves, springs,
+  lava, wind), not for move effects.
+- **Square Remembers order**: charter, then chat badge and plot, then pond
+  (after Frosty Forest), then yard (after Mt. Thunder), then post.
+
+### §0.1 The owner's review of this doc (2026-11-03, second pass)
+
+- **Act 2 approved.** Dialog will be tuned later in the dev story board's
+  previewer; build it.
+- **The thesis is wider than grief.** "Love that binds vs love that lets
+  go" also means partners who separate and friends who part over their
+  differences. Every act carries one of those stories too (§1, the second
+  mirror table).
+- **The game must be completable with no server.** Server-time mechanics
+  (Jirachi) are welcome, but every one needs a local path (§3.7). Real-time
+  waits are allowed **two or three times in the whole campaign**, never more,
+  and each is a few hours to a few days that the story makes worth it.
+- **Jirachi matters more**, and nothing in the story is missable (§2.6,
+  rewritten as "Jirachi's Week").
+- **Legendaries need personalities**, not one shared oracle voice. A
+  signature sound each (One Piece style: a laugh, a growl, a yawn), and
+  lines that think out loud instead of every sentence being a revelation.
+  Rayquaza's lines were the example to avoid. Voice sheets: §2.10.
+- **A great betrayal**, Explorers-of-Sky size: the kind ally who is
+  secretly working for the enemy, and the "villains" who were secretly
+  good. Set up in Act 2, paid off in Act 3 (§1.1).
+- **Bosses who are not legendaries**: thugs, rivals and townsfolk carry
+  story too, and the townsfolk are woven into the plot as it moves (§1.2).
+- **Multiplayer**: the host's state always drives the scene; a guest gets
+  credit by the rules in §3.8, and an act never finishes until every key
+  scene has been witnessed.
+- **Story descent**: yes, capped at 40, but the game says there is more
+  below, and long dungeons get something special halfway down (§3.9).
+- **Act 3's refusal is the Partner's** (the player chooses how they say it).
+- **The hero's own loss** (Act 4, Calyrex): "someone who used to do a little
+  dance when they ate something delicious." Otherwise unspecified.
+- **Team Rascal**: Sableye, Zangoose, Nib the Shuppet, approved, as long as
+  each species suits what it does.
+- **Jirachi's days run on the server clock** (with the local fallback).
+- **Recruitment numbers in §6 approved.**
+- **Festival music**: no preference; pick from the library.
+- **Save slots** (a second save after the first campaign) only if it needs
+  no database migration (feasibility study pending).
+- **UI**: a new in-dungeon HUD and Dungeon Gate after the owner's two
+  reference images, with region icons: doc 69.
+
+---
+
+## §1 The first campaign: *The Answered Wish*, in four acts
+
+One sentence each, then the dungeons. **Bold** dungeons are required for the
+act to finish; the rest are optional but read by the story when done.
+
+| Act | Name | Job | Regions | Dungeons (required / total) |
+|---|---|---|---|---|
+| 1 | **Wake Up** (shipped) | Fall in love with the world before we threaten it. | Hometown Wilds, the first two doors of the Sealed Coast | 7 / 10 |
+| 2 | **The Toll** | The amnesia gets a price, the Partner gets a secret, and the Keepers stop being alone. | The Sealed Coast, the Spine of the Sky | 10 / 15 |
+| 3 | **Not Chosen. Called.** | The temptation to undo the past, refused; the town learns what the Silence takes. | The Riven Hours, then the Northern Reach (Wyvern Hill or Far Amp Plains, Vast Ice Mountain) | 8 / 11 |
+| 4 | **The Silent Chasm** | The answer to Azelf's question; a farewell; a return. | The Hollow Crown (Apple Woods, Tiny Meadow) and the World's Edge, by the road the Act 3 map opens (the `the-map-road` thread, doc 71 §1) | 6 / 8 |
+| | | | | **31 required / 44 total** |
+
+### The spine in a paragraph
+
+A lonely Partner wished at the old well for someone to remember with them,
+and the player came up out of the well with no memories (doc 13 §2). Act 1
+made them friends and showed the world going quiet. **Act 2** finds out
+why: crossing between worlds costs the memories that tie you to the old
+one, and the lake trio holds them in trust. The Partner confesses the wish.
+Azelf asks the hero the first vow: *knowing the price, would you still have
+come?* **Act 3** offers the cure. Dialga can turn time back to before the
+Partner's town went Silent. The Partner wants it more than anything, and
+it is the Partner who refuses (the player chooses the words the Partner
+says it in, doc 70 A3-2a),
+because undoing the loss would undo everything after it, including the two
+of them. The same act turns the town upside down: Chime, the kind
+wind-chime who joined the expeditions in Act 2, takes the Partner's bell
+for the buyer, and Team Rascal turn out to have been hiding every stolen
+keepsake from that buyer all along (§1.1). Giratina
+shows where forgotten things go; the Partner finds a door from home.
+Team Alakazam pays for the map to the Silent Chasm, and Alakazam is
+Silenced. **Act 4**: Calyrex shows the hero the night of their own crossing:
+they were holding on to someone already gone (someone who used to do a
+little dance when they ate something delicious) so tightly they had no
+hands free, and when a voice in the dark asked for someone to remember with, it
+sounded like them. The Loyal Three, and the thing that chained them:
+Pecharunt, the Binding Chain, who answers loneliness by never letting go.
+The ending is an unbinding, not a kill. The hero's memories come home,
+grief included, and they choose to keep them. The crossing reverses. The
+Partner lets go, and the bell rings for the first time. Post-credits: a
+world's worth of remembering calls the hero back.
+
+### The thesis, in three mirrors
+
+Every act has a pair of characters who love the same way and choose
+differently. That is how the thesis is said without saying it.
+
+| Act | Binds | Lets go |
+|---|---|---|
+| 1 | Lugia, singing alone so the sea can't forget (fixed by being heard) | The Partner, turning a silent bell over "just checking" |
+| 2 | Ho-Oh, burning the tower's ashes so it will never be gone; Latios, keeping Latias home "safe" | Ho-Oh's three beasts, who kept their places freely; Latias, who goes anyway |
+| 3 | Dialga's offer: undo it | The refusal: "I'd lose you" |
+| 4 | Pecharunt | The Partner, at the end |
+
+**The second mirror: bonds that end without anyone dying.** The owner
+(§0.1): partners who separate, and friends who part over their
+differences. These run beside the grief story, mostly in town, and none of
+them ends with the pair back together. They end with each wishing the
+other well from where they are, which is the thesis at its most ordinary.
+
+| Act | The pair | How it ends |
+|---|---|---|
+| 1 | **The Kecleon brothers** (the green and purple shops, already in the square): they fell out over how to run the family shop and split it in two. Played for laughs in Act 1. | Act 2: a board notice and a small scene. Neither will cross the square first; the team carries a message both ways. They do not merge the shops. Green Kecleon starts stocking one item "my brother is better at" and sends customers over. |
+| 2 | **Lanturn and Ampharos**, who kept the guild's first lamp together, once, and were mates. They separated years ago; Ampharos runs the guild, Lanturn the lighthouse, and Ampharos "writes letters instead of visiting." | Act 2 epilogue: Ampharos visits Saltlight. They do not get back together. Ampharos lights the lighthouse with Lanturn for one night, says thank you for the years, and goes home. The lighthouse stays lit after that. |
+| 2 | **Kyogre and Groudon** as an old, loud separation: two who shared a shore and now only argue. | Rayquaza does not make them make up. "Live apart if you must. Stop drowning the sand to make a point." They agree to a shore, which is a border, not a reunion. |
+| 3 | **Team Alakazam**: Charizard and Alakazam disagree about the map to the Silent Chasm (Charizard: "Not you. Send someone else."). Charizard leaves the team before the loss. | After Alakazam is Silenced, Charizard does not come back to the team; Tyranitar does. Charizard's last *words* are a letter on the board, kind and unfixable (doc 70 §10.1); its last *sight* is at a distance at the return, a tail flame on the far ridge that does not come closer (doc 71 A4-6c). |
+| 4 | The Partner and the hero. | The farewell. |
+
+### §1.1 The betrayal: Chime, and Team Rascal
+
+The owner asked for an Explorers-of-Sky-sized turn: the trusted ally who
+was working for the enemy, and the villains who were good. It must be
+planted fairly in Act 2 so a replay shows every clue.
+
+**Chime** (a **Chimecho**, the wind-chime Pokémon) is **the square's party
+post keeper**, the multiplayer lobby Chimecho every player has met since
+the start of Act 1 (cast id `party`). Owner (2026-11-03): "That would be a
+fantastic betrayal." Chime is already in the game saying the clue out loud
+(`story.chatter.chimecho-unlisted.2`): *"I keep one slip of paper, and I
+know where everybody is."* Every team that goes underground hands Chime its
+roll-call slip. That is how the buyer always knows whose keepsakes are
+unguarded.
+
+In Act 2 Chime steps out from behind the post for the first time: it asks
+to come along on two expeditions (Northern Range and Sky Tower) as a guest
+ally, "just to see what's down there, for once", and fights well. It
+befriends the Partner, and is the first to offer to *fix* the silent bell.
+The Partner says no, then thinks about it.
+
+- **What Chime really is.** In Act 3 the town learns that Chime is the
+  buyer's agent. Chime has been collecting "things people would miss" for
+  Pecharunt, and the Partner's bell is the prize. Chime takes it, and on
+  the road to the buyer **Team Rascal steal it from Chime** (they have been
+  stealing ahead of Chime all along, below). The bell spends the rest of
+  Act 3 in their stash with a label in Nib's handwriting, and Sableye hands
+  it back when the team finds the hideout. So the Partner holds the bell
+  for the finale (doc 13 §9), and Calyrex's offer stands (§1.3).
+- **Why it is not a cardboard villain.** Pecharunt's canon power fits
+  exactly: its mochi make whoever eats them obey (the Loyal Three in
+  Kitakami). Chime ate one years ago, when it was lonely and a voice
+  offered company. Chime is bound, the thesis made literal, and Chime knows
+  it, a little, which is why it was so kind. Freed in Act 4 at Pecharunt's
+  unbinding, with the Loyal Three; its last scene is returning a different
+  bell, its own, to the Partner.
+- **The clues in Act 2** (all deliberate, all deniable): Chime always knows
+  which keepsake Team Rascal went for before anyone tells it; Chime is the
+  one who suggests the café should keep Latias's Soul Dew "somewhere
+  everyone can see it"; Chime does not ring when it is happy, only when it
+  is nervous; Noctowl, who only talks at night, says Chime's chime "sounds
+  like the old bell in the tower before it burned." Jirachi, half asleep,
+  pulls a face at Chime and cannot say why (§2.6).
+- **Mechanics.** Chime as a guest ally uses the existing guest-ally path
+  (doc 05). The Act 3 fight against Chime is a non-legendary boss (§1.2).
+- **The two guest runs each end on one line from the team to Chime**,
+  which Act 3 quotes back (doc 70 §14 item 16). Northern Range, the
+  Partner: "You're the best roll-caller in the world, you know that?"
+  (built: it closes Latios's scene when Chime came along). Sky Tower, the
+  hero: "You don't have to fix everything, Chime." (built: it closes
+  Rayquaza's scene when Chime came along, in Movement 3.)
+- **Multiplayer must keep working after the turn.** When Chime leaves in
+  Act 3, the party post is never unattended: Zangoose takes the roll-call
+  slips ("I'll give them all back. Every one. I promise.") until Chime
+  returns, freed, in Act 4 and asks for its post back. Only the keeper's
+  sprite and lines change by story beat; Play Together behaves the same.
+  A player in a party with someone at a different point in the story sees
+  their *own* keeper (the post is per-client).
+
+**Team Rascal, the turn.** Sableye, Zangoose and Nib steal keepsakes in Act
+2 and look like the thugs they act like. In Act 3 the team finds their
+hideout: every stolen thing is there, labelled with its owner's name in
+Nib's handwriting, never delivered. Sableye worked out what the buyer does
+to the things it buys (they go Silent, forever) after the first job, and
+the gang has been stealing *ahead* of Chime ever since, so the buyer gets
+nothing. They are still rude about it. Sableye: "We're thieves. We're not
+monsters. There's a difference, and it's a really important one to us."
+
+Species fit (owner's condition): **Sableye** lives in caves and eats gems,
+so a leader who loves shiny things is canon; **Zangoose** is fierce and
+loyal to a fault; **Shuppet** feeds on feelings like envy and grudges and
+evolves into Banette, the doll that was thrown away, so a forgotten toy
+who wants its name back is canon. **Chimecho** is a wind-chime whose
+cries carry, so a bell-tuner whose sound gives it away is canon.
+
+### §1.2 Bosses and story that are not legendaries
+
+Legendaries are the world's old powers. The story's people are smaller,
+and they should fight and change the plot too.
+
+| Act | Boss or set piece | Kind |
+|---|---|---|
+| 2 | **Team Rascal** at the end of the heist chase (Movement 2): Sableye, Zangoose and Nib, a three-boss fight with comedy (Zangoose apologises after every hit), on a short new chase floor through the town's back lanes | thugs |
+| 2 | **The Kecleon standoff**: not a fight, a board quest with a choice | townsfolk |
+| 3 | **Chime**, the reveal fight, under the waystation bell | the betrayer |
+| 3 | **Mochi-bound townsfolk**: two or three familiar faces (Corsola, a Wingull twin) turned by Pecharunt's mochi, met as mini-bosses in Act 3 dungeons and freed by beating them | townsfolk |
+| 4 | **The Loyal Three** (Okidogi, Munkidori, Fezandipiti): not legendaries in canon, the chained friends | bound |
+
+**Townsfolk woven in, act by act.** Every act gives three or four existing
+townsfolk a change that lasts: Act 2 Kecleon brothers, Whiscash and the
+lantern festival, Persian's water rights, Chansey at the café with Latias;
+Act 3 the mochi-bound and their recoveries, the town guarding Team Rascal's
+stash; Act 4 the town walking down to the well. Their chatter (doc 61's
+chatter layer) carries what they have been through.
+
+### §1.3 Continuity with the earlier story docs (audit, 2026-11-03)
+
+Condensing ten acts into four dropped some beats the earlier docs had set
+up. A check against docs 13, 14, 15, 20, 60 and 61 (owner question on
+ticket #3354) found them; this is where each one now lands.
+
+**Restored** (placed in the outlines below and the §2.9 table):
+- The Loyal Three's re-binding and `loyal-mercy` (doc 13 Act 8).
+- Grief vignette #4, "Then I'll remember for you that you're sad about
+  it" (doc 13 §6), after Giratina in Act 3.
+- Yveltal's "Forgetting is…" and `yveltal-question` (doc 13 Act 6). Yveltal
+  is not in Act 3's cast, so **Giratina speaks it** and the ripple keeps
+  its id.
+- The Lamp oath's return (doc 15 A1-4) at Festival #2.
+- `nib-nickname` (doc 13 §8) in Act 3, read in Act 4's epilogue.
+- Readers for the Act 1 ripples that had none: `bell-response` (A2-5d),
+  `mt-blaze-quarrel` (Articuno's revisit), `bidoof-savings` (Festival #2),
+  and `darkrai-verdict` (Act 4's descent).
+- Calyrex's bell offer, "Hold it for me. Then I have a reason to come
+  back." (doc 13 §9): it stands, because the bell comes back to the Partner
+  through Team Rascal's stash (§1.1).
+- Uxie reads `spine.act1.mewtwo` (doc 15) at the Toll: Uxie knows what the
+  team did with Mewtwo's memory.
+- The Refrain is named before Kyurem loses it: Alakazam names it in Act 3's
+  opening scene (doc 70 A3-0b), since Act 2's approved Rayquaza and Uxie
+  lines do not.
+
+**Changed on purpose** (these supersede the older docs):
+- **Witnessed key scenes** (§3.8) replace doc 14 decision 2 ("a skipped
+  scene still counts") and doc 20's rule that P2P guests never advance the
+  story.
+- **Reconciliations** (the Kecleon brothers, Kyogre and Groudon, Charizard
+  and Alakazam) are deliberate exceptions to doc 20's "grudges are never
+  resolved": a grudge resolved by *parting* still fits the thesis.
+- **Terapagos's crown** (doc 13) is replaced by Alakazam's map as the way
+  into the Silent Chasm.
+- **Ho-Oh's cracked bell** is not "a second bell". If the team took it
+  (`faraway-ember`), it hangs at the Old Well in the epilogue; only the
+  Partner's bell rings at the farewell.
+- **Team Alakazam's ending**: Charizard leaves in Act 3 and is seen at a
+  distance at the return. Alakazam, Silenced at the end of Act 3, wakes at
+  Pecharunt's unbinding with everyone else. Doc 13's mid-credits beat
+  (the three of them walking together) becomes Tyranitar and Alakazam on
+  the hill, with an empty third seat they leave empty.
+- **Chime** is the party-post Chimecho (doc 60's row is updated to match).
+  The chatter line `bidoof-business-partner.1` that gave Bidoof's line to
+  Chimecho is a bug and is fixed in the chatter data.
+
+**Owner calls** (answered 2026-11-03, §8):
+- **The Partner's town.** Doc 13 §9 restores it at the unbinding. Refusing
+  Dialga meant the Partner will not undo time. Recommended: the town
+  returns, because the unbinding frees the *places* Pecharunt took, but
+  the years do not: the people there are old, or gone, and the Partner
+  meets the ones who remember it (Urashima Tarō, §7). **Owner: approved.** Doc 13 §2's Chimecho
+  tower in that town is where Chime came from.
+- **Budget.** Option B planned about ten S scenes for the campaign; Act 2
+  alone has eight, and there are 44 dungeons (31 required) against "30 to
+  40". Act 2 is approved as written; Acts 3 and 4 will be cut to fit once
+  Act 2's real build cost is known. **Owner: trim if needed, decided after
+  Act 2 testing.**
+
+### Act 3 and Act 4: outline (played out in docs 70 and 71)
+
+The full playouts, scene by scene with dialogue, ripples, sound, build
+lists, multiplayer notes, core and trimmable scenes and the owner's
+questions, are **[doc 70](70-act-3-playout.md) (Act 3)** and **[doc
+71](71-act-4-playout.md) (Act 4)**, both drafts awaiting owner approval.
+This outline is kept only so §1 reads on its own; where they differ, the
+playouts win.
+
+**Act 3, "Not Chosen. Called."** (doc 70). Eight movements. Required:
+Temporal Tower, Spacial Rift, World Abyss, The Nightmare, Dark Crater,
+Hidden Land (the Riven Hours), then Wyvern Hill or Far Amp Plains (the
+player picks) and Vast Ice Mountain (the Northern Reach). Optional: Miracle
+Sea, Concealed Ruins (the Regi archive payoff), Sky Peak Summit.
+
+- **Loose Hours** (A3-0b): the day cycle stutters; Alakazam names the
+  Refrain, a Keeper's own remembered song.
+- **Time and space** (A3-1b, A3-1c): Dialga and Palkia each hold half of
+  the Partner's town's last hour, the time and the room.
+- **The offer and the refusal** (A3-2a, S): Dialga opens a door onto the
+  Partner's town at 6:14, the evening song playing. The Partner refuses;
+  the player picks the Partner's words (`refusal`, reading `well-reply`).
+  **The Long Walk** (A3-2b) plays at the next dusk.
+- **The betrayal** (§1.1; A3-3a to A3-3d): the empty post, Zangoose
+  keeping it; Team Rascal's labelled stash and the bell returned by
+  Sableye; the Soul Dew; Chime fought under the waystation bell
+  (`chime-verdict`).
+- **Nib's name** (A3-4a, E): lost in a graypatch guarding the stash
+  (`nib-nickname`).
+- **Giratina** (A3-4d, S): the graveyard of Silenced things, the door from
+  home with the height chart; Giratina speaks Yveltal's line
+  (`yveltal-question`). **The grief talk** follows (A3-4e).
+- **Mochi-bound townsfolk** (Corsola, a Wingull twin, Pachirisu) as
+  mini-bosses (doc 70 §8.1).
+- **Cresselia and Darkrai** (A3-5a, A3-5b; `darkrai-verdict`); Jirachi only
+  as a trimmable dream (A3-5c).
+- **Arceus** (A3-6a, S): the sky of wells, Vow 2.
+- **The Road North** (A3-7a to A3-7e): the quarrel at the Observatory
+  (`north-dragon`), one dragon, **Charizard goes** (A3-7c), Kyurem the
+  leftover of the split who lost its Refrain (A3-7d, H), and **the Map** (S,
+  act end): Alakazam hands over the map and is Silenced mid-sentence; the
+  act card plays over Tyranitar walking home alone.
+
+**Act 4, "The Silent Chasm."** (doc 71). Eight movements. Required: Apple
+Woods (Calyrex), Rock Path, Side Path, Forest Path (the Loyal Three),
+Uproar Forest (Ogerpon), Silent Chasm (Pecharunt). Optional: Tiny Meadow
+(Enamorus), Crystal Cave Depths (Terapagos, the Stellar Lamp). Every
+required dungeon is a capped story descent (doc 71 §1; §3.9).
+
+- **Two Seats** (A4-0a): Tyranitar with Alakazam's empty seat.
+- **Calyrex** (A4-1b, S): the crossing, unabridged; the hero's loss,
+  someone who used to do a little dance when they ate something delicious,
+  never named, never shown (reads Vow 2 and `yveltal-question`;
+  `crossing-reply`). "Hold it for me" (A4-1c).
+- **The Loyal Three** (A4-2b to A4-2d, S ×3): chains snap for three lines,
+  then re-bind (`loyal-mercy`, the one mechanical ripple).
+- **Ogerpon** (A4-3a, S): befriended, not bound.
+- **Lantern Festival #2** (A4-4a): the Partner's lantern full;
+  `blank-lantern`, `bidoof-savings`; the Lamp oath in unison. The descent
+  opens the next game day (A4-4b).
+- **Pecharunt** (A4-5c, S): Vow 1 verbatim, `confession-reply` and
+  `refusal` quoted back, the unbinding ("Keep it."). The Loyal Three,
+  Chime and Alakazam are freed; the Partner's town returns without its
+  lost years.
+- **The farewell** (A4-5d, S): the bell into the hero's paws, Vow 3, the
+  bell rings. Credits, then the hill: Tyranitar and Alakazam with an empty
+  third seat (A4-6b).
+- **The return** (A4-6c, S): voices at the well, the bell before the
+  sprite, Charizard's tail flame far off.
+- **Epilogue** (A4-7a to A4-7e): Nib's name, Chime's bell and post
+  (`chime-post`), Evensong in the Partner's town (someone small, now old;
+  Chime sings from its tower), the well.
+
+**What changed from the earlier outline** (2026-11-03, with docs 70 and
+71):
+- **Regions** (§1 table): Act 3 also visits the Northern Reach; Act 4 also
+  visits the Hollow Crown. A new `the-map-road` thread, opened by
+  `act3.map`, reaches Act 4's eight dungeons for a player whose rank has
+  not opened those regions.
+- **The refusal's words** are the Partner's, chosen by the player (doc 70
+  §17 Q1 asks the owner to confirm).
+- **The Refrain** is named in Act 3 (A3-0b), not in Act 2.
+- **Kyurem** is the leftover of the first dragon's split as well as the
+  hollow Keeper; it and the Alakazam loss share Vast Ice Mountain.
+- **Charizard**: the letter is its last words, the return its last sight.
+- **The Long Walk** plays at the next dusk; the Riven Hours do not close by
+  day (§3.7).
+- **Alakazam** wakes at the unbinding with the others; the Partner's town
+  returns old (Urashima Tarō), and someone small is alive and old (doc 71
+  §17 Q1).
+- **Chime's guest-run lines** in Act 2 are still unwritten; doc 70 §14
+  proposes two.
+
+---
+
+## §2 Act 2, "The Toll": the playout
+
+### §2.0 Shape
+
+Five movements. Each opens with a town scene that pushes the player out,
+and the movements overlap: the player can be in Movement 3 and 4 at once.
+The act ends when the lake trio's three scenes have played and the night
+scene at the well has played.
+
+| # | Movement | Required dungeons | Optional, read by the story |
+|---|---|---|---|
+| 0 | The Morning After | (town) | |
+| 1 | Wings of Every Color | **Mt. Faraway** (Ho-Oh) | Purity Forest (Celebi) |
+| 2 | The Sibling Who Stayed Home | **Pitfall Valley** (Latias), **Northern Range** (Latios) | Aegis Caves ×3 (the Regi archive, existing quests) |
+| 3 | Shore | **Stormy Sea** (Kyogre), **Magma Cavern** (Groudon), **Sky Tower** (Rayquaza) | |
+| 4 | Jirachi's Week (runs beside 1–3, §2.6) | **Wish Cave** (Jirachi, day 7) | |
+| 5 | The Toll | **Foggy Forest** (Uxie), **Quicksand Cave** (Mesprit), **Crystal Crossing** (Azelf) | |
+| | | **10** | **5** (Celebi, three Aegis, Meteor Cave's Deoxys stays a template for a later campaign) |
+
+Gates: Act 2 starts on `act1.complete`. Movements 1 and 2 open together.
+Movement 3 opens when Movement 1 or 2 finishes. **Jirachi wakes in
+Movement 0** and its week runs beside Movements 1–3, one short scene per
+game day (§2.6), so the real-time wait overlaps play instead of blocking
+it. Wish Cave (day 7) also needs Sky Tower done. Movement 5 opens when
+Movements 2, 3 and 4 are done. A player who skipped Purity Forest or the
+Aegis Caves hears less, never nothing.
+
+**Key scenes.** Every scene marked (S), plus A2-0b, A2-2c, A2-3d, the
+seven Jirachi days and A2-5d, is a **key scene**: the act cannot complete
+until the player has witnessed each one, in any order, solo or as a guest
+(§3.8). Everything else is flavour that the story reads if it happened.
+
+**Floors.** The registry's floor counts for these dungeons run 9 to 24. The
+owner capped story dungeons at 40 floors; Act 2 sits inside that already.
+
+### §2.1 New cast
+
+Each new place gets a small cast that wants something (doc 20's rule:
+wants something small, dislikes somebody, opinions before omens).
+
+**The Sealed Coast: Saltlight**, a fishing hamlet under a lighthouse that
+has not lit in years. Map: the `shallow-beach` friend-area painting for the
+shore, an EoS seaside ground for the lane (art check §3).
+- **Lanturn**, the lighthouse keeper. The Lampkeepers' oldest outpost: the
+  lighthouse was the guild's first lamp, and Lanturn and Ampharos kept it
+  together, once, as mates. They separated years ago (the second mirror,
+  §1). It will not light. Lanturn re-lights it every evening anyway and it
+  goes out by the second bell. Wants: one full night of light. Dislikes:
+  Ampharos, "who writes letters instead of visiting." Keeps every letter.
+- **Corsola**, sells shells and sells them badly. Knows every tide.
+- **Wingull twins**, deliver nothing and gossip everything.
+
+**The Spine of the Sky: Skyreach Steps**, a pilgrims' stair up the
+mountain to Sky Tower, with a waystation halfway. Map: `stratos-lookout` and
+`mt-faraway` paintings.
+- **Bronzong**, keeper of the waystation bell, which still rings. Speaks
+  rarely, kindly, in short lines. The Partner cannot stop looking at it.
+- **Swablu**, a pilgrim who has been "almost at the top" for a year.
+- **Noctowl**, the night watch, who only talks after dark (a scene that
+  needs the evening cycle).
+- **Chime**, the square's own party-post Chimecho (§1.1), visits the
+  waystation to "hear a bell that still rings", helps Bronzong tune it,
+  and joins two expeditions as a guest ally. The betrayer. Every Chime
+  scene in Act 2 carries one quiet clue.
+
+**Team Rascal** (doc 13 §4 arc, cast fixed here): **Sableye** (leader,
+smug, likes shiny things), **Zangoose** (muscle, earnest, apologises
+mid-heist), **Nib**, a **Shuppet**. Shuppet, in the games, is a doll that
+was thrown away. Nib is a forgotten toy, which is why Nib's lost name in
+Act 3 will hurt. They steal mementos for a buyer who pays for "things
+people would miss." The buyer is Pecharunt's; nobody has seen it.
+
+**Recast in town (doc 61 §2.3):** the daily visitor's Alakazam, Charizard
+and Tyranitar become Team Alakazam off duty, and the Act 2 team scenes are
+the same three.
+
+### §2.2 Movement 0: The Morning After
+
+**A2-0a, "The sea sound"** (E, the Landing, dawn, first visit after Lugia).
+Fade from black over waves. For the first time the Landing has the sound
+of the sea (new ambience, §3.3). Whiscash claims credit. Manaphy claims
+credit. The Partner, quietly, to the hero: "I've never heard it from here.
+It was always just… flat."
+
+**A2-0b, "Team Alakazam, again"** (E, the square, the same day). They walk
+in by the gate, not in a flash. Alakazam has come to see the hero.
+
+> **Alakazam:** The sea answered. That has not happened in eleven years.
+> **Charizard:** We felt it from two regions away. Boss made us fly through the night.
+> **Tyranitar:** I don't fly.
+> **Charizard:** He made ME fly through the night. With HIM on my back.
+> **Alakazam:** _(turning a spoon over, not looking up)_ Hm. I keep a map of where the quiet spreads. I have kept it for eleven years.
+> **Alakazam:** Last night, for the first time, a piece of it went the other way. …I had to redraw a coastline. I do not enjoy redrawing coastlines.
+> **Charizard:** He's thrilled. This is him thrilled.
+> **Alakazam:** There are wings over Mt. Faraway that no one has seen in a lifetime. And the weather on the Spine of the Sky has not agreed with itself for a month.
+> **Alakazam:** I would go myself. But someone has to watch the sea, and Charizard gets seasick.
+> **Charizard:** ONE time!
+> **Alakazam:** Go and see. Report back. Use full sentences.
+
+The Dungeon Gate's Sealed Coast and Spine of the Sky nodes light their
+story beacons (doc 13 §4: the lamp icon). The Charter gains a new row: **The
+Old Well: Forgotten** ("Nobody draws water there. Nobody remembers why.").
+The Partner does not look at it.
+
+**A2-0c, "A star that yawned"** (E, the square, that night; key scene,
+day 1 of Jirachi's Week, §2.6). Fade to night. The team is walking home
+when a star comes down, slowly, the wrong way for a shooting star, and
+lands on the crossroads stone. It is small, and asleep, and snoring.
+
+> **Jirachi:** _Fwaaaah…_ mm. Five more centuries.
+> **Jirachi:** …Oh. Hi. Is this the sea place? Something sang. It woke me up. Rude.
+> **Jirachi:** _(one eye open, looking at the Partner a beat too long)_ …Hm. You smell like a wish.
+> **Partner:** I… had cake earlier?
+> **Jirachi:** _Hehh._ Not that kind. _(yawning)_ I get seven days. I'm staying here. You have a nice stone.
+
+It goes back to sleep on the stone. The Dungeon Gate shows the Week
+banner from the next morning.
+
+### §2.3 Movement 1: Wings of Every Color
+
+**A2-1a, "Saltlight"** (E, region map, first visit). Lanturn relights the
+lighthouse at dusk (the evening cycle; the scene waits for evening or fades
+there). It goes out. "Second bell. Every night." The beasts' message is
+the hook: Lanturn has seen "a rainbow over Faraway, three nights running."
+
+**A2-1b, Mt. Faraway: Ho-Oh** (S). The summit is the ruin of a bell tower,
+burned long ago. Ho-Oh is there, setting the ashes alight again, and again,
+so the tower is never quite gone.
+
+Staging: fade from black on crackling fire (ElevenLabs: embers, a wind
+that keeps dropping). Ho-Oh faces away, like Lugia did. The Partner:
+"It's burning something that's already burned."
+
+> **Ho-Oh:** _Kshaaa…_ Stay back. Mind your feet. That is the east wall you are standing on.
+> **Hero:** …There's no wall.
+> **Ho-Oh:** There was. Nine tiers. Bells on every one. The monks rang the evening bell so late, the whole valley ate supper cold.
+> **Ho-Oh:** _(to the fire, quieter)_ …Where was I. The east wall. Yes.
+> **Ho-Oh:** As long as it burns, it is still here. Ash is only a tower that has not finished leaving.
+
+*If the player has met the beasts* (read from `raikou-wait`, `entei-fire`,
+Suicune's promise), the Partner delivers the message they carried:
+
+> **Partner:** We met three of yours. They said to tell you… they kept their places. All three. They never stopped.
+> **Ho-Oh:** …
+> **Ho-Oh:** I told them to wait. And then I could not leave this fire to go back for them.
+
+*If `raikou-wait` is `go`*, Raikou arrives here, mid-scene, at a dead
+run: "You said go and find them. So I went." The first Keeper to
+interrupt another Keeper's scene.
+
+Ho-Oh fights the way Lugia did, out of fear. Afterward it lets the fire
+go out. In the ash is a bell, cracked, silent: the tower's.
+
+> **Ho-Oh:** Your friend carries a bell from a tower too.
+> **Partner:** It's… it's just a bell.
+> **Ho-Oh:** Ash can be carried. A tower can't. It is not the worst thing to carry.
+
+That is the first time anyone outside the team notices the bell. The
+Partner is quiet the whole walk down.
+
+**Lugia's cameo** closes the scene: silver wings over the sea below,
+answering Ho-Oh. Two Keepers who have not spoken in a lifetime, and
+neither says anything; the camera just holds on both of them in the sky.
+(Title-screen staging style.)
+
+**Ripple:** `faraway-ember`. Ho-Oh offers the cracked bell to the team.
+Take it (the Partner hangs it beside their own) or leave it in the ash
+(Ho-Oh: "Then I will keep it. Ash is mine to carry."). Read in Act 4.
+
+**A2-1c, Purity Forest: Celebi** (H, optional). A time-visitor, bright,
+too bright, avoiding something. One line that pays off at the end of the
+game, said to the Partner, not the hero:
+
+> **Celebi:** I've been to your festival. The next one. Your lantern is full.
+> **Partner:** I don't have a lantern.
+> **Celebi:** You will.
+
+### §2.4 Movement 2: The Sibling Who Stayed Home
+
+**A2-2a, the café, "The visitor who isn't there"** (E, town, morning). A
+cup moves on its own. The café's Marowak: "I've poured that cup four times."
+Latias, invisible, is in town, asking about anyone who has been into "the
+cold room" (a graypatch). Her brother Latios went into the Northern Range
+after one and told her to stay home where it is safe.
+
+**A2-2b, Pitfall Valley: Latias** (H). Latias is not a boss who wants to
+fight; she wants a team to take her to her brother, and she has been
+waiting for one strong enough. The fight is the test she sets.
+
+**The choice that defines the movement** (`latias-home`, ripple):
+
+> **Latias:** He told me to stay home. He said it was because he loves me.
+> **Latias:** Should I stay?
+
+- **"Stay. He's right to want you safe."**: Latias stays. In Northern Range
+  the team finds Latios alone and the rescue costs more (a harder fight,
+  and Latios: "Good. She's home."). Latias, in town, keeps a cup
+  poured for him at the café until he comes back.
+- **"Come with us."**: Latias comes. In Northern Range she reaches Latios
+  first, and the scene is hers: "You don't get to keep me safe by keeping
+  me away from you." Easier fight, and the siblings leave together.
+
+Neither is wrong; the second is the thesis. Both are recorded in the
+Team Log with the line the player said.
+
+**A2-2c, Team Rascal's heist** (E, town, the night after Pitfall Valley).
+Fade from black on rain on roof tiles (§3.3). Sableye, Zangoose and Nib
+steal Latias's keepsake (the Soul Dew she holds for her brother) from the
+café. Comedy: Zangoose apologises to the furniture. Nib watches the hero
+the whole time. The wire to the end: "The buyer said it'd be a good one.
+Something people would miss." Chime, at its post as always, is first on
+the scene and points the way (a clue, §1.1).
+
+**The chase** (H, non-legendary bosses, §1.2): a short new chase floor
+through the town's back lanes at night (3 floors, rain), ending in a
+three-boss fight against Sableye, Zangoose and Nib. Zangoose apologises
+after every hit it lands. Sableye fights dirty and brags about it. Nib
+never attacks the Partner. Beaten, they escape anyway (Sableye's smoke
+trick), with the keepsake.
+
+**Ripple** `rascal-report` (doc 13 §8): report them to the guild, or let
+them run. Either way, Act 2 ends with the keepsake still missing; in Act 3
+it turns out to be safe in their stash (§1.1).
+
+**A2-2d, Northern Range: Latios** (H). A graypatch on the summit (the real
+wash, §3.2). Latios is inside it, holding it back with his own memory,
+going grey at the edges.
+
+> **Latios:** Don't come in. If I stop thinking about this mountain, it's gone.
+> **Hero:** And if you don't stop, you're gone.
+
+The fight breaks the hold. The grey lifts off the summit (heal beat).
+Variant by `latias-home`.
+
+
+### §2.4a As built: the lines Movements 0 to 2 speak (2026-11-03)
+
+The doc sketched most of these scenes; the builder wrote the rest in the
+voice sheets' register (§2.10). These are the shipped `en.json` lines,
+by key, for review; the doc's own lines above are used verbatim where it
+has them (A2-0b whole, Ho-Oh's tour, Celebi's lantern, Latias's question,
+Latios's two lines, the heist's wire, Chime's thank-you from doc 70 §14
+item 16).
+
+**A2-0a, the sea sound**
+
+- `act2.sea.open.1`: Dawn on the Landing. Waves come in, and go out, and come in again. You can hear them.
+- `act2.sea.whiscash.1`: Hear that? Hear that! That's my pond doing that.
+- `act2.sea.whiscash.2`: Forty years I've sat on this pier, and the sea finally takes the hint.
+- `act2.sea.manaphy.1`: Nuh-uh! The water talked to ME first! It said hi!
+- `act2.sea.whiscash.3`: The water does not say hi.
+- `act2.sea.manaphy.2`: It said hi to me.
+- `act2.sea.partner.1`: (quietly) I've never heard it from here. It was always just… flat.
+- `act2.sea.partner.2`: …It's loud. I like it loud.
+
+**A2-1a, Saltlight (told over black)**
+
+- `act2.saltlight.open.1`: Up the coast from the Landing, where the cliffs bend, there is a lighthouse called Saltlight.
+- `act2.saltlight.open.2`: From the end of the pier, at dusk, you can just see it.
+- `act2.saltlight.lanturn.1`: There. Lit. Lit for the evening, same as every evening.
+- `act2.saltlight.wingull.1`: Lit! Lit! The boats can see it!
+- `act2.saltlight.corsola.1`: Don't get excited. You know what happens.
+- `act2.saltlight.out.1`: The light holds for a while. Then it gutters, and the cliff is dark again.
+- `act2.saltlight.lanturn.2`: Second bell. Every night. I light it, and by the second bell it's out.
+- `act2.saltlight.hero.1`: Every night?
+- `act2.saltlight.lanturn.3`: Every night for a year. I keep lighting it. Somebody has to.
+- `act2.saltlight.lanturn.4`: Your friends from the fields came by. The three who wait. They asked me to watch the north for them, so I watch. A rainbow over Faraway, three nights running.
+- `act2.saltlight.corsola.2`: Rainbows don't come out at night.
+- `act2.saltlight.partner.1`: This one does. We're going to Mt. Faraway.
+
+**A2-1b, Ho-Oh (beyond the doc's lines)**
+
+- `keeper.ho-oh.first.intro.1`: It's burning something that's already burned.
+- `keeper.ho-oh.first.intro.2`: Kshaaa… Stay back. Mind your feet. That is the east wall you are standing on.
+- `keeper.ho-oh.first.intro.3`: …There's no wall.
+- `keeper.ho-oh.first.intro.4`: There was. Nine tiers. Bells on every one. The monks rang the evening bell so late, the whole valley ate supper cold.
+- `keeper.ho-oh.first.intro.5`: (to the fire, quieter) …Where was I. The east wall. Yes.
+- `keeper.ho-oh.first.intro.6`: As long as it burns, it is still here. Ash is only a tower that has not finished leaving.
+- `keeper.ho-oh.first.beasts.1`: We met three of yours. They said to tell you… they kept their places. All three. They never stopped.
+- `keeper.ho-oh.first.beasts.2`: …
+- `keeper.ho-oh.first.beasts.3`: I told them to wait. And then I could not leave this fire to go back for them.
+- `keeper.ho-oh.first.entei-let`: Entei let a fire go out, once. I felt it from here. I did not know it could.
+- `keeper.ho-oh.first.raikou.1`: You said go and find them. So I went.
+- `keeper.ho-oh.first.raikou.2`: …Raikou. You left the field.
+- `keeper.ho-oh.first.raikou.3`: I ran the whole way. I didn't stop once. You'd have been proud.
+- `keeper.ho-oh.first.raikou.4`: The field's still kept. The others are minding it. I just wanted you to see me. That's all. I'm going back now. Fast.
+- `keeper.ho-oh.first.challenge.1`: Do not come closer to the fire. If it goes out, the tower goes with it. I will not let you!
+- `keeper.ho-oh.first.challenge.2`: It's not angry. It's scared.
+- `keeper.ho-oh.first.outro.1`: Ho-Oh folds its wings. For the first time in a long time, it lets the fire go out.
+- `keeper.ho-oh.first.outro.2`: …There. It is only ash now. It was only ash for a long while.
+- `keeper.ho-oh.first.outro.3`: In the ash is a bell. Cracked. Silent. The tower's.
+- `keeper.ho-oh.first.outro.4`: Your friend carries a bell from a tower too.
+- `keeper.ho-oh.first.outro.5`: It's… it's just a bell.
+- `keeper.ho-oh.first.outro.6`: Ash can be carried. A tower can't. It is not the worst thing to carry.
+- `keeper.ho-oh.first.ember.ask`: Take it, if you like. Or leave it here with me.
+- `keeper.ho-oh.first.ember.ask-opt.take`: We'll carry it.
+- `keeper.ho-oh.first.ember.ask-opt.leave`: It belongs here.
+- `keeper.ho-oh.first.ember.take.1`: (hanging it beside their own) …They look alright together. Don't they?
+- `keeper.ho-oh.first.ember.take.2`: They do. Ring it when you are somewhere that deserves it.
+- `keeper.ho-oh.first.ember.leave.1`: Then I will keep it. Ash is mine to carry.
+- `keeper.ho-oh.first.reward`: Ho-Oh shakes a few warm coins out of the ash… (1,000 Poké)
+- `keeper.ho-oh.first.after.1`: Far below, over the sea, silver wings answer. Lugia. Two Keepers who have not spoken in a lifetime, and neither says anything.
+- `keeper.ho-oh.first.after.2`: {{partner}} is quiet the whole walk down.
+- `keeper.ho-oh.revisit.intro.1`: You again. Mind the east wall. …There is no east wall. I know. I still say it.
+- `keeper.ho-oh.revisit.take.1`: You still carry the tower's bell. Good.
+- `keeper.ho-oh.revisit.challenge.1`: Come, then. I will not hold back for a friend.
+- `keeper.ho-oh.revisit.outro.1`: The ash is quiet today. So am I. It is better than it sounds.
+
+**A2-1c, Celebi**
+
+- `keeper.celebi.first.intro.1`: Oh! Oh, it's you! It's you early! Hi!
+- `keeper.celebi.first.intro.2`: Have we… met?
+- `keeper.celebi.first.intro.3`: Not yet. Lots of times. It depends which way you're facing.
+- `keeper.celebi.first.intro.4`: Don't look behind me. There's nothing behind me. I'm just very bright today, that's all.
+- `keeper.celebi.first.intro.5`: You're avoiding something.
+- `keeper.celebi.first.intro.6`: I'm avoiding EVERYTHING. It's a lovely forest for it. Want to play?
+- `keeper.celebi.first.challenge.1`: Tag! You're it! You've always been it!
+- `keeper.celebi.first.outro.1`: Hee! Okay, okay. You win. You win this time and also later.
+- `keeper.celebi.first.outro.2`: I've been to your festival. The next one. Your lantern is full.
+- `keeper.celebi.first.outro.3`: I don't have a lantern.
+- `keeper.celebi.first.outro.4`: You will.
+- `keeper.celebi.first.outro.5`: Bye! Bye for now! Bye for before!
+- `keeper.celebi.first.reward`: Celebi leaves a handful of coins that look slightly newer than they should… (1,000 Poké)
+- `keeper.celebi.first.after.1`: …A full lantern. What's that supposed to mean?
+- `keeper.celebi.revisit.intro.1`: You came back! Or forward. Hi again!
+- `keeper.celebi.revisit.challenge.1`: Tag again! Still it!
+- `keeper.celebi.revisit.outro.1`: See you at the festival. I already did!
+
+**A2-2a, the café**
+
+- `act2.cafe.cup.1`: Spinda's Café, morning. On the counter, a cup slides a little to the left, all by itself.
+- `act2.cafe.spinda.1`: There it goes again. I've poured that cup four times.
+- `act2.cafe.spinda.2`: Four times! Nobody drinks it. It just… goes empty. Politely.
+- `act2.cafe.voice.1`: A voice, from right beside the cup, from nobody: "Sorry. It's very good tea."
+- `act2.cafe.partner.1`: Who said that?
+- `act2.cafe.voice.2`: "Have you been into the cold room? The grey place, where things forget? Has anyone here?"
+- `act2.cafe.hero.1`: …We have.
+- `act2.cafe.voice.3`: "My brother went into one. On the Northern Range. He told me to stay home, where it's safe."
+- `act2.cafe.voice.4`: "I stayed home. I'm very bad at it."
+- `act2.cafe.voice.5`: "If you're strong enough to go where he went, find me where the ground falls away. I'll be waiting."
+- `act2.cafe.spinda.3`: Well! That's the politest ghost I've ever served.
+- `act2.cafe.partner.2`: Where the ground falls away… Pitfall Valley. Let's go.
+
+**A2-2b, Latias**
+
+- `keeper.latias.first.intro.1`: Pitfall Valley. Wind in the drop. Something unseen is sitting on the ledge, and the dust where it sits is not moving.
+- `keeper.latias.first.intro.2`: You came! You actually came! I've been waiting since the tea.
+- `keeper.latias.first.intro.3`: You're the voice from the café.
+- `keeper.latias.first.intro.4`: My brother is Latios. He went into the cold room on the Northern Range, and he hasn't come out.
+- `keeper.latias.first.intro.5`: So we go and get him.
+- `keeper.latias.first.intro.6`: Not unless you're strong enough. I won't take anyone where he went unless they can come back.
+- `keeper.latias.first.challenge.1`: So. A test. Don't hold back. He wouldn't.
+- `keeper.latias.first.challenge.2`: Okay. A test we can do.
+- `keeper.latias.first.outro.1`: …You can come back. I can tell.
+- `keeper.latias.first.outro.2`: He told me to stay home. He said it was because he loves me.
+- `keeper.latias.first.ask`: Should I stay?
+- `keeper.latias.first.ask-opt.stay`: Stay. He's right to want you safe.
+- `keeper.latias.first.ask-opt.come`: Come with us.
+- `keeper.latias.first.reply.stay.1`: …Okay. Okay. I'll stay.
+- `keeper.latias.first.reply.stay.2`: I'll keep a cup poured for him at the café. Bring him back to drink it.
+- `keeper.latias.first.reply.come.1`: Really? Yes. YES.
+- `keeper.latias.first.reply.come.2`: He doesn't get to decide that on his own.
+- `keeper.latias.first.reply.come.3`: I'll be right behind you. You won't see me, but I'll be there.
+- `keeper.latias.first.reward`: Latias drops a little purse where you can't see her… (1,000 Poké)
+- `keeper.latias.revisit.intro.1`: Hi! It's me. You can't see me. It's still me.
+- `keeper.latias.revisit.challenge.1`: Practice? I could use practice.
+- `keeper.latias.revisit.outro.1`: Thanks. Say hi to my brother if you see him. He'll pretend he isn't pleased.
+
+**A2-2c, the heist and the chase offer**
+
+- `act2.rascal.heist.open.1`: Night, the day after Pitfall Valley. Rain on the roof tiles. The café's lamp is still lit.
+- `act2.rascal.heist.cross.1`: Quiet, quiet, quiet. Shiny things like it quiet.
+- `act2.rascal.heist.cross.2`: Sorry. Sorry, bench. Sorry, barrel.
+- `act2.rascal.heist.cross.3`: Sorry, sign. I didn't mean to look at you.
+- `act2.rascal.heist.cross.4`: Stop apologising to the FURNITURE.
+- `act2.rascal.heist.seen.1`: The small one, a Shuppet, has not taken its eyes off you the whole way across.
+- `act2.rascal.heist.seen.2`: …They're watching, boss.
+- `act2.rascal.heist.seen.3`: Course they are. The buyer said it'd be a good one. Something people would miss.
+- `act2.rascal.heist.seen.4`: That's Latias's Soul Dew! Give it back!
+- `act2.rascal.heist.seen.5`: Kekeke! Team Rascal doesn't give things BACK. Lanes, lads!
+- `act2.rascal.heist.chime.1`: They took the Soul Dew, didn't they? Latias's. From the café counter.
+- `act2.rascal.heist.chime.2`: How did you know that?
+- `act2.rascal.heist.chime.3`: I hear everything from the post. I told Spinda to keep it on the counter, where everyone could see it… They went out by the back lanes. Hurry.
+- `act2.rascal.heist.chime.4`: …Thanks, Chime.
+- `act2.rascal.heist.chase.ask`: After them?
+- `act2.rascal.heist.chase.ask-opt.go`: Now, before the rain washes the tracks out.
+- `act2.rascal.heist.chase.ask-opt.later`: Not tonight.
+- `act2.rascal.heist.go.1`: Come on!
+- `act2.rascal.heist.later.1`: …Tomorrow, then. First thing. They won't get far in this.
+
+**A2-2c, the chase offer**
+
+- `act2.rascal.offer.ask`: The back lanes. Team Rascal. Are we going after them?
+- `act2.rascal.offer.ask-opt.go`: Let's go.
+- `act2.rascal.offer.ask-opt.later`: Not yet.
+- `act2.rascal.offer.go.1`: Right. Into the lanes.
+- `act2.rascal.offer.later.1`: Okay. Soon, though. Latias needs that back.
+- `act2.rascal.offer.company.1`: Team Rascal can wait until it's just us. That chase is ours.
+
+**The back lanes: Team Rascal's fight**
+
+- `act2.rascal.chase.intro.1`: Well, well, well. Followed us all the way down the drain. Determined little things.
+- `act2.rascal.chase.intro.2`: I'm sorry about the drain. It smelled.
+- `act2.rascal.chase.intro.3`: Don't apologise to THEM either!
+- `act2.rascal.chase.intro.4`: Give back the Soul Dew.
+- `act2.rascal.chase.intro.5`: Can't. It's spoken for. Sableye, Zangoose and Nib: Team Rascal. Remember it, you'll be telling everyone.
+- `act2.rascal.chase.intro.6`: Nib floats behind the others, and does not look at {{partner}} at all.
+- `act2.rascal.chase.intro.7`: …I'm Nib. I'm not anyone's.
+- `act2.rascal.chase.intro.8`: We fight dirty. That's not a threat, it's a description.
+- `act2.rascal.chase.intro.9`: Three on, uh, however many you are. Go!
+- `act2.rascal.chase.challenge.1`: Shiny things for the sharp-eyed!
+- `act2.rascal.chase.challenge.2`: Sorry in advance!
+- `act2.rascal.chase.outro.1`: Ow. Ow ow ow. Okay. You're better than the buyer said.
+- `act2.rascal.chase.outro.2`: Sorry. Sorry for all of it. Are you okay?
+- `act2.rascal.chase.outro.3`: Kekeke… but we're still leaving. Smoke!
+- `act2.rascal.chase.outro.4`: A puff of black smoke. When it clears, Sableye and Zangoose are gone, and so is the Soul Dew.
+- `act2.rascal.chase.outro.5`: …It isn't going where you think.
+- `act2.rascal.chase.outro.6`: They got away. With HER brother's keepsake. Ugh!
+- `act2.rascal.chase.report.ask`: Do we tell the guild about them?
+- `act2.rascal.chase.report.ask-opt.report`: Report them to the guild.
+- `act2.rascal.chase.report.ask-opt.let`: Let them run.
+- `act2.rascal.chase.report.reply.report.1`: Right. Their names go on the guild's board. Someone will catch them.
+- `act2.rascal.chase.report.reply.let.1`: …That little one. "It isn't going where you think." What did that mean?
+- `act2.rascal.chase.reward`: In the smoke, Team Rascal dropped a bag of coins. Probably not theirs… (500 Poké)
+
+**Chime joins on Northern Range**
+
+- `act2.chime.northern.join.1`: Wait for me! Wait! I asked the post to mind itself.
+- `act2.chime.northern.join.2`: Chime? You're coming?
+- `act2.chime.northern.join.3`: I keep every team's slip. I know where everybody goes. I've never once gone anywhere.
+- `act2.chime.northern.join.4`: Just to see what's down there, for once. I'll be useful. I promise.
+- `act2.chime.northern.join.5`: Of course you can come.
+
+**A2-2d, Latios**
+
+- `keeper.latios.first.intro.1`: The summit of the Northern Range is grey. Not snow grey. Forgetting grey. In the middle of it, Latios, holding it back.
+- `keeper.latios.first.intro.2`: Don't come in. If I stop thinking about this mountain, it's gone.
+- `keeper.latios.first.intro.3`: Every rock. Every path. I'm remembering all of it at once, so it stays.
+- `keeper.latios.first.intro.4`: And if you don't stop, you're gone.
+- `keeper.latios.first.come.1`: You don't get to keep me safe by keeping me away from you.
+- `keeper.latios.first.come.2`: Latias?! I told you to stay home!
+- `keeper.latios.first.come.3`: You did. I didn't. Let go of the mountain. We've got it.
+- `keeper.latios.first.stay.1`: Is she home? Tell me she's home.
+- `keeper.latios.first.stay.2`: She's home. She's keeping a cup poured for you.
+- `keeper.latios.first.stay.3`: Good. She's home. …Then I can hold on a little longer.
+- `keeper.latios.first.intro.5`: If you want me to let go, you'll have to make me.
+- `keeper.latios.first.challenge.1`: I won't let this mountain go quiet!
+- `keeper.latios.first.challenge.come`: Together, then. Don't you dare hold back, brother.
+- `keeper.latios.first.outro.1`: The hold breaks. The grey lifts off the summit like mist, and the mountain is there underneath it, every rock.
+- `keeper.latios.first.outro.2`: …It's still here. I let go, and it's still here.
+- `keeper.latios.first.outro.come.1`: You let go! You finally let go!
+- `keeper.latios.first.outro.come.2`: You came anyway. After I told you not to.
+- `keeper.latios.first.outro.come.3`: …Thank you for not listening. Let's go home. Both of us.
+- `keeper.latios.first.outro.stay.1`: She's home. Good. I'll go to her now.
+- `keeper.latios.first.outro.stay.2`: Tell her I'm coming, if you get there first. Tell her not to let the tea go cold.
+- `keeper.latios.first.reward`: Latios leaves something behind on the summit, warm from being held… (1,000 Poké)
+- `keeper.latios.first.after.chime`: (to Chime) You're the best roll-caller in the world, you know that?
+- `keeper.latios.revisit.intro.1`: You. The mountain's still here. I check every day.
+- `keeper.latios.revisit.challenge.1`: A spar, then. I can let go now. Watch.
+- `keeper.latios.revisit.outro.1`: Still here. Still all of it. Thank you.
+
+### §2.5 Movement 3: Shore
+
+The act's big set piece, and the first time two Keepers fight each other
+on screen.
+
+**A2-3a, "Two weathers"** (E, town, after Movement 1 or 2). The square's
+weather alternates by game day: driving rain, then harsh sun, then rain.
+Townsfolk lines change with it (Kecleon's awning, Persian's "climate
+surcharge"). Board notice: Saltlight's fishing boats can't go out, and the
+Skyreach pilgrims can't climb. Lanturn: "The sea and the land are not
+talking."
+
+**A2-3b, Stormy Sea: Kyogre** and **A2-3c, Magma Cavern: Groudon** (H
+each, either order). Each remembers only its half of the shore, and blames
+the other for forgetting. Whichever the team meets **first** is the one
+they hear first, and that colours the second:
+
+> **Kyogre:** _Hrooooom…_ Little swimmers. You came all this way… to hear about rock? Fine. Fine.
+> **Kyogre:** The land is pushing rock into my sea. It used to stop at the sand. It has… forgotten where to stop. _(a long bubble)_ It always did that. Even before.
+> **Groudon:** _GRAH._ Who let you in. Doesn't matter. Listen.
+> **Groudon:** The sea is eating my land. It used to stop at the sand. It's forgotten where to stop. Typical. TYPICAL.
+
+The partner, after the second one: "…They said the exact same thing."
+The hero, if they choose to say it to Groudon's face: Groudon goes very
+quiet, then: "…It said 'even before'?" The first sign they were
+something to each other once (the second mirror, §1).
+
+Choice in the first fight's outro, `shore-side`: "Whose side are you on?"
+**Ripple, but it is a trick:** whichever you choose, the second Keeper
+quotes your choice back at you, and Rayquaza quotes both.
+
+**A2-3d, "The Clash"** (S, the Sealed Coast, cutscene, after both). The
+title screen's Groudon and Kyogre animations, staged at the coast at dusk.
+Rain and sun fight across the screen (weather overlays both at once). Fade
+to black over a rumble that is both thunder and an earthquake. A long beat
+of silence. A roar from straight above. Rayquaza comes down out of the
+cloud (title animation), and both of them stop.
+
+> **Rayquaza:** _GRRRAAAHH!_ ENOUGH!
+> **Rayquaza:** Every few hundred years. The same fight. The SAME fight. I can hear you from the ozone.
+> **Groudon:** It started it…
+> **Kyogre:** _Hroom._ It always says that…
+> **Rayquaza:** I don't care who started it! _(a breath; quieter, almost tired)_ …Look. Nobody's asking you to live together again. Gods know that went badly.
+> **Rayquaza:** Live apart, if you have to. But stop drowning the sand to make a point. The sand didn't do anything.
+> **Rayquaza:** You were a shore once. A shore's just where two things meet and neither one wins. That's not losing. That's the whole idea.
+
+Kyogre sinks. Groudon stomps off inland. Neither looks back, and the rain
+and the sun stop fighting. Rayquaza goes back up without looking at the
+team. The Partner: "…Did the sky just tell them off?" Hero (beat): "I
+think the sky just did couples counselling."
+
+**A2-3e, Sky Tower: Rayquaza** (S). The climb is the pilgrims' stair from
+Skyreach Steps. Swablu, at the top at last, is the one who greets the
+team at the summit: "I made it! …Wait, this is where the scary one lives."
+Rayquaza is the first Keeper to **name the Silence** and hint at **the
+toll**. Owner's note on the first draft: too cut and dry, every sentence a
+revelation. Rayquaza is impatient, proud, funny without meaning to be, and
+works things out out loud:
+
+> **Rayquaza:** _Hrrrah._ Ground-walkers. On my tower. Again. Do you know how many stairs that is? I don't. I've never used them.
+> **Swablu:** Four thousand and twelve!
+> **Rayquaza:** Nobody asked you.
+> **Partner:** We're… we're from the lamp guild. We've been chasing the silence…
+> **Rayquaza:** _Hrah-hah-hah!_ Chasing it! It's not running, little lamp. It's not going anywhere. It's just… what the world does to a thing when nobody's holding on to it any more.
+> **Rayquaza:** It's always been here. Older than your guild. Older than me, probably, and I'm very old.
+> **Rayquaza:** _(quieter, to itself)_ …It's hungrier lately, though. Much hungrier. Hrm. Didn't used to be.
+> **Rayquaza:** _(turning to the hero)_ And you. You don't smell like here at all. You smell like… the other side of something.
+> **Hero:** I woke up on a beach. I don't remember anything before it.
+> **Rayquaza:** No. You wouldn't. Crossing costs. Nobody crosses for free, not even me.
+> **Rayquaza:** The lakes would know. Three fussy little things who keep what people pay. Go bother them. Later. Not today; they're very boring in the rain.
+
+And, as the team turns to go, almost an afterthought, to the Partner:
+
+> **Rayquaza:** Oh. And that little star you've got sleeping in your square. Jirachi. Ask it about doors. It knows more than it lets on. _(a huff)_ Everyone small does.
+
+The Partner's paw closes around the bell. Nobody says anything on the
+stairs down. (Wish Cave can open now, if the Week has reached day 7.)
+
+### §2.6 Movement 4: Jirachi's Week
+
+Owner (§0.1): Jirachi should matter more, nothing may be missable, and the
+game must be completable without a server. Jirachi's week is the act's
+first **real-time wait** (one of at most three in the campaign, §3.7), and
+it is built so the waiting *is* the story: a small, sleepy friend who is
+only here for seven days, and who the team will have to let go.
+
+**The rule.** Jirachi woke in A2-0c (day 1). After that, **one new Jirachi
+day unlocks per game day**: the server day (02:00 New York, the same
+`ServerClock` the daily systems use), or the device's own day when playing
+offline (`source: 'local'`, §3.7). Days never skip: a player who is away
+for a fortnight comes back to day 2, not day 8, and Jirachi complains
+about how long they took ("I aged a whole century. Look at me."). So the
+week takes at least seven days and never less than seven scenes. Each day
+is a short town scene (one to three minutes) that plays the first time the
+player enters the square that day; the Dungeon Gate's Week banner shows
+"Jirachi: day N of 7". Movements 1 to 3 run meanwhile, so nobody is stuck
+waiting with nothing to do.
+
+Jirachi's voice: a sleepy child with very old eyes. Yawns mid-sentence
+(_fwaaah_), drifts off topic, is generous with tiny wishes and frightened
+of big ones. It grants small wishes for townsfolk, which is how the town
+gets woven in.
+
+| Day | Scene (the square, first visit that day) | What it plants |
+|---|---|---|
+| 1 | A2-0c, "A star that yawned" (§2.2). | "You smell like a wish." |
+| 2 | **Kecleon's wish.** Green Kecleon wishes his brother's shop would close. Jirachi: "_Fwaah._ No. That's a mean one. Try again." Kecleon, after a long time: "…I wish he'd come for dinner." Jirachi: "Too big. Doors that size, you open yourself." Opens the Kecleon brothers' arc (§1, second mirror). | Jirachi refuses big wishes, and says why. |
+| 3 | **Chime and the star.** Chime leaves the party post for a minute to see the famous star. Jirachi wakes, looks at Chime, pulls a face, and goes back to sleep without a word. Chime laughs it off. | The first clue that a child can see what grown-ups can't (§1.1). |
+| 4 | **The Lantern Festival** (A2-4b, below), the evening of day 4. | The blank lantern. |
+| 5 | **Whiscash's wish.** Whiscash wishes to remember the name of a friend from his youth. Jirachi gives him the first letter only. "The rest is yours. You'll get there." Whiscash spends the day muttering names that start with M. | Memory can come back, a piece at a time. |
+| 6 | **The Partner almost wishes.** At dusk, alone with Jirachi on the crossroads stone, the Partner starts: "Could you make them remember? Just… make them remember who they were…" Jirachi puts a paw over the Partner's mouth. "_Shh._ That's a door. A big one. I know what's on the other side of big doors." Then, thinking out loud, half asleep: "…Somebody here opened one before. Not long ago. Hm. Who was it… I'll remember tomorrow. I always remember tomorrow." | The confession, set up. Foreshadowing by pondering, not revelation. |
+| 7 | **The walk to Wish Cave** (needs Sky Tower done; if not, day 7 waits, and Jirachi stays awake, grumbling, until it is: nothing is missed). Jirachi has to go home to sleep for a thousand years, and asks the team to walk it there. A2-4c. | The letting-go. |
+
+**A2-4b, the Lantern Festival** (E, the Landing pond, evening of day 4).
+Tōrō nagashi on Whiscash's pond: the town writes the name of something
+forgotten on a lantern and floats it. Every NPC in town has a lantern line
+(the chatter layer can carry this cheaply). Jirachi floats one with
+nothing written on it and will not say why. The Partner's lantern is
+blank too. **Choice** `blank-lantern` (doc 13 §8, kept as written): what
+do you tell the Partner it should hold: one name, the song, or "some
+things don't fit on lanterns." Celebi, if met, is at the edge of the
+pond, and leaves before anyone can talk to it. Music: the calmest existing
+night track, chosen from the library (owner: no preference).
+
+**A2-4c, Wish Cave: Jirachi** (S, day 7). The dungeon is the escort: Jirachi
+rides along as a guest ally, mostly asleep, waking to heal once per floor
+("_Fwah._ There. Don't tell anyone I'm nice."). At the bottom is Jirachi's
+bed, a crystal the size of a house, and the remembering it promised on
+day 6:
+
+> **Jirachi:** _(settling in, eyes half shut)_ Oh. I remembered. Told you I would.
+> **Jirachi:** Every wish is a door. I only open the small ones. But somebody opened a big one, not long ago, without me. From your town. From… a well? A well. Yes.
+> **Jirachi:** And something walked through it. _(looking at the hero, then, very slowly, at the Partner)_ …Huh.
+> **Jirachi:** Well. That's yours to say, not mine. _(a yawn)_ I'm too sleepy to be the one who says it.
+> **Jirachi:** Can I tell you a secret? I don't like this part. The going to sleep part. Everybody's gone when I wake up. Every time.
+> **Partner:** …Then why do you go?
+> **Jirachi:** Because if I stay awake, I start making big wishes. For me. To keep everyone. _(eyes closing)_ And that's how the bad doors open.
+> **Jirachi:** Wave at me. That's the rule. You have to wave, so I know.
+
+The team waves. The crystal closes. **The Week ends; Jirachi is gone for a
+thousand years**, and the game does not bring it back for the rest of the
+campaign (post-game is a separate question).
+
+The Partner leaves the cave before the outro ends. The hero finds them
+outside at the cave mouth, at night. One line: "Not here. Please. I'll
+tell you. Just not here." The Old Well's Charter row turns to
+**Remembered** that night without anyone visiting it.
+
+### §2.7 Movement 5: The Toll
+
+The lake trio as one three-part scene, in any order, each at its own lake
+(Foggy Forest, Quicksand Cave, Crystal Crossing). Each lake's arrival is a
+fade from black over still water (§3.3: "calm spring"). The quest-board
+versions of these three (doc 61 §1.10) are rewritten or moved so they do
+not spend these voices early (§3.5).
+
+**A2-5a, Uxie, knowledge** (S). Uxie holds the memories. It does not give
+them back.
+
+Uxie's voice: eyes always shut, precise, dry, a librarian who has heard
+every excuse. Ticks off facts on its tail.
+
+> **Uxie:** _Mm._ You're late. Everyone who crosses comes here eventually. Most of them take longer than you. That's a compliment. Don't let it go to your head.
+> **Uxie:** Your memories are here. Shelf four, under the water. They are perfectly safe. They are simply not yours right now.
+> **Uxie:** Crossing between worlds costs whatever ties you to the old one. You paid. I keep what you paid with. One: it's not a punishment. Two: it's not a loan. Three… _(a pause)_ I've forgotten three. That has never happened before.
+> **Hero:** Can I have them back?
+> **Uxie:** If you go home, they go home with you. That is the rule. The ties and the place come back together, or not at all.
+
+There is an old poem about two springs (§7: Mnemosyne and Lethe). Uxie
+quotes half of it and will not finish.
+
+**A2-5b, Mesprit, emotion** (S). Mesprit does not test the hero. It tests
+the Partner, and it does it gently, and it does not let them leave.
+
+Mesprit's voice: warm, teasing, the aunt who notices everything. Laughs
+_(tee-hee)_ when it is nervous for someone else.
+
+> **Mesprit:** _Tee-hee._ Look at you two. Walking in step and pretending you're not.
+> **Mesprit:** _(to the Partner, gentler)_ …You've been carrying something heavier than a bell since the beach, haven't you. Put it down here. I'll hold the other end.
+> **Partner:** …I wished.
+> **Partner:** At the old well. I asked for somebody, anybody, to remember my town with me. And the water moved. And then there was someone on the beach.
+> **Partner:** It cost you everything you were. Because of me.
+
+**The hero's reply** (tone choice, `confession-reply`; the line is kept for
+the finale):
+- "You didn't know."
+- "I'm glad it was you."
+- "(Take their paw.)"
+
+**A2-5c, Azelf, willpower** (S, last of the three whatever the order).
+Azelf asks the first vow (doc 13 §8):
+
+Azelf's voice: blunt, brave, impatient with speeches; asks one question
+and waits as long as it takes.
+
+> **Azelf:** _Hah._ The other two talk too much. I'm going to ask you one thing, and I'm going to wait.
+> **Azelf:** Knowing the price now. Would you still have come?
+
+The **Vow UI** (§3.4): the screen dims, the answer is written in the
+player's own hand into the Team Log while the Partner watches. Options:
+- "Yes."
+- "Ask me again at the end."
+- "(Say nothing.)"
+
+Pecharunt repeats this question, word for word, in the finale.
+
+**A2-5d, "The old well"** (S, act finale, town, night). The well is
+remembered now: a stone ring in the corner of the square, behind the
+crossroads stone, that has been there the whole time (the POI is drawn
+from Act 2 on; before it, that corner is a gray patch of cobbles). Fade
+from black over crickets and a single drip of water far below.
+
+The Partner is sitting on the rim. This is the act's one long two-person
+scene. It ends on the thesis said for the first time, quietly, by the one
+who wished:
+
+> **Partner:** If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.
+> **Hero:** _(choice, `well-reply`)_ "Don't you dare un-wish me." / "Then I'd never have met you." / "(Sit down next to them.)"
+> **Partner:** …Yeah.
+> **Partner:** I don't want to go back. I want to keep all of it. Even this part. Is that awful?
+> **Partner:** …Day fifty-one, by the way. I still keep count.
+
+The bell, held in the Partner's paw, does not ring. The camera holds on it
+anyway. Cut to the act card (§3.6): **ACT 2: THE TOLL. Complete.**
+
+**A2-5e, epilogue beats** (A, after the card, in the following days):
+- **Mewtwo pays off** (revisit recognition): "So. You found who called you."
+  "It was the small one." "…Of course it was. The small ones are always
+  the loudest." Mewtwo's homework from Act 1 is answered.
+- **Ampharos goes to Saltlight** (the second mirror, §1). A dusk scene at
+  the lighthouse. They light it together, for one night, the way they used
+  to. They do not get back together. Ampharos: "Thank you for the years.
+  All of them. Even the loud ones." Lanturn: "…Write me a letter about it."
+  The lighthouse burns all night for the first time, and every night after.
+- **The Kecleon brothers' dinner**, if the team carried both messages
+  (board quest): one table, two shops, no apology. Green Kecleon sends a
+  customer across the square.
+- Persian files the Old Well's water rights under W.
+
+### §2.7a As built: the lines Movements 3 to 5 speak (2026-11-03)
+
+The builder of Movements 3 to 5 used the doc's lines verbatim wherever it
+has them (Kyogre's and Groudon's openings, "They said the exact same
+thing", Groudon's "even before", the Clash, Rayquaza whole, Jirachi's
+bed, Uxie's shelves, Mesprit's confession, Azelf's question, the well),
+and wrote the rest to the voice sheets (§2.10): every line below that the
+sections above do not quote is new. These are the shipped `en.json`
+lines, by key (under `story.`), for review.
+
+**A2-3a, two weathers (`act2-shore-cutscenes.ts`)**
+
+- `act2.weathers.hero.1`: Then we go and ask them both.
+- `act2.weathers.kecleon.1`: My awning! My lovely awning! Rain one day, an oven the next. I am selling umbrellas and sun hats off the same shelf.
+- `act2.weathers.note.1`: A Wingull lands on the crossroads stone, soaked on one side and sunburned on the other, and drops a note.
+- `act2.weathers.note.2`: It's from Lanturn, at Saltlight: "The boats can't go out. The pilgrims can't climb the Steps. The sea and the land are not talking."
+- `act2.weathers.partner.1`: The sea and the land… Stormy Sea one way, Magma Cavern the other. It's coming from both ends at once.
+- `act2.weathers.partner.2`: (squinting up) …Bring a hat. And an umbrella.
+- `act2.weathers.persian.1`: There will be a small climate surcharge on all deposits. Nothing personal. The weather isn't personal either, I'm told.
+- `act2.weathers.rain.1`: Rain today. Not a drizzle: a sea's worth, sideways, out of a sky that was blue at breakfast. Yesterday the cobbles were too hot to stand on.
+- `act2.weathers.sun.1`: Sun today. Not a nice sun: a hard white glare that makes the cobbles tick. Yesterday it rained sideways.
+
+**A2-3b, Kyogre (`keeper-scenes.act2.ts`)**
+
+- `keeper.kyogre.first.after.1`: The sea goes quiet. Only the sea, though. Inland, the ground is still grumbling.
+- `keeper.kyogre.first.after.both`: The sea goes quiet. So does the ground, far inland. At the Sealed Coast, the sky turns a colour nobody has a name for.
+- `keeper.kyogre.first.challenge.1`: If you want my half of the shore, take it from me. Slowly. Everything here is slow.
+- `keeper.kyogre.first.intro.1`: The storm stops at the edge of the rocks, as if it ran into a wall. Under the water, something very large rolls over.
+- `keeper.kyogre.first.intro.2`: Hrooooom… Little swimmers. You came all this way… to hear about rock? Fine. Fine.
+- `keeper.kyogre.first.intro.3`: The land is pushing rock into my sea. It used to stop at the sand. It has… forgotten where to stop. (a long bubble) It always did that. Even before.
+- `keeper.kyogre.first.intro.4`: Even before what?
+- `keeper.kyogre.first.intro.5`: Before… hroom. Before. (it sinks a little lower) …I don't remember. That's annoying. I used to remember everything about the sand.
+- `keeper.kyogre.first.outro.1`: Kyogre sinks to its eyes. The rain on the rocks eases to a drizzle.
+- `keeper.kyogre.first.outro.2`: Hrooom. You hit like a tide coming in. I almost liked it.
+- `keeper.kyogre.first.outro.3`: When you see the rock-thing… (a bubble) don't tell it I said anything nice.
+- `keeper.kyogre.first.quote.land`: And you told it you were on its side. Hroom. Of course. Everyone likes the thing that stays still.
+- `keeper.kyogre.first.quote.sand`: And you told it you were on the sand's side. (a very long bubble) …Nobody has picked the sand in a long time.
+- `keeper.kyogre.first.quote.sea`: And you told it you were on my side. Hrooom… I heard. The sea hears everything that stands near it. It must have hated that. Good.
+- `keeper.kyogre.first.reward`: Kyogre leaves a few coins in a tide pool, and sinks… (1,000 Poké)
+- `keeper.kyogre.first.same.1`: …That's the exact same thing Groudon said. Word for word.
+- `keeper.kyogre.first.same.2`: …The same? Hrooom. It used to finish my sentences. A long… long time ago.
+- `keeper.kyogre.first.second.1`: We've just come from Magma Cavern. Groudon says the sea is eating the land.
+- `keeper.kyogre.first.second.2`: Hroom. It would say that. It would.
+- `keeper.kyogre.first.side.ask`: So. Little swimmers. Whose side are you on?
+- `keeper.kyogre.first.side.ask-opt.land`: The land's.
+- `keeper.kyogre.first.side.ask-opt.sand`: Nobody's. The sand's.
+- `keeper.kyogre.first.side.ask-opt.sea`: The sea's.
+- `keeper.kyogre.first.side.land.1`: Hroom. Of course. Everyone likes the thing that stays still.
+- `keeper.kyogre.first.side.sand.1`: …The sand's. Hroom. Nobody has picked the sand in a long time.
+- `keeper.kyogre.first.side.sea.1`: Hrooooom. Good. I'll remember that. …I'll try to remember that.
+- `keeper.kyogre.revisit.challenge.1`: A splash, then. A small one.
+- `keeper.kyogre.revisit.intro.1`: Hrooom. Swimmers. The sand's still where it was. I check.
+- `keeper.kyogre.revisit.outro.1`: Hroom. Go on. Say hello to the land. …Or don't.
+
+**A2-3c, Groudon**
+
+- `keeper.groudon.first.after.1`: Somewhere out at sea, thunder answers the rumble. They are still at it.
+- `keeper.groudon.first.after.both`: The ground goes still. So does the sea, far out. At the Sealed Coast, the sky turns a colour nobody has a name for.
+- `keeper.groudon.first.challenge.1`: You want to talk about the shore? Talk to these. GRAH!
+- `keeper.groudon.first.intro.1`: GRAH. Who let you in. Doesn't matter. Listen.
+- `keeper.groudon.first.intro.2`: The sea is eating my land. It used to stop at the sand. It's forgotten where to stop. Typical. TYPICAL.
+- `keeper.groudon.first.intro.3`: Rock goes where rock goes. The sand was the… the edge. GRAH. I used to know why there was an edge.
+- `keeper.groudon.first.outro.1`: Groudon sits down hard. The lava in the cavern cools a shade darker.
+- `keeper.groudon.first.outro.2`: GRAH. …Fine. You're strong. For small things.
+- `keeper.groudon.first.outro.3`: Don't tell the water I sat down.
+- `keeper.groudon.first.quote.land`: It says you picked the land. Hah. Smart. …Why did you pick the land?
+- `keeper.groudon.first.quote.sand`: It says you picked the SAND. Nobody picks the sand. What is wrong with you.
+- `keeper.groudon.first.quote.sea`: And you told it you were on ITS side. It told me. It bubbled it at me from across the whole coast. Typical. TYPICAL.
+- `keeper.groudon.first.reward`: Groudon kicks a few coins out of the cooling rock… (1,000 Poké)
+- `keeper.groudon.first.same.1`: …They said the exact same thing.
+- `keeper.groudon.first.same.2`: Kyogre said it too. Word for word. It said the land always did that. Even before.
+- `keeper.groudon.first.same.3`: Groudon goes very quiet. The lava stops bubbling, as if it's listening too.
+- `keeper.groudon.first.same.4`: …It said "even before"?
+- `keeper.groudon.first.same.5`: GRAH. Doesn't matter. Doesn't MATTER.
+- `keeper.groudon.first.second.1`: We've just come from Stormy Sea. Kyogre says the land is pushing into the sea.
+- `keeper.groudon.first.second.2`: GRAH. It talked to you? What did it say. Lies. Whatever it was.
+- `keeper.groudon.first.side.ask`: So. Small things. Whose side are you on?
+- `keeper.groudon.first.side.ask-opt.land`: The land's.
+- `keeper.groudon.first.side.ask-opt.sand`: Nobody's. The sand's.
+- `keeper.groudon.first.side.ask-opt.sea`: The sea's.
+- `keeper.groudon.first.side.land.1`: Hah! Correct. Obviously. …Obviously.
+- `keeper.groudon.first.side.sand.1`: The sand? The SAND? …The sand never did anything to anybody. Hmph.
+- `keeper.groudon.first.side.sea.1`: The WATER'S? GRAH. Typical.
+- `keeper.groudon.revisit.challenge.1`: Spar. Now. GRAH!
+- `keeper.groudon.revisit.intro.1`: GRAH. You. The shore's holding. Not that I care.
+- `keeper.groudon.revisit.outro.1`: Good. Again sometime. Not soon.
+
+**A2-3d, the Clash (told over black)**
+
+- `act2.clash.apart.1`: Kyogre sinks without a word. Groudon stomps off inland. Neither looks back, and the rain and the sun stop fighting.
+- `act2.clash.apart.2`: Rayquaza goes back up into the cloud without once looking at you.
+- `act2.clash.fight.1`: Rain and sun crash together over the sand. Thunder and an earthquake arrive at the same moment, and you can't tell them apart.
+- `act2.clash.groudon.1`: GRAAAAAH!
+- `act2.clash.groudon.2`: It started it…
+- `act2.clash.hero.1`: I think the sky just did couples counselling.
+- `act2.clash.kyogre.1`: HROOOOOOM!
+- `act2.clash.kyogre.2`: Hroom. It always says that…
+- `act2.clash.open.1`: The Sealed Coast, at dusk. On one side the sky is pouring. On the other it's baking. Down the middle runs one thin line of sand, and it is losing.
+- `act2.clash.partner.1`: …Did the sky just tell them off?
+- `act2.clash.partner.2`: It went up toward the Spine of the Sky. Sky Tower. …I think we're supposed to follow it.
+- `act2.clash.rayquaza.1`: GRRRAAAHH! ENOUGH!
+- `act2.clash.rayquaza.2`: Every few hundred years. The same fight. The SAME fight. I can hear you from the ozone.
+- `act2.clash.rayquaza.3`: I don't care who started it! (a breath; quieter, almost tired) …Look. Nobody's asking you to live together again. Gods know that went badly.
+- `act2.clash.rayquaza.4`: Live apart, if you have to. But stop drowning the sand to make a point. The sand didn't do anything.
+- `act2.clash.rayquaza.5`: You were a shore once. A shore's just where two things meet and neither one wins. That's not losing. That's the whole idea.
+- `act2.clash.silence.1`: Then nothing. A long silence. Then a roar from straight above.
+
+**Chime on Sky Tower (story guest)**
+
+- `act2.chime.sky.join.1`: Wait for me! I've left the post with Zangoose… no, with the post. With itself. It's fine!
+- `act2.chime.sky.join.2`: Chime! Again?
+- `act2.chime.sky.join.3`: The pilgrims' slips all say Sky Tower, and none of them say they came back down. Somebody should write down the top.
+- `act2.chime.sky.join.4`: Stay close on the stairs.
+
+**A2-3e, Rayquaza**
+
+- `keeper.rayquaza.first.after.1`: {{partner}}'s paw closes around the bell. Nobody says anything on the stairs down.
+- `keeper.rayquaza.first.after.chime.1`: (a soft chime) …It's very high up, isn't it. I didn't think it would be this high.
+- `keeper.rayquaza.first.after.chime.2`: I'm sorry I wasn't more use on the stairs. I'll do better next time. I'll fix it. I'll fix all of it, I promise.
+- `keeper.rayquaza.first.after.chime.3`: You don't have to fix everything, Chime.
+- `keeper.rayquaza.first.after.chime.4`: …(a soft chime) Right. Of course. Thank you.
+- `keeper.rayquaza.first.blaze.moltres`: And you sided with the fire one, on that mountain, over the bird that shouts loudest. Hrm. Brave. The loud one still talks about it.
+- `keeper.rayquaza.first.blaze.zapdos`: And you sided with the bird that shouts loudest, on that mountain. Hrah. I'd have done the same. Don't tell the fire one.
+- `keeper.rayquaza.first.challenge.1`: Ground-walkers on my tower. Fine! Show me you're worth the stairs!
+- `keeper.rayquaza.first.challenge.2`: I'll… I'll just wait on the stairs. All of them.
+- `keeper.rayquaza.first.intro.1`: I made it! …Wait, this is where the scary one lives.
+- `keeper.rayquaza.first.intro.2`: Hrrrah. Ground-walkers. On my tower. Again. Do you know how many stairs that is? I don't. I've never used them.
+- `keeper.rayquaza.first.intro.3`: Four thousand and twelve!
+- `keeper.rayquaza.first.intro.4`: Nobody asked you.
+- `keeper.rayquaza.first.intro.5`: We're… we're from the lamp guild. We've been chasing the silence…
+- `keeper.rayquaza.first.intro.6`: Hrah-hah-hah! Chasing it! It's not running, little lamp. It's not going anywhere. It's just… what the world does to a thing when nobody's holding on to it any more.
+- `keeper.rayquaza.first.intro.7`: It's always been here. Older than your guild. Older than me, probably, and I'm very old.
+- `keeper.rayquaza.first.intro.8`: (quieter, to itself) …It's hungrier lately, though. Much hungrier. Hrm. Didn't used to be.
+- `keeper.rayquaza.first.outro.1`: Rayquaza coils back on itself and laughs, a sound like weather.
+- `keeper.rayquaza.first.outro.2`: Hrah-hah! Not bad. Not bad at all. I'll deny it if you tell anyone.
+- `keeper.rayquaza.first.outro.3`: (turning to you) And you. You don't smell like here at all. You smell like… the other side of something.
+- `keeper.rayquaza.first.outro.4`: I woke up on a beach. I don't remember anything before it.
+- `keeper.rayquaza.first.outro.5`: No. You wouldn't. Crossing costs. Nobody crosses for free, not even me.
+- `keeper.rayquaza.first.outro.6`: The lakes would know. Three fussy little things who keep what people pay. Go bother them. Later. Not today; they're very boring in the rain.
+- `keeper.rayquaza.first.outro.7`: The team turns to go.
+- `keeper.rayquaza.first.outro.8`: Oh. And that little star you've got sleeping in your square. Jirachi. Ask it about doors. It knows more than it lets on. (a huff) Everyone small does.
+- `keeper.rayquaza.first.reward`: Rayquaza flicks a few coins off its scales without looking… (1,000 Poké)
+- `keeper.rayquaza.first.shore.land`: And you! You told the big lizard you were on its side, and the fat fish blew bubbles about it for a week. I could hear it from up here. Hrah!
+- `keeper.rayquaza.first.shore.sand`: And you! You told them both you were on the sand's side. The SAND. Hrah-hah-hah! I laughed so hard a cloud fell off. …It was the right answer. Don't tell them I said so.
+- `keeper.rayquaza.first.shore.sea`: And you! You told the fat fish you were on its side, and the big lizard heard about it before you'd even got down the cliff. I watched it sulk for a whole afternoon. Hrah!
+- `keeper.rayquaza.first.zapdos-admit`: The loud bird says you told it you were scared once. To its face. Hrm. That's braver than shouting. Most things shout.
+- `keeper.rayquaza.revisit.challenge.1`: Fine. One round. Then go and bother the lakes.
+- `keeper.rayquaza.revisit.intro.1`: Hrrrah. You again. Four thousand and twelve stairs, the bird says. It tells me every time you come up.
+- `keeper.rayquaza.revisit.outro.1`: Hrah. Better. Don't let it go to your head. Mine's bigger.
+
+**A2-4b, the Lantern Festival (`act2-festival-cutscene.ts`)**
+
+- `act2.festival.celebi.1`: At the far edge of the pond, something small and green watches the lanterns go. By the time {{partner}} turns to look, it's gone.
+- `act2.festival.celebi.2`: …Celebi?
+- `act2.festival.close.1`: The lanterns go out across the water, slow as breathing. Nobody talks for a long while.
+- `act2.festival.jirachi.1`: Fwaah… mine.
+- `act2.festival.jirachi.2`: Jirachi's lantern has nothing written on it. It floats it anyway, and won't say why.
+- `act2.festival.jirachi.3`: Fwaah… pretty. Three more days. …Wake me up if anything's pretty.
+- `act2.festival.lantern.ask`: What should mine hold?
+- `act2.festival.lantern.ask-opt.fit`: Some things don't fit on lanterns.
+- `act2.festival.lantern.ask-opt.name`: One name.
+- `act2.festival.lantern.ask-opt.song`: The song.
+- `act2.festival.lantern.fit.1`: …Then I'll float it blank. Like Jirachi's. It'll know.
+- `act2.festival.lantern.name.1`: One name. …I'll know which one when I write it.
+- `act2.festival.lantern.song.1`: (humming two notes, then stopping) The song. It doesn't need words.
+- `act2.festival.manaphy.1`: Mine says MANAPHY! Underlined twice! So the sea remembers who it was that sang!
+- `act2.festival.open.1`: Evening on the Landing. The whole town has come down the hill with paper lanterns, and Whiscash's pond is very still, as if it knows.
+- `act2.festival.partner.1`: (holding a lantern with nothing on it either) …I don't know what to write.
+- `act2.festival.town.1`: Persian floats a lantern with a long list on it, in very small writing. The Kecleon brothers float one each, a green and a purple, and watch them drift apart.
+- `act2.festival.town.2`: Kangaskhan floats one for a street that used to be on the map. Munchlax floats one for a snack, and will not be told that is not the point.
+- `act2.festival.whiscash.1`: Ho ho. Every year, one name. Something forgotten, written down and floated out, so the water can carry it for a while. Water is good at carrying.
+
+**A2-4b, the festival crowd (added 2026-11-03, the last non-art pass)**: one
+lantern line per townsfolk, each in its doc 60 voice, said on the pier after
+`town` and before Jirachi (`ACT2_FESTIVAL_LINES.crowd`). Smeargle's signature
+drops its dash ("Signed, Smeargle."), by the house rule.
+
+- `act2.festival.crowd.ampharos.1`: …I'll get there. One name. It's taken me a year to write it.
+- `act2.festival.crowd.chansey.1`: Form 9-L, dear. One lantern per resident. I've kept a carbon copy for the pond.
+- `act2.festival.crowd.chime.1`: Thirty-one, thirty-two, thirty-three. Thirty-three lanterns. Lovely sound, the water.
+- `act2.festival.crowd.kangaskhan.1`: Mm. It was a good street. Third house on the left.
+- `act2.festival.crowd.kecleon.1`: Mine says "the old sign." Both our names were on it. …Both.
+- `act2.festival.crowd.marowak.1`: Write, bow. Float, bow. Let it go. That is the whole festival.
+- `act2.festival.crowd.munchlax.1`: Mine says "the last rice ball." Best of three lanterns. I'm on my third.
+- `act2.festival.crowd.open.1`: Along the pier, everybody has something to say about their lantern.
+- `act2.festival.crowd.pachirisu.1`: Did you hear? Mine says "acorn, somewhere." So it's a surprise for later!
+- `act2.festival.crowd.pelipper.1`: A lantern is not mail. Regulation 7-C. …I stamped it anyway.
+- `act2.festival.crowd.persian.1`: Everything the town forgot, itemised and alphabetical. …Yes. I thought of that myself.
+- `act2.festival.crowd.smeargle.1`: I painted mine instead of writing on it. Dusk, mostly. Signed, Smeargle.
+- `act2.festival.crowd.sudowoodo.1`: I didn't write one. Trees don't forget things. …I'm a tree.
+- `act2.festival.crowd.tmshop.1`: A lantern is a decision. I wrote the same thing he did. Don't tell him.
+- `act2.festival.crowd.wobbuffet.1`: Wobbuffet! If I forgot it, how am I meant to know what to write?
+
+**Jirachi on the stone, by the Week's state**
+
+- `act2.jirachi.stone.festival`: Fwaah… the pond, tonight. Lanterns. Go and look. I'll be there. Probably. Mostly.
+- `act2.jirachi.stone.grumble`: Hmph. Fwah. I'm not sleeping. I'm waiting. Somebody has to go up the tall tower first. Not me. Hmph.
+- `act2.jirachi.stone.home`: Fwaaah… it's time. Walk me home? It's in Wish Cave. All the way at the bottom. Everything's at the bottom.
+
+**A2-4c, Jirachi walks home (story guest, heals once a floor)**
+
+- `act2.jirachi.day7.heal`: Fwah. There. Don't tell anyone I'm nice.
+- `act2.jirachi.day7.join.1`: Fwaah… you came. Good. Carry me? No? Float, then. I'll float.
+- `act2.jirachi.day7.join.2`: …This is the last day, isn't it.
+- `act2.jirachi.day7.join.3`: Mm. Last day of the week. Don't make that face. It's a nice cave. I picked it.
+- `act2.jirachi.day7.join.4`: Wake me if anything's scary. Or pretty. Zzz…
+
+**A2-4c, Jirachi's bed (no fight), and the dream that fights after**
+
+- `keeper.jirachi.first.after.1`: {{partner}} is gone before the light fades. You find them outside, at the mouth of the cave. It is night.
+- `keeper.jirachi.first.after.2`: Not here. Please. I'll tell you. Just not here.
+- `keeper.jirachi.first.after.3`: That night, in the Team Log, the Old Well's row turns to Remembered. Nobody has visited it.
+- `keeper.jirachi.first.intro.1`: At the bottom of Wish Cave is a crystal the size of a house, with a dent in it exactly the shape of someone small.
+- `keeper.jirachi.first.intro.2`: Fwaaah… there it is. My bed. It waited. Beds are very patient.
+- `keeper.jirachi.first.intro.3`: (settling in, eyes half shut) Oh. I remembered. Told you I would.
+- `keeper.jirachi.first.intro.4`: Every wish is a door. I only open the small ones. But somebody opened a big one, not long ago, without me. From your town. From… a well? A well. Yes.
+- `keeper.jirachi.first.intro.5`: And something walked through it. (looking at you, then, very slowly, at {{partner}}) …Huh.
+- `keeper.jirachi.first.intro.6`: Well. That's yours to say, not mine. (a yawn) I'm too sleepy to be the one who says it.
+- `keeper.jirachi.first.intro.7`: Can I tell you a secret? I don't like this part. The going to sleep part. Everybody's gone when I wake up. Every time.
+- `keeper.jirachi.first.intro.8`: …Then why do you go?
+- `keeper.jirachi.first.intro.9`: Because if I stay awake, I start making big wishes. For me. To keep everyone. (eyes closing) And that's how the bad doors open.
+- `keeper.jirachi.first.intro.10`: Wave at me. That's the rule. You have to wave, so I know.
+- `keeper.jirachi.first.outro.1`: You wave. {{partner}} waves. Jirachi waves back, already mostly asleep.
+- `keeper.jirachi.first.outro.2`: The crystal closes over it like water over a stone. Jirachi's week is over. It will sleep for a thousand years.
+- `keeper.jirachi.revisit.challenge.1`: Five more minutes of fighting! Then bed!
+- `keeper.jirachi.revisit.intro.1`: The crystal at the bottom of Wish Cave is closed. Inside, something small is asleep. But the cave dreams Jirachi's dreams, and one of them is wide awake.
+- `keeper.jirachi.revisit.intro.2`: …Hi, Jirachi. We're not here to wake you.
+- `keeper.jirachi.revisit.intro.3`: Fwah! I'm a dream. Dreams don't need waking. Play with me!
+- `keeper.jirachi.revisit.outro.1`: The dream yawns, curls up, and goes back into the crystal. Somewhere inside, Jirachi smiles in its sleep.
+
+**A2-5a, Uxie**
+
+- `keeper.uxie.first.after.1`: The lake goes still behind you, and stays still. Somewhere, two more are waiting.
+- `keeper.uxie.first.challenge.1`: You came to be tested. Everyone does. One: hold still. Two… mm. Just hold still.
+- `keeper.uxie.first.intro.1`: The fog thins over a lake so still it looks like a floor. Something small sits on the water with its eyes shut.
+- `keeper.uxie.first.intro.2`: Mm. You're late. Everyone who crosses comes here eventually. Most of them take longer than you. That's a compliment. Don't let it go to your head.
+- `keeper.uxie.first.intro.3`: Your memories are here. Shelf four, under the water. They are perfectly safe. They are simply not yours right now.
+- `keeper.uxie.first.intro.4`: Crossing between worlds costs whatever ties you to the old one. You paid. I keep what you paid with. One: it's not a punishment. Two: it's not a loan. Three… (a pause) I've forgotten three. That has never happened before.
+- `keeper.uxie.first.intro.5`: Can I have them back?
+- `keeper.uxie.first.intro.6`: If you go home, they go home with you. That is the rule. The ties and the place come back together, or not at all.
+- `keeper.uxie.first.intro.7`: (very quietly) …Home.
+- `keeper.uxie.first.intro.8`: There's an old poem about two springs. One you drink from to forget. And the other one…
+- `keeper.uxie.first.intro.9`: Mm. No. You don't get the other half yet. (tapping its tail) One, two… Mm. Still no three. I'll have to write that down.
+- `keeper.uxie.first.mewtwo`: Mm. So the proud one told you that much. "Missing is not the same as destroyed." It's right. It hates being right about small things.
+- `keeper.uxie.first.outro.1`: Mm. Adequate. That's the highest mark I give.
+- `keeper.uxie.first.outro.2`: Shelf four stays shut. I'm sorry. That's not a thing I say often either.
+- `keeper.uxie.first.reward`: Uxie nudges a few coins up out of the shallows without opening its eyes… (1,000 Poké)
+- `keeper.uxie.revisit.challenge.1`: A quiz, then. Mm. No, a fight. Quizzes are Mew's.
+- `keeper.uxie.revisit.intro.1`: Mm. You again. Shelf four is fine. I check it. One, two… I check it.
+- `keeper.uxie.revisit.outro.1`: Adequate. Again.
+
+**A2-5b, Mesprit**
+
+- `keeper.mesprit.first.after.1`: On the way up, {{partner}} walks in step with you, and doesn't pretend not to.
+- `keeper.mesprit.first.challenge.1`: Come on, then. Hit me with how you really feel!
+- `keeper.mesprit.first.intro.1`: Under the sand there is a lake, warm as a bath, lit from below.
+- `keeper.mesprit.first.intro.2`: Tee-hee. Look at you two. Walking in step and pretending you're not.
+- `keeper.mesprit.first.intro.3`: I'm Mesprit. I keep what people feel when they cross. You'd be amazed how much of it gets left at the door.
+- `keeper.mesprit.first.intro.4`: (to {{partner}}, gentler) …You've been carrying something heavier than a bell since the beach, haven't you. Put it down here. I'll hold the other end.
+- `keeper.mesprit.first.intro.5`: …
+- `keeper.mesprit.first.intro.6`: Not yet? Tee-hee. That's all right. I can wait. Let's loosen it a little first. Nothing loosens a tongue like a good scuffle.
+- `keeper.mesprit.first.outro.1`: Tee-hee… ow. Now. Did somebody have something to say?
+- `keeper.mesprit.first.outro.2`: …I wished.
+- `keeper.mesprit.first.outro.3`: At the old well. I asked for somebody, anybody, to remember my town with me. And the water moved. And then there was someone on the beach.
+- `keeper.mesprit.first.outro.4`: It cost you everything you were. Because of me.
+- `keeper.mesprit.first.outro.5`: (softly) There. Down it goes. Doesn't the other end feel lighter already?
+- `keeper.mesprit.first.reply.ask`: …Say something. Please.
+- `keeper.mesprit.first.reply.ask-opt.didnt-know`: You didn't know.
+- `keeper.mesprit.first.reply.ask-opt.glad`: I'm glad it was you.
+- `keeper.mesprit.first.reply.ask-opt.paw`: (Take their paw.)
+- `keeper.mesprit.first.reply.didnt-know.1`: …No. I didn't. I just didn't want to be the only one who remembered.
+- `keeper.mesprit.first.reply.glad.1`: (a wet laugh) …You can't say that. You don't even know what you lost.
+- `keeper.mesprit.first.reply.glad.2`: Tee-hee. They can say it. They just did.
+- `keeper.mesprit.first.reply.paw.1`: You take {{partner}}'s paw. Neither of you says anything for a while.
+- `keeper.mesprit.first.reply.paw.2`: Tee-hee… (very softly) Oh, good. That's the one I was hoping for.
+- `keeper.mesprit.first.reward`: Mesprit leaves a few coins floating on the warm water… (1,000 Poké)
+- `keeper.mesprit.revisit.challenge.1`: A little sparring, for old times' sake?
+- `keeper.mesprit.revisit.intro.1`: Tee-hee. Still walking in step. I noticed. I notice everything.
+- `keeper.mesprit.revisit.outro.1`: Tee-hee. Lighter, aren't you? Both of you.
+
+**A2-5c, Azelf (the first vow)**
+
+- `keeper.azelf.first.after.1`: Three lakes. Three keepers. Night is coming on, and the square is waiting.
+- `keeper.azelf.first.challenge.1`: {{partner}} was watching your face the whole time you answered.
+- `keeper.azelf.first.challenge.2`: Now show me you mean it. Hah!
+- `keeper.azelf.first.intro.1`: The lake at Crystal Crossing is so clear the bottom looks close enough to touch. It isn't.
+- `keeper.azelf.first.intro.2`: Hah. The other two talk too much. I'm going to ask you one thing, and I'm going to wait.
+- `keeper.azelf.first.outro.1`: Hah. You mean it. Whatever it was.
+- `keeper.azelf.first.outro.2`: Go home. Your town, I mean. The other two will tell the lakes you passed. They talk too much.
+- `keeper.azelf.first.reward`: Azelf flicks a few coins onto the shore and is gone before they stop rolling… (1,000 Poké)
+- `keeper.azelf.first.vow.ask`: Knowing the price now. Would you still have come?
+- `keeper.azelf.first.vow.ask-opt.later`: Ask me again at the end.
+- `keeper.azelf.first.vow.ask-opt.silent`: (Say nothing.)
+- `keeper.azelf.first.vow.ask-opt.yes`: Yes.
+- `keeper.azelf.first.vow.later.1`: Hah. Fair. I'll ask again. Somebody will ask again. Count on it.
+- `keeper.azelf.first.vow.silent.1`: You say nothing. Azelf waits. It waits a long time.
+- `keeper.azelf.first.vow.silent.2`: …Hah. That's an answer too. A heavy one.
+- `keeper.azelf.first.vow.yes.1`: Hah. Fast. I like fast. I'll believe it when you've earned it.
+- `keeper.azelf.revisit.challenge.1`: Show me.
+- `keeper.azelf.revisit.intro.1`: Hah. You came back. Still meaning it?
+- `keeper.azelf.revisit.outro.1`: Hah. Good.
+
+**A2-5d, the old well (`act2-well-cutscene.ts`)**
+
+- `act2.well.ask`: If I could go back to that night, I keep thinking… I wouldn't wish. You'd still have your memories. You'd be home.
+- `act2.well.ask-opt.met`: Then I'd never have met you.
+- `act2.well.ask-opt.sit`: (Sit down next to them.)
+- `act2.well.ask-opt.unwish`: Don't you dare un-wish me.
+- `act2.well.bell.1`: I promised I'd tell you whose bell this is. On the hill. You asked, and I said not tonight.
+- `act2.well.bell.2`: It's mine. Someone small's. I rang it here, the night I wished. It hasn't rung since.
+- `act2.well.close.1`: …Yeah.
+- `act2.well.close.2`: I don't want to go back. I want to keep all of it. Even this part. Is that awful?
+- `act2.well.close.3`: …Day fifty-one, by the way. I still keep count.
+- `act2.well.close.4`: The bell, in {{partner}}'s paw, does not ring. You look at it anyway.
+- `act2.well.open.1`: Night. Crickets. Somewhere far below, a single drop of water.
+- `act2.well.open.2`: Behind the crossroads stone, where there was only a grey patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.
+- `act2.well.open.3`: {{partner}} is sitting on the rim.
+- `act2.well.reply.sit.1`: You sit down next to {{partner}} on the cold stone. The well breathes up at you both.
+
+**The act card (§3.6) and the Story page**
+
+- `campaign.act2.card.moment.1`: The sky told the sea and the land to stop.
+- `campaign.act2.card.moment.2`: Jirachi went home to sleep, and you waved.
+- `campaign.act2.card.moment.3`: At the old well, you learned who wished.
+- `campaign.act2.card.title`: Act 2: The Toll
+
+**The Old Well's Charter row (Persian's register)**
+
+- `square.oldwell.hint`: A well? In my square? There is no well. There is a gray patch of cobbles behind the crossroads stone that I have been meaning to have looked at. …I should have it looked at.
+- `square.oldwell.name`: The Old Well
+- `square.oldwell.notice`: NOTICE: The Old Well behind the crossroads stone has been entered in the Charter. Water rights are filed with the bank, under W. Please do not wish into it. (Signed, Persian.)
+- `square.oldwell.open`: The Old Well, behind the crossroads stone. Water rights filed under W. The water is very cold and very deep, and it is mine. Well. The town's. Mostly mine.
+
+**A2-5e, the epilogue (added 2026-11-03, `act2-epilogue.campaign.ts`).**
+The doc's lines are verbatim where it has them (Ampharos's "Thank you for
+the years…", Lanturn's "…Write me a letter about it."); the rest is new,
+to the voice sheets. The Kecleon dinner pays off Jirachi's day 2.
+
+*The Kecleon brothers' dinner (`hub-world/act2-kecleon-dinner.ts`)*
+
+- `act2.epilogue.dinner.kecleon.1`: Dinner. Eighty… no. Free. …Free.
+- `act2.epilogue.dinner.kecleon.2`: Nobody asked for an apology. …Nobody.
+- `act2.epilogue.dinner.kecleon.3`: You still overthink the TMs.
+- `act2.epilogue.dinner.kecleon.4`: A TM? Go to my brother. He's better at those. …Better.
+- `act2.epilogue.dinner.meal.1`: They eat. They argue about Oran Berries for the whole meal, quietly, which the square has never heard before.
+- `act2.epilogue.dinner.morning.1`: Next morning, both shops open. A customer asks the green Kecleon for a TM, and he points across the square, out loud.
+- `act2.epilogue.dinner.open.1`: Dusk in the square. Between the two shops, where the queue usually forms, somebody has put out one table and two chairs.
+- `act2.epilogue.dinner.partner.1`: (watching the two shops) Jirachi was right. Doors that size, you open yourself.
+- `act2.epilogue.dinner.persian.1`: And the Old Well's water rights. Filed under W. …Yes. I thought of that myself.
+- `act2.epilogue.dinner.tmshop.1`: A table is a decision. I'm sitting down. That is not an apology.
+- `act2.epilogue.dinner.tmshop.2`: You still undersell the berries.
+
+*Ampharos goes to Saltlight (`district/act2-saltlight-epilogue.ts`)*
+
+- `act2.epilogue.saltlight.ampharos.1`: …I'll get there. I did get here. That was the first part.
+- `act2.epilogue.saltlight.ampharos.2`: I brought the old wick. From the guild's first lamp. I kept it, slowly.
+- `act2.epilogue.saltlight.ampharos.3`: Thank you for the years. All of them. Even the loud ones.
+- `act2.epilogue.saltlight.bell.1`: The second bell rings across the water. The lamp stays lit.
+- `act2.epilogue.saltlight.close.1`: Ampharos walks home in the dark, slowly, with the light at his back. The lighthouse burns all night for the first time, and every night after.
+- `act2.epilogue.saltlight.lanturn.1`: You walked here. You never walk. You write.
+- `act2.epilogue.saltlight.lanturn.2`: …It's holding.
+- `act2.epilogue.saltlight.lanturn.3`: …Write me a letter about it.
+- `act2.epilogue.saltlight.lit.1`: They light it the way they used to: one holds the glass, one strikes the match. Neither says whose turn it is.
+- `act2.epilogue.saltlight.open.1`: Dusk at Saltlight. Ampharos came up the coast road on foot, the whole way, carrying a lamp he did not need to bring.
+- `act2.epilogue.saltlight.open.2`: Lanturn is at the top of the lighthouse already, as every evening, with the matches.
+- `act2.epilogue.saltlight.partner.1`: (looking up the coast) They didn't fix it. …It stayed lit anyway.
+
+*The epilogue on the Story page, and the square's nudge*
+
+- `campaign.act2-epilogue.name`: The Toll: Epilogue
+- `campaign.act2-epilogue.blurb`: After the well, the town gets on with things. Two shops, one table, one lighthouse.
+- `campaign.nudge.saltlight-epilogue`: Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.
+
+### §2.8 Act 2's sound and light
+
+| Scene | Time of day | Ambience (ElevenLabs, §3.3) | Music |
+|---|---|---|---|
+| Morning After | dawn | waves at the Landing (new), gulls | none, then the square's |
+| Saltlight | dusk | surf on shingle, lighthouse mechanism | existing calm theme |
+| Ho-Oh | day | fire on ash, wind dropping, embers | silence, then Lugia's grief theme reprised |
+| Rascal heist | night | rain on roof tiles | none |
+| Northern Range | day | high wind, then a wash of silence (graypatch) | cut dead in the patch |
+| Two weathers | by game day | heavy rain / heat shimmer, cicadas | square theme |
+| The Clash | dusk | rolling thunder, quake rumble, sea surge | none, then a roar |
+| Sky Tower | day | high-altitude wind | existing Sky Tower |
+| Festival | evening | water lapping, paper lanterns, crowd murmur | quiet festival theme (licence check) |
+| Lakes | any | still water, a single drip, insects | none until the speech |
+| The Well | night | crickets, a drip far below | none |
+
+### §2.9 Ripples, choices and what reads them
+
+| Choice | Where | Read by |
+|---|---|---|
+| `raikou-wait` (Act 1) | Lightning Field | Raikou revisit; Ho-Oh scene (Raikou arrives) |
+| `entei-fire` (Act 1) | Deep Dark Crater | Entei revisit; Ho-Oh's line about fire |
+| `zapdos-quiet` (Act 1) | Mt. Thunder | Rayquaza's line about fear (one variant) |
+| `faraway-ember` | Ho-Oh | Act 4: if taken, Ho-Oh's cracked bell hangs at the Old Well in the epilogue. Only the Partner's bell rings at the farewell |
+| `bell-response` (Act 1, shipped) | the hill | A2-5d: on "ask", the Partner keeps the Act 1 promise and tells whose bell it is ("someone small's") at the well |
+| `mt-blaze-quarrel` (Act 1) | Mt. Blaze | Articuno's revisit; Rayquaza's line about who shouts loudest |
+| `bidoof-savings` (Act 1) | Tiny Woods | Act 4 Festival #2 (the "THE NICE ONE" lantern) |
+| `darkrai-verdict` (Act 3) | Dark Crater (doc 70 A3-5b) | Act 4: Darkrai keeps the Chasm's gate dark or lit for the descent |
+| `nib-nickname` (Act 3) | Nib's loss | Act 4 epilogue line |
+| `loyal-mercy` (Act 4) | the Loyal Three | the finale's waves |
+| `latias-home` | Pitfall Valley | Northern Range; the café; Team Log |
+| `rascal-report` | the heist | Act 3 Nib scene; Magnemite's file |
+| `shore-side` | Kyogre/Groudon | the second Keeper; Rayquaza |
+| `blank-lantern` | Festival | Act 4 festival #2 (doc 13 §8) |
+| `confession-reply` | Mesprit | Act 4 finale (the Partner quotes it) |
+| **Vow 1** | Azelf | Pecharunt, verbatim; Team Log |
+| `well-reply` | the Well | Act 3 Dialga refusal (which line the Partner remembers) |
+| `kecleon-messages` | the Kecleon board quest | the brothers' dinner (Act 2 epilogue); their Act 3 chatter |
+| Chime's guest runs | Northern Range, Sky Tower | Act 3 betrayal: Chime quotes what the team said on those runs |
+| `refusal` (Act 3) | Dialga's door (doc 70 A3-2a) | Act 4: the Partner says their own words back to Pecharunt |
+| `chime-verdict` (Act 3) | the Chime fight (doc 70 A3-3d) | Act 4 epilogue, when Chime returns its bell |
+| `yveltal-question` (Act 3) | Giratina (doc 70 A3-4d) | the grief talk; Calyrex's vision (doc 71 A4-1b) |
+| **Vow 2** (Act 3) | Arceus (doc 70 A3-6a) | Calyrex's vision; Team Log |
+| `north-dragon` (Act 3) | the Observatory (doc 70 A3-7a) | Charizard's letter; Kyurem |
+| `alakazam-charter` (Act 3, optional) | the board (doc 70 §10.1) | the hill, mid-credits (doc 71 A4-6b) |
+| `crossing-reply` (Act 4) | Calyrex (doc 71 A4-1b) | the Partner's reply; Team Log |
+| **Vow 3** (Act 4) | the farewell (doc 71 A4-5d) | the return's first words; Team Log |
+| `chime-post` (Act 4) | the epilogue (doc 71 A4-7b) | Zangoose's line |
+
+### §2.10 Voice sheets: every Keeper sounds like someone
+
+Owner (§0.1): the legendaries all sounded alike, a shared oracle voice,
+every line a revelation. The rules for every Keeper line from now on:
+
+1. **A signature sound**, written into the line in italics, used the way
+   One Piece uses a character's laugh: once or twice a scene, never every
+   line. It is a text tic, not audio (move SFX are out of scope), so it
+   costs nothing and survives translation.
+2. **A want and a habit.** Each Keeper wants something today, and has one
+   habit of speech (Ho-Oh gives tours of a building that is not there;
+   Uxie numbers its points and loses count).
+3. **Thinking out loud.** At least one line per scene where the Keeper
+   works something out, changes its mind, or says something half to
+   itself in parentheses. Foreshadowing goes here, as a puzzle the Keeper
+   has not solved yet, not as a pronouncement.
+4. **At most one revelation per scene.** Everything else is small talk,
+   jokes, irritation, kindness. The big line lands because the others
+   don't try to.
+5. **No two Keepers share a cadence.** Read a line with the name hidden;
+   the speaker should be guessable.
+
+| Keeper | Sound | Voice | Want | Habit |
+|---|---|---|---|---|
+| Lugia (Act 1) | _(a low hum)_ | grieving, formal, kind | for the sea to be heard | sings when it can't say |
+| Zapdos (Act 1) | _Kzzt!_ | loud, braggy, scared underneath | to be the brave one | interrupts itself |
+| Ho-Oh | _Kshaaa…_ | grand, old-fashioned, house-proud | to keep the tower | gives tours of the ruin |
+| Raikou | _Grrf._ | short, loyal, restless | an order to follow | answers before you finish |
+| Entei | _(a long exhale of smoke)_ | solemn, slow | to be worth the fire | weighs every word aloud |
+| Suicune | _(water, softly)_ | calm, a little smug | for things to settle | finishes your sentences |
+| Kyogre | _Hrooooom…_ | slow, rolling, sulky | the sea back where it was | trails off mid-thought |
+| Groudon | _GRAH._ | short, stompy, stubborn | to win | says "TYPICAL" |
+| Rayquaza | _Hrrrah. / Hrah-hah-hah!_ | impatient, proud, accidentally funny | to be left alone, and for things to make sense | thinks out loud, then denies it |
+| Latias | _(a happy trill)_ | chatty, nervous, brave by accident | her brother back | asks two questions at once |
+| Latios | _(a clipped breath)_ | clipped, protective | his sister safe | says "Don't." first |
+| Jirachi | _Fwaaah…_ | sleepy child with very old eyes | five more minutes | drifts off mid-sentence |
+| Celebi | _(a giggle from nowhere)_ | bright, too bright | to not talk about the future | uses the wrong tense |
+| Uxie | _Mm._ | dry, precise, eyes shut | for nothing to be lost | numbers its points, loses count |
+| Mesprit | _Tee-hee._ | warm, teasing aunt | for people to say the thing | notices what you're hiding |
+| Azelf | _Hah._ | blunt, brave | an honest answer | asks once, then waits |
+| Mewtwo (Act 1) | _…_ | cold, testing, secretly curious | to be surprised | sets homework |
+| Chime (not a Keeper) | _(a soft chime, only when nervous)_ | warm, funny, too helpful | to be forgiven | offers to fix things |
+
+Act 1's Keeper scenes (shipped) get a pass against these rules when Act 2
+lands; the sheet is the reference for the dev story board's reviews.
+
+---
+
+## §3 What Act 2 needs built
+
+### §3.1 Shipped today alongside this doc (Act 1, 2026-11-03)
+
+- The **Keeper scene** engine (`keeper-scene.ts`): moods, conditional lines,
+  one choice, recognition on revisit. Zapdos, Raikou, Entei and Suicune
+  have first scenes; Mew's fight path has its own outro; every Act 1 Keeper
+  recognises the team on revisit. The template now only plays for Keepers
+  with nothing written (one box of dots each way) and Bidoof's first fight
+  (unchanged, the joke).
+- Team Alakazam's "SPREADS?!" beat and the guest-book line; Mewtwo trimmed.
+- The real graypatch desaturation (Mt. Thunder's room is now on the way to
+  the stairs; the Tiny Woods memory room and Whiscash's pond are grey until
+  healed).
+- No em dashes in any language pack, with a spec that keeps it that way.
+
+### §3.2 Needed for Act 2
+
+1. **The Act 2 campaign module** (`act2.campaign.ts`), gated on
+   `act1.complete`, with the movement gates in §2.0.
+2. **Region maps**: Saltlight and Skyreach Steps as `DistrictScene`
+   descriptors (§5), each a Zosma world room.
+3. **Two-Keeper staging** in the dungeon (an interrupting Keeper: Raikou at
+   Faraway, Lugia's cameo) and the **Clash cutscene** reusing the title
+   screen's Groudon, Kyogre and Rayquaza animations.
+4. **Weather-by-day override** for the square during Movement 3.
+5. **Jirachi's Week**: seven day-scenes unlocked one per game day
+   (`ServerClock`, local fallback, §3.7), a gate banner, Jirachi asleep on
+   the crossroads stone between scenes, and Jirachi as a sleeping guest
+   ally in Wish Cave.
+5a. **Chime** as a guest ally on two runs, and its clue lines.
+5b. **The heist chase floor** (3 floors, the town's back lanes at night)
+   and the Team Rascal three-boss fight.
+5c. **Townsfolk arcs**: the Kecleon board quest (`kecleon-messages`) and
+   the Ampharos-at-Saltlight epilogue.
+6. **The festival scene helper** (doc 61 §5 item 18) and pond lanterns.
+7. **The Old Well** POI in the square, gray until Movement 4.
+8. **The Vow UI and the Team Log story page** (doc 61 §5 item 17).
+9. **Team Rascal** sprites and the heist scene.
+10. **Act-complete card and the story journal** (§3.6).
+
+**Built 2026-11-03 (Movements 0 to 2, dev story slot):** every beat of
+Movements 0, 1 and 2 plays. Files: `act2-square-cutscenes.ts` (A2-0b, the
+heist, the chase offer), `act2-landing-cutscenes.ts` (A2-0a, A2-1a),
+`act2-cafe-cutscene.ts` (A2-2a), `keeper-scenes.act2.ts` (Ho-Oh, Celebi,
+Latias, Latios, Team Rascal; the engine gained a cast with `enter`/`leave`
+directions, `outroChoice`, an `all` condition, the `unseen` mood and a
+graypatch `wash`), `story-runs.config.ts` (the Back Lanes),
+`story-guests.ts` (Chime on Northern Range) and the shared staging kit
+`base/story-staging.ts` (line tables, dawn/dusk/night tint, rain, a black
+screen with a flare). What is still missing, as TODOs:
+
+- **TODO (item 2): the Saltlight map.** Until it exists A2-1a is told over
+  black from the Landing, the visit after the sea sound. When the map
+  lands, move the beat's home to its descriptor and stage Lanturn on the
+  lighthouse; the line table (`ACT2_LANDING_LINES.saltlight`) carries over.
+- **TODO (item 5b): the back lanes' own look.** The chase wears the
+  ConcealedRuins tileset with rain; a town-at-night tileset is art to make.
+- **TODO (item 5b): party story runs.** The chase is solo (a party gets the
+  Partner's "that chase is ours" line). A host-driven story run in a party
+  (§3.8) is the next step.
+- **TODO (item 5b): the fight's tells.** Zangoose apologising after every
+  hit it lands, Sableye's brag lines and Nib never targeting the Partner
+  are not in the boss AI yet; the scene around the fight says them instead.
+- **TODO (item 3): Latios's harder or easier fight by `latias-home`.** The
+  scene varies by the choice (Latias enters and fights beside you, or
+  Latios fights alone); the fight's numbers do not yet.
+- **TODO (item 3): Lugia's cameo** is a narrated line after Ho-Oh's
+  reward, not the title-screen staging.
+- **Done: the Charter's Old Well row** (item 7, see below).
+- **Done (item 5a): Sky Tower** is Chime's second guest run (see below).
+- **Art gaps** (no new art was made): Team Rascal and Chime use their
+  species' standard sprites; Latias is invisible by staging (alpha 0 and a
+  sparkle), so she needs none.
+
+**Built 2026-11-03 (Movements 3 to 5; Act 2 released):** every beat of
+Act 2 plays, and `released: false` is gone from `act2.campaign.ts`, after
+the whole-act director walk (`story-director.service.spec.ts`, "Act 2
+whole") passed. New files: `hub-world/act2-shore-cutscenes.ts` (A2-3a two
+weathers, A2-3d the Clash), `hub-world/act2-well-cutscene.ts` (A2-5d),
+`district/act2-festival-cutscene.ts` (A2-4b, day 4),
+`lib/story/square-weather.ts` (item 4), `lib/story/story-journal.ts` and
+`dialog/act-complete-dialog` (item 10). Kyogre, Groudon, Rayquaza,
+Jirachi's day 7, Uxie, Mesprit and Azelf are Keeper scenes in
+`keeper-scenes.act2.ts`; the engine gained `skipWhen` on a choice and
+`pass` (a scene that ends the floor without a fight). Chime walks Sky
+Tower and Jirachi Wish Cave through `story-guests.ts` (Jirachi heals the
+team each floor). The Charter has an **Old Well** row (item 7), listed
+from Team Alakazam's visit and remembered by Jirachi's day 7; the well
+scene writes its beat. The Team Log has a **Story** tab (item 8, the page
+half) and the old well ends on the act-complete card. The
+`act2.rayquaza-summons` beat is gone: Legendary Island opens on
+`act2.clash`. What is still missing, as TODOs:
+
+- **TODO (item 3): the Clash staging.** There is no Sealed Coast map and
+  the title film is a video, so A2-3d is told over black with flares and
+  a shake. When a coast map and stageable Groudon, Kyogre and Rayquaza
+  exist, stage it there; the line table (`ACT2_SHORE_LINES.clash`)
+  carries over.
+- **TODO (item 7): the Old Well's look.** No art was made: the well is a
+  narrated place at the crossroads stone, gray until day 7 only in words.
+  It needs a POI sprite in the square and the "gray until Movement 4"
+  treatment.
+- **TODO (item 8): the Vow UI.** Azelf's first vow is a Keeper choice
+  (`vow-1`: yes, later, silent), recorded like any choice; the dimmed
+  screen, the page written letter by letter and the pen sound (§3.4) are
+  not built.
+- **Done (item 6): festival chatter** (see below). The festival is never
+  pushed, only nudged (`story.campaign.nudge.festival`).
+- **TODO (§3.9): story beacons** on Wish Cave's and the lake trio's floors
+  are not built; the scenes play on the boss floor.
+- **Done for boss floors (§3.8): party witnessing and 75% credit** (see
+  below and §3.8). Hub scenes still play per client.
+- **Done (item 5c), but for Mewtwo: the epilogue (A2-5e)** (see below).
+
+**Built 2026-11-03 (the last non-art pieces of Act 2):**
+
+- **Story in a party (§3.8), on the boss floor.** The run's starter puts the
+  boss beat its own save plays on the run start (`RunStartPayload.storyBeat`,
+  `''` for none); every follower plays that scene, so the Keeper's votes line
+  up, and a guest who sees it to the end witnesses it, or earns it at 75%
+  of the run's floors (`shared/lib/story/party-story.ts`,
+  `BALANCE.storyGuestCreditShare`). Rejoiners carry it through the
+  whereabouts answer. Specs: `party-story.spec.ts`,
+  `party-story-witness.spec.ts`, `party-run-start.spec.ts`.
+- **The epilogue (A2-5e)** is its own campaign, `act2-epilogue`, gated on
+  `act2.complete` (`act2-epilogue.campaign.ts`), so it plays after the act
+  card: the Kecleon brothers' dinner on the next square entry
+  (`hub-world/act2-kecleon-dinner.ts`), and Ampharos at Saltlight on the
+  next Landing arrival, told over black as A2-1a is
+  (`district/act2-saltlight-epilogue.ts`; never pushed, the square nudges).
+  Persian's water rights close the dinner. Not required for Act 2. The
+  Story page lists it as "The Toll: Epilogue". Spec: `act2-epilogue.spec.ts`.
+- **Festival crowd lines**: fourteen townsfolk say one lantern line each on
+  the pier, in the festival scene itself (`ACT2_FESTIVAL_LINES.crowd`).
+- **TODO (A2-5e): Mewtwo pays off** is still planned: it needs a revisit
+  home in Western Cave, long cleared by Act 2.
+- **TODO (item 5c): the Kecleon board quest** (`kecleon-messages`) is not
+  built; when it is, gate the dinner on it (doc: "if the team carried both
+  messages").
+- **TODO (§3.8): the skip for a witnessed scene.** A guest who witnessed a
+  key scene early still plays it in full when their own save reaches it
+  (the beat is theirs to play; the act gate already counts it).
+
+**Built 2026-11-03 (the art pass: region maps, backdrops, props; PixelLab
+plus reuse, 160 plan generations, $0 of credits):**
+
+- **Region maps** (item 2, §5, doc 69 R2/D7): three regions now set
+  `mapSceneKey`, so the gate's Regions tab and **Visit [region]** light up.
+  `core/scenes/region/` (`region-maps.ts` data, `region.scene.ts` scenes,
+  `region-scene-loaders.ts` lazy chunks, which the square's visit handler
+  and the dev hook `__pmdTestApi.enterRegion(key)` use).
+  - **Saltlight** (`SaltlightScene`, the Sealed Coast): the Shallow Beach
+    friend-area painting (already on the CDN) with its collision copied
+    (`public/maps/region-saltlight.json`), dressed with Lanturn's lighthouse
+    (`objects/Lighthouse_Saltlight`, y-sorted, its lamp a glow that flickers
+    until A2-5e's beat and burns after), Corsola's shell stall, the Wingull
+    twins, two rowboats and a fish rack.
+  - **Skyreach Steps** (`SkyreachStepsScene`, the Spine of the Sky): the Mt.
+    Faraway plateau painting with hand-masked collision
+    (`region-skyreach.json`), the waystation bell (`Bell_Waystation`),
+    Bronzong, Swablu and a brass telescope.
+  - **Halfturn** (`HalfturnScene`, the Riven Hours, doc 70 item 2): a new
+    PixelLab painting in the Landing's style (`feature/region/halfturn.png`),
+    collision from a colour mask with the houses, trees, sundial and river
+    cut by hand (`region-halfturn.json`); Hoothoot, Slowpoke, Lapras at the
+    dock, the sundial and the ferry bell.
+  - Presence is `zone` with `zoneId: region:<id>` and `placeKey: <id>`, so
+    party cards name the region and ghosts stay on their map. **Not a Zosma
+    world room yet**: that needs the region in `WORLD_PUBLIC_ROOMS`
+    (`libs/pmd-contracts/src/world.ts`) and the relay.
+  - **TODO:** A2-1a and the epilogue still play from the Landing (now over
+    the Saltlight backdrop); moving their home to `SaltlightScene` and
+    staging Lanturn on the lighthouse is the next step. No region board, no
+    region dungeon doors, no animated region icons yet.
+- **Backdrops for the over-black beats** (`base/story-backdrops.ts`):
+  `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
+  over `overBlack`'s black, under its flares; a painting that is missing or
+  slow (2.5 s) leaves the plain black, so nothing depends on it. Wired:
+  A2-1a and A2-5e (`saltlight-dusk`), the Clash A2-3d
+  (`sealed-coast-clash`, item 3), A3-1a (`halfturn`), A3-2a
+  (`door-of-dusk`), A3-3b and A3-4a (`hideout`), A3-7a (`observatory`),
+  the map (`sky-of-wells`), A4-1a (`harrowfield`), A4-2a (`lastlight`),
+  A4-7c Evensong (`partner-town-dusk`). Made but **not yet wired**:
+  `inverted-world` (Giratina, doc 70 item 11, a Keeper scene). The hill
+  (A4-6b, A4-6c), the masks and Nib's names stay over plain black: no
+  painting for them yet.
+- **The Old Well** (item 7): `objects/Well_Old` drawn on the crossroads
+  stone's east half (`hub-world/square-old-well.ts`), hidden until
+  `act2.team-alakazam`, a pre-baked gray copy (`Well_Old_Gray`) until
+  `act2.jirachi-day-7`, its colour after; a small rim collider.
+- **Props staged for later** (`objects/`): `Bell_Cracked`, `Telescope_Brass`,
+  `Lantern_Stone_Lit`, `Lamp_Post_Lastlight`, `Stellar_Lamp`,
+  `Mask_Wellspring`, `Mask_Hearthflame`, `Mask_Cornerstone`, `Door_Dusk`,
+  `Carrot_Stone`.
+- **Not made:** the back lanes' night tileset (5b; a dungeon atlas needs the
+  blob-tile layout, not a painting), Lugia's cameo staging, stageable
+  Groudon/Kyogre/Rayquaza for the Clash (the backdrop stands in).
+
+**Upload (the owner's step; nothing above is on the CDN yet).** The files
+are staged in `~/pokemon-assets/pipeline/staging-story-2026-11/` (17 object
+sheets with their atlas JSON, the objects manifest merged onto the live one,
+11 backdrops, 1 region painting). Until they are uploaded the game draws the
+maps without their props, the square without its well, and the beats over
+black. To see them first: `python3 ~/pokemon-assets/pipeline/bin/overlay_cdn.py
+~/pokemon-assets/pipeline/staging-story-2026-11 8790` (staged files win,
+everything else is proxied from the CDN) and open
+`http://localhost:4201/?assets=http://localhost:8790`. Then:
+
+```bash
+cd ~/pokemon-assets/pipeline/staging-story-2026-11
+python3 -I ../bin/manifest-guard.py objects objects/manifest.json   # must say "none dropped"
+aws s3 sync objects s3://pmd-online-images/objects --profile r2-prod --size-only --exclude manifest.json
+aws s3 sync feature s3://pmd-online-images/feature --profile r2-prod --size-only
+aws s3 cp objects/manifest.json s3://pmd-online-images/objects/manifest.json --profile r2-prod \
+    --content-type application/json --cache-control "public, max-age=300"
+```
+
+All new paths, so no purge is needed except `objects/manifest.json`, which
+the edge may hold for its cache lifetime (purge that one URL). If another
+session uploaded objects since 2026-11-03, the guard says what it would drop:
+re-merge the manifest before uploading it.
+
+### §3.3 Sound (ElevenLabs)
+
+Generated as loops (30–60s, seamless) and one-shots, uploaded under the
+CDN's `sound/ambience/` beside the existing `sound/` tree, and played by the
+zone-ambience layer (doc 61, zone ambience). First batch, for Act 1 and the
+start of Act 2: sea waves on sand, surf on shingle, wind over a field,
+high-altitude wind, leaves in a light wind, a calm spring with a drip,
+night crickets, rain on roof tiles, fire on ash with embers, lava bubbling
+with a deep roar, rolling thunder, a quake rumble, a hollow "graypatch"
+room tone (the absence of sound, felt), lanterns on water.
+
+### §3.4 The Vow UI
+
+The screen dims. The prompt sits alone. On a pick, the words are written
+letter by letter into a page that slides into the Team Log, with a pen
+sound, while the Partner's portrait watches. The Team Log gets a **Story**
+page: "What you said at the lake", ripples discovered, Keepers met.
+
+### §3.5 Quest board cleanup
+
+The three lake-guardian quests (rank 1, doc 61 §1.10) currently spend
+Uxie, Mesprit and Azelf's mystery vocabulary. Rewrite them as Act 2 side
+quests that unlock after Movement 5, from the lake trio's own mouths.
+
+### §3.6 Act complete, and "is there more?"
+
+Owner: "A player should know when an Act is complete, and whether or not
+there is any story left to unlock."
+
+- **The act card.** When an act's last beat plays: a title card over a
+  held frame, "ACT 2: THE TOLL", then "Complete", with the act's three
+  biggest moments listed in small type (from the Team Log). Then one line:
+  - "Act 3 is waiting. Talk to Alakazam in the square." when the next act
+    exists and is open, or
+  - "The story continues in a future update. Keep your lamps lit." when it
+    does not.
+- **The Story page** in the Team Log lists every campaign, its acts, and a
+  status chip each: Complete / In progress / Locked (with the hint) /
+  Coming soon. "Coming soon" is computed: an act the campaign registry
+  declares but has not shipped.
+- **Story beacons** (doc 13 §4): the lamp icon on the Dungeon Gate's region
+  nodes and dungeons that hold an unseen scene. When an update adds story,
+  the beacons are how a returning player sees it, plus one board notice.
+
+### §3.7 Playing with no server, and the real-time waits
+
+Owner (§0.1): the whole campaign must be completable without a server, and
+that must not stop us making mechanics that use one.
+
+- **What exists today.** The daily systems already read the day from
+  `ServerClock` and fall back to the device clock when offline
+  (`daily-cycle.service.ts`: `source: 'server' | 'local'`). Story progress
+  is saved on the device first; the cloud copy is a snapshot.
+- **The rule.** Every story gate declares its **offline path** in the
+  campaign registry, and a spec fails if a gate that reads a server-only
+  source has none. Day-based gates use the clock's local source offline.
+  Server-only content (the market, SOS rescues, raids, Zosma rooms) is
+  never a key scene (§2.0).
+- **A "Local play" switch** (Settings, and offered once at a new game):
+  the player says they are playing offline on purpose. It does not change
+  the story, only the wording: banners say "your days" instead of "server
+  days", and features that need the server say so instead of erroring.
+  Nothing is locked behind it.
+- **Real-time waits: at most three in the campaign**, each one meaningful,
+  each overlapping other play.
+  1. **Jirachi's Week** (Act 2): seven game days (§2.6).
+  2. *Proposed* (Act 3): after the Partner refuses Dialga, **the Long Walk
+     plays at the next dusk in game time** (the day/night cycle), so the
+     Partner's long walk happens at sunset. The Riven Hours stay open
+     meanwhile. A wait of a few hours at most (doc 70 §15.3).
+  3. *Proposed* (Act 4): the descent into the Silent Chasm opens **the game
+     day after** the second Lantern Festival, so the town's last night
+     together is a real night (doc 71 §16.3).
+
+  Waits 2 and 3 stay proposals until the owner has played Act 2 and judged
+  whether Jirachi's Week makes a wait feel meaningful (owner, 2026-11-03).
+
+### §3.8 Story in multiplayer
+
+Owner (§0.1): the host's state always drives the scene; a guest can earn
+credit; an act never finishes until every key scene has been witnessed,
+even if the order differs between players.
+
+- **The host decides what plays.** In a party, the scene that plays is the
+  one the *host's* save calls for, as today.
+- **A guest witnesses it.** Every guest who sees a key scene (§2.0) to the
+  end gets it marked `witnessed` in their own save. Witnessing is what the
+  act-complete check reads, so a guest never has to replay a key scene
+  they saw.
+- **Mission credit at 75%.** A story mission counts as complete for a guest
+  who did at least 75% of its objectives in the run (the owner's 70–80%).
+  The objectives they missed stay listed on their Story page.
+- **The act gate.** An act completes for a player only when every key scene
+  is witnessed and every required mission is complete, solo or as a guest.
+  So everyone sees every important cutscene; only the order can differ.
+- **Ahead or behind.** A guest *ahead* of the host sees the host's scene as
+  a replay (it changes nothing in their save). A guest *behind* the host
+  witnesses it early; when they reach that point on their own, the scene is
+  marked seen and offers a skip, and their choices for it are asked then
+  (choices are never taken from someone else's save).
+- **Choices in parties** keep using the party vote (Mew's quiz path); the
+  host's save records the outcome, and each guest's save records their own
+  vote as their answer.
+
+**Implementation status (2026-11-03, the Act 2 foundations pass).**
+
+- *Built:* `witnessed` and the act gate. A key beat (`key: true` on its
+  `StoryBeatDef`) counts toward completion once played or witnessed
+  (`isBeatSatisfied` in `shared/lib/story/campaign.ts`); a non-key beat only
+  once played. Playing a key beat marks it witnessed
+  (`StoryDirectorService.played`). `StoryDirectorService.witnessed(beatId)`
+  records a key scene seen to the end without marking the beat; for a
+  guest ahead of the host (beat already played) it does nothing.
+- *Proved for Act 2 (2026-11-03):* the whole-act walk spec finishes Act 2
+  with its key scenes witnessed rather than played, through `witnessed()`,
+  and the act gate holds `act2.complete` until the old well.
+- *Wired for boss floors (2026-11-03):* the Keeper scenes are host-driven.
+  The run's STARTER is the story host (the floor host can migrate mid-run;
+  the story host cannot): its run start carries the boss beat its own save
+  plays on this dungeon's boss floor (`RunStartPayload.storyBeat`, `''` for
+  none, absent from an older starter, when each save decides as before),
+  and every follower plays that scene, whatever its own save says. That
+  also keeps a Keeper's party vote from waiting on a guest who was playing
+  the template. When the scene ends (the guardian falls, or Wish Cave's
+  pass), each guest's own save records one of three outcomes
+  (`guestStoryOutcome`, `shared/lib/story/party-story.ts`):
+  - `played`: the beat was due on the guest's save too, and the guest did
+    at least 75% of the run (`BALANCE.storyGuestCreditShare`): the beat is
+    played, exactly as if they had led it, and the scene's choices are
+    recorded.
+  - `witnessed`: a guest behind the host, or below 75%: `witnessed()` marks
+    the key scene for the act gate, no beat and no choice is written, and
+    the beat stays due on their save. A guest ahead gets a no-op.
+  - nothing, when the starter's save plays no scene (a guest's own due beat
+    does not play in someone else's party: the host decides).
+- *Mission credit at 75%, as built:* a story run's objectives are its
+  floors, from where the run started (the resume floor, or 1) to the boss
+  floor; a floor counts when this client entered it. The tally is kept per
+  run id, so a guest who drops and rejoins the same run keeps the floors
+  they did; a cold join counts from floor 1 (they missed the floors
+  before). Below the share, the guest still witnesses the key scene.
+- *Not built:* hub scenes (the square, the Landing, the café) still play
+  per client from each client's own save, so a guest sees their own; the
+  missed-objective list on the Story page (a run's floors are the only
+  objectives today); the "offers a skip" for a scene a guest witnessed
+  early. Docs 70/71's PERSONAL key scenes (counted only on a player's own
+  save) are one more rule in `guestStoryOutcome`; nothing assumes every
+  key scene can be witnessed.
+
+### §3.9 Story descents, and the halfway point
+
+Owner (§0.1): cap story runs at 40 floors, but say there is more, and
+leave room for something special halfway down long dungeons.
+
+- A campaign dungeon longer than 40 floors runs a **story descent**: at
+  most 40 floors, at the act's level band, ending at the Keeper. Free play
+  keeps the full depth.
+- **The game says so.** At the bottom of a story descent, the next stairs
+  are visible and roped off (or simply keep going, dark). The Partner:
+  "It keeps going…" and the Keeper, if it has a line: "You haven't seen
+  the half of it." The Dungeon Gate shows "Story: 40 of 98 floors".
+- **The halfway point.** Every dungeon over 40 floors gets one unique
+  halfway floor in free play: a rest chamber, a mural that tells part of
+  the region's history, a hidden camp with a merchant, or a one-off event.
+  It is a registry field (`halfway`), filled in per dungeon as content
+  lands; unfilled, the dungeon plays as it does today.
+
+### §3.10 Save slots
+
+Owner (§0.1): a second, completely separate save, unlocked by finishing the
+first campaign, only if it needs no database migration. **Feasibility
+study (2026-11-03): no migration needed.**
+
+- **On the device**, a slot is its own IndexedDB database
+  (`pmd_online_db`, `pmd_online_db_slot2`), picked at boot; switching slots
+  reloads. The handful of save-adjacent localStorage keys (sync revision,
+  run log, rescue outbox, party rejoin) get a slot suffix; settings stay
+  shared. The story browser's dev slot already does a version of this.
+- **In the cloud**, the parked slot rides inside the existing save blob as
+  one optional opaque key (`slots`), stored in the same JSONB column, so no
+  column or table changes. It needs a `libs/pmd-contracts` change and an
+  api-time deploy before the client ships, or the server strips it.
+- **Shared by both slots** (per account): Post Vault wallet and items, the
+  market, daily claims, raids, board completions, friends, the public home
+  and the register of Pokémon identities. **Separate**: profile and bank,
+  team, bag, storage, story, missions, town records, home layout.
+- **To handle in code**: the Partner and starter would collide in the
+  register (fixed by a slot-prefixed key, no schema change); a Pokémon
+  must not exist in both slots (the register check covers both rosters);
+  a restore rolls back both slots together.
+- Anything per-slot on the server (a slot's own dailies, wallet or public
+  home) would need a migration, and is out.
+
+---
+
+## §4 Campaigns after this one
+
+The owner wants to be able to make campaigns forever. Recommendation:
+
+- **Many campaigns can be active at once; one is pinned as the "Main
+  Quest".** The pinned one drives the HUD objective line and the beacons'
+  bright colour; the others show dimmer. Pinning is free and changeable in
+  the Story page. No resets, ever: resetting a player's progress to start
+  another story punishes exactly the players who play most.
+- **Each campaign declares**: its id, title, a start gate (e.g. the first
+  campaign's `act1.complete` for a side campaign, or a rank), its acts,
+  its beats, and its scene anchors (dungeon, floor, hub, region map). The
+  registry already does most of this (doc 35).
+- **Collision rule**: two campaigns can never fire a cutscene in the same
+  scene visit. The director already queues; add a per-visit lock so the
+  second waits for the next visit.
+- **Campaign kinds**: *main* (one at a time is the spine, The Answered Wish
+  first), *side* (a region's story, a Keeper's story, a festival), and
+  *seasonal* (time-boxed, then permanent on the Story page as "Replay").
+- **Post-game of the first campaign**: "The lamps stay lit." The
+  remaining Keepers (dungeons this campaign never uses) become side
+  campaigns, two or three Keepers at a time, each in a region with its own
+  cast. That is where the 104 dungeons are spent, without the gauntlet.
+
+**Jirachi comes back** (owner, 2026-11-03: "they are my favorite pokemon,
+and they shouldn't be gone for the entire game"). A post-game side
+campaign, *The Moon's Guest*, wakes it again. After that, Jirachi visits the
+square on a lunar rhythm: for the three game days around each full moon
+(computed from the date, server clock with the local fallback, so it works
+offline), it sleeps on the crossroads stone, grants one small wish a visit,
+and has new lines each moon. "A thousand years" turns out to be Jirachi's
+idea of a joke: "_Fwaah._ I said a thousand. I didn't say in a row."
+
+Candidate next campaigns (for later, not now): *The Ultra Verge* (the UB
+refugees, Necrozma as a firebreak), *The Riftfall Isles* (the Tapus as
+community Keepers and Cosmog as a newborn memory), *The Swords of
+Justice* (a trial of the guild itself).
+
+---
+
+## §5 Region visits
+
+Owner: the gate lets you enter any dungeon, and each region node has a
+**Visit region** action that takes you to that region's map; region maps
+are multiplayer rooms like Club Penguin; party members can see where each
+other are.
+
+- **Dungeon Gate**: each region node gets two actions: **Enter a dungeon**
+  (today's list) and **Visit [region name]** (the region map). Dungeons
+  stay enterable from the plaza gate so nobody gets lost.
+- **Region maps** are `DistrictScene`s (doc 32 §6), each a Zosma world room
+  of its own (doc 50), so people come and go. Small, distinct, high effort:
+  one map per region, the cast of §2.1, a board with that region's notices,
+  and that region's dungeons as doors on the map.
+- **Party status** shows each member's location: a scene label ("Saltlight",
+  "Mt. Faraway B6F", "the square") beside their name.
+- **Act 2's two maps** come first: Saltlight and Skyreach Steps.
+- **Each region has its own icon** (owner, §0.1): a small animated SVG
+  (Saltlight's lighthouse beam sweeping, Skyreach's bell swinging) used
+  everywhere the region appears: the Dungeon Gate, menus, party location
+  labels. Motion respects reduced-motion settings. The Dungeon Gate itself
+  is being redesigned after the owner's reference image, with the story,
+  free exploration, base camps, events and raids in a side list: doc 69.
+
+---
+
+## §6 Legendary recruitment
+
+Today (`bossRecruitChance`, doc 03 §2): every story boss offers to join on
+a revisit at **20% base, 40% cap**, legendary or not, plus rank and Friend
+Bow bonuses. Owner: harder for legendaries, a little easier the more floors
+it takes to reach them.
+
+**Approved by the owner (2026-11-03)**; numbers go in `balance.config.ts`:
+
+| Floors to the Keeper | Base | Cap with bonuses |
+|---|---|---|
+| 5 | 6% | 20% |
+| 10 | 8% | 20% |
+| 20 | 11% | 22% |
+| 30 | 14% | 24% |
+| 40 | 16% | 25% |
+
+Formula: base = 4% + 0.3% × floors, capped at 16%; cap = base + 9%, at most
+25%. Non-legendary bosses keep 20%/40%. A Keeper with a revisit scene adds
+one line when it asks to join (the recognition rule).
+
+---
+
+## §7 Folklore this draws on (for the owner's reading)
+
+The story is already close to several old ones. Each is worth reading for
+ideas; the ones marked ★ are the closest.
+
+- ★ **The selkie** (Scottish, Irish, Faroese). A fisherman hides a seal
+  woman's skin so she cannot return to the sea. She stays, and loves him,
+  and finds the skin, and goes. Love that binds versus love that lets go,
+  exactly; Pecharunt is the fisherman. Read: the Orkney versions,
+  collected in *Scottish Folk-Tales and Legends* (Barbara Ker Wilson), or
+  Duncan Williamson's *Tales of the Seal People*.
+- ★ **Tōrō nagashi and Obon** (Japan). Paper lanterns floated on water to
+  guide the spirits of the dead back after their summer visit. The
+  Lampkeepers and the Lantern Festival are already this.
+- ★ **The wind phone** (kaze no denwa, Ōtsuchi, Japan, 2010). A garden
+  phone booth with a disconnected phone, where people who lost family in
+  the 2011 tsunami go to talk to them. The Partner's silent bell is the
+  same object. Read: Laura Imai Messina, *The Phone Box at the Edge of the
+  World*.
+- ★ **Mnemosyne and Lethe** (Greek, the Orphic gold tablets). The dead are
+  told: by the cypress there are two springs; do not drink from
+  Forgetting; ask the guards for the water of Memory. Uxie's lake.
+- **Orpheus and Eurydice**. Going back for the dead, and the one look back
+  that loses her. Dialga's offer in Act 3 is the same temptation, refused.
+- **Urashima Tarō** (Japan). A fisherman spends three days under the sea;
+  three hundred years pass at home; he is given a box he must never open.
+  The Partner's hometown, and what a crossing does to time.
+- **Oisín in Tír na nÓg** (Irish). The return home after centuries, and
+  touching the ground. The hero's farewell.
+- **Día de Muertos** (Mexico). The dead live as long as someone remembers
+  them; the final death is being forgotten. The graypatch is the final
+  death. (Pixar's *Coco* is built on it.)
+- **Tanabata** (Japan, from the Chinese Qixi). Wishes on paper strips;
+  two lovers who meet once a year. Jirachi's seven days.
+- **The Velveteen Rabbit** (Margery Williams, 1922). Real because loved.
+  Doc 13's "You're real because I know you" is this.
+- **Kintsugi**. Broken pottery mended with gold, the break made part of the
+  beauty. A visual idea: a healed graypatch leaves a faint gold seam.
+- **Hachikō**. The dog who waited at the station for ten years. Raikou.
+- Anime and games with the same heart, for tone: *Natsume's Book of
+  Friends* (returning names, which is Nib), *Spirited Away* (a stolen
+  name), *To the Moon* (a life told backward through memory), *Kingdom
+  Hearts: Chain of Memories*, and PMD *Explorers of Sky*'s own ending.
+
+---
+
+## §8 Questions for the owner
+
+The first round (Act 2, the refusal, the hero's loss, Team Rascal, the
+clock, recruitment, story descents, festival music, the lines) is answered
+in §0.1. Open now:
+
+Answered 2026-11-03 (third pass): **Chime is the hub's party-post
+Chimecho** (§1.1); **Charizard leaves Team Alakazam for good** (Act 3);
+**save slots are being built** (§3.10; the owner wants a fresh slot to test
+the new-player experience without losing their own save); **a later
+campaign wakes Jirachi**, its favourite, on a lunar rhythm (§4).
+
+The proposed real-time waits for Acts 3 and 4 (§3.7) stay proposals: the
+owner will decide after playing Act 2's flow whether a wait adds anything
+(owner, 2026-11-03).
+
+Answered 2026-11-03 (fourth pass, after the continuity audit, §1.3):
+- **The campaign stays four acts.** The older docs (13, 14, 15, 20, 60,
+  61) are source material: draw on them wherever they add depth, inside
+  the four acts.
+- **The Partner's town returns without its lost years** (the
+  recommendation in §1.3).
+- **Acts 3 and 4 may be trimmed** if needed; the owner decides after
+  testing Act 2.
+
+Open: none right now.
+
+Decided by the builder while building Movements 0 to 2 (2026-11-03), the
+owner may revisit:
+- **A Keeper's Act 2 scene plays when the director hands its boss floor
+  the beat**, not on the dungeon's first clear: a save that cleared Mt.
+  Faraway in Act 1 still meets Ho-Oh's Act 2 scene on its next visit.
+  Outside Act 2 the floor plays the template, so the unreleased act never
+  leaks.
+- **The café is Spinda's Café** in the Guild Grounds (doc 45), so the "café's
+  Marowak" in A2-2a is Spinda.
+- **Saltlight plays over black from the Landing**, after the sea sound
+  (§3.2 TODO).
+- **The chase is a story run** with its own id: solo, no quicksave, no SOS,
+  no clear record, no first-clear reward. The heist ends on "after them?"
+  (now, or later); each square entry after a "later" asks again until the
+  gang is beaten. The beat is recorded on their fall, whichever way the
+  `rascal-report` choice goes.
+- **Chime joins on floor 1 of Northern Range** only while Latios is due and
+  only solo, and the Partner's thank-you to Chime closes Latios's scene
+  (the line doc 70 §14 item 16 quotes).
+- **The Soul Dew is stolen from the café counter**, where Chime suggested
+  keeping it (the clue in §1.1, said aloud in the heist).
+
+Decided by the builder while building Movements 3 to 5 (2026-11-03), the
+owner may revisit:
+- **Azelf waits for Uxie and Mesprit**: the lake trio is met in order of
+  the doc's telling, so Azelf's question lands last.
+- **Wish Cave on day 7 is a pass, not a fight**: Jirachi walks the cave as a
+  guest and the boss floor ends in its scene. A revisit fights "Jirachi's
+  dream" instead.
+- **The Clash is told over black** (§3.2 TODO): there is no coast map and
+  the title film is a video.
+- **The old well is a narrated place at the crossroads stone** (no art).
+  Its Charter row is listed from Team Alakazam's visit and remembered by
+  day 7; the well scene writes the row's beat.
+- **Day 4 is never pushed**, only nudged on the board: a festival is
+  something you go to.
+- **The first vow is a Keeper choice** (`vow-1`) until the Vow UI exists.
+- **Groudon's "say it to its face"** is always the hero's line when Kyogre
+  came first (no extra choice).
+- **The shore-side question** (who was right, Kyogre or Groudon) offers
+  sea, land and sand ("neither: the sand").
+- **Jirachi heals the team to full on every floor after the first** in
+  Wish Cave, and says so once.
+- **The two weathers alternate rain and sun** by game-day parity, from
+  Movement 3 opening until the Clash.
+- **The Story page is a Team Log tab**, and the act-complete card is a
+  dialog after the old well.
+
+Decided by the builder while finishing Act 2's non-art pieces (2026-11-03),
+the owner may revisit:
+- **The story host is the run's starter**, not the floor host: its run
+  start names the boss scene every member plays (§3.8).
+- **A story mission's objectives are the run's floors** (the boss floor
+  included), and 75% of them earns a guest the beat on their own save; the
+  dungeon clear itself is recorded for every member as before (it is not
+  what the act gates read).
+- **A guest whose own beat is due plays the starter's scene, not their
+  own**: if the starter's save plays none, the guest's beat waits for a run
+  they start themselves.
+- **A witnessing guest records no choice** from the scene; their save asks
+  it when they play the beat.
+- **The epilogue is its own campaign** ("The Toll: Epilogue", order 25) with
+  no real-time wait: the dinner is the next square entry after the act card,
+  Saltlight the next Landing arrival (nudged, never pushed).
+- **The Kecleon dinner plays for every save** until the `kecleon-messages`
+  board quest exists to gate it.
+- **Ampharos at Saltlight is told over black from the Landing**, the A2-1a
+  staging, and the lamp holds past the second bell.
+- **The festival crowd speaks in the festival scene**, not the hub chatter:
+  the square's station keepers are not standing on the pier to say an
+  overhead line, and the chatter's keys live under `story.chatter.*`.
+  Fourteen lines, one per townsfolk.
+

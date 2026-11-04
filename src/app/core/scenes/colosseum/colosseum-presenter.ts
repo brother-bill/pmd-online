@@ -1015,6 +1015,7 @@ export class ColosseumPresenter {
                 beamKey: move?.beamKey,
                 beamFallbackKey: move?.beamFallbackKey,
                 beamShape: move?.beamShape,
+                ...(move?.vfxAnchor === 'user' ? { anchor: 'user' as const } : {}),
                 attacker: { x: attacker.tx + ox, y: attacker.ty + oy },
                 target: { x: t.tx + ox, y: t.ty + oy },
             }));

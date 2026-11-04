@@ -138,14 +138,16 @@ let railSeq = 0;
             }
 
             .chev {
-                /* Exactly 24 CSS px, WCAG 2.2 AA's minimum target, and no
-                   bigger. Compensate design-space transforms through the
-                   existing font scale; CDK pane zoom only enlarges this
-                   target. A fixed size rather than a min box: the icon
-                   fills whatever room the padding leaves, so nothing inside
-                   pushes the button past it. */
-                width: calc(24px * var(--ui-font-scale, 1));
-                height: calc(24px * var(--ui-font-scale, 1));
+                /* 24px x the font scale, as CHROME: in design space (the hub
+                   and dungeon menus, --ui-chrome 1) the same 72-unit box as
+                   ever; in a pane --ui-chrome stops the zoom ballooning it
+                   (1440p: 83 CSS px before, 48 now). Never under WCAG 2.2
+                   AA's 24 CSS px (--ui-target-min is real px in every
+                   context; styles.scss "Chrome sizing"). A fixed size rather
+                   than a min box: the icon fills whatever room the padding
+                   leaves, so nothing inside pushes the button past it. */
+                width: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--ui-target-min, 24px));
+                height: max(calc(24px * var(--ui-font-scale, 1) * var(--ui-chrome, 1)), var(--ui-target-min, 24px));
                 flex: 0 0 auto;
                 display: flex;
                 align-items: center;

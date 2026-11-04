@@ -60,7 +60,8 @@ export type TownFeatureId =
     | 'yard'
     | 'dojo'
     | 'post'
-    | 'restaurant';
+    | 'restaurant'
+    | 'oldwell';
 
 /**
  * Town station keys owned by features (chat has no station).
@@ -72,7 +73,7 @@ export type TownFeatureId =
  * districts' stations are the square's own, carried over — which is exactly
  * why nothing else here had to.
  */
-export type TownStationKey = Exclude<TownFeatureId, 'chat'>;
+export type TownStationKey = Exclude<TownFeatureId, 'chat' | 'oldwell'>;
 
 export interface TownFeatureDef {
     id: TownFeatureId;
@@ -96,6 +97,12 @@ export interface TownFeatureDef {
     keeper: string;
     /** Non-daily alternate route (doc 21 §4.1) — evaluated alongside unlock. */
     slowPath: Gate;
+    /**
+     * When the row appears on the Charter at all. Absent = always. The Old
+     * Well is not on the founding ledger the team recovered: it is written
+     * in from Act 2 on (doc 68 §2.2, A2-0b), so before that there is no row.
+     */
+    visible?: Gate;
 }
 
 const CHARTER: Gate = { kind: 'beat', beat: 'square.charter' };
@@ -200,7 +207,27 @@ export const TOWN_FEATURES: readonly TownFeatureDef[] = [
         keeper: 'Spinda',
         slowPath: { kind: 'rank', tier: 2 },
     },
+    // The Old Well (doc 68 §2.2, §2.6, §3.2 item 7): Team Alakazam's map
+    // adds the row in A2-0b, gray; it turns to Remembered the night Jirachi
+    // goes to sleep (day 7), without anyone visiting it. Nothing but the
+    // story opens it, so the slow path is the same beat. The well itself has
+    // no art yet (a TODO in doc 68 §3.2): the old-well scene draws it, and
+    // writes `square.oldwell`, its first visit.
+    {
+        id: 'oldwell',
+        unlock: { kind: 'beat', beat: 'act2.jirachi-day-7' },
+        beat: 'square.oldwell',
+        keyBase: 'story.square.oldwell',
+        keeper: 'Persian',
+        slowPath: { kind: 'beat', beat: 'act2.jirachi-day-7' },
+        visible: { kind: 'beat', beat: 'act2.team-alakazam' },
+    },
 ];
+
+/** Is the row on the Charter at all for this save? */
+export function isFeatureListed(def: TownFeatureDef, snapshot: GateSnapshot): boolean {
+    return !def.visible || evaluateGate(def.visible, snapshot);
+}
 
 export function getTownFeature(id: TownFeatureId): TownFeatureDef {
     return TOWN_FEATURES.find(f => f.id === id)!;

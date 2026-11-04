@@ -1,0 +1,488 @@
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { RegionIconComponent } from '../../../region-icon/region-icon.component';
+import { gateDetailIcon, type GateDetail } from './gate-detail';
+import { SetOutWildlifeComponent } from './set-out-wildlife.component';
+import type { GateWildlife } from './wildlife';
+import type { PlaceRequest } from './place-requests';
+
+/**
+ * The Set Out Exploring gate's detail pane (doc 69 §4 [P], ticket G2):
+ * banner, fact tiles, flag chips, story quests and rules for the selected
+ * row. Selection, not activation, updates it.
+ *
+ * Presentational: `gateDetail()` decides every word. The scroll region it
+ * sits in is the DIALOG's (`dialog-scroll-ownership.spec.ts` reads the
+ * dialog's own template for its one prose region), so this component never
+ * scrolls itself.
+ *
+ * Local wildlife (G3) is `app-set-out-wildlife`, fed by `gateWildlife`;
+ * requests for this place (G4) are `requests`, built by `placeRequests`.
+ */
+@Component({
+    selector: 'app-set-out-detail',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective, RegionIconComponent, SetOutWildlifeComponent],
+    template: `
+        @if (detail(); as d) {
+        <header class="banner" [attr.data-kind]="d.kind">
+            <!-- Decorative: the subtitle names the region in words. -->
+            @if (icon(); as region) {
+            <app-region-icon class="banner-icon" [region]="region" [size]="32" />
+            }
+            @if (d.kickers.length > 0) {
+            <ul class="kickers">
+                @for (kicker of d.kickers; track kicker.key) {
+                <li class="kicker" [attr.data-kicker]="kicker.key">{{ kicker.text }}</li>
+                }
+            </ul>
+            }
+            <h3 class="banner-title" tabindex="-1" data-lib-focus-target data-set-out-detail-heading>
+                {{ d.title }}
+            </h3>
+            @if (d.subtitle) {
+            <p class="banner-subtitle">{{ d.subtitle }}</p>
+            }
+        </header>
+
+        @if (d.lines.length > 0) {
+        <ul class="lines">
+            @for (line of d.lines; track $index) {
+            <li>{{ line }}</li>
+            }
+        </ul>
+        }
+
+        @if (d.actions; as actions) {
+        <div class="actions">
+            @if (actions.visit; as visit) {
+            <button
+                type="button"
+                libGameBtn
+                class="visit"
+                data-set-out-visit
+                [attr.aria-label]="visit.aria"
+                (click)="visitRegion.emit(actions.regionId)">
+                {{ visit.label }}{{ visitPadHint() }}
+            </button>
+            }
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="browse"
+                data-set-out-browse
+                [attr.aria-label]="actions.browse.aria"
+                (click)="browseRegion.emit(actions.regionId)">
+                {{ actions.browse.label }}
+            </button>
+        </div>
+        }
+
+        @if (d.tiles.length > 0) {
+        <ul class="tiles" [attr.aria-label]="t('set_out.detail.tiles_label')">
+            @for (tile of d.tiles; track tile.key) {
+            <li class="tile" [attr.data-tile]="tile.key">
+                <span class="tile-glyph" aria-hidden="true">{{ tile.glyph }}</span>
+                <span class="tile-text">
+                    <span class="tile-value">{{ tile.value }}</span>
+                    <span class="tile-label">{{ tile.label }}</span>
+                </span>
+            </li>
+            }
+        </ul>
+        }
+
+        @if (wildlife(); as w) {
+        <app-set-out-wildlife [wildlife]="w" />
+        }
+
+        @if (d.flags.length > 0) {
+        <ul class="flags" [attr.aria-label]="t('set_out.detail.flags_label')">
+            @for (flag of d.flags; track flag.key) {
+            <li class="flag" [attr.data-flag]="flag.key">
+                <span class="flag-glyph" aria-hidden="true">{{ flag.glyph }}</span>{{ flag.text }}
+            </li>
+            }
+        </ul>
+        }
+
+        @if (requestsShown()) {
+        <h4 class="section" id="set-out-requests-heading">{{ t('set_out.requests.heading') }}</h4>
+        @if (requests().length > 0) {
+        <ul class="place-requests" aria-labelledby="set-out-requests-heading">
+            @for (request of requests(); track request.id) {
+            <li>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="request"
+                    [attr.data-state]="request.state"
+                    [attr.aria-label]="request.aria"
+                    (click)="openRequest.emit(request)">
+                    <span class="request-glyph" aria-hidden="true">▤</span>
+                    <span class="request-text">
+                        <span class="request-title">{{ request.title }}</span>
+                        <span class="request-detail">{{ request.detail }}</span>
+                    </span>
+                    <span class="request-state">{{ request.stateText }}</span>
+                </button>
+            </li>
+            }
+        </ul>
+        } @else {
+        <p class="note">{{ t('set_out.requests.none') }}</p>
+        }
+        }
+
+        @if (d.storyQuests.length > 0) {
+        <h4 class="section">{{ t('dungeon_select.info.story_quests_heading') }}</h4>
+        <ul class="quests">
+            @for (quest of d.storyQuests; track quest.id) {
+            <li class="quest">
+                <span class="quest-title">{{ quest.title }}</span>
+                <span class="quest-detail">{{
+                    t('dungeon_select.info.story_quest_detail', {
+                        floor: quest.mission.targetFloor,
+                        money: quest.reward.money,
+                        rp: quest.reward.rp,
+                    })
+                }}</span>
+            </li>
+            }
+        </ul>
+        <button
+            type="button"
+            libGameBtn
+            variant="secondary"
+            class="take-quests"
+            [attr.aria-disabled]="accepting() ? 'true' : null"
+            [attr.aria-label]="
+                t('dungeon_select.info.story_quests_action_label', { count: d.storyQuests.length, dungeon: d.title })
+            "
+            (click)="takeStoryQuests.emit()">
+            {{ t('dungeon_select.info.story_quests_action', { count: d.storyQuests.length }) }}
+        </button>
+        }
+        @if (storyNotice()) {
+        <p class="notice" role="status">{{ storyNotice() }}</p>
+        }
+
+        @if (d.rules.length > 0) {
+        <h4 class="section">{{ t('dungeon_select.info.rules_heading') }}</h4>
+        <ul class="rules">
+            @for (rule of d.rules; track rule) {
+            <li>{{ rule }}</li>
+            }
+        </ul>
+        }
+        @if (d.partyCapNote) {
+        <p class="note">{{ d.partyCapNote }}</p>
+        }
+        } @else {
+        <p class="empty">{{ emptyText() }}</p>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                display: block;
+                /* Screen space (a CDK pane): every line states its box
+                   (ui-scale.config.ts). 1.25 rather than the game font's
+                   0.625 because these lines carry glyphs it lacks. */
+                font-size: 12px;
+                line-height: 1.25;
+            }
+
+            .banner {
+                position: relative;
+                padding: 8px;
+                margin-bottom: 6px;
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                border-radius: 6px;
+                background: linear-gradient(180deg, rgba(255, 213, 79, 0.16), rgba(255, 255, 255, 0.04));
+            }
+
+            .banner-icon {
+                position: absolute;
+                top: 6px;
+                right: 6px;
+            }
+
+            .banner[data-kind='raid'] {
+                background: linear-gradient(180deg, rgba(186, 104, 200, 0.22), rgba(255, 255, 255, 0.04));
+            }
+
+            .banner[data-kind='locked'] {
+                background: rgba(255, 255, 255, 0.04);
+            }
+
+            .kickers,
+            .tiles,
+            .flags,
+            .quests,
+            .lines {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .kickers {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+                margin-bottom: 4px;
+                padding-right: 36px;
+            }
+
+            /* A word in a pill. The word is the meaning (1.4.1); the gold
+               edge only adds. Dark text on gold is 4.5:1+ (the reference's
+               STORY / CURRENT CHAPTER chips). */
+            .kicker {
+                padding: 2px 8px;
+                border-radius: 999px;
+                border: 1px solid var(--pmd-gold-bright);
+                color: var(--pmd-gold-bright);
+                font-size: 11px;
+                line-height: 1.2;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+            }
+
+            .banner-title {
+                margin: 0;
+                padding-right: 36px;
+                font-size: 17px;
+                line-height: 1.1;
+                color: var(--pmd-gold-bright);
+            }
+
+            .banner-subtitle {
+                margin: 4px 0 0;
+                opacity: 0.85;
+            }
+
+            .lines li {
+                margin-bottom: 4px;
+            }
+
+            .tiles {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+                gap: 4px;
+                margin-bottom: 6px;
+            }
+
+            .tile {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 3px 6px;
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                border-radius: 4px;
+                background: rgba(255, 255, 255, 0.05);
+            }
+
+            .tile-glyph,
+            .flag-glyph {
+                flex: none;
+                line-height: 1;
+                color: var(--pmd-info);
+            }
+
+            .tile-text {
+                display: flex;
+                flex-direction: column;
+                min-width: 0;
+            }
+
+            .tile-value {
+                font-weight: bold;
+            }
+
+            .tile-label {
+                font-size: 11px;
+                opacity: 0.8;
+            }
+
+            .flags {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-bottom: 10px;
+            }
+
+            .flag {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 3px 10px;
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 999px;
+                font-size: 12px;
+            }
+
+            .flag[data-flag='story'] {
+                border-color: var(--pmd-gold-bright);
+            }
+
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-bottom: 10px;
+            }
+
+            .actions button {
+                min-height: 44px;
+                padding: 6px 14px;
+            }
+
+            .place-requests {
+                list-style: none;
+                margin: 0 0 8px;
+                padding: 0;
+            }
+
+            .request {
+                width: 100%;
+                min-height: 44px;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-bottom: 4px;
+                padding: 6px 8px;
+                text-align: left;
+                font: inherit;
+            }
+
+            .request-glyph {
+                flex: none;
+                color: var(--pmd-info);
+            }
+
+            .request-text {
+                flex: 1 1 auto;
+                min-width: 0;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .request-title {
+                font-weight: bold;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .request-detail {
+                font-size: 11px;
+                color: var(--pmd-info);
+            }
+
+            .request-state {
+                flex: none;
+                font-size: 11px;
+                padding: 1px 6px;
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 999px;
+            }
+
+            .request[data-state='taken'] .request-state {
+                color: var(--pmd-ok);
+                border-color: var(--pmd-ok);
+            }
+
+            .section {
+                margin: 8px 0 4px;
+                font-size: 12px;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--pmd-gold-bright);
+            }
+
+            .quest {
+                display: flex;
+                flex-direction: column;
+                padding: 6px 8px;
+                margin-bottom: 4px;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 4px;
+            }
+
+            .quest-detail {
+                font-size: 11px;
+                color: var(--pmd-info);
+            }
+
+            .take-quests {
+                margin: 4px 0 8px;
+                padding: 6px 12px;
+            }
+
+            .rules {
+                margin: 0 0 8px;
+                padding-left: 18px;
+                font-size: 12px;
+            }
+
+            .rules li {
+                margin-bottom: 2px;
+            }
+
+            .note,
+            .notice,
+            .empty {
+                margin: 0 0 8px;
+                font-size: 12px;
+                color: var(--pmd-info);
+            }
+        `,
+    ],
+})
+export class SetOutDetailComponent {
+    private readonly trans = inject(TranslationService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+    readonly detail = input<GateDetail | null>(null);
+    protected readonly icon = computed(() => {
+        const detail = this.detail();
+        return detail ? gateDetailIcon(detail) : null;
+    });
+    /** The Local wildlife section (G3), decided by `gateWildlife`; null leaves it out. */
+    readonly wildlife = input<GateWildlife | null>(null);
+    /** Requests for this place (G4); shown only for a dungeon (`requestsShown`). */
+    readonly requests = input<readonly PlaceRequest[]>([]);
+    readonly requestsShown = input(false);
+    /** Visit [region] (R2) and Enter a dungeon, from a region's actions. */
+    readonly visitRegion = output<string>();
+    readonly browseRegion = output<string>();
+    /** " (Y)" on a pad, '' otherwise: the Visit button's pad prompt. */
+    readonly visitPadHint = input('');
+    /** A request row was pressed: the dialog opens the board on its tab. */
+    readonly openRequest = output<PlaceRequest>();
+    /** What the pane says with nothing selected (an empty tab's sentence). */
+    readonly emptyText = input('');
+    readonly accepting = input(false);
+    readonly storyNotice = input('');
+    readonly takeStoryQuests = output<void>();
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return String(this.trans.instant(key, params));
+    }
+
+    /** Focus the region's first action (Visit, else Enter a dungeon). */
+    focusAction(): boolean {
+        const button = this.host.nativeElement.querySelector<HTMLElement>('.actions button');
+        button?.focus();
+        return !!button;
+    }
+
+    /** Park focus on the banner heading (the narrow layout's detail page). */
+    focusHeading(): void {
+        this.host.nativeElement.querySelector<HTMLElement>('[data-set-out-detail-heading]')?.focus();
+    }
+}

@@ -41,6 +41,7 @@ type Side = 'buy' | 'sell' | 'trade';
             [tabs]="tabs"
             [selected]="tab()"
             (selectedChange)="pick($event)"
+            [orientation]="vertical() ? 'vertical' : 'horizontal'"
             ariaLabel="Counters" />
         <div
             class="panel"
@@ -56,9 +57,10 @@ class HostComponent {
     readonly tabs = [
         { key: 'buy' as const, label: 'Buy' },
         { key: 'sell' as const, label: 'Sell' },
-        { key: 'trade' as const, label: 'Trade', badge: 3 },
+        { key: 'trade' as const, label: 'Trade', badge: 3, detail: 'Open now', glyph: '✦' },
     ];
     readonly tab = signal<Side>('buy');
+    readonly vertical = signal(false);
     readonly picks: Side[] = [];
 
     pick(next: Side): void {
@@ -241,6 +243,37 @@ describe('PmdTabStripComponent', () => {
         expect(walkFocus).toHaveBeenCalledWith(1);
         await type('ArrowUp');
         expect(walkFocus).toHaveBeenCalledWith(-1);
+    });
+
+    it('as a vertical rail: Up/Down walk the tabs, Left/Right leave it (doc 69 §4 [N])', async () => {
+        fixture.componentInstance.vertical.set(true);
+        await settle();
+        const list = root().querySelector('[role="tablist"]')!;
+        expect(list.getAttribute('aria-orientation')).toBe('vertical');
+
+        selected().focus();
+        await type('ArrowDown');
+        expect(fixture.componentInstance.tab()).toBe('sell');
+        await type('ArrowUp');
+        expect(fixture.componentInstance.tab()).toBe('buy');
+        await type('End');
+        expect(fixture.componentInstance.tab()).toBe('trade');
+
+        // Right goes on to the list beside the rail; Left back out of it.
+        await type('ArrowRight');
+        expect(walkFocus).toHaveBeenCalledWith(1);
+        await type('ArrowLeft');
+        expect(walkFocus).toHaveBeenCalledWith(-1);
+        expect(fixture.componentInstance.tab()).toBe('trade');
+    });
+
+    it('prints the state line of a tab in its name and keeps its glyph decorative', async () => {
+        const trade = tabs()[2];
+        expect(trade.textContent).toContain('Trade');
+        expect(trade.textContent).toContain('Open now');
+        expect(trade.querySelector('.glyph')?.getAttribute('aria-hidden')).toBe('true');
+        // The horizontal strip carries no orientation of its own (the default).
+        expect(root().querySelector('[role="tablist"]')!.hasAttribute('aria-orientation')).toBe(false);
     });
 
     it('labels the cue for the device in hand, and flips it live', async () => {

@@ -79,13 +79,26 @@ export function speciesForDexId(dexId: string): { name: string; dexNo: number } 
     return null;
 }
 
+/**
+ * Who a sleeper is to the prompt: its interactable key, the label and the
+ * bubble's line. The tree's sleeper by default; Jirachi on the crossroads
+ * stone between the Week's scenes (doc 68 §2.6) is another one.
+ */
+export interface SleeperIdentity {
+    readonly key: string;
+    readonly labelKey: string;
+    readonly lineKey: string;
+}
+
+export const TREE_SLEEPER: SleeperIdentity = { key: SQUARE_SLEEPER_KEY, labelKey: SLEEPER_LABEL_KEY, lineKey: SLEEPER_LINE_KEY };
+
 /** The sleeper as the interactable the scene registers. */
-export function sleeperInteractable(def: SquareSleeperDef, speciesName: string): DistrictInteractable {
+export function sleeperInteractable(def: SquareSleeperDef, speciesName: string, identity: SleeperIdentity = TREE_SLEEPER): DistrictInteractable {
     return {
-        key: SQUARE_SLEEPER_KEY,
+        key: identity.key,
         x: def.x,
         y: def.y,
-        label: { key: SLEEPER_LABEL_KEY, speciesParams: { name: speciesName } },
+        label: { key: identity.labelKey, speciesParams: { name: speciesName } },
         // The registry's own answer if the scene's never ran: the 💤 glyph.
         response: { kind: 'emote', emoteId: 'zzz' },
     };
@@ -104,6 +117,15 @@ export interface SquareSleeperDeps {
      * world's other text.
      */
     readonly letterDepth?: number;
+    /** Who it is to the prompt; the tree's sleeper when absent. */
+    readonly identity?: SleeperIdentity;
+    /**
+     * Snorlax stands in when the species has no sleep pose (the tree's
+     * sleeper is scenery). False: the species itself, lying down if its
+     * sheet can and standing in Idle if not (a story character must be
+     * itself, doc 68 §2.6's Jirachi).
+     */
+    readonly fallback?: boolean;
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV4`). */
@@ -131,14 +153,16 @@ export class SquareSleeper {
      * loaded, or the visit moved on.
      */
     static async mount(scene: Phaser.Scene, def: SquareSleeperDef, deps: SquareSleeperDeps): Promise<SquareSleeper | null> {
-        for (const dexId of [...new Set([def.species, SLEEPER_FALLBACK_SPECIES])]) {
+        const fallback = deps.fallback !== false;
+        const candidates = fallback ? [...new Set([def.species, SLEEPER_FALLBACK_SPECIES])] : [def.species];
+        for (const dexId of candidates) {
             const species = speciesForDexId(dexId);
             if (!species) continue;
             const manager = await deps.load(dexId, species.name, SLEEP_POSE_ANIMATIONS);
             if (!deps.current()) return null;
             if (!manager) continue;
             const driver = new PMDAnimationDriver(scene, manager);
-            if (!SLEEP_POSE_ANIMATIONS.some(name => driver.hasAnimationInManifest(name))) continue;
+            if (fallback && !SLEEP_POSE_ANIMATIONS.some(name => driver.hasAnimationInManifest(name))) continue;
             return new SquareSleeper(scene, def, deps, driver, species);
         }
         return null;
@@ -176,14 +200,14 @@ export class SquareSleeper {
 
     /** The interactable, named by the species actually standing there. */
     interactable(): DistrictInteractable {
-        return sleeperInteractable(this.def, this.species.name);
+        return sleeperInteractable(this.def, this.species.name, this.deps.identity);
     }
 
     /** `[E]`: a speech bubble, "zzZ…", over the sleeper for a moment. */
     answer(): void {
         if (this.dead) return;
         this.closeBubble();
-        const text = this.deps.translate(SLEEPER_LINE_KEY);
+        const text = this.deps.translate((this.deps.identity ?? TREE_SLEEPER).lineKey);
         this.bubble = createSpeechBubble(this.scene, text, {
             zoom: this.deps.zoom(),
             textSizeWorldPx: 8,

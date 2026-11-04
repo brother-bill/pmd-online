@@ -49,3 +49,58 @@ export function typeChipColours(type: string): { fill: string; ink: string } {
     const ink = contrastRatio(fill, '#000000') >= contrastRatio(fill, '#ffffff') ? '#000000' : '#ffffff';
     return { fill, ink };
 }
+
+/** `a` laid over `b` at `share` (0..1), channel by channel in sRGB, as `#rrggbb`. */
+export function mixHex(a: string, b: string, share: number): string {
+    const channel = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+    return (
+        '#' +
+        [0, 1, 2]
+            .map(i => Math.round(channel(a, i) * share + channel(b, i) * (1 - share)))
+            .map(v => v.toString(16).padStart(2, '0'))
+            .join('')
+    );
+}
+
+/**
+ * How much of a type's colour a move card mixes into the HUD panel (owner
+ * 2026-11-04: "background faint colors of the typing of the move"): its lit
+ * top corner, its body, and its hover. Faint on purpose: the card's words
+ * stay the HUD's white and dim on every one of them (type-colours spec).
+ */
+export const TYPE_TINT_SHARE = { top: 0.3, body: 0.16, hover: 0.34 } as const;
+
+/** A move card's colours for one type, all opaque. */
+export interface TypeTint {
+    /** The type's own colour (`TYPE_COLOURS`), for the icon badge. */
+    readonly fill: string;
+    /** Black or white, whichever reads on `fill` (the badge's glyph). */
+    readonly ink: string;
+    /** The card's strong left edge: the type colour, lifted toward white until it holds 3:1 on `body` (SC 1.4.11). */
+    readonly accent: string;
+    readonly top: string;
+    readonly body: string;
+    readonly hover: string;
+}
+
+/**
+ * The tint of a type over `panel` (the HUD's `--dhud-panel-bg`, passed in so
+ * this file stays free of HUD imports). Every type in `TYPE_COLOURS`, and the
+ * unknown fallback, gets one.
+ */
+export function typeTint(type: string, panel: string): TypeTint {
+    const { fill, ink } = typeChipColours(type);
+    const body = mixHex(fill, panel, TYPE_TINT_SHARE.body);
+    let accent = fill;
+    for (let lift = 0.1; contrastRatio(accent, body) < 3 && lift <= 1; lift += 0.1) {
+        accent = mixHex('#ffffff', fill, lift);
+    }
+    return {
+        fill,
+        ink,
+        accent,
+        top: mixHex(fill, panel, TYPE_TINT_SHARE.top),
+        body,
+        hover: mixHex(fill, panel, TYPE_TINT_SHARE.hover),
+    };
+}

@@ -17,6 +17,7 @@ import type { RemotePeerEntity } from './remote-peer-entity';
 import { replicatedHitsFromResults } from './replicated-hits';
 import { StatusEngine } from './status-engine';
 import type { HostThrowResolution, ItemUseHandler, ItemResolution } from './item-use-handler';
+import { who } from './log-ref';
 
 /** The slice of a `strike` intent the resolver reads (doc 55 §4.2). */
 export interface PartyStrikeIntent {
@@ -171,7 +172,7 @@ function resolveOnStream(
         const release = !!intent.moveName && charging?.moveName === intent.moveName;
         if (release) {
             context.addMessage('dungeon.log.combat.unleashed', {
-                name: mirror.speciesName,
+                name: who(mirror),
                 move: intent.moveName!,
             });
         } else {
@@ -243,7 +244,7 @@ function castChain(
     }
     const scale = linkAccuracyScale(chain.length);
     context.addMessage('dungeon.log.move.linked-chain', {
-        name: mirror.speciesName,
+        name: who(mirror),
         chain: chain.join(' → '),
     });
     for (const moveName of chain) {
@@ -266,11 +267,11 @@ function extraSwing(
     if (mirror.stats.hp <= 0 || !isDamaging(action)) return;
     const strikeChance = iqExtraStrikeChance(mirror);
     if (strikeChance > 0 && chance(strikeChance)) {
-        context.addMessage('dungeon.log.iq.extra-strike', { name: mirror.speciesName });
+        context.addMessage('dungeon.log.iq.extra-strike', { name: who(mirror) });
         swing(action);
     } else if (abilityDoubleStrikes(mirror, context.getWeather?.())) {
         context.addMessage('dungeon.log.ability.strike-again', {
-            name: mirror.speciesName,
+            name: who(mirror),
             ability: mirror.stats.ability ?? '',
         });
         swing(action);

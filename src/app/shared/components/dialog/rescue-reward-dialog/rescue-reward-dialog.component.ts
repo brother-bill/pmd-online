@@ -225,8 +225,8 @@ const OUTCOME_KEYS = {
             app-pmd-dialog-frame {
                 width: 440px;
                 max-height: calc(86dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                --pmd-icon-cell: calc(44px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             /* The grid's box, stated here rather than on the panel: a

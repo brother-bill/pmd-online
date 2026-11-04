@@ -7,14 +7,14 @@
  * `StoryDirectorService`; everything decidable lives here, so the push model
  * is testable without a TestBed or a scene.
  */
-import type { GateSnapshot } from '../progression/gate';
-import type { StoryBeatDef, StoryCampaign, StoryMoment } from './campaign';
+import type { StoryBeatDef, StoryCampaign, StoryMoment, StorySnapshot } from './campaign';
 import {
     beatPushMoments,
-    dueBeats,
     isBeatHome,
+    isBeatSatisfied,
     isCampaignActive,
     isCampaignComplete,
+    playableBeats,
 } from './campaign';
 import type { StoryCampaignsRecord } from './story-record';
 import { beatDeferrals, beatWaiting, campaignState } from './story-record';
@@ -84,7 +84,7 @@ interface Candidate {
  */
 export function runStoryMoment(
     moment: StoryMoment,
-    snapshot: GateSnapshot,
+    snapshot: StorySnapshot,
     state: StoryCampaignsRecord,
     campaigns: readonly StoryCampaign[],
 ): StoryMomentResult {
@@ -99,7 +99,7 @@ export function runStoryMoment(
 
     active.forEach((campaign, campaignIndex) => {
         const campaignScheduling = campaignState(state, campaign.id);
-        dueBeats(campaign, snapshot).forEach((beat, beatIndex) => {
+        playableBeats(campaign, snapshot).forEach((beat, beatIndex) => {
             const waited = beatWaiting(campaignScheduling, beat.id);
             const deferrals = beatDeferrals(campaignScheduling, beat.id);
 
@@ -188,7 +188,7 @@ function compareCandidates(a: Candidate, b: Candidate): number {
  */
 export function advanceWaiting(
     moment: StoryMoment,
-    snapshot: GateSnapshot,
+    snapshot: StorySnapshot,
     state: StoryCampaignsRecord,
     campaigns: readonly StoryCampaign[],
 ): StoryCampaignsRecord {
@@ -198,7 +198,7 @@ export function advanceWaiting(
     for (const campaign of campaigns) {
         const current = campaignState(state, campaign.id);
         let waiting: Record<string, number> | null = null;
-        for (const beat of dueBeats(campaign, snapshot)) {
+        for (const beat of playableBeats(campaign, snapshot)) {
             if (isBeatHome(beat, moment)) continue;
             if (!beatPushMoments(beat).includes(moment.kind)) continue;
             const patience = beat.patience ?? 0;
@@ -266,7 +266,7 @@ export interface StoryCampaignStatus {
 
 export function campaignStatuses(
     campaigns: readonly StoryCampaign[],
-    snapshot: GateSnapshot,
+    snapshot: StorySnapshot,
     state: StoryCampaignsRecord,
 ): readonly StoryCampaignStatus[] {
     return campaigns.map(campaign => {
@@ -279,7 +279,7 @@ export function campaignStatuses(
             complete: isCampaignComplete(campaign, snapshot),
             startedAt: scheduling.startedAt,
             completedAt: scheduling.completedAt,
-            played: required.filter(beat => snapshot.beats.has(beat.id)).length,
+            played: required.filter(beat => isBeatSatisfied(beat, snapshot)).length,
             total: required.length,
         };
     });

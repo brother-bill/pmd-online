@@ -1,0 +1,211 @@
+import type Phaser from 'phaser';
+import { STORY_LIGHT_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from './story-staging';
+
+/**
+ * Painted backdrops for the story beats that were told over black (doc 68
+ * §3.2, doc 70 §14.1, doc 71 §15 item 20): one 320×180 painting per place,
+ * made with PixelLab on 2026-11-03 in the friend-area paintings' style and
+ * served from the CDN under `feature/story/`.
+ *
+ * A backdrop is a dressing on `overBlack`, never a dependency: it loads when
+ * the beat starts, and a painting that is not on the CDN (yet), fails or is
+ * slow simply leaves the black — the scene plays exactly as it did.
+ */
+export const STORY_BACKDROPS = {
+    /** A2-1a and the epilogue: Lanturn's lighthouse over the hamlet at dusk. */
+    'saltlight-dusk': 'feature/story/saltlight-dusk.png',
+    /** A2-3d, the Clash: the Sealed Coast, storm against sun. */
+    'sealed-coast-clash': 'feature/story/sealed-coast-clash.png',
+    /** A3-1a: Halfturn, the ferry village on the river that runs both ways. */
+    halfturn: 'feature/story/halfturn.png',
+    /** A3-2a: the summit at night and the door of dusk. */
+    'door-of-dusk': 'feature/story/door-of-dusk.png',
+    /** A3-3b, A3-4a: Team Rascal's stash behind the old mill. */
+    hideout: 'feature/story/hideout.png',
+    /** A3-7a: the Observatory, Team Alakazam's camp in the snow. */
+    observatory: 'feature/story/observatory.png',
+    /** The map (A3-7e) and the sky of wells: grey, upside-down wells. */
+    'sky-of-wells': 'feature/story/sky-of-wells.png',
+    /** Giratina's world, the inverted graypatch (doc 70 item 11). */
+    'inverted-world': 'feature/story/inverted-world.png',
+    /** Act 4: Harrowfield, the harvest village (A4-1a, A4-1c). */
+    harrowfield: 'feature/story/harrowfield.png',
+    /** Act 4: Lastlight, the lamp at the end of the road. */
+    lastlight: 'feature/story/lastlight.png',
+    /** Act 4 and the door of dusk's view: the Partner's town and its tower at dusk. */
+    'partner-town-dusk': 'feature/story/partner-town-dusk.png',
+    // Art pass 2 (2026-11-04), the beats pass 1 left on plain black:
+    /** A4-7a Nib's name and A4-6a the credits ("The guild, some time later"). */
+    'guild-hall': 'feature/story/guild-hall.png',
+    /** A4-6b and the Return's second half (A4-6c): the hill above town at dusk. */
+    'hill-dusk': 'feature/story/hill-dusk.png',
+    /** A3-4b: the stash goes home; the last parcel at the pond. */
+    'pond-morning': 'feature/story/pond-morning.png',
+    /** A2-1b Ho-Oh's `after`: Mt. Faraway's summit over the sea, where Lugia answers. */
+    'faraway-sea': 'feature/story/faraway-sea.png',
+} as const;
+
+export type StoryBackdrop = keyof typeof STORY_BACKDROPS;
+
+/** The texture key a backdrop loads under. */
+export function backdropTextureKey(name: StoryBackdrop): string {
+    return `story-backdrop-${name}`;
+}
+
+/** How long a beat waits for its painting before it settles for black. */
+export const BACKDROP_LOAD_TIMEOUT_MS = 2500;
+
+/** A scene that can join a CDN path into a URL (`DistrictScene.assetUrl`). */
+interface AssetUrlHost {
+    assetUrl?(path: string): string;
+}
+
+/**
+ * Load a backdrop onto `scene`, resolving true once its texture is in the
+ * cache, false on a 404, a scene with no asset joiner, or the timeout.
+ * Never rejects.
+ */
+export function loadStoryBackdrop(
+    scene: Phaser.Scene,
+    name: StoryBackdrop,
+    timeoutMs = BACKDROP_LOAD_TIMEOUT_MS,
+): Promise<boolean> {
+    const key = backdropTextureKey(name);
+    // A scene double in a spec has no joiner, and often no loader: black.
+    const host = scene as unknown as AssetUrlHost;
+    if (typeof host.assetUrl !== 'function' || !scene.load || !scene.textures) return Promise.resolve(false);
+    if (scene.textures.exists(key)) return Promise.resolve(true);
+    const url = host.assetUrl(STORY_BACKDROPS[name]);
+    if (!url) return Promise.resolve(false);
+    return new Promise<boolean>(resolve => {
+        let done = false;
+        const finish = (ok: boolean) => {
+            if (done) return;
+            done = true;
+            scene.load.off(`filecomplete-image-${key}`, onFile);
+            scene.load.off('loaderror', onError);
+            resolve(ok);
+        };
+        const onFile = () => finish(true);
+        const onError = (file: { key?: string }) => {
+            if (file?.key === key) finish(false);
+        };
+        scene.load.once(`filecomplete-image-${key}`, onFile);
+        scene.load.on('loaderror', onError);
+        scene.time?.delayedCall(timeoutMs, () => finish(scene.textures.exists(key)));
+        scene.load.image(key, url);
+        if (!scene.load.isLoading()) scene.load.start();
+    });
+}
+
+/**
+ * `overBlack` with a painting in it: the screen goes black, the place's
+ * backdrop fades in over it, the dialog narrates. Falls back to plain black
+ * when the painting is not there.
+ */
+export async function overBackdrop(scene: Phaser.Scene, name: StoryBackdrop, inMs = 600): Promise<HeldBlack> {
+    const loaded = await loadStoryBackdrop(scene, name);
+    return overBlack(scene, inMs, loaded ? { backdrop: backdropTextureKey(name) } : {});
+}
+
+/**
+ * Props a beat lays over its painting (doc 71 §15 item 20: the masks, the
+ * Stellar Lamp and the rest as things on screen, not only words): staged
+ * object sheets, single-frame, loaded straight from `objects/<key>.png`.
+ */
+export const STORY_PROPS = {
+    maskCornerstone: 'Mask_Cornerstone.None',
+    maskWellspring: 'Mask_Wellspring.None',
+    maskHearthflame: 'Mask_Hearthflame.None',
+    stellarLamp: 'Stellar_Lamp.None',
+    bellCracked: 'Bell_Cracked.None',
+    doorDusk: 'Door_Dusk.None',
+    lampPost: 'Lamp_Post_Lastlight.None',
+    lanternLit: 'Lantern_Stone_Lit.None',
+    carrotStone: 'Carrot_Stone.None',
+} as const;
+
+export type StoryProp = keyof typeof STORY_PROPS;
+
+export function storyPropTextureKey(prop: StoryProp): string {
+    return `story-prop-${STORY_PROPS[prop]}`;
+}
+
+/** Load one image onto `scene` under `key`; true once it is in the cache, false on an error, no joiner or the timeout. */
+function loadImage(scene: Phaser.Scene, key: string, path: string, timeoutMs: number): Promise<boolean> {
+    const host = scene as unknown as AssetUrlHost;
+    if (typeof host.assetUrl !== 'function' || !scene.load || !scene.textures) return Promise.resolve(false);
+    if (scene.textures.exists(key)) return Promise.resolve(true);
+    const url = host.assetUrl(path);
+    if (!url) return Promise.resolve(false);
+    return new Promise<boolean>(resolve => {
+        let done = false;
+        const finish = (ok: boolean) => {
+            if (done) return;
+            done = true;
+            scene.load.off(`filecomplete-image-${key}`, onFile);
+            scene.load.off('loaderror', onError);
+            resolve(ok);
+        };
+        const onFile = () => finish(true);
+        const onError = (file: { key?: string }) => {
+            if (file?.key === key) finish(false);
+        };
+        scene.load.once(`filecomplete-image-${key}`, onFile);
+        scene.load.on('loaderror', onError);
+        scene.time?.delayedCall(timeoutMs, () => finish(scene.textures.exists(key)));
+        scene.load.image(key, url);
+        if (!scene.load.isLoading()) scene.load.start();
+    });
+}
+
+/** Load a story prop; never rejects. */
+export function loadStoryProp(scene: Phaser.Scene, prop: StoryProp, timeoutMs = BACKDROP_LOAD_TIMEOUT_MS): Promise<boolean> {
+    return loadImage(scene, storyPropTextureKey(prop), `objects/${STORY_PROPS[prop]}.png`, timeoutMs);
+}
+
+/**
+ * Lay a prop on the painting `held` shows, at `at` (painting pixels, the
+ * prop's centre). Nothing happens on plain black or when the prop is not
+ * on the CDN: the line that names it still says it. Resolves the image, or
+ * null.
+ */
+export async function placeStoryProp(
+    scene: Phaser.Scene,
+    held: HeldBlack,
+    prop: StoryProp,
+    at: BackdropPoint,
+    opts: { scale?: number; inMs?: number; angle?: number; depth?: number } = {},
+): Promise<Phaser.GameObjects.Image | null> {
+    if (!held.hasBackdrop || !(await loadStoryProp(scene, prop))) return null;
+    const image = scene.add.image(0, 0, storyPropTextureKey(prop)).setAngle(opts.angle ?? 0);
+    return (await held.place(image, at, opts)) ? image : null;
+}
+
+/** A stage actor's sprite as `placeStoryActor` pins it: anything with a sprite and a shadow. */
+interface BackdropActor {
+    sprite: Phaser.GameObjects.Sprite;
+    shadow?: Phaser.GameObjects.Sprite;
+    /** The actor's animation driver: pinned (`pinDepth`, when it has one), so a y-sorted scene stops re-depthing the sprite. */
+    driver?: object;
+}
+
+/**
+ * Pin a spawned actor's sprite over the painting (the Clash's three, Lugia
+ * over the sea): its shadow goes (a painting has its own ground), its
+ * animation keeps playing. The actor's owner still destroys it; `held`
+ * fades it with the painting. False on plain black or a missing actor.
+ */
+export async function placeStoryActor(
+    held: HeldBlack,
+    actor: BackdropActor | null,
+    at: BackdropPoint,
+    opts: { scale?: number; inMs?: number; depth?: number } = {},
+): Promise<boolean> {
+    if (!actor || !held.hasBackdrop || !actor.sprite.active) return false;
+    actor.shadow?.setVisible(false);
+    // Off the y-sort a dungeon keeps, at the depth `place` gives it.
+    const driver = actor.driver as { pinDepth?: (depth: number) => void } | undefined;
+    driver?.pinDepth?.(STORY_LIGHT_DEPTH + 10.5 + (opts.depth ?? 0.1));
+    return held.place(actor.sprite, at, opts);
+}

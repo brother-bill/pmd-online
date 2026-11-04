@@ -704,8 +704,8 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                48, not residents' 44: the face carries four corner markers
                and a level, and 44 left the portrait under them 26px wide. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(48px * var(--ui-font-scale, 1));
-                --pmd-icon-gap: calc(4px * var(--ui-font-scale, 1));
+                --pmd-icon-cell: calc(48px * var(--ui-chrome, 1));
+                --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
             /* The whole header, as two wrapping rows. Every child states
@@ -1190,7 +1190,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 padding: 6px 10px;
-                min-height: calc(24px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
             }
 
             .footer {

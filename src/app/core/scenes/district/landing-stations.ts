@@ -102,6 +102,14 @@ export const LANDING_LIGHTING: LightingProfile = {
 };
 
 /**
+ * The patch of sea a forgotten pond loses its colour over (owner playtest
+ * 2026-11-03: "no gray on the water"). A soft ellipse round the end of the
+ * pier — Whiscash's spot (252, 476) and the water either side of the boards
+ * — not the whole bottom band: the rest of the beach still remembers.
+ */
+export const POND_WASH_REGION = { x: 252, y: 494, radiusX: 88, radiusY: 54 } as const;
+
+/**
  * The pier deck, which the painting does not have.
  *
  * PMDO draws `base_camp`'s dock deck as its own entity, and the converter

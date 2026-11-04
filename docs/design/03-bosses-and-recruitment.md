@@ -2,16 +2,25 @@
 
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
 
+**Status (2026-11-03): current.** Boss floors, recruitment, the party model and
+levelling match the code. Corrected on 2026-11-03: the boss floor follows the
+dungeon's authored floor count, Tiny Woods' opener is Bidoof ×2, and the list
+of Act 1 guardians with their own first scenes. Which guardians a player meets
+in the main story is now [doc 68](68-four-act-spine.md)'s question (four-act
+spine, draft), not the dex order.
+
 ## §1 Boss floors
 
-After floor 5's stairs, the player enters a **fixed arena floor** (not PIGO-
-generated): a single large room built from the dungeon's tileset, player
+After the last regular floor's stairs (the count is authored per dungeon,
+`floorsForDungeon` in `dungeon-registry.ts`; Tiny Woods has three), the player
+enters a **fixed arena floor** (not PIGO-generated): a single large room built from the dungeon's tileset, player
 spawns at the south entrance, boss at the north with a short scripted
 interaction (2–4 dialogue boxes through the existing dialog service), then
 combat starts on the same turn engine.
 
-- **Dungeon 1 (Tiny Woods):** brief Bidoof interaction, then **4 Bidoof**
-  spawn (the named one + 3). Teaches multi-enemy positioning with harmless
+- **Dungeon 1 (Tiny Woods):** brief Bidoof interaction, then **2 Bidoof**
+  spawn (the registry's swarm count, `dungeon-registry.ts`; this said four
+  until 2026-11-03). Teaches multi-enemy positioning with harmless
   stats. Mt. Steel later mirrors this with Meltan ×4.
 - **Legendary bosses:** single entity, `bossLevel = DL + 5`, with
   `bossHpMultiplier` (3×) and `bossDamageScalar` from `balance.config.ts`
@@ -33,9 +42,13 @@ combat starts on the same turn engine.
   every guardian's `revisit`, and the `first` of any dungeon without its own
   scene. **Bidoof (Tiny Woods) keeps the template on its first battle** —
   that is the joke — with the `bidoof-savings` ripple choice in its outro,
-  asked on that battle only. Mewtwo and Lugia have bespoke firsts (doc 15
-  A1-7, A1-9); the rest of Act 1 is listed with the template as its first
-  until its own scene lands.
+  asked on that battle only. Articuno (a guided pass with no fight),
+  Moltres (the quarrel vote, through `firstWithStory`), Mewtwo, Mew (quiz or
+  fight) and Lugia have bespoke firsts (doc 15 A1-10, A1-6a, A1-7, A1-7b,
+  A1-9). Mt. Thunder, Lightning Field, Deep Dark Crater and Northwind Field
+  are listed with the template as their first until their own scenes land,
+  and every dungeon past Surrounded Sea has no row and plays the template
+  (corrected 2026-11-03).
   - *First or revisit* is decided once, at run start: a dungeon already
     cleared (`ProgressService.isCleared`) or whose first encounter is on
     record (story flag `bossFirstMet.<id>`) is a revisit. The flag is
@@ -141,9 +154,14 @@ recruitChance = speciesBase                     // from BST band: ≤300 BST: 12
   the Showdown dex carries no base-exp data (see `xp-engine.ts`).
 - Per-recipient Gen 5/7 scaled-experience factor
   `((2·enemyLv + 10) / (enemyLv + receiverLv + 10))^2.5`: overleveled
-  members get a trickle, underleveled recruits catch up fast. Divisor 18
-  is tuned for PMD kill volume so full-clearing every dungeon once holds
-  the leader at DL+3..DL+5 (doc 02 §3's ±3 target, boss is DL+5).
+  members get a trickle, underleveled recruits catch up fast. The yield is
+  `base × (enemyLv + 6) × scale ÷ 100 + 1` (`xpYieldLevelOffset`,
+  `xpYieldDivisor` in `balance.config.ts`), tuned for PMD kill volume so
+  full-clearing every dungeon once at four kills a floor holds the leader
+  within ±3 of the next dungeon (doc 02 §3; `progression.spec.ts`). The +6
+  (2026-11-03, owner: "2% XP for each pokemon kill" at Lv 5 in Tiny Woods)
+  lifts the Lv 3–7 first floors, where a linear-in-level yield starved and
+  a 3-floor first clear passed without a level-up; it fades as levels rise.
 - Growth: one medium-fast (level³) curve for every species — per-species
   mainline curves need data the dex doesn't ship; revisit if it ever does.
 - **Level-up move learning:** prompt when a learnset move unlocks (keep 4,

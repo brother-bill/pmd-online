@@ -1,6 +1,16 @@
 export { xpYield, shareXp, xpForLevel, levelForXp } from './xp-engine';
 export { applyLevelUps } from './level-up';
 export {
+    applyLevelUpsWithSummary,
+    LEVEL_UP_STAT_KEYS,
+    levelStatsOf,
+    levelUpSummary,
+    mergeLevelUps,
+    queueLevelUp,
+    statDelta,
+} from './level-up-summary';
+export type { LevelStats, LevelUpStatKey, LevelUpStatLine, LevelUpSummary } from './level-up-summary';
+export {
     bankedLevel,
     firstClearEntrant,
     firstClearLevelCap,

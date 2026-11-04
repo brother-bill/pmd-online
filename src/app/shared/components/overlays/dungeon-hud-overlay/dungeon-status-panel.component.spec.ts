@@ -3,8 +3,6 @@ import { vi } from 'vitest';
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -12,14 +10,16 @@ import { AssetService } from '../../../../core/services/asset.service';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
 import { enInstant } from '../../../../../testing/en-pack';
-import { APP_ROOT } from '../../../../../testing/ui-font-metrics';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
 import { hudMeterTone } from './leader-panel/hud-meter.component';
+import { expProgress } from './leader-panel/exp-progress';
+import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 
 /**
- * The leader panel (layout B of #3114): one strip of floor, leader, level,
- * HP, belly, the floor's weather and the leader's statuses, and a tray of
- * AI-ally pills under it.
+ * The leader block (doc 69 §3 [G], ticket H2; a row of the party panel since
+ * the owner's 2026-11-04 notes): the leader's face, name and level, then the
+ * HP, EXP and belly meters on one line each. The AI allies are team rows
+ * (party-sidebar.component.spec).
  *
  * The status chips (doc 30 §3.1; was the HUD half of `e2e/tests/status.spec.ts`
  * and `status-badges.spec.ts`): a status on the leader's store snapshot,
@@ -45,7 +45,7 @@ interface RenderAlly {
 }
 
 interface RenderOptions {
-    stats?: RenderStats;
+    stats?: RenderStats & { xp?: number };
     allies?: RenderAlly[];
     weather?: WeatherType | null;
     floor?: number;
@@ -53,6 +53,8 @@ interface RenderOptions {
     shiny?: boolean;
     /** Wraps every resolved string, so a test can tell a keyed word from an inline one. */
     wrap?: (text: string) => string;
+    /** The party panel collapsed. */
+    compact?: boolean;
 }
 
 function render(statuses: { type: string; turnsLeft: number }[], options: RenderOptions = {}) {
@@ -64,6 +66,7 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
         belly = [100, 100],
         shiny = false,
         wrap = (text: string) => text,
+        compact = false,
     } = options;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -99,9 +102,11 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
                 provide: AssetService,
                 useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` },
             },
+            { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
         ],
     });
     const fixture = TestBed.createComponent(DungeonStatusPanelComponent);
+    fixture.componentRef.setInput('compact', compact);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const all = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)];
@@ -112,164 +117,110 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
         capTags: () => all('.cap-tag'),
         names: () => all('app-dungeon-hud-name-row'),
         meters: () => all('app-dungeon-hud-meter'),
-        pills: () => all('.ally-pill'),
-        floor: () => host.querySelector<HTMLElement>('.floor-plate'),
+        block: () => host.querySelector<HTMLElement>('.leader-block')!,
     };
 }
 
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim();
 
-describe('the HUD status chips (doc 30 §3.1)', () => {
-    it('draws no chip for a leader with nothing wrong with it', () => {
-        expect(render([]).chips()).toEqual([]);
-    });
-
-    it('a poisoned leader gets a Poison chip', () => {
-        const [chip, ...rest] = render([{ type: 'poison', turnsLeft: -1 }]).chips();
-        expect(rest).toEqual([]);
-        expect(text(chip)).toBe('Poison');
-    });
-
-    it('a sleeping leader gets a Sleep chip on the badge’s own strip, named in text', () => {
-        const [chip] = render([{ type: 'sleep', turnsLeft: 4 }]).chips();
-        // The NAME is text: the icon is decoration beside it
-        expect(text(chip)).toBe('Sleep');
-        const img = chip.querySelector<HTMLImageElement>('.status-icon img')!;
-        // Frame 0 of the SAME strip the over-the-head badge plays
-        expect(img.getAttribute('src')).toMatch(/\/icon\/Sleep\.None\.png$/);
-        expect(img.getAttribute('alt')).toBe('');
-    });
-
-    it('names a chip through status-name’s key, not STATUS_META’s English label', () => {
-        // badPoison's STATUS_META label and its pack row are both "Bad Poison";
-        // only the pack goes through the translator, so only it is wrapped.
-        const [chip] = render([{ type: 'badPoison', turnsLeft: -1 }], { wrap: w => `«${w}»` }).chips();
-        expect(text(chip)).toBe(`«${enInstant('dungeon.status.name.badPoison')}»`);
-    });
-
-    it('gives every one of four statuses its word and an alt="" icon', () => {
-        const hud = render([
-            { type: 'poison', turnsLeft: -1 },
-            { type: 'confusion', turnsLeft: 3 },
-            { type: 'reflect', turnsLeft: 5 },
-            { type: 'paralysis', turnsLeft: -1 },
-        ]);
-        const chips = hud.chips();
-        expect(chips.map(text)).toEqual(['Poison', 'Confusion', 'Reflect', 'Paralysis']);
-        for (const chip of chips) {
-            const imgs = [...chip.querySelectorAll('img')];
-            expect(imgs).toHaveLength(1);
-            expect(imgs[0].getAttribute('alt')).toBe('');
-        }
+describe('the conditions moved to the top-left panel (owner 2026-11-03)', () => {
+    it('draws no weather or status chip in the leader block: app-party-sidebar’s rail has them', () => {
+        const hud = render([{ type: 'poison', turnsLeft: -1 }], { weather: 'sandstorm' });
+        expect(hud.chips()).toEqual([]);
+        expect(hud.weatherChip()).toBeNull();
     });
 });
 
-describe('the leader panel’s words are the pack’s, in every language', () => {
-    // Every string the panel shows or announces goes through the translator:
-    // wrapping its output proves none of them is inline English any more.
+describe('the leader block’s words are the pack’s, in every language', () => {
+    // Every string the block shows or announces goes through the translator:
+    // wrapping its output proves none of them is inline English.
     const wrap = (w: string) => `«${w}»`;
 
-    it('keys the floor header', () => {
-        const floor = render([], { floor: 3, wrap }).floor();
-        expect(text(floor)).toBe('«B3F»');
-        expect(floor?.tagName).toBe('H2');
+    it('is a region named for the leader, and the floor is no longer here (the pill has it)', () => {
+        const hud = render([], { floor: 3, wrap });
+        expect(hud.block().tagName).toBe('SECTION');
+        expect(hud.block().getAttribute('aria-label')).toBe('«Charmander, you»');
+        expect(hud.host.querySelector('.floor-plate')).toBeNull();
     });
 
-    it('keys the level, the MEGA tag and the shiny mark on the name row', () => {
-        const hud = render([], {
-            shiny: true,
-            wrap,
-            allies: [{ id: 'a1', speciesName: 'Lucario', megaForme: 'mega', stats: { hp: 9, maxHp: 30, level: 31 } }],
-        });
-        const [leader, ally] = hud.names();
+    it('keys the level and the shiny mark on the name row', () => {
+        const hud = render([], { shiny: true, wrap });
+        const [leader] = hud.names();
         expect(text(leader.querySelector('.level'))).toBe('«Lv 5»');
         expect(leader.querySelector('.shiny')?.getAttribute('role')).toBe('img');
         expect(leader.querySelector('.shiny')?.getAttribute('aria-label')).toBe('«Shiny»');
-        expect(text(ally.querySelector('.mega-tag'))).toBe('«MEGA»');
-        expect(text(ally.querySelector('.level'))).toBe('«Lv 31»');
     });
 
-    it('keys the meters’ words and their spoken readings, the ally’s included', () => {
+    it('keys the HP, the EXP bar and the belly, each one spoken reading', () => {
         const hud = render([], {
-            stats: { hp: 14, maxHp: 19, level: 5 },
+            stats: { hp: 14, maxHp: 19, level: 5, xp: 125 + 45 },
             belly: [80, 100],
             wrap,
-            allies: [{ id: 'a1', speciesName: 'Snorunt', stats: { hp: 20, maxHp: 20, level: 5 } }],
         });
-        const [hp, belly, allyHp] = hud.meters();
+        const [hp, exp, belly] = hud.meters();
         expect(text(hp.querySelector('.key'))).toBe('«HP»');
-        expect(hp.getAttribute('role')).toBe('img');
         expect(hp.getAttribute('aria-label')).toBe('«HP 14 of 19»');
+        expect(text(exp.querySelector('.key'))).toBe('«EXP»');
+        // 5³ = 125 to 6³ = 216: 45 of 91 is 49%.
+        expect(exp.getAttribute('aria-label')).toBe('«Experience: 49% of the way to level 6»');
+        expect(text(exp.querySelector('.value'))).toBe('49%');
         expect(text(belly.querySelector('.key'))).toBe('«Belly»');
         expect(belly.getAttribute('aria-label')).toBe('«Belly 80 of 100»');
-        expect(allyHp.getAttribute('aria-label')).toBe('«Snorunt: 20 of 20 HP»');
-    });
-
-    it('keys the weather chip, and puts it on the panel’s chip list', () => {
-        const hud = render([], { weather: 'sandstorm', wrap });
-        const chip = hud.weatherChip();
-        expect(text(chip)).toBe('«Sandstorm»');
-        // On the strip, in the same list as the statuses: not floating
-        expect(chip?.closest('.leader-strip ul.chips')).not.toBeNull();
-        expect(chip?.closest('ul')?.getAttribute('aria-label')).toBe('«Weather and conditions»');
-    });
-
-    it('draws no weather chip on a clear floor', () => {
-        expect(render([]).weatherChip()).toBeNull();
     });
 });
 
-describe('the leader panel’s meters (WCAG 1.4.3 / 1.4.1)', () => {
-    it('keeps every number off the coloured fill', () => {
-        const hud = render([], {
-            stats: { hp: 14, maxHp: 19, level: 5 },
-            belly: [80, 100],
-            allies: [{ id: 'a1', speciesName: 'Snorunt', stats: { hp: 4, maxHp: 20, level: 5 } }],
-        });
+describe('the leader block’s meters (WCAG 1.4.3 / 1.4.1)', () => {
+    it('lays every meter on one line, the bars sharing the panel’s columns', () => {
+        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 } });
+        expect(hud.meters().map(m => m.getAttribute('data-layout'))).toEqual(['inline', 'inline', 'inline']);
+        expect(hud.meters()[0].getAttribute('data-tone')).toBe('ok');
+        expect(hudMeterTone('belly', 10)).toBe('belly');
+        expect(hudMeterTone('exp', 10)).toBe('exp');
+    });
+
+    it('collapsed, keeps the face over a bare HP bar, still spoken in full', () => {
+        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 }, compact: true });
+        expect(hud.host.classList.contains('compact')).toBe(true);
+        const [hp] = hud.meters();
+        expect(hp.getAttribute('data-layout')).toBe('bar');
+        expect(hp.getAttribute('aria-label')).toBe('HP 14 of 19');
+    });
+
+    it('keeps every meter number off its coloured fill', () => {
+        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 }, belly: [80, 100] });
         const meters = hud.meters();
         expect(meters).toHaveLength(3);
         for (const meter of meters) {
             const fill = meter.querySelector('.fill')!;
-            // The fill is an empty box: no text, nothing inside it
             expect(fill.textContent).toBe('');
-            expect(fill.children).toHaveLength(0);
-            const value = meter.querySelector('.value')!;
-            expect(value.closest('.track')).toBeNull();
+            expect(meter.querySelector('.value')!.closest('.track')).toBeNull();
         }
-        expect(meters.map(m => text(m.querySelector('.value')))).toEqual(['14/19', '80/100', '4/20']);
-    });
-
-    it('steps HP through three tones a player can tell apart without colour', () => {
-        const tone = (hp: number) =>
-            render([], { stats: { hp, maxHp: 100, level: 5 } }).meters()[0].getAttribute('data-tone');
-        expect([tone(100), tone(51), tone(50), tone(26), tone(25), tone(0)]).toEqual([
-            'ok', 'ok', 'warn', 'warn', 'low', 'low',
-        ]);
-        expect(hudMeterTone('belly', 10)).toBe('belly');
-
-        // ...and each step is a different FILL, not just a different hue:
-        // solid, hatched, segmented.
-        const source = readFileSync(
-            join(APP_ROOT, 'src/app/shared/components/overlays/dungeon-hud-overlay/leader-panel/hud-meter.component.ts'),
-            'utf-8',
-        );
-        const pattern = (tone: string) =>
-            new RegExp(`\\.fill\\.tone-${tone}\\s*\\{[^}]*background-image:\\s*([^;]+);`).exec(source)?.[1];
-        expect(pattern('ok')).toBeUndefined();
-        expect(pattern('warn')).toMatch(/repeating-linear-gradient\(\s*135deg/);
-        expect(pattern('low')).toMatch(/repeating-linear-gradient\(\s*90deg/);
     });
 });
 
-describe('the leader panel never clips (1920x1080 and 2560x1440)', () => {
-    const LONG_PARTY: RenderAlly[] = [
-        'Pikachu', 'Bulbasaur', 'Crabominable', 'Fletchinder', 'Squawkabilly', 'Snorunt',
-    ].map((speciesName, i) => ({
-        id: `a${i}`,
-        speciesName,
-        megaForme: i === 2 ? 'mega' : undefined,
-        stats: { hp: 10 + i, maxHp: 40, level: 20 + i, levelCap: i % 2 ? 20 : undefined },
-    }));
+describe('the EXP bar reads the REAL level (doc 69 §3 [G])', () => {
+    it('measures from this level’s threshold to the next', () => {
+        expect(expProgress({ level: 5, xp: 125 })).toEqual({ percent: 0, next: 6 });
+        expect(expProgress({ level: 5, xp: 215 })).toEqual({ percent: 98, next: 6 });
+    });
+
+    it('a capped body fills toward its real next level, off its banked XP', () => {
+        // Capped at 5, really level 10 (1000 XP), halfway-ish to 11 (1331).
+        expect(expProgress({ level: 5, xp: 1165 })).toEqual({ percent: 49, next: 11 });
+    });
+
+    it('a body with no XP yet sits at the start of its level; the top level is full', () => {
+        expect(expProgress({ level: 7 })).toEqual({ percent: 0, next: 8 });
+        expect(expProgress({ level: 100, xp: 1_000_000 })).toEqual({ percent: 100, next: null });
+    });
+
+    it('says the top level in words rather than a percentage of nothing', () => {
+        const hud = render([], { stats: { hp: 1, maxHp: 1, level: 100, xp: 1_000_000 } });
+        expect(hud.meters()[1].getAttribute('aria-label')).toBe('Experience: top level reached');
+    });
+});
+
+describe('the leader block never clips', () => {
     const FOUR = [
         { type: 'poison', turnsLeft: -1 },
         { type: 'confusion', turnsLeft: 3 },
@@ -277,63 +228,26 @@ describe('the leader panel never clips (1920x1080 and 2560x1440)', () => {
         { type: 'lightScreen', turnsLeft: 5 },
     ];
 
-    it('renders a long ally list and four statuses whole, with no overflow class', () => {
-        const hud = render(FOUR, { weather: 'hail', allies: LONG_PARTY });
-        expect(hud.pills().map(pill => text(pill.querySelector('.name')))).toEqual(
-            LONG_PARTY.map(ally => ally.speciesName),
-        );
-        expect(hud.chips()).toHaveLength(4);
-        const classes = [...hud.host.querySelectorAll('*')].flatMap(el => [...el.classList]);
-        expect(classes.filter(c => /overflow|clip|trunc|ellips|more|hidden/i.test(c))).toEqual([]);
-    });
-
-    it('wraps the strip, its chips and the ally tray instead of hiding any of them', () => {
-        const hud = render(FOUR, { weather: 'hail', allies: LONG_PARTY });
-        const wraps = ['.leader-strip', '.chips', '.ally-tray'].map(sel => {
-            const el = hud.host.querySelector(sel)!;
-            const style = getComputedStyle(el);
-            return [sel, style.flexWrap, style.overflow || 'visible'];
-        });
-        expect(wraps).toEqual([
-            ['.leader-strip', 'wrap', 'visible'],
-            ['.chips', 'wrap', 'visible'],
-            ['.ally-tray', 'wrap', 'visible'],
-        ]);
-        // Only a meter's own track and a chip's icon window crop, by design;
-        // no text box anywhere in the panel is cut or ellipsed.
+    it('cuts nothing it shows', () => {
+        const hud = render(FOUR, { weather: 'hail' });
         const cut = [...hud.host.querySelectorAll<HTMLElement>('*')].filter(el => {
             const style = getComputedStyle(el);
             return (
                 (style.overflow === 'hidden' || style.textOverflow === 'ellipsis') &&
-                !el.matches('.track, .status-icon')
+                !el.matches('.track, .status-icon, app-dungeon-hud-portrait')
             );
         });
-        expect(cut.map(el => el.className)).toEqual([]);
+        expect(cut.map(el => `${el.tagName.toLowerCase()}.${el.className}`)).toEqual([]);
     });
 });
 
-describe('the HUD level of a first-clear-capped body (doc 02 §3.1)', () => {
+describe('the HUD level of a first-clear-capped leader (doc 02 §3.1)', () => {
     it('shows the capped level and SAYS it is capped, in words', () => {
         const hud = render([], { stats: { hp: 50, maxHp: 50, level: 20, levelCap: 20 } });
         const [leader] = hud.names();
 
         expect(leader.textContent).toContain('Lv 20');
         expect(hud.capTags().map(tag => text(tag))).toEqual(['Capped']);
-    });
-
-    it('tags a capped ally and leaves an uncapped one alone', () => {
-        const hud = render([], {
-            allies: [
-                { id: 'a1', speciesName: 'Pikachu', stats: { hp: 40, maxHp: 40, level: 20, levelCap: 20 } },
-                { id: 'a2', speciesName: 'Bulbasaur', stats: { hp: 30, maxHp: 30, level: 12 } },
-            ],
-        });
-        const [, pikachu, bulbasaur] = hud.names();
-
-        expect(pikachu.textContent).toContain('Lv 20');
-        expect(text(pikachu.querySelector('.cap-tag'))).toBe('Capped');
-        expect(bulbasaur.querySelector('.cap-tag')).toBeNull();
-        expect(hud.capTags()).toHaveLength(1);
     });
 
     it('draws no tag on an uncapped leader', () => {

@@ -1,6 +1,6 @@
 import { VOTE_ACTIONS } from '../../../shared/lib/multiplayer/party-vote';
 import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
-import { parsePartyVoteMessage } from '../../../shared/lib/multiplayer/parse';
+import { isPresenceSlug, parsePartyVoteMessage } from '../../../shared/lib/multiplayer/parse';
 import { RHYTHM_ACTIONS } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import type { RhythmMessage } from '../../../shared/lib/multiplayer/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../../../shared/lib/multiplayer/rhythm-world-codec';
@@ -250,6 +250,20 @@ export interface PeerPresence {
     /** Party-only painting identity; absent on older peers and outside zones. */
     zoneId?: string;
     /**
+     * Which dungeon this peer is in (doc 69 §8.1, R1): a registry id, or the
+     * Pit's or the raid's run id. '' or absent outside a dungeon, and on
+     * older peers, whose location line keeps reading `B{floor}F`.
+     * PARTY ONLY: never a `WORLD_PRESENCE_KEYS` entry, so a stranger in the
+     * Zosma world never learns where a player is underground.
+     */
+    dungeonId?: string;
+    /**
+     * Which named place this peer stands in (doc 69 §8.1): a region map's
+     * region id once region maps exist (doc 68 §5). '' or absent elsewhere,
+     * where `location` already says which district. Party only, as above.
+     */
+    placeKey?: string;
+    /**
      * Which plot this peer is standing on (doc 22 §6.1) — the OWNER's peer
      * id, so a player at home reports their own `selfId` and a visitor
      * reports whose home they walked into. Async and model visits use the
@@ -390,6 +404,10 @@ interface PresencePayload {
     accessories: string;
     location: PresenceLocation;
     zoneId: string;
+    /** '' outside a dungeon — see PeerPresence.dungeonId. */
+    dungeonId: string;
+    /** '' outside a named place — see PeerPresence.placeKey. */
+    placeKey: string;
     /** Whose plot this peer is on ('' = none) — see PeerPresence.homeOwner. */
     homeOwner: string;
     homeRoom: string;
@@ -682,6 +700,8 @@ export class PartySessionService {
         rankTier: RANK_TIERS[0].tier,
         location: 'hub',
         zoneId: '',
+        dungeonId: '',
+        placeKey: '',
         homeOwner: '',
         homeRoom: '',
         floor: 0,
@@ -2228,6 +2248,8 @@ export class PartySessionService {
                 | 'accessories'
                 | 'location'
                 | 'zoneId'
+                | 'dungeonId'
+                | 'placeKey'
                 | 'homeOwner'
                 | 'homeRoom'
                 | 'floor'
@@ -2260,6 +2282,9 @@ export class PartySessionService {
         }
         next.accessories = parseAccessoryIds(next.accessories).join(',');
         if (next.location !== 'zone') next.zoneId = '';
+        // Doc 69 §8.1: a dungeon id only underground, a place key only above.
+        if (next.location !== 'dungeon' || !isPresenceSlug(next.dungeonId)) next.dungeonId = '';
+        if (next.location === 'dungeon' || !isPresenceSlug(next.placeKey)) next.placeKey = '';
         // Leaving a run: the dungeon's last HP beat (possibly 0 after a
         // faint) and its statuses do not follow us into town, where the
         // leader is whole again — the same numbers the identity carries.

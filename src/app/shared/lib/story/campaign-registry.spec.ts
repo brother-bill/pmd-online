@@ -1,6 +1,7 @@
 import {
     campaignOfBeat,
     clearStoryCampaigns,
+    playableStoryCampaigns,
     registerStoryCampaign,
     storyBeat,
     storyCampaign,
@@ -37,8 +38,8 @@ function snapshotWith(beats: string[], cleared: string[] = []): GateSnapshot {
 }
 
 describe('campaign registry (doc 35 §6)', () => {
-    it('ships Act 1 and the square, in order', () => {
-        expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'square']);
+    it('ships Act 1, the square, Act 2 and its epilogue, in order', () => {
+        expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'square', 'act2', 'act2-epilogue', 'act3', 'act3-epilogue', 'act4', 'act4-epilogue']);
         expect(storyCampaign('act1')).toBe(ACT1_CAMPAIGN);
         expect(BUILT_IN_STORY_CAMPAIGNS).toContain(SQUARE_CAMPAIGN);
     });
@@ -106,6 +107,12 @@ describe('campaign registry (doc 35 §6)', () => {
         expect(storyCampaigns().map(c => c.id)).toEqual([
             'act1',
             'square',
+            'act2',
+            'act2-epilogue',
+            'act3',
+            'act3-epilogue',
+            'act4',
+            'act4-epilogue',
             'dlc-frozen-coast',
         ]);
 
@@ -125,7 +132,7 @@ describe('campaign registry (doc 35 §6)', () => {
             }),
         );
         unregisterStoryCampaign('dlc-temp');
-        expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'square']);
+        expect(storyCampaigns().map(c => c.id)).toEqual(['act1', 'square', 'act2', 'act2-epilogue', 'act3', 'act3-epilogue', 'act4', 'act4-epilogue']);
     });
 });
 
@@ -242,5 +249,38 @@ describe('Act 1 on the registry (doc 35 §4)', () => {
         expect(required).not.toContain('act1.wrongness-1');
         expect(isCampaignComplete(ACT1_CAMPAIGN, snapshotWith(required))).toBe(true);
         expect(isCampaignComplete(ACT1_CAMPAIGN, snapshotWith(required.slice(1)))).toBe(false);
+    });
+});
+
+describe('playableStoryCampaigns (doc 68: unfinished acts stay out of real play)', () => {
+    beforeEach(() => installBuiltInStoryCampaigns());
+
+    it('hides an unreleased campaign from real play and shows it in the dev slot', () => {
+        // Act 2 shipped (doc 68 §3.2), so an unfinished act is a fixture now.
+        registerStoryCampaign(
+            defineCampaign({
+                id: 'unreleased-test',
+                order: 90,
+                nameKey: 'story.campaign.act1.name',
+                gate: { kind: 'beat', beat: 'act1.complete' },
+                completionBeat: 'unreleased-test.complete',
+                beats: [{ id: 'unreleased-test.arrival', home: { kind: 'hub' }, patience: 0 }],
+                released: false,
+            }),
+        );
+        const all = storyCampaigns().map(c => c.id);
+        expect(all).toContain('unreleased-test');
+        expect(playableStoryCampaigns({ preview: false }).map(c => c.id)).not.toContain('unreleased-test');
+        expect(playableStoryCampaigns({ preview: true }).map(c => c.id)).toEqual(all);
+    });
+
+    it('plays Act 2 in real play now that it is released', () => {
+        expect(playableStoryCampaigns({ preview: false }).map(c => c.id)).toContain('act2');
+    });
+
+    it('keeps every released campaign playable', () => {
+        const released = storyCampaigns().filter(c => c.released !== false).map(c => c.id);
+        expect(released).toEqual(expect.arrayContaining(['act1', 'square']));
+        expect(playableStoryCampaigns({ preview: false }).map(c => c.id)).toEqual(released);
     });
 });

@@ -2,6 +2,15 @@
 
 _Provenance: **written by a fleet job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the fleet runner for fleet job #350 / ticket #151. Largely shipped (regions, gates, revisits — #213); the unshipped parts are still proposals_
 
+**Status (2026-11-03): partly stale.** Current and built: gates, regions and
+travel (§2.1–§2.2, #213), the `index` decision (§3), the offline rules (§6).
+Corrected in place on 2026-11-03: §7's milestone rows. Superseded on
+2026-11-03 by [doc 68](68-four-act-spine.md) (four-act spine, draft): the
+"settled" dex-order roster below, and the story-beat anchors that assume the
+eight-act numbering (`act2.rayquaza-summons`, `act3.the-road-north`, §2.4 and
+§7). Not built: the revisit economy (M-E: tokens, clear counts, revisit
+variants), thread manifests beyond the two shipped campaigns.
+
 _Status: first pass, 2026-09-08. Supersedes [doc 02](02-dungeon-progression.md)'s
 linear unlock chain and its index-derived level/floor curves. Doc 02's boss↔
 tileset mapping (§4), spawn-table rules (§5), terrain traversal (§5.5), bonus
@@ -18,6 +27,12 @@ The narrative half is [doc 20](20-story-overhaul.md)._
 
 The **104-boss National Dex roster is settled** and is not touched here. This
 document changes how those bosses are *reached*.
+
+> **Superseded 2026-11-03 by [doc 68](68-four-act-spine.md) (four-act spine,
+> draft).** The owner condensed the story to four acts, with a first campaign
+> of roughly 30 to 40 dungeons and a reachable ending. Not every legendary is
+> used; the dex-order roster as a boss gauntlet is a fallback, not the plan.
+> The 104 registry entries and their `index` ids are untouched.
 
 ---
 
@@ -140,6 +155,15 @@ teeth:
   change.
 
 ### 2.4 Five worked examples
+
+> **Superseded in part 2026-11-03.** The gate shapes below all stand. (a), (c)
+> and (d) shipped as data in `regions.config.ts`, each in the reduced form §7
+> describes; (b)'s acorns and (e)'s Rascal branch are not built. The beat names in (a) and (d)
+> (`act2.rayquaza-summons`, `act3.the-road-north`) belong to doc 13's
+> eight-act spine. They are declared in `regions.config.ts` and inert, so
+> those doors open by other roads today. [Doc 68](68-four-act-spine.md)
+> (four-act spine, draft) decides which beats Act 2 and Act 3 actually own;
+> rename or drop these anchors when that act is written.
 
 **(a) A story gate — the dungeon opens because of what happened.**
 
@@ -545,16 +569,16 @@ one ticket.
 
 | # | Milestone | Size | What lands | Gate to ship |
 |---|---|---|---|---|
-| **M-A** | **Save-contract repair** | S | `story`, `heroRosterId`, `partnerRosterId`, `bankMoney` added to `PmdProfileSchema`; `SAVE_SCHEMA_VERSION` 1 → 2; server accepts both. Three repos + `libs/pmd-contracts` `dist/` rebuild. | **Blocking.** Round-trip test: save with beats/choices → push → restore → beats/choices intact |
+| **M-A** | **Save-contract repair** ✅ (#27) | S | `story`, `heroRosterId`, `partnerRosterId`, `bankMoney` added to `PmdProfileSchema`; `SAVE_SCHEMA_VERSION` 1 → 2; server accepts both. Three repos + `libs/pmd-contracts` `dist/` rebuild. | **Blocking.** Round-trip test: save with beats/choices → push → restore → beats/choices intact |
 | **M-B** | **Unlock decoupling** ✅ 2026-09-21 | M | `Gate` type; `unlock` on every entry; `isUnlocked(id)`; `pmdProgress` v2 + `unlockedIds` + lazy backfill; rescue filter switched to id; `highestUnlockedIndex` maintained as `max(index)` | Existing goldens green. Explicit test: a v1 save keeps every door it had |
-| **M-C** | **Difficulty decoupling** | M | Two commits. (1) `tier` + `levelOffset` + authored `floors`; `dungeonLevel(def)` / `floorsFor(def)` take the def; data seeded from the current formulas so output is *identical* — golden asserts `tierLevel(def) === dungeonLevel(def.index)` for all 104. (2) Separately: retune, spine floors capped ~20, shorts to 5–8; regenerate only the spawn pools whose band moved | Commit 1 is a pure refactor and reviewable as one |
+| **M-C** | **Difficulty decoupling** ◐ (authored floors 2026-10-26; `dungeonLevel` still takes `index`, no `tier`) | M | Two commits. (1) `tier` + `levelOffset` + authored `floors`; `dungeonLevel(def)` / `floorsFor(def)` take the def; data seeded from the current formulas so output is *identical* — golden asserts `tierLevel(def) === dungeonLevel(def.index)` for all 104. (2) Separately: retune, spine floors capped ~20, shorts to 5–8; regenerate only the spawn pools whose band moved | Commit 1 is a pure refactor and reviewable as one |
 | **M-D** | **Regions & travel** ◐ 2026-09-21 | M | `RegionDef`; region-grouped dungeon select (a11y per §4.3); travel gates — all ten regions shipped as data. What is NOT here: the acorn boulder itself, because tokens are M-E, so the Northern Reach's doc-§2.4d road rides alongside two that exist today | Keyboard + gamepad navigable |
 | **M-E** | **Revisit economy** | M | Tokens, per-day-key caps, revisit boss variants, the collection UI, Refrain fragments | Caps hold across a clock change |
 | **M-F** | **Server day cycle** ✅ 2026-09-28 | S | **Client half SHIPPED** as `GET pmd/daily` + `DailyCycleService` (`core/services/daily/daily-cycle.service.ts`) and `utcDayKey`/`localDayKey` in `libs/pmd-contracts/src/day-key.ts` — note the route is `pmd/daily` and the class is `DailyCycleService`, neither of them the name proposed here. Server half shipped 2026-09-28: `@Public()` plus a `clock-read` throttle on `board`/`raid`/`daily` in api-time | **Also repairs the live raid 401** (seen in production 2026-09-28). Offline test: airplane mode yields the same visitor |
-| **M-G** | **Daily visitor** | M | Rotation table (~30), visitor scenes, i18n, the four visitor kinds | Offline parity test |
+| **M-G** | **Daily visitor** ◐ (24 personas, drawn in the square; no visitor kinds) | M | Rotation table (~30), visitor scenes, i18n, the four visitor kinds | Offline parity test |
 | **M-H** | **Minigames** | M | RPS + coin flip + their a11y + pity counter | WCAG audit per §4.3 |
-| **M-I** | **Ambient chatter** | M | `hub-chatter.ts`, `story.standing`, pair staging, i18n, `validate-story-keys` taught to read config modules | Chatter identical for two peers in one square |
-| **M-J** | **Threads on the web** | L (content) | Acts 2–3 re-mapped onto threads/regions; doc 20's cast writing lands here | Spine completable with zero threads finished |
+| **M-I** | **Ambient chatter** ✅ (`hub-chatter.ts`; `story.standing` is read but never written) | M | `hub-chatter.ts`, `story.standing`, pair staging, i18n, `validate-story-keys` taught to read config modules | Chatter identical for two peers in one square |
+| **M-J** | **Threads on the web** ✗ (re-scoped 2026-11-03 to doc 68's four acts) | L (content) | Acts 2–3 re-mapped onto threads/regions; doc 20's cast writing lands here. _Since 2026-11-03: Act 2 of [doc 68](68-four-act-spine.md)'s four-act spine, one act at a time with owner approval_ | Spine completable with zero threads finished |
 | **M-K** | **Home building** | — | Own doc (`22-home-building.md`), own milestone, after M-A | — |
 
 **Recommended order:** M-A → M-B → M-C → M-F → M-D → M-E → M-G → M-H → M-I →
@@ -581,7 +605,8 @@ document's version is the FIRST branch and turns on for free when it lands:
   M-E.
 - Story-beat anchors above Act 1 (`act2.rayquaza-summons`,
   `act3.the-road-north`, `cipher.scholars-hired`) are declared and inert;
-  Acts 2–3 are M-J. `regions.config.spec.ts` plays the whole web out from a
+  Acts 2–3 are M-J. _(2026-11-03: the act2/act3 names come from the eight-act spine;
+  doc 68's four acts may rename them.)_ `regions.config.spec.ts` plays the whole web out from a
   fresh save with no beats, no tokens, no keys and rank 1, and fails if any of
   the 104 is unreachable.
 

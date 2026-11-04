@@ -39,8 +39,9 @@
  * 3. **Beat ids are service-level**, the ids `markBeat()` takes: `act1.…`,
  *    `square.…`. NOT the `spine.` storage prefix StoryStateService adds —
  *    `gate.ts`'s GateSnapshot doc says so and FeatureGateService's snapshot
- *    builder strips it. Doc 21 §2.4 writes `spine.act2.rayquaza-summons`;
- *    the id that actually matches is `act2.rayquaza-summons`.
+ *    builder strips it. Doc 21 §2.4 wrote `spine.act2.rayquaza-summons`;
+ *    Act 2 as built (doc 68 §2.5) has no such beat: the Clash
+ *    (`act2.clash`) is what sends the team up Sky Tower.
  */
 
 import type { Gate } from '../lib/progression/gate';
@@ -81,6 +82,14 @@ export interface RegionDef {
     /** Where you depart from, when it is a real station. */
     hubStation?: string;
     /**
+     * The region's walkable map (doc 68 §5, doc 69 §11 R2): the scene key of
+     * its `DistrictScene`, which also sends this region's id as presence
+     * `placeKey`. Absent until the map is built (doc 69 D7). The gate's
+     * Regions tab, and every Visit action, stay hidden while no region has
+     * one: absent, not disabled.
+     */
+    mapSceneKey?: string;
+    /**
      * Inclusive `DungeonDef.index` band, dex order (see the header). The
      * bands must tile 1..104 exactly once — `regions.config.spec.ts` is the
      * guard, so an edit that overlaps or leaves a hole fails loudly rather
@@ -115,6 +124,29 @@ export interface DungeonPlacement {
     role: DungeonRole;
     /** Set when the dungeon belongs to a lateral route. */
     threadId?: string;
+    /** Set when a story road (`STORY_ROADS`) also opens it. */
+    roadId?: string;
+}
+
+/**
+ * A story road (doc 71 §1, §15 item 3): a door the CAMPAIGN opens across
+ * regions, ahead of their travel gates. Not a thread: a thread is one
+ * region's optional cluster and owns its dungeons, and a road is neither
+ * (Act 4's crosses the Hollow Crown and the World's Edge, and three of its
+ * doors are the Loyal Three thread's). So a road owns nothing: it ORs a
+ * second way in onto each dungeon's own gate, which still opens it as
+ * before (rank, the regions before it) for free play.
+ */
+export interface StoryRoadDef {
+    id: string;
+    /** i18n subtree root, `<keyBase>.name`, `<keyBase>.blurb`. */
+    keyBase: string;
+    /** When the road is drawn. */
+    gate: Gate;
+    /** The doors along it, in the order the story walks them. */
+    dungeonIds: readonly string[];
+    /** A door that needs more than the road itself (Ogerpon's: the three Paths). */
+    alsoNeeds?: Readonly<Record<string, Gate>>;
 }
 
 // ─── Regions (doc 21 §2.2) ───
@@ -153,6 +185,8 @@ export const REGIONS: readonly RegionDef[] = [
             ],
         },
         tierRange: [2, 3],
+        // Saltlight (doc 68 §5): `core/scenes/region/region-maps.ts`.
+        mapSceneKey: 'SaltlightScene',
         dungeons: [9, 16],
     },
     {
@@ -166,6 +200,8 @@ export const REGIONS: readonly RegionDef[] = [
             ],
         },
         tierRange: [3, 4],
+        // Skyreach Steps (doc 68 §5): `core/scenes/region/region-maps.ts`.
+        mapSceneKey: 'SkyreachStepsScene',
         dungeons: [17, 25],
     },
     {
@@ -179,6 +215,8 @@ export const REGIONS: readonly RegionDef[] = [
             ],
         },
         tierRange: [4, 5],
+        // Halfturn (doc 70 §2): `core/scenes/region/region-maps.ts`.
+        mapSceneKey: 'HalfturnScene',
         dungeons: [26, 36],
     },
     {
@@ -206,6 +244,8 @@ export const REGIONS: readonly RegionDef[] = [
         },
         tierRange: [4, 6],
         hubStation: 'gate',
+        // The Observatory (doc 70 §2.1): `core/scenes/region/region-maps.ts`.
+        mapSceneKey: 'ObservatoryScene',
         dungeons: [37, 49],
     },
     {
@@ -261,6 +301,8 @@ export const REGIONS: readonly RegionDef[] = [
             ],
         },
         tierRange: [9, 10],
+        // Harrowfield (doc 71 §2): `core/scenes/region/region-maps.ts`.
+        mapSceneKey: 'HarrowfieldScene',
         dungeons: [86, 96],
     },
     {
@@ -274,6 +316,8 @@ export const REGIONS: readonly RegionDef[] = [
             ],
         },
         tierRange: [10, 10],
+        // Lastlight (doc 71 §2): `core/scenes/region/region-maps.ts`.
+        mapSceneKey: 'LastlightScene',
         dungeons: [97, 104],
     },
 ];
@@ -438,6 +482,39 @@ export const THREADS: readonly ThreadDef[] = [
     },
 ];
 
+// ─── Story roads (doc 71 §1) ───
+
+/**
+ * Alakazam's map (doc 70 A3-7e, doc 71 §1): the road under the mountain,
+ * along the edge of the world and down. Drawn once the map is in hand
+ * (`act3.map`), and it opens exactly Act 4's eight doors and nothing else in
+ * those two regions (doc 71 §17 Q3). Uproar Forest keeps its own rule (the
+ * three Paths first), and the Silent Chasm waits for the walk to the gate,
+ * the morning after the second festival (doc 71 §16.3): the Chasm's door is
+ * what the town walks the team to.
+ */
+export const STORY_ROADS: readonly StoryRoadDef[] = [
+    {
+        id: 'the-map-road',
+        keyBase: 'story.act4.road',
+        gate: { kind: 'beat', beat: 'act3.map' },
+        dungeonIds: [
+            'apple-woods',
+            'tiny-meadow',
+            'rock-path',
+            'side-path',
+            'forest-path',
+            'uproar-forest',
+            'crystal-cave-depths',
+            'silent-chasm',
+        ],
+        alsoNeeds: {
+            'uproar-forest': { kind: 'all', of: [cleared('rock-path'), cleared('side-path'), cleared('forest-path')] },
+            'silent-chasm': { kind: 'beat', beat: 'act4.walk' },
+        },
+    },
+];
+
 // ─── Hand-authored dungeon gates (doc 21 §2.4) ───
 
 /**
@@ -464,9 +541,10 @@ export const DUNGEON_GATES: Readonly<Record<string, Gate>> = {
     // Magma Cavern closed. The sky notices when any TWO of Kyogre (Stormy
     // Sea), Groudon (Magma Cavern) and Deoxys (Meteor Cave) have fallen, in
     // either order — three routes through the act, one door, no branching
-    // content. The document routes that through a board notice setting
-    // `act2.rayquaza-summons`; Act 2 is unwritten (M-J), so the predicate is
-    // stated directly here and the beat rides alongside it, ready.
+    // content. Doc 21 routed that through a board notice beat
+    // (`act2.rayquaza-summons`); Act 2 as built (doc 68 §2.5) sends the team
+    // up after the Clash instead, so `act2.clash` rides alongside the
+    // predicate.
     'sky-tower': {
         kind: 'all',
         of: [
@@ -474,7 +552,7 @@ export const DUNGEON_GATES: Readonly<Record<string, Gate>> = {
             {
                 kind: 'any',
                 of: [
-                    { kind: 'beat', beat: 'act2.rayquaza-summons' },
+                    { kind: 'beat', beat: 'act2.clash' },
                     { kind: 'all', of: [cleared('stormy-sea'), cleared('magma-cavern')] },
                     { kind: 'all', of: [cleared('stormy-sea'), cleared('meteor-cave')] },
                     { kind: 'all', of: [cleared('magma-cavern'), cleared('meteor-cave')] },
@@ -508,6 +586,21 @@ export function getThread(id: string): ThreadDef | undefined {
     return THREADS.find(t => t.id === id);
 }
 
+export function getStoryRoad(id: string): StoryRoadDef | undefined {
+    return STORY_ROADS.find(r => r.id === id);
+}
+
+/** dungeonId → the story road along which it lies, for the few that are on one. */
+const ROAD_BY_DUNGEON: ReadonlyMap<string, StoryRoadDef> = new Map(
+    STORY_ROADS.flatMap(road => road.dungeonIds.map(id => [id, road] as const)),
+);
+
+/** The road's way in to one of its doors: the road drawn, and whatever else that door needs. */
+function roadGate(road: StoryRoadDef, dungeonId: string): Gate {
+    const extra = road.alsoNeeds?.[dungeonId];
+    return extra ? { kind: 'all', of: [road.gate, extra] } : road.gate;
+}
+
 /** dungeonId → the thread that owns it, for the few that are on one. */
 const THREAD_BY_DUNGEON: ReadonlyMap<string, ThreadDef> = new Map(
     THREADS.flatMap(thread => thread.dungeonIds.map(id => [id, thread] as const)),
@@ -520,6 +613,8 @@ const THREAD_BY_DUNGEON: ReadonlyMap<string, ThreadDef> = new Map(
  *   1. `DUNGEON_GATES[id]`  — a hand-authored door (doc 21 §2.4)
  *   2. the owning `ThreadDef.gate` — a lateral route's cluster
  *   3. `{ kind: 'region', regionId }` — arrival opens it with its neighbours
+ *
+ * A story road then ORs its own way in onto whichever of those won.
  */
 const PLACEMENTS: ReadonlyMap<string, DungeonPlacement> = new Map(
     DUNGEON_REGISTRY.map(def => {
@@ -531,13 +626,16 @@ const PLACEMENTS: ReadonlyMap<string, DungeonPlacement> = new Map(
         // `regions.config.spec.ts` fails first; this keeps it non-fatal.
         const regionId = owner?.id ?? REGIONS[0].id;
         const thread = THREAD_BY_DUNGEON.get(def.id);
-        const gate = DUNGEON_GATES[def.id] ?? thread?.gate ?? region(regionId);
+        const own = DUNGEON_GATES[def.id] ?? thread?.gate ?? region(regionId);
+        const road = ROAD_BY_DUNGEON.get(def.id);
+        const gate: Gate = road ? { kind: 'any', of: [own, roadGate(road, def.id)] } : own;
         const placement: DungeonPlacement = {
             regionId,
             gate,
             role: thread?.role ?? 'spine',
         };
         if (thread) placement.threadId = thread.id;
+        if (road) placement.roadId = road.id;
         return [def.id, placement] as const;
     }),
 );

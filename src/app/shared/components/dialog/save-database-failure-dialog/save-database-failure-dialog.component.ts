@@ -247,7 +247,7 @@ export type RecoveryStep =
             }
 
             .gsi-host {
-                min-height: 44px;
+                min-height: calc(44 * var(--ui-real-px, 1px));
                 margin: 0 0 10px;
             }
 
@@ -260,7 +260,7 @@ export type RecoveryStep =
             .action {
                 padding: 8px 12px;
                 /* WCAG 2.5.8: a comfortable target on touch as well. */
-                min-height: 44px;
+                min-height: calc(44 * var(--ui-real-px, 1px));
             }
         `,
     ],
