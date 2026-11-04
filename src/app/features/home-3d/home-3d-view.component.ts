@@ -82,6 +82,7 @@ import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../shared/components/overlays/view-3d/view-3d-camera-tools.component';
+import { promptChipFootY } from '../../shared/lib/three/prompt-chip';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -878,7 +879,15 @@ export class Home3dViewComponent {
         // Whole px: a camera easing to rest moves the point by fractions of
         // one for many frames, and each would be a change-detection pass.
         const chipX = Math.round((this.promptPoint.x + 1) / 2 * canvas.clientWidth);
-        const chipY = Math.round((1 - this.promptPoint.y) / 2 * canvas.clientHeight);
+        // The walker's head, through the same camera: the chip never hangs
+        // over the walker (promptChipFootY).
+        this.chatPoint.set(
+            frame.leader.x * HOME_3D_WORLD_PER_PX - room.w * HOME_3D.cellWorld / 2,
+            HOME_3D.chatHeadWorld,
+            frame.leader.y * HOME_3D_WORLD_PER_PX - room.h * HOME_3D.cellWorld / 2,
+        ).project(this.promptCamera);
+        const headY = (1 - this.chatPoint.y) / 2 * canvas.clientHeight;
+        const chipY = Math.round(promptChipFootY((1 - this.promptPoint.y) / 2 * canvas.clientHeight, headY));
         const chip = this.promptChip();
         if (chip?.text === prompt.text && chip.x === chipX && chip.y === chipY) return;
         this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });

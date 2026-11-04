@@ -165,7 +165,10 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(prompt.getAttribute('aria-hidden')).toBe('true');
             expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(150, 120, CAMP_3D.promptLiftWorld, expect.any(Number), expect.any(Number));
             expect(prompt.style.left).toBe('150px');
-            expect(prompt.style.top).toBe(`${Math.round(120 - CAMP_3D.promptLiftWorld * 100)}px`);
+            // The point (95) is below the leader's head (136 - 87.5): the
+            // chip's foot goes over the head instead, never on the walker.
+            expect(rig.scene().plotToCanvas).toHaveBeenCalledWith(120, 136, CAMP_3D.chatHeadWorld, expect.any(Number), expect.any(Number));
+            expect(prompt.style.top).toBe(`${Math.round(136 - CAMP_3D.chatHeadWorld * 100 - 4)}px`);
             const chips = [...rig.el.querySelectorAll<HTMLElement>('.chat-chip')];
             // A speaker the frame does not carry is skipped.
             expect(chips.map(chip => chip.textContent)).toEqual(['hi', 'yo']);
@@ -176,6 +179,15 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig.draw();
             expect(rig.el.querySelector('.prompt-chip')).toBeNull();
             expect(rig.el.querySelectorAll('.chat-chip')).toHaveLength(0);
+        });
+
+        it('keeps the prompt on its point when that is already above the walker\'s head', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            rig.frame.set(campFrame({ prompt: { text: '[E] Door', x: 120, y: 20 } }));
+            rig.draw();
+            const prompt = rig.el.querySelector<HTMLElement>('.prompt-chip')!;
+            expect(prompt.style.top).toBe(`${Math.round(20 - CAMP_3D.promptLiftWorld * 100)}px`);
         });
 
         it('asks the town\'s clock for the time of day now and then, not every frame', async () => {

@@ -447,6 +447,57 @@ describe('ItemGrantService — exactly once', () => {
     });
 });
 
+/**
+ * A won run's teardown writes its haul through the ledger, and the e2e reset
+ * (`resetSave`, a restore) can wipe the save while those writes are still in
+ * flight: the rows kept going queued → delivering into the NEW save, an
+ * RxError CONFLICT in the browser and a reward landing in a save that never
+ * earned it. Every ordinary write is for the save the grant was owed in.
+ */
+describe('ItemGrantService — a reset mid-delivery', () => {
+    const DATABASE = () => TestBed.inject(DatabaseService);
+
+    function wipe(h: Harness): Promise<void> {
+        return DATABASE().replaceSave(async () => {
+            h.collections.pmdPendingGrants.rows = [];
+            h.collections.pmdBag.rows = [];
+        });
+    }
+
+    it('writes nothing into the replacement save when the reset lands after the row was claimed', async () => {
+        const h = setup();
+        const claim = h.store.markDelivering.bind(h.store);
+        vi.spyOn(h.store, 'markDelivering').mockImplementation(async (...args) => {
+            const claimed = await claim(...args);
+            await wipe(h);
+            return claimed;
+        });
+
+        await expect(h.grants.grant({ id: 'haul:tiny-woods:7:shell', itemId: 'oran_berry', qty: 2, source: 'haul' })).resolves.toBe('pending');
+
+        expect(bagOf(h)).toEqual([]);
+        expect(ledger(h)).toEqual([]);
+    });
+
+    it('owes nothing to the replacement save when the reset lands before the ledger row', async () => {
+        const h = setup();
+        const pending = h.grants.grant({ id: 'haul:tiny-woods:7:shell', itemId: 'oran_berry', source: 'haul' });
+        await wipe(h);
+
+        await expect(pending).resolves.toBe('pending');
+        expect(ledger(h)).toEqual([]);
+        expect(bagOf(h)).toEqual([]);
+    });
+
+    it('still delivers a grant made after the reset, in the new save', async () => {
+        const h = setup();
+        await wipe(h);
+
+        await expect(h.grants.grant({ id: 'haul:tiny-woods:8:shell', itemId: 'oran_berry', source: 'haul' })).resolves.toBe('bag');
+        expect(bagOf(h)).toEqual([{ itemId: 'oran_berry', qty: 1 }]);
+    });
+});
+
 describe('ItemGrantService — drain', () => {
     it('rebalances storage first: an old save gets its room back before anything owed lands', async () => {
         // Before doc 57 the chairs filled Kangaskhan's limit and the berries

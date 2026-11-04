@@ -121,6 +121,20 @@ export function measureHudCovers(doc: Document = document): CssRect[] {
     return measureAll(doc, '.side-panel, app-dungeon-floor-pill, app-dungeon-minimap');
 }
 
+/**
+ * The floor pill's row as a band across the whole canvas: a boss scene
+ * frames its cast BELOW the top HUD row, never up beside the pill (owner
+ * playtest 2026-11-04: Calyrex and his steeds stood on the screen's top
+ * edge, level with the pill, because no HUD piece sat right above them).
+ * The side panel and the minimap stay pieces; they reach far lower than the
+ * pill, and a band at their bottoms would give away half the screen.
+ */
+export function measureHudTopBand(canvas: Pick<CssRect, 'left' | 'width'>, doc: Document = document): CssRect[] {
+    const pill = doc.querySelector('app-dungeon-floor-pill');
+    const r = pill ? visibleRect(pill) : null;
+    return r ? [{ left: canvas.left, top: r.top, width: canvas.width, height: r.height }] : [];
+}
+
 /** The live `--ui-magnification` (published on `:root`), or null before it is. */
 export function liveUiMagnification(doc: Document = document): number | null {
     const raw = doc.documentElement.style.getPropertyValue('--ui-magnification');

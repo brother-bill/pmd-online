@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance.config';
 import { UI_PHONE_STORY_BOX_FRACTION } from '../../../config/ui-scale.config';
-import { estimateStoryBoxCovers, measureHudCovers, topmost } from './scene-covers';
+import { estimateStoryBoxCovers, measureHudCovers, measureHudTopBand, topmost } from './scene-covers';
 
 /**
  * The camera's guess at the story box before one has opened. A phone's box
@@ -71,5 +71,30 @@ describe('measureHudCovers', () => {
         place('section.side-panel', { left: 16, top: 16, width: 300, height: 64 });
         place('app-dungeon-minimap', { left: 0, top: 0, width: 0, height: 0 });
         expect(measureHudCovers(document)).toHaveLength(1);
+    });
+});
+
+/**
+ * The floor pill's row, stretched across the canvas: a boss scene frames its
+ * cast below it, not up beside it (Calyrex on the top edge, 2026-11-04).
+ */
+describe('measureHudTopBand', () => {
+    afterEach(() => document.body.replaceChildren());
+
+    function pill(rect: { left: number; top: number; width: number; height: number }): void {
+        const el = document.createElement('app-dungeon-floor-pill');
+        el.getBoundingClientRect = () => DOMRect.fromRect({ x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+        document.body.append(el);
+    }
+
+    it('is the pill row across the whole canvas', () => {
+        pill({ left: 548, top: 11, width: 159, height: 42 });
+        expect(measureHudTopBand({ left: 0, width: 1280 }, document)).toEqual([{ left: 0, top: 11, width: 1280, height: 42 }]);
+    });
+
+    it('is nothing while the pill is not drawn', () => {
+        expect(measureHudTopBand({ left: 0, width: 1280 }, document)).toEqual([]);
+        pill({ left: 0, top: 0, width: 0, height: 0 });
+        expect(measureHudTopBand({ left: 0, width: 1280 }, document)).toEqual([]);
     });
 });

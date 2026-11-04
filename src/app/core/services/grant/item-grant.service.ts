@@ -196,15 +196,15 @@ export class ItemGrantService {
         if (!choice) return;
 
         for (const key of choice.declined) {
-            if (tutorialSkipGrantOwner(key) !== null && !active()) continue;
+            if (!active()) continue;
             await this.store.settle(key, 'declined', active);
         }
         // Whatever the player made room for lands now; anything still
         // homeless stays owed rather than being quietly binned.
         for (const owed of await this.store.queued()) {
-            if (tutorialSkipGrantOwner(owed.id) !== null && !active()) continue;
+            if (!active()) continue;
             const placed = await this.place(owed.id, owed.itemId, owed.qty, generation, active);
-            if (placed) await this.store.settle(owed.id, placed);
+            if (placed) await this.store.settle(owed.id, placed, active);
         }
     }
 
@@ -250,7 +250,11 @@ export class ItemGrantService {
 
     private async run(request: GrantRequest, generation: number, active: () => boolean): Promise<GrantResult> {
         const qty = Math.max(1, Math.floor(request.qty ?? 1));
-        if (tutorialSkipGrantOwner(request.id) !== null && !active()) return 'pending';
+        // Every write below is for the save this grant was owed in. A reset
+        // or restore since (`saveGeneration`) means that save is gone: write
+        // nothing into the one that replaced it (a won run's teardown kept
+        // patching its haul rows into a wiped save, RxError CONFLICT).
+        if (!active()) return 'pending';
         // The ledger write comes FIRST and is the once-bound: past this
         // line the item is owed even if the tab dies on the next statement.
         const queued = await this.store.enqueue({
@@ -258,7 +262,8 @@ export class ItemGrantService {
             itemId: request.itemId,
             qty,
             source: request.source,
-        });
+        }, active);
+        if (!active()) return 'pending';
         if (queued === 'settled') return 'already-granted';
 
         if (tutorialSkipGrantOwner(request.id) !== null) {
@@ -272,11 +277,12 @@ export class ItemGrantService {
 
         // A row left mid-delivery by a dead tab: resolve which side of the
         // item write it died on before touching anything.
-        const resumed = await this.resumeInterrupted(request.id);
+        const resumed = await this.resumeInterrupted(request.id, active);
         if (resumed) return resumed;
 
-        const placed = await this.place(request.id, request.itemId, qty);
-        if (placed) return (await this.store.settle(request.id, placed)) ? placed : 'already-granted';
+        const placed = await this.place(request.id, request.itemId, qty, generation, active);
+        if (!active()) return 'pending';
+        if (placed) return (await this.store.settle(request.id, placed, active)) ? placed : 'already-granted';
 
         // No room. The item is owed and stays owed; the panel is opened by
         // `drain`, which can show the whole arrival at once rather than
@@ -310,13 +316,16 @@ export class ItemGrantService {
         if (!destination) return null;
         const before = await this.stackAt(destination, itemId);
         // Another tab already owns this row — only one of us may credit.
-        if (!(await this.store.markDelivering(id, destination, before + qty))) return null;
+        if (!(await this.store.markDelivering(id, destination, before + qty, active))) return null;
+        // Checked in the same tick as the item write starts, which captures
+        // the save it writes to: a reset after this refuses that write.
+        if (!active()) return null;
         const written =
             destination === 'bag'
                 ? await this.save.addToBag(itemId, qty, { enforceCap: true })
                 : await this.save.storeGranted(itemId, qty);
         if (!written) {
-            await this.store.requeue(id);
+            await this.store.requeue(id, active);
             return null;
         }
         return destination;
@@ -330,16 +339,17 @@ export class ItemGrantService {
      * `expectQty` is proof the item write landed, and falling short is proof
      * it did not. Returns null when there is nothing to resume.
      */
-    private async resumeInterrupted(id: string): Promise<GrantResult | null> {
+    private async resumeInterrupted(id: string, active: () => boolean = () => true): Promise<GrantResult | null> {
         const row = await this.store.get(id);
         if (row?.status !== 'delivering') return null;
         const destination = row.outcome === 'storage' ? 'storage' : 'bag';
         const landed = (await this.stackAt(destination, row.itemId)) >= (row.expectQty ?? 0);
+        if (!active()) return 'pending';
         if (!landed) {
-            await this.store.requeue(id);
+            await this.store.requeue(id, active);
             return null;
         }
-        return (await this.store.settle(id, destination)) ? destination : 'already-granted';
+        return (await this.store.settle(id, destination, active)) ? destination : 'already-granted';
     }
 
     /** Current stack size for one item on one side, 0 when absent. */
