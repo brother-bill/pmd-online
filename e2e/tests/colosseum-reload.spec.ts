@@ -107,7 +107,7 @@ test.describe("Marowak's Colosseum, a reload mid-bout (doc 64 v2 §1.5)", () => 
                 await api.markStoryBeat('square.dojo');
                 await api.earnMoney(1000);
             });
-            // The Colosseum ships dark until its launch (`BALANCE.colosseum.playerOpen`).
+            // Open whatever the launch switch says (`BALANCE.colosseum.playerOpen`).
             api.colosseumGate(true);
         });
 

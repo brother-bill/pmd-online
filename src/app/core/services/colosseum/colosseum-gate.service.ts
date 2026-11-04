@@ -5,12 +5,12 @@ import { DebugToolsService } from '../debug-tools/debug-tools.service';
 /**
  * Who may see Marowak's Colosseum yet (doc 64 §10).
  *
- * The arena ships dark until the owner signs off on how it looks: with
- * `BALANCE.colosseum.playerOpen` off, a player meets neither the dojo's
- * Colosseum tab nor Hitmonchan's arena gate. An admin under `?dev`
- * (`DebugToolsService.canUseDevSettings`) sees both, and the e2e suite
- * opens it through `__pmdTestApi.colosseumGate`. Flipping the switch is the
- * launch: nothing else gates it.
+ * `BALANCE.colosseum.playerOpen` is the launch switch, on since the owner
+ * opened the arena to players (2026-11-04). With it off, a player meets
+ * neither Hitmonchan's arena gate nor the building behind him. An admin
+ * under `?dev` (`DebugToolsService.canUseDevSettings`) sees both either way,
+ * and the e2e suite opens it through `__pmdTestApi.colosseumGate`. Past this
+ * gate, the dojo's own Gate (the `dojo` town feature) decides who may enter.
  */
 @Injectable({ providedIn: 'root' })
 export class ColosseumGateService {

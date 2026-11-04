@@ -2404,11 +2404,14 @@ export const BALANCE = {
      */
     colosseum: {
         /**
-         * The launch switch (`ColosseumGateService`). Off: no player sees the
-         * dojo's Colosseum tab or the arena gate; `?dev` admins and the e2e
-         * suite still do. On once the owner signs off on the arena's look.
+         * The launch switch (`ColosseumGateService`). On since the owner
+         * opened the arena to players after the v2 rework (2026-11-04): every
+         * player meets Hitmonchan and the arena building on the Guild
+         * Grounds, and the dojo's own Gate still decides who goes in. Off
+         * again hides both from players; `?dev` admins and the e2e suite
+         * still see them.
          */
-        playerOpen: false,
+        playerOpen: true,
         /**
          * The bank's ladder, one row per tier (the last row is the big
          * night's). `bodies` is the TOTAL head count the generator aims for

@@ -197,8 +197,9 @@ What follows from them, decided by this run (each is in its section):
 - **Hop-in as built:** tap in and out, and an order is saved before its turn
   (§2.2, §11.5).
 - **Kit pieces are fun, not fair:** real held items and game changers (§4.2).
-- **Launch switch:** `BALANCE.colosseum.playerOpen` is still `false`, so no
-  player has ever held a v1 receipt (§9.3).
+- **Launch switch:** `BALANCE.colosseum.playerOpen` stayed `false` through
+  the rework, so no player ever held a v1 or v2 receipt (§9.3). It is `true`
+  since the owner opened the arena on 2026-11-04 (§10.9).
 
 ---
 
@@ -1937,6 +1938,29 @@ journeys (the app's "a browser test has to need a browser" rule). No new e2e
 file. A fleet job cannot run Playwright, so the lane states that, and the
 nightly is the check.
 
+### §10.9 Launch (2026-11-04)
+
+**Owner** (2026-10-27): *"For the colosseum, after making these changes, you
+can make it public."* On 2026-11-04, with #3120 done, the owner approved it,
+and `BALANCE.colosseum.playerOpen` is `true`.
+
+The way in from a normal save, unchanged by the launch:
+
+- **Hitmonchan and the arena building** stand on the Guild Grounds' east lawn
+  for every player (`GuildGroundsScene.districtStations`,
+  `createColosseumBuilding`). The building's painting loads with the district
+  now, not only for `?dev`.
+- **The dojo's Gate decides who enters.** `openColosseum` reads the `dojo`
+  town feature (`FeatureGateService.isRemembered('dojo')`: Act 1 complete, or
+  Silver rank). Before that, Marowak blocks the arch (`story.colosseum.gate.closed`)
+  and Hitmonchan's station stands forgotten (`stationForgotten`), like the dojo's door.
+- The manual's "not opened to players yet" note drops by itself
+  (`wiki.content.ts` reads the switch).
+
+`ColosseumGateService` and `__pmdTestApi.colosseumGate` stay: turning the
+switch off again hides the gate and the building from players, while `?dev`
+admins and the e2e suite still see them.
+
 ---
 
 ## §11 The battle simulation (v1, kept)
@@ -2546,8 +2570,8 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 **Risks**
 
 1. ~~**The interim curve is unmeasured** (§3.2).~~ Measured and tuned by
-   recalibration (§9.4); `runs --check` passes. `playerOpen` is still the
-   owner's switch.
+   recalibration (§9.4); `runs --check` passes. The owner turned
+   `playerOpen` on on 2026-11-04 (§10.9).
 2. **A snowballing army** makes the late card trivial for a strong draft.
    *Mitigation:* that is acceptable by the brief (strong armies are fine).
    The run still ends at the Final, and payouts have a fixed ceiling.

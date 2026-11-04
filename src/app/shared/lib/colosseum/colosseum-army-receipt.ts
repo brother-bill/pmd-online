@@ -110,8 +110,8 @@ export const COLOSSEUM_DAY_KEY = 'colosseum.day.v1';
 /**
  * The run receipts this one replaces: v1's betting run, and v2's eight-bout
  * army of squads (before the v2.1 rules, 2026-10-29). No player ever held
- * either (`playerOpen` is off), so the first write drops both, with no
- * refund (doc 64 v2 §9.3).
+ * either (`playerOpen` stayed off until v3, 2026-11-04), so the first write
+ * drops both, with no refund (doc 64 v2 §9.3).
  */
 export const COLOSSEUM_DISCARDED_RUN_KEYS: readonly string[] = ['colosseum.run.v1', 'colosseum.run.v2'];
 
