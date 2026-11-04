@@ -24,7 +24,8 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  *    below their content (`flex-shrink: 0`), and are CAPPED. The cap is
  *    what turns "the body should get the space" from a hope into
  *    arithmetic: 30dvh + 30dvh of chrome against the frame's own 92dvh
- *    leaves the body ~32dvh whatever a consumer projects.
+ *    leaves the body ~32dvh whatever a consumer projects. Each region has
+ *    its own cap rule, so the foot's can come down alone (#3392).
  * 3. The body keeps the zero flex-basis that makes it take all of the rest.
  * 4. Inside a dialog the header X is a fourth child, after the foot and in
  *    neither chrome region: it is positioned over the corner, so it costs
@@ -33,7 +34,30 @@ import { PmdDialogFrameComponent } from './pmd-dialog-frame.component';
  * The measured before/after that motivated this is in the job handoff; the
  * short version is Kangaskhan storage on a landscape phone, where a 91px
  * footer sat over a 122px body and the vault list showed no rows at all.
+ *
+ * Why the foot's cap is still 30dvh after the footer sweep. The tallest state
+ * of each footer, measured 2026-11-04 on the e2e build at 2560x1440 and at
+ * 844x390, in English unless named:
+ *
+ * | dialog, state                                       | 2560x1440 | 844x390 |
+ * |-----------------------------------------------------|-----------|---------|
+ * | visit, signed out in an account home, notice up     | 21.5dvh   | 29.9dvh |
+ * | the same in Spanish                                 | 22.4dvh   | 31dvh   |
+ * | the same in Japanese                                | 36dvh     | 50dvh   |
+ * | Kecleon shops, Refresh's notice up                  | 14.4dvh   | 19.9dvh |
+ * | Kangaskhan storage                                  | 9.3dvh    | 12.8dvh |
+ * | Play Yard, chess in play (15dvh in Japanese, phone) | 8.1dvh    | 11.2dvh |
+ * | Spinda's lobby, seated at the table                 | 7.6dvh    | 10.5dvh |
+ *
+ * The visit dialog's English footer on the phone is the figure that sets
+ * the cap: 29.9dvh, plus a margin, comes out above 30dvh, which the cap must
+ * never pass. Spanish and Japanese are already clipped there, Go home
+ * included. So the foot's figure below stays at 30dvh until that footer
+ * shrinks.
  */
+
+/** The foot's cap, in dvh. Lower it when the footers allow it; never raise it. */
+const FOOT_CAP_DVH = 30;
 
 // Specs are bundled for the browser but execute in Node, so reach process
 // via globalThis — a bare `process` fails the bundle step.
@@ -142,21 +166,41 @@ describe('dialog chrome budget', () => {
         expect(foot.childElementCount).toBe(0);
     });
 
-    it('caps the chrome regions, so the body cannot be squeezed to nothing', () => {
+    it('sizes the chrome regions to their content, never below it, and clips them', () => {
         // Source-level, because jsdom resolves neither dvh nor the cascade
-        // into a used height. The pair that matters is the cap and the
-        // refusal to shrink: either one alone re-opens the bug.
-        const rule = /\.frame-head,\s*\.frame-foot\s*\{([^}]*)\}/.exec(FRAME_SOURCE);
-        expect(rule, 'the chrome regions must be styled as one rule').not.toBeNull();
-        const body = rule![1];
+        // into a used height. The pair that matters is the refusal to shrink
+        // here and the caps in the next test: either one alone re-opens the
+        // bug.
+        const shared = /\.frame-head,\s*\.frame-foot\s*\{([^}]*)\}/.exec(FRAME_SOURCE);
+        expect(shared, 'the chrome regions must share one rule for their layout').not.toBeNull();
+        const body = shared![1];
         expect(body).toMatch(/flex:\s*0\s+0\s+auto/);
-        expect(body).toMatch(
-            /max-height:\s*var\(\s*--pmd-dialog-chrome-max,\s*calc\(30dvh\s*\*\s*var\(--ui-dialog-zoom-inv/,
-        );
+        // The caps are not in it: each region has its own.
+        expect(body).not.toMatch(/max-height/);
         // The cap has to clip rather than paint over the body — with a clip
         // margin, or it would shave the focus ring off footer buttons.
         expect(body).toMatch(/overflow:\s*clip/);
         expect(body).toMatch(/overflow-clip-margin:/);
+    });
+
+    it('caps the head at 30dvh and the foot at its own measured figure, so the body cannot be squeezed to nothing', () => {
+        // One rule per region. A rule of its own follows the previous rule's
+        // brace or a comment, which the shared selector list's second line
+        // and the closable head's padding rule do not.
+        const cap = (region: string): number => {
+            const rule = new RegExp(`(?:\\}|\\*/)\\s*\\.${region}\\s*\\{([^}]*)\\}`).exec(FRAME_SOURCE);
+            expect(rule, `.${region} must have its own cap rule`).not.toBeNull();
+            const max = /max-height:\s*var\(\s*--pmd-dialog-chrome-max,\s*calc\((\d+(?:\.\d+)?)dvh\s*\*\s*var\(--ui-dialog-zoom-inv/.exec(
+                rule![1],
+            );
+            expect(max, `.${region}'s cap must be dvh times the zoom correction`).not.toBeNull();
+            return Number(max![1]);
+        };
+        expect(cap('frame-head')).toBe(30);
+        expect(cap('frame-foot')).toBe(FOOT_CAP_DVH);
+        // Tighter or the same, never looser: past 30dvh the body's ~32dvh
+        // floor goes.
+        expect(FOOT_CAP_DVH).toBeLessThanOrEqual(30);
     });
 
     it('leaves the body as the flex child that grows', () => {
