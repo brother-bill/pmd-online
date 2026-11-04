@@ -78,6 +78,21 @@ function alive(pid) {
     }
 }
 
+/**
+ * Whether `pid` is gone within `ms`. A SIGKILLed process is not gone the
+ * instant the kill returns: the kernel still has to tear it down, and on a
+ * loaded two-CPU runner that took long enough for one immediate check to see
+ * it alive (singularity #1386, run 41925283541). Poll on the monotonic clock.
+ */
+async function goneWithin(pid, ms = 2000) {
+    const until = performance.now() + ms;
+    while (alive(pid)) {
+        if (performance.now() >= until) return false;
+        await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    return true;
+}
+
 const servicePid = text => Number(/service pid (\d+)/.exec(text)?.[1]);
 
 test('readLine knows the three lines it judges by, coloured or not', () => {
@@ -112,7 +127,7 @@ test('a complete build that does not exit is killed after the grace, with its se
     assert.match(outcome.logs[0], /had not exited 0.3 s later.*complete/);
     const pid = servicePid(outcome.out);
     assert.ok(pid > 0, outcome.out);
-    assert.equal(alive(pid), false, 'the grandchild (the leaked service) is gone too');
+    assert.equal(await goneWithin(pid), true, 'the grandchild (the leaked service) is gone too');
 });
 
 test('a failed build that does not exit is killed after the grace and fails', async () => {
@@ -138,7 +153,7 @@ test('a build still working is never cut short by the watchdog; an abort stops i
     assert.ok(performance.now() - started >= 850, "not before the abort");
     assert.deepEqual([outcome.code, outcome.killed, outcome.aborted], [1, false, true]);
     assert.deepEqual(outcome.logs, []);
-    assert.equal(alive(servicePid(outcome.out)), false);
+    assert.equal(await goneWithin(servicePid(outcome.out)), true);
 });
 
 test('--check-built fails fast without a build and names the served one with one', () => {
