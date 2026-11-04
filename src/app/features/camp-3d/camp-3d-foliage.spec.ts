@@ -5,7 +5,7 @@ import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { EXTERIOR_ID } from '../../shared/lib/home/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
-import { CampFoliage, type ImpostorRenderer } from './camp-3d-foliage';
+import { CampFoliage, keptAtShare, type ImpostorRenderer } from './camp-3d-foliage';
 import { foliageUniforms } from './camp-3d-materials';
 import { campWorld } from './camp-world';
 
@@ -111,6 +111,74 @@ describe('CampFoliage', () => {
         expect(foliage.counts().flowers).toBe(Math.floor(full.flowers * CAMP_3D.cover.flowerFloor));
         expect(foliage.counts().ferns).toBe(0);
         foliage.applyGraphics(graphicsPreset('ultra'));
+    });
+
+    it('thins by the software row\'s levers: the cover and the far trees by their shares, never the pond\'s ring of rocks', () => {
+        const low = graphicsPreset('low');
+        foliage.applyGraphics(low);
+        const atLow = foliage.counts();
+        const rocksAtLow = named('rock').map(instances);
+        // A share of 1 is Low exactly, instance for instance.
+        foliage.applyGraphics({ ...low, coverShare: 1, thinTreesFrom: 0, farTreeShare: 1 });
+        expect(foliage.counts()).toEqual(atLow);
+
+        // Trees past `thinTreesFrom` thin to their share; every one nearer stays.
+        foliage.applyGraphics({ ...low, impostorFrom: 0, coverShare: 0.25, thinTreesFrom: 1000, farTreeShare: 0.35 });
+        const ring = foliage.counts().farTrees;
+        expect(ring).toBe(atLow.nearTrees + atLow.farTrees);
+        foliage.applyGraphics({ ...low, coverShare: 0.25, thinTreesFrom: low.impostorFrom, farTreeShare: 0.35 });
+        const thin = foliage.counts();
+        expect(thin.nearTrees).toBe(atLow.nearTrees);
+        expect(thin.farTrees).toBeGreaterThan(0);
+        expect(thin.farTrees).toBeLessThan(atLow.farTrees * 0.5);
+        expect(foliage.solidBounds.length).toBeLessThan(ring * 2 + atLow.bushes);
+        expect(thin.flowers).toBeLessThan(atLow.flowers * 0.3);
+        expect(thin.ferns).toBeLessThanOrEqual(Math.ceil(atLow.ferns * 0.25));
+        expect(thin.bushes).toBeLessThanOrEqual(Math.ceil(atLow.bushes * 0.25) + 3);
+        expect(thin.rocks).toBeLessThan(atLow.rocks);
+
+        // At share 0 only the pond's ring is left, the same rocks Low drew there.
+        foliage.applyGraphics({ ...low, coverShare: 0, thinTreesFrom: 0, farTreeShare: 0 });
+        expect(foliage.counts()).toMatchObject({ nearTrees: 0, farTrees: 0, flowers: 0, ferns: 0, bushes: 0, rocks: CAMP_3D.cover.pondRocks });
+        const pondRocks = named('rock').flatMap(instances);
+        for (const at of pondRocks) expect(rocksAtLow.flat()).toContainEqual(at);
+        foliage.applyGraphics(graphicsPreset('ultra'));
+    });
+
+    it('gives the billboards the camera\'s fade only while every tree is one (the software row); otherwise they draw as before', () => {
+        const card = named('tree-far')[0].material as THREE.MeshBasicMaterial;
+        const shader = {
+            uniforms: {} as Record<string, THREE.IUniform>,
+            vertexShader: THREE.ShaderLib.basic.vertexShader,
+            fragmentShader: THREE.ShaderLib.basic.fragmentShader,
+        } as THREE.WebGLProgramParametersWithUniforms;
+        card.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+        expect(shader.vertexShader).toContain('vFadeWorld = impostorWorld;');
+        expect(shader.fragmentShader).toMatch(/#include <clipping_planes_fragment>\s*if \(uFadeOn > 0\.5 && uCardFade > 0\.5\)/);
+        expect(shader.fragmentShader).toContain('discard;');
+        const gate = shader.uniforms['uCardFade'];
+        foliage.applyGraphics(graphicsPreset('low'));
+        expect(gate.value).toBe(0);
+        foliage.applyGraphics(graphicsPreset('software'));
+        expect(gate.value).toBe(graphicsPreset('software').impostorFrom <= 0 ? 1 : 0);
+        foliage.applyGraphics({ ...graphicsPreset('ultra'), impostorFrom: 0 });
+        expect(gate.value).toBe(1);
+        foliage.applyGraphics(graphicsPreset('ultra'));
+        expect(gate.value).toBe(0);
+        expect(card.transparent).toBe(false);
+    });
+
+    it('picks billboards by share evenly, and a smaller share keeps a subset of a larger one\'s', () => {
+        const kept = (share: number) => Array.from({ length: 1000 }, (_, i) => i).filter(i => keptAtShare(i, share));
+        expect(kept(1)).toHaveLength(1000);
+        expect(kept(0)).toHaveLength(0);
+        expect(Math.abs(kept(0.35).length - 350)).toBeLessThan(5);
+        // Even over a list sorted by distance: each tenth keeps about its share.
+        for (let tenth = 0; tenth < 10; tenth++) {
+            expect(kept(0.35).filter(i => Math.floor(i / 100) === tenth).length).toBeGreaterThan(30);
+        }
+        const wide = new Set(kept(0.5));
+        for (const i of kept(0.25)) expect(wide.has(i)).toBe(true);
     });
 
     it('stands every instance on the world\'s ground', () => {

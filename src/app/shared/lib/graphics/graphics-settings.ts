@@ -15,8 +15,24 @@ import { isRecord } from '../util/is-record';
 
 export type GraphicsPreset = keyof typeof GRAPHICS.presets;
 
-/** Low to Ultra: the order Auto's probe steps through. */
-export const GRAPHICS_PRESET_ORDER: readonly GraphicsPreset[] = ['low', 'medium', 'high', 'ultra'];
+/**
+ * Low to Ultra: the presets a player can choose (Settings → Video), and the
+ * order Auto's probe and watch step through.
+ */
+export const GRAPHICS_PRESET_ORDER = ['low', 'medium', 'high', 'ultra'] as const satisfies readonly GraphicsPreset[];
+
+/** A preset a player can choose: every one but `software`. */
+export type GraphicsChoicePreset = (typeof GRAPHICS_PRESET_ORDER)[number];
+
+/**
+ * The row below Low that only Auto picks, and only on a software rasteriser
+ * (`guessGraphicsPreset`): never offered as a choice, never stepped to or
+ * from by the probe or the watch.
+ */
+export const SOFTWARE_PRESET = 'software' satisfies GraphicsPreset;
+
+/** Every preset a stored Auto verdict may name. */
+const GRAPHICS_PRESETS: readonly GraphicsPreset[] = [SOFTWARE_PRESET, ...GRAPHICS_PRESET_ORDER];
 
 /** Which of a model's derived GLB tiers to load (`<id>.<tier>.glb`): the model registry's. */
 export type { ModelTier } from '../../config/model-registry';
@@ -37,6 +53,17 @@ export interface GraphicsSettings {
     readonly renderScale: number;
     /** World units: a tree past it is a baked billboard, not a mesh. */
     readonly impostorFrom: number;
+    /**
+     * Multiplies the ground's vertex spacing outside the camp
+     * (`CAMP_3D.world.coarseStep`); 1 on every player preset.
+     */
+    readonly groundStepScale: number;
+    /** The share of the scattered flowers, ferns, bushes and rocks drawn, after the density; 1 on every player preset. */
+    readonly coverShare: number;
+    /** World units from the camp's centre: past it, only `farTreeShare` of the trees are drawn. */
+    readonly thinTreesFrom: number;
+    /** The share of the trees past `thinTreesFrom` drawn; 1 on every player preset. */
+    readonly farTreeShare: number;
 }
 
 export function graphicsPreset(preset: GraphicsPreset): GraphicsSettings {
@@ -76,9 +103,10 @@ export function graphicsPixelRatio(
 /**
  * What Settings → Video is set to: Auto, one of the four presets, or Custom
  * (a preset with one Advanced control changed: the slice's rule, "changing
- * any single control switches the preset to Custom").
+ * any single control switches the preset to Custom"). Never `software`:
+ * that is a verdict of Auto's, not a choice.
  */
-export type GraphicsMode = 'auto' | GraphicsPreset | 'custom';
+export type GraphicsMode = 'auto' | GraphicsChoicePreset | 'custom';
 
 export const GRAPHICS_MODES: readonly GraphicsMode[] = ['auto', ...GRAPHICS_PRESET_ORDER, 'custom'];
 
@@ -86,8 +114,9 @@ export function isGraphicsMode(value: unknown): value is GraphicsMode {
     return typeof value === 'string' && (GRAPHICS_MODES as readonly string[]).includes(value);
 }
 
+/** A preset an Auto verdict may name, `software` included. */
 export function isGraphicsPreset(value: unknown): value is GraphicsPreset {
-    return typeof value === 'string' && (GRAPHICS_PRESET_ORDER as readonly string[]).includes(value);
+    return typeof value === 'string' && (GRAPHICS_PRESETS as readonly string[]).includes(value);
 }
 
 /**
@@ -167,10 +196,16 @@ export function withGraphicsControl<K extends GraphicsControl>(base: GraphicsSet
     }
 }
 
+/** `value` held to 0..1, or `fallback` when it is not a number. */
+function share(value: number, fallback: number): number {
+    return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
+}
+
 /**
  * A stored Custom row, read back: every column from `fallback` that is
  * missing or unreadable, then each held to its control (so a hand-edited
- * value cannot ask the renderer for a 64k shadow map). Null for no record.
+ * value cannot ask the renderer for a 64k shadow map), and the software
+ * row's levers to their ranges. Null for no record.
  */
 export function parseGraphicsSettings(value: unknown, fallback: GraphicsSettings): GraphicsSettings | null {
     if (!isRecord(value)) return null;
@@ -179,7 +214,14 @@ export function parseGraphicsSettings(value: unknown, fallback: GraphicsSettings
         return typeof v === 'number' && Number.isFinite(v) ? v : (fallback[key] as number);
     };
     const bool = (key: 'ambientOcclusion' | 'bloom'): boolean => (typeof value[key] === 'boolean' ? (value[key] as boolean) : fallback[key]);
-    let settings: GraphicsSettings = { ...fallback, impostorFrom: Math.max(0, num('impostorFrom')) };
+    let settings: GraphicsSettings = {
+        ...fallback,
+        impostorFrom: Math.max(0, num('impostorFrom')),
+        groundStepScale: Math.min(GRAPHICS.maxGroundStepScale, Math.max(1, num('groundStepScale'))),
+        coverShare: share(num('coverShare'), fallback.coverShare),
+        thinTreesFrom: Math.max(0, num('thinTreesFrom')),
+        farTreeShare: share(num('farTreeShare'), fallback.farTreeShare),
+    };
     settings = withGraphicsControl(settings, 'textureSize', num('textureSize'));
     settings = withGraphicsControl(settings, 'shadowMapSize', num('shadowMapSize'));
     settings = withGraphicsControl(settings, 'ambientOcclusion', bool('ambientOcclusion'));
@@ -202,8 +244,9 @@ export function parseGraphicsLimits(value: unknown): GraphicsLimits {
     };
 }
 
-/** One preset down, or the same at Low: the watchdog's step. */
+/** One preset down, or the same at Low or `software`: the watchdog's step. It never steps to `software`. */
 export function stepDownGraphicsPreset(preset: GraphicsPreset): GraphicsPreset {
+    if (preset === SOFTWARE_PRESET) return preset;
     const index = GRAPHICS_PRESET_ORDER.indexOf(preset);
     return GRAPHICS_PRESET_ORDER[Math.max(0, index - 1)];
 }
@@ -247,14 +290,23 @@ function memoryOf(device: Pick<GraphicsDevice, 'memoryGb'>): number {
 }
 
 /**
- * Auto's first guess: a software renderer is Low; a phone GPU Medium with
- * enough memory, else Low; Intel integrated Medium; a discrete GPU with
- * enough memory Ultra; anything else High.
+ * Does the device draw on a software rasteriser (SwiftShader, llvmpipe,
+ * softpipe, Windows' Basic Render Driver)? The graphics notice's rule
+ * (`isSoftwareRenderer`) over the GPU string; '' (hidden) is not.
+ */
+export function isSoftwareGraphicsDevice(device: Pick<GraphicsDevice, 'gpu'>): boolean {
+    return isSoftwareRenderer({ canvasFallback: false, rendererName: device.gpu });
+}
+
+/**
+ * Auto's first guess: a software renderer is `software`, the row below
+ * Low; a phone GPU Medium with enough memory, else Low; Intel integrated
+ * Medium; a discrete GPU with enough memory Ultra; anything else High.
  */
 export function guessGraphicsPreset(device: GraphicsDevice): GraphicsPreset {
     const gpu = device.gpu.toLowerCase();
     const memory = memoryOf(device);
-    if (isSoftwareRenderer({ canvasFallback: false, rendererName: gpu })) return 'low';
+    if (isSoftwareGraphicsDevice(device)) return SOFTWARE_PRESET;
     if (device.mobile || /mali|adreno|powervr|apple gpu/.test(gpu)) {
         return memory >= GRAPHICS.auto.mobileMediumMinGb ? 'medium' : 'low';
     }
@@ -263,8 +315,13 @@ export function guessGraphicsPreset(device: GraphicsDevice): GraphicsPreset {
     return 'high';
 }
 
-/** Auto's one correction after its probe: a step down when slow, up when fast on a big device. */
+/**
+ * Auto's one correction after its probe: a step down when slow, up when
+ * fast on a big device. `software` stays: on a software rasteriser the
+ * renderer string, not the rate, is the verdict.
+ */
 export function probeGraphicsPreset(guess: GraphicsPreset, fps: number, device: Pick<GraphicsDevice, 'memoryGb'>): GraphicsPreset {
+    if (guess === SOFTWARE_PRESET) return guess;
     const index = GRAPHICS_PRESET_ORDER.indexOf(guess);
     const { stepDownBelowFps, stepUpAboveFps, stepUpMinGb } = GRAPHICS.probe;
     if (fps < stepDownBelowFps && index > 0) return GRAPHICS_PRESET_ORDER[index - 1];
@@ -274,10 +331,22 @@ export function probeGraphicsPreset(guess: GraphicsPreset, fps: number, device: 
     return guess;
 }
 
-/** The GPU string a WebGL context will tell, or '' where the browser hides it. */
+/** `gl.RENDERER`, by value, so a spec's stand-in context needs no constants. */
+const GL_RENDERER = 0x1f01;
+
+/**
+ * The GPU string a WebGL context will tell: the unmasked one
+ * (`WEBGL_debug_renderer_info`). Where the browser hides that extension,
+ * the plain `RENDERER` string, but only when it names a software
+ * rasteriser: any other masked string ("WebKit WebGL") says nothing about
+ * the GPU, so it reads as '' (hidden), as it always has.
+ */
 export function readGpuRenderer(gl: Pick<WebGLRenderingContext, 'getExtension' | 'getParameter'>): string {
     const info = gl.getExtension('WEBGL_debug_renderer_info') as { UNMASKED_RENDERER_WEBGL: number } | null;
-    if (!info) return '';
+    if (!info) {
+        const masked: unknown = gl.getParameter(GL_RENDERER);
+        return typeof masked === 'string' && isSoftwareRenderer({ canvasFallback: false, rendererName: masked }) ? masked : '';
+    }
     const value: unknown = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
     return typeof value === 'string' ? value : '';
 }

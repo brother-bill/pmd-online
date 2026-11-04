@@ -619,6 +619,49 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.dispose();
     });
 
+    it('the software row coarsens the ground outside the camp, live, and leaves the camp\'s own grid and every draw as Low has them', async () => {
+        const { scene, three } = build({ graphics: graphicsPreset('low') });
+        await run(scene, 1);
+        const camp = (scene as unknown as { world: { camp: { x0: number; x1: number; z0: number; z1: number } } }).world.camp;
+        const ground = () => {
+            const meshes = three.children.filter((child): child is THREE.Mesh => child.name === 'camp-3d-ground');
+            expect(meshes).toHaveLength(1);
+            return meshes[0];
+        };
+        /** Every vertex, and the ones on the camp itself, as text. */
+        const grid = (mesh: THREE.Mesh) => {
+            const position = mesh.geometry.getAttribute('position');
+            const inside: string[] = [];
+            for (let i = 0; i < position.count; i++) {
+                const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+                if (x >= camp.x0 && x <= camp.x1 && z >= camp.z0 && z <= camp.z1) inside.push(`${x},${y},${z}`);
+            }
+            return { count: position.count, inside };
+        };
+        const low = ground();
+        const atLow = grid(low);
+        const freed = vi.spyOn(low.geometry, 'dispose');
+        const callsAtLow = drawCalls(three);
+
+        scene.setGraphics(graphicsPreset('software'));
+        const software = ground();
+        expect(software).not.toBe(low);
+        expect(freed).toHaveBeenCalled();
+        const atSoftware = grid(software);
+        expect(atSoftware.count).toBeLessThan(atLow.count);
+        expect(atSoftware.inside).toEqual(atLow.inside);
+        expect(software.receiveShadow).toBe(true);
+        // No draw is added; the levers only thin what Low draws.
+        expect(drawCalls(three)).toBeLessThanOrEqual(callsAtLow);
+
+        // Another row with the same spacing keeps the ground; Low's own builds it back.
+        scene.setGraphics({ ...graphicsPreset('software'), bloom: false });
+        expect(ground()).toBe(software);
+        scene.setGraphics(graphicsPreset('low'));
+        expect(grid(ground()).count).toBe(atLow.count);
+        scene.dispose();
+    });
+
     it('draws through the post chain while AO or bloom is on, and straight to the canvas when both are off', async () => {
         const linear = vi.spyOn(PmdBillboard.prototype, 'setLinearOutput');
         const { scene } = build({ graphics: graphicsPreset('high') });

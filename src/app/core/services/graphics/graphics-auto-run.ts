@@ -4,7 +4,7 @@ import type { GraphicsSettingsService, GraphicsStepDown } from './graphics-setti
 /** The parts of the store a run reads and writes: a spec hands in its own. */
 export type GraphicsAutoStore = Pick<
     GraphicsSettingsService,
-    'mode' | 'limits' | 'autoWanted' | 'device' | 'recordAutoGuess' | 'recordAutoProbe' | 'autoStepDown'
+    'mode' | 'limits' | 'autoWanted' | 'device' | 'noteSoftwareRenderer' | 'recordAutoGuess' | 'recordAutoProbe' | 'autoStepDown'
 >;
 
 /**
@@ -12,6 +12,8 @@ export type GraphicsAutoStore = Pick<
  *
  * 1. `begin(gpu)` as the view starts drawing: with no verdict on this
  *    device yet, Auto guesses from the GPU string the view's context tells.
+ *    A software rasteriser's verdict is the `software` row at once, with
+ *    no probe (`noteSoftwareRenderer`).
  * 2. The probe: frames 20 to 80 of this view are timed once
  *    (`GraphicsFrameProbe`), and the verdict steps once on the rate.
  * 3. Then the watch, for as long as the view is up and the player is on
@@ -38,6 +40,7 @@ export class GraphicsAutoRun {
     begin(gpu: string): void {
         this.running = true;
         this.device = this.store.device(gpu);
+        this.store.noteSoftwareRenderer(this.device);
         this.watchdog.reset();
         this.startProbe();
     }

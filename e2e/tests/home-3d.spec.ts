@@ -30,7 +30,8 @@ import { getFurnitureDef } from '../../src/app/shared/config/furniture-registry'
  * twins are `features/camp-3d/` (the view, its input, its names, its chunk)
  * and `overlays/camp-3d/` (the host and the dock's toggle). Since #3531 it
  * also switches Settings → Video from High to Low through the real menu
- * and watches the open camp swap its model tier; the presets, Auto and the
+ * and watches the open camp swap its model tier (on a software rasteriser,
+ * Auto's own `software` row comes back on the reset); the presets, Auto and the
  * tier fallback are `graphics-settings.spec.ts`, `graphics-settings.service.spec.ts`,
  * `model-tiers.spec.ts` and `pmd-model-library.spec.ts`.
  *
@@ -605,8 +606,9 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
         // view, or a renderer drawing too slowly, and at what quality.
         throw new Error(`the camp drew no second frame: ${JSON.stringify(await camp3dState())}\n${String(error)}`);
     });
-    // Auto on a software rasteriser is Low before it draws at all
-    // (`guessGraphicsPreset`), which the probe reports as Light. At Full, CI's `--disable-gpu` SwiftShader drew
+    // Auto on a software rasteriser is its own row, `software` (below Low,
+    // never a choice), before it draws at all (`guessGraphicsPreset`), and
+    // final at once (`noteSoftwareRenderer`). At Full, CI's `--disable-gpu` SwiftShader drew
     // the camp's first frame (3.43M triangles, a shadow map, the AO pass)
     // and no second one in ten seconds (build-sites 41583704764).
     // One read for the four facts: beside the camp on a software rasteriser
@@ -621,7 +623,9 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
         };
     });
     const drawn = opened.drawn;
-    if (/swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '')) expect(drawn?.quality, `Auto on ${drawn?.gpu}`).toBe('light');
+    if (/swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '')) {
+        expect(drawn?.graphics, `Auto on ${drawn?.gpu}`).toMatchObject({ mode: 'auto', preset: 'software' });
+    }
     expect(opened.prefs).toMatchObject({ renderer: '3d', open: true });
     expect(opened.stored).toBe('3d');
     // Phaser keeps stepping (the walker lives there) behind its hidden canvas.
@@ -793,6 +797,8 @@ test('Settings → Video swaps the open camp\'s model tier live, then Reset to A
     // unable even to click Low afterwards. Auto never picks High on software
     // GL, so a player there never sees that build; check High with a GPU only.
     const software = /swiftshader|llvmpipe|software/i.test(drawn.gpu ?? '');
+    // The software row is Auto's verdict, never a choice: the player's are Low to Ultra.
+    await expect(quality.getByRole('radio')).toHaveCount(5);
     if (!software) {
         await quality.getByRole('radio', { name: 'High', exact: true }).check();
         await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
@@ -802,6 +808,8 @@ test('Settings → Video swaps the open camp\'s model tier live, then Reset to A
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem('pmd:graphics') ?? '{}'))).toMatchObject({ mode: 'low' });
     await page.getByRole('button', { name: 'Reset to Auto', exact: true }).press('Enter');
     await expect(quality.getByRole('radio', { name: 'Auto', exact: true })).toBeChecked();
+    // Auto again on a software rasteriser is its row again, live in the open camp.
+    if (software) await expect.poll(graphics).toEqual({ preset: 'software', tier: 'phone', libraryTier: 'phone' });
     // Settings closes from its header X since the Close-only footers went (#3392).
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).press('Enter');
     await expect(quality).toBeHidden();

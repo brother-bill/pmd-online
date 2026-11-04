@@ -18,6 +18,7 @@ function fakeStore(mode: GraphicsMode = 'auto', wanted = true) {
         limits: signal<GraphicsLimits>(DEFAULT_GRAPHICS_LIMITS),
         autoWanted: vi.fn(() => state.wanted),
         device: vi.fn((gpu: string) => ({ gpu, mobile: false })),
+        noteSoftwareRenderer: vi.fn(),
         recordAutoGuess: vi.fn(),
         recordAutoProbe: vi.fn((_fps: number) => {
             state.wanted = false;
@@ -34,6 +35,14 @@ function frames(run: GraphicsAutoRun, from: number, count: number, stepMs: numbe
 }
 
 describe('GraphicsAutoRun', () => {
+    it('tells the store the device at begin, so a software rasteriser takes its row before the guess', () => {
+        const { store } = fakeStore();
+        const run = new GraphicsAutoRun(store, vi.fn());
+        run.begin('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)');
+        expect(store.noteSoftwareRenderer).toHaveBeenCalledWith({ gpu: expect.stringContaining('SwiftShader'), mobile: false });
+        expect(store.noteSoftwareRenderer.mock.invocationCallOrder[0]).toBeLessThan(store.recordAutoGuess.mock.invocationCallOrder[0]);
+    });
+
     it('guesses from the GPU at begin, then records the probe of frames 20 to 80 once', () => {
         const { store } = fakeStore();
         const run = new GraphicsAutoRun(store, vi.fn());

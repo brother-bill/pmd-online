@@ -9,11 +9,14 @@ import {
     guessGraphicsPreset,
     isGraphicsMode,
     isGraphicsPreset,
+    isSoftwareGraphicsDevice,
     parseGraphicsLimits,
     parseGraphicsSettings,
     probeGraphicsPreset,
+    SOFTWARE_PRESET,
     stepDownGraphicsPreset,
     withGraphicsControl,
+    type GraphicsChoicePreset,
     type GraphicsControl,
     type GraphicsDevice,
     type GraphicsLimits,
@@ -68,6 +71,13 @@ export interface GraphicsStepDown {
  *
  * Before any verdict, Auto stands at what can be guessed without a GPU
  * string (the memory and the screen), which is High on a desktop.
+ *
+ * **On a software rasteriser** Auto's verdict is the `software` row, below
+ * Low (doc 67 §9.2): guessed from the GPU string before the camp is built,
+ * never moved by the probe or the watch, and put in place of any verdict an
+ * earlier visit stored (`noteSoftwareRenderer`). It is not a choice in
+ * Settings → Video: the player there can still pick Low to Ultra, and
+ * Auto (or "Reset to Auto") brings the software row back.
  */
 @Injectable({ providedIn: 'root' })
 export class GraphicsSettingsService {
@@ -113,7 +123,7 @@ export class GraphicsSettingsService {
     }
 
     /** Auto or a preset. Auto forgets this device's verdict, so the next 3D camp measures again. */
-    setMode(mode: GraphicsPreset | 'auto'): void {
+    setMode(mode: GraphicsChoicePreset | 'auto'): void {
         if (mode === 'auto') this._auto.set(null);
         this._mode.set(mode);
         this.save();
@@ -151,6 +161,20 @@ export class GraphicsSettingsService {
         return device;
     }
 
+    /**
+     * The view's context is a software rasteriser: on Auto, the verdict is
+     * the `software` row, final, whatever stood before (a verdict stored
+     * before the row existed, or one made on the same device with a GPU).
+     * Nothing on any other device, or on a chosen preset.
+     */
+    noteSoftwareRenderer(device: GraphicsDevice): void {
+        if (this._mode() !== 'auto' || !isSoftwareGraphicsDevice(device)) return;
+        const verdict = this._auto();
+        if (verdict?.preset === SOFTWARE_PRESET && verdict.probed) return;
+        this._auto.set({ preset: SOFTWARE_PRESET, probed: true });
+        this.save();
+    }
+
     /** Auto's guess, made once per verdict: a guess already standing is kept. */
     recordAutoGuess(device: GraphicsDevice): void {
         if (this._mode() !== 'auto' || this._auto()) return;
@@ -168,12 +192,13 @@ export class GraphicsSettingsService {
 
     /**
      * The watchdog saw the view hold under its threshold: Auto drops one
-     * preset. Null when there is nothing to do (not Auto, or Low already).
+     * preset. Null when there is nothing to do (not Auto, or Low or
+     * `software` already: the watch never steps a GPU to `software`).
      * `tell` is true the first time on this device.
      */
     autoStepDown(): GraphicsStepDown | null {
         const current = this.preset();
-        if (this._mode() !== 'auto' || !current || current === 'low') return null;
+        if (this._mode() !== 'auto' || !current || current === 'low' || current === SOFTWARE_PRESET) return null;
         const preset = stepDownGraphicsPreset(current);
         const tell = !this.stepDownTold;
         this.stepDownTold = true;

@@ -73,13 +73,16 @@ uniform vec3 uFocus;
 uniform float uFadeOn;
 `;
 
-/** First thing in main: keep or discard against interleaved-gradient noise. */
-function fadeFragment(): string {
+/**
+ * First thing in main: keep or discard against interleaved-gradient noise,
+ * while `gate` holds (a material of its own may gate it further).
+ */
+function fadeFragment(gate = 'uFadeOn > 0.5'): string {
     const { nearFrom, nearTo, radius, focusGap } = CAMP_3D.cameraClear.fade;
     const f = (n: number) => n.toFixed(3);
     return /* glsl */ `
 #include <clipping_planes_fragment>
-if (uFadeOn > 0.5) {
+if (${gate}) {
     float fadeKeep = smoothstep(${f(nearTo)}, ${f(nearFrom)}, distance(vFadeWorld, cameraPosition));
     vec3 fadeSeg = uFocus - cameraPosition;
     float fadeLen = max(length(fadeSeg), 1e-3);
@@ -122,6 +125,18 @@ float rimFres = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition))
 outgoingLight += uRim * uRimK * rimFres * diffuseColor.rgb;
 #include <opaque_fragment>
 `;
+
+/**
+ * The camera's fade for a card that is not `stylize`d (the forest's
+ * billboards, `camp-3d-foliage.ts`): the varying's declarations, and the
+ * fragment test gated by `uFadeOn` and the card's own `gate` uniform. The
+ * vertex shader sets `vFadeWorld` itself, to the card's world point.
+ */
+export const CARD_FADE = {
+    vertexPars: FADE_VERTEX_PARS,
+    fragmentPars: FADE_FRAGMENT_PARS,
+    fragment: (gate: string) => fadeFragment(`uFadeOn > 0.5 && ${gate} > 0.5`),
+} as const;
 
 export interface StylizeOptions {
     /** Wind amplitude (`CAMP_3D.wind`). */

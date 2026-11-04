@@ -61,8 +61,9 @@ export interface Camp3dSceneOptions {
      * The video settings to start at (#3531, `GraphicsSettingsService.settings`);
      * absent, the High preset. A function is asked once, with the GPU string
      * the new context tells, before anything is built or drawn: that is where
-     * Auto makes its first guess, so a software rasteriser starts at Low
-     * rather than drawing, fetching and loading High's first.
+     * Auto makes its first guess, so a software rasteriser starts at its
+     * own row (`software`, below Low) rather than drawing, fetching and
+     * loading High's first.
      */
     readonly graphics?: GraphicsSettings | ((gpu: string) => GraphicsSettings);
     /** The pixel ratio and fps caps beside them; absent, `DEFAULT_GRAPHICS_LIMITS`. */
@@ -121,7 +122,8 @@ function heapBytes(): number | null {
  *
  * - **Ground.** `buildCampGround` over `campWorld`: the camp's authored
  *   heightfield where the walker stands, procedural hills, a path and a
- *   pond bowl round it, vertex coloured. One draw.
+ *   pond bowl round it, vertex coloured. One draw. Rebuilt when a setting
+ *   changes `groundStepScale` (the software row's coarser hills).
  * - **World.** `CampFoliage`: instanced oaks and conifers (opaque cut-out
  *   canopies, never a transparent sort) with baked billboards past the
  *   impostor distance, flowers, ferns, bushes and rocks, and `CampGrass`,
@@ -174,7 +176,9 @@ export class Camp3dScene {
     private readonly facts: PlotFacts;
     private readonly world: CampWorld;
     private readonly look: CampLook;
-    private readonly ground: CampGround;
+    private ground: CampGround;
+    /** The `groundStepScale` the ground was built at. */
+    private groundStepScale: number;
     private readonly pond: CampPond;
     private readonly foliage: CampFoliage;
     private readonly grass: CampGrass;
@@ -240,7 +244,8 @@ export class Camp3dScene {
             this.world = campWorld(this.field, this.facts);
             this.look = new CampLook(this.scene, this.uniforms);
             built.push(this.look);
-            this.ground = buildCampGround(this.world, options.ground ?? CAMP_3D.world);
+            this.groundStepScale = this.graphics.groundStepScale;
+            this.ground = this.buildGround(this.groundStepScale);
             built.push(this.ground);
             this.scene.add(this.ground.mesh);
             this.pond = new CampPond(this.world);
@@ -525,11 +530,26 @@ export class Camp3dScene {
         // The yard's contact blobs stand in for a shadow map, never beside one.
         this.props.setShadowsVisible(!shadows);
         this.look.setDrawDistance(settings.drawDistance);
+        if (settings.groundStepScale !== this.groundStepScale) this.rebuildGround(settings.groundStepScale);
         this.foliage.applyGraphics(settings);
         this.grass.applyGraphics(settings);
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
+    }
+
+    /** The ground at a setting's spacing: the camp's grid is the heightfield's always; outside it `coarseStep × stepScale`. */
+    private buildGround(stepScale: number): CampGround {
+        const { size, coarseStep } = this.options.ground ?? CAMP_3D.world;
+        return buildCampGround(this.world, { size, coarseStep: coarseStep * stepScale });
+    }
+
+    private rebuildGround(stepScale: number): void {
+        this.scene.remove(this.ground.mesh);
+        this.ground.dispose();
+        this.groundStepScale = stepScale;
+        this.ground = this.buildGround(stepScale);
+        this.scene.add(this.ground.mesh);
     }
 
     /** Load the post chain once, the first time a setting asks for it. Until it lands, or if it never does, the camp draws straight. */

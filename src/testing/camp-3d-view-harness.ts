@@ -21,8 +21,8 @@ import { StageSetCamera } from '../app/shared/lib/three/stage-set-camera';
 import {
     DEFAULT_GRAPHICS_LIMITS,
     graphicsPreset,
+    type GraphicsChoicePreset,
     type GraphicsLimits,
-    type GraphicsPreset,
     type GraphicsSettings,
 } from '../app/shared/lib/graphics/graphics-settings';
 import type { PmdModelLibraryStats } from '../app/shared/lib/three/pmd-model-library';
@@ -132,7 +132,7 @@ export interface Camp3dViewOptions {
     readonly field?: () => Promise<CampHeightfield>;
     readonly phaseHour?: number;
     /** Settings → Video's choice as the view opens; absent, High, so Auto measures nothing unless a spec asks. */
-    readonly graphicsMode?: GraphicsPreset | 'auto';
+    readonly graphicsMode?: GraphicsChoicePreset | 'auto';
     /** The GPU string the fake context tells; absent, a hardware GPU. */
     readonly gpu?: string;
 }
