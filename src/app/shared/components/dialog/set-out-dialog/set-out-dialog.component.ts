@@ -49,6 +49,7 @@ import { playableStoryCampaigns } from '../../../lib/story/campaign-registry';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
+import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -64,9 +65,12 @@ import {
     SPECIALS_OPEN_AFTER,
     levelRangeLabel,
     regionRow,
+    type DungeonRow,
     type GateRow,
     type GateRowContext,
 } from '../dungeon-select-dialog/gate-rows';
+import { STORY_DESCENTS, storyDescentFor } from '../../../config/story-descents.config';
+import { revealedStoryDepth } from '../../../lib/dungeon/floor-reveal';
 import { entryInfo, gateEntrants, type EntryInfo, type EntryTarget, type GateInfoContext } from '../dungeon-select-dialog/gate-info';
 import { openWorldRoster } from '../world-roster/world-roster-dialog.component';
 import {
@@ -467,23 +471,23 @@ const PAD_VISIT = 'pmdSetOutVisit';
                    3.5 at 1440p), so every px here is about three real ones:
                    text sizes as authored, spacing kept tight (owner: "the
                    text size is fine, it's the padding/spacing"). */
-                --gate-gap: 6px;
+                --gate-gap: var(--ui-space-3);
             }
 
             .gate-head {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 min-width: 0;
-                margin-bottom: 4px;
+                margin-bottom: var(--ui-space-2);
             }
 
             /* The signpost, square on a 16-unit grid, drawn at a whole
                multiple of it so its pixels stay pixels. */
             .emblem {
                 flex: none;
-                width: 32px;
-                height: 32px;
+                width: var(--ui-icon-lg);
+                height: var(--ui-icon-lg);
                 display: block;
             }
 
@@ -506,9 +510,9 @@ const PAD_VISIT = 'pmdSetOutVisit';
             .view-btn {
                 display: inline-flex;
                 align-items: center;
-                gap: 4px;
-                min-height: 24px;
-                padding: 5px 8px;
+                gap: var(--ui-space-2);
+                min-height: max(var(--ui-target-min), calc(24px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
                 font-size: 12px;
                 line-height: 1.2;
             }
@@ -532,11 +536,11 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 flex: none;
                 display: flex;
                 align-items: center;
-                gap: 4px;
-                margin: 0 calc(var(--pmd-frame-close-size, 28px) + 4px) 0 0;
-                padding: 5px 6px;
+                gap: var(--ui-space-2);
+                margin: 0 calc(var(--pmd-frame-close-size, 28px) + var(--ui-space-2)) 0 0;
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 font-size: 12px;
                 line-height: 1.2;
             }
@@ -561,14 +565,14 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 grid-area: rail;
                 min-height: 0;
                 --pmd-tab-font-size: 12px;
-                --pmd-tab-min-height: 30px;
+                --pmd-tab-min-height: max(var(--ui-target-min), calc(30px * var(--ui-chrome, 1)));
             }
 
             .places {
                 grid-area: places;
                 display: flex;
                 flex-direction: column;
-                gap: 4px;
+                gap: var(--ui-space-2);
                 min-height: 0;
                 min-width: 0;
             }
@@ -581,15 +585,15 @@ const PAD_VISIT = 'pmdSetOutVisit';
             .chips-row {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 4px;
+                gap: var(--ui-space-2);
             }
 
             .filter-chip {
                 display: inline-flex;
                 align-items: center;
-                gap: 4px;
-                min-height: 24px;
-                padding: 5px 8px;
+                gap: var(--ui-space-2);
+                min-height: max(var(--ui-target-min), calc(24px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
                 border-radius: 999px;
                 font-size: 11px;
                 line-height: 1.2;
@@ -605,7 +609,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 width: 10px;
                 height: 10px;
                 border: 1px solid currentColor;
-                border-radius: 2px;
+                border-radius: calc(2px * var(--ui-chrome, 1));
                 font-size: 9px;
                 line-height: 1;
             }
@@ -625,15 +629,15 @@ const PAD_VISIT = 'pmdSetOutVisit';
             .detail {
                 height: 100%;
                 min-height: 0;
-                padding-right: 2px;
+                padding-right: var(--ui-space-1);
             }
 
             .more {
                 position: absolute;
                 left: 0;
-                right: 12px;
+                right: var(--ui-space-5);
                 bottom: 0;
-                padding: 14px 0 2px;
+                padding: calc(14px * var(--ui-chrome, 1)) 0 var(--ui-space-1);
                 background: linear-gradient(rgba(14, 21, 44, 0), rgba(14, 21, 44, 0.95) 60%);
                 color: var(--pmd-gold-bright);
                 font-size: 10px;
@@ -665,12 +669,12 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             :host([data-short]) .emblem {
-                width: 24px;
-                height: 24px;
+                width: var(--ui-icon-md);
+                height: var(--ui-icon-md);
             }
 
             :host([data-short]) .gate-head {
-                margin-bottom: 2px;
+                margin-bottom: var(--ui-space-1);
             }
 
             :host([data-short]) .title {
@@ -700,8 +704,8 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 box-sizing: border-box;
                 display: flex;
                 align-items: center;
-                gap: 6px;
-                margin-bottom: 2px;
+                gap: var(--ui-space-3);
+                margin-bottom: var(--ui-space-1);
                 color: inherit;
                 font: inherit;
                 text-align: left;
@@ -710,21 +714,21 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             [data-depth='1'] {
-                --row-indent: 12px;
+                --row-indent: var(--ui-space-5);
             }
 
             [data-depth='2'] {
-                --row-indent: 24px;
+                --row-indent: calc(24px * var(--ui-chrome, 1));
             }
 
             .place {
                 position: relative;
-                padding: 5px 6px 5px 5px;
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3) calc(5px * var(--ui-chrome, 1)) calc(5px * var(--ui-chrome, 1));
                 background: rgba(255, 255, 255, 0.06);
                 border: 1px solid rgba(255, 255, 255, 0.22);
-                border-radius: 3px;
-                --gate-thumb-w: 32px;
-                --gate-thumb-h: 24px;
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                --gate-thumb-w: var(--ui-icon-lg);
+                --gate-thumb-h: var(--ui-icon-md);
                 --gate-thumb-icon-scale: 0.7;
                 --gate-thumb-glyph: 11px;
             }
@@ -735,9 +739,9 @@ const PAD_VISIT = 'pmdSetOutVisit';
             .place[data-depth='2']::before {
                 content: '';
                 position: absolute;
-                top: -3px;
-                bottom: -3px;
-                left: -8px;
+                top: calc(-3px * var(--ui-chrome, 1));
+                bottom: calc(-3px * var(--ui-chrome, 1));
+                left: calc(-1 * var(--ui-space-4));
                 border-left: 2px solid rgba(255, 213, 79, 0.45);
             }
 
@@ -760,7 +764,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             .group {
-                padding: 5px 6px 5px 5px;
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3) calc(5px * var(--ui-chrome, 1)) calc(5px * var(--ui-chrome, 1));
                 background: transparent;
                 border: 0;
                 border-bottom: 1px solid rgba(255, 213, 79, 0.35);
@@ -832,7 +836,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
             .badges {
                 flex: none;
                 display: flex;
-                gap: 3px;
+                gap: calc(3px * var(--ui-chrome, 1));
             }
 
             .badge {
@@ -864,7 +868,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             .empty {
-                margin: 6px 0;
+                margin: var(--ui-space-3) 0;
                 font-size: 12px;
                 line-height: 1.3;
                 color: var(--pmd-info);
@@ -878,6 +882,7 @@ export class SetOutDialogComponent {
     private readonly progression = inject(ProgressionService);
     private readonly storyQuestService = inject(StoryQuestService);
     private readonly story = inject(StoryStateService);
+    private readonly director = inject(StoryDirectorService);
     private readonly save = inject(SaveService);
     private readonly raidSchedule = inject(RaidScheduleService);
     protected readonly session = inject(PartySessionService);
@@ -924,6 +929,8 @@ export class SetOutDialogComponent {
     private readonly storyQuests = signal<StoryQuestDef[]>([]);
     /** Dungeons holding a campaign beat not yet played (the Story flag and beacons). */
     private readonly storyDungeons = signal<ReadonlySet<string>>(new Set());
+    /** Dungeon id → the story descent's floors, while one applies (doc 69 D16). */
+    private readonly storyDescents = signal<ReadonlyMap<string, number>>(new Map());
     protected readonly bagSummary = signal('');
     protected readonly acceptingStoryQuests = signal(false);
     protected readonly storyNotice = signal('');
@@ -1189,9 +1196,20 @@ export class SetOutDialogComponent {
         if (!row.unlocked) return this.t('set_out.row.locked') + ': ' + row.lockLabel;
         const range = this.levelRange(row.levelMin, row.levelMax, row.bossLv);
         if (item.note) return item.note;
-        if (item.required === true) return `${this.t('set_out.row.required')} · ${range}`;
-        if (item.required === false) return `${this.t('set_out.row.optional')} · ${range}`;
-        return range;
+        if (item.required === null) return range;
+        const word = this.t(item.required ? 'set_out.row.required' : 'set_out.row.optional');
+        const story = this.storyFloorsLine(row);
+        return story ? `${word} · ${story} · ${range}` : `${word} · ${range}`;
+    }
+
+    /** The Story row's "Story: N of M floors" while a descent applies (doc 69 D16); M waits for the first clear. */
+    private storyFloorsLine(row: DungeonRow): string | null {
+        const story = this.storyDescents().get(row.def.id);
+        if (story === undefined) return null;
+        const depth = revealedStoryDepth(story, row.def.floors + 1, row.cleared);
+        return depth.total === null
+            ? this.t('set_out.row.story_floors_hidden', { story: depth.story })
+            : this.t('set_out.row.story_floors', { story: depth.story, total: depth.total });
     }
 
     /** A special row's line: its type word, then its blurb (once, when the blurb opens with it). */
@@ -1255,6 +1273,7 @@ export class SetOutDialogComponent {
         raidBoss: this.raidWeek().raid.boss,
         raidName: this.raidName(),
         storyQuestsFor: id => this.storyQuests().filter(quest => quest.mission.dungeonId === id),
+        storyDescentFloors: id => this.storyDescents().get(id) ?? null,
     }));
 
     private readonly target = computed<EntryTarget | null>(() => {
@@ -1402,6 +1421,7 @@ export class SetOutDialogComponent {
         void this.loadRaidClaim();
         void this.progression.refresh();
         void this.loadStoryDungeons();
+        void this.loadStoryDescents();
         void this.loadRouteBeats();
         void this.loadBagSummary();
         void this.save.getParty().then(party => this.party.set(party));
@@ -1832,6 +1852,24 @@ export class SetOutDialogComponent {
             this.jirachiDay.set(day);
         } catch {
             // No act states: every act reads as locked but the first, which is safe.
+        }
+    }
+
+    /**
+     * Which Act 4 dungeons would run as a story descent right now (doc 69
+     * D16): the director's due boss beat there, through the same
+     * `storyDescentFor` the run applies, so the gate and the run agree.
+     */
+    private async loadStoryDescents(): Promise<void> {
+        try {
+            const out = new Map<string, number>();
+            for (const def of STORY_DESCENTS) {
+                const descent = storyDescentFor(def.dungeonId, await this.director.bossBeatAt(def.dungeonId));
+                if (descent) out.set(descent.dungeonId, descent.floors);
+            }
+            this.storyDescents.set(out);
+        } catch {
+            // Without it the tiles say the full depth, as before.
         }
     }
 

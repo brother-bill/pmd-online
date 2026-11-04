@@ -48,3 +48,18 @@ export function revealedFloorTotal(total: number | null, run: FloorRevealRun): n
     if (total === null) return null;
     return run.tutorial || revealsFloorCount(run.cleared) ? total : null;
 }
+
+/**
+ * A story descent's length beside the dungeon's full depth (doc 69 D16,
+ * doc 71 §15 items 3 and 4): "Story: 20 of 57 floors". The descent's own
+ * length is what the story run walks, so it always shows; the full depth
+ * (`def.floors + 1`, the boss floor counted) is the dungeon's, and stays
+ * hidden by the rule above until the first clear (`total: null`).
+ */
+export function revealedStoryDepth(
+    storyFloors: number,
+    fullDepth: number,
+    cleared: boolean,
+): { readonly story: number; readonly total: number | null } {
+    return { story: storyFloors, total: revealsFloorCount(cleared) ? fullDepth : null };
+}

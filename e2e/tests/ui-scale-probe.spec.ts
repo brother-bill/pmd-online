@@ -305,17 +305,20 @@ const GOLD = 'rgb(255, 215, 106)';
  * the log somewhere, so both places are read. Polled until the floor's HUD
  * and the button have both laid out, then held to no overlap at all.
  *
- * Doc 69 (H1-H10): the leader block is inside the bottom bar now, beside the
- * move cards and quick items, with the floor pill top-centre and the view
- * toolbar over the bar; on a desktop the battle log and its button dock
- * bottom-left, beside the bar, so the bar is also held clear of the resting
- * log itself. A portrait phone's bar is the leader block (and Bag/Menu)
- * only: its move cards are not drawn, so `pieces` there leaves them out.
+ * Doc 69 (H1-H10, round 2 of 2026-11-04): the leader block (the status
+ * panel) lives in the top-left side panel, `#dhud-side-panel`, with the
+ * state rail and the teammates; the bottom bar holds the move cards and the
+ * quick items, with the floor pill top-centre and the view toolbar over the
+ * bar. On a desktop the battle log and its button dock bottom-left, beside
+ * the bar, so the bar is also held clear of the resting log itself. A
+ * portrait phone's bar is the quick items' Bag/Menu only: its move cards are
+ * not drawn, so `pieces` there leaves them out.
  */
+const SIDE_PANEL = '#dhud-side-panel';
 const DUNGEON_HUD_PIECES = [
-    'app-dungeon-status-panel',
+    SIDE_PANEL,
+    `${SIDE_PANEL} app-dungeon-status-panel`,
     'app-dungeon-minimap',
-    'app-party-sidebar',
     'app-dungeon-floor-pill',
     'app-dungeon-hud-overlay .bottom-bar',
     'app-dungeon-move-cards',
@@ -856,9 +859,14 @@ test.describe('portrait phone, 390x844', () => {
 
         const hud = await page.evaluate((pieces: readonly string[]) =>
             pieces.map(sel => {
-                const r = document.querySelector(sel)?.getBoundingClientRect();
+                const el = document.querySelector(sel);
+                const r = el?.getBoundingClientRect();
+                // A phone folds the side panel to its column of faces by
+                // default (DungeonHudPrefs.partyCards), and the status panel
+                // inside it with it.
+                const compact = !!el?.closest('#dhud-side-panel.compact');
                 return r
-                    ? { sel, left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }
+                    ? { sel, compact, left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height }
                     : { sel, missing: true as const };
             }),
             PORTRAIT_PHONE_HUD_PIECES,
@@ -866,7 +874,9 @@ test.describe('portrait phone, 390x844', () => {
         for (const panel of hud) {
             expect('missing' in panel, `${panel.sel} not rendered`).toBe(false);
             const box = panel as Exclude<typeof panel, { missing: true }>;
-            expect(box.w, `${box.sel} too narrow to read`).toBeGreaterThan(60);
+            // The folded side panel is a face column: the 24 CSS px target
+            // floor, not a readable text width.
+            expect(box.w, `${box.sel} too narrow to read`).toBeGreaterThan(box.compact ? 24 : 60);
             expect(box.h, `${box.sel} too short to read`).toBeGreaterThan(18);
             // Left, top and right only: the old probe never held the bottom.
             // What the bottom must keep clear is the chat's corner, below.

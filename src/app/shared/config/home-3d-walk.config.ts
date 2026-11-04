@@ -5,6 +5,19 @@
 export const HOME_3D_WALK = {
     followDamping: 8,
     minAspect: 0.1,
+    /**
+     * A door's curtain waits at most this long (ms) for the next 3D view's
+     * first frame (`SceneLoadingService.holdReveal`, owner 2026-11-04: no 2D
+     * flash at the tent's door). Long enough for the lazy 3D chunk on a slow
+     * line; past it the 2D picture shows and the 3D view lands on top.
+     */
+    doorHoldMs: 6000,
+    /**
+     * How long the walk view waits for the room's pictures and models before
+     * it calls its first frame drawn anyway (`reportFirstFrame`): a model on
+     * a slow line lands after the cover lifts rather than holding it.
+     */
+    firstFrameSettleMs: 2500,
 } as const;
 
 /** Clamp the follow to the room edges; when the whole room fits, keep its centre. */

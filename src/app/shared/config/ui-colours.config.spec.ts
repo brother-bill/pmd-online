@@ -167,8 +167,16 @@ describe('game button text contrast', () => {
         source('app/shared/components/overlays/full-view/full-view.component.ts'),
     )?.[1];
     const VIEW = source('app/features/home-3d/home-3d-view.component.ts');
+    const CAMP_VIEW = source('app/features/camp-3d/camp-3d-view.component.ts');
     const WALK_HOST = source('app/shared/components/overlays/home-3d/home-3d-walk-host.component.ts');
-    const stageFill = /\.stage-tools \.lib-game-btn \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(VIEW)?.[1];
+    const CAMP_HOST = source('app/shared/components/overlays/camp-3d/camp-3d-walk-host.component.ts');
+    // The camera strip and the dock's 2D/3D switch, one of each for the camp
+    // and the house (owner 2026-11-04).
+    const TOOLS = source('app/shared/components/overlays/view-3d/view-3d-camera-tools.component.ts');
+    const TOGGLE = source('app/shared/components/overlays/view-3d/view-3d-toggle.component.ts');
+    /** A solid `--lib-game-btn-<name>` a component sets on its buttons. */
+    const fillOf = (file: string, name: string) => new RegExp(`--lib-game-btn-${name}:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(file)?.[1];
+    const stageFill = fillOf(TOOLS, 'bg');
 
     it('gives every fill a text colour, never inherit, and it is --pmd-button-text', () => {
         for (const name of ['color', 'color-primary', 'color-selected']) {
@@ -201,17 +209,30 @@ describe('game button text contrast', () => {
         }
     });
 
-    it('holds 4.5:1 on the 3D stage tools, and the walk dock\'s "2D view" wears the same fill', () => {
-        expect(stageFill, 'home-3d-view still fills .stage-tools buttons solid').toBeDefined();
-        expect(contrast(TEXT, rgb(stageFill!))).toBeGreaterThanOrEqual(4.5);
-        // The walk host's dock button (#3112) sits over the room, not over a
-        // tool tray: a solid fill, never the translucent wash, and its own.
-        const chip = /\.walk-dock \.walk-toggle \{[^}]*background:\s*(#[0-9a-f]{6})/i.exec(WALK_HOST)?.[1];
-        expect(chip, 'the walk host fills its dock button solid').toBeDefined();
-        expect(contrast(TEXT, rgb(chip!))).toBeGreaterThanOrEqual(4.5);
-        expect(chip!.toLowerCase()).toBe(stageFill!.toLowerCase());
-        // The view keeps no 2D button of its own.
-        expect(VIEW).not.toMatch(/walk-toggle/);
+    it('holds 4.5:1 on the 3D camera strip and the dock\'s 2D/3D switch, solid at rest, hovered and pressed', () => {
+        // Both sit over the 3D view itself (grass, wallpaper): solid fills,
+        // never the translucent wash, so the words hold whatever is under them.
+        for (const [file, label] of [[TOOLS, 'camera strip'], [TOGGLE, '2D/3D switch']] as const) {
+            for (const name of ['bg', 'bg-hover', 'bg-active']) {
+                const fill = fillOf(file, name);
+                expect(fill, `the ${label} sets a solid --lib-game-btn-${name}`).toBeDefined();
+                expect(contrast(TEXT, rgb(fill!)), `${label} ${name}`).toBeGreaterThanOrEqual(4.5);
+            }
+        }
+        // The gold icons on the strip's fills: 3:1 for a graphic (1.4.11).
+        for (const name of ['bg', 'bg-hover', 'bg-active']) {
+            expect(contrast(rgb(GOLD!), rgb(fillOf(TOOLS, name)!)), `gold on ${name}`).toBeGreaterThanOrEqual(3);
+        }
+        // One copy each: the views and hosts draw the shared components, never their own.
+        for (const file of [VIEW, CAMP_VIEW]) {
+            expect(file).toContain('<app-view-3d-camera-tools');
+            expect(file).not.toMatch(/walk-toggle|class="camera-button"/);
+        }
+        for (const file of [WALK_HOST, CAMP_HOST]) {
+            expect(file).toContain('<app-view-3d-toggle');
+            expect(file).toContain('<app-view-3d-hint');
+            expect(file).not.toMatch(/class="walk-toggle"/);
+        }
     });
 
     it('gives the walk host a text colour of its own', () => {

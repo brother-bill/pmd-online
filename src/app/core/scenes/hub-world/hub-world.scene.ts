@@ -210,7 +210,17 @@ import type { PlantSwayReport, SheetSource } from '../../../shared/lib/ambient/p
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
 import type { Rgb } from '../../../shared/lib/lighting/light-map';
 import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
-import { OLD_WELL_LISTED_BEAT, OLD_WELL_REMEMBERED_BEAT, mountOldWell, oldWellFootprint, oldWellLook, type OldWellLook } from './square-old-well';
+import {
+    CRACKED_BELL_BEAT,
+    OLD_WELL_LISTED_BEAT,
+    OLD_WELL_REMEMBERED_BEAT,
+    crackedBellHangs,
+    mountCrackedBell,
+    mountOldWell,
+    oldWellFootprint,
+    oldWellLook,
+    type OldWellLook,
+} from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
 import {
     JIRACHI,
@@ -470,6 +480,8 @@ export class HubWorldScene extends DistrictScene {
     /** The Old Well on the crossroads stone (`square-old-well.ts`), and the look it was drawn for. */
     private oldWell?: Phaser.GameObjects.Image;
     private oldWellLook?: OldWellLook;
+    /** Ho-Oh's cracked bell on the well's post (`square-old-well.ts`), once hung. */
+    private crackedBell?: Phaser.GameObjects.Image;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** Movement 3's weather over the square (`square-weather.ts`), when it is running. */
@@ -712,6 +724,8 @@ export class HubWorldScene extends DistrictScene {
         this.oldWell?.destroy();
         this.oldWell = undefined;
         this.oldWellLook = undefined;
+        this.crackedBell?.destroy();
+        this.crackedBell = undefined;
         this.squareWeatherLook?.light.destroy();
         this.squareWeatherLook = undefined;
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
@@ -3454,7 +3468,9 @@ export class HubWorldScene extends DistrictScene {
                 this.storyState.hasBeat(OLD_WELL_REMEMBERED_BEAT),
             ]);
             const look = oldWellLook({ listed, remembered });
-            if (!current() || look === this.oldWellLook) return;
+            if (!current()) return;
+            void this.refreshCrackedBell(look, current);
+            if (look === this.oldWellLook) return;
             this.oldWellLook = look;
             this.oldWell?.destroy();
             this.oldWell = undefined;
@@ -3469,6 +3485,27 @@ export class HubWorldScene extends DistrictScene {
             this.addSolidRect(oldWellFootprint(well.height));
         } catch (error) {
             this.crashReports.reportRejection('hub/old-well')(error);
+        }
+    }
+
+    /** Ho-Oh's cracked bell on the well, from the walk on, when the team took it (A4-4b). Drawn once. */
+    private async refreshCrackedBell(look: OldWellLook, current: () => boolean): Promise<void> {
+        if (this.crackedBell) return;
+        try {
+            const [walked, ember] = await Promise.all([
+                this.storyState.hasBeat(CRACKED_BELL_BEAT),
+                this.storyState.getChoice('faraway-ember'),
+            ]);
+            if (!current() || this.crackedBell || !crackedBellHangs({ walked, tookEmber: ember === 'take', look })) return;
+            const bell = await mountCrackedBell(this, this.sheetLoader, () => current() && !this.crackedBell);
+            if (!bell) return;
+            if (!current() || this.crackedBell) {
+                bell.destroy();
+                return;
+            }
+            this.crackedBell = bell;
+        } catch (error) {
+            this.crashReports.reportRejection('hub/cracked-bell')(error);
         }
     }
 

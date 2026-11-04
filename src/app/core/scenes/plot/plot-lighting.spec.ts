@@ -27,6 +27,10 @@ import { terrainMapJson } from '../../../../testing/home-zone-maps';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
+/** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), off the real prototype for the plain subjects below. */
+const WALK_HELPERS = Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves']
+    .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown]));
+
 // Exercise the scene's real lifecycle methods without constructing its Angular services.
 const methods = PlotScene.prototype as unknown as {
     resolveDescriptor(): Promise<DistrictDescriptor>;
@@ -140,10 +144,11 @@ describe('plot lighting profiles', () => {
     it('restarts a visitor onto the host home zone exactly once', () => {
         const restart = vi.fn();
         const subject = {
+            ...WALK_HELPERS,
             terrain: terrainFor('forest'), viewTerrain: () => terrainFor('safari'),
             restaging: false, visitBusy: false, arrivedFrom: 'hub',
             destroyGhosts: vi.fn(), restartVisit: restart, stageRetired: () => false,
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         expect(methods.restageForTerrain.call(subject, 'visit')).toBe(true);
         expect(restart).toHaveBeenCalledExactlyOnceWith({ from: 'hub' });
@@ -156,6 +161,7 @@ describe('plot lighting profiles', () => {
         for (const house of HOUSES) for (const tier of [0, 1, 2, 3, 4]) {
             const selected = houseForTier(house.id, tier);
             const subject = {
+                ...WALK_HELPERS,
                 visits: { snapshot: () => ({ house: house.id, tier }) },
                 terrains: { structureFor: () => houseForTier('house', 1) }, editor: { tier: () => 1 },
                 sheetLoader: { exists: () => true, get: (_category: string, key: string) => manifestEntry(key) },
@@ -243,6 +249,7 @@ describe('plot lighting lifecycle', () => {
         const registrations = vi.fn();
         let finishFirst!: (loaded: boolean) => void;
         const subject = {
+            ...WALK_HELPERS,
             structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
             anchors: { door: { x: 200, y: 300 } }, viewStructure: () => selected,
             scene: { isActive: () => true }, yardSize: () => ({ w: 8, h: 4 }),
@@ -280,6 +287,7 @@ describe('plot lighting lifecycle', () => {
         const registrations = vi.fn();
         let sign!: LightingSpriteFixture;
         const subject = {
+            ...WALK_HELPERS,
             anchors: { sign: { x: 340, y: 344 } }, textures: { exists: () => true },
             add: { image: (x: number, y: number, key: string) => {
                 sign = new LightingSpriteFixture(textureFixture(key, 40, 40)).setPosition(x, y);
@@ -299,6 +307,7 @@ describe('plot lighting lifecycle', () => {
         let refresh!: () => void;
         const destroy = vi.fn(), redraw = vi.fn().mockResolvedValue(undefined);
         const subject = {
+            ...WALK_HELPERS,
             visits: { snapshot: vi.fn() }, editor: { rooms: vi.fn(), tier: vi.fn() },
             terrains: { house: vi.fn(), heroTent: vi.fn(), def: vi.fn() },
             sceneEffect: (callback: () => void) => { refresh = callback; return { destroy: vi.fn() }; },
@@ -355,6 +364,7 @@ describe('plot lighting lifecycle', () => {
         const night = sprite.tintTopLeft;
         expect(night).not.toBe(0xffffff);
         const subject = {
+            ...WALK_HELPERS,
             suspendOutdoorLighting: () => lighting.suspend(), resumeOutdoorLighting: () => lighting.resume(),
             scene: { isActive: () => true }, roomScene: false, departing: true, restaging: true,
             player: { inputLocked: true }, cameras: { main: { fadeIn: vi.fn() } },
@@ -382,6 +392,7 @@ describe('plot lighting lifecycle', () => {
         const order: string[] = [];
         const fade = deferred();
         const subject = {
+            ...WALK_HELPERS,
             suspendOutdoorLighting: () => order.push('suspend'), resumeOutdoorLighting: () => order.push('resume'),
             scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
             cameras: { main: { fadeIn: vi.fn() } },
@@ -403,11 +414,12 @@ describe('plot lighting lifecycle', () => {
     it('keeps successful entry suspended and never resumes outdoor lighting on a failed room exit', async () => {
         const suspend = vi.fn(), resume = vi.fn();
         const subject = {
+            ...WALK_HELPERS,
             suspendOutdoorLighting: suspend, resumeOutdoorLighting: resume,
             scene: { isActive: () => true }, roomScene: false, player: { inputLocked: true },
             cameras: { main: { fadeIn: vi.fn() } }, editor: { setInsideHouse: vi.fn() },
             visits: { readOnly: () => false }, houseOpen: true, lotView: () => null,
-            viewRoom: () => undefined, home3dWalk: { enterRoom: vi.fn() },
+            viewRoom: () => undefined, home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined },
             attachCamp3d: vi.fn(),
         };
         await methods.handoffInterior.call(subject, () => Promise.resolve(), () => {}, () => Promise.resolve());
@@ -421,6 +433,7 @@ describe('plot lighting lifecycle', () => {
     it('suspends before loading or staging a room, including failed mounts', async () => {
         const order: string[] = [];
         const subject = {
+            ...WALK_HELPERS,
             suspendOutdoorLighting: () => order.push('suspend'), player: { inputLocked: false },
             viewRoom: () => undefined, loadShadowArt: () => Promise.reject(new Error('load')),
             teardownInterior: () => order.push('teardown'), scene: { isActive: () => true },
@@ -458,9 +471,10 @@ describe('plot lighting lifecycle', () => {
         const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown').mockImplementation(() => {});
         const suspend = vi.fn();
         const subject = {
+            ...WALK_HELPERS,
             suspendOutdoorLighting: suspend, structureLoad: 0, restaging: true,
             editor: { setInsideHouse: vi.fn() },
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
             teardownInterior: () => { throw new Error('destroyed room'); },
         };
         expect(() => methods.onShutdown.call(subject)).toThrow('destroyed room');
@@ -507,6 +521,7 @@ describe('the authored V2 house on the plot', () => {
         const live = opts.live ?? ACCEPTED_ENTRIES;
         const loaded = [DAY];
         const subject = {
+            ...WALK_HELPERS,
             sheetLoader: {
                 get: (_category: string, key: string) => live.find(entry => entry.key === key),
                 textureKey: (_category: string, key: string) => key,
@@ -546,6 +561,7 @@ describe('the authored V2 house on the plot', () => {
             const houseVisuals = new HouseVisualController({ now: () => 0, reducedMotion: () => false });
             const attach = vi.spyOn(houseVisuals, 'attach');
             const subject = {
+                ...WALK_HELPERS,
                 structureLoad: 0, structureSprite: undefined as LightingSpriteFixture | undefined,
                 houseVisuals,
                 anchors: { door: { x: 200, y: 300 } }, viewStructure: () => V2,

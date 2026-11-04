@@ -6,6 +6,7 @@ import { bounded } from '../base/camera-fade';
 import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../base/story-backdrops';
 import type { BackdropPoint, HeldBlack } from '../base/story-staging';
 import { stageDirection } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { dungeonActorDepth } from '../../../shared/lib/dungeon/dungeon-depth';
 
 /**
  * The Keeper scene (doc 13 §11 "Keeper moods", doc 61 §5 item 15, owner
@@ -119,10 +120,12 @@ export type KeeperCueDirection = { white: boolean } | { music: string | null } |
  *   credits, Mt. Faraway's sea. A painting that has not loaded is plain
  *   black, as before.
  * - `{ prop }` lays a staged object down for the rest of the block: on the
- *   painting at `at` (painting pixels) while one shows, else in the room
- *   where the Keeper stands (`'keeper'`, the default: a mask left where its
- *   friend stood) or over the hero's head (`'hero'`: the Stellar Lamp,
- *   given). It goes at the block's end (the team picks it up).
+ *   painting at `at` (painting pixels) while one shows, else in the room a
+ *   step in front of the Keeper (`'keeper'`, the default: Calyrex's table,
+ *   Ogerpon's bush), a step ahead of the hero once the Keeper has gone (a
+ *   mask left where its friend stood), or over the hero's head (`'hero'`:
+ *   the Stellar Lamp, given). It goes at the block's end (the team picks it
+ *   up).
  * - `{ cameo }` pins a species' sprite over the painting (Lugia, far below
  *   over the sea), gliding to `to` over `ms` when given. Nothing on plain
  *   black.
@@ -563,7 +566,7 @@ async function fadeProps(ctx: BossEncounterContext, props: Phaser.GameObjects.Im
 
 /** The depth a room prop draws at: over the floor and the actors, under the dialog's own staging. */
 const KEEPER_PROP_DEPTH = 8000;
-/** A step ahead of the hero, in room px: where a prop lies once the Keeper has gone. */
+/** A step, in room px: a prop stands this far in front of the Keeper, or (it has gone) ahead of the hero. */
 const KEEPER_PROP_STEP_PX = 20;
 
 /**
@@ -586,17 +589,22 @@ async function layProp(
     const hero = ctx.player.sprite;
     // Over the hero's head for a gift; else where the Keeper stands, or (it
     // has gone) on the ground a step ahead of the hero.
+    const keeper = entry.at === 'hero' ? null : stage?.positionOf('keeper');
     const point =
         entry.at === 'hero'
             ? { x: hero.x, y: hero.y - (hero.displayHeight || 24) }
-            : (stage?.positionOf('keeper') ?? { x: hero.x, y: hero.y - KEEPER_PROP_STEP_PX });
+            : keeper
+              ? { x: keeper.x, y: keeper.y + KEEPER_PROP_STEP_PX }
+              : { x: hero.x, y: hero.y - KEEPER_PROP_STEP_PX };
+    // Its bottom on the ground it stands on, sorted with the actors by that
+    // ground (a table in front of the Keeper hides its feet, not its face);
+    // over the hero's head, above everyone.
     const image = ctx.scene.add
         .image(point.x, point.y, storyPropTextureKey(entry.prop))
+        .setOrigin(0.5, 1)
         .setAngle(entry.angle ?? 0)
-        .setDepth(KEEPER_PROP_DEPTH)
+        .setDepth(entry.at === 'hero' ? KEEPER_PROP_DEPTH : dungeonActorDepth(point.y))
         .setAlpha(0);
-    // Its bottom on the ground it lies on (or the hero's head it sits over).
-    image.setOrigin(0.5, 1);
     await new Promise<void>(resolve => {
         ctx.scene.tweens.add({ targets: image, alpha: 1, duration: 300, onComplete: () => resolve() });
     });

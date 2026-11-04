@@ -199,17 +199,17 @@ import type { PlaceRequest } from './place-requests';
 
             .banner {
                 position: relative;
-                padding: 8px;
-                margin-bottom: 6px;
+                padding: var(--ui-space-4);
+                margin-bottom: var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 6px;
+                border-radius: calc(6px * var(--ui-chrome, 1));
                 background: linear-gradient(180deg, rgba(255, 213, 79, 0.16), rgba(255, 255, 255, 0.04));
             }
 
             .banner-icon {
                 position: absolute;
-                top: 6px;
-                right: 6px;
+                top: var(--ui-space-3);
+                right: var(--ui-space-3);
             }
 
             .banner[data-kind='raid'] {
@@ -233,16 +233,16 @@ import type { PlaceRequest } from './place-requests';
             .kickers {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 4px;
-                margin-bottom: 4px;
-                padding-right: 36px;
+                gap: var(--ui-space-2);
+                margin-bottom: var(--ui-space-2);
+                padding-right: calc(36px * var(--ui-chrome, 1));
             }
 
             /* A word in a pill. The word is the meaning (1.4.1); the gold
                edge only adds. Dark text on gold is 4.5:1+ (the reference's
                STORY / CURRENT CHAPTER chips). */
             .kicker {
-                padding: 2px 8px;
+                padding: var(--ui-space-1) var(--ui-space-4);
                 border-radius: 999px;
                 border: 1px solid var(--pmd-gold-bright);
                 color: var(--pmd-gold-bright);
@@ -254,35 +254,35 @@ import type { PlaceRequest } from './place-requests';
 
             .banner-title {
                 margin: 0;
-                padding-right: 36px;
+                padding-right: calc(36px * var(--ui-chrome, 1));
                 font-size: 17px;
                 line-height: 1.1;
                 color: var(--pmd-gold-bright);
             }
 
             .banner-subtitle {
-                margin: 4px 0 0;
+                margin: var(--ui-space-2) 0 0;
                 opacity: 0.85;
             }
 
             .lines li {
-                margin-bottom: 4px;
+                margin-bottom: var(--ui-space-2);
             }
 
             .tiles {
                 display: grid;
                 grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-                gap: 4px;
-                margin-bottom: 6px;
+                gap: var(--ui-space-2);
+                margin-bottom: var(--ui-space-3);
             }
 
             .tile {
                 display: flex;
                 align-items: center;
-                gap: 6px;
-                padding: 3px 6px;
+                gap: var(--ui-space-3);
+                padding: calc(3px * var(--ui-chrome, 1)) var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.22);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(255, 255, 255, 0.05);
             }
 
@@ -311,15 +311,15 @@ import type { PlaceRequest } from './place-requests';
             .flags {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px;
-                margin-bottom: 10px;
+                gap: var(--ui-space-3);
+                margin-bottom: calc(10px * var(--ui-chrome, 1));
             }
 
             .flag {
                 display: inline-flex;
                 align-items: center;
-                gap: 6px;
-                padding: 3px 10px;
+                gap: var(--ui-space-3);
+                padding: calc(3px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
                 border: 1px solid rgba(255, 255, 255, 0.3);
                 border-radius: 999px;
                 font-size: 12px;
@@ -332,29 +332,29 @@ import type { PlaceRequest } from './place-requests';
             .actions {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 8px;
-                margin-bottom: 10px;
+                gap: var(--ui-space-4);
+                margin-bottom: calc(10px * var(--ui-chrome, 1));
             }
 
             .actions button {
-                min-height: 44px;
-                padding: 6px 14px;
+                min-height: max(var(--ui-target-min), calc(44px * var(--ui-chrome, 1)));
+                padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
             }
 
             .place-requests {
                 list-style: none;
-                margin: 0 0 8px;
+                margin: 0 0 var(--ui-space-4);
                 padding: 0;
             }
 
             .request {
                 width: 100%;
-                min-height: 44px;
+                min-height: max(var(--ui-target-min), calc(44px * var(--ui-chrome, 1)));
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                margin-bottom: 4px;
-                padding: 6px 8px;
+                gap: var(--ui-space-4);
+                margin-bottom: var(--ui-space-2);
+                padding: var(--ui-space-3) var(--ui-space-4);
                 text-align: left;
                 font: inherit;
             }
@@ -386,7 +386,7 @@ import type { PlaceRequest } from './place-requests';
             .request-state {
                 flex: none;
                 font-size: 11px;
-                padding: 1px 6px;
+                padding: 1px var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.3);
                 border-radius: 999px;
             }
@@ -397,7 +397,7 @@ import type { PlaceRequest } from './place-requests';
             }
 
             .section {
-                margin: 8px 0 4px;
+                margin: var(--ui-space-4) 0 var(--ui-space-2);
                 font-size: 12px;
                 letter-spacing: 0.06em;
                 text-transform: uppercase;
@@ -407,10 +407,10 @@ import type { PlaceRequest } from './place-requests';
             .quest {
                 display: flex;
                 flex-direction: column;
-                padding: 6px 8px;
-                margin-bottom: 4px;
+                padding: var(--ui-space-3) var(--ui-space-4);
+                margin-bottom: var(--ui-space-2);
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
             }
 
             .quest-detail {
@@ -419,24 +419,24 @@ import type { PlaceRequest } from './place-requests';
             }
 
             .take-quests {
-                margin: 4px 0 8px;
-                padding: 6px 12px;
+                margin: var(--ui-space-2) 0 var(--ui-space-4);
+                padding: var(--ui-space-3) var(--ui-space-5);
             }
 
             .rules {
-                margin: 0 0 8px;
-                padding-left: 18px;
+                margin: 0 0 var(--ui-space-4);
+                padding-left: calc(18px * var(--ui-chrome, 1));
                 font-size: 12px;
             }
 
             .rules li {
-                margin-bottom: 2px;
+                margin-bottom: var(--ui-space-1);
             }
 
             .note,
             .notice,
             .empty {
-                margin: 0 0 8px;
+                margin: 0 0 var(--ui-space-4);
                 font-size: 12px;
                 color: var(--pmd-info);
             }

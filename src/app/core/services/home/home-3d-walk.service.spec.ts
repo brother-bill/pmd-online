@@ -72,6 +72,24 @@ describe('Home3dWalkService', () => {
         expect(localStorage.getItem(HOME_3D_WALK_HINT_KEY)).toBeNull();
     });
 
+    it('carries the camp\'s 3D through the door over a stored 2D room choice, for that visit only', async () => {
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
+        const { walk, preference, flush } = setup();
+        walk.carryThroughDoor('3d');
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        expect(walk.renderer()).toBe('3d');
+        // The stored choice is the player's, untouched by the walk in.
+        expect(preference.choice()).toBe('2d');
+        await walk.leaveRoom(true);
+        flush();
+        walk.enterRoom();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        expect(walk.renderer()).toBe('2d');
+    });
+
     it('never mounts the yard pane', () => {
         const { walk, room, sceneRoom, flush } = setup();
         room.set({ id: 'yard', w: 8, h: 6, placed: [] });

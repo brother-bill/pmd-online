@@ -212,6 +212,12 @@ ground's height plus `CAMP_3D.view.pivotRise` and calls `placeOrbitCamera`.
 It is a sibling of `home-3d-stage.config.ts` rather than a key in it, so the
 home's camera and this one never edit the same const (doc 58 §1.4's reason).
 
+**The camp passes its own numbers** (`CAMP_3D.camera`, owner 2026-11-04: "the
+camera can be positioned better"): pitch 1.04 (lower, after the slice's 1.1),
+start distance 8.5 under a 35° lens (was 6 under 40°), zoom 4–15, damping 5
+and a 0.35 dead zone for a softer follow, a 0.45 s turn. The stops, and so
+J/L3 and the turn keys, are the stage set's.
+
 ### 3.3 `PmdModelLibrary` and `MODEL_REGISTRY`
 
 `shared/lib/three/pmd-model-library.ts` and `shared/config/model-registry.ts`.
@@ -376,7 +382,7 @@ as solid.
 In 3D a walker passing through a house reads as broken. So on the terrains in
 `PLOT_PROP_COLLIDER_TERRAINS` (`camp-3d-pilot.config.ts`, Forest only),
 `plotPropColliders()` (`core/scenes/plot/plot-prop-colliders.ts`, pure, B3D-7,
-#1247) builds two families of box:
+#1247) builds three families of box:
 
 - **the house** (`houseColliderBoxes`): the rows above the doorway
   (`houseSolidBox`, the same box the yard refuses to pieces), and the doorway
@@ -387,7 +393,16 @@ In 3D a walker passing through a house reads as broken. So on the terrains in
 - **every standing yard piece** (`yardPieceBox`): one box from its rotated
   footprint, inset by `pieceInsetPx` (3). "Standing" (`isStandingPiece`)
   means `layer: 'object'` and not walkable. A floor tile, a rug, a flower bed
-  or a crop bed is walked over.
+  or a crop bed is walked over;
+- **the camp's own pieces** (`camp-dressing.config.ts`, owner 2026-11-04):
+  today the Forest's campfire, two cells right and three down from the door
+  cell at every tier. It is a yard furniture row with an instance id
+  `dressing:<id>`, never saved: `PlotScene` draws it with `drawPlacedItem`,
+  refuses its cells to new pieces, and hands the kept ones to the 3D view
+  as `PlotFacts.dressing`, which stands them on their model slot with a
+  `CampFire` (light, flames, embers, smoke; Medium and up) on top. It
+  yields to an owner's piece already on its cells and to the route guard,
+  and then it is neither drawn nor solid in either view.
 
 **They are live in both views at once**, whether or not `CAMP_3D_TERRAINS`
 lists the camp. The 3D view draws the 2D walker, so a box that only one view
@@ -484,7 +499,14 @@ to the CDN. The spec refuses a shipped row with no credit.
 
 ### 7.1 The operator's list (Tripo3D), by slot id
 
-All 142 rows are `placeholder` on `main`.
+**Shipped (2026-11-04, tiered, staged in
+`~/pokemon-assets/pipeline/staging-story-2026-11/models/` until the upload):**
+`house_tent_mudkip` (new Tripo model from the tent's own sprite, 65 credits;
+its door came out facing +x, so -90° of yaw is baked into the three tiers' root
+node, as the pilot bakes its yaw fixes),
+`house_house`, `well`, `stump_table`, `barrel` and `campfire` (the slice's
+masters and tiers). A starter tent ships as `starterTent('<id>', <base>)`, the
+size the same for every one. The lists below are as they were before.
 
 **Drafted, not shipped (27).** A Tripo model exists on the pilot branch
 (`pilot/camp-3d-tripo-models`, draft PR #1243,

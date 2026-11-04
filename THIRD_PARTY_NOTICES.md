@@ -138,8 +138,16 @@ The credit here is given anyway.
 | Marowak's Colosseum building | PixelLab, with the Guild Grounds' own buildings as the style reference | 1 | `feature/district/colosseum-facade.png` |
 | Pokémon Square at native density (a dev-mode preview, not the square everyone walks on) and its animated lamp posts and flower beds | PixelLab Pro Flash, painting tile by tile over an enlargement of the Red Rescue Team square above, so the layout and landmarks stay the original game's; the lamp and flowers with PixelLab's object and animation tools. Its cloud shadows are drawn by a script | 2 + 2 | `feature/hub-world/square-v2.png`, `square-v2-above.png`, `feature/hub-world/decor/` |
 
-No 3D model made with a generator is in the game. Tripo is planned for a few
-pieces and parked (design doc 58).
+Tripo3D (https://www.tripo3d.ai) is an AI 3D-model generator. Each model
+below was made for this project by its operator: a picture of the piece
+redrawn with Tripo's image tool, then turned into a model, then cut down to
+three sizes for the video settings. Mudkip's tent keeps its sprite's
+PixelLab credit above, and Mudkip's design is The Pokémon Company's.
+
+| Model | Made with | Pieces | Where it is |
+|---|---|---|---|
+| The Forest camp's house, well, stump table, barrel and campfire ring (the camp's 3D vertical slice) | Tripo3D, redrawn from the owner's camp concept paintings | 5 | `models/` on the CDN, listed in `src/app/shared/config/model-registry.ts` |
+| Mudkip's starter tent | Tripo3D, redrawn from its own PixelLab sprite in the concept paintings' style | 1 | `models/house_tent_mudkip.*.glb` |
 
 ## Explorers of Sky map backgrounds
 

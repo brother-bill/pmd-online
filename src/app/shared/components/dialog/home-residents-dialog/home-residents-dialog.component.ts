@@ -314,14 +314,14 @@ type ResidentSide = 'here' | 'waiting';
             }
 
             .count {
-                margin: 2px 0 6px;
+                margin: var(--ui-space-1) 0 var(--ui-space-3);
                 color: var(--pmd-gold-bright);
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
             .tabs {
                 display: block;
-                margin-bottom: 6px;
+                margin-bottom: var(--ui-space-3);
             }
 
             .pane {
@@ -409,7 +409,7 @@ type ResidentSide = 'here' | 'waiting';
                    the band it needs and the audit has nothing to argue with. */
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
                 cursor: pointer;
@@ -451,7 +451,7 @@ type ResidentSide = 'here' | 'waiting';
                 bottom: 0;
                 padding: 0 1px;
                 background: rgba(0, 0, 0, 0.65);
-                border-radius: 2px;
+                border-radius: calc(2px * var(--ui-chrome, 1));
                 font-size: calc(9px * var(--ui-font-scale, 1));
                 line-height: 1.1;
                 color: #ffe082;
@@ -469,12 +469,12 @@ type ResidentSide = 'here' | 'waiting';
                 z-index: 2;
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 box-sizing: border-box;
-                padding: 8px 10px;
+                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
                 background: rgba(12, 18, 38, 0.98);
                 border: 1px solid var(--pmd-gold, #d4af37);
-                border-radius: 6px;
+                border-radius: calc(6px * var(--ui-chrome, 1));
             }
 
             /* Top-right, out of the content's way, and a real named button:
@@ -495,7 +495,7 @@ type ResidentSide = 'here' | 'waiting';
             .panel-head {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
             }
 
             .portrait.large {
@@ -507,7 +507,7 @@ type ResidentSide = 'here' | 'waiting';
                 width: calc(56px * var(--ui-font-scale, 1));
                 height: calc(56px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
                 image-rendering: pixelated;
             }
@@ -523,7 +523,7 @@ type ResidentSide = 'here' | 'waiting';
             }
 
             .panel-sub {
-                margin: 2px 0 0;
+                margin: var(--ui-space-1) 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 opacity: 0.85;
@@ -532,7 +532,7 @@ type ResidentSide = 'here' | 'waiting';
             .panel-actions {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px;
+                gap: var(--ui-space-3);
             }
 
             .footer {
@@ -543,9 +543,8 @@ type ResidentSide = 'here' | 'waiting';
             .foot-row {
                 display: flex;
                 align-items: center;
-                margin-top: 4px;
-                padding-top: 4px;
-                border-top: 1px solid rgba(255, 255, 255, 0.25);
+                /* No rule of its own above it: the frame's foot band draws
+                   the divider and the padding (a second hr here doubled it). */
             }
 
             /* ONE line, reserved so the grid above does not resize on every
@@ -571,8 +570,8 @@ type ResidentSide = 'here' | 'waiting';
                out of the grid's measurement (doc 29 §6.1). */
             .info.info-top {
                 flex: 0 0 auto;
-                margin-bottom: 4px;
-                padding-bottom: 4px;
+                margin-bottom: var(--ui-space-2);
+                padding-bottom: var(--ui-space-2);
                 border-bottom: 1px solid rgba(255, 255, 255, 0.25);
             }
 
@@ -581,7 +580,7 @@ type ResidentSide = 'here' | 'waiting';
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size (ui-scale.config.ts). */
                 line-height: 1;
-                padding: 6px 12px;
+                padding: var(--ui-space-3) var(--ui-space-5);
             }
 
             /* The refusal is said out loud by moveIn() when pressed; the
@@ -592,7 +591,7 @@ type ResidentSide = 'here' | 'waiting';
             }
 
             .notice {
-                margin: 6px 0 0;
+                margin: var(--ui-space-3) 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 color: var(--pmd-info);

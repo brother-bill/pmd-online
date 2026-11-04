@@ -111,7 +111,8 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
     ],
     challenge: [k(`${C}.challenge.1`)],
     outro: [
-        // The meal.
+        // The meal, at the harvest table (a staged prop, art pass 2).
+        { prop: 'harvestTable' },
         narrator(`${C}.meal.0`),
         k(`${C}.meal.1`, 'Happy'),
         narrator(`${C}.meal.2`),
@@ -334,7 +335,8 @@ const OG = firstScene('ogerpon');
  */
 export const OGERPON_FIRST: KeeperSceneSpec = {
     mood: 'unseen',
-    intro: [narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry')],
+    // The Hiding floor's peek, as a bush with the teal mask in it (art pass 2).
+    intro: [{ prop: 'maskBush' }, narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry')],
     challenge: [k(`${OG}.challenge.1`, 'Worried')],
     outro: [
         hero(`${OG}.outro.1`),

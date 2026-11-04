@@ -22,6 +22,9 @@ export class FullViewHost {
     readonly isOpen = this._open.asReadonly();
 
     private waiters: (() => void)[] = [];
+    /** True once the mounted view has reported its first drawn frame (`reportDrawn`), since the last `open()`. */
+    private drawn = false;
+    private drawnWaiters: (() => void)[] = [];
     /** Mounted overlays; see `attach`. */
     private mounted = 0;
     private unmountWaiters: (() => void)[] = [];
@@ -34,6 +37,7 @@ export class FullViewHost {
      */
     open(): Promise<void> {
         const closed = new Promise<void>(resolve => this.waiters.push(resolve));
+        if (!this._open()) this.drawn = false;
         this._open.set(true);
         return closed;
     }
@@ -43,6 +47,9 @@ export class FullViewHost {
      * overlay's view has been destroyed, or at once when nothing was mounted.
      */
     close(): Promise<void> {
+        // Nothing will be drawn now: whoever waits on a first frame (a door's
+        // curtain, `whenDrawn`) stops waiting, and the 2D picture shows.
+        this.releaseDrawn();
         if (!this._open()) return this.unmounted();
         this._open.set(false);
         const settled = this.unmounted();
@@ -73,6 +80,34 @@ export class FullViewHost {
             this.unmountWaiters = [];
             for (const resolve of waiters) resolve();
         };
+    }
+
+    /**
+     * The mounted view has drawn its first frame (doc 66's door curtain, the
+     * 3D handover): whoever is holding a cover over the canvas may lift it.
+     */
+    reportDrawn(): void {
+        if (!this._open()) return;
+        this.drawn = true;
+        this.releaseDrawn();
+    }
+
+    /**
+     * Resolves once the view that is up (or about to come up) has drawn a
+     * frame, or the surface has been closed (a lost context, a toggle, a
+     * leave) — never left hanging on a view that will not draw. A caller
+     * that does not expect a view to open should not ask: this waits for the
+     * next `reportDrawn` or `close`, and holds its own time limit.
+     */
+    whenDrawn(): Promise<void> {
+        if (this.drawn && this._open()) return Promise.resolve();
+        return new Promise<void>(resolve => this.drawnWaiters.push(resolve));
+    }
+
+    private releaseDrawn(): void {
+        const waiters = this.drawnWaiters;
+        this.drawnWaiters = [];
+        for (const resolve of waiters) resolve();
     }
 
     private unmounted(): Promise<void> {

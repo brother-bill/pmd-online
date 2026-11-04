@@ -143,8 +143,8 @@ import type { SettingOutMember } from './setting-out';
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 4px 12px;
-                padding-top: 4px;
+                gap: var(--ui-space-2) var(--ui-space-5);
+                padding-top: var(--ui-space-2);
                 font-size: 11px;
                 line-height: 1.2;
             }
@@ -157,8 +157,8 @@ import type { SettingOutMember } from './setting-out';
             .heading {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px;
-                margin: 0 0 3px;
+                gap: var(--ui-space-3);
+                margin: 0 0 calc(3px * var(--ui-chrome, 1));
                 font-size: 10px;
             }
 
@@ -175,7 +175,7 @@ import type { SettingOutMember } from './setting-out';
             .members {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px;
+                gap: var(--ui-space-3);
                 list-style: none;
                 margin: 0;
                 padding: 0;
@@ -184,11 +184,11 @@ import type { SettingOutMember } from './setting-out';
             .member {
                 display: flex;
                 align-items: center;
-                gap: 6px;
+                gap: var(--ui-space-3);
                 min-width: 0;
-                padding: 2px 6px 2px 2px;
+                padding: var(--ui-space-1) var(--ui-space-3) var(--ui-space-1) var(--ui-space-1);
                 border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(255, 255, 255, 0.05);
             }
 
@@ -200,8 +200,8 @@ import type { SettingOutMember } from './setting-out';
 
             .face {
                 flex: none;
-                width: 28px;
-                height: 28px;
+                width: calc(28px * var(--ui-chrome, 1));
+                height: calc(28px * var(--ui-chrome, 1));
             }
 
             .invite-face {
@@ -231,9 +231,9 @@ import type { SettingOutMember } from './setting-out';
             .under-level {
                 flex: 1 1 100%;
                 margin: 0;
-                padding: 3px 6px;
+                padding: calc(3px * var(--ui-chrome, 1)) var(--ui-space-3);
                 border: 1px solid var(--pmd-gold, rgba(255, 213, 79, 0.6));
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(255, 213, 79, 0.12);
                 color: var(--pmd-gold-bright);
             }
@@ -242,13 +242,13 @@ import type { SettingOutMember } from './setting-out';
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: 6px;
+                gap: var(--ui-space-3);
                 margin-left: auto;
             }
 
             .action {
-                min-height: 28px;
-                padding: 5px 12px;
+                min-height: max(var(--ui-target-min), calc(28px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-5);
                 font-size: 12px;
             }
 
@@ -256,7 +256,7 @@ import type { SettingOutMember } from './setting-out';
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                gap: 6px;
+                gap: var(--ui-space-3);
                 min-width: 104px;
                 font-size: 14px;
             }
@@ -269,7 +269,7 @@ import type { SettingOutMember } from './setting-out';
             }
 
             .hint {
-                margin-left: 4px;
+                margin-left: var(--ui-space-2);
                 opacity: 0.75;
                 font-size: 11px;
             }
@@ -297,13 +297,13 @@ import type { SettingOutMember } from './setting-out';
                sets out (each card's words stay for a screen reader), and the
                buttons keep a 2.5.8 target. */
             :host([data-compact]) {
-                padding-top: 2px;
+                padding-top: var(--ui-space-1);
             }
 
             :host([data-compact]) .setting-out {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
             }
 
             :host([data-compact]) .heading {
@@ -326,13 +326,13 @@ import type { SettingOutMember } from './setting-out';
             }
 
             :host([data-compact]) .face {
-                width: 24px;
-                height: 24px;
+                width: var(--ui-icon-md);
+                height: var(--ui-icon-md);
             }
 
             :host([data-compact]) .action {
-                min-height: 28px;
-                padding: 5px 10px;
+                min-height: max(var(--ui-target-min), calc(28px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
             }
         `,
     ],

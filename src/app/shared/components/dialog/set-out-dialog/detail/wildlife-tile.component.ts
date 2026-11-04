@@ -41,11 +41,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
                 position: relative;
                 display: inline-grid;
                 place-items: center;
-                width: 44px;
-                height: 44px;
+                width: var(--ui-icon-cell);
+                height: var(--ui-icon-cell);
                 box-sizing: border-box;
                 border: 1px solid rgba(255, 255, 255, 0.28);
-                border-radius: 6px;
+                border-radius: calc(6px * var(--ui-chrome, 1));
                 background: rgba(0, 0, 0, 0.3);
                 line-height: 1;
             }
@@ -55,10 +55,10 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
             }
 
             .face {
-                width: 40px;
-                height: 40px;
+                width: calc(40px * var(--ui-chrome, 1));
+                height: calc(40px * var(--ui-chrome, 1));
                 image-rendering: pixelated;
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
             }
 
             .mark {
@@ -74,8 +74,8 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
             /* The shimmer stops under reduced motion (doc 69 §6.3). */
             .skeleton {
-                width: 32px;
-                height: 32px;
+                width: var(--ui-icon-lg);
+                height: var(--ui-icon-lg);
                 border-radius: 50%;
                 background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
                 background-size: 200% 100%;

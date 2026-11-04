@@ -6,7 +6,6 @@ import {
     WORLD_MAP_EMBLEM_KEYS,
     WORLD_MAP_NODES,
     WORLD_MAP_ROOT,
-    worldMapCardPlacement,
     worldMapCurrentRegion,
     worldMapEdges,
     worldMapFit,
@@ -28,20 +27,9 @@ interface Rect {
     h: number;
 }
 
-function intersects(a: Rect, b: Rect): boolean {
-    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
 function hitBox(node: { x: number; y: number }): Rect {
     const half = WORLD_MAP.hitBox / 2;
     return { x: node.x - half, y: node.y - half, w: WORLD_MAP.hitBox, h: WORLD_MAP.hitBox };
-}
-
-function labelBox(node: { x: number; y: number; label: 'above' | 'below' }): Rect {
-    const { w, h, gap } = WORLD_MAP.labelBox;
-    const half = WORLD_MAP.hitBox / 2;
-    const y = node.label === 'below' ? node.y + half + gap : node.y - half - gap - h;
-    return { x: node.x - w / 2, y, w, h };
 }
 
 const REGION_NODES = WORLD_MAP_NODES.filter(node => node.kind === 'region');
@@ -143,55 +131,6 @@ describe('world-map.config (doc 41 §2.4)', () => {
         );
         for (const key of WORLD_MAP_EMBLEM_KEYS) expect(REGION_ICON_IDS).toContain(key);
     });
-
-    it('7. no hit box, label box or spur pip intersects the reserved card rect', () => {
-        const card = WORLD_MAP.cardRect;
-        for (const node of WORLD_MAP_NODES) {
-            expect(intersects(hitBox(node), card), `${node.id} hit box`).toBe(false);
-            expect(intersects(labelBox(node), card), `${node.id} label`).toBe(false);
-            if (node.spur) {
-                const pip = { x: node.x + node.spur[0] - 12, y: node.y + node.spur[1] - 12, w: 24, h: 24 };
-                expect(intersects(pip, card), `${node.id} spur`).toBe(false);
-            }
-        }
-    });
-
-    it('7a. the card clears the chat pill on the design canvas', () => {
-        const card = WORLD_MAP.cardRect;
-        expect(WORLD_MAP.stageH - (card.y + card.h)).toBeGreaterThanOrEqual(WORLD_MAP.pillClearance);
-    });
-
-    it.each(CONTAINERS)(
-        '7c. %ix%i: however far the pill lifts the card, it lands on no node or label',
-        (w, h) => {
-            const card = WORLD_MAP.cardRect;
-            for (const pref of [0.75, 1, 2]) {
-                const vars = computeUiScaleVars(w, h, pref);
-                const scale = Number(vars['--ui-scale']);
-                const boxW = parseFloat(vars['--ui-box-w']);
-                const boxH = parseFloat(vars['--ui-box-h']);
-                const placement = worldMapCardPlacement(boxW, boxH, scale);
-                const fit = worldMapFit(boxW, boxH);
-                const stageBottom = worldMapOffset(boxW, boxH).y + WORLD_MAP.stageH * fit;
-                if (placement.dock === 'below') {
-                    // Off the stage entirely: below its bottom edge.
-                    expect(placement.top).toBeGreaterThanOrEqual(stageBottom);
-                    continue;
-                }
-                // The card's bottom clears the pill in REAL px…
-                expect(placement.bottom * scale).toBeGreaterThanOrEqual(WORLD_MAP.pillClearance - 1e-6);
-                // …and the lift, in stage units, keeps the rect off every label.
-                const rectBottom =
-                    boxH - ((card.y + card.h) * fit + worldMapOffset(boxW, boxH).y);
-                const lift = (placement.bottom - rectBottom) / fit;
-                const lifted = { ...card, y: card.y - lift };
-                for (const node of WORLD_MAP_NODES) {
-                    expect(intersects(hitBox(node), lifted), `${node.id} box @${pref}`).toBe(false);
-                    expect(intersects(labelBox(node), lifted), `${node.id} label @${pref}`).toBe(false);
-                }
-            }
-        },
-    );
 
     it('7b. a spur is drawn exactly where the region has a lateral route, and lands on no node', () => {
         for (const node of REGION_NODES) {

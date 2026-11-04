@@ -1214,13 +1214,18 @@ Still owed (everything below is staged over black or on the square):
 
 - **Inverted graypatch** (item 11): Giratina's arena is not inverted or
   rotated; the narrator describes it and the hanging things, the door
-  included.
+  included. Since art pass 2 (2026-11-04) the intro plays over the
+  `inverted-world` painting (doc 68 §3.2), the door hanging in it.
 - **Sky of wells** (item 12): told by the narrator; no sky layer, no online
   pulses.
 - **Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as Vow 1 is.
 - **Observatory map** (item 2): A3-7a plays over black from the square with a
   cold flare; A3-7c under a dawn grade on the square. Cubchoo and Deino are
-  narrated.
+  narrated. **Since art pass 2 (2026-11-04)** the Observatory is a walkable
+  region map (`ObservatoryScene`, the Northern Reach's Visit;
+  `feature/region/observatory.png`, drawn after the A3-7a backdrop) with
+  Cubchoo at the map wall and Deino at the fire; the beats still play from
+  the square (moving their home onto the map is the next step).
 - **The summit** (A3-7d, A3-7e): Kyurem's scene narrates Alakazam and
   Tyranitar (no cast staged on the boss floor). A3-7e plays on the next
   square entry over black and grey. "Silenced mid-sentence" (item 14) is

@@ -54,11 +54,12 @@ export const CAMP_3D = {
     },
     /**
      * The camp scene (`Camp3dScene`): its lens, and the lift of what lies
-     * flat on the ground. The lens is the home view's, with a far plane
-     * past the farthest draw distance (Ultra's 130 units and its fog).
+     * flat on the ground. The lens is the slice's 35° (narrower than the
+     * home view's 40, for its hero shots), with a far plane past the
+     * farthest draw distance (Ultra's 130 units and its fog).
      */
     view: {
-        cameraFovDeg: 40,
+        cameraFovDeg: 35,
         cameraNear: 0.05,
         cameraFar: 320,
         /** The camera's pivot, this far over the ground under it. */
@@ -71,6 +72,67 @@ export const CAMP_3D = {
          * its width in painting px.
          */
         pickupStandIn: { px: 10, colour: 0x9a6b3f },
+    },
+    /**
+     * The camp's camera (`StageSetCamera`, owner 2026-11-04: "the camera can
+     * be positioned better"): the slice's hero shots, lower and closer than
+     * the stage set's default, framing the walker with the tent and the
+     * campfire. The pitch is the slice's game camera (1.1 from straight
+     * down) eased back a touch so the yard still reads; the follow is
+     * softer and its dead zone smaller, so the frame drifts after the
+     * walker instead of snapping. Zoom is clamped so the tent never fills
+     * the screen and the far side of the camp is never the whole picture.
+     * The stops are the stage set's, and so are J/L3 and the turn keys.
+     */
+    camera: {
+        pitch: 1.04,
+        stops: [-0.4, 0, 0.4],
+        startAzimuth: 0,
+        startDistance: 8.5,
+        minDistance: 4,
+        maxDistance: 15,
+        zoomPerWheelPx: 0.001,
+        zoomPerPress: 1,
+        damping: 5,
+        followDeadZone: 0.35,
+        turnSec: 0.45,
+    },
+    /**
+     * Keeping the lens out of the forest (owner playtest 2026-11-04: a turn
+     * from the east road put it inside a conifer, a flat green frame).
+     * `arm` (`clearArm`, camp-3d-camera-clear.ts): the arm from the leader
+     * to the lens shortens until the lens stands `margin` clear of every
+     * tree and bush, never below `minLength`; it eases back out at
+     * `easeOut` (1/s) and snaps in. `fade` (the foliage shader's dither,
+     * camp-3d-materials.ts): a plant fragment fades out from `nearTo` to
+     * `nearFrom` units from the lens, and inside the `radius` capsule from
+     * the lens to the leader, except the last `focusGap` units at the
+     * leader, so the cover he stands in stays.
+     */
+    cameraClear: {
+        arm: { margin: 0.45, minLength: 1.6, easeOut: 4 },
+        fade: { nearFrom: 1.8, nearTo: 0.7, radius: 1.1, focusGap: 1.3 },
+    },
+    /**
+     * The campfire's fire (`CampFire`, owner 2026-11-04): the slice's,
+     * value for value, scaled by `scale` from its 1.35-unit ring to the
+     * camp's 0.8 one. `fromDensity`: lit (point light, flames, embers,
+     * smoke) from this much ground cover up: Medium (0.6) and higher; Low
+     * (0.35) shows the glow alone. Ground cover is the video setting that
+     * already says "this device can afford the extra draws", so a Custom
+     * slider set below it puts the fire out with the grass. `timeFactor`: the light by time of day.
+     * `baseLift`: the flames' base over the ground, on the ring's logs.
+     */
+    fire: {
+        scale: 0.6,
+        fromDensity: 0.5,
+        baseLift: 0.08,
+        timeFactor: { day: 0.6, golden: 1, night: 1.5 },
+        light: { colour: 0xff8a3a, intensity: 3.2, distance: 7, decay: 1.8, lift: 0.6 },
+        flames: { count: 46, size: 0.32, rise: 0.75, speed: 1.3, spread: 0.06, radius: 0.16 },
+        embers: { count: 30, size: 0.05, rise: 2.4, speed: 0.35, spread: 0.5, radius: 0.16 },
+        smoke: { count: 16, size: 0.6, rise: 3.2, speed: 0.12, spread: 0.5, radius: 0.12, lift: 0.5 },
+        glow: { scale: 1.5, opacity: 0.4, lift: 0.35 },
     },
     /**
      * The look (ticket #3338): the camp vertical slice's lighting, sky, fog
@@ -346,12 +408,14 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 129,226 B
-     * (2026-11-02, #3303 step 7: the grass as its own module and the
-     * bench's memory; 128,664 B before, with B3D-12's cutscenes, and
-     * 126,136 B before the model library), rounded up to the next 5 KB;
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 133,279 B
+     * (2026-11-04: the campfire, the camera's clear arm and the foliage
+     * fade; 129,226 B on 2026-11-02, #3303 step 7, the grass as its own
+     * module and the bench's memory; 128,664 B before, with B3D-12's
+     * cutscenes, and 126,136 B before the model library), rounded up to
+     * the next 5 KB;
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 130 * 1024,
+    maxGzipBytes: 135 * 1024,
 } as const;

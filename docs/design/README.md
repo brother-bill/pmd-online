@@ -58,6 +58,26 @@ system, combat, enemy AI) to a full game: linear dungeon progression with legend
 bosses, team ranks, mission boards, story quests, recruitment, items, a living hub,
 account persistence, and same-dungeon multiplayer.
 
+## Existing work to check first
+
+Before building anything in these areas, look at the unmerged branches on
+`origin` that already hold work for it. Read the branch (`git log
+origin/main..<branch>`, `git diff origin/main...<branch>`) and build on it or
+say in your handoff why not.
+
+| Branch | What it holds |
+|---|---|
+| `origin/pilot/camp-3d-tripo-models` | The Forest camp in 3D, not wired into the game: `docs/art/camp-3d-tripo-pilot/slice.html`, a three.js vertical slice (terrain, foliage, lighting, campfire, fishing water, Video settings, mechanics hooks), and the Tripo models for it (house, stump table, well, barrel, every Forest yard piece, scenery, gather pickups; 42 GLBs per its README, each with its reference redraw) plus a preview page and gallery. Nine commits, last 2026-11-02 (#3340, #3519). Check it before any camp 3D, foliage or Tripo model work |
+
+Checked 2026-11-04 over every `origin/pilot/*` and `origin/docs/*` branch.
+The other `docs/*` branches (`agents-owner-gate`,
+`art-ships-without-owner-review`, `doc-58-home-3d`, `faq-direct-links`,
+`merge-is-not-an-owner-step`, and the fully merged `agents-md-mediabot`,
+`colosseum-design`, `film-cache-lifetime`, `refresh-shared-agent-instructions`)
+have no commit that is not already on `main` (`git cherry` reports each as
+applied), so there is nothing on them to check. Delete a row when its branch
+merges, and add one for each new pilot branch.
+
 ## Decisions already made (do not re-litigate)
 
 | Decision | Choice |

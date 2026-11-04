@@ -384,18 +384,23 @@ export function playLastlight(ctx: Act2SquareContext): Promise<void> {
     return toldOverBlack(ctx, [L.open, L.lamp, L.board], 'lastlight');
 }
 
-/** Where the three masks lie on Lastlight's road (painting px): stone-grey, blue, red, as the line names them. */
+/** Where the three masks lie before Kirlia's board on Lastlight's road (painting px): stone-grey, blue, red, as the line names them. */
 export const MASKS_ON_THE_ROAD = [
-    { prop: 'maskCornerstone', at: { x: 72, y: 134 } },
-    { prop: 'maskWellspring', at: { x: 102, y: 128 } },
-    { prop: 'maskHearthflame', at: { x: 132, y: 122 } },
+    // Clear of the story box, which covers the painting's bottom fifth.
+    { prop: 'maskCornerstone', at: { x: 52, y: 126 } },
+    { prop: 'maskWellspring', at: { x: 76, y: 128 } },
+    { prop: 'maskHearthflame', at: { x: 100, y: 126 } },
 ] as const;
+
+/** Kirlia's board on Lastlight's road (painting px), behind the masks. */
+export const LASTLIGHT_BOARD_AT = { x: 76, y: 98 } as const;
 
 /** After the third Path: Kirlia and the three masks, over Lastlight (black without it), the masks laid on the road. */
 export function playMasks(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.masks;
     return toldOverBlack(ctx, [L.open, L.talk], 'lastlight', (held, block) => {
         if (block !== 0) return;
+        void placeStoryProp(ctx.scene, held, 'lastlightBoard', LASTLIGHT_BOARD_AT, { inMs: 300 });
         for (const [i, mask] of MASKS_ON_THE_ROAD.entries()) {
             void placeStoryProp(ctx.scene, held, mask.prop, mask.at, { scale: 0.8, inMs: 400 + i * 350 });
         }

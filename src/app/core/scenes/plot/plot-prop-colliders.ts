@@ -28,6 +28,10 @@ import { houseSolidBox } from './base-ground';
  *  - **every standing yard piece**: one box inset from its footprint,
  *    `yardPieceBox`. Standing means `layer: 'object'`; a floor tile, a rug, a
  *    flower bed or a crop bed is walked over, as it is indoors.
+ *  - **the camp's own pieces** (`camp-dressing.config.ts`, the Forest's
+ *    campfire): the same box as a yard piece. One the owner's pieces already
+ *    cover yields to them, and one that would cut a route is dropped; a
+ *    dropped one is not drawn either, in either view.
  *
  * A yard has no door-path rule (`validatePlacement` skips it outdoors), so
  * the owner may put a crate on the porch. `plotPropColliders` is therefore
@@ -120,6 +124,8 @@ export interface PlotPropColliderInput {
     stations: readonly MapPoint[];
     /** The road home, which the walker's body must still be able to overlap. */
     exit?: MapRect;
+    /** The camp's own pieces on the yard grid (`campDressingItems`); absent, none. */
+    dressing?: readonly PlacedItem[];
 }
 
 export interface PlotPropColliders {
@@ -129,6 +135,8 @@ export interface PlotPropColliders {
     house: MapRect[];
     /** The pieces that went solid, in save order. */
     pieces: { instanceId: string; box: MapRect }[];
+    /** The camp's own pieces that stand (drawn and solid), in config order. */
+    dressing: { instanceId: string; box: MapRect }[];
     /** Standing pieces left walk-through because their box cuts a route. */
     skipped: string[];
 }
@@ -158,11 +166,24 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
     const goal = flood.routes([]);
     const house = houseBoxes.length > 0 && covers(flood.routes(houseBoxes), goal) ? houseBoxes : [];
 
+    // The camp's own pieces stand after the house and before the yard: one
+    // the owner's pieces already cover yields to them, and each is kept
+    // only if the routes survive it.
+    const dressing: { instanceId: string; box: MapRect }[] = [];
+    const fixed = [...house];
+    for (const item of input.dressing ?? []) {
+        const box = yardPieceBox(item, input.origin);
+        if (!box || input.placed.some(piece => footprintsOverlap(piece, item))) continue;
+        if (!covers(flood.routes([...fixed, box]), goal)) continue;
+        fixed.push(box);
+        dressing.push({ instanceId: item.instanceId, box });
+    }
+
     let pieces = candidates;
     const skipped: string[] = [];
-    if (candidates.length > 0 && !covers(flood.routes([...house, ...candidates.map(c => c.box)]), goal)) {
+    if (candidates.length > 0 && !covers(flood.routes([...fixed, ...candidates.map(c => c.box)]), goal)) {
         pieces = [];
-        const solid = [...house];
+        const solid = [...fixed];
         for (const candidate of candidates) {
             if (covers(flood.routes([...solid, candidate.box]), goal)) {
                 solid.push(candidate.box);
@@ -172,13 +193,24 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
             }
         }
     }
-    const boxes = [...house, ...pieces.map(piece => piece.box)];
+    const boxes = [...fixed, ...pieces.map(piece => piece.box)];
     return {
         colliders: boxes.map(box => ({ kind: 'rect', ...box })),
         house,
         pieces,
+        dressing,
         skipped,
     };
+}
+
+/** Do two placements' rotated footprints share a cell? */
+function footprintsOverlap(a: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot'>, b: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot'>): boolean {
+    const da = getFurnitureDef(a.furnitureId);
+    const db = getFurnitureDef(b.furnitureId);
+    if (!da || !db) return false;
+    const sa = rotatedFootprint(da, a.rot);
+    const sb = rotatedFootprint(db, b.rot);
+    return a.x < b.x + sb.w && b.x < a.x + sa.w && a.y < b.y + sb.h && b.y < a.y + sa.h;
 }
 
 /** Which routes are open: one flag per requirement, in a fixed order. */

@@ -66,6 +66,19 @@ describe('gateDetail', () => {
         expect(detail.flags[1].text).toBe(enInstant('set_out.detail.flag.monster_house'));
     });
 
+    it('a story descent says both lengths on the Floors tile, the full depth only once cleared (D16)', () => {
+        const ctx = infoContext({ storyDescentFloors: id => (id === TINY_WOODS.id ? 2 : null) });
+        const floors = (cleared: boolean) =>
+            entryInfo(ctx, { kind: 'dungeon', row: dungeonRow(rowContext(cleared), TINY_WOODS, 0) }).facts.find(
+                fact => fact.key === 'floors',
+            )!.value;
+        expect(floors(true)).toBe(
+            enInstant('dungeon_select.info.value.floors_story', { story: 2, total: TINY_WOODS.floors + 1 }),
+        );
+        expect(floors(false)).toBe(enInstant('dungeon_select.info.value.floors_story_hidden', { story: 2 }));
+        expect(floors(false)).not.toContain(String(TINY_WOODS.floors + 1));
+    });
+
     it('a dungeon holding an unplayed beat gets the Story kicker and flag', () => {
         const row = dungeonRow(rowContext(true), TINY_WOODS, 0);
         const info = entryInfo(infoContext(), { kind: 'dungeon', row });

@@ -173,7 +173,7 @@ describe('ControlsDialogComponent', () => {
         const zoomIn = h.row('3D camera: zoom in').textContent ?? '';
         expect(zoomIn).toContain('Keyboard: =');
         expect(zoomIn).toContain('Controller: Right trigger (RT)');
-        expect(h.row('3D camera: recentre').textContent).toContain('Keyboard: C');
+        expect(h.row('3D camera: recenter').textContent).toContain('Keyboard: C');
         expect(names).not.toContain('3D camera: look left');
         expect(names).not.toContain('3D camera: look right');
         // The camp's camera turns between its stops (ticket #3303, B3D-10):

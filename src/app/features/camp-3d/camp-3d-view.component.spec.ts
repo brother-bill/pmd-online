@@ -203,7 +203,7 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             button('story.home.view3d.camera.zoom-in').click();
             expect(camera.goal.dist).toBe(from - STAGE_SET_CAMERA.zoomPerPress);
             button('story.home.view3d.camera.zoom-out').click();
-            rig.el.querySelector<HTMLButtonElement>('.recentre')!.click();
+            rig.el.querySelector<HTMLButtonElement>('button[data-command="recentre"]')!.click();
             expect(camera.stop).toBe(start);
         });
 

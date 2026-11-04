@@ -1123,6 +1123,11 @@ export class PartySessionService {
             // REPLACE its STUN list: the spec's servers and nothing else.
             ...(testIce ? { rtcConfig: testIce } : {}),
             ...(observed ? { rtcPolyfill: observed } : {}),
+            // The inbound size bound (audit 2026-11-01 F1). Trystero refuses an
+            // offer past it from the size the sender declares, before it
+            // allocates or takes a chunk, and also caps all half-received
+            // transfers at once to it. `admittedOnly` is the second line.
+            maxReceiveBytes: BALANCE.partyMaxInboundBytes,
         };
         let room: Room;
         try {
@@ -1803,9 +1808,11 @@ export class PartySessionService {
      * It is also the size gate (audit 2026-11-01 F1): a message heavier than
      * `BALANCE.partyMaxInboundBytes` reaches no handler, and its sender is
      * refused for the rest of the session, an admitted one let go as if its
-     * link had left. No honest build sends one. The patched Trystero drops
-     * such a transmission before it is assembled; this is the line that
-     * still holds if that patch is ever lost on a version bump.
+     * link had left. No honest build sends one. Trystero itself refuses such
+     * a transmission before it is assembled (`maxReceiveBytes` in
+     * `joinParty`'s config, Trystero 0.26), so over the real transport this
+     * is the second line: it measures the decoded payload's JSON length, and
+     * it still holds if that option is ever dropped.
      *
      * The same Proxy is where the event log hears the party room (doc 51
      * §5): every `send`, and every admitted message before its handler runs.

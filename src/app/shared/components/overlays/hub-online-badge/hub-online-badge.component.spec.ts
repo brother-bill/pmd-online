@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { PopulationService } from '../../../../core/services/presence/population.service';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -19,12 +21,13 @@ const { shownMs, fadeMs } = BALANCE.presence.hubOnlineBadge;
 
 type Curtain = { revealing: boolean } | null;
 
-function mount(opts: { scene?: string; population?: Population | null; curtain?: Curtain } = {}) {
+function mount(opts: { scene?: string; population?: Population | null; curtain?: Curtain; dialogOpen?: boolean } = {}) {
     // A fresh object per publish, as `BaseScene.init` gives one per visit.
     const visit = (key: string) => ({ scene: { key } });
     const scene = signal<{ scene: { key: string } } | null>(visit(opts.scene ?? Scenes.HubWorld), { equal: () => false });
     const curtain = signal<Curtain>(opts.curtain ?? null);
     const population = signal<Population | null>(opts.population === undefined ? { rescueTeams: 1234, online: 37 } : opts.population);
+    const dialogOpen = signal(opts.dialogOpen ?? false);
     const stop = vi.fn();
     const watch = vi.fn(() => stop);
     TestBed.configureTestingModule({
@@ -33,6 +36,7 @@ function mount(opts: { scene?: string; population?: Population | null; curtain?:
             { provide: SceneService, useValue: { currentScene: scene } },
             { provide: SceneLoadingService, useValue: { curtain } },
             { provide: PopulationService, useValue: { population, watch } },
+            { provide: DialogService, useValue: { hasOpenDialogs: dialogOpen } },
             {
                 provide: TranslationService,
                 useValue: {
@@ -52,7 +56,7 @@ function mount(opts: { scene?: string; population?: Population | null; curtain?:
         scene.set(visit(key));
         fixture.detectChanges();
     };
-    return { fixture, scene, curtain, population, el, watch, stop, tick, enter };
+    return { fixture, scene, curtain, population, el, watch, stop, tick, enter, dialogOpen };
 }
 
 describe('HubOnlineBadgeComponent (#3524, owner 2026-11-03)', () => {
@@ -71,6 +75,32 @@ describe('HubOnlineBadgeComponent (#3524, owner 2026-11-03)', () => {
         expect(el()?.textContent?.trim()).toBe('37 online');
         expect(el()?.dataset['state']).toBe('entering');
         expect(fixture.componentInstance.state()).toBe('entering');
+    });
+
+    it('waits for an open dialog or story box to close before its few seconds start', () => {
+        const { el, tick, dialogOpen, fixture } = mount({ dialogOpen: true });
+        expect(el()).toBeNull();
+        tick(shownMs + fadeMs);
+        expect(el()).toBeNull();
+        dialogOpen.set(false);
+        fixture.detectChanges();
+        expect(el()?.textContent?.trim()).toBe('37 online');
+    });
+
+    it('hides while a town cutscene runs or a dialog opens over it', () => {
+        const { el, dialogOpen, fixture } = mount();
+        const hubMenu = TestBed.inject(HubMenuService);
+        expect(el()).not.toBeNull();
+        const owner = {};
+        hubMenu.setCutscene(owner, true);
+        fixture.detectChanges();
+        expect(el()).toBeNull();
+        hubMenu.setCutscene(owner, false);
+        fixture.detectChanges();
+        expect(el()).not.toBeNull();
+        dialogOpen.set(true);
+        fixture.detectChanges();
+        expect(el()).toBeNull();
     });
 
     it('fades after a few seconds, then is gone', () => {

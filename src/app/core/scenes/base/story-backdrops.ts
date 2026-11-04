@@ -123,6 +123,13 @@ export const STORY_PROPS = {
     lampPost: 'Lamp_Post_Lastlight.None',
     lanternLit: 'Lantern_Stone_Lit.None',
     carrotStone: 'Carrot_Stone.None',
+    // Art pass 2 (2026-11-04):
+    /** Kirlia's board at Lastlight, the masks laid out before it (doc 71 A4-2a, the masks). */
+    lastlightBoard: 'Board_Lastlight.None',
+    /** Calyrex's harvest table (doc 71 §15 item 9). */
+    harvestTable: 'Harvest_Table.None',
+    /** Ogerpon's Hiding floor: a teal mask peeking out of a bush (doc 71 §15 item 7). */
+    maskBush: 'Bush_Mask_Peek.None',
 } as const;
 
 export type StoryProp = keyof typeof STORY_PROPS;

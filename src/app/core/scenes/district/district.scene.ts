@@ -354,8 +354,22 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private poiProps?: DistrictPropSet;
     private poiNpcs: DistrictInteractableBody[] = [];
 
-    /** True while a scripted scene owns input (gates stations and exits). */
-    protected cutsceneActive = false;
+    /**
+     * True while a scripted scene owns input (gates stations and exits).
+     * Mirrored to `HubMenuService.cutscene` so the hub overlays (clock,
+     * online badge) hide for it.
+     */
+    protected get cutsceneActive(): boolean {
+        return this.cutsceneFlag;
+    }
+    protected set cutsceneActive(active: boolean) {
+        this.cutsceneFlag = active;
+        // Optional on purpose: scene doubles built from the prototype (specs)
+        // assign this flag without any services behind it.
+        const hubMenu = this.hubMenu as Partial<HubMenuService> | undefined;
+        hubMenu?.setCutscene?.(this, active);
+    }
+    private cutsceneFlag = false;
     protected sceneDirector?: CutsceneDirector;
     protected sceneStage?: CutsceneStage;
     /** The ambient-chatter layer, once a map has mounted one. */
@@ -2591,6 +2605,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.leaderRefreshQueued = false;
         this.releaseHubMenuGate?.();
         this.releaseHubMenuGate = undefined;
+        this.cutsceneActive = false;
         this.chatterLayer?.destroy();
         this.chatterLayer = undefined;
         this.stationNpcs.clear();

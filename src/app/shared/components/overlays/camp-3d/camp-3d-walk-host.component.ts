@@ -3,6 +3,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
+import { Home3dWalkHintService } from '../../../../core/services/home/home-3d-walk-hint.service';
 import { ModelPrefetchService } from '../../../../core/services/graphics/model-prefetch.service';
 import { Camp3dWalkService } from '../../../../core/services/home/camp-3d-walk.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -11,6 +12,8 @@ import { Camp3dViewComponent } from '../../../../features/camp-3d/camp-3d-view.c
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { camp3dPrefetchModelIds } from '../../../lib/home/camp-model-ids';
 import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
+import { View3dHintComponent } from '../view-3d/view-3d-hint.component';
+import { View3dToggleComponent } from '../view-3d/view-3d-toggle.component';
 
 /**
  * The camp's 3D view, in place below the HUD (ticket #3303, B3D-10) —
@@ -20,7 +23,9 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
  *
  * - **In 3D** (`isOpen`): the view, behind this file's ONE @defer (three.js
  *   stays out of the main chunk, `camp-3d-chunk.spec.ts`), and the dock's
- *   "2D view", declared here so it is there while the chunk loads.
+ *   "2D view", declared here so it is there while the chunk loads, and,
+ *   once the view has mounted, the house's one-time "Press J … to return
+ *   to 2D" (`View3dHintComponent`, `Home3dWalkHintService`).
  * - **In 2D** on a pilot camp (`offered`): the dock's "3D view (preview)",
  *   the touch way in. J / L3 are the plot scene's, both ways.
  * - **Interrupted**: the lost context's alert. Its button only dismisses
@@ -36,11 +41,11 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
 @Component({
     selector: 'app-camp-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, HudDockItemDirective, Camp3dViewComponent],
+    imports: [LibGameButtonDirective, HudDockItemDirective, Camp3dViewComponent, View3dHintComponent, View3dToggleComponent],
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
-                <app-camp-3d-view (lostContext)="walk.contextLost()" />
+                <app-camp-3d-view (ready)="hint.offer()" (lostContext)="walk.contextLost()" />
             } @loading {
                 <p class="status" role="status">{{ t('story.home.view3d.camp.loading') }}</p>
             } @error {
@@ -52,19 +57,21 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
             <!-- The HUD dock's slot 10 (hud-dock.service.ts), the room walk
                  view's "2D view" slot: the two are never up at once. Named
                  "2D view" alone; the key or pad button in front of it is a
-                 hint, and aria-keyshortcuts says the key. -->
+                 hint, and aria-keyshortcuts says the key. The house's walk
+                 host draws the same switch (app-view-3d-toggle). -->
             <ng-template appHudDockItem [dockOrder]="10">
-                <span class="walk-dock"><button type="button" libGameBtn variant="secondary" class="walk-toggle"
-                    [attr.aria-label]="t('story.home.view3d.to-2d')"
-                    [attr.aria-keyshortcuts]="viewShortcut()"
-                    (click)="walk.to2d()">{{ to2dPrompt() }}</button></span>
+                <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
+                    [shortcut]="viewShortcut()" (toggled)="walk.to2d()" />
             </ng-template>
+            <!-- The house's one-time "Press J … to return to 2D", the same
+                 component and the same once-a-device record. -->
+            @if (hint.visible()) {
+                <app-view-3d-hint />
+            }
         } @else if (walk.offered()) {
             <ng-template appHudDockItem [dockOrder]="10">
-                <span class="walk-dock"><button type="button" libGameBtn variant="secondary" class="walk-toggle"
-                    [attr.aria-label]="t('story.home.view3d.camp.to-3d')"
-                    [attr.aria-keyshortcuts]="viewShortcut()"
-                    (click)="walk.to3d()">{{ to3dPrompt() }}</button></span>
+                <app-view-3d-toggle [name]="t('story.home.view3d.camp.to-3d')" [prompt]="to3dPrompt()"
+                    [shortcut]="viewShortcut()" (toggled)="walk.to3d()" />
             </ng-template>
         }
         @if (walk.interrupted()) {
@@ -91,16 +98,11 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
         .status { margin: auto; }
         .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 1em; }
         button { min-width: 44px; min-height: 44px; }
-        /* In the HUD dock: screen space off the dock's one magnified font
-           size, so em for the box and real px only for the 2.5.8 floor (the
-           rule above): the room walk host's toggle, box for box. */
-        .walk-toggle { padding: 0.3em 0.7em; border-radius: 0.25em; border-width: max(1px, 0.03em); }
-        /* A fill the lib's hover wash cannot beat: the camp under it may be light. */
-        .walk-dock .walk-toggle { background: #101722; }
     `],
 })
 export class Camp3dWalkHostComponent {
     protected readonly walk = inject(Camp3dWalkService);
+    protected readonly hint = inject(Home3dWalkHintService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
     private readonly trans = inject(TranslationService);

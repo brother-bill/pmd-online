@@ -208,22 +208,14 @@
                 "blurb": "かつては彼女のために。今は自らのために。"
             }
         },
-        "dialog_label": "ダンジョンを選ぶ",
         "info": {
             "band": "{{band}}ランク",
             "rules_heading": "ルール",
-            "party_heading": "きみのチーム",
-            "party_online": "いっしょに入る",
-            "party_online_note": "オンライン探検ではなかまはお留守番です。",
-            "party_none": "チームがいません。まず診断を終えよう！",
             "your_leader": "きみのリーダー",
-            "slot_leader": "リーダー",
-            "slot_ally": "なかま",
             "slot_you": "きみ",
             "slot_online": "オンライン",
             "member_level": "Lv {{level}}",
             "member_level_capped": "Lv {{level}} → Lv {{cap}}（制限）",
-            "bag_heading": "バッグ",
             "bag_summary": "{{used}}/{{cap}}枠使用 ・ 道具{{items}}個",
             "story_quests_heading": "ここで受けられる物語の依頼",
             "story_quest_detail": "B{{floor}}F ・ {{money}}P + {{rp}} RP",
@@ -233,8 +225,6 @@
             "story_quest_expedition": "待機中の探検があります。新しい依頼を受ける前に、完了するか放棄してください。",
             "story_quest_full": "すでに{{max}}件の依頼を受けています。まず一つ完了するか放棄してください。",
             "story_quest_duplicate": "すでに受けています。",
-            "cancel": "キャンセル",
-            "enter": "入る！",
             "under_level": "きみのチームはLv {{team}}です。このダンジョンの推奨はLv {{recommended}}以上です。",
             "under_level_raid": "きみのチームはLv {{team}}です。このレイドの推奨はLv {{recommended}}以上です。",
             "label": {
@@ -328,8 +318,6 @@
             "my-sos": "自分のSOS",
             "status-open": "受付中",
             "status-claimed": "救助受付済み",
-            "status-rescued": "救助完了",
-            "status-expired": "期限切れ",
             "status-cancelled": "取り消し済み",
             "withdraw-title": "SOSを取り消しますか？",
             "withdraw-body": "SOSを取り消すと、倒れた時のペナルティが適用されます。",
@@ -2188,6 +2176,7 @@
                 "held": "もちもの",
                 "nothing": "なし",
                 "hint": "カーソルを ポケモンに あわせると ここに でる。",
+                "art": "グラフィック",
                 "summary": "Lv {{level}} · {{types}} · {{seal}}"
             }
         },
@@ -4073,9 +4062,6 @@
                 "match": "れんしゅうしあい",
                 "members": "パーティメンバー"
             },
-            "in-combat": "⚔ せんとうちゅう",
-            "exploring": "🚶 たんさくちゅう：じゆうに うごけます",
-            "down": "💀 ひんし：なかまの げんきのタネか つぎのかいで ふっかつします",
             "round": "ラウンド{{round}}",
             "your-move": "きみのばんだ！",
             "waiting": "{{names}}を まっています…",
@@ -9594,7 +9580,6 @@
             }
         },
         "hud": {
-            "floor": "B{{floor}}F",
             "level": "Lv {{level}}",
             "mega": "メガ",
             "hp": "HP",
@@ -9616,8 +9601,6 @@
             "mega_evolved": "メガシンカ中",
             "shiny": "色違い",
             "tracker": {
-                "aria": "このダンジョンで受けた依頼",
-                "title": "依頼",
                 "done": "達成："
             },
             "wheel": {
@@ -9665,9 +9648,6 @@
                 "aria": "よやく中：{{action}}。じぶんの ばんが きたら じっこうします。おすと とりけします。",
                 "announce-queued": "{{action}}を よやくしました。じぶんの ばんが きたら じっこうします。Escape か B、または タップで とりけせます。",
                 "announce-cancelled": "{{action}}を とりけしました。ターンは つかっていません。"
-            },
-            "unstuck": {
-                "cooldown": "あと {{seconds}}びょう"
             }
         },
         "swap": {

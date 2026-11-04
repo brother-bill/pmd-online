@@ -1635,8 +1635,12 @@ screen with a flare). What is still missing, as TODOs:
   black from the Landing, the visit after the sea sound. When the map
   lands, move the beat's home to its descriptor and stage Lanturn on the
   lighthouse; the line table (`ACT2_LANDING_LINES.saltlight`) carries over.
-- **TODO (item 5b): the back lanes' own look.** The chase wears the
-  ConcealedRuins tileset with rain; a town-at-night tileset is art to make.
+- **Done (item 5b, art pass 2, 2026-11-04): the back lanes' own look.**
+  The chase wears `BackLanes`, a night tileset composed into the DTEF
+  layout from PixelLab textures (rooftops for walls, lit house fronts where
+  a wall meets the lane, wet cobbles, a canal for the secondary terrain;
+  `~/pokemon-assets/pipeline/pixellab/art2/dtef.py`). Until it is on the CDN
+  the run falls back to ConcealedRuins (`StoryRunDef.fallbackTileset`).
 - **TODO (item 5b): party story runs.** The chase is solo (a party gets the
   Partner's "that chase is ours" line). A host-driven story run in a party
   (§3.8) is the next step.
@@ -1741,6 +1745,16 @@ plus reuse, 160 plan generations, $0 of credits):**
     Faraway plateau painting with hand-masked collision
     (`region-skyreach.json`), the waystation bell (`Bell_Waystation`),
     Bronzong, Swablu and a brass telescope.
+  - **Art pass 2 (2026-11-04):** Saltlight and Skyreach now wear their own
+    PixelLab paintings (`feature/region/saltlight.png`, `skyreach.png`):
+    the hamlet with its cottages, stall, racks, boats, jetty and the
+    lighthouse islet out over stepping stones; the waystation with the bell
+    under its gate, the hut and the lookout. The props are painted in, so
+    the maps wear none; collision re-authored from hand masks
+    (`~/pokemon-assets/pipeline/pixellab/art2/masks.py`). The Observatory,
+    Harrowfield and Lastlight got walkable maps too (doc 70 §14.1,
+    doc 71 §15). Leaving any region lands you just west of the square's
+    gate, stepping away from it (`spawnOnArrival: 'region'`).
   - **Halfturn** (`HalfturnScene`, the Riven Hours, doc 70 item 2): a new
     PixelLab painting in the Landing's style (`feature/region/halfturn.png`),
     collision from a colour mask with the houses, trees, sundial and river
@@ -1774,8 +1788,7 @@ plus reuse, 160 plan generations, $0 of credits):**
   `Lantern_Stone_Lit`, `Lamp_Post_Lastlight`, `Stellar_Lamp`,
   `Mask_Wellspring`, `Mask_Hearthflame`, `Mask_Cornerstone`, `Door_Dusk`,
   `Carrot_Stone`.
-- **Not made:** the back lanes' night tileset (5b; a dungeon atlas needs the
-  blob-tile layout, not a painting), Lugia's cameo staging, stageable
+- **Not made:** Lugia's cameo staging, stageable
   Groudon/Kyogre/Rayquaza for the Clash (the backdrop stands in).
 
 **Upload (the owner's step; nothing above is on the CDN yet).** The files
@@ -1801,6 +1814,67 @@ All new paths, so no purge is needed except `objects/manifest.json`, which
 the edge may hold for its cache lifetime (purge that one URL). If another
 session uploaded objects since 2026-11-03, the guard says what it would drop:
 re-merge the manifest before uploading it.
+
+**Built 2026-11-04 (art pass 2: the beats pass 1 left black, the legendaries,
+the staged props, pixel type icons; PixelLab plan generations only):**
+
+- **Every story beat that was told over plain black now has a painting**
+  (`base/story-backdrops.ts`), staged beside pass 1's in
+  `feature/story/`: `guild-hall` (A4-7a Nib's name, and A4-6a's credits,
+  "the guild, some time later"), `hill-dusk` (A4-6b and the Return's hill,
+  A4-6c), `pond-morning` (A3-4b, the stash going home), `faraway-sea` (Ho-Oh's
+  `after`, Lugia's cameo). The masks play over `lastlight`, and the
+  Giratina painting (`inverted-world`, doc 70 item 11) is wired. Plain black
+  is left only where the doc chose it: the crossing and the hero
+  remembering (A4-1b, A4-5c, the cold open's format, "nothing named, nothing
+  shown"), and the told-over-black helper's fallback for a painting that
+  has not loaded. `story-backdrops.spec.ts` holds both: every painting a
+  scene names is served, every one served is shown, and no other
+  `overBlack` remains.
+- **The Keeper engine's black can hold a painting** (`{ black: true,
+  backdrop }`), and two directions joined it: `{ prop }` (a staged object
+  in front of the Keeper, ahead of the hero, over the hero's head, or on
+  the painting) and `{ cameo }` (a species' own PMD sprite pinned on the
+  painting, gliding).
+- **Legendaries (item 3)**: SpriteCollab has Lugia, Kyogre, Groudon and
+  Rayquaza, so no art was generated for them. The Clash (A2-3d) pins the
+  three's sprites on the Sealed Coast painting (`CLASH_STAGING`: Kyogre in
+  the surf, Groudon on the rocks, Rayquaza down the light, then each goes
+  its way); Lugia's cameo is its sprite gliding small over the summit's sea
+  (`faraway-sea`). A sprite that will not load in 2.5 s is skipped; the
+  painting and the lines still play.
+- **Props placed** (`STORY_PROPS`, `placeStoryProp`): the three masks on
+  Lastlight's road before Kirlia's board (`Board_Lastlight`, new), each
+  friend's mask on the ground in its `after` (doc 71 §5), the Stellar Lamp
+  over the hero as Terapagos gives it, Evensong's lamps lit down the lane
+  (`Lantern_Stone_Lit`), Ho-Oh's cracked bell on the Old Well's post from
+  the walk on when the team took it (`square-old-well.ts`), Calyrex's
+  harvest table (`Harvest_Table`, new) and Ogerpon's peeking bush
+  (`Bush_Mask_Peek`, new). Not placed: `Lamp_Post_Lastlight`,
+  `Carrot_Stone` and `Door_Dusk` (their paintings already show a lamp, the
+  shrine stone and the door; they are for the Harrowfield, Lastlight and
+  summit maps).
+- **Pixel type icons**: an original 16×16 icon per type plus `???`
+  (`ui/type-icons.png`, one strip in `TYPE_ICON_ORDER`), shown by
+  `app-type-icon` once it loads; the vector glyph stays as the fallback.
+- **Dev**: `__pmdTestApi.storyJump(beatId)` is the story browser's Play for
+  one beat, headless.
+
+**Upload (the owner's step):** the same commands as above, plus the new
+`ui/` prefix:
+
+```bash
+cd ~/pokemon-assets/pipeline/staging-story-2026-11
+python3 -I ../bin/manifest-guard.py objects objects/manifest.json   # must say "none dropped"
+aws s3 sync objects s3://pmd-online-images/objects --profile r2-prod --size-only --exclude manifest.json
+aws s3 sync feature s3://pmd-online-images/feature --profile r2-prod --size-only
+aws s3 sync ui s3://pmd-online-images/ui --profile r2-prod --size-only
+aws s3 cp objects/manifest.json s3://pmd-online-images/objects/manifest.json --profile r2-prod \
+    --content-type application/json --cache-control "public, max-age=300"
+```
+
+Then purge `objects/manifest.json`, `ui/type-icons.png` and the four new
+`feature/story/` paintings (dev clients may have cached their 404s).
 
 ### §3.3 Sound (ElevenLabs)
 

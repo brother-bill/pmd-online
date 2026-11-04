@@ -1,6 +1,7 @@
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import { WorldMapService } from '../world-map/world-map.service';
 import { StoryDevStateService } from '../story-dev/story-dev-state.service';
+import { StoryDevService } from '../story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
@@ -1811,6 +1812,20 @@ export class TestApiService {
             recruitPartner: (species: string) => this.save.recruitPartner(species),
             /** Mark a structured story beat done (e.g. 'act1.awakening'). */
             markStoryBeat: (beat: string) => this.storyState.markBeat(beat),
+            /**
+             * The story browser's "Play" for one beat, headless (needs `?dev`):
+             * park the real save in the dev slot, write the state just before
+             * `beatId` and travel where it plays, so the real scene code plays
+             * it. Resolves the refusal (`gate`, `busy`, `no-point`…) or null.
+             *   await __pmdTestApi.storyJump('act4.names')
+             */
+            storyJump: async (beatId: string) => {
+                const dev = this.injector.get(StoryDevService);
+                const refused = await dev.enterSlot();
+                if (refused) return refused;
+                const row = dev.points().find(point => point.beatId === beatId);
+                return row ? dev.jumpTo(row.index, { travel: true }) : 'no-point';
+            },
             /**
              * Put up a story box reading `lines`, opened as incidental flavour
              * is (dismissable, the default backdrop). For a probe whose subject

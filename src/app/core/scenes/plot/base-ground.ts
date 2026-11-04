@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
 import { cellKey, exteriorSize, yardDoorCell } from '../../../shared/lib/home/placement';
@@ -166,6 +166,23 @@ export function blockedYardCells(options: YardGroundOptions): Set<string> {
         }
     }
     return blocked;
+}
+
+/**
+ * The yard cells the camp's own pieces stand on (`campDressingItems`),
+ * `"x,y"` keys like `blockedYardCells`'s: refused to the owner's pieces, so
+ * a yard and its camp's campfire never share a cell. Cells off the grid are
+ * kept too; nothing is placed there anyway.
+ */
+export function dressingYardCells(items: readonly PlacedItem[]): Set<string> {
+    const cells = new Set<string>();
+    for (const item of items) {
+        const def = getFurnitureDef(item.furnitureId);
+        if (!def) continue;
+        const { w, h } = rotatedFootprint(def, item.rot);
+        for (let y = item.y; y < item.y + h; y++) for (let x = item.x; x < item.x + w; x++) cells.add(cellKey(x, y));
+    }
+    return cells;
 }
 
 /**

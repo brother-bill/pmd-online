@@ -212,6 +212,8 @@ third-party work, and the records below are the project's own.
 | Café facade (`feature/district/restaurant-facade.png`) | 1 | "Operator-generated", tool not recorded | `manual.json` |
 | Colosseum building (`feature/district/colosseum-facade.png`) | 1 | PixelLab `create_image_pro`, north-v3's Voltorb dome and tree hut as the style reference, quantised to 31 colours by script | `manual.json`; `pokemon-assets/custom/wip/colosseum-building/` |
 | Pokémon Square native-density pair (`feature/hub-world/square-v2.png`, `square-v2-above.png`) and its animated lamp post and flower bed (`feature/hub-world/decor/`) | 2 + 2 | PixelLab Pro Flash `edit-image-pro-flash` (text method, palette correction off), 35 tiles over a 1.5× nearest enlargement of `5327.png`, stitched and quantised by script; decor bases `create-object-pro-flash`, frames `animate-image`. The cloud-shadow mask and the decor manifest beside them are script-drawn and hand-written, not generated | `manual.json` (hashes, 2026-10-20 batch record in `pokemon-assets/custom/maps/square-v2-20261020/batch-record.json`); published 2026-10-21 behind the `?dev` Settings toggle (#2215) |
+| Camp 3D models: house, well, stump table, barrel, campfire ring (2026-11-04) | 5 | Tripo3D: `image_to_image` (seedream_v5) redraw of a crop of the owner's camp concepts, then `image_to_3d` v3.1 (geometry detailed, texture v3.5 detailed, delight on); tiers by the slice's `tools/tiers.mjs` | `manual.json` (task ids per row); the pilot branch's `docs/art/camp-3d-tripo-pilot/README.md` |
+| Mudkip's starter tent model (`models/house_tent_mudkip`) | 1 | Tripo3D, as above, from the tent's own PixelLab sprite with `camp_golden.jpg` as the style reference (65 credits); tiers by `models:tiers derive --textures webp` | `manual.json` |
 
 Shipped by the operator with **no tool recorded either way**, and so not in
 the notices' generated-art table: the 31 front-on redraws
@@ -221,8 +223,7 @@ here and in the notices if it turns out to be a generator.
 
 Not generated: the world-map art (`docs/reference/world-map-art/PROMPTS.md`
 says so, and it is staged, not published), the favicon (a sprite crop) and the
-title film (rendered from game assets by `scripts/title-film`). Tripo 3D
-models are parked (doc 58), so none ships.
+title film (rendered from game assets by `scripts/title-film`).
 
 PixelLab's terms were read on 2026-10-13 (last updated 2025-11-23): the
 maker owns the output and may use it for any purpose without permission, bar
@@ -257,7 +258,10 @@ It is three.js's own build of Google's decoder, copied from
 `node_modules/three/examples/jsm/libs/draco/gltf/` to `/draco/` by
 `angular.json` and listed in `THIRD_PARTY_NOTICES.md` with the libraries.
 
-No model ships yet: every registry row is a placeholder (2026-11-02).
+Shipped (2026-11-04): the Forest camp's `house_house`, `well`,
+`stump_table`, `barrel`, `campfire` and `house_tent_mudkip`, each tiered.
+Every other row is a placeholder. A tiered row's `sha256` is its desktop
+tier's file.
 
 ## Planned art — not in the shipped inventory
 

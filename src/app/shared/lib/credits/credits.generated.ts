@@ -1696,7 +1696,85 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "No 3D model made with a generator is in the game. Tripo is planned for a few pieces and parked (design doc 58)."
+                            "text": "Tripo3D ("
+                        },
+                        {
+                            "text": "https://www.tripo3d.ai",
+                            "href": "https://www.tripo3d.ai"
+                        },
+                        {
+                            "text": ") is an AI 3D-model generator. Each model below was made for this project by its operator: a picture of the piece redrawn with Tripo's image tool, then turned into a model, then cut down to three sizes for the video settings. Mudkip's tent keeps its sprite's PixelLab credit above, and Mudkip's design is The Pokémon Company's."
+                        }
+                    ]
+                },
+                {
+                    "kind": "entries",
+                    "entries": [
+                        {
+                            "work": [
+                                {
+                                    "text": "The Forest camp's house, well, stump table, barrel and campfire ring (the camp's 3D vertical slice)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, redrawn from the owner's camp concept paintings"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "5"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/ on the CDN, listed in src/app/shared/config/model-registry.ts"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
+                                    "text": "Mudkip's starter tent"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Made with",
+                                    "value": [
+                                        {
+                                            "text": "Tripo3D, redrawn from its own PixelLab sprite in the concept paintings' style"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Pieces",
+                                    "value": [
+                                        {
+                                            "text": "1"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Where it is",
+                                    "value": [
+                                        {
+                                            "text": "models/house_tent_mudkip.*.glb"
+                                        }
+                                    ]
+                                }
+                            ]
                         }
                     ]
                 }

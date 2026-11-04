@@ -62,3 +62,36 @@ export async function mountOldWell(
     const feetY = OLD_WELL_POINT.y + image.height / 2;
     return image.setDepth(districtPropDepth(feetY));
 }
+
+/**
+ * Ho-Oh's cracked bell on the well's rope post (doc 71 A4-4b, A4-7d): the
+ * Partner hangs it there on the walk to the gate when the team took it
+ * (`faraway-ember` = take), and it stays. Art pass 2 staged it
+ * (`objects/Bell_Cracked`); a sheet not on the CDN draws nothing.
+ */
+export const CRACKED_BELL_BEAT = 'act4.walk';
+export const CRACKED_BELL_SHEET = 'Bell_Cracked';
+/** Where it hangs, from the well's centre (map px), and how big: half its art, a bell on a post. */
+export const CRACKED_BELL_HANG = { dx: 19, dy: -6, scale: 0.5 } as const;
+
+export function crackedBellHangs(state: { walked: boolean; tookEmber: boolean; look: OldWellLook }): boolean {
+    return state.walked && state.tookEmber && state.look !== 'hidden';
+}
+
+/** Hang the bell, or nothing. Resolves the image (the caller owns it) or null. */
+export async function mountCrackedBell(
+    scene: Phaser.Scene,
+    loader: SheetLoaderService,
+    alive: () => boolean,
+): Promise<Phaser.GameObjects.Image | null> {
+    const key = objectSheetFor(loader, CRACKED_BELL_SHEET);
+    if (!key) return null;
+    const ok = await loader.ensureLoaded(scene, 'objects', key);
+    if (!ok || !alive()) return null;
+    const frame = loader.frameNames('objects', key)[0];
+    const x = OLD_WELL_POINT.x + CRACKED_BELL_HANG.dx;
+    const y = OLD_WELL_POINT.y + CRACKED_BELL_HANG.dy;
+    const image = scene.add.image(x, y, loader.textureKey('objects', key), frame).setScale(CRACKED_BELL_HANG.scale);
+    // Drawn with the well's front rim: the post it hangs from is the well's own.
+    return image.setDepth(districtPropDepth(OLD_WELL_POINT.y + 26) + 0.01);
+}

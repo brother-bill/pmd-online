@@ -210,22 +210,14 @@
                 "blurb": "They answered for her once. Now they answer for themselves."
             }
         },
-        "dialog_label": "Choose a dungeon",
         "info": {
             "band": "{{band}} band",
             "rules_heading": "Rules",
-            "party_heading": "Your party",
-            "party_online": "Entering together",
-            "party_online_note": "Partners stay home during online expeditions.",
-            "party_none": "No party. Complete the quiz first!",
             "your_leader": "Your leader",
-            "slot_leader": "Leader",
-            "slot_ally": "Ally",
             "slot_you": "You",
             "slot_online": "Online",
             "member_level": "Lv {{level}}",
             "member_level_capped": "Lv {{level}} → Lv {{cap}} (capped)",
-            "bag_heading": "Bag",
             "bag_summary": "{{used}}/{{cap}} slots used · {{items}} items carried",
             "story_quests_heading": "Story quests here",
             "story_quest_detail": "B{{floor}}F · {{money}}P + {{rp}} RP",
@@ -235,8 +227,6 @@
             "story_quest_expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
             "story_quest_full": "You already carry {{max}} missions. Finish or abandon one first.",
             "story_quest_duplicate": "Already accepted.",
-            "cancel": "Cancel",
-            "enter": "Enter!",
             "under_level": "Your team is Lv {{team}}; this dungeon is recommended for Lv {{recommended}}+.",
             "under_level_raid": "Your team is Lv {{team}}; this raid is recommended for Lv {{recommended}}+.",
             "label": {
@@ -259,7 +249,9 @@
                 "boss_shiny": "Shiny {{species}} · Lv {{level}}",
                 "pit_level": "Everyone enters at Lv {{level}}",
                 "pit_boss": "A shiny legendary every {{interval}} floors",
-                "floors_hidden": "Unknown until cleared"
+                "floors_hidden": "Unknown until cleared",
+                "floors_story": "Story: {{story}} of {{total}} floors",
+                "floors_story_hidden": "Story: {{story}} floors (full depth unknown until cleared)"
             },
             "pit_rule": {
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
@@ -346,7 +338,9 @@
             "beacon": "Story waits",
             "board": "{{count}} on the board",
             "required": "Required",
-            "optional": "Optional"
+            "optional": "Optional",
+            "story_floors": "Story: {{story}} of {{total}} floors",
+            "story_floors_hidden": "Story: {{story}} floors"
         },
         "detail": {
             "label": "About this place",
@@ -1410,8 +1404,6 @@
             "my-sos": "My SOS",
             "status-open": "Open",
             "status-claimed": "Claimed",
-            "status-rescued": "Rescued",
-            "status-expired": "Expired",
             "status-cancelled": "Cancelled",
             "withdraw-title": "Withdraw your SOS?",
             "withdraw-body": "Your SOS will be withdrawn and the collapse penalty applies.",
@@ -3864,6 +3856,7 @@
                 "held": "Held",
                 "nothing": "Nothing",
                 "hint": "Move the cursor onto a Pokémon to see it here.",
+                "art": "Art",
                 "summary": "Lv {{level}} · {{types}} · {{seal}}"
             }
         },
@@ -4240,7 +4233,8 @@
                 "travel": "Rooms and outside",
                 "main": "Main Room",
                 "ext": "Back Room",
-                "yard": "Yard"
+                "yard": "Yard",
+                "tent": "Tent"
             },
             "furniture": {
                 "chest": "Chest",
@@ -4629,7 +4623,7 @@
                     "put-back": "Put back",
                     "close": "Close",
                     "zoom": "Zoom",
-                    "recentre": "Recentre"
+                    "recentre": "Recenter"
                 },
                 "view-3d-off": {
                     "save-data": "The 3D view is off because this browser asked to save data.",
@@ -5352,7 +5346,7 @@
                 "loading": "Building the room.",
                 "load-failed": "The 3D view could not load. The 2D view still works.",
                 "interrupted": "The 3D view stopped because the graphics device was reset.",
-                "recentre": "Recentre camera",
+                "recentre": "Recenter camera",
                 "description": "{{room}} in three dimensions, {{w}} by {{h}} squares. Furniture: {{pieces}}. Residents: {{residents}}.",
                 "several": "{{item}} ({{count}})",
                 "none": "none",
@@ -5547,11 +5541,11 @@
                         "hint": "Light draws the water more simply, for a smoother picture on slower devices. It changes the view only, never what bites.",
                         "autoPicked": "Auto is using {{mode}} on this device."
                     },
-                    "recentre": "Recentre",
+                    "recentre": "Recenter",
                     "controls": {
-                        "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: arrows or WASD turn it, Q and E zoom, and R recentres. You can also drag with the mouse and scroll to zoom.",
-                        "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: either stick turns it, LT and RT zoom, and R3 recentres.",
-                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it, pinch to zoom, and Recentre puts it back.",
+                        "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: arrows or WASD turn it, Q and E zoom, and R recenters. You can also drag with the mouse and scroll to zoom.",
+                        "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: either stick turns it, LT and RT zoom, and R3 recenters.",
+                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it, pinch to zoom, and Recenter puts it back.",
                         "button": "Controls",
                         "title": "Controls",
                         "close": "Close"
@@ -5749,9 +5743,6 @@
                 "match": "Sparring match",
                 "members": "Party members"
             },
-            "in-combat": "⚔ in combat",
-            "exploring": "🚶 exploring: move freely",
-            "down": "💀 Down: a teammate's Reviver Seed, or the next floor, revives you",
             "round": "Round {{round}}",
             "your-move": "your move!",
             "waiting": "waiting for {{names}}…",
@@ -8650,7 +8641,7 @@
                 "homeView3d": "Switch between the 2D and 3D view",
                 "homeCameraZoomIn": "3D camera: zoom in",
                 "homeCameraZoomOut": "3D camera: zoom out",
-                "homeCameraRecentre": "3D camera: recentre",
+                "homeCameraRecentre": "3D camera: recenter",
                 "homeControls": "Open these controls from the editor",
                 "colosseumKit": "Colosseum: kit panel",
                 "colosseumLog": "Colosseum: battle log",
@@ -8707,7 +8698,7 @@
             "intro": {
                 "homeTouch": "On a touch screen, tap a square to move the cursor there, then use the editor's named buttons.",
                 "home3d": "With a mouse or a finger: point at the room to aim, click or tap to place, drag with the right button or two fingers to slide the room sideways, and scroll or pinch to zoom. The camera buttons at the top left zoom in and out too.",
-                "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recentre the camera too."
+                "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too."
             }
         },
         "partner_select": {
@@ -13371,7 +13362,6 @@
             }
         },
         "hud": {
-            "floor": "B{{floor}}F",
             "level": "Lv {{level}}",
             "mega": "MEGA",
             "hp": "HP",
@@ -13393,8 +13383,6 @@
             "mega_evolved": "Mega evolved",
             "shiny": "Shiny",
             "tracker": {
-                "aria": "Accepted jobs in this dungeon",
-                "title": "Jobs",
                 "done": "Completed:"
             },
             "wheel": {
@@ -13445,7 +13433,6 @@
                 "announce-cancelled": "{{action}} cancelled. Your turn is not spent."
             },
             "unstuck": {
-                "cooldown": "ready in {{seconds}}s",
                 "hint": "Controls frozen or the floor stalled? Unstuck frees your input and asks for the floor again. It never moves you or skips a turn.",
                 "button_wait": "Unstuck (ready in {{seconds}}s)"
             },
@@ -13491,7 +13478,6 @@
             "items": {
                 "aria": "Quick items",
                 "slot_aria": "{{item}}, {{count}}, {{key}}",
-                "empty": "Empty quick slot",
                 "bag": "Bag",
                 "menu": "Menu",
                 "bag_aria": "Bag, {{count}} items",
@@ -13500,7 +13486,6 @@
             },
             "team": {
                 "aria": "Team",
-                "fold": "Team cards",
                 "card_aria": "{{name}}, {{hp}} of {{max}} HP",
                 "down": "Down",
                 "down_aria": "{{name}}, down"
@@ -13514,18 +13499,6 @@
             },
             "toolbar": {
                 "aria": "HUD view",
-                "hint": "{{label}} ({{key}})",
-                "map": "Minimap",
-                "map_aria": "Minimap: {{size}}",
-                "size": {
-                    "small": "small",
-                    "large": "large",
-                    "hidden": "hidden"
-                },
-                "team": "Party cards",
-                "team_short": "Team",
-                "log": "Battle log",
-                "log_short": "Log",
                 "face": "Face in place",
                 "face_short": "Face",
                 "face_hint": "Face in place: turn without moving. Hold {{key}}, or press here to keep it on."
@@ -13544,10 +13517,7 @@
                 "collapse": "Collapse the log",
                 "expand": "Expand the log",
                 "input": "{{key}} to chat",
-                "input_touch": "Tap to chat",
-                "input_aria": "Chat message",
-                "keyboard": "On-screen keyboard",
-                "send": "Send"
+                "input_touch": "Tap to chat"
             },
             "state": {
                 "exploring": "Exploring",
@@ -14034,5 +14004,12 @@
         "full": "Full art",
         "portraitOnly": "Portrait only: appears as a Substitute in dungeons until SpriteCollab adds its sprites",
         "none": "No art yet: portrait and sprites missing"
+    },
+    "save_closed": {
+        "title": "Your save was closed",
+        "body": "This browser closed the save while the game was open, so nothing since {{time}} has been saved. Reload to reopen it.",
+        "note": "This can happen when the game is opened in another tab or when the browser clears site data. Until you reload, progress is not kept.",
+        "reload": "Reload now",
+        "later": "Not yet"
     }
 }

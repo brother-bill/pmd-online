@@ -22,6 +22,7 @@ import {
 } from '../../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { acceptsTypedText } from '../../../lib/input/typed-text';
+import { InputGlyphComponent } from '../../input-glyph/input-glyph.component';
 
 /** One tab: the value the dialog switches on, and what the strip prints. */
 export interface PmdTab<K extends string = string> {
@@ -166,7 +167,7 @@ const FOCUSABLE_SELECTOR = [
  * surface.
  */
 @Component({
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, InputGlyphComponent],
     selector: 'app-pmd-tab-strip',
     standalone: true,
     exportAs: 'pmdTabStrip',
@@ -177,8 +178,8 @@ const FOCUSABLE_SELECTOR = [
              structure error and the thing that makes ":nth-child(2)" stop
              meaning "the second tab". -->
         <div class="row" [class.vertical]="vertical()">
-            @if (cue(); as shortcut) {
-            <span class="cue" aria-hidden="true">{{ shortcut.prev }}</span>
+            @if (cue()) {
+            <app-input-glyph class="cue" [keys]="prevKeys()" [buttons]="prevButtons()" />
             }
             <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- a tablist composite: keydown is delegated from its focused tabs -->
             <div
@@ -217,8 +218,8 @@ const FOCUSABLE_SELECTOR = [
                 </button>
                 }
             </div>
-            @if (cue(); as shortcut) {
-            <span class="cue" aria-hidden="true">{{ shortcut.next }}</span>
+            @if (cue()) {
+            <app-input-glyph class="cue" [keys]="nextKeys()" [buttons]="nextButtons()" />
             }
         </div>
         @if (cue()) {
@@ -342,21 +343,13 @@ const FOCUSABLE_SELECTOR = [
             }
 
             /* The device cue: which button changes tab, right where the tabs
-               are. Decoration — the sentence AT hears is the sr-only line. */
+               are, drawn as the shared input glyph (a key cap on keys, the
+               pad's own shoulder pill on a pad) so it reads as an input and
+               not as a stray button (owner review, 2026-11-04). Decoration —
+               the sentence AT hears is the sr-only line. */
             .cue {
-                display: flex;
-                align-items: center;
-                flex: 0 0 auto;
-                padding: 0 4px;
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                background: rgba(255, 255, 255, 0.08);
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                /* Its own box: LB/RB/Q/E are game-font glyphs but ↑↓ and the
-                   pad circles are not, and one cue must not be taller than
-                   the other or the strip reflows when the device changes. */
-                line-height: 1.2;
-                opacity: 0.85;
+                align-self: center;
+                font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
             .sr-only {
@@ -432,6 +425,12 @@ export class PmdTabStripComponent<K extends string = string> {
         const next = this.inputDevice.binding(INPUT_ACTIONS.DIALOG_TAB_NEXT);
         return prev && next ? { prev, next } : null;
     });
+
+    /** The bound inputs the cue glyphs draw; a remap re-labels them. */
+    protected readonly prevKeys = computed(() => this.bindings.keysFor(INPUT_ACTIONS.DIALOG_TAB_PREV));
+    protected readonly prevButtons = computed(() => this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_PREV));
+    protected readonly nextKeys = computed(() => this.bindings.keysFor(INPUT_ACTIONS.DIALOG_TAB_NEXT));
+    protected readonly nextButtons = computed(() => this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_NEXT));
 
     protected readonly hint = computed(() => {
         const shortcut = this.cue();

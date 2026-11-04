@@ -50,6 +50,7 @@ const PAD = {
             <div class="curtain"
                 [class.covering]="curtain.coverMs > 0"
                 [class.revealing]="curtain.revealing"
+                (animationend)="coverEnded($event, curtain.visit)"
                 [style.--curtain-cover-ms]="curtain.coverMs + 'ms'"
                 [style.--curtain-fade-ms]="curtain.fadeMs + 'ms'">
                 @if (title(); as text) {
@@ -204,6 +205,11 @@ export class SceneLoadingCurtainComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly first = viewChild<ElementRef<HTMLButtonElement>>('first');
     private readonly exitButton = viewChild<ElementRef<HTMLButtonElement>>('exit');
+
+    /** The cover fade reached black on screen: a 3D view may go behind it now (`whenCoverPainted`). */
+    protected coverEnded(event: AnimationEvent, visit: number): void {
+        if (event.target === event.currentTarget && event.animationName.endsWith('curtain-cover')) this.loading.coverPainted(visit);
+    }
 
     protected readonly title = computed(() => {
         const title = this.loading.curtain()?.title;

@@ -112,10 +112,13 @@ export async function playTwoWeathers(ctx: Act2SquareContext, weather: SquareWea
     }
 }
 
-/** The Clash's three on the coast painting (painting px): where each stands, and where it goes. */
+/**
+ * The Clash's three on the coast painting (painting px): where each stands, and where it goes.
+ * Kyogre and Groudon stand clear of the story box, which covers the painting's bottom fifth.
+ */
 export const CLASH_STAGING = {
-    kyogre: { species: 'Kyogre', facing: 'right', at: { x: 72, y: 150 }, exit: { x: 72, y: 186 } },
-    groudon: { species: 'Groudon', facing: 'left', at: { x: 246, y: 130 }, exit: { x: 350, y: 130 } },
+    kyogre: { species: 'Kyogre', facing: 'right', at: { x: 72, y: 120 }, exit: { x: 72, y: 186 } },
+    groudon: { species: 'Groudon', facing: 'left', at: { x: 246, y: 112 }, exit: { x: 350, y: 112 } },
     rayquaza: { species: 'Rayquaza', facing: 'down', at: { x: 160, y: -40 }, land: { x: 160, y: 58 }, exit: { x: 160, y: -60 } },
 } as const satisfies Record<string, { species: string; facing: Direction8; at: BackdropPoint; exit: BackdropPoint; land?: BackdropPoint }>;
 

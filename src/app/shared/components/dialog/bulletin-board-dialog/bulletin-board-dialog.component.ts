@@ -347,13 +347,13 @@ interface BoardRow {
             }
 
             .title {
-                margin: 0 0 8px;
+                margin: 0 0 var(--ui-space-4);
                 font-size: calc(18px * var(--ui-font-scale, 1));
             }
 
             .tabs {
                 display: block;
-                margin-bottom: 8px;
+                margin-bottom: var(--ui-space-4);
             }
 
             /* Carries the frame body's leftover height through to the
@@ -366,7 +366,7 @@ interface BoardRow {
                 flex-direction: column;
                 flex: 1 1 auto;
                 min-height: 0;
-                gap: 8px;
+                gap: var(--ui-space-4);
             }
 
             /* The stack's two hooks, named for ngx-ui's libStackedSections
@@ -440,13 +440,13 @@ interface BoardRow {
                wrongness note but cooler — it is ordinary town business. */
             .post-notice {
                 display: flex;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 align-items: flex-start;
                 background: rgba(255, 255, 255, 0.1);
                 border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 padding: 6px 8px;
-                margin-bottom: 8px;
+                margin-bottom: var(--ui-space-4);
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.45;
             }
@@ -455,14 +455,14 @@ interface BoardRow {
                mission row (no accept button, warmer paper tone) */
             .wrongness-note {
                 display: flex;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 align-items: flex-start;
                 background: #f3e7c8;
                 color: #4a3b22;
                 border: 2px solid #c9b280;
-                border-radius: 4px;
-                padding: 8px 10px;
-                margin-bottom: 10px;
+                border-radius: var(--ui-radius-sm);
+                padding: var(--ui-space-4) calc(10px * var(--ui-chrome, 1));
+                margin-bottom: calc(10px * var(--ui-chrome, 1));
                 font-size: 12px;
                 line-height: 1.45;
                 white-space: pre-line;
@@ -473,14 +473,14 @@ interface BoardRow {
                 flex: 1;
                 min-width: 0;
                 flex-direction: column;
-                gap: 8px;
+                gap: var(--ui-space-4);
             }
             .wrongness-note .wrongness-talk {
                 --pmd-gold: #4a3b22;
                 align-self: flex-start;
                 max-width: 100%;
                 min-height: calc(44 * var(--ui-real-px, 1px));
-                padding: 8px 12px;
+                padding: var(--ui-space-4) var(--ui-space-5);
                 color: #4a3b22;
                 background: #ead9b3;
                 border: 2px solid #6b5734;
@@ -517,12 +517,12 @@ interface BoardRow {
             .mission {
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: var(--ui-space-4);
                 box-sizing: border-box;
                 min-height: calc(38px * var(--ui-font-scale, 1));
                 background: rgba(255, 255, 255, 0.07);
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 padding: 6px 8px;
                 margin-bottom: 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
@@ -578,7 +578,7 @@ interface BoardRow {
                    every used font size, and a button whose box varies with
                    the pane zoom desynchronises the measured window. */
                 line-height: 1;
-                padding: 6px 10px;
+                padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
                 white-space: nowrap;
             }
 
@@ -598,7 +598,7 @@ interface BoardRow {
             }
 
             .notice {
-                margin: 8px 0 0;
+                margin: var(--ui-space-4) 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 line-height: 1.2;
                 color: var(--pmd-info);

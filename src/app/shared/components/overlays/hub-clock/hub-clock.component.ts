@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { GAME_DAY_RULE } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { sceneHasTownClock } from '../../../config/scene-registry';
 import { lightingPhaseAtTime } from '../../../lib/lighting/lighting-clock';
 import type { LightingPhase } from '../../../lib/lighting/lighting-clock';
+import { HudDividerComponent } from '../dungeon-hud-overlay/hud-divider.component';
 
 /** Each phase's word, spelled out so the i18n key check sees every key. */
 export const HUB_CLOCK_PHASE_KEYS: Readonly<Record<LightingPhase, string>> = {
@@ -54,6 +57,10 @@ export function formatTownTime(instant: Date, lang: string): string {
  * not a live region either: a screen reader announcing every minute would be
  * noise. The visible text is the accessible text (`time` + phase).
  *
+ * Styled as the dungeon HUD's panel family (#3118, doc 69 §3): the visible
+ * "Town time" header says whose clock it is (the server's town, not the
+ * player's own zone).
+ *
  * Design space (`.overlay-wrapper`): raw 1920×1080 px, font sizes times
  * `--ui-font-scale`, so it lands at the same on-screen size as every other
  * HUD line at 1080p, 1440p and on a phone (`ui-scale.config.ts`).
@@ -62,52 +69,68 @@ export function formatTownTime(instant: Date, lang: string): string {
     selector: 'app-hub-clock',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [HudDividerComponent],
     template: `
         @if (shown()) {
             <p class="hub-clock" data-testid="hub-clock" [attr.data-phase]="phase()">
                 <span class="label">{{ t('story.hub.clock.label') }}</span>
-                <time class="time" [attr.datetime]="isoTime()">{{ time() }}</time>
-                <span class="phase">{{ t(phaseKey()) }}</span>
+                <span class="reading">
+                    <time class="time" [attr.datetime]="isoTime()">{{ time() }}</time>
+                    <app-hud-divider axis="y" />
+                    <span class="phase">{{ t(phaseKey()) }}</span>
+                </span>
             </p>
         }
     `,
     styles: [
         `
+            @use '../dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
+
             :host {
                 display: block;
                 pointer-events: none;
             }
+            /* The dungeon HUD's panel family (#3118): the same opaque night
+               blue gradient, soft frame, radius and drop, a gold header word
+               naming it as the town's time, the time in the family's gold
+               level colour and a gem divider before the phase. */
             .hub-clock {
+                @include chrome.panel-frame;
                 position: absolute;
                 top: 16px;
                 right: 16px;
                 display: flex;
-                align-items: baseline;
-                gap: 10px;
+                flex-direction: column;
+                align-items: stretch;
                 margin: 0;
-                padding: 4px 12px;
-                background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
-                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
-                border-radius: 4px;
-                color: #fff;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                overflow: hidden;
                 font-size: calc(16px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-                text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
+                line-height: chrome.$line-height;
                 white-space: nowrap;
             }
             .label {
-                position: absolute;
-                width: 1px;
-                height: 1px;
-                overflow: hidden;
-                clip: rect(0 0 0 0);
-                white-space: nowrap;
+                @include chrome.header-strip(11px);
+                padding: 3px 12px 2px; /* hub-online-badge.component.ts adds these up */
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+            }
+            .reading {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 4px 12px 5px;
             }
             .time {
                 font-size: calc(20px * var(--ui-font-scale, 1));
-                color: var(--pmd-gold, #f8d030);
+                color: var(--dhud-level-text);
                 font-variant-numeric: tabular-nums;
+            }
+            app-hud-divider {
+                align-self: stretch;
+                min-height: calc(18px * var(--ui-font-scale, 1));
+            }
+            .phase {
+                color: var(--dhud-text-dim);
             }
             /* A touch landscape screen docks the HUD dock (the chat pill
                first) in this same top-right corner (hud-dock.component.ts),
@@ -129,7 +152,21 @@ export class HubClockComponent {
     /** Bumped each tick and whenever the lighting's clock moves (a sync, a pinned hour). */
     private readonly tick = signal(0);
 
-    protected readonly shown = computed(() => sceneHasTownClock(this.scenes.currentScene()?.scene?.key));
+    private readonly dialogs = inject(DialogService);
+    private readonly hubMenu = inject(HubMenuService);
+
+    /**
+     * On a town map, and only while nothing is over it: a dialog (the story
+     * box included) or a scripted scene. A see-through pane let the clock
+     * read through and past its corner, and a cutscene's painted backdrop
+     * is no place for a HUD readout (owner review, 2026-11-04).
+     */
+    protected readonly shown = computed(
+        () =>
+            sceneHasTownClock(this.scenes.currentScene()?.scene?.key) &&
+            !this.dialogs.hasOpenDialogs() &&
+            !this.hubMenu.cutscene(),
+    );
 
     private readonly instant = computed(() => {
         this.tick();

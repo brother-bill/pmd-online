@@ -203,14 +203,14 @@ const RANGES: readonly RangeControl[] = [
             }
 
             .title {
-                margin: 8px 0 14px;
-                padding-top: 12px;
+                margin: var(--ui-space-4) 0 calc(14px * var(--ui-chrome, 1));
+                padding-top: var(--ui-space-5);
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .hint {
-                margin: -6px 0 12px;
+                margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 opacity: 0.7;
@@ -218,23 +218,23 @@ const RANGES: readonly RangeControl[] = [
 
             .group {
                 display: grid;
-                gap: 6px;
-                margin-bottom: 12px;
+                gap: var(--ui-space-3);
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
 
             .group-label {
-                margin-bottom: 2px;
+                margin-bottom: var(--ui-space-1);
             }
 
             .preset {
                 display: grid;
-                gap: 2px;
+                gap: var(--ui-space-1);
             }
 
             .preset .desc {
-                padding-left: 24px;
+                padding-left: calc(24px * var(--ui-chrome, 1));
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.75;
             }
@@ -242,7 +242,7 @@ const RANGES: readonly RangeControl[] = [
             .option {
                 display: inline-flex;
                 align-items: center;
-                gap: 6px;
+                gap: var(--ui-space-3);
                 cursor: pointer;
             }
 
@@ -258,8 +258,8 @@ const RANGES: readonly RangeControl[] = [
             .actions-row {
                 display: flex;
                 flex-wrap: wrap;
-                gap: 8px;
-                margin-bottom: 12px;
+                gap: var(--ui-space-4);
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
@@ -267,8 +267,8 @@ const RANGES: readonly RangeControl[] = [
                 display: grid;
                 grid-template-columns: 120px 1fr 48px;
                 align-items: center;
-                gap: 10px;
-                margin-bottom: 12px;
+                gap: calc(10px * var(--ui-chrome, 1));
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
@@ -277,7 +277,7 @@ const RANGES: readonly RangeControl[] = [
                 grid-column: 2 / -1;
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px 14px;
+                gap: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
             }
 
             .row.check input {

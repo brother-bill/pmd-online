@@ -20,7 +20,10 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../core/services/asset.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../core/services/dialog/dialog.service';
+import { GraphicsSettingsService } from '../../core/services/graphics/graphics-settings.service';
+import { ModelPrefetchService } from '../../core/services/graphics/model-prefetch.service';
 import { Home3dOverlayService, type Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.service';
+import { Home3dWalkService } from '../../core/services/home/home-3d-walk.service';
 import { HomeEditorStore } from '../../core/services/home/home-editor.store';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { PageOwnerService, type PageOwner } from '../../core/services/input/page-owner.service';
@@ -49,6 +52,7 @@ import { home3dFurnitureArt, home3dHouseArt, home3dLotSignArt, home3dSurfaceArt,
 import type { Home3dCursorState } from './home-3d-cursor';
 import { home3dFrameDistance, home3dVisibleHalfWidth } from './home-3d-frame';
 import {
+    HOME_3D_CAMERA_COMMANDS,
     Home3dControls,
     bindHome3dInput,
     home3dCameraKeyGate,
@@ -73,9 +77,11 @@ import {
     type Home3dYardShell,
 } from './home-3d-layout';
 import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
+import { home3dModelRegistry } from './home-3d-models';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
+import { View3dCameraToolsComponent, type View3dCameraTool } from '../../shared/components/overlays/view-3d/view-3d-camera-tools.component';
 
 /** The editor's keys the canvas answers to: its four directions and confirm. W/A/S/D are fixed beside them. */
 const CANVAS_EDITOR_ACTIONS: readonly InputAction[] = [
@@ -107,10 +113,10 @@ interface ChatChip {
     y: number;
 }
 
-/** One camera button: its command, its glyph and its name's key. */
+/** One camera button: its command, its icon and its name's key. */
 interface CameraButton {
     readonly command: Home3dCameraButton;
-    readonly glyph: string;
+    readonly icon: LibIconName;
     readonly key: string;
 }
 
@@ -120,8 +126,9 @@ interface CameraButton {
  * playtest 2026-10-27), so there is no look or Plan/Stage button.
  */
 const CAMERA_BUTTONS: readonly CameraButton[] = [
-    { command: 'zoomIn', glyph: '+', key: 'story.home.view3d.camera.zoom-in' },
-    { command: 'zoomOut', glyph: '−', key: 'story.home.view3d.camera.zoom-out' },
+    { command: 'zoomIn', icon: 'zoom_in', key: 'story.home.view3d.camera.zoom-in' },
+    { command: 'zoomOut', icon: 'zoom_out', key: 'story.home.view3d.camera.zoom-out' },
+    { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
 ];
 
 /**
@@ -173,27 +180,14 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
  * Every camera gesture has a named button.
  */
 @Component({
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, View3dCameraToolsComponent],
     selector: 'app-home-3d-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.walk-view]': 'walk()' },
     template: `
-        <div class="stage-tools" role="group" [attr.aria-label]="t('story.home.view3d.camera.label')">
-            @for (button of cameraButtons; track button.command) {
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="camera-button"
-                    [attr.aria-label]="t(button.key)"
-                    [attr.title]="t(button.key)"
-                    (click)="press(button.command)">
-                    <span aria-hidden="true">{{ button.glyph }}</span>
-                </button>
-            }
-            <button type="button" libGameBtn variant="secondary" class="recentre" (click)="press('recentre')">
-                {{ t('story.home.view3d.recentre') }}
-            </button>
-        </div>
+        <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
+            [tools]="cameraButtons()" (pressed)="pressTool($event)" />
         <div class="stage">
             <canvas
                 #canvas
@@ -250,7 +244,7 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
     styles: [`
         /* Screen space inside the full view's zoom (FullViewComponent):
            lengths that must be real pixels divide by it. */
-        :host { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+        :host { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         /* A container, so a length the overlay publishes in cqw (the dock
            inset) resolves against the stage's own width. */
         .stage { position: relative; flex: 1 1 auto; min-height: calc(132px * var(--ui-dialog-zoom-inv, 0.3333)); background: #0a0c14; overflow: hidden; container-type: inline-size; }
@@ -265,9 +259,13 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
         canvas:focus { outline: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #fff; outline-offset: calc(-3px * var(--ui-dialog-zoom-inv, 0.3333)); }
         .stage:has(> canvas:focus)::after { content: ''; position: absolute; inset: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)); border: calc(3px * var(--ui-dialog-zoom-inv, 0.3333)) solid #000; pointer-events: none; z-index: 1; }
         /* Top LEFT: the docked editor takes the right-hand side. */
-        .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; display: flex; flex-wrap: wrap; max-width: calc(100% - var(--home3d-dock-inset, 0px)); gap: calc(6px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); box-sizing: border-box; }
-        :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; max-width: 45%; }
-        .stage-tools .lib-game-btn { min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); padding: calc(4px * var(--ui-dialog-zoom-inv, 0.3333)) calc(10px * var(--ui-dialog-zoom-inv, 0.3333)); background: #101722; border: 2px solid #fff; line-height: 1.35; }
+        /* The camera strip (View3dCameraToolsComponent, the camp's too) sizes
+           in em off its own font size. In the editor's zoomed full view that
+           is real px through the zoom's inverse, with the 44px tap floor the
+           same way; in walk mode it is a canvas sibling's one magnified size,
+           the camp's and the HUD dock's. */
+        .stage-tools { position: relative; flex: 0 0 auto; align-self: flex-start; z-index: 3; max-width: calc(100% - var(--home3d-dock-inset, 0px)); margin: calc(8px * var(--ui-dialog-zoom-inv, 0.3333)); font-size: calc(16px * var(--ui-dialog-zoom-inv, 0.3333)); --view3d-tool-min: calc(44px * var(--ui-dialog-zoom-inv, 0.3333)); }
+        :host(.walk-view) .stage-tools { position: absolute; top: 0; left: 0; margin: 0.65em; max-width: 45%; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); --view3d-tool-min: 44px; }
         .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 6px 10px; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); line-height: 1.35; }
         .sign-chip { color: var(--pmd-info); }
         /* A speech bubble: dark text on white, as the 2D room draws it (well over 4.5:1). */
@@ -301,6 +299,9 @@ export class Home3dViewComponent {
     private readonly ui = inject(UiSettingsService);
     private readonly qualityService = inject(ThreeQualitySettingService);
     private readonly townLighting = inject(TownLightingService);
+    private readonly graphics = inject(GraphicsSettingsService);
+    private readonly prefetch = inject(ModelPrefetchService);
+    private readonly walkHost = inject(Home3dWalkService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pageOwners = inject(PageOwnerService);
     /**
@@ -355,7 +356,20 @@ export class Home3dViewComponent {
             view: first(INPUT_ACTIONS.HOME_VIEW_3D),
         };
     });
-    protected readonly cameraButtons = CAMERA_BUTTONS;
+    /** The camera buttons, named, with the key each stands for (the camp's strip, `View3dCameraToolsComponent`). */
+    protected readonly cameraButtons = computed(() => {
+        this.bindings.bindings();
+        return CAMERA_BUTTONS.map((button): View3dCameraTool => {
+            const key = this.bindings.keysFor(HOME_3D_CAMERA_COMMANDS[button.command])[0];
+            return {
+                command: button.command,
+                icon: button.icon,
+                name: this.t(button.key),
+                shortcut: key ? ariaKey(key) : null,
+                labelled: button.command === 'recentre',
+            };
+        });
+    });
     protected readonly interrupted = signal(false);
     private requiredArtPending = true;
 
@@ -557,6 +571,7 @@ export class Home3dViewComponent {
                 this.requiredArtPending = false;
                 if (!this.walk()) canvas.focus();
                 this.ready.emit();
+                if (this.walk()) void this.reportFirstFrame(mounted);
             });
         });
 
@@ -580,8 +595,9 @@ export class Home3dViewComponent {
     }
 
     /** A camera button: one step of the gesture it stands for. */
-    protected press(command: Home3dCameraButton): void {
-        this.controls.press(command);
+    protected pressTool(command: string): void {
+        const button = CAMERA_BUTTONS.find(candidate => candidate.command === command);
+        if (button) this.controls.press(button.command);
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -631,6 +647,14 @@ export class Home3dViewComponent {
                     // The town's light, on the town's clock — what the 2D
                     // plot and the yard pane are lit by.
                     outdoorLight: () => lightingAtTime(this.townLighting.now(), this.townLighting.profile({})),
+                    // The furniture's models, at the video preset's tier; a
+                    // staging server (`?assets=`) also asks for unshipped slots.
+                    models: {
+                        registry: home3dModelRegistry(!!this.assets.getBaseOverride()),
+                        tier: this.graphics.settings().modelTier,
+                        manifest: () => this.prefetch.manifest(),
+                        prefetched: this.prefetch,
+                    },
                 },
                 this.surfaceKey(room),
             );
@@ -1061,6 +1085,23 @@ export class Home3dViewComponent {
         return pieces.length ? pieces.join(', ') : this.t('story.home.view3d.none');
     }
 
+    /**
+     * Walk mode's first frame worth showing (the door's cover waits for it,
+     * `FullViewHost.whenDrawn`): the room's pictures and models in, or
+     * their time up, and then one more frame drawn with them.
+     */
+    private async reportFirstFrame(mounted: Home3dScene): Promise<void> {
+        await mounted.whenSettled(HOME_3D_WALK.firstFrameSettleMs);
+        const from = mounted.frameCount();
+        const started = performance.now();
+        while (mounted.frameCount() <= from && performance.now() - started < HOME_3D_WALK.firstFrameSettleMs) {
+            if (this.destroyed || this.scene !== mounted) return;
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        }
+        if (this.destroyed || this.scene !== mounted) return;
+        this.walkHost.reportDrawn();
+    }
+
     /** `__pmdTestApi.home3d`: what the live renderer drew, and where a cell is on screen, for the e2e seam. */
     private installProbe(): () => void {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
@@ -1077,6 +1118,7 @@ export class Home3dViewComponent {
                     placed: room?.placed.length ?? 0,
                     camera: this.scene?.cameraState() ?? null,
                     lighting: this.scene?.lighting() ?? null,
+                    modelled: this.scene?.modelled() ?? [],
                     ...(this.scene?.counts() ?? { furniture: 0, cards: 0, boxes: 0, floorDecals: 0, wallDecals: 0, residents: 0, residentsShown: 0 }),
                     ...(this.scene?.drawn() ?? { instanceIds: [], cursorCrossed: false, ghost: false, highlighted: null, seeThrough: [] }),
                 };

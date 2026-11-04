@@ -590,51 +590,6 @@ cdk-dialog-container {
     }
 }
 
-// The world map's region panel (doc 41 §7.2) docks on the side AWAY from the
-// node the player pressed, so that node stays in view behind the panel. The
-// map picks the side (WorldMapOverlayComponent.openRegion); these only honour
-// it. !important for the reason the story box's rule above gives:
-// GlobalPositionStrategy centres with inline styles.
-.cdk-global-overlay-wrapper:has(.pmd-dialog-pane--dock-right) {
-    justify-content: flex-end !important;
-}
-
-.cdk-global-overlay-wrapper:has(.pmd-dialog-pane--dock-left) {
-    justify-content: flex-start !important;
-}
-
-// …and it slides in from that side: 160ms, the travel multiplied by the
-// motion token, so under reduced motion it is the fade alone.
-.pmd-dialog-pane--dock-right cdk-dialog-container {
-    animation: pmd-dialog-dock-right 160ms ease-out both;
-}
-
-.pmd-dialog-pane--dock-left cdk-dialog-container {
-    animation: pmd-dialog-dock-left 160ms ease-out both;
-}
-
-@keyframes pmd-dialog-dock-right {
-    from {
-        opacity: 0;
-        transform: translateX(calc(32px * var(--ui-motion-shift, 1)));
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-@keyframes pmd-dialog-dock-left {
-    from {
-        opacity: 0;
-        transform: translateX(calc(-32px * var(--ui-motion-shift, 1)));
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
 html,
 body {
     height: 100%;

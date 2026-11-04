@@ -466,19 +466,19 @@ import {
             }
 
             .title {
-                margin: 0 0 14px;
+                margin: 0 0 calc(14px * var(--ui-chrome, 1));
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .controls-title {
-                margin-top: 8px;
-                padding-top: 12px;
+                margin-top: var(--ui-space-4);
+                padding-top: var(--ui-space-5);
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
             }
 
             .controls {
                 list-style: none;
-                margin: 0 0 12px;
+                margin: 0 0 var(--ui-space-5);
                 padding: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
@@ -486,8 +486,8 @@ import {
             .controls li {
                 display: grid;
                 grid-template-columns: 120px 1fr;
-                gap: 10px;
-                padding: 3px 0;
+                gap: calc(10px * var(--ui-chrome, 1));
+                padding: calc(3px * var(--ui-chrome, 1)) 0;
             }
 
             .controls .ctrl {
@@ -507,9 +507,9 @@ import {
             .version-line {
                 display: grid;
                 grid-template-columns: 120px 1fr;
-                gap: 10px;
-                margin: 0 0 12px;
-                padding-top: 12px;
+                gap: calc(10px * var(--ui-chrome, 1));
+                margin: 0 0 var(--ui-space-5);
+                padding-top: var(--ui-space-5);
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
                 font-size: calc(12px * var(--ui-font-scale, 1));
             }
@@ -529,7 +529,7 @@ import {
             .report-row {
                 display: flex;
                 justify-content: flex-start;
-                margin-bottom: 12px;
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
@@ -537,8 +537,8 @@ import {
                 display: grid;
                 grid-template-columns: 120px 1fr 48px;
                 align-items: center;
-                gap: 10px;
-                margin-bottom: 12px;
+                gap: calc(10px * var(--ui-chrome, 1));
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
@@ -559,13 +559,13 @@ import {
             }
 
             .chat-hint {
-                margin: -6px 0 12px;
+                margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.7;
             }
 
             .scale-hint {
-                margin-bottom: 8px;
+                margin-bottom: var(--ui-space-4);
             }
 
             .account-row {
@@ -573,8 +573,8 @@ import {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: 10px;
-                margin-bottom: 12px;
+                gap: calc(10px * var(--ui-chrome, 1));
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
@@ -608,13 +608,13 @@ import {
                 grid-column: 2 / -1;
                 display: flex;
                 flex-wrap: wrap;
-                gap: 6px 14px;
+                gap: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
             }
 
             .language-option {
                 display: inline-flex;
                 align-items: center;
-                gap: 6px;
+                gap: var(--ui-space-3);
                 cursor: pointer;
             }
 
@@ -629,7 +629,7 @@ import {
             /* Styled like a hint but its own class: .chat-hint with a status
                role already names the account section's notice line. */
             .language-pending {
-                margin: -6px 0 12px;
+                margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 opacity: 0.7;
             }
@@ -641,7 +641,7 @@ import {
             .scale-actions {
                 display: flex;
                 justify-content: flex-start;
-                margin-bottom: 12px;
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 

@@ -116,14 +116,17 @@ describe('Camp 3D view accessibility (ticket #3303, B3D-10)', () => {
             ['Turn camera right', '.'],
             ['Zoom in', '='],
             ['Zoom out', '-'],
-            ['Recentre camera', 'C'],
+            ['Recenter camera', 'C'],
         ]);
         for (const button of buttons) {
             expect(button.type).toBe('button');
             expect(button.hasAttribute('libgamebtn')).toBe(true);
         }
-        // The glyphs are decoration; the name is the words.
-        for (const glyph of group.querySelectorAll('.camera-button span')) expect(glyph.getAttribute('aria-hidden')).toBe('true');
+        // The icons are decoration; the name is the words, and an icon-only button's title says them too.
+        const icons = [...group.querySelectorAll('lib-icon')];
+        expect(icons).toHaveLength(buttons.length);
+        for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true');
+        for (const button of buttons.filter(b => b.hasAttribute('aria-label'))) expect(button.title).toBe(button.getAttribute('aria-label'));
     });
 
     it('a lost context takes no focus with it', async () => {

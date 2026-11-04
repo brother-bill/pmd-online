@@ -9,14 +9,12 @@ import type { DistrictPoi } from '../district/district-poi';
  * first, Saltlight (the Sealed Coast) and Skyreach Steps (the Spine of the
  * Sky).
  *
- * Both are friend-area paintings already on the CDN (`feature/zone/…`),
- * dressed with the 2026-11-03 PixelLab props (`objects/Lighthouse_Saltlight`,
- * `Bell_Waystation`, …) as points of interest, so a prop that has not reached
- * the CDN yet is a spot with one less thing on it and the map still walks
- * (`district-poi.ts`: "nothing here throws"). The collision is in-repo:
- * Saltlight's is Shallow Beach's (`zone-shallow-beach.json`), Skyreach's was
- * authored from a hand-drawn mask (`author:zone-collision`, the mask is the
- * plateau and the stair).
+ * Every region now wears its own painting (PixelLab, `feature/region/…`):
+ * Saltlight and Skyreach first borrowed friend-area paintings dressed with
+ * the 2026-11-03 props, and art pass 2 (2026-11-04) painted them their own,
+ * props and all, so the props stay staged for cutscenes. Collision is
+ * in-repo, authored from a hand-drawn mask per painting
+ * (`author:zone-collision`).
  *
  * Presence: a region map is a `zone` location whose `zoneId` is
  * `region:<id>`, so ghosts never cross into a friend area (or another
@@ -40,39 +38,45 @@ export function regionZoneId(regionId: string): string {
 const homeExit = { square: { to: Scenes.HubWorld, spawnOnArrival: 'region' } } as const;
 
 /** The lighthouse's lamp, world px on Saltlight: where the glow is drawn. */
-export const SALTLIGHT_LAMP_POINT = { x: 412, y: 170 } as const;
+export const SALTLIGHT_LAMP_POINT = { x: 590, y: 68 } as const;
 
+/**
+ * Saltlight (doc 68 §2.1, the Sealed Coast): the fishing hamlet under the
+ * lighthouse. Its own painting (PixelLab, art pass 2, 2026-11-04),
+ * `feature/region/saltlight.png`, with the cottages, shell stall, drying racks,
+ * rowboats, jetty and the lighthouse on its islet painted in, so the map wears
+ * no props; collision from a hand-drawn mask (`author:zone-collision`), the
+ * stepping stones walkable out to the lighthouse. The road home leaves west.
+ */
 export const SALTLIGHT_MAP: RegionMapDef = {
     regionId: 'the-sealed-coast',
     descriptor: {
         key: Scenes.RegionSaltlight,
         lighting: {},
         mapJson: 'maps/region-saltlight.json',
-        image: 'feature/zone/shallow-beach.png',
+        image: 'feature/region/saltlight.png',
         zoom: 3,
         bgm: SPRING_BGM,
         presence: 'zone',
         placeKey: 'the-sealed-coast',
-        spawnDefault: { x: 528, y: 148 },
+        spawnDefault: { x: 18, y: 137 },
         stationsOnMap: true,
-        spawnFacings: { region: 'left' },
-        exits: { ...homeExit, square: { ...homeExit.square, intent: 'right' } },
+        spawnFacings: { region: 'right' },
+        exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
     },
     pois: [
         {
-            // Lanturn's lighthouse, on the rock off the east shore. Drawn
-            // centred on the anchor, so its rocks meet the water at y≈282.
+            // Lanturn keeps the lighthouse from the water off its islet.
             id: 'lighthouse',
             anchor: 'lighthouse',
-            props: [{ sheet: 'Lighthouse_Saltlight', over: 'water' }],
             npcs: [
                 {
                     id: 'lanturn',
                     species: 'Lanturn',
                     dexNo: 171,
-                    dx: -24,
-                    dy: -24,
-                    facing: 'down',
+                    dx: -50,
+                    dy: 36,
+                    facing: 'right',
                     response: {
                         kind: 'talk',
                         lines: ['story.region.saltlight.lanturn.1', 'story.region.saltlight.lanturn.2'],
@@ -81,17 +85,15 @@ export const SALTLIGHT_MAP: RegionMapDef = {
             ],
         },
         {
+            // Corsola minds the painted shell stall from the sand in front.
             id: 'shells',
             anchor: 'corsola',
-            props: [{ sheet: 'Shell_Stall', dx: 0, dy: -10, solid: { x: -14, y: 2, w: 28, h: 8 } }],
             npcs: [
                 {
                     id: 'corsola',
                     species: 'Corsola',
                     dexNo: 222,
-                    dx: 20,
-                    dy: 0,
-                    facing: 'left',
+                    facing: 'up',
                     response: {
                         kind: 'talk',
                         lines: ['story.region.saltlight.corsola.1', 'story.region.saltlight.corsola.2'],
@@ -124,35 +126,33 @@ export const SALTLIGHT_MAP: RegionMapDef = {
         {
             id: 'boats',
             anchor: 'boats',
-            props: [
-                { sheet: 'Rowboat_Beach', dx: -16, dy: 0 },
-                { sheet: 'Rowboat_Beach', dx: 18, dy: 4 },
-            ],
             inspect: {
                 label: { key: 'story.region.saltlight.boats.name' },
                 response: { kind: 'talk', lines: ['story.region.saltlight.boats.1'], faceSpeaker: false },
             },
         },
-        {
-            id: 'racks',
-            anchor: 'racks',
-            props: [{ sheet: 'Fish_Rack', solid: { x: -18, y: 12, w: 36, h: 8 } }],
-        },
     ],
 };
 
+/**
+ * Skyreach (doc 68 §2.1, the Spine of the Sky): the waystation on the
+ * mountain stair, its bell under the gate, the moss-roofed hut and the
+ * lookout over the clouds. Its own painting (PixelLab, art pass 2,
+ * 2026-11-04), `feature/region/skyreach.png`, bell and telescope painted in;
+ * collision from a hand-drawn mask. The road home goes back down the stair.
+ */
 export const SKYREACH_MAP: RegionMapDef = {
     regionId: 'the-spine-of-the-sky',
     descriptor: {
         key: Scenes.RegionSkyreach,
         lighting: {},
         mapJson: 'maps/region-skyreach.json',
-        image: 'feature/zone/mt-faraway.png',
+        image: 'feature/region/skyreach.png',
         zoom: 3,
         bgm: CLIFF_BGM,
         presence: 'zone',
         placeKey: 'the-spine-of-the-sky',
-        spawnDefault: { x: 260, y: 376 },
+        spawnDefault: { x: 345, y: 360 },
         stationsOnMap: true,
         spawnFacings: { region: 'up' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'down' } },
@@ -162,7 +162,6 @@ export const SKYREACH_MAP: RegionMapDef = {
             // The waystation bell, which still rings (doc 68 §2.1).
             id: 'bell',
             anchor: 'bell',
-            props: [{ sheet: 'Bell_Waystation', solid: { x: -30, y: 26, w: 60, h: 10 } }],
             inspect: {
                 label: { key: 'story.region.skyreach.bell.name' },
                 response: { kind: 'talk', lines: ['story.region.skyreach.bell.1'], faceSpeaker: false },
@@ -172,8 +171,8 @@ export const SKYREACH_MAP: RegionMapDef = {
                     id: 'bronzong',
                     species: 'Bronzong',
                     dexNo: 437,
-                    dx: 44,
-                    dy: 20,
+                    dx: 30,
+                    dy: 48,
                     facing: 'down',
                     response: {
                         kind: 'talk',
@@ -201,7 +200,6 @@ export const SKYREACH_MAP: RegionMapDef = {
         {
             id: 'lookout',
             anchor: 'lookout',
-            props: [{ sheet: 'Telescope_Brass', solid: { x: -8, y: 14, w: 16, h: 8 } }],
             inspect: {
                 label: { key: 'story.region.skyreach.lookout.name' },
                 response: { kind: 'talk', lines: ['story.region.skyreach.lookout.1'], faceSpeaker: false },
@@ -277,13 +275,13 @@ export const HALFTURN_MAP: RegionMapDef = {
 };
 
 /** A place's inspectable spot: a name and one line, the scene's own voice. */
-function inspectAt(id: string, anchor: string, base: string): DistrictPoi {
+function inspectAt(id: string, anchor: string, nameKey: string, lineKey: string): DistrictPoi {
     return {
         id,
         anchor,
         inspect: {
-            label: { key: `${base}.name` },
-            response: { kind: 'talk', lines: [`${base}.1`], faceSpeaker: false },
+            label: { key: nameKey },
+            response: { kind: 'talk', lines: [lineKey], faceSpeaker: false },
         },
     };
 }
@@ -307,7 +305,7 @@ export const OBSERVATORY_MAP: RegionMapDef = {
         bgm: SNOW_BGM,
         presence: 'zone',
         placeKey: 'the-northern-reach',
-        spawnDefault: { x: 24, y: 210 },
+        spawnDefault: { x: 24, y: 204 },
         stationsOnMap: true,
         spawnFacings: { region: 'right' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
@@ -333,10 +331,10 @@ export const OBSERVATORY_MAP: RegionMapDef = {
                 response: { kind: 'talk', lines: ['story.region.observatory.deino.1', 'story.region.observatory.deino.2'] },
             }],
         },
-        inspectAt('telescope', 'telescope', 'story.region.observatory.telescope'),
-        inspectAt('kettle', 'tents', 'story.region.observatory.kettle'),
-        inspectAt('pond', 'pier', 'story.region.observatory.pond'),
-        inspectAt('stair', 'stair', 'story.region.observatory.stair'),
+        inspectAt('telescope', 'telescope', 'story.region.observatory.telescope.name', 'story.region.observatory.telescope.1'),
+        inspectAt('kettle', 'tents', 'story.region.observatory.kettle.name', 'story.region.observatory.kettle.1'),
+        inspectAt('pond', 'pier', 'story.region.observatory.pond.name', 'story.region.observatory.pond.1'),
+        inspectAt('stair', 'stair', 'story.region.observatory.stair.name', 'story.region.observatory.stair.1'),
     ],
 };
 
@@ -395,7 +393,7 @@ export const HARROWFIELD_MAP: RegionMapDef = {
                 response: { kind: 'talk', lines: ['story.region.harrowfield.applin.1', 'story.region.harrowfield.applin.2'] },
             }],
         },
-        inspectAt('barn', 'barn', 'story.region.harrowfield.barn'),
+        inspectAt('barn', 'barn', 'story.region.harrowfield.barn.name', 'story.region.harrowfield.barn.1'),
     ],
 };
 
@@ -425,7 +423,7 @@ export const LASTLIGHT_MAP: RegionMapDef = {
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
     },
     pois: [
-        inspectAt('lamp', 'lamp', 'story.region.lastlight.lamp'),
+        inspectAt('lamp', 'lamp', 'story.region.lastlight.lamp.name', 'story.region.lastlight.lamp.1'),
         {
             id: 'board',
             anchor: 'board',

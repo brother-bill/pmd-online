@@ -124,13 +124,16 @@ describe('dialog frame: the header X', () => {
             expect(controls.at(-1)).toBe(x);
         });
 
-        it('sits in the header row, beside the title, while staying last in the DOM', () => {
+        it('sits in the header row, top-aligned to its first line, while staying last in the DOM', () => {
             // Source-level: jsdom lays nothing out. The frame is a grid whose
-            // head row is [head | close]; the X takes the close area, centred
-            // on the title, so it lines up and scales with the header
-            // (owner, 2026-11-03) rather than floating over the corner.
+            // head row is [head | close]; the X takes the close area at the
+            // TOP of the row, so in a multi-row header (title over tabs) it
+            // stays beside the first row, while a one-line head centres
+            // itself on the X (owner, 2026-11-03 and 11-04) rather than the
+            // X floating over the corner or to the header's middle.
             expect(FRAME_SOURCE).toMatch(/grid-template-areas:\s*'head close'\s*'body body'\s*'foot foot'/);
-            expect(FRAME_SOURCE).toMatch(/\.frame-close \{[^}]*grid-area: close;[^}]*align-self: center;/);
+            expect(FRAME_SOURCE).toMatch(/\.frame-close \{[^}]*grid-area: close;[^}]*align-self: start;/);
+            expect(FRAME_SOURCE).toMatch(/\.frame-head \{\s*grid-area: head;\s*align-self: center;/);
             expect(FRAME_SOURCE).not.toMatch(/\.frame-close \{[^}]*position: absolute;/);
             // Sized as chrome, never under the 24 CSS px minimum.
             expect(FRAME_SOURCE).toMatch(

@@ -65,7 +65,7 @@ export class GateThumbArtService {
                 height: var(--gate-thumb-h, 48px);
                 overflow: hidden;
                 border: 1px solid rgba(255, 255, 255, 0.2);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
                 line-height: 1;
             }
@@ -83,7 +83,7 @@ export class GateThumbArtService {
             }
 
             .boss {
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
             }
 
             .glyph {

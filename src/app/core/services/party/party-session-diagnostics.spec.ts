@@ -156,7 +156,11 @@ describe('party session — signaling relays and connection diagnostics', () => 
         const transport = fakeTransport();
         await newSession().joinParty('ABCDEF');
         expect(transport.configs).toEqual([
-            { appId: 'pmd-online', relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] } },
+            {
+                appId: 'pmd-online',
+                relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] },
+                maxReceiveBytes: BALANCE.partyMaxInboundBytes,
+            },
         ]);
     });
 

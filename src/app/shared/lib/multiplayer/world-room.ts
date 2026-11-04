@@ -295,6 +295,10 @@ export class WorldRoom implements Room {
             },
             onMessage: config?.onMessage ?? null,
             onReceiveProgress: config?.onReceiveProgress ?? null,
+            // Trystero 0.26's pre-assembly admission hook. The world never
+            // consults it: a frame arrives whole on the relay's socket, which
+            // bounds its size itself, so there is no transfer to refuse early.
+            onReceive: null,
         };
         this.actions.set(name, action);
         return action;

@@ -56,8 +56,10 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  *   also needs to contain the 'X' close button. Right now the 'X' close
  *   button is floating separate of the header so its not aligned/scaling to
  *   the header correctly"): the frame is a grid, and the X takes the head
- *   row's second column, centred on the title and sized in chrome px with
- *   it. It still renders LAST in the template, after the foot: grid
+ *   row's second column, top-aligned to the row's FIRST line and sized in
+ *   chrome px with it. A one-line header (a title) is centred on the X; a
+ *   header of several rows (title, subtitle, tabs, a filter strip) keeps
+ *   the X beside its first row instead of floating it to the middle. It still renders LAST in the template, after the foot: grid
  *   placement moves it on screen without moving it in the DOM, and DOM
  *   order is what keeps it out of the way: the CDK's `first-tabbable`
  *   autofocus and every `cdkFocusInitial` land where they always did, and
@@ -311,8 +313,8 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
         `
             :host {
                 /* A grid, not a flex column, for ONE reason: the X. It sits
-                   in the header row (column 2), vertically centred on the
-                   title and sized with it, while staying LAST in the DOM
+                   in the header row (column 2), top-aligned to the first
+                   line and sized with it, while staying LAST in the DOM
                    (see "The X: the one Close" for why DOM order matters).
                    Rows: head / body / foot. The body's 1fr row is what the
                    max-height clamps: grid re-resolves flexible tracks
@@ -592,15 +594,18 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
             }
 
             /* The X (see "The X: the one Close"): in the header row's own
-               column, vertically centred on whatever the head holds, so it
-               lines up with the title and scales with it. The look is the
+               column, at the TOP of the row, so it stays beside the first
+               line when the head holds several rows (a title over tabs).
+               A one-line head is shorter than the X, and the head's own
+               align-self: center then centres the title on it, so the
+               common case still lines up and scales with the title. The look is the
                lib ghost button's (hover gives it the secondary wash) and the
                focus ring is the lib's; nothing here styles a state. The
                padding is only the inset ring's room, so the ring is never
                painted on the glyph. */
             .frame-close {
                 grid-area: close;
-                align-self: center;
+                align-self: start;
                 justify-self: end;
                 position: relative;
                 z-index: 1;

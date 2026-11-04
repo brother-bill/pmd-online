@@ -14,6 +14,7 @@ import { ProgressionService } from '../../../../core/services/progression/progre
 import { RaidScheduleService } from '../../../../core/services/raid/raid-schedule.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { StoryQuestService } from '../../../../core/services/story/story-quest.service';
+import { StoryDirectorService } from '../../../../core/services/story/story-director.service';
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { BALANCE, BOARD } from '../../../config/balance.config';
@@ -128,6 +129,7 @@ describe('SetOutDialogComponent', () => {
                 },
                 { provide: StoryQuestService, useValue: { accept: vi.fn(), notice: () => '' } },
                 { provide: StoryStateService, useValue: { hasBeat: async () => true } },
+                { provide: StoryDirectorService, useValue: { bossBeatAt: async () => null } },
                 {
                     provide: RaidScheduleService,
                     useValue: { current: () => week, localWeek: () => week, resolve: async () => week },

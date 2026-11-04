@@ -7,6 +7,7 @@ import {
     BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, leafClusterTexture,
     OAK_PALETTES, oak, rock, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
+import type { FoliageBound } from './camp-3d-camera-clear';
 import { foliageMaterials, type FoliageMaterials, type FoliageUniforms } from './camp-3d-materials';
 import type { CampWorld } from './camp-world';
 
@@ -73,6 +74,44 @@ export interface FoliageCounts {
 
 const Y_UP = new THREE.Vector3(0, 1, 0);
 
+/** A model's solid for the camera, about its own up axis: radius, bottom and top, unscaled. */
+interface Shape {
+    readonly r: number;
+    readonly y0: number;
+    readonly y1: number;
+}
+
+/** The upright cylinder round every vertex of `geometry` under `below`, about its up axis. */
+function shapeOf(geometry: THREE.BufferGeometry, below = Infinity): Shape {
+    let r = 0;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    const position = geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+        const y = position.getY(i);
+        if (y >= below) continue;
+        r = Math.max(r, Math.hypot(position.getX(i), position.getZ(i)));
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+    }
+    return { r, y0, y1 };
+}
+
+/** A tree as two cylinders: the trunk up to the canopy's underside, and the canopy. */
+function treeShapes(geometry: TreeGeometry): Shape[] {
+    const canopy = shapeOf(geometry.leaves);
+    const trunk = shapeOf(geometry.bark, canopy.y0);
+    return trunk.y1 > trunk.y0 ? [trunk, canopy] : [canopy];
+}
+
+/** A shape stood by an instance matrix (turned about y, scaled uniformly): its world bound. */
+function boundAt(shape: Shape, matrix: THREE.Matrix4): FoliageBound {
+    const e = matrix.elements;
+    const s = Math.hypot(e[0], e[1], e[2]);
+    const sy = Math.hypot(e[4], e[5], e[6]);
+    return { x: e[12], z: e[14], r: shape.r * s, y0: e[13] + shape.y0 * sy, y1: e[13] + shape.y1 * sy };
+}
+
 /** One instance's matrix: stood at (x, y, z), turned about its up axis, scaled (`sy` its height). */
 export function compose(x: number, y: number, z: number, rotY: number, s: number, sy = s): THREE.Matrix4 {
     return new THREE.Matrix4().compose(
@@ -132,6 +171,11 @@ export class CampFoliage {
     private readonly ferns: THREE.InstancedMesh;
     private readonly bushes: THREE.InstancedMesh[] = [];
     private readonly bushMax: number[] = [];
+    /** Each bush variant's shape and every placed bush's matrix, for the camera's bounds. */
+    private readonly bushShapes: Shape[] = [];
+    private readonly bushMatrices: THREE.Matrix4[][] = [];
+    private readonly treeShapes: Shape[][] = [];
+    private solid: FoliageBound[] = [];
     private readonly rocks: THREE.InstancedMesh[] = [];
     private readonly coverMax: { flowers: number; ferns: number };
     private readonly impostorScene = new THREE.Scene();
@@ -201,13 +245,18 @@ export class CampFoliage {
 
         const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z));
         BUSH_PALETTES.forEach((pal, v) => {
-            this.bushes.push(this.add(`bush:${v}`, instanced(bush(11 + v, pal), this.materials.leaves, bushesAt.length, true, false), true));
+            const geometry = bush(11 + v, pal);
+            this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.leaves, bushesAt.length, true, false), true));
             this.bushMax.push(0);
+            this.bushShapes.push(shapeOf(geometry));
+            this.bushMatrices.push([]);
         });
         for (const [x, z] of bushesAt) {
             const v = Math.floor(rng() * this.bushes.length);
             const s = 0.9 + rng() * 0.9;
-            this.bushes[v].setMatrixAt(this.bushMax[v]++, compose(x, world.heightAt(x, z) - 0.05, z, rng() * Math.PI * 2, s));
+            const matrix = compose(x, world.heightAt(x, z) - 0.05, z, rng() * Math.PI * 2, s);
+            this.bushes[v].setMatrixAt(this.bushMax[v]++, matrix);
+            this.bushMatrices[v].push(matrix);
         }
 
         const rockMax = scaled(cover.rocks) + cover.pondRocks;
@@ -238,7 +287,12 @@ export class CampFoliage {
         show(this.flowerHeads, flowers);
         show(this.flowerStems, flowers);
         show(this.ferns, Math.floor(this.coverMax.ferns * density));
-        this.bushes.forEach((mesh, v) => show(mesh, Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density))));
+        const solid: FoliageBound[] = [];
+        this.bushes.forEach((mesh, v) => {
+            const count = Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density));
+            show(mesh, count);
+            for (const matrix of this.bushMatrices[v].slice(0, count)) solid.push(boundAt(this.bushShapes[v], matrix));
+        });
 
         let near = 0;
         let far = 0;
@@ -248,6 +302,7 @@ export class CampFoliage {
             let b = 0;
             for (const placed of this.placed[v]) {
                 if (placed.r > settings.drawDistance) break;
+                for (const shape of this.treeShapes[v]) solid.push(boundAt(shape, placed.matrix));
                 tint.setScalar(placed.tint);
                 if (placed.r < settings.impostorFrom) {
                     tree.bark.setMatrixAt(a, placed.matrix);
@@ -268,6 +323,17 @@ export class CampFoliage {
         });
         this.nearTrees = near;
         this.farTrees = far;
+        this.solid = solid;
+    }
+
+    /**
+     * Every tree and bush drawn at the current setting, as upright
+     * cylinders round its own vertices (a tree's trunk and canopy apart, so
+     * the ground under a bank tree's crown is not counted inside it): what the camera's arm keeps clear of
+     * (`clearArm`). A tree past the impostor distance is still a tree there.
+     */
+    get solidBounds(): readonly FoliageBound[] {
+        return this.solid;
     }
 
     /**
@@ -375,7 +441,10 @@ export class CampFoliage {
         ];
         const oaks = forest.variants.oaks;
         const conifers = forest.variants.conifers;
-        variants.forEach(() => this.placed.push([]));
+        variants.forEach(geometry => {
+            this.placed.push([]);
+            this.treeShapes.push(treeShapes(geometry));
+        });
         const rng = mulberry32(2026);
         const cells = Math.ceil(detail.reach / forest.cell);
         for (let gx = -cells; gx <= cells; gx++) {

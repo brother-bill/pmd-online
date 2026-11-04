@@ -9278,6 +9278,66 @@
       "provenance": "Explorers of Sky map render. ProjectPokemon hosts the download; uploader/ripper roles follow the recorded gallery evidence, not original art authorship. Native RGBA composited export; GIF delays are export timing, not verified game timing. Original game/art rights remain with their rights holders.",
       "sha256": "6c69b4903e5bf615db52191185a7dd6bc14bdabc33f33cc71568bed783a136d4",
       "sourceUrl": "https://projectpokemon.org/home/gallery/album/878-map-backgrounds/"
+    },
+    {
+      "path": "models/house_house.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D (camp 3D vertical slice, pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): the prop cropped from the owner's camp concept paintings, redrawn with image_to_image (seedream_v5, redraw task bd3b03ea-de57-4247-a962-93208e9d46b8), then image_to_3d v3.1 (master task 1b9d20d6-d9d2-4b77-9a3d-f58410a6c7b6; geometry detailed, texture v3.5 detailed (texture quality extreme), delight on, PBR off). Tiers derived by the slice's tools/tiers.mjs. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. The design carries over the pilot's approved house redraw. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8f55dc143541c1f90fc6815e4661c0ae5b3809d739dd1d23acd874aebaf51c9a"
+    },
+    {
+      "path": "models/well.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D (camp 3D vertical slice, pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): the prop cropped from the owner's camp concept paintings, redrawn with image_to_image (seedream_v5, redraw task de0d8556-20da-424f-9e06-cce3333f91fa), then image_to_3d v3.1 (master task ea99b574-0c8f-408b-a4fd-1047db5e697f; geometry detailed, texture v3.5 detailed, delight on, PBR off). Tiers derived by the slice's tools/tiers.mjs. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "df5b4a9b7283320de35a9f7bb829f15c6872b662d5ff08f7e6731a4a91bd484f"
+    },
+    {
+      "path": "models/stump_table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D (camp 3D vertical slice, pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): the prop cropped from the owner's camp concept paintings, redrawn with image_to_image (seedream_v5, redraw task bb19c70f-4e44-4c16-a869-2a4fb3db393f), then image_to_3d v3.1 (master task b58085fc-1ff7-4675-a887-8c3d8ca700a8; geometry detailed, texture v3.5 detailed, delight on, PBR off). Tiers derived by the slice's tools/tiers.mjs. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker.  Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "b5efee6e527442b0e2a2c1099ec3992e5ead536113e86c11eda99041eda7f41f"
+    },
+    {
+      "path": "models/barrel.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D (camp 3D vertical slice, pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): the prop cropped from the owner's camp concept paintings, redrawn with image_to_image (seedream_v5, redraw task ae5b34a7-6178-4865-9032-8bdee1d3520f), then image_to_3d v3.1 (master task e9166b1f-209d-41f9-8a73-977ae50cf1cc; geometry detailed, texture v3.5 detailed, delight on, PBR off). Tiers derived by the slice's tools/tiers.mjs. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Small-prop tiers (0.3x the triangles). Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "db98cfbaf830156f46b1f27eda03d53a001c4bc39b43b57e21c66e1a4a2d433c"
+    },
+    {
+      "path": "models/campfire.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D (camp 3D vertical slice, pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): the prop cropped from the owner's camp concept paintings, redrawn with image_to_image (seedream_v5, redraw task c2e70b35-c3e4-42fd-811d-595b1e2eb4b3), then image_to_3d v3.1 (master task 7f1f073d-8fde-4cbb-96cc-db6a8fbe843a; geometry detailed, texture v3.5 detailed, delight on, PBR off). Tiers derived by the slice's tools/tiers.mjs. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. The fire on it is drawn by the game (camp-3d-fire.ts), not part of the model. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "dc2e7065f044e1d2554ba1d1d23b9e64b2d78669b1e3975ea0aa738087431d00"
+    },
+    {
+      "path": "models/house_tent_mudkip.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Mudkip starter tent's own PixelLab sprite (objects/Tent_Mudkip.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbour onto white, redrawn with image_to_image (seedream_v5, the camp concept painting camp_golden.jpg as the style reference; task 97979fbe-0b02-462b-9b7b-c9c95d49e58b, 5 credits), then image_to_3d v3.1 (task 8d9d571c-be74-499c-bbfb-94c109138001; geometry detailed, texture v3.5 detailed, delight on, PBR off; 60 credits; master 1.95M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp). The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Mudkip's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "15983d1d9ac3bb0b7dcc72d0f53a595a12d11b0b7cbc351369be91c0b4fb83eb"
     }
   ]
 }

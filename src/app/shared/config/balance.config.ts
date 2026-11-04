@@ -426,10 +426,11 @@ export const BALANCE = {
     partyFullRefusalWindowMs: 30_000,
     /**
      * The most one inbound party message may weigh (audit 2026-11-01 F1): its
-     * JSON length in `PartySessionService.admittedOnly`, its wire bytes in the
-     * patched Trystero (`patches/@trystero-p2p__core.patch` in the
-     * superproject, which pins its own copy of this number). A peer that
-     * sends more is refused for the rest of the session. The largest honest
+     * wire bytes in Trystero (the party room's `maxReceiveBytes`, refused from
+     * the declared size before anything is assembled; it also caps all
+     * half-received transfers at once), and its JSON length in
+     * `PartySessionService.admittedOnly`, which refuses the sender for the
+     * rest of the session. The largest honest
      * message is a full-roster spar `seal`, ~733 KB (`MAX_SEAL_ATTESTATION_B64`);
      * a floor `snap` or `floorHist` page is tens to a few hundred KB.
      */

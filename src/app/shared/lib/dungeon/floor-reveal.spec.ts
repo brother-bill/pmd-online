@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { floorCountKnown, revealedFloorTotal, revealsFloorCount } from './floor-reveal';
+import { floorCountKnown, revealedFloorTotal, revealedStoryDepth, revealsFloorCount } from './floor-reveal';
 
 /** The one floor-reveal rule (owner, playtest 2026-11-03): no depth until the first clear. */
 describe('floor reveal', () => {
@@ -16,5 +16,10 @@ describe('floor reveal', () => {
         expect(revealedFloorTotal(5, { cleared: true, tutorial: false })).toBe(5);
         expect(revealedFloorTotal(2, { cleared: false, tutorial: true })).toBe(2);
         expect(revealedFloorTotal(null, { cleared: true, tutorial: false })).toBeNull();
+    });
+
+    it('a story descent always shows its own length; the full depth waits for the first clear (doc 69 D16)', () => {
+        expect(revealedStoryDepth(20, 57, false)).toEqual({ story: 20, total: null });
+        expect(revealedStoryDepth(20, 57, true)).toEqual({ story: 20, total: 57 });
     });
 });

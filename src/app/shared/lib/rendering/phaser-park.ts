@@ -25,6 +25,21 @@ export interface SimulableGame {
  */
 const simulateHolds = new WeakMap<SteppableLoop, { own: LoopStep; holds: number }>();
 
+/** Told each time a 3D view hands Phaser's drawing over (`simulate`): see `onPhaserSimulated`. */
+const simulatedListeners = new Set<() => void>();
+
+/**
+ * Listen for a 3D view taking the picture over from Phaser: `simulate` is
+ * what every in-place 3D view calls once its own renderer is built, the
+ * moment before its loop starts. The camp's walk service reads it as "a
+ * frame is coming" for the door's curtain (`Camp3dWalkService`). Returns
+ * the way to stop listening.
+ */
+export function onPhaserSimulated(listener: () => void): () => void {
+    simulatedListeners.add(listener);
+    return () => simulatedListeners.delete(listener);
+}
+
 /**
  * Own a temporary hold on Phaser's drawing or its entire frame loop.
  * A 3D view either sleeps the game loop while its own renderer runs
@@ -75,6 +90,7 @@ export class PhaserLoopPark {
         }
         held.holds++;
         const hold = held;
+        for (const listener of [...simulatedListeners]) listener();
         this.release = () => {
             if (--hold.holds > 0) return;
             simulateHolds.delete(loop);

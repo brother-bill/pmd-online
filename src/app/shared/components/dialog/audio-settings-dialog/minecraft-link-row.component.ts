@@ -133,13 +133,13 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
             }
 
             .title {
-                margin: 0 0 14px;
+                margin: 0 0 calc(14px * var(--ui-chrome, 1));
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
             .controls-title {
-                margin-top: 8px;
-                padding-top: 12px;
+                margin-top: var(--ui-space-4);
+                padding-top: var(--ui-space-5);
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
             }
 
@@ -149,8 +149,8 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
                 line-height: 1.5;
                 display: flex;
                 align-items: center;
-                gap: 10px;
-                margin-bottom: 12px;
+                gap: calc(10px * var(--ui-chrome, 1));
+                margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
             }
 
@@ -173,7 +173,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
 
             .code-label {
                 display: block;
-                margin-bottom: 4px;
+                margin-bottom: var(--ui-space-2);
                 line-height: 1.5;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
@@ -182,9 +182,9 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
             .code {
                 flex: 1;
                 min-width: 0;
-                padding: 6px 8px;
+                padding: var(--ui-space-3) var(--ui-space-4);
                 border: 1px solid rgba(255, 255, 255, 0.4);
-                border-radius: 4px;
+                border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.35);
                 color: inherit;
                 font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -194,7 +194,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
             }
 
             .chat-hint {
-                margin: -6px 0 12px;
+                margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1.5;
             }

@@ -13,7 +13,7 @@ import {
     type PartyFirstClearCapPreview,
 } from './dungeon-entry-info';
 import { RAID_LEVELS, type DungeonRow, type GateTranslate } from './gate-rows';
-import { revealsFloorCount } from '../../../lib/dungeon/floor-reveal';
+import { revealedStoryDepth, revealsFloorCount } from '../../../lib/dungeon/floor-reveal';
 
 /**
  * The gate's INFO builders: what a chosen entry says before anything is
@@ -81,6 +81,13 @@ export interface GateInfoContext {
     readonly raidBoss: string;
     readonly raidName: string;
     storyQuestsFor(dungeonId: string): StoryQuestDef[];
+    /**
+     * The story descent a run of this dungeon would be right now, in floors
+     * (Keeper included), or null when it walks the full depth (doc 69 D16:
+     * `storyDescentFor` + the director's `bossBeatAt`). Optional: the old
+     * callers have no story.
+     */
+    storyDescentFloors?(dungeonId: string): number | null;
 }
 
 /** The peer slice the entrant list reads. */
@@ -181,6 +188,24 @@ function partyCapNote(ctx: GateInfoContext, cap: PartyFirstClearCapPreview | nul
         : ctx.t('dungeon_select.info.first_clear.party_any', { level: cap.level });
 }
 
+/**
+ * The Floors tile. A story descent says both lengths (doc 69 D16), the full
+ * depth only once cleared (`floor-reveal.ts`), like the plain value.
+ */
+function floorsValue(ctx: GateInfoContext, row: DungeonRow): string {
+    const { t } = ctx;
+    const story = ctx.storyDescentFloors?.(row.def.id) ?? null;
+    if (story !== null) {
+        const depth = revealedStoryDepth(story, row.def.floors + 1, row.cleared);
+        return depth.total === null
+            ? t('dungeon_select.info.value.floors_story_hidden', { story: depth.story })
+            : t('dungeon_select.info.value.floors_story', { story: depth.story, total: depth.total });
+    }
+    return revealsFloorCount(row.cleared)
+        ? t('dungeon_select.info.value.floors', { floors: row.def.floors })
+        : t('dungeon_select.info.value.floors_hidden');
+}
+
 export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryInfo {
     const { t } = ctx;
     const fact = factOf(t);
@@ -210,12 +235,7 @@ export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryIn
             fact('enemies', t('dungeon_select.info.value.enemies', { min: row.levelMin, max: row.levelMax })),
             // The depth is a first-clear reveal too (owner 2026-11-03,
             // `floor-reveal.ts`): the HUD pill hides its total by the same rule.
-            fact(
-                'floors',
-                revealsFloorCount(row.cleared)
-                    ? t('dungeon_select.info.value.floors', { floors: row.def.floors })
-                    : t('dungeon_select.info.value.floors_hidden'),
-            ),
+            fact('floors', floorsValue(ctx, row)),
             fact('boss', bossValue),
             // The boss is a silhouette until the first clear (doc 08 §1),
             // and its types would name it, so they wait too.

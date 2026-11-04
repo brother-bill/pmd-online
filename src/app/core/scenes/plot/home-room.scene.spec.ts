@@ -91,6 +91,10 @@ describe('dedicated base room input', () => {
 });
 
 
+/** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), off the real prototype for the plain subjects below. */
+const WALK_HELPERS = Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves']
+    .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown]));
+
 const staging = PlotScene.prototype as unknown as {
     mountRoom(): Promise<void>;
     leaveInterior(): Promise<void>;
@@ -128,6 +132,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         it(`awaits owned ${stage} work but does not continue or unlock the restarted room`, async () => {
             const wait = deferred();
             const subject = {
+                ...WALK_HELPERS,
                 stagingGeneration: 1,
                 scene: { isActive: () => true },
                 player: { inputLocked: false },
@@ -139,7 +144,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 buildHouse: vi.fn(), home3d: { attachScene: vi.fn() },
                 applyRoomEffects: vi.fn(), editor: { setInsideHouse: vi.fn() },
                 visits: { readOnly: () => false },
-                home3dWalk: { enterRoom: vi.fn() }, teardownInterior: vi.fn(),
+                home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined }, teardownInterior: vi.fn(),
                 interiorOpen: false, lotView: () => null,
             };
             let settled = false;
@@ -169,7 +174,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             spawnResidents: async () => undefined, buildHouse: vi.fn(), applyRoomEffects: vi.fn(),
             home3d: { attachScene }, editor: { setInsideHouse: vi.fn(), setPlotTarget: vi.fn() },
             visits: { readOnly: () => true, operation: () => 0 },
-            home3dWalk: { enterRoom: vi.fn() }, teardownInterior: vi.fn(), interiorOpen: false,
+            home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined }, teardownInterior: vi.fn(), interiorOpen: false,
             lotHolder: signal<{ lot: object; name: string | null } | null>(null),
             loadLotHolder: vi.fn(async () => undefined),
             crashReports: { reportRejection: () => () => undefined },
@@ -193,6 +198,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
     it('does not tear down a new room when an outgoing atlas await rejects late', async () => {
         const wait = deferred();
         const subject = {
+            ...WALK_HELPERS,
             stagingGeneration: 1, scene: { isActive: () => true },
             player: { inputLocked: false }, suspendOutdoorLighting: vi.fn(),
             viewRoom: () => room, loadShadowArt: () => wait.promise,
@@ -238,6 +244,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
     it('does not queue the next surface atlas after an old surface sheet completes', async () => {
         const wait = deferred();
         const subject = {
+            ...WALK_HELPERS,
             stagingGeneration: 1, scene: { isActive: () => true },
             loadSwatchSheets: () => wait.promise.then(() => true),
             loadSwatchAtlases: vi.fn(), loadYardArt: vi.fn(),
@@ -252,6 +259,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
 
     it('invalidates visit identity when resetting the plot staging state', () => {
         const subject = {
+            ...WALK_HELPERS,
             stagingGeneration: 1, sheetLoader: { initFromCache: vi.fn() },
             cache: { json: { get: () => undefined } }, visits: { operation: () => 0 },
         };
@@ -263,9 +271,10 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         const base = vi.spyOn(DistrictScene.prototype as unknown as { onShutdown(): void }, 'onShutdown')
             .mockImplementation(() => undefined);
         const subject = {
+            ...WALK_HELPERS,
             stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
             editor: { setInsideHouse: () => { throw new Error('teardown'); } },
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn() },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         try {
             expect(() => staging.onShutdown.call(subject)).toThrow('teardown');
@@ -281,11 +290,13 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         function exiting(opts: { active?: boolean; room?: RoomLayout; lot?: object } = {}) {
             const order: string[] = [];
             const subject = {
+                ...WALK_HELPERS,
                 roomScene: true, departing: false, restaging: false, houseOpen: true,
                 scene: { isActive: () => opts.active ?? true },
                 player: { inputLocked: false },
                 suspendOutdoorLighting: vi.fn(), resumeOutdoorLighting: vi.fn(),
                 home3dWalk: {
+                    isOpen: () => false,
                     leaveRoom: vi.fn(() => { order.push('leave'); return Promise.resolve(); }),
                     enterRoom: vi.fn(() => order.push('enter')),
                 },

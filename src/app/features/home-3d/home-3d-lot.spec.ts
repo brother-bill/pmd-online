@@ -70,7 +70,7 @@ describe('Home3dViewComponent — a friend-plot slot, read-only (doc 22 §6.4)',
         await TestBed.configureTestingModule({
             imports: [Home3dViewComponent],
             providers: [
-                { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
+                { provide: AssetService, useValue: { getAssetUrl: (path: string) => path, getBaseOverride: () => null } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 { provide: DialogService, useValue: fakeDialogService({ drivesInput: vi.fn(() => true) }) },
                 // The editor has no room here: a slot's view is never the editor's.

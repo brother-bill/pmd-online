@@ -19,6 +19,16 @@ import { CAMP_3D } from '../../shared/config/camp-3d.config';
  *     dx = (sin(t·1.7 + ph)·.6 + sin(t·4.1 + ph·2.3 + y·3)·.2) · w
  *     dz = (cos(t·1.3 + ph·1.4)·.45 + cos(t·3.3 + x·3)·.15) · w
  *     dy = −|sin(t·1.7 + ph)| · w · .12;   ph = dot(instancePos.xz, (.23, .17))
+ *
+ * And the camera's FADE (owner playtest 2026-11-04: the lens inside a
+ * conifer turned the frame flat green). Still opaque: a fragment is kept or
+ * discarded against a screen-space dither, never blended. It goes from
+ * `fade.nearFrom` to `fade.nearTo` units off the lens, and inside the
+ * capsule from the lens to `uFocus` (the leader) bar its last
+ * `fade.focusGap` units, so a trunk or canopy between the two never hides
+ * him (`CAMP_3D.cameraClear`). `uFadeOn` 0 turns it off (a spec's scene,
+ * a baked impostor). The arm in `camp-3d-camera-clear.ts` keeps the lens out
+ * of every plant; this is what keeps the ones in front of it out of the way.
  */
 
 /** The uniforms every foliage material of ONE scene shares: its clock, its wind and its rim colour. */
@@ -28,10 +38,60 @@ export interface FoliageUniforms {
     readonly uWind: THREE.IUniform<number>;
     /** The time of day's rim colour times its strength. */
     readonly uRim: THREE.IUniform<THREE.Color>;
+    /** The point the camera must keep in sight (the leader), world units. */
+    readonly uFocus: THREE.IUniform<THREE.Vector3>;
+    /** 1 fades what crowds the lens or hides the focus; 0 draws every plant whole. */
+    readonly uFadeOn: THREE.IUniform<number>;
 }
 
 export function foliageUniforms(): FoliageUniforms {
-    return { uTime: { value: 0 }, uWind: { value: 1 }, uRim: { value: new THREE.Color(0xffc890) } };
+    return {
+        uTime: { value: 0 },
+        uWind: { value: 1 },
+        uRim: { value: new THREE.Color(0xffc890) },
+        uFocus: { value: new THREE.Vector3() },
+        uFadeOn: { value: 0 },
+    };
+}
+
+const FADE_VERTEX_PARS = /* glsl */ `
+varying vec3 vFadeWorld;
+`;
+
+/** After project_vertex: the fragment's world point, wind included. */
+const FADE_VERTEX = /* glsl */ `
+vec4 fadeAt = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+    fadeAt = instanceMatrix * fadeAt;
+#endif
+vFadeWorld = (modelMatrix * fadeAt).xyz;
+`;
+
+const FADE_FRAGMENT_PARS = /* glsl */ `
+varying vec3 vFadeWorld;
+uniform vec3 uFocus;
+uniform float uFadeOn;
+`;
+
+/** First thing in main: keep or discard against interleaved-gradient noise. */
+function fadeFragment(): string {
+    const { nearFrom, nearTo, radius, focusGap } = CAMP_3D.cameraClear.fade;
+    const f = (n: number) => n.toFixed(3);
+    return /* glsl */ `
+#include <clipping_planes_fragment>
+if (uFadeOn > 0.5) {
+    float fadeKeep = smoothstep(${f(nearTo)}, ${f(nearFrom)}, distance(vFadeWorld, cameraPosition));
+    vec3 fadeSeg = uFocus - cameraPosition;
+    float fadeLen = max(length(fadeSeg), 1e-3);
+    float fadeH = clamp(dot(vFadeWorld - cameraPosition, fadeSeg) / (fadeLen * fadeLen), 0.0, 1.0);
+    float fadeOff = distance(vFadeWorld, cameraPosition + fadeSeg * fadeH);
+    float fadeIn = (1.0 - smoothstep(${f(radius * 0.55)}, ${f(radius)}, fadeOff))
+        * smoothstep(${f(focusGap * 0.6)}, ${f(focusGap)}, (1.0 - fadeH) * fadeLen);
+    fadeKeep = min(fadeKeep, 1.0 - fadeIn);
+    float fadeNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (fadeKeep < 0.999 && fadeKeep <= fadeNoise) discard;
+}
+`;
 }
 
 const WIND_PARS = /* glsl */ `
@@ -72,19 +132,19 @@ export interface StylizeOptions {
     readonly key: string;
 }
 
-/** Give a Lambert material the wind and the rim light. */
+/** Give a Lambert material the wind, the rim light and the camera's fade. */
 export function stylize<M extends THREE.MeshLambertMaterial>(material: M, uniforms: FoliageUniforms, options: StylizeOptions): M {
     const rim = options.rim ?? 0;
     material.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, uniforms, { uAmp: { value: options.amp }, uRimK: { value: rim } });
         shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', `#include <common>\n${WIND_PARS}`)
-            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`);
-        if (rim > 0) {
-            shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', `#include <common>\n${RIM_PARS}`)
-                .replace('#include <opaque_fragment>', RIM_FRAGMENT);
-        }
+            .replace('#include <common>', `#include <common>\n${WIND_PARS}${FADE_VERTEX_PARS}`)
+            .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND_VERTEX}`)
+            .replace('#include <project_vertex>', `#include <project_vertex>\n${FADE_VERTEX}`);
+        shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>\n${FADE_FRAGMENT_PARS}${rim > 0 ? RIM_PARS : ''}`)
+            .replace('#include <clipping_planes_fragment>', fadeFragment());
+        if (rim > 0) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', RIM_FRAGMENT);
     };
     material.customProgramCacheKey = () => `camp-foliage-${options.key}-${options.amp}-${rim}`;
     return material;

@@ -9,12 +9,14 @@ import { Home3dViewComponent } from '../../../../features/home-3d/home-3d-view.c
 import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
+import { View3dHintComponent } from '../view-3d/view-3d-hint.component';
+import { View3dToggleComponent } from '../view-3d/view-3d-toggle.component';
 
 /** In-place renderer below the HUD, without a modal gate or a pad claim. */
 @Component({
     selector: 'app-home-3d-walk-host',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, HudDockItemDirective, Home3dViewComponent],
+    imports: [LibGameButtonDirective, HudDockItemDirective, Home3dViewComponent, View3dHintComponent, View3dToggleComponent],
     template: `
         @if (walk.isOpen()) {
             @defer (on immediate) {
@@ -30,20 +32,15 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
                  and the house's Decorate sat too. Declared here, outside the
                  view's lazy chunk, so it is there while three.js loads.
                  Named "2D view" alone; the key or pad button in front of it
-                 is a hint, and aria-keyshortcuts says the key. -->
+                 is a hint, and aria-keyshortcuts says the key. The camp's
+                 host draws the same switch (app-view-3d-toggle). -->
             <ng-template appHudDockItem [dockOrder]="10">
-                <span class="walk-dock"><button type="button" libGameBtn variant="secondary" class="walk-toggle"
-                    [attr.aria-label]="t('story.home.view3d.to-2d')"
-                    [attr.aria-keyshortcuts]="to2dShortcut()"
-                    (click)="walk.to2d()">{{ to2dPrompt() }}</button></span>
+                <app-view-3d-toggle [name]="t('story.home.view3d.to-2d')" [prompt]="to2dPrompt()"
+                    [shortcut]="to2dShortcut()" (toggled)="walk.to2d()" />
             </ng-template>
         }
         @if (walk.isOpen() && hint.visible()) {
-            <aside class="walk-hint">
-                <p role="status" aria-live="polite" aria-atomic="true">{{ hintText() }}</p>
-                <button libGameBtn variant="secondary" type="button" (click)="hint.dismiss()"
-                    [attr.aria-label]="t('story.home.view3d.walk-hint-dismiss')">{{ t('story.home.view3d.walk-hint-dismiss') }}</button>
-            </aside>
+            <app-view-3d-hint />
         }
         @if (walk.interrupted()) {
             <div class="interrupted" role="alert">
@@ -63,21 +60,9 @@ import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
            --ui-magnification on each block, em for the rest. On the blocks
            rather than the host, so the view's text, which inherits, is not
            pulled up with it. */
-        .status, .interrupted, .walk-hint { font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
+        .status, .interrupted { font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; }
         .interrupted { pointer-events: auto; margin: auto; background: var(--hud-panel-bg); padding: 1em; }
-        .walk-hint { position: absolute; left: 1em; bottom: 1em; max-width: min(35em, calc(100% - 2em)); display: flex; align-items: center; gap: 0.65em; padding: 0.65em 1em; background: var(--hud-panel-bg); color: var(--pmd-gold); pointer-events: auto; }
-        .walk-hint p { margin: 0; }
         button { min-width: 44px; min-height: 44px; }
-        /* In the HUD dock (hud-dock.component.ts): screen space off the
-           dock's one magnified font size, so em for the box and real px only
-           for the 2.5.8 floor (the rule above). The house's Decorate beside
-           it (home-editor .dock-button) is the same box, so the row is one
-           height; the line height is the dock's own. */
-        .walk-toggle { padding: 0.3em 0.7em; border-radius: 0.25em; border-width: max(1px, 0.03em); }
-        /* The view's stage-tools fill, at a specificity the lib's hover wash
-           cannot beat: the translucent default sits over the room itself,
-           which may be papered light. */
-        .walk-dock .walk-toggle { background: #101722; }
     `],
 })
 export class Home3dWalkHostComponent {
@@ -85,12 +70,6 @@ export class Home3dWalkHostComponent {
     protected readonly hint = inject(Home3dWalkHintService);
     private readonly input = inject(InputDeviceService);
     private readonly bindings = inject(InputBindingsService);
-    protected readonly hintText = computed(() => {
-        const binding = this.input.binding(INPUT_ACTIONS.HOME_VIEW_3D);
-        return binding
-            ? this.t('story.home.view3d.walk-hint-binding', { binding })
-            : this.t('story.home.view3d.walk-hint-chip');
-    });
     /** "[J] 2D view" (or "[L3] …" on a pad, the bare words on touch): the toggle's own binding. */
     protected readonly to2dPrompt = computed(() =>
         this.input.boundPrompt(this.t('story.home.view3d.to-2d'), INPUT_ACTIONS.HOME_VIEW_3D),

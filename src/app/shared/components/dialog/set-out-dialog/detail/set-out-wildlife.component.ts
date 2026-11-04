@@ -72,11 +72,11 @@ const FACE_BATCH = 4;
         `
             :host {
                 display: block;
-                margin-bottom: 10px;
+                margin-bottom: calc(10px * var(--ui-chrome, 1));
             }
 
             .section {
-                margin: 8px 0 4px;
+                margin: var(--ui-space-4) 0 var(--ui-space-2);
                 font-size: 12px;
                 letter-spacing: 0.06em;
                 text-transform: uppercase;
@@ -87,12 +87,12 @@ const FACE_BATCH = 4;
                 display: grid;
                 grid-template-columns: 84px minmax(0, 1fr);
                 align-items: start;
-                gap: 8px;
-                margin-bottom: 6px;
+                gap: var(--ui-space-4);
+                margin-bottom: var(--ui-space-3);
             }
 
             .tier-label {
-                padding-top: 12px;
+                padding-top: var(--ui-space-5);
                 font-size: 12px;
                 line-height: 1.2;
             }
@@ -108,11 +108,11 @@ const FACE_BATCH = 4;
                 padding: 0;
                 display: flex;
                 flex-wrap: wrap;
-                gap: 4px;
+                gap: var(--ui-space-2);
             }
 
             .note {
-                margin: 2px 0 0;
+                margin: var(--ui-space-1) 0 0;
                 font-size: 12px;
                 line-height: 1.25;
                 color: var(--pmd-info);

@@ -108,7 +108,7 @@
         "rxdb": "^16.21.1",
         "rxjs": "catalog:",
         "three": "^0.185.1",
-        "trystero": "^0.25.2"
+        "trystero": "^0.26.0"
     },
     "devDependencies": {
         "@singularity/pmd-capture": "workspace:*",

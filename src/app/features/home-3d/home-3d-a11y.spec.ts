@@ -65,7 +65,7 @@ async function configure() {
             { provide: LibGamepadService, useValue: new FakeEditorPad() },
             { provide: LibSoundFxService, useValue: { play: () => undefined } },
             { provide: TranslationService, useValue: keyEchoTranslation() },
-            { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
+            { provide: AssetService, useValue: { getAssetUrl: (path: string) => path, getBaseOverride: () => null } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: SheetLoaderService, useValue: { get: () => undefined } },
             { provide: HOME_3D_DEVICE, useValue: () => null },

@@ -208,22 +208,14 @@
                 "blurb": "Respondieron por ella una vez. Ahora responden por sí mismos."
             }
         },
-        "dialog_label": "Elige una mazmorra",
         "info": {
             "band": "Rango {{band}}",
             "rules_heading": "Reglas",
-            "party_heading": "Tu equipo",
-            "party_online": "Entráis juntos",
-            "party_online_note": "Los compañeros se quedan en casa en las expediciones en línea.",
-            "party_none": "Sin equipo: ¡completa primero el test!",
             "your_leader": "Tu líder",
-            "slot_leader": "Líder",
-            "slot_ally": "Aliado",
             "slot_you": "Tú",
             "slot_online": "En línea",
             "member_level": "Nv {{level}}",
             "member_level_capped": "Nv {{level}} → Nv {{cap}} (limitado)",
-            "bag_heading": "Bolsa",
             "bag_summary": "{{used}}/{{cap}} huecos usados · {{items}} objetos",
             "story_quests_heading": "Misiones de historia aquí",
             "story_quest_detail": "B{{floor}}F · {{money}}P + {{rp}} RP",
@@ -233,8 +225,6 @@
             "story_quest_expedition": "Tienes una expedición pendiente: termínala o abandónala antes de aceptar trabajos nuevos.",
             "story_quest_full": "Ya llevas {{max}} misiones: termina o abandona una primero.",
             "story_quest_duplicate": "Ya aceptada.",
-            "cancel": "Cancelar",
-            "enter": "¡Entrar!",
             "under_level": "Tu equipo es Nv {{team}}; esta mazmorra se recomienda para Nv {{recommended}}+.",
             "under_level_raid": "Tu equipo es Nv {{team}}; esta incursión se recomienda para Nv {{recommended}}+.",
             "label": {
@@ -328,8 +318,6 @@
             "my-sos": "Mi SOS",
             "status-open": "Abierto",
             "status-claimed": "Reclamado",
-            "status-rescued": "Rescatado",
-            "status-expired": "Caducado",
             "status-cancelled": "Cancelado",
             "withdraw-title": "¿Retirar tu SOS?",
             "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
@@ -2188,6 +2176,7 @@
                 "held": "Objeto",
                 "nothing": "Nada",
                 "hint": "Mueve el cursor sobre un Pokémon para verlo aquí.",
+                "art": "Arte",
                 "summary": "Nv. {{level}} · {{types}} · {{seal}}"
             }
         },
@@ -4073,9 +4062,6 @@
                 "match": "Combate de entrenamiento",
                 "members": "Miembros del equipo"
             },
-            "in-combat": "⚔ en combate",
-            "exploring": "🚶 explorando: muévete con libertad",
-            "down": "💀 Caíste: la Semilla Revivir de un compañero, o el siguiente piso, te reanimará",
             "round": "Ronda {{round}}",
             "your-move": "¡te toca!",
             "waiting": "esperando a {{names}}…",
@@ -9594,7 +9580,6 @@
             }
         },
         "hud": {
-            "floor": "B{{floor}}F",
             "level": "Nv. {{level}}",
             "mega": "MEGA",
             "hp": "PS",
@@ -9616,8 +9601,6 @@
             "mega_evolved": "Megaevolucionado",
             "shiny": "Variocolor",
             "tracker": {
-                "aria": "Misiones aceptadas en esta mazmorra",
-                "title": "Misiones",
                 "done": "Completada:"
             },
             "wheel": {
@@ -9665,9 +9648,6 @@
                 "aria": "En cola: {{action}}. Se hará cuando empiece tu turno. Actívalo para cancelarlo.",
                 "announce-queued": "{{action}} en cola. Se hará cuando empiece tu turno. Pulsa Escape o B, o tócalo, para cancelarlo.",
                 "announce-cancelled": "{{action}} cancelado. No gastas el turno."
-            },
-            "unstuck": {
-                "cooldown": "lista en {{seconds}} s"
             }
         },
         "swap": {

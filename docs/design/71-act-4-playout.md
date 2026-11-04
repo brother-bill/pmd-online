@@ -1261,8 +1261,13 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     not recruitable in the first campaign (§17 Q5).
 20. **Left open by part 1 of the build** (2026-11-03; §21 says why each was
     deferred):
-    - **Maps**: Harrowfield and Lastlight (item 2) are told over black;
-      Hold it for me plays in the square at night. A staged Tyranitar on the
+    - **Maps**: Harrowfield and Lastlight (item 2) are told over their
+      backdrops from the square; Hold it for me plays in the square at
+      night. Since art pass 2 (2026-11-04) both are walkable region maps
+      (`HarrowfieldScene`, `LastlightScene`, the Hollow Crown's and the
+      World's Edge's Visit), with Miltank, Skwovet and Applin, and Kirlia
+      and Spiritomb; Lastlight's lamp is painted unlit and burns from
+      A4-2a. Moving the beats' home onto the maps is the next step. A staged Tyranitar on the
       crossroads stone (A4-0a plays with portraits only).
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
       with us" to "Yes. Come."
@@ -1271,7 +1276,9 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **Ogerpon's Hiding floor** (item 7): narrated (`hide.0`, `hide.1`)
       before the fight on an ordinary Keeper floor.
     - **The three masks, the Stellar Lamp and Enamorus's ribbon as key
-      items**: today each is the beat having played.
+      items**: today each is the beat having played. Since art pass 2 the
+      masks and the lamp are on screen as the lines say them (staged props),
+      still not items.
     - **The little dance emote** (item 9) and the crossing's own music cue:
       the crossing plays over the scene's heartwarming track.
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
@@ -1287,7 +1294,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     **Left open by part 2** (2026-11-03):
     - **Maps and sets**: the guild hall (A4-7a), the hill (A4-6b, A4-6c's
       second half) and the Evensong district (item 14, A4-7c) are told over
-      black; the Return's well half plays in the square at dusk. Evensong
+      paintings (`guild-hall`, `hill-dusk`, `partner-town-dusk`; art pass 2,
+      doc 68 §3.2), not sets; the Return's well half plays in the square at dusk. Evensong
       is not a visitable district or a Zosma room yet.
     - **The festival's choral oath box** (every portrait in a row, letter by
       letter in unison) and **the lantern wall's closed vocabulary** (item
@@ -1304,7 +1312,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The hero's bright fade** is the room going white (the Keeper
       engine's fade), not a sprite effect; the lifting of the hoard and the
       kitchen's lamp-yellow are narrated.
-    - **The credits** are a narrated roll over black inside Pecharunt's
+    - **The credits** are a narrated roll over the guild hall painting inside Pecharunt's
       scene, with the three Partner lines; no Team Log stills, no name list.
     - **The bell's sound** (item 12): the stand-in is `EVT_Assembly_Bell`
       (`BELL_RING_SFX`) until the sourced ring lands. The "name returned"

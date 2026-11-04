@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { Scenes } from '../../../enums/scenes';
@@ -17,6 +19,7 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean } = {
     const scene = signal<{ scene: { key: string } } | null>({ scene: { key: opts.scene ?? Scenes.HubWorld } });
     let now = opts.now ?? NIGHT;
     const listeners = new Set<() => void>();
+    const dialogOpen = signal(false);
     const lighting = {
         now: () => now,
         profile: (authored: object) => ({ ...authored, alwaysDaytime: opts.alwaysDaytime === true }),
@@ -31,13 +34,14 @@ function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean } = {
             { provide: SceneService, useValue: { currentScene: scene } },
             { provide: TownLightingService, useValue: lighting },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: DialogService, useValue: { hasOpenDialogs: dialogOpen } },
         ],
     });
     const fixture = TestBed.createComponent(HubClockComponent);
     fixture.detectChanges();
     const el = () => fixture.nativeElement.querySelector('[data-testid="hub-clock"]') as HTMLElement | null;
     return {
-        fixture, scene, el, listeners,
+        fixture, scene, el, listeners, dialogOpen,
         setNow: (next: Date) => { now = next; },
     };
 }
@@ -64,6 +68,31 @@ describe('HubClockComponent', () => {
         const { el, scene, fixture } = mount({ scene: Scenes.Dungeon });
         expect(el()).toBeNull();
         scene.set({ scene: { key: Scenes.DistrictNorth } });
+        fixture.detectChanges();
+        expect(el()).not.toBeNull();
+    });
+
+    it('steps aside while a dialog or the story box is open, and while a town cutscene runs', () => {
+        const { el, fixture, dialogOpen } = mount();
+        const hubMenu = TestBed.inject(HubMenuService);
+        expect(el()).not.toBeNull();
+        dialogOpen.set(true);
+        fixture.detectChanges();
+        expect(el()).toBeNull();
+        dialogOpen.set(false);
+        fixture.detectChanges();
+        expect(el()).not.toBeNull();
+
+        // Between two story batches the box is closed but the scene still runs.
+        const scene = {};
+        hubMenu.setCutscene(scene, true);
+        fixture.detectChanges();
+        expect(el()).toBeNull();
+        // Another scene's shutdown cannot clear this one's cutscene.
+        hubMenu.setCutscene({}, false);
+        fixture.detectChanges();
+        expect(el()).toBeNull();
+        hubMenu.setCutscene(scene, false);
         fixture.detectChanges();
         expect(el()).not.toBeNull();
     });
