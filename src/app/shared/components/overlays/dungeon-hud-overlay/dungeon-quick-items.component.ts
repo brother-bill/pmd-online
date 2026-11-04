@@ -216,12 +216,16 @@ import { QUICK_SLOT_COUNT, quickItemSlots, type QuickSlot } from './quick-items'
                 flex-direction: row;
             }
 
+            /* The count follows the word, in the row: a corner badge sat
+               on "Bag" itself at a phone's button size ("Bag⁰"). An empty
+               bag shows no count; the dimmed word and the name say it. */
             :host-context(.phone) .bag-count {
-                display: block;
-                position: absolute;
-                top: 2px;
-                right: 4px;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                display: inline;
+                font-variant-numeric: tabular-nums;
+            }
+
+            :host-context(.phone) .sys.bag:disabled .bag-count {
+                display: none;
             }
         `,
     ],

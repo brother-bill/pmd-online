@@ -54,6 +54,7 @@ import type { CampTimeOfDay } from './camp-3d-look';
 import { Camp3dScene, type Camp3dSceneOptions } from './camp-3d-scene';
 import type { CampHeightfield } from './camp-heightfield';
 import { campHeightmapUrl, loadCampHeightfield } from './camp-heightmap';
+import { promptChipFootY } from '../../shared/lib/three/prompt-chip';
 
 /**
  * The GPU and the network, as the view reaches them: the scene on a canvas,
@@ -564,8 +565,9 @@ export class Camp3dViewComponent {
         } else {
             // Whole px: a camera easing to rest moves the point by fractions
             // of one for many frames, and each would be a change-detection pass.
+            const head = scene.plotToCanvas(frame.leader.x, frame.leader.y, CAMP_3D.chatHeadWorld, width, height);
             const chipX = Math.round(at.x);
-            const chipY = Math.round(at.y);
+            const chipY = Math.round(promptChipFootY(at.y, head?.y ?? null));
             const chip = this.promptChip();
             if (chip?.text !== prompt.text || chip.x !== chipX || chip.y !== chipY) this.promptChip.set({ text: prompt.text, x: chipX, y: chipY });
         }

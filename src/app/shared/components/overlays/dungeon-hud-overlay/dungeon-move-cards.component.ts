@@ -399,6 +399,19 @@ interface MoveCard {
                 min-width: 130px;
             }
 
+            /* A phone card is too narrow for "Physical 150 PP 35/35" (owner
+               2026-11-04: card 2 read "Phys···"), and a wider one runs the
+               bar under the touch deck's buttons. The PP word goes instead:
+               the count sits on its pips, and the card's name still says
+               "35 of 35 PP". */
+            :host-context(.phone) .stats {
+                gap: 4px;
+            }
+
+            :host-context(.phone) .pp-key {
+                display: none;
+            }
+
             .card.more,
             :host-context(.phone) .card.more {
                 display: flex;

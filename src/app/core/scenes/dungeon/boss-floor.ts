@@ -36,6 +36,7 @@ import {
     estimateStoryBoxCovers,
     liveUiMagnification,
     measureHudCovers,
+    measureHudTopBand,
     measureStoryBoxCovers,
     topmost,
 } from '../../../shared/lib/dungeon/cutscene/scene-covers';
@@ -245,6 +246,11 @@ export interface BossSceneState {
 export class BossFloor {
     /** Peer stand-ins staged during the boss intro; destroyed when it ends. */
     bossStandIns: CutsceneActor[] = [];
+    /**
+     * The scene's cameos (`ctx.spawn`: a Keeper's steeds, a rival bursting
+     * in), framed with the cast while the boss scene holds the camera.
+     */
+    private bossCameos: CutsceneActor[] = [];
     /**
      * The boss scene's camera (boss-scene-camera.ts) while a boss intro or
      * outro holds it, with what it frames: the boss's species and tile, the
@@ -775,8 +781,16 @@ export class BossFloor {
             },
             spawn: async (species, pos) => {
                 if (!isActive()) return null;
+                // A species with no sprite anywhere (Glastrier, 896) would
+                // stand there as the CDN's 0000 debug marker: it speaks
+                // from its portrait instead, with no body on the floor.
+                if (!getPMDSpriteInfo(species).hasSprite) return null;
                 const actor = await this.host.spawnCutsceneActor(species, pos);
                 if (!isActive()) { actor?.destroy(); return null; }
+                if (actor) {
+                    this.bossCameos.push(actor);
+                    this.bossScene?.camera.refresh();
+                }
                 return actor;
             },
             passWithoutFight: options => this.passBossWithoutFight(options, isActive),
@@ -969,6 +983,7 @@ export class BossFloor {
     private async closeBossScene(immediate = false): Promise<void> {
         const scene = this.bossScene;
         if (!scene) return;
+        this.bossCameos = [];
         await scene.camera.release(immediate);
         this.host.stage.events.off('update', scene.step);
         this.host.stage.events.off(Phaser.Scenes.Events.POST_UPDATE, scene.pin);
@@ -1002,7 +1017,7 @@ export class BossFloor {
         const heroAt = scene.heroSlot ?? hero;
         if (heroAt) cast.push(heroAt);
         for (const ally of this.host.entityGrid?.getAllAllies() ?? []) cast.push(slot(ally.position));
-        for (const actor of this.bossStandIns) {
+        for (const actor of [...this.bossStandIns, ...this.bossCameos]) {
             if (actor.sprite.scene) cast.push(spriteBounds(actor.sprite));
         }
         for (const ghost of this.host.ghostSprites.values()) {
@@ -1055,7 +1070,11 @@ export class BossFloor {
             });
         // A phone folds the HUD's corners for the scene (PhoneLayoutService);
         // read the same signal rather than measure a fade still running.
-        const hud = this.host.phoneLayout.hudFolded() ? [] : measureHudCovers();
+        // The floor pill stays up when the corners fold, so its band does too.
+        const hud = [
+            ...(this.host.phoneLayout.hudFolded() ? [] : measureHudCovers()),
+            ...measureHudTopBand(canvas),
+        ];
         return [
             ...view(hud, 'top'),
             ...view(this.bossSceneBoxCovers ?? this.estimateBossSceneBox(canvas), 'bottom'),

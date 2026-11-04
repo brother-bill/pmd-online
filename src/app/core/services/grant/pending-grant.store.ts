@@ -34,18 +34,38 @@ export class PendingGrantStore {
      *                 what makes a replayed grant id a no-op rather than a
      *                 second reward.
      */
-    async enqueue(grant: {
-        id: string;
-        itemId: string;
-        qty?: number;
-        source?: string;
-    }): Promise<'queued' | 'duplicate' | 'settled'> {
+    async enqueue(
+        grant: {
+            id: string;
+            itemId: string;
+            qty?: number;
+            source?: string;
+        },
+        owned?: () => boolean,
+    ): Promise<'queued' | 'duplicate' | 'settled'> {
         if (tutorialSkipGrantOwner(grant.id) !== null) {
             const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
             return (await this.db.withSaveMutation(generation, () => this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn,
                 owned => this.enqueueOwned(grant, owned))) ?? 'settled';
         }
-        return this.enqueueOwned(grant, () => true);
+        return this.admit(owned, admitted => this.enqueueOwned(grant, admitted), 'settled');
+    }
+
+    /**
+     * An ordinary grant's write, admitted only while the save it was owed in
+     * is still the one open: through the save queue (`withSaveMutation`),
+     * so a reset or restore that wipes the save waits for a write already
+     * running and refuses one that has not started, instead of a stale
+     * document being patched into the new save (RxError CONFLICT: a won
+     * run's haul rows, queued → delivering, after `resetSave`, e2e
+     * 2026-11-04). `owned` is the caller's own capture (save generation,
+     * account); without one the write is the unguarded old path. Resolves
+     * `refused` when the save moved on. Never nest it inside a held queue.
+     */
+    private async admit<T>(owned: (() => boolean) | undefined, write: (owned: () => boolean) => Promise<T>, refused: T): Promise<T> {
+        if (!owned) return write(() => true);
+        const result = await this.db.withSaveMutation(this.db.saveGeneration, owned, write);
+        return result === null ? refused : result;
     }
 
     /** Internal producer already holds the save queue; do not nest admission. */
@@ -123,11 +143,24 @@ export class PendingGrantStore {
         id: string,
         destination: 'bag' | 'storage',
         expectQty: number,
+        owned?: () => boolean,
+    ): Promise<boolean> {
+        if (tutorialSkipGrantOwner(id) === null && owned) {
+            return this.admit(owned, admitted => this.markDeliveringOwned(id, destination, expectQty, admitted), false);
+        }
+        return this.markDeliveringOwned(id, destination, expectQty, () => true);
+    }
+
+    private async markDeliveringOwned(
+        id: string,
+        destination: 'bag' | 'storage',
+        expectQty: number,
+        owned: () => boolean,
     ): Promise<boolean> {
         if (tutorialSkipGrantOwner(id) !== null && !(await this.db.tutorialSkipGrantDeliverable(id))) return false;
         const collections = await this.db.collections();
         const doc = await collections.pmdPendingGrants.findOne(id).exec();
-        if (!doc || doc.status !== 'queued') return false;
+        if (!owned() || !doc || doc.status !== 'queued') return false;
         if (tutorialSkipGrantOwner(id) !== null) {
             // Pin one side even if two recovery instances read queued together.
             const updated = await doc.incrementalModify(current => current.status === 'queued'
@@ -139,11 +172,13 @@ export class PendingGrantStore {
     }
 
     /** Hand a claimed-but-unlanded row back for a fresh attempt. */
-    async requeue(id: string): Promise<void> {
-        const collections = await this.db.collections();
-        const doc = await collections.pmdPendingGrants.findOne(id).exec();
-        if (!doc || doc.status !== 'delivering') return;
-        await doc.incrementalPatch({ status: 'queued', outcome: undefined, expectQty: undefined });
+    async requeue(id: string, owned?: () => boolean): Promise<void> {
+        await this.admit(owned, async admitted => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdPendingGrants.findOne(id).exec();
+            if (!admitted() || !doc || doc.status !== 'delivering') return;
+            await doc.incrementalPatch({ status: 'queued', outcome: undefined, expectQty: undefined });
+        }, undefined);
     }
 
     /**
@@ -151,14 +186,20 @@ export class PendingGrantStore {
      * settled — that return is the exactly-once gate every caller checks
      * before it credits, so two racing deliveries can only pay one.
      */
-    async settle(id: string, outcome: PmdGrantOutcome, owned: () => boolean = () => true): Promise<boolean> {
+    async settle(id: string, outcome: PmdGrantOutcome, guard?: () => boolean): Promise<boolean> {
+        const reserved = tutorialSkipGrantOwner(id) !== null;
+        if (!reserved && guard) return this.admit(guard, admitted => this.settleOwned(id, outcome, admitted), false);
+        return this.settleOwned(id, outcome, guard ?? (() => true));
+    }
+
+    private async settleOwned(id: string, outcome: PmdGrantOutcome, owned: () => boolean): Promise<boolean> {
         const reserved = tutorialSkipGrantOwner(id) !== null;
         const generation = this.db.saveGeneration, account = this.auth.accountVersion, signedIn = this.auth.isSignedIn();
         const active = () => !reserved || (owned() && this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn);
         if ((reserved && !(await this.db.tutorialSkipGrantDeliverable(id))) || !active()) return false;
         const collections = await this.db.collections();
         const doc = await collections.pmdPendingGrants.findOne(id).exec();
-        if (!active() || !doc || (doc.status !== 'queued' && doc.status !== 'delivering')) return false;
+        if (!active() || !owned() || !doc || (doc.status !== 'queued' && doc.status !== 'delivering')) return false;
         if (reserved) {
             let settled = false;
             // No nested Database queue: the delivery caller may own it already.
