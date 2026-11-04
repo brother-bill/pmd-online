@@ -1070,7 +1070,14 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             }
 
             /* The first-time tip: one line that gives way before the
-               buttons do (the footer is capped and clips). */
+               buttons do (the footer is capped and clips). Its flex-shrink
+               alone never did that: .footer is content-sized, so it was the
+               frame's footer cap that clipped, from the bottom, and what it
+               clipped was the LAST row, the room buttons. On a 390x844
+               window (design box 563 tall, cap 30% of it) the tip's row,
+               24.5 CSS px for its x's target, pushed Main Room / Yard under
+               the cap and their boxes under the HUD dock's Chat pill. Hence
+               the SHORT_BOX rule after the next one. */
             .controls-hint {
                 display: flex;
                 align-items: center;
@@ -1086,6 +1093,20 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
             .controls-hint-text {
                 flex: 1 1 auto;
                 min-width: 0;
+            }
+
+            /* SHORT_BOX (a design box under 700 design px: a 16:9 strip on
+               a portrait screen) has no first-time tip. There the footer
+               cap (30% of the box) holds the status line and the two button
+               rows and nothing more, so the tip goes and the room buttons
+               stay. display: none, not a clip, so its dismiss button is
+               not a focusable control nobody can see (2.4.7). The header's
+               "? Controls" button, which the tip points at, is still there.
+               After .controls-hint, which it overrides at equal weight. */
+            @container pmd-editor-box (max-height: 699.98px) {
+                .controls-hint {
+                    display: none;
+                }
             }
 
             /* The editor talking back, visible. Reserves its line whether or

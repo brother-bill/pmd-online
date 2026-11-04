@@ -1,7 +1,7 @@
 import Phaser, { Scene } from 'phaser';
 import { Subject } from 'rxjs';
 import { SceneLoadCancelled, SceneLoadVisit } from '../../../shared/lib/dungeon/scene-load-visit';
-import { inject } from '@angular/core';
+import { inject, isDevMode } from '@angular/core';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { Scenes } from '../../../shared/enums/scenes';
@@ -12,6 +12,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { loadingTitleFor, OWN_ENTRANCE } from '../../../shared/config/loading-titles';
 import { EventBus } from '../../../shared/events';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
+import { scheduleFrontDoorRelease } from '../../boot/front-door-textures';
+import { sceneIsLive } from '../district/district-texture-budget';
 import type { EventMap } from '../../../shared/events';
 import {
     formatSpriteLoadReport,
@@ -180,6 +182,7 @@ export class BaseScene extends Scene {
         this.debugCreation = this.trackDebugLifecycle(Promise.resolve(creation).then(
             () => {
                 ready?.resolve();
+                this.releaseFrontDoorArt();
                 if (!this.liftsOwnCurtain) {
                     this.awaitingArrival = false;
                     void this.liftCurtain();
@@ -200,6 +203,18 @@ export class BaseScene extends Scene {
 
     override update(time: number, delta: number): void {
         this.onUpdate(time, delta);
+    }
+
+    /**
+     * Past the front door, its art goes (`front-door-textures.ts`): on
+     * ENTRY, once this visit is built, never while the title or menu is
+     * still live or drawing it. Logged in dev builds.
+     */
+    private releaseFrontDoorArt(): void {
+        const visit = this.debugLifecycleVisit;
+        scheduleFrontDoorRelease(this, () => visit === this.debugLifecycleVisit && sceneIsLive(this), {
+            log: isDevMode() ? line => console.info(line) : undefined,
+        });
     }
 
     /**

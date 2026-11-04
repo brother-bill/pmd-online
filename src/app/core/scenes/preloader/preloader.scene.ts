@@ -16,6 +16,7 @@ import { InputDeviceService } from '../../services/input/input-device.service';
 import { INTRO_BGM, MENU_BGM, TITLE_BGM } from '../../../shared/config/music-registry';
 import {
     BOOT_BACKGROUND,
+    BOOT_GLOW_KEY,
     BOOT_GLOW_RADIUS,
     BOOT_GLOW_STOPS,
     BOOT_WORDMARK_INLINE_KEY,
@@ -33,6 +34,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { MENU_BORDER_KEY, MENU_BORDER_SLICE } from '../../../shared/config/menu-border.config';
 import { PMD_GOLD } from '../../../shared/config/ui-colours.config';
 import { retireBootSplash } from '../../boot/boot-splash';
+import { rememberFrontDoorSource } from '../../boot/front-door-textures';
 import {
     playWithGestureGate,
     BootSequence,
@@ -78,7 +80,6 @@ const PANEL_FILL = 0x242424;
 const PANEL_ALPHA = 0.9;
 /** The wordmark's cream, as the fill's top light. */
 const FILL_LIGHT = 0xfff4dc;
-const GLOW_KEY = 'bootGlow';
 /** One slow breath of the glow; held still under reduced motion. */
 const GLOW_BREATH_MS = 2400;
 const GLOW_BREATH_MIN_ALPHA = 0.7;
@@ -186,6 +187,9 @@ export class PreloaderScene extends Scene {
         // screen's own image was loaded too late as well.
         const menuPainting = capturePaintingPath('menu') ?? pickMenuBackground();
         this.load.image(MENU_BACKGROUND_KEY, this.assetService.getAssetUrl(menuPainting));
+        // Released once the game is entered (front-door-textures.ts); a
+        // return to the menu reloads THIS painting, not a new pick.
+        rememberFrontDoorSource(this.textures, MENU_BACKGROUND_KEY, menuPainting);
         // The title screen's poster: the first frame of its looping video,
         // drawn at once while the video streams in over it (TitleScene).
         this.load.image(TITLE_SCREEN_POSTER_KEY, this.assetService.getAssetUrl(titleScreenPosterPath()));
@@ -255,9 +259,9 @@ export class PreloaderScene extends Scene {
     }
 
     private drawGlow(cx: number): void {
-        if (!this.textures.exists(GLOW_KEY)) {
+        if (!this.textures.exists(BOOT_GLOW_KEY)) {
             const size = BOOT_GLOW_RADIUS * 2;
-            const texture = this.textures.createCanvas(GLOW_KEY, size, size);
+            const texture = this.textures.createCanvas(BOOT_GLOW_KEY, size, size);
             const ctx = texture?.getContext();
             if (!texture || !ctx) return;
             const gradient = ctx.createRadialGradient(
@@ -274,7 +278,7 @@ export class PreloaderScene extends Scene {
             texture.refresh();
             texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
         }
-        const glow = this.add.image(cx, BOOT_WORDMARK_Y, GLOW_KEY);
+        const glow = this.add.image(cx, BOOT_WORDMARK_Y, BOOT_GLOW_KEY);
         if (prefersReducedMotion()) return;
         this.tweens.add({
             targets: glow,

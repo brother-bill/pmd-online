@@ -9,6 +9,7 @@ import { TITLE_BGM } from '../../../shared/config/music-registry';
 import {
     MENU_BACKGROUND_KEY,
     TITLE_SCREEN_POSTER_KEY,
+    titleScreenPosterPath,
     titleScreenVideoPath,
 } from '../../../shared/config/title-registry';
 import { AssetService } from '../../services/asset.service';
@@ -93,6 +94,17 @@ export class TitleScene extends BaseScene {
     protected override onInit(data?: object): void {
         const from = (data as TitleData | undefined)?.fadeFrom;
         this.fadeFrom = from === 'white' ? 'white' : 'black';
+    }
+
+    /**
+     * The poster is the preloader's on a page load. Back here from the game
+     * it was released (front-door-textures.ts), so it is fetched again
+     * before the first frame (usually from the HTTP cache), and the screen
+     * still opens on the poster, never on the fallback.
+     */
+    override onPreload(): void {
+        if (this.textures.exists(TITLE_SCREEN_POSTER_KEY)) return;
+        this.load.image(TITLE_SCREEN_POSTER_KEY, this.assets.getAssetUrl(titleScreenPosterPath()));
     }
 
     override onCreate(): void {

@@ -44,12 +44,14 @@ const MIB = 1024 * 1024;
 const PHASER_BUILT_INS = new Set(['__DEFAULT', '__MISSING', '__WHITE', '__NORMAL']);
 
 /**
- * `Phaser.Scenes.PENDING` and `.SHUTDOWN` (phaser `src/scene/const.js`).
+ * `Phaser.Scenes.INIT` and `.SHUTDOWN` (phaser `src/scene/const.js`).
  * Copied, because `Phaser.Scenes` in the spec module mock is the events
  * table; anything strictly between the two is a scene that is starting,
- * running, paused or asleep, and so still owns what it shows.
+ * running, paused or asleep, and so still owns what it shows. INIT is a
+ * scene that was added and booted but never started (the title screen on
+ * a `?title=0` load): it shows nothing and owns nothing.
  */
-const SCENE_PENDING = 0;
+const SCENE_INIT = 1;
 const SCENE_SHUTDOWN = 8;
 
 export interface TextureRow {
@@ -218,7 +220,7 @@ interface SceneLike {
 /** Is this scene starting, running, paused or asleep (so its claims and display stand)? */
 export function sceneIsLive(scene: SceneLike | null | undefined): boolean {
     const status = scene?.sys?.settings?.status;
-    return typeof status === 'number' && status > SCENE_PENDING && status < SCENE_SHUTDOWN;
+    return typeof status === 'number' && status > SCENE_INIT && status < SCENE_SHUTDOWN;
 }
 
 /** Every texture key a live scene's display list draws, containers and tilemap tilesets included. */
@@ -270,8 +272,11 @@ interface AnimationLike {
     frames?: readonly { textureKey?: string }[];
 }
 
-/** Remove a texture and every global animation whose frames are cut from it. */
-function removeTexture(scene: Phaser.Scene, key: string): void {
+/**
+ * Remove a texture and every global animation whose frames are cut from it.
+ * Shared with the front door's release (`front-door-textures.ts`).
+ */
+export function removeTexture(scene: Phaser.Scene, key: string): void {
     const anims = scene.anims as unknown as {
         anims?: { getArray?: () => AnimationLike[] };
         remove?: (key: string) => unknown;
