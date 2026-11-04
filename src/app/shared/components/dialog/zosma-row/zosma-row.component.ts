@@ -17,8 +17,10 @@ import { WorldConfigService } from '../../../../core/services/world/world-config
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
+import { PopulationService } from '../../../../core/services/presence/population.service';
+import { populationStats } from '../../../lib/presence/population';
 import { zosmaRowView, type ZosmaRowView } from './zosma-row-view';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The Zosma row (doc 50 §7.3, §12): "Zosma 23/50" with Join or Leave, and a
@@ -33,13 +35,27 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * open the roster (`rosterRequested`) rather than opening it, because the
  * roster embeds this row and the two must not import each other.
  *
+ * Under the status line, the game's own counts (owner 2026-11-03): "1,234
+ * rescue teams" and "37 players online", two stats from `PopulationService`
+ * (`populationStats`, which leaves the live count out under its floor). They
+ * used to stand in the square's corner, where players could not tell what
+ * they counted; here they sit beside the world they invite you into.
+ *
+ * Under the buttons, "What is Zosma?": players were afraid to press Join, so
+ * the row says what the world is, who sees what, that joining touches
+ * nothing on the save, and that Leave is always there. It is ngx-ui's
+ * disclosure on a native details element, not a hover tooltip, so a pointer,
+ * a tap, Enter or Space, and the pad (the summary carries a tabindex so the
+ * dialog's pad walk stops on it, as the Daily Dig's rules do) all open it,
+ * and it stays open while it is read.
+ *
  * Every control is a native button inside the dialog frame, so keyboard,
  * pad (the dialog service drives focus) and touch all reach it. The status
  * line is a polite live region: joining, a refusal or a lost world is
  * announced without moving focus.
  */
 @Component({
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, LibDisclosureDirective],
     selector: 'app-zosma-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -48,6 +64,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
         @if (v.kind !== 'hidden') {
         <section class="zosma" [attr.aria-label]="t('story.zosma.row.aria')">
             <p class="status" role="status">{{ statusText(v) }}</p>
+            @if (stats().length) {
+            <ul class="stats" [attr.aria-label]="t('story.zosma.row.stats')">
+                @for (stat of stats(); track $index) {
+                <li class="stat">{{ stat }}</li>
+                }
+            </ul>
+            }
             <div class="actions">
                 @switch (v.kind) {
                 @case ('join') {
@@ -93,6 +116,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 </button>
             </div>
             }
+            <details libDisclosure class="about">
+                <summary tabindex="0">{{ t('story.zosma.row.about.summary') }}</summary>
+                <p>{{ t('story.zosma.row.about.town') }}</p>
+                <p>{{ t('story.zosma.row.about.names') }}</p>
+                <p>{{ t('story.zosma.row.about.safe') }}</p>
+                <p>{{ t('story.zosma.row.about.leave') }}</p>
+            </details>
         </section>
         }
         }
@@ -133,6 +163,34 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .actions:empty {
                 display: none;
             }
+
+            /* Two stats side by side, wrapping onto two lines when narrow. */
+            .stats {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px 12px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                font-size: 12px;
+                font-variant-numeric: tabular-nums;
+                color: var(--pmd-gold, #ffd76a);
+            }
+
+            .about {
+                color: inherit;
+                font-size: 12px;
+            }
+
+            .about > summary {
+                min-height: 24px;
+                padding: 2px 4px;
+            }
+
+            .about p {
+                margin: 0;
+                padding: 2px 4px 4px 22px;
+            }
         `,
     ],
 })
@@ -143,6 +201,7 @@ export class ZosmaRowComponent {
     private readonly auth = inject(PmdAuthService);
     private readonly dialogs = inject(DialogService);
     private readonly config = inject(WorldConfigService);
+    private readonly population = inject(PopulationService);
 
     /** The roster opens from here in Play Together; the roster's own copy of the row switches it off. */
     readonly rosterButton = input(true);
@@ -168,8 +227,19 @@ export class ZosmaRowComponent {
         }),
     );
 
+    /** "1,234 rescue teams", "37 players online": empty until a count has come back. */
+    protected readonly stats = computed(() =>
+        populationStats(this.population.population(), (key, params) => this.t(key, params), document.documentElement.lang),
+    );
+
     constructor() {
         if (!this.configured) return;
+        // The counts are read while the row is up, and not for a hidden one.
+        const shown = computed(() => this.view().kind !== 'hidden');
+        effect(onCleanup => {
+            if (!shown()) return;
+            onCleanup(this.population.watch());
+        });
         // Fresh on open, and again whenever a join lands, is refused or is
         // lost: "full, plus the next world" needs the population as it is
         // NOW, not as it was when the dialog opened.

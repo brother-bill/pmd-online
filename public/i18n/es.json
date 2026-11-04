@@ -6947,7 +6947,15 @@
                 "cancel": "Cancelar",
                 "retry": "Reintentar",
                 "roster": "Quién está",
-                "sign-in": "Iniciar sesión"
+                "sign-in": "Iniciar sesión",
+                "stats": "Quién está jugando",
+                "about": {
+                    "summary": "¿Qué es Zosma?",
+                    "town": "Zosma es el pueblo en línea compartido. Entra para ver a los Pokémon de otros jugadores por el pueblo, y ellos verán los tuyos.",
+                    "names": "Quien no te conoce ve un nombre al azar, como Brave Charizard #4821, nunca el nombre de tu equipo. Saluda con gestos y el chat, y silencia y oculta a quien prefieras no ver.",
+                    "safe": "Entrar es seguro y nunca cambia tu partida. Tus Pokémon, tus objetos, tu dinero y tu progreso quedan tal cual, y el chat nunca se guarda.",
+                    "leave": "Puedes salir cuando quieras con Salir. Te quedas donde estás, y tu grupo sigue unido."
+                }
             },
             "roster": {
                 "title": "Quién está aquí",
@@ -9755,6 +9763,17 @@
                 "ok": "Entendido"
             }
         }
+    },
+    "population": {
+        "rescueTeams": {
+            "one": "{{count}} equipo de rescate",
+            "other": "{{count}} equipos de rescate"
+        },
+        "playersOnline": {
+            "one": "{{count}} jugador en línea",
+            "other": "{{count}} jugadores en línea"
+        },
+        "online": "{{count}} en línea"
     },
     "transfer": {
         "pane": {

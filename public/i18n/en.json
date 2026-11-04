@@ -7912,7 +7912,15 @@
                 "cancel": "Cancel",
                 "retry": "Try again",
                 "roster": "Who's here",
-                "sign-in": "Sign in"
+                "sign-in": "Sign in",
+                "stats": "Who's playing",
+                "about": {
+                    "summary": "What is Zosma?",
+                    "town": "Zosma is the shared online town. Join it to see other players' Pokémon around town, and they'll see yours.",
+                    "names": "Players you don't know see a random name like Brave Charizard #4821, never your team name. Say hi with emotes and chat, and mute & hide anyone you'd rather not see.",
+                    "safe": "Joining is safe and never changes your save. Your Pokémon, items, money and progress stay exactly as they are, and chat is never stored.",
+                    "leave": "You can leave anytime with Leave. You stay right where you are, and your party stays together."
+                }
             },
             "roster": {
                 "title": "Who's here",
@@ -9839,12 +9847,15 @@
         }
     },
     "population": {
-        "trainers": {
-            "one": "{{count}} trainer",
-            "other": "{{count}} trainers"
+        "rescueTeams": {
+            "one": "{{count}} rescue team",
+            "other": "{{count}} rescue teams"
         },
-        "online": "{{count}} online",
-        "inTown": "{{count}} in town"
+        "playersOnline": {
+            "one": "{{count}} player online",
+            "other": "{{count}} players online"
+        },
+        "online": "{{count}} online"
     },
     "transfer": {
         "pane": {
