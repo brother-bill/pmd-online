@@ -8,6 +8,7 @@ import { defaultRosterFilters } from '../../../shared/lib/roster/roster-query';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { RosterIdentityService } from './roster-identity.service';
 import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
+import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-1',
@@ -181,6 +182,55 @@ describe('SaveService — evolution identity and fresh-run stats', () => {
             expect((await save.getParty())[0]?.partySlot).toBe(1);
         },
     );
+});
+
+describe('SaveService — a shiny stays shiny when it evolves (owner 2026-11-04)', () => {
+    it('keeps the coat, gender, moves, level and held item, and publishes the shiny body', async () => {
+        // Evolution patches species and dexNo and nothing else, so the coat
+        // is the row's own flag carried across. Whether the evolved species
+        // HAS shiny art is the loader's question (sprite-variant.ts falls
+        // back to the base coat); the save never forgets the flag.
+        const member = entry({
+            id: 'shiny-charmander',
+            species: 'Charmander',
+            dexNo: 4,
+            level: 16,
+            xp: 4096,
+            moves: ['Scratch', 'Growl', 'Ember'],
+            heldItem: 'power_band',
+            partySlot: 0,
+            shiny: true,
+            gender: 'F',
+        });
+        const { save } = setup([member]);
+        const identity = TestBed.inject(RosterIdentityService);
+        const changes: Parameters<RosterIdentityService['publish']>[0][] = [];
+        identity.changes.subscribe(change => changes.push(change));
+
+        const evolved = await save.applyEvolution(member.id, 'Charmeleon', 5);
+
+        const kept = {
+            shiny: true,
+            gender: 'F',
+            level: 16,
+            xp: 4096,
+            moves: ['Scratch', 'Growl', 'Ember'],
+            heldItem: 'power_band',
+            partySlot: 0,
+        };
+        expect(evolved).toEqual({ ...member, species: 'Charmeleon', dexNo: 5 });
+        expect(evolved).toMatchObject(kept);
+        // What the party and the district re-skin from: 'after' carries the
+        // coat, so a peer sees a shiny Charmeleon rather than a plain one.
+        expect(changes).toHaveLength(1);
+        expect(changes[0].before).toMatchObject({ species: 'Charmander', shiny: true });
+        expect(changes[0].after).toMatchObject({ species: 'Charmeleon', dexNo: 5, ...kept });
+        expect(spriteVariantFor(changes[0].after)).toEqual({ shiny: true });
+
+        // And it is the persisted row, not just the returned copy.
+        const reloaded = TestBed.runInInjectionContext(() => new SaveService());
+        expect(await reloaded.getLeader()).toMatchObject({ species: 'Charmeleon', ...kept });
+    });
 });
 
 describe('SaveService — evolving a registered Pokémon (doc 12 × doc 28)', () => {
