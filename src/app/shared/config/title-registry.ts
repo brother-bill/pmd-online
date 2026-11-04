@@ -168,6 +168,8 @@ export const BOOT_BACKGROUND = '#0b0d1c';
  * CSS `radial-gradient` both take exactly these.
  */
 export const BOOT_GLOW_RADIUS = 600;
+/** The glow's canvas texture (drawn by the preloader, 1200×1200: ~5.5 MB resident until released). */
+export const BOOT_GLOW_KEY = 'bootGlow';
 export const BOOT_GLOW_STOPS: readonly (readonly [number, string])[] = [
     [0, 'rgba(64, 58, 128, 0.55)'],
     [0.55, 'rgba(64, 58, 128, 0.18)'],

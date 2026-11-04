@@ -254,6 +254,9 @@ describe('district texture budget — against a registry', () => {
         ledger.beginVisit('HubWorldScene', PREFIXES['HubWorldScene']);
 
         expect(sceneIsLive(south as never)).toBe(false);
+        // Added and booted but never started (INIT): owns nothing. Starting (START) owns its claims.
+        expect(sceneIsLive({ sys: { settings: { status: 1 } } })).toBe(false);
+        expect(sceneIsLive({ sys: { settings: { status: 2 } } })).toBe(true);
         expect([...texturesOnScreen([hub as never])].sort()).toEqual(['tiles', 'x']);
         // The shut-down Landing's display list is not read: its painting goes; the sleeping Guild Grounds' stays.
         expect(sweepDistrictTextures(hub, 0).evict).toEqual(['DistrictSouthScene-below']);

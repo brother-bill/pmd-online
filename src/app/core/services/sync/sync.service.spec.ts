@@ -567,10 +567,13 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     });
 
     it('lets one tab per device reconcile, and the other re-read', async () => {
-        // Only the lease's intervals are fake (its poll and the holder's
-        // renewal), so the wait below is stepped, not slept; `settle()`'s
-        // setTimeout stays real.
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+        // Only the lease's intervals and clock are fake (its poll, the
+        // holder's renewal and the TTL it is measured against), so the wait
+        // below is stepped, not slept; `settle()`'s setTimeout stays real.
+        // The clock has to be fake too: with the renewal frozen, a real
+        // `Date.now()` let the other tab's 10 s lease lapse whenever the full
+        // suite stalled this worker that long, and this tab then pulled.
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
         // The other tab got there first and is holding an open prompt.
         const otherTab = new ReconcileLease('other-tab');
         expect(otherTab.acquire()).toBe(true);

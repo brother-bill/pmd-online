@@ -4060,6 +4060,18 @@ export const BALANCE = {
         /** Recent evictions the debug readout keeps. */
         logEntries: 40,
     },
+    /**
+     * The front door's art (boot glow, wordmarks, title poster, menu
+     * painting: ~18.8 MB) is released once the game is entered
+     * (`front-door-textures.ts`). The scene that entered retries once a
+     * frame while a front-door scene is still live or still drawing it
+     * (a 0 ms transition shuts the menu down a frame or so after the next
+     * scene starts), for at most this many frames; past that it keeps
+     * the art, and the next scene entered tries again.
+     */
+    frontDoorTextures: {
+        retryFrames: 600,
+    },
     districtWaterShimmerMin: 0.25,
     /** Neighbouring patches shimmer at different phases, in painting pixels. */
     districtWaterShimmerCellPx: 16,

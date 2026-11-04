@@ -51,6 +51,7 @@ import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { AudioSettingsService } from '../audio-settings/audio-settings.service';
 import { UiSettingsService } from '../ui-settings/ui-settings.service';
 import { districtTextureLedger, textureBudgetReport } from '../../scenes/district/district-texture-budget';
+import { frontDoorResidentBytes } from '../../boot/front-door-textures';
 import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { ACCESSORIES } from '../../../shared/config/accessories.config';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -4348,7 +4349,8 @@ export class TestApiService {
              * Resident texture memory and the town-art budget (#3298,
              * `district-texture-budget.ts`): every texture's RGBA estimate,
              * the budget, the town art left after the last sweep, and the
-             * recent evictions.
+             * recent evictions (the front door's release among them), and
+             * `frontDoorMb`, the boot and title art still resident.
              *
              *   __pmdTestApi.textureBudget()
              *   __pmdTestApi.textureBudget({ mb: 16 })    // probe a phone's budget; { mb: null } for the device's
@@ -4360,7 +4362,9 @@ export class TestApiService {
                     districtTextureLedger(scene.textures).budgetOverrideBytes =
                         typeof opts.mb === 'number' && opts.mb >= 0 ? opts.mb * 1024 * 1024 : null;
                 }
-                return textureBudgetReport(scene.textures);
+                // `frontDoorMb`: boot and title art still resident (front-door-textures.ts), 0 once released.
+                const frontDoorMb = Math.round((frontDoorResidentBytes(scene.textures) / (1024 * 1024)) * 100) / 100;
+                return { ...textureBudgetReport(scene.textures), frontDoorMb };
             },
 
             /**

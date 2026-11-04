@@ -137,3 +137,88 @@ evicted and re-entered under budget 0, rebuilds, and its animation plays again
 - **The square's entry takes ~1.1–1.3 s warm on this box with nothing
   evicted by this budget.** The existing per-entry `unloadAllExcept`
   refetches its townsfolk sheets every time. This was not profiled further.
+
+## Follow-up: the front door's art is released (2026-11-04)
+
+The first finding above, done. Boot and title art no longer stays resident
+for the session.
+
+### What changed
+
+- `src/app/core/boot/front-door-textures.ts` releases it in two groups, on
+  this budget's own rules. It uses this file's helpers (`textureRows`,
+  `sceneIsLive`, `texturesOnScreen`, `removeTexture`) and logs each release
+  in its ledger, so `textureBudget().evictions` lists it with the scene
+  that released it.
+  - **Boot art** (`bootGlow`, `bootWordmark`, `bootWordmarkInline`, 7.4 MB)
+    is drawn only by the preloader. It goes when the next scene enters (the
+    intro, the title or the menu), once Boot and the preloader have shut
+    down.
+  - **Menu art** (`titleScreenPoster`, `menuBackground`, 11.4 MB) goes when
+    the first scene past the front door enters, once the intro, the title
+    and the menu have shut down.
+- Same rules as the sweep: the release runs on scene entry
+  (`BaseScene.create`, once the visit is built), never on shutdown. It never
+  runs while an owning scene is starting, running, paused or asleep, and
+  never while any live scene draws the texture. While either holds, the
+  entering scene retries once a frame, for up to
+  `BALANCE.frontDoorTextures.retryFrames` frames.
+- Coming back reloads it before the first frame:
+  - The title screen fetches its poster in `onPreload`.
+  - The main menu fetches the painting this session picked
+    (`frontDoorSource`, remembered by the preloader), not a new random one.
+  - The return to the menu is under the scene curtain. In both cases the
+    file usually comes from the HTTP cache.
+- `sceneIsLive` now treats a scene that was added but never started
+  (`INIT`) as not live. A `?title=0` load never starts the intro or the
+  title, and they were holding the menu art.
+- Readout: `textureBudget().frontDoorMb` is the front-door art still
+  resident (0 once released).
+- Specs: `front-door-textures.spec.ts` (plan, release, retry, give-up,
+  ledger, per-registry painting memory), `main-menu-painting-reload.spec.ts`
+  and `title-poster-reload.spec.ts`.
+
+### Numbers
+
+Dev server `:4201`, staging overlay `:8791` (v5 square), headless Chromium
+at 1280×720, reduced motion, `?title=0`. The path was the main menu, then
+Play into the square, then `showTitleScreen()`, then Enter to the menu,
+then Play again. Resident means every texture except `__*`, RGBA estimate.
+
+| stop | before: resident | before: front door | after: resident | after: front door |
+|---|---|---|---|---|
+| main menu (page load) | 6 tex, 18.81 MB | 18.81 | 3 tex, 11.43 MB | 11.43 (boot art released) |
+| square | 75 tex, 51.27 MB | 18.81 | 70 tex, **32.46 MB** | **0** |
+| title (returned to) | 21 tex, 30.79 MB | 18.81 | 17 tex, 19.89 MB | 7.91 (poster reloaded) |
+| main menu (returned to) | 17 tex, 30.73 MB | 18.81 | 14 tex, 23.35 MB | 11.43 (painting reloaded) |
+| square again | 74 tex, 51.25 MB | 18.81 | 69 tex, **32.44 MB** | **0** |
+
+The square is 18.8 MB lighter on every visit. The menu and title screens
+carry only their own art. The returned-to title screen is pixel-identical
+to the old code's. The returned-to menu shows the same painting as on the
+page load; the only differing pixels are the menu cursor's blink, and the
+old code's run differs in the same place. Focus stays on Play, with the
+ring.
+
+### The v5 square's "v4 river": visible, kept
+
+`HubWorldScene-v4:anim:water`, `:mask:water` and `:baked:water` are not
+v4's art. They are the v5 contract's own `water` animation (`anims/water.png`
+and `anims/water-mask.png`, rect 49,24 223×679, 4 frames at 240 ms). The
+v5 square inherits `createSquareV4Extras`, which loads it under the old
+`HubWorldScene-v4` key prefix. The scene draws `:baked:water` (the masked
+bake) at depth 2.00001, visible, alpha 1.
+
+A probe in the square without reduced motion took the river's screen area
+three times, 350 ms apart:
+
+- With the sprite shown, 250 px changed between frames.
+- With the sprite hidden, nothing changed.
+- 350 px differed between the shown and hidden frames.
+
+The river visibly moves, so the animation stays.
+
+Only `:baked:water` is drawn. The source strip (2.31 MB) and mask (0.58 MB)
+are inputs to the bake and could be dropped after it. That would need
+`AmbientAnimLayer.mount` to skip the load when the bake exists. Not done
+here.

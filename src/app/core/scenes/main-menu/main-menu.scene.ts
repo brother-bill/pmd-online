@@ -32,6 +32,7 @@ import {
     MENU_BACKGROUND_KEY,
     pickMenuBackground,
 } from '../../../shared/config/title-registry';
+import { frontDoorSource } from '../../boot/front-door-textures';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -63,12 +64,13 @@ export class MainMenuScene extends BaseScene {
         // Normally already in the texture cache: the preloader picks the
         // painting and loads it while the loading bar is up (doc 40 §1), so
         // the menu's first paint is not a cold CDN fetch. The fetch stays
-        // here for the one path that skips the preloader's step — a scene
-        // restart after the texture was evicted.
+        // here for a return to the menu: the painting is released once the
+        // game is entered (front-door-textures.ts), and comes back as the
+        // same one this session picked, under the scene curtain.
         if (this.textures.exists(MENU_BACKGROUND_KEY)) return;
         this.load.image(
             MENU_BACKGROUND_KEY,
-            this.assetService.getAssetUrl(pickMenuBackground()),
+            this.assetService.getAssetUrl(frontDoorSource(this.textures, MENU_BACKGROUND_KEY) ?? pickMenuBackground()),
         );
     }
 
