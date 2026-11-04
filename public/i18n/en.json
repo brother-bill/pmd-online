@@ -7,7 +7,7 @@
         "confirmTitle": "Unlink {{provider}}?",
         "confirmBody": "You will no longer be able to sign in with {{provider}}. Your other sign-in methods will stay linked.",
         "lastIdentity": "Keep at least one sign-in method so you can access your account.",
-        "pokemonAway": "Send every travelling Pokémon back to brobot before unlinking Twitch. Pokémon still in PMD need this link to travel home.",
+        "pokemonAway": "Send every traveling Pokémon back to brobot before unlinking Twitch. Pokémon still in PMD need this link to travel home.",
         "unlinked": "{{provider}} unlinked.",
         "unavailable": "Nothing changed. Account settings could not reach the service. Try again later.",
         "unknown": "Your sign-in methods cannot be checked right now. Try again when connected.",
@@ -31,7 +31,7 @@
         "linked": "Your sign-in methods are now linked.",
         "linkRequired": "An account with {{email}} already exists. Sign in with {{provider}} once to link the accounts.",
         "emailUnverified": "Verify your email with your sign-in provider, then try again.",
-        "denied": "Sign-in was cancelled. You can try again.",
+        "denied": "Sign-in was canceled. You can try again.",
         "linkMismatch": "Nothing was linked. Sign in with the original account and try again.",
         "identityInUse": "This sign-in identity already belongs to another account. Use that account or a different sign-in provider.",
         "notConfigured": "This sign-in provider is not configured yet. Use Google instead.",
@@ -99,7 +99,7 @@
         "status_raid": "Raid live",
         "status_raid_claimed": "Raid claimed",
         "region_band": "Region",
-        "region_band_shut": "Rumour",
+        "region_band_shut": "Rumor",
         "route_band": "Route",
         "route_band_shut": "Route shut",
         "group_open": "{{open}} of {{total}} open",
@@ -124,7 +124,7 @@
             },
             "the-sealed-coast": {
                 "name": "The Sealed Coast",
-                "rumour": "Travellers speak of sealed doors along a grey shore.",
+                "rumour": "Travelers speak of sealed doors along a gray shore.",
                 "short": "Sealed Coast"
             },
             "the-spine-of-the-sky": {
@@ -183,7 +183,7 @@
             },
             "the-tidal-errand": {
                 "name": "The Tidal Errand",
-                "blurb": "A short favour for the sea, and it pays."
+                "blurb": "A short favor for the sea, and it pays."
             },
             "the-swords-of-justice": {
                 "name": "The Swords of Justice",
@@ -374,7 +374,8 @@
                 "story": "The story moves on when you clear it"
             },
             "locked_line": "Locked: {{reason}}",
-            "group_hint": "Press to show or hide the places in this group.",
+            "group_hint": "Press {{key}} to show or hide the places in this group.",
+            "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below"
         },
         "footer": {
@@ -1404,7 +1405,7 @@
             "my-sos": "My SOS",
             "status-open": "Open",
             "status-claimed": "Claimed",
-            "status-cancelled": "Cancelled",
+            "status-cancelled": "Canceled",
             "withdraw-title": "Withdraw your SOS?",
             "withdraw-body": "Your SOS will be withdrawn and the collapse penalty applies.",
             "withdraw-claimed": "{{name}} is on their way. Your SOS will be withdrawn and the collapse penalty applies.",
@@ -1481,7 +1482,7 @@
             },
             "summons": {
                 "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
-                "wrongness": "Someone reads the cancelled notice out in the square. Nobody can find the road it names.",
+                "wrongness": "Someone reads the canceled notice out in the square. Nobody can find the road it names.",
                 "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
                 "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
                 "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
@@ -2197,7 +2198,7 @@
             },
             "wrongness1": {
                 "post": "ESCORT WANTED: Looking for a team to walk me home, down the old road past the Relic. I know the way. I'd just rather not walk it alone these days. Signed, D.",
-                "cancel": "CANCELLED: I remember the road home. But where it stood, there's nothing. Sorry for the trouble. Signed, D.",
+                "cancel": "CANCELED: I remember the road home. But where it stood, there's nothing. Sorry for the trouble. Signed, D.",
                 "talk": "Talk to your partner",
                 "partner": {
                     "1": "The road is gone, but someone remembers it. Your lost memories aren't all of you.",
@@ -2371,7 +2372,7 @@
                 },
                 "voice": {
                     "1": "A voice, from right beside the cup, from nobody: \"Sorry. It's very good tea.\"",
-                    "2": "\"Have you been into the cold room? The grey place, where things forget? Has anyone here?\"",
+                    "2": "\"Have you been into the cold room? The gray place, where things forget? Has anyone here?\"",
                     "3": "\"My brother went into one. On the Northern Range. He told me to stay home, where it's safe.\"",
                     "4": "\"I stayed home. I'm very bad at it.\"",
                     "5": "\"If you're strong enough to go where he went, find me where the ground falls away. I'll be waiting.\""
@@ -2393,7 +2394,7 @@
                         "1": "Quiet, quiet, quiet. Shiny things like it quiet.",
                         "2": "Sorry. Sorry, bench. Sorry, barrel.",
                         "3": "Sorry, sign. I didn't mean to look at you.",
-                        "4": "Stop apologising to the FURNITURE."
+                        "4": "Stop apologizing to the FURNITURE."
                     },
                     "seen": {
                         "1": "The small one, a Shuppet, has not taken its eyes off you the whole way across.",
@@ -2442,7 +2443,7 @@
                     "intro": {
                         "1": "Well, well, well. Followed us all the way down the drain. Determined little things.",
                         "2": "I'm sorry about the drain. It smelled.",
-                        "3": "Don't apologise to THEM either!",
+                        "3": "Don't apologize to THEM either!",
                         "4": "Give back the Soul Dew.",
                         "5": "Can't. It's spoken for. Sableye, Zangoose and Nib: Team Rascal. Remember it, you'll be telling everyone.",
                         "6": "Nib floats behind the others, and does not look at {{partner}} at all.",
@@ -2564,7 +2565,7 @@
             "well": {
                 "open": {
                     "1": "Night. Crickets. Somewhere far below, a single drop of water.",
-                    "2": "Behind the crossroads stone, where there was only a grey patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.",
+                    "2": "Behind the crossroads stone, where there was only a gray patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.",
                     "3": "{{partner}} is sitting on the rim."
                 },
                 "bell": {
@@ -2800,7 +2801,7 @@
                 "first": {
                     "1": "A Marowak is sweeping a wall of empty name-plates. \"You want the mat? Fine. But I am not a game, whatever Munchlax tells you.\""
                 },
-                "open": "Marowak leans on his bone by the honour wall. \"Back again. Good. Pick somebody.\"",
+                "open": "Marowak leans on his bone by the honor wall. \"Back again. Good. Pick somebody.\"",
                 "sos": {
                     "2": "\"Your own team is down somewhere,\" says Marowak, \"and you came here to spar. Go get them.\""
                 },
@@ -2887,7 +2888,7 @@
                 "name": "The Play Yard",
                 "hint": "There used to be a yard for games! Best of three! …Best of five. When the town remembers it, I'll be there. Signed, Munchlax",
                 "open": "Munchlax has chalked a fresh court onto the yard. He wants a rematch already.",
-                "closed": "A grown-over court. Faint chalk lines. Someone has been practising against a fence, badly.",
+                "closed": "A grown-over court. Faint chalk lines. Someone has been practicing against a fence, badly.",
                 "soon": "The yard is swept and the chalk is fresh. Games arrive with a later expedition.",
                 "notice": "NOTICE: The Play Yard is open! Best of three, anyone. That's the same as best of one but longer. Signed, Munchlax"
             },
@@ -3115,7 +3116,7 @@
                 "opinion": "Everyone thinks the loud part of a Thunderbolt is letting it out. It isn't. It's holding it in."
             },
             "eevee": {
-                "greet": "Hi! Sorry. Hi. I practised saying that the whole way here and it still came out twice.",
+                "greet": "Hi! Sorry. Hi. I practiced saying that the whole way here and it still came out twice.",
                 "want": "Someone to tell me what I'm going to be. Nobody will. They all say that's the good part.",
                 "opinion": "The spring at the west edge is showing off. Water that glows is just water that can't sit still."
             },
@@ -3162,7 +3163,7 @@
             "scizor": {
                 "greet": "State your business briefly. I have eleven minutes and I intend to keep four.",
                 "want": "A flat stone and no conversation. My claws have gone soft on soft ground.",
-                "opinion": "Armour isn't for surviving hits. It's for not having to think about them mid-swing."
+                "opinion": "Armor isn't for surviving hits. It's for not having to think about them mid-swing."
             },
             "heracross": {
                 "greet": "HELLO! …Sorry. I'm told I do that. It's the sap.",
@@ -3182,7 +3183,7 @@
             "tyranitar": {
                 "greet": "I'll stand out here, if it's all the same. Last town, I leaned on a wall and it stopped being a wall.",
                 "want": "To be handed something to help with that isn't demolition. Once. Anything.",
-                "opinion": "The sandstorm isn't temper, it's weather. I stopped apologising for weather years ago."
+                "opinion": "The sandstorm isn't temper, it's weather. I stopped apologizing for weather years ago."
             },
             "blaziken": {
                 "greet": "Good, someone's still moving at this hour. The rest of this square is asleep on its feet.",
@@ -3205,7 +3206,7 @@
                 "opinion": "I don't cause it. I only get there first. Somebody has to, and it may as well be someone who can take it."
             },
             "milotic": {
-                "greet": "Careful, the stones are wet where I've come through. I do apologise. I trail.",
+                "greet": "Careful, the stones are wet where I've come through. I do apologize. I trail.",
                 "want": "Still water and no audience. I manage precisely one of those on most days.",
                 "opinion": "Beauty is a weather system. It settles a fight before it starts, and people call that an ornament."
             },
@@ -3229,7 +3230,7 @@
                 "want": "Open ground and a straight line. This square is nothing but corners.",
                 "opinion": "Everyone trains for the long fight. Very little lasts that long if you're quick enough about it."
             },
-            "shiny": "Their coat catches the light wrong: brighter, stranger, and entirely on purpose. Today's visitor came in rare colours."
+            "shiny": "Their coat catches the light wrong: brighter, stranger, and entirely on purpose. Today's visitor came in rare colors."
         },
         "market": {
             "rateLimited": "The Post is receiving too many requests. We’re waiting before trying again; any goods shown may be out of date.",
@@ -3616,7 +3617,7 @@
                 "empty": "The mats are empty."
             },
             "belts": {
-                "lede": "Marowak sweeps the honour wall every morning. Most of it is blank.",
+                "lede": "Marowak sweeps the honor wall every morning. Most of it is blank.",
                 "held": "(earned)",
                 "not-held": "(not yet)",
                 "opens": "Opens: {{rulesets}}",
@@ -3926,7 +3927,7 @@
                 "start": "Start",
                 "leave": "Leave the table",
                 "you": "You",
-                "peer": "Traveller {{id}}"
+                "peer": "Traveler {{id}}"
             },
             "result": {
                 "claimed": "You claimed the game",
@@ -4502,7 +4503,7 @@
                 "cafe": "Corner Café",
                 "crystal": "Crystal Grotto",
                 "music": "Music Room",
-                "spooky": "Haunted Parlour",
+                "spooky": "Haunted Parlor",
                 "winter": "Winter Lodge"
             },
             "set-effects": {
@@ -4687,7 +4688,7 @@
                     "winter": "The winter pieces look lovely together. I feel warmer just looking at them."
                 },
                 "room-mood": {
-                    "cosy": "This room is cosy. I think I will stay a little longer.",
+                    "cosy": "This room is cozy. I think I will stay a little longer.",
                     "lively": "There is so much life in this room. I feel like dancing.",
                     "restful": "It is peaceful here. Even my thoughts are taking a rest.",
                     "solemn": "This room makes me want to speak softly."
@@ -4697,12 +4698,12 @@
                     "2": "It rained last night and none of it came in. Marvellous."
                 },
                 "restless": {
-                    "1": "Are we going out? We could go out. I have been practising standing near doors.",
+                    "1": "Are we going out? We could go out. I have been practicing standing near doors.",
                     "2": "I moved the rug two inches. Nobody noticed. I noticed."
                 },
                 "fond": {
                     "1": "You came back. Everyone always says they will.",
-                    "2": "I told the neighbours about you. At length. They were very patient."
+                    "2": "I told the neighbors about you. At length. They were very patient."
                 }
             },
             "plots": {
@@ -4827,7 +4828,7 @@
                 "tab": {
                     "directory": "Directory",
                     "friends": "Friends",
-                    "model": "Neighbours"
+                    "model": "Neighbors"
                 },
                 "party": {
                     "title": "Standing on the road"
@@ -4862,7 +4863,7 @@
                     }
                 },
                 "model": {
-                    "intro": "Three neighbours. They have always been here, and their doors have never been locked.",
+                    "intro": "Three neighbors. They have always been here, and their doors have never been locked.",
                     "bidoof": "Bought as an investment. Nobody has explained what the investment is.",
                     "chansey": "Filed, labelled, and swept. There is tea laid out for somebody.",
                     "boarded": "Boarded up and gray. Somebody lived here. The sign has no name left on it."
@@ -4944,7 +4945,7 @@
                     "wilted": "Wilting"
                 },
                 "ledger": {
-                    "hint": "Every flower the plot can grow. A colour is written down the first time it opens in your garden. The first time a rare one does, the Play Yard owes you tickets.",
+                    "hint": "Every flower the plot can grow. A color is written down the first time it opens in your garden. The first time a rare one does, the Play Yard owes you tickets.",
                     "found": "Grown",
                     "unfound": "Not yet",
                     "hybrid": "Rare",
@@ -4962,12 +4963,12 @@
                 "roll": {
                     "rain": "Rain came through in the night. Every bed on the plot drank without you.",
                     "grew": "The watered beds have come on a little overnight.",
-                    "bloomed": "Something opened overnight. There is a new colour in the garden.",
-                    "seeded": "A new seed appeared overnight beside a watered bloom. Neighbours of the same species can share their colours.",
-                    "wilted": "A bloom has gone grey at the edges. Three days without water will do that. One more and it is gone.",
+                    "bloomed": "Something opened overnight. There is a new color in the garden.",
+                    "seeded": "A new seed appeared overnight beside a watered bloom. Neighbors of the same species can share their colors.",
+                    "wilted": "A bloom has gone gray at the edges. Three days without water will do that. One more and it is gone.",
                     "died": "Where a flower stood there is a patch of weeds. It went too long dry.",
                     "hybrid": "A rare bloom, and the first of its kind here. Word travels: there are tickets waiting for you at the Play Yard.",
-                    "set-complete": "That is every colour of one flower, all of them grown here. Sudowoodo will have the wild strain on the shelf now.",
+                    "set-complete": "That is every color of one flower, all of them grown here. Sudowoodo will have the wild strain on the shelf now.",
                     "quiet": "The garden is exactly as you left it. Nothing drank last night, so nothing has moved."
                 }
             },
@@ -5163,7 +5164,7 @@
                 },
                 "sacred-field": {
                     "name": "Sacred Field",
-                    "blurb": "A grassy hilltop under open sky, grey stones set in a ring around a tall rock."
+                    "blurb": "A grassy hilltop under open sky, gray stones set in a ring around a tall rock."
                 },
                 "wild-plains": {
                     "name": "Wild Plains",
@@ -6371,7 +6372,7 @@
                 "2": "Yours are on the third shelf. They have always been on the third shelf."
             },
             "kangaskhan-alone": {
-                "1": "Travelling alone today.",
+                "1": "Traveling alone today.",
                 "2": "…Third shelf, if you change your mind about the spare rope."
             },
             "kangaskhan-partner": {
@@ -6951,13 +6952,13 @@
                         "name": "West Palm"
                     },
                     "palm-east": {
-                        "1": "A palm stands beside the road down from town: the first thing travellers see of the camp.",
+                        "1": "A palm stands beside the road down from town: the first thing travelers see of the camp.",
                         "2": "The coconuts look ripe. Nobody has worked out how to reach them without a very tall friend.",
                         "name": "East Palm"
                     },
                     "plinth-west": {
                         "1": "Nothing stands here, but the ground is pressed flat in a perfect square, and your feet won't step onto it.",
-                        "2": "The centre plinth has its spring. Whatever stood on this one left long ago, and the camp keeps its square clear anyway.",
+                        "2": "The center plinth has its spring. Whatever stood on this one left long ago, and the camp keeps its square clear anyway.",
                         "name": "Empty Plinth"
                     },
                     "plinth-east": {
@@ -6994,7 +6995,7 @@
                 },
                 "Music_Owner": {
                     "1": "Every evening I play for the lawn. The lawn has never once complained.",
-                    "2": "My neighbour says I'm out of tune. My neighbour is a rock that points at things.",
+                    "2": "My neighbor says I'm out of tune. My neighbor is a rock that points at things.",
                     "3": "The club on the west lawn plays the same four beats all night. Four! I could teach them a fifth."
                 },
                 "Juice_Owner": {
@@ -7082,7 +7083,7 @@
             "south": {
                 "NPC_Entrance": {
                     "1": "Road up to the square is that way. Beach is this way. That's all the directions there are.",
-                    "2": "I watch the road. Mail goes past, travellers go past. The mail is more interesting.",
+                    "2": "I watch the road. Mail goes past, travelers go past. The mail is more interesting.",
                     "3": "The postmaster shouts at me for standing in the road. I'm not IN the road. I'm next to it."
                 },
                 "NPC_Unlucky": {
@@ -9772,7 +9773,7 @@
                 },
                 "stun_seed": {
                     "name": "Stun Seed",
-                    "text": "Paralyses one foe."
+                    "text": "Paralyzes one foe."
                 },
                 "heal_seed": {
                     "name": "Heal Seed",
@@ -9812,7 +9813,7 @@
                 "cancel": "Not now",
                 "back": "Back",
                 "aimSeed": "{{item}}: pick a fighter",
-                "aimOrb": "{{item}}: pick where its square centres",
+                "aimOrb": "{{item}}: pick where its square centers",
                 "noTargets": "Nobody it could reach is standing.",
                 "reach": "reaches {{n}}",
                 "keysPouch": "{{move}}: choose · {{confirm}}: use it · {{back}}: not now · {{item}} asks again next turn",
@@ -10209,6 +10210,37 @@
                     "outro": {
                         "1": "The ash is quiet today. So am I. It is better than it sounds."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Kshaaa… Visitors. Wipe your feet, please. You are standing in the great hall.",
+                            "2": "…It's a fire. On a mountain.",
+                            "3": "It is a hall. Nine tiers, bells on the fourth. I am afraid the upper floors are closed to guests today.",
+                            "4": "(to itself) …Or any day. When did I last have guests? The monks, I suppose. Before.",
+                            "5": "Well. The tour is short this season. Come back when there is more of it to see."
+                        },
+                        "challenge": {
+                            "1": "Kshaaa! Off the east wall, all of you!",
+                            "2": "There isn't a wall!"
+                        },
+                        "outro": {
+                            "1": "…Well fought. You did not knock over a single wall. Not that I have any to spare.",
+                            "2": "Mind the stairs on the way down. They are also not there."
+                        },
+                        "reward": "Ho-Oh shakes a few warm coins out of the ash, as a good host should… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Kshaaa… Guests again. Wipe your feet. The great hall is just as you left it."
+                        },
+                        "challenge": {
+                            "1": "The tour includes a fight. It always has."
+                        },
+                        "outro": {
+                            "1": "Do come again. I will have the hall swept. (It is ash. It does not sweep.)"
+                        }
+                    }
                 }
             },
             "celebi": {
@@ -10245,6 +10277,38 @@
                     },
                     "outro": {
                         "1": "See you at the festival. I already did!"
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a giggle from nowhere) Oh! Oh no. It's you! You're WAY too early!",
+                            "2": "Early for what?",
+                            "3": "For me! I met you later. I mean, I will have met you. The tenses get all tangled this far back.",
+                            "4": "(to itself) If we play now, does it count? …It counts. Probably. Everything counts somewhere."
+                        },
+                        "challenge": {
+                            "1": "Okay! A quick one! Tag, and then you have to forget you saw me!"
+                        },
+                        "outro": {
+                            "1": "Hee! You won. You win early too! That's very you.",
+                            "2": "Come back later. Later-later. I'll act surprised. I'm great at surprised."
+                        },
+                        "reward": "Celebi drops a handful of coins that look slightly older than they should… (1,000 Poké)",
+                        "after": {
+                            "1": "…Did we just play tag with somebody from next week?"
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(a giggle from nowhere) Still too early! Hi anyway!"
+                        },
+                        "challenge": {
+                            "1": "Tag! Quick, before it counts!"
+                        },
+                        "outro": {
+                            "1": "Bye! See you before! I mean after! Whichever!"
+                        }
                     }
                 }
             },
@@ -10293,6 +10357,36 @@
                     },
                     "outro": {
                         "1": "Thanks. Say hi to my brother if you see him. He'll pretend he isn't pleased."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Something unseen is sitting on the ledge over the drop. The dust where it sits is not moving.",
+                            "2": "(a happy trill) Oh! Can you see me? Wait, can you hear me? You can hear me!",
+                            "3": "…Hello?",
+                            "4": "My brother says don't talk to strangers. Are you strangers? Are you the nice kind?",
+                            "5": "(to herself) He also says don't show off. He's not here, though. So that's two rules for the price of one."
+                        },
+                        "challenge": {
+                            "1": "Okay, showing off! Can you hit what you can't see? Can I hit what I can? Let's find out!"
+                        },
+                        "outro": {
+                            "1": "Ow. Okay. You're nice AND strong. Is that allowed? I think that's allowed.",
+                            "2": "Don't tell my brother. Actually, tell him. No, don't. Would he be cross? He'd be cross."
+                        },
+                        "reward": "A little purse lands at your feet, dropped by somebody you can't see… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(a happy trill) You again! Did you miss me? Could you tell I was here?"
+                        },
+                        "challenge": {
+                            "1": "Showing off again? Can I go first?"
+                        },
+                        "outro": {
+                            "1": "That was fun. Was it fun for you? It was fun for me."
+                        }
                     }
                 }
             },
@@ -10346,6 +10440,38 @@
                     },
                     "outro": {
                         "1": "Still here. Still all of it. Thank you."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a clipped breath) Don't. Stop there.",
+                            "2": "This summit is no place for a walk. Go back down.",
+                            "3": "We climbed the whole Northern Range to get here.",
+                            "4": "Then you know the way back.",
+                            "5": "(half to himself) …The cold up here sounds wrong lately. Too quiet. I'd rather nobody came near it. Her least of all."
+                        },
+                        "challenge": {
+                            "1": "Don't make me insist. …Fine. I'll insist."
+                        },
+                        "outro": {
+                            "1": "…You can hold your own. Good. Then hold it all the way down the mountain."
+                        },
+                        "reward": "Latios leaves something on the summit for you, and doesn't stay to watch you take it… (1,000 Poké)",
+                        "after": {
+                            "1": "He kept looking past us. Like he was waiting for somebody else."
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Don't. …It's you. Fine. Stay close."
+                        },
+                        "challenge": {
+                            "1": "Quickly, then."
+                        },
+                        "outro": {
+                            "1": "Go home. Safely. That's all."
+                        }
                     }
                 }
             },
@@ -10411,6 +10537,35 @@
                     },
                     "outro": {
                         "1": "Hroom. Go on. Say hello to the land. …Or don't."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "The storm sits over the rocks like a lid. Under the water, something very large opens one eye.",
+                            "2": "Hrooooom… Swimmers. I was… sleeping. In the deep part. It's my sea. I can sleep where I like.",
+                            "3": "Sorry! We'll be quick.",
+                            "4": "Nobody is quick… down here. That's the whole… (a long bubble) …what was I saying.",
+                            "5": "(to itself) Hroom. Something keeps waking me. A grinding, far inland. I'll sulk about it later. …Properly."
+                        },
+                        "challenge": {
+                            "1": "If you're going to wake me… make it a big wave."
+                        },
+                        "outro": {
+                            "1": "Hrooom. A good splash. I'm going back down now. …Slowly."
+                        },
+                        "reward": "A wave sets a few coins down on the rocks, very gently… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Hrooooom… You again. I was… sleeping."
+                        },
+                        "challenge": {
+                            "1": "One wave, then. A slow one."
+                        },
+                        "outro": {
+                            "1": "Hroom. Go on. Let me… sulk."
+                        }
                     }
                 }
             },
@@ -10478,6 +10633,36 @@
                     "outro": {
                         "1": "Good. Again sometime. Not soon."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "GRAH. Who let you in. Nobody lets anybody in. Typical.",
+                            "2": "We sort of… walked.",
+                            "3": "Walked. Into MY cavern. While I'm busy. TYPICAL.",
+                            "4": "Busy doing what?",
+                            "5": "Being here! Holding the ground down. (grumbling) …It's been restless. Shifting about. Not me. I don't shift. I'm the thing that doesn't."
+                        },
+                        "challenge": {
+                            "1": "You want to be here? Then stand your ground. GRAH!"
+                        },
+                        "outro": {
+                            "1": "GRAH. …Fine. You stood. For small things.",
+                            "2": "Now go. I'm busy."
+                        },
+                        "reward": "Groudon stamps once, and a few coins jump out of the rock… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "GRAH. You. Again. Typical."
+                        },
+                        "challenge": {
+                            "1": "Stand your ground. GRAH!"
+                        },
+                        "outro": {
+                            "1": "Good. Go. I'm busy."
+                        }
+                    }
                 }
             },
             "rayquaza": {
@@ -10537,6 +10722,36 @@
                     "outro": {
                         "1": "Hrah. Better. Don't let it go to your head. Mine's bigger."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Hrrrah. Ground-walkers. On my tower. Who said you could climb my tower?",
+                            "2": "Nobody said we couldn't.",
+                            "3": "Hrah-hah-hah! That's not how towers work! …Is it? (to itself) Nobody's ever asked. Maybe it is.",
+                            "4": "I didn't say that. I never said that.",
+                            "5": "I'm not expecting anyone. I'm never expecting anyone. That's the point of a tower this tall."
+                        },
+                        "challenge": {
+                            "1": "Fine! If you climbed it, you can fight on it!"
+                        },
+                        "outro": {
+                            "1": "Hrah. Not bad. I'll deny that too.",
+                            "2": "Go down. Take the stairs. All of them. I'll count."
+                        },
+                        "reward": "A few coins rattle down out of the clouds behind Rayquaza… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Hrrrah. You climbed it again. I didn't count. …I counted."
+                        },
+                        "challenge": {
+                            "1": "One round, and then down!"
+                        },
+                        "outro": {
+                            "1": "Hrah. Better. Don't tell anyone I said so."
+                        }
+                    }
                 }
             },
             "jirachi": {
@@ -10575,6 +10790,38 @@
                     "outro": {
                         "1": "The dream yawns, curls up, and goes back into the crystal. Somewhere inside, Jirachi smiles in its sleep."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "At the bottom of Wish Cave is a crystal the size of a house. Inside it, something small is fast asleep.",
+                            "2": "Shh. Don't wake it.",
+                            "3": "The cave dreams, though. And one of the dreams climbs out of the crystal, yawning.",
+                            "4": "Fwaaah… is it time? It's not time. (drifting) It's not… the week yet… I can always tell…",
+                            "5": "Five more minutes. Play with my dream instead. It's less sleepy than me."
+                        },
+                        "challenge": {
+                            "1": "Dream fight! Quietly! Inside voices!"
+                        },
+                        "outro": {
+                            "1": "The dream yawns and floats back into the crystal. Inside, Jirachi turns over, and keeps sleeping."
+                        },
+                        "reward": "A few coins drift down out of the crystal, as if someone wished them there… (1,000 Poké)",
+                        "after": {
+                            "1": "…It said it isn't time yet. Time for what?"
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Fwaaah… still not time… play with my dream…"
+                        },
+                        "challenge": {
+                            "1": "Five more minutes of fighting!"
+                        },
+                        "outro": {
+                            "1": "The dream curls back into the crystal. Jirachi sleeps on."
+                        }
+                    }
                 }
             },
             "uxie": {
@@ -10612,6 +10859,35 @@
                     },
                     "outro": {
                         "1": "Adequate. Again."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "The fog thins over a lake so still it looks like a floor. Something small sits on the water with its eyes shut.",
+                            "2": "Mm. Visitors. I don't do visitors before they're due.",
+                            "3": "Due for what?",
+                            "4": "One: for nothing you need to know yet. Two: for a visit, obviously. Three… (a pause) Mm. Three was a good one.",
+                            "5": "(to itself) I'll put you on a shelf for later. In my head. Mm. Don't touch the shelves."
+                        },
+                        "challenge": {
+                            "1": "Since you're here. A short test. One: hold still. Two: don't."
+                        },
+                        "outro": {
+                            "1": "Mm. Adequate. Come back when you're due. You'll know."
+                        },
+                        "reward": "A few coins surface beside your feet. Uxie does not open its eyes… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Mm. Still not due. One, two… still not due."
+                        },
+                        "challenge": {
+                            "1": "A short test. Mm. Shorter."
+                        },
+                        "outro": {
+                            "1": "Adequate. Mm. Go."
+                        }
                     }
                 }
             },
@@ -10669,6 +10945,36 @@
                     "outro": {
                         "1": "Tee-hee. Lighter, aren't you? Both of you."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Under the sand there is a lake, warm as a bath, lit from below.",
+                            "2": "Tee-hee. Visitors! Nobody visits. It's all sand on the way down, you see. People give up.",
+                            "3": "(looking you both over) Hmm. One of you is hungry and won't say so. And one of you is pretending there's no sand in their ears.",
+                            "4": "…Both of those are me.",
+                            "5": "Tee-hee. I know. Little feelings are my favorite. They fit in a pocket."
+                        },
+                        "challenge": {
+                            "1": "Come on, then! Show me how you really feel about sand!"
+                        },
+                        "outro": {
+                            "1": "Tee-hee… ow. That was a very strong feeling about sand.",
+                            "2": "Go and eat something. Both of you."
+                        },
+                        "reward": "A few coins bob up on the warm water, one for each feeling you didn't mention… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Tee-hee. Back again! Still hungry? You look hungry."
+                        },
+                        "challenge": {
+                            "1": "A little sparring? For the feeling of it?"
+                        },
+                        "outro": {
+                            "1": "Tee-hee. Now go and eat something."
+                        }
+                    }
                 }
             },
             "azelf": {
@@ -10718,6 +11024,36 @@
                     "outro": {
                         "1": "Hah. Good."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "The lake at Crystal Crossing is so clear the bottom looks close enough to touch. It isn't.",
+                            "2": "Hah. You're not who I'm waiting for. Not yet, anyway.",
+                            "3": "One question. Why did you come all the way down here?",
+                            "4": "…It was the next door.",
+                            "5": "Azelf waits. It waits long enough that you start to wonder if that was the wrong answer.",
+                            "6": "Hah. Honest. (half to itself) The next door, it says. Most people lie about that."
+                        },
+                        "challenge": {
+                            "1": "Now back it up. Hah!"
+                        },
+                        "outro": {
+                            "1": "Hah. You can. Go on, then. Next door."
+                        },
+                        "reward": "A few coins skip across the lake and stop at your feet… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Hah. You again. Still just the next door?"
+                        },
+                        "challenge": {
+                            "1": "Back it up."
+                        },
+                        "outro": {
+                            "1": "Hah. Go on."
+                        }
+                    }
                 }
             },
             "dialga": {
@@ -10751,6 +11087,38 @@
                     "outro": {
                         "1": "…Thank you. Nobody says that to a clock either. I am saying it to you."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "GRRAAAHN. Who let you up? It is three minutes to nine, and nobody is booked at three minutes to nine.",
+                            "2": "…Booked?",
+                            "3": "Every hour on these shelves is dusted, labeled and put away. I was about to do Tuesday.",
+                            "4": "(peering at the team, then at a shelf, then at the team) You don't belong to any of these. You're not due yet. I can always tell when something isn't due yet. It itches.",
+                            "5": "Come back when it's your hour. I'll know it when it comes. To the minute."
+                        },
+                        "challenge": {
+                            "1": "Since you're here anyway: hold still. I'm timing you."
+                        },
+                        "outro": {
+                            "1": "Four minutes, eleven seconds. Acceptable. Now, Tuesday. Off you go."
+                        },
+                        "reward": "Dialga sets something down where a spare minute used to be… (1,000 Poké)",
+                        "after": {
+                            "1": "I don't think it liked being early for us."
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "GRRAAAHN. Eleven minutes past two. Still not your hour. You keep coming anyway."
+                        },
+                        "challenge": {
+                            "1": "Hold still. I'm timing you again."
+                        },
+                        "outro": {
+                            "1": "Faster than last time. Don't let it go to your head. Heads are terrible clocks."
+                        }
+                    }
                 }
             },
             "palkia": {
@@ -10780,6 +11148,35 @@
                     },
                     "outro": {
                         "1": "Fine. You fit. Go on, before the room changes its mind."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Gyaaah! A door? Who put a door in my rift? Oh. It's people. That's worse.",
+                            "2": "You're about four of you wide, all together. This room is eight of you wide. It used to be nine. Somebody's been eating my room.",
+                            "3": "We didn't eat anything.",
+                            "4": "(measuring the team with one claw, frowning) …No, you're the wrong shape for it. You're the shape of people who leave again.",
+                            "5": "Good. Do that. Leave. I've got stretching to do."
+                        },
+                        "challenge": {
+                            "1": "After I see how much space you take up when you fight. Gyaaah!"
+                        },
+                        "outro": {
+                            "1": "About six of you wide, when you're angry. Noted. Mind the edges on the way out."
+                        },
+                        "reward": "Palkia stretches the air until a little pocket opens. Something drops out of it… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Gyaaah! You again. Still four of you wide. The room's seven now. I'm not saying it's you."
+                        },
+                        "challenge": {
+                            "1": "Let's measure you again."
+                        },
+                        "outro": {
+                            "1": "Six of you. Consistent, at least. Off you fold."
+                        }
                     }
                 }
             },
@@ -10812,6 +11209,37 @@
                     },
                     "outro": {
                         "1": "Fi. Keep two this time."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Fi-fi! Visitors! Do you want a wave?",
+                            "2": "Um. Just a small one?",
+                            "3": "Small wave! Fi! (it is not small)",
+                            "4": "(splashing, then stopping to think very hard) …Fi. When the sea gets bigger, I'll make bigger ones. It isn't big enough yet. Fi-fi!"
+                        },
+                        "challenge": {
+                            "1": "Wave fight! One for you! One for you!"
+                        },
+                        "outro": {
+                            "1": "Fi… That was a good wave fight. Come back when the sea is bigger."
+                        },
+                        "reward": "A wave rolls up the sand and leaves something behind… (1,000 Poké)",
+                        "after": {
+                            "1": "I'm completely soaked."
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Fi-fi! The wave people! I saved you one!"
+                        },
+                        "challenge": {
+                            "1": "And one more! Fi!"
+                        },
+                        "outro": {
+                            "1": "Fi. Still not big enough. Next time."
+                        }
                     }
                 }
             },
@@ -10862,6 +11290,35 @@
                     "outro": {
                         "1": "Still the right way up. Good. The door's still here. So am I."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a roar played backwards) …Visitors. Living ones. Feet on the wrong surface, I see.",
+                            "2": "Mind the umbrella. (to the umbrella) Morning, umbrella.",
+                            "3": "Is it… talking to the umbrella?",
+                            "4": "Somebody has to. It's been done with for a good while, and done things like a hello.",
+                            "5": "(looking the team over, slowly) …You're nothing of mine. Not yet, not for a long while. Which means you came the wrong way, or too soon. Hm. I'll decide which later."
+                        },
+                        "challenge": {
+                            "1": "Living things don't stay down here. Let me show you the way out."
+                        },
+                        "outro": {
+                            "1": "Fair fight. Go on, up you go. Come back when you've got a reason. Not before."
+                        },
+                        "reward": "Giratina leaves something behind that nobody has finished with yet… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(a roar played backwards) You again. Morning. Still too soon."
+                        },
+                        "challenge": {
+                            "1": "Out you go, then. The long way."
+                        },
+                        "outro": {
+                            "1": "Fair again. Wipe your feet on the way up."
+                        }
+                    }
                 }
             },
             "regigigas": {
@@ -10892,6 +11349,35 @@
                     "outro": {
                         "1": "STILL. AWAKE."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "0": "Behind the ruin walls, something enormous turns over in its sleep. The dots on the stone flicker, and stay dark.",
+                            "1": "(gears grinding) …NOT. YET.",
+                            "2": "It's talking in its sleep.",
+                            "3": "WALLS. DARK. (a long grind, like it's thinking) …WRONG. ORDER."
+                        },
+                        "challenge": {
+                            "1": "PUSH. ME."
+                        },
+                        "outro": {
+                            "1": "STILL. SLEEPY.",
+                            "2": "COME. LATER."
+                        },
+                        "reward": "Regigigas rolls over, and something it was lying on is left behind… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(gears grinding) …STILL. NOT. YET."
+                        },
+                        "challenge": {
+                            "1": "PUSH. AGAIN."
+                        },
+                        "outro": {
+                            "1": "SNORE. (it is saying the word)"
+                        }
+                    }
                 }
             },
             "cresselia": {
@@ -10919,6 +11405,35 @@
                     },
                     "outro": {
                         "1": "An hour of moonlight. Twice a day. No nightmares. That's for you."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Shaaa… Shoes. Off. This is a recovery ward, not a corridor.",
+                            "2": "Sorry! We didn't know anyone was sleeping.",
+                            "3": "Everyone in here is sleeping. That is the entire point of in here.",
+                            "4": "(looking the team over, professionally) …You all look rested. Annoyingly. Well, nobody needs me for you yet, then. Lucky you.",
+                            "5": "And if a certain dark someone sends you here with a message, I am not listening. Tell him I said so."
+                        },
+                        "challenge": {
+                            "1": "One quiet fight, then out. Doctor's orders."
+                        },
+                        "outro": {
+                            "1": "Shaaa… Fine. Ten minutes of moonlight each, and keep your voices down in the hall."
+                        },
+                        "reward": "Cresselia leaves something by the door, with a note that says \"Quietly.\" (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Shaaa… You again. Still healthy. Still loud."
+                        },
+                        "challenge": {
+                            "1": "Quietly, please."
+                        },
+                        "outro": {
+                            "1": "Moonlight, twice a day. And stop running in my ward."
+                        }
                     }
                 }
             },
@@ -10961,6 +11476,38 @@
                     },
                     "outro": {
                         "1": "Go home. Tell them the crater's still here."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Hssss. Get out.",
+                            "2": "We only just got here.",
+                            "3": "Then it won't take long. Get out.",
+                            "4": "(half to itself, watching the crater's edge) …Nobody comes down here unless something is wrong. Nothing's wrong with you. So why are you…",
+                            "5": "Doesn't matter. The crater's fine. I'm fine. Get out."
+                        },
+                        "challenge": {
+                            "1": "Out. I'll walk you to the edge myself."
+                        },
+                        "outro": {
+                            "1": "…You'll be back. People who don't get out the first time always are. Don't sleep down here."
+                        },
+                        "reward": "Darkrai leaves something at the crater's edge, where it's safest… (1,000 Poké)",
+                        "after": {
+                            "1": "I think \"get out\" meant \"be careful.\""
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Hssss. Get out. …Again."
+                        },
+                        "challenge": {
+                            "1": "Out."
+                        },
+                        "outro": {
+                            "1": "Don't sleep down here. I mean it."
+                        }
                     }
                 }
             },
@@ -11015,6 +11562,35 @@
                     "outro": {
                         "1": "Mm-hm. Still lit."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a low laugh, like thunder a long way off) Oh! Somebody climbed all the way up. I didn't plan for that. Lovely.",
+                            "2": "Mind the step. I'm rather large for this ruin. I keep knocking bits off it.",
+                            "3": "You're… very big.",
+                            "4": "I am. Sorry. (the thunder laugh, embarrassed) It isn't on purpose. I was counting the lights, and lost count, and that part was on purpose.",
+                            "5": "(tilting its head at the team) …You're not here for anything, are you. Nobody's asked you to be. How refreshing. Most people climb up here wanting something."
+                        },
+                        "challenge": {
+                            "1": "Shall we play, then? Gently. I'll try to be smaller."
+                        },
+                        "outro": {
+                            "1": "Ha! You surprised me twice. Come back whenever you like. I'll have lost count again by then."
+                        },
+                        "reward": "Arceus nudges something down the steps toward you, very carefully… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(the far thunder laugh) You came back up! Nobody asked you to again. I like that about you."
+                        },
+                        "challenge": {
+                            "1": "Gently, now. I'll try to be smaller."
+                        },
+                        "outro": {
+                            "1": "Surprised again. Thank you. I'd lost count of those too."
+                        }
+                    }
                 }
             },
             "shaymin": {
@@ -11046,6 +11622,34 @@
                     "outro": {
                         "1": "Still no note. I'm keeping a list."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a squeak and a flower popping open) Visitors! On my summit! Did you wipe your feet on the moss?",
+                            "2": "…Was there moss?",
+                            "3": "There is ALWAYS moss. I grew it. You're standing on two weeks of work.",
+                            "4": "(counting flowers under its breath) …thirty-one, thirty-two… Hm. Not enough yet. The summit isn't ready for proper guests. You're improper guests. That's allowed, once."
+                        },
+                        "challenge": {
+                            "1": "Hold still. Improper guests get flowers too."
+                        },
+                        "outro": {
+                            "1": "There. Flowered. A thank-you note would be correct, but I'll accept a nod."
+                        },
+                        "reward": "Shaymin leaves something under a flower, with a card that says \"You're welcome (in advance).\" (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(a squeak) The improper guests! Still no note, I see."
+                        },
+                        "challenge": {
+                            "1": "Flowers first. Then manners."
+                        },
+                        "outro": {
+                            "1": "Flowered again. I'm keeping a list, you know."
+                        }
+                    }
                 }
             },
             "reshiram": {
@@ -11072,6 +11676,36 @@
                     "outro": {
                         "1": "Still true. Go on."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Fwoooh. Visitors. You came to see me. That's true. Why, I don't know yet.",
+                            "2": "We were just exploring.",
+                            "3": "Exploring. Good. That's an honest word. Most people say \"passing through\" and mean something else.",
+                            "4": "(mostly to itself) You aren't here to ask me anything. Probably. \"Probably,\" not \"surely.\" I'll keep the question for when you have one.",
+                            "other": "(looking past the team, northward) You went to the black one. I can see it on you, a little static in the fur. That's true too. It doesn't make you wrong."
+                        },
+                        "challenge": {
+                            "1": "Then show me something true. Exactly."
+                        },
+                        "outro": {
+                            "1": "True enough. Come back when you have a question. I'll answer it exactly."
+                        },
+                        "reward": "Reshiram leaves something behind, set down exactly square… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Fwoooh. You came back. Still no question? That's true, at least.",
+                            "other": "Still a little static on you. Still not wrong."
+                        },
+                        "challenge": {
+                            "1": "Exactly, please."
+                        },
+                        "outro": {
+                            "1": "True again. Go on."
+                        }
+                    }
                 }
             },
             "zekrom": {
@@ -11095,6 +11729,36 @@
                     },
                     "outro": {
                         "1": "Worth it. Every time. Vrrzzt."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Vrrrzzt. Visitors! Let me tell you why you came. You came because something in you believes that… no. Wait.",
+                            "2": "We came because the plains looked nice.",
+                            "3": "The plains. Yes. A fine reason. A SMALL reason, but one can build on a small reason, until it becomes… Vrrzzt. I've lost it.",
+                            "4": "(quieter, thinking) …You're not here to ask me for anything. Not yet. Good. When you do, I'll have the speech ready. All of it. This time.",
+                            "other": "(sparking) You went to the white one. It smells of truth on you, very exact. Hm. Truth is half of it. Only half. I'd tell you the other half, but…"
+                        },
+                        "challenge": {
+                            "1": "For now, show me something worth believing in!"
+                        },
+                        "outro": {
+                            "1": "Worth it. I knew it. I didn't, but I believed it, which is better."
+                        },
+                        "reward": "Zekrom leaves something behind, still crackling… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Vrrrzzt. You again! I've been practicing the speech. It goes… no. Fight first.",
+                            "other": "Still smelling of the white one. Still worth believing in."
+                        },
+                        "challenge": {
+                            "1": "Something worth believing in!"
+                        },
+                        "outro": {
+                            "1": "Worth it. Again. Vrrzzt."
+                        }
                     }
                 }
             },
@@ -11126,6 +11790,179 @@
                     },
                     "outro": {
                         "1": "I'm still keeping the wind off. Go on."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(ice cracking) …Who.",
+                            "2": "Hello? We were climbing, and…",
+                            "3": "Climbing. Yes. People climb. I don't. I stay. I'm keeping… something. What was I…",
+                            "4": "(slowly, looking at the snow around it) …It isn't here yet. Whatever it is. I'll know it when it comes. I think."
+                        },
+                        "challenge": {
+                            "1": "Go, or stay. If you stay… what was I…"
+                        },
+                        "outro": {
+                            "1": "…Cold. That was something. Go on down. The wind gets worse up here."
+                        },
+                        "reward": "Kyurem leaves something in the snow, half frozen… (1,000 Poké)",
+                        "after": {
+                            "1": "It's waiting for something. It just doesn't know what."
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(ice cracking) …You. I think. What was I…"
+                        },
+                        "challenge": {
+                            "1": "What was I…"
+                        },
+                        "outro": {
+                            "1": "Still not here. Whatever it is. Go on."
+                        }
+                    }
+                }
+            },
+            "regirock": {
+                "first": {
+                    "intro": {
+                        "1": "Klak. Klak. …Visitors. Wait. One moment. I am filing a pebble.",
+                        "2": "Every stone that falls in here goes back where it fell from. Every dot on this wall stays where it was put.",
+                        "3": "The walls are covered in little bumps. Is that writing?",
+                        "4": "(Who put the dots here? I have kept them for a long time. I have never once asked who wrote them. …I should have asked.)",
+                        "5": "Klak. You walked in carrying dust. Dust is not filed. We will sort this out properly."
+                    },
+                    "cipher": {
+                        "1": "The Baltoy took a rubbing of my line. It read it back to me. SEALED WHEN THREE. I was very proud."
+                    },
+                    "challenge": {
+                        "1": "Stand still and be sorted!"
+                    },
+                    "outro": {
+                        "1": "…You did not chip the wall once. Not one dot. Thank you.",
+                        "2": "There are two more of us. One is cold and one is rude. Wipe your feet for both."
+                    },
+                    "reward": "Regirock slides a neat little stack of coins across the floor, squared at the edges… (1,000 Poké)",
+                    "after": {
+                        "1": "It apologized to the pebble. When it put it back. I heard it."
+                    }
+                },
+                "revisit": {
+                    "intro": {
+                        "1": "Klak. You again. Feet? …Wiped. Good."
+                    },
+                    "challenge": {
+                        "1": "Sorting, once more!"
+                    },
+                    "outro": {
+                        "1": "The wall is whole. I counted. Twice."
+                    }
+                }
+            },
+            "regice": {
+                "first": {
+                    "intro": {
+                        "1": "Shh.",
+                        "2": "Tink… tink. I am reading. The ice is reading too. You are breathing on the wall.",
+                        "3": "Sorry. Is it a good book?",
+                        "4": "It is a WALL. Shh.",
+                        "5": "(It says to stand apart. So I stand apart. I have been standing apart for so long I forgot to ask from what.)"
+                    },
+                    "cipher": {
+                        "1": "An old Claydol came through and read my line out loud. STAND APART. Out LOUD. In a reading room."
+                    },
+                    "challenge": {
+                        "1": "If you must make noise, make it quickly. Shh!"
+                    },
+                    "outro": {
+                        "1": "…That was very loud. And very well done. Both. Shh.",
+                        "2": "Go on. Quietly. The steel one is next, and it will check your paws."
+                    },
+                    "reward": "Frost creeps across the floor and leaves a cold little pile of coins behind… (1,000 Poké)",
+                    "after": {
+                        "1": "I think it liked us. Very quietly."
+                    }
+                },
+                "revisit": {
+                    "intro": {
+                        "1": "Shh. Tink. …Oh, it's you. You may whisper."
+                    },
+                    "challenge": {
+                        "1": "Quickly, then."
+                    },
+                    "outro": {
+                        "1": "Shh. Still reading. Come back when you've read something too."
+                    }
+                }
+            },
+            "registeel": {
+                "first": {
+                    "intro": {
+                        "1": "CLANG. HALT. Paws where I can see them.",
+                        "2": "No chisels? No sacks? No suspiciously shiny eyes?",
+                        "3": "We're just exploring! We don't even know what the dots say!",
+                        "4": "That is EXACTLY what a dot thief would say. CLANG.",
+                        "5": "(Three standing together. We have never once stood together. Is that the point, or the warning? I am a guard. I do not do riddles.)"
+                    },
+                    "cipher": {
+                        "1": "Hm. You are the ones who ran off the gem-eyed one with the chisel. The scholars said so.",
+                        "2": "WAKE WHEN THREE STAND TOGETHER. That is my line. You kept it on the wall. CLANG. Grudgingly: thank you."
+                    },
+                    "challenge": {
+                        "1": "Inspection! Full and thorough!"
+                    },
+                    "outro": {
+                        "1": "…Nothing in your paws but paws. You pass inspection.",
+                        "2": "If you meet the other two, tell them steel says the wall is secure. They never believe me."
+                    },
+                    "reward": "Registeel opens a hatch in its chest and hands over a strictly counted pile of coins… (1,000 Poké)",
+                    "after": {
+                        "1": "Passed inspection! I'm putting that on my badge."
+                    }
+                },
+                "revisit": {
+                    "intro": {
+                        "1": "CLANG. You. Paws out. …Fine. Paws in."
+                    },
+                    "challenge": {
+                        "1": "Spot inspection!"
+                    },
+                    "outro": {
+                        "1": "Still nothing in your paws. Suspicious. Carry on."
+                    }
+                }
+            },
+            "deoxys": {
+                "first": {
+                    "intro": {
+                        "1": "(a hum that changes pitch) Oh. Locals. Please hold still, I am measuring you.",
+                        "2": "Four legs, or two. Warm. Gravity: polite. This planet's gravity is so polite.",
+                        "3": "It just changed shape. In the middle of a sentence.",
+                        "4": "I changed my mind. It happens to all of me at once. You get used to it.",
+                        "5": "(I fell through that hole in the ceiling. Every night I look up through it and the sky is different. A hole should show the same sky twice. Shouldn't it?)"
+                    },
+                    "challenge": {
+                        "1": "Final measurement: how hard you push back. For science!"
+                    },
+                    "outro": {
+                        "1": "(a hum that changes pitch) …Harder than predicted. I love being wrong. It's the only way to learn anything.",
+                        "2": "If you see my sky some night, the one with the green star low in it, tell me which way you were facing."
+                    },
+                    "reward": "Deoxys leaves a few coins in a perfect spiral, for reasons of its own… (1,000 Poké)",
+                    "after": {
+                        "1": "Was that a Pokémon or a very polite thunderstorm?"
+                    }
+                },
+                "revisit": {
+                    "intro": {
+                        "1": "Specimens! I mean friends. I changed my mind. Friends."
+                    },
+                    "challenge": {
+                        "1": "Measure me back!"
+                    },
+                    "outro": {
+                        "1": "The sky through the hole was different again last night. Still not mine. I'll keep looking."
                     }
                 }
             }
@@ -11169,7 +12006,7 @@
                 "10": "No.",
                 "11": "I have not asked anything.",
                 "12": "You were going to. No.",
-                "13": "Hm. That was six sentences. I apologise to everyone. Go east. Report back.",
+                "13": "Hm. That was six sentences. I apologize to everyone. Go east. Report back.",
                 "14": "Time to go.",
                 "after": {
                     "1": "On the Dungeon Gate, the Riven Hours light up."
@@ -11301,7 +12138,7 @@
                 "2": "…",
                 "3": "(holding the bell a moment too long; it is very shiny) …Nice bell. Doesn't ring. I checked. Here.",
                 "4": "You stole it.",
-                "5": "From Chime. Last night, halfway up the Steps. Hardest job we've ever pulled. Zangoose apologised to it four times.",
+                "5": "From Chime. Last night, halfway up the Steps. Hardest job we've ever pulled. Zangoose apologized to it four times.",
                 "6": "Five.",
                 "7": "Why steal things you can't sell?",
                 "8": "Kekeke. Sit down. Not on that. That's Persian's.",
@@ -11559,10 +12396,10 @@
                 "9": "…",
                 "10": "Boss.",
                 "open": {
-                    "1": "The summit. A grey blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut. Grey is creeping up his arms."
+                    "1": "The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut. Gray is creeping up his arms."
                 },
                 "grey": {
-                    "1": "The words stop on \"about\". He goes grey from the feet up, and is gone. The map drops into the snow. The spoon drops beside it."
+                    "1": "The words stop on \"about\". He goes gray from the feet up, and is gone. The map drops into the snow. The spoon drops beside it."
                 },
                 "after": {
                     "1": "No answer. The mountain stands: his last hold set it. The hero picks up the map. Tyranitar picks up the spoon."
@@ -11733,7 +12570,7 @@
             },
             "lastlight": {
                 "1": "I'm not waiting for anyone. I'm just near. Helpfully near.",
-                "2": "Lampent lights the lamp. Kirlia flinches, then apologises.",
+                "2": "Lampent lights the lamp. Kirlia flinches, then apologizes.",
                 "3": "Sorry. Sorry. It's been dark here a long time.",
                 "4": "Forty of us cheered. The rest are being difficult.",
                 "5": "You're nervous. It's fine. Everyone who reads this board is nervous.",
@@ -11750,7 +12587,7 @@
                 "1": "They're not bullies. They're the bullied, in masks.",
                 "2": "(holding the three masks the team brought back) These aren't theirs. There's a forest past the last Path. Something lives there that everybody calls an ogre. I'd start there.",
                 "open": {
-                    "1": "Lastlight. The team lays three masks on Kirlia's board: stone-grey, blue and red."
+                    "1": "Lastlight. The team lays three masks on Kirlia's board: stone-gray, blue and red."
                 }
             },
             "calyrex": {
@@ -11866,6 +12703,39 @@
                     "outro": {
                         "1": "There is pie. There is always pie, now that somebody remembers."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a rustle of leaves, like a bow) Ah. Guests, and we have nothing on the table. Not one carrot. A king should always have a carrot out.",
+                            "2": "Are you… the king of these woods?",
+                            "3": "We are the King of the Bountiful… (a pause) …the Bountiful… It will come to us. Words come back, mostly, if you leave something out for them.",
+                            "4": "(half to itself) Hm. Our steeds have gone off arguing again. About who carries us. We have not been carried anywhere in a very long time.",
+                            "5": "No matter. Today is not a feasting day. The table is not laid, and we are not ready for company that stays. Another day, we think."
+                        },
+                        "challenge": {
+                            "1": "Still, one is obliged to be fought. Gently, if you please. We are mostly leaves."
+                        },
+                        "outro": {
+                            "1": "Well fought. Next time, bring a carrot. We will lay the table properly, and you will sit.",
+                            "2": "(thinking) …The Bountiful… Hm. It was a good word."
+                        },
+                        "reward": "Calyrex sets a single apple at your feet, regally. Something glints beside it… (1,000 Poké)",
+                        "after": {
+                            "1": "I think a king just asked us to come back for dinner."
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(a rustle of leaves) Guests again, and still no carrot. We are a dreadful host. Fight first, and we will pretend it is a dance."
+                        },
+                        "challenge": {
+                            "1": "Gently. Leaves."
+                        },
+                        "outro": {
+                            "1": "Not a feasting day yet. You will know it when it is. There will be pie."
+                        }
+                    }
                 }
             },
             "enamorus": {
@@ -11896,6 +12766,34 @@
                     },
                     "outro": {
                         "1": "Not tied. Still trying it. It's going well, I think."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a gust of spring wind, then a laugh) Love! Love, love. Oh, you're both here. Hold out your wrists. I have a ribbon.",
+                            "2": "We're fine, thanks.",
+                            "3": "Everybody says that! Then they wander off in two directions and look sad about it. A ribbon fixes that. Usually.",
+                            "4": "(thinking) …Usually. Not today, though. The wind's wrong for tying. You can feel it, can't you? Come back in a better wind."
+                        },
+                        "challenge": {
+                            "1": "One little bow, for practice! Hold still!"
+                        },
+                        "outro": {
+                            "1": "Untied, and still standing together. Hm. That's not how it's supposed to go. …Is it?"
+                        },
+                        "reward": "A spring gust drops something shiny in the grass and blows on past… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Love! You again, both of you, and not a ribbon on you. How do you DO that?"
+                        },
+                        "challenge": {
+                            "1": "Practice bow!"
+                        },
+                        "outro": {
+                            "1": "Still untied. Still together. I'm writing that down. Somewhere."
+                        }
                     }
                 }
             },
@@ -11932,7 +12830,7 @@
                     },
                     "pulled": "The chain pulls Okidogi away up the path, toward the Chasm.",
                     "reward": "It leaves its toll behind… (1,000 Poké)",
-                    "mask": "Where Okidogi stood, a stone-grey mask lies on the path: the Cornerstone Mask. The team picks it up."
+                    "mask": "Where Okidogi stood, a stone-gray mask lies on the path: the Cornerstone Mask. The team picks it up."
                 },
                 "revisit": {
                     "intro": {
@@ -11943,6 +12841,38 @@
                     },
                     "outro": {
                         "1": "…Toll's paid. (the chain glows, faintly) Go on. Quick, before I remember to stop you."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "RAWF. Toll road. Pay up.",
+                            "2": "There's a toll? Out here?",
+                            "3": "Always a toll. I don't make the rules. I just stand on them. (flexing) Look at this. Look at THIS. Best guard there is.",
+                            "4": "(half to itself) …Toll isn't due today, though. Today's a quiet day. Quiet days, I just guard. Not sure what. The road. Probably the road.",
+                            "5": "Doesn't matter! Guarding's guarding. Nobody walks past a guard without a shove."
+                        },
+                        "challenge": {
+                            "1": "RAWF! Shove!"
+                        },
+                        "outro": {
+                            "1": "…Good shove. Go on, then. No toll today. Come back on a toll day and it's different."
+                        },
+                        "reward": "Okidogi kicks a pouch across the road toward you without looking… (1,000 Poké)",
+                        "after": {
+                            "1": "Did you see its neck? That glow. I don't think that was a collar."
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "RAWF. Still not a toll day. Still a guard. Shove?"
+                        },
+                        "challenge": {
+                            "1": "Shove!"
+                        },
+                        "outro": {
+                            "1": "Good. Keep walking. Road's guarded."
+                        }
                     }
                 }
             },
@@ -11982,6 +12912,35 @@
                     "outro": {
                         "1": "…The bush by the river. Still there. Don't tell it I told you."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "Ki-ki-ki. I know something you don't know.",
+                            "2": "What do you know?",
+                            "3": "(beat) Ki-ki. Something about a… a thing. With a… no. Ki-ki-ki. That's the joke. It's funnier when I remember it.",
+                            "4": "(rubbing its head) It's not a telling day. Secrets keep better when nobody's asking for them. You'll ask me again later. Ask me later.",
+                            "5": "It's arguing with itself. I think it's winning."
+                        },
+                        "challenge": {
+                            "1": "Ki-ki! Hold still, I want to peek!"
+                        },
+                        "outro": {
+                            "1": "…Your heads are tidy. Hmph. Nothing worth knowing yet. Ki-ki. Come back messier."
+                        },
+                        "reward": "Munkidori flicks a coin pouch at you and pretends it didn't… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Ki-ki-ki. I know something you don't know. Still. Probably."
+                        },
+                        "challenge": {
+                            "1": "Ki-ki! Peek!"
+                        },
+                        "outro": {
+                            "1": "Still tidy. Ki-ki. Later."
+                        }
+                    }
                 }
             },
             "fezandipiti": {
@@ -12018,6 +12977,34 @@
                     "outro": {
                         "1": "…Still heavy. Still purple. Thank you for not saying so."
                     }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a preening flutter) Oh, an audience. Finally. Look at me. Go on.",
+                            "2": "We're looking.",
+                            "3": "Closer! The light's terrible down here. (half to itself) …It's always terrible down here. Why is it always down here? I'd much rather be somewhere with a balcony.",
+                            "4": "Well. Not today. Today I'm only rehearsing. Rehearsals don't count, so don't tell anyone you saw me without my good side."
+                        },
+                        "challenge": {
+                            "1": "Admire me from closer, then! With feeling!"
+                        },
+                        "outro": {
+                            "1": "…Nobody ever says it. That I'm lovely. You could have said it. Just once."
+                        },
+                        "reward": "Fezandipiti drops a pouch with a flourish and waits for applause… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(a preening flutter) Back for the rehearsal? I knew you'd come back. Everyone does. Eventually."
+                        },
+                        "challenge": {
+                            "1": "Look closer!"
+                        },
+                        "outro": {
+                            "1": "Still rehearsing. The real show's another day. You'll want a good seat."
+                        }
+                    }
                 }
             },
             "ogerpon": {
@@ -12035,7 +13022,7 @@
                     "outro": {
                         "1": "Here.",
                         "2": "…Gapon?",
-                        "3": "(taking it; the mask changes; stone-grey; it stands taller) You're… giving it back?",
+                        "3": "(taking it; the mask changes; stone-gray; it stands taller) You're… giving it back?",
                         "4": "And this one. And this one.",
                         "5": "(blue; then red; then back to its own teal) Nobody gives things back.",
                         "6": "In the village they told the story wrong. They said the three were heroes and I was the ogre. I let them say it. Nobody asked me.",
@@ -12061,6 +13048,36 @@
                     },
                     "outro": {
                         "1": "Pon! Again soon?"
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "0": "Something rustles in a bush. A teal mask peeks out, and ducks back in.",
+                            "1": "(muffled) Gapon! …Not here. Nobody's here. This is a bush.",
+                            "2": "It's okay! We're just passing through.",
+                            "3": "(peeking) Passing? Not taking? (the mask turns a little) …Everyone takes. Masks, mostly. I'm not ready to have visitors. I haven't practiced.",
+                            "4": "(half to itself) Practice. Practice is fighting. Probably. Okay. Okay. Gapon!"
+                        },
+                        "challenge": {
+                            "1": "Gapon! Practice! Don't laugh!"
+                        },
+                        "outro": {
+                            "1": "Pon! I did it! A whole visit! (the mask turns bright) …Was that how visitors go?",
+                            "2": "(quieter) Don't come back too soon. I'm still shy. Come back when there's a festival. I like those. From behind a bush."
+                        },
+                        "reward": "Ogerpon leaves a little pile of shiny things by the bush and hides again… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Gapon! (from behind a bush) …Oh. The passing ones. Practice?"
+                        },
+                        "challenge": {
+                            "1": "Practice!"
+                        },
+                        "outro": {
+                            "1": "Pon! Better. Still shy. Bye!"
+                        }
                     }
                 }
             },
@@ -12090,6 +13107,34 @@
                     },
                     "outro": {
                         "1": "Keep it lit."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "1": "(a single crystal note) …Mm-hm. Small ones.",
+                            "2": "It's huge. And it's glowing.",
+                            "3": "Mm. Glowing's the job. (a long pause) …Not your day for it, though. Too early. Light keeps. Come when it's dark.",
+                            "4": "(rumbling, half asleep) Dark where? …Mm. Forgot. Doesn't matter. Shell first."
+                        },
+                        "challenge": {
+                            "1": "Mm-hm. Tap it."
+                        },
+                        "outro": {
+                            "1": "Mm-hm. Good tap. Go back up. Not yet."
+                        },
+                        "reward": "Something glints in the crystal at your feet… (1,000 Poké)"
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "(a single crystal note) Mm-hm. Still early."
+                        },
+                        "challenge": {
+                            "1": "Mm-hm."
+                        },
+                        "outro": {
+                            "1": "Not yet. Mm."
+                        }
                     }
                 }
             },
@@ -12352,7 +13397,7 @@
                         "4": "(looking at the mochi for a long time, then putting it away) …Okay."
                     },
                     "farewell": {
-                        "0": "The pull begins. Your edges go faint: not grey, but bright.",
+                        "0": "The pull begins. Your edges go faint: not gray, but bright.",
                         "1": "Oh. Oh, no. It's now. Isn't it.",
                         "2": "I knew. Uxie said. Calyrex said. I knew, and I did it anyway. I'd do it again. I hate that I'd do it again.",
                         "3": "(holding your paw, tight; then looking down at their own paws, holding on) …Look at me. Holding on. Like that.",
@@ -12387,6 +13432,39 @@
                     },
                     "outro": {
                         "1": "Ehehe~. …You'll visit again? Okay. I'll keep count."
+                    }
+                },
+                "wild": {
+                    "first": {
+                        "intro": {
+                            "0": "At the bottom, a peach-shaped shell, wobbling all by itself.",
+                            "1": "(the shell pops open) Ehehe~! Visitors! Nobody visits! Have a mochi. Have two.",
+                            "2": "We're okay. Thanks.",
+                            "3": "(the shell snaps shut; muffled) …Rude. (popping back out) Okay! Then you have to play with me. That's the rule down here. Mine. My rule.",
+                            "4": "(half to itself, sing-song) Too early, too early… you're not ready yet. Ehehe. It's fine. I'm very patient. I keep count."
+                        },
+                        "challenge": {
+                            "1": "Play with me! Properly!"
+                        },
+                        "outro": {
+                            "1": "(the shell snaps shut) …You're leaving. Everybody leaves.",
+                            "2": "(popping out again) That's okay! You'll come back. Ehehe~. Everybody comes back down here, in the end."
+                        },
+                        "reward": "A mochi rolls across the floor and stops at your feet. Something glints under it… (1,000 Poké)",
+                        "after": {
+                            "1": "I'm not eating that mochi. And let's not come back here for a while."
+                        }
+                    },
+                    "revisit": {
+                        "intro": {
+                            "1": "Ehehe~! You came back! I knew it. I kept count."
+                        },
+                        "challenge": {
+                            "1": "Play with me!"
+                        },
+                        "outro": {
+                            "1": "Ehehe~. Not yet, though. Not yet. Bye-bye!"
+                        }
                     }
                 }
             },
@@ -13345,7 +14423,7 @@
                 "dropped-target": "{{action}} was dropped: whoever it was for is down.",
                 "dropped-invalid": "{{action}} was dropped: it can’t be done now.",
                 "dropped-refused": "Your queued move was dropped: the floor is catching up.",
-                "dropped-halt": "{{action}} was cancelled."
+                "dropped-halt": "{{action}} was canceled."
             },
             "rested": "Well rested! Your Belly can hold {{bonus}} more this expedition.",
             "unstuck": {
@@ -13430,7 +14508,7 @@
                 },
                 "aria": "Queued: {{action}}. It runs when your turn opens. Activate to cancel it.",
                 "announce-queued": "{{action}} queued. It runs when your turn opens. Press Escape or B, or tap it, to cancel.",
-                "announce-cancelled": "{{action}} cancelled. Your turn is not spent."
+                "announce-cancelled": "{{action}} canceled. Your turn is not spent."
             },
             "unstuck": {
                 "hint": "Controls frozen or the floor stalled? Unstuck frees your input and asks for the floor again. It never moves you or skips a turn.",
@@ -13648,7 +14726,7 @@
     },
     "transfer": {
         "pane": {
-            "tab": "Travelling Pokémon",
+            "tab": "Traveling Pokémon",
             "loading": "Asking brobot about your Pokémon…",
             "signedOut": "Sign in from the main menu to bring your Pokémon over from brobot, the Twitch bot.",
             "offline": "Moving Pokémon between brobot and here needs a connection. Everything else in the game works without one.",
@@ -13657,9 +14735,9 @@
             "unlinked": "Pokémon you raised with brobot on Twitch can travel here and back. Link the Twitch account that owns them to see them here.",
             "capNote": "Levels above {{cap}} are capped at {{cap}} here. A Pokémon going back to brobot keeps the higher of its two levels.",
             "listLabel": "Your Pokémon from brobot",
-            "listLabelAll": "Your travelling Pokémon, from brobot and Minecraft",
+            "listLabelAll": "Your traveling Pokémon, from brobot and Minecraft",
             "empty": "This Twitch account has no Pokémon in brobot yet.",
-            "emptyAll": "No Pokémon are travelling yet."
+            "emptyAll": "No Pokémon are traveling yet."
         },
         "filter": {
             "label": "Show",
@@ -13724,7 +14802,7 @@
             },
             "result": {
                 "linked": "Twitch account linked! Your brobot Pokémon are waiting at Kangaskhan Storage.",
-                "denied": "Twitch linking was cancelled. Nothing changed.",
+                "denied": "Twitch linking was canceled. Nothing changed.",
                 "alreadyLinked": "That Twitch account is already linked to a different player.",
                 "linkExists": "Your account already has a different Twitch account linked.",
                 "notConfigured": "Twitch linking isn't available right now.",
@@ -13783,7 +14861,7 @@
         },
         "notice": {
             "linked": "Minecraft linked.",
-            "cancelled": "Linking cancelled.",
+            "cancelled": "Linking canceled.",
             "unlinked": "Minecraft unlinked.",
             "expired": "That code ran out or was replaced. Get a new one to try again.",
             "conflict": "That code can't be used any more. Get a new one to try again.",
@@ -13839,8 +14917,8 @@
             "checkAgain": "Check again",
             "capNote": "Levels in Minecraft can go past {{cap}}. A Pokémon above Lv {{cap}} is Lv {{cap}} here, and keeps its higher level for Minecraft.",
             "deliverTo": "Pokémon you send go to {{name}} in Minecraft.",
-            "listLabel": "Your Pokémon travelling with Minecraft",
-            "empty": "No Pokémon are travelling to or from Minecraft yet.",
+            "listLabel": "Your Pokémon traveling with Minecraft",
+            "empty": "No Pokémon are traveling to or from Minecraft yet.",
             "send": "Send to Minecraft"
         },
         "row": {

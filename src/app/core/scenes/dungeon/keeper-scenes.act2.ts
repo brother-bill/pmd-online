@@ -14,7 +14,9 @@ import type { KeeperCastMember, KeeperLine, KeeperSceneSpec } from './keeper-sce
  * only when the director hands this boss floor its Act 2 beat
  * (`storyKeeperRow`), and the `*_REVISIT` only once that beat has played.
  * A save outside Act 2 (the act is unreleased, or free play reached the
- * dungeon first) meets the guardian template, as before.
+ * dungeon first) meets the Keeper's off-story pair instead (`*_WILD_*`,
+ * below; #3355), never the guardian template. The Aegis Caves' Regis and
+ * Meteor Cave's Deoxys are optional and beatless: plain Keeper rows.
  *
  * Keys live under `story.keeper.<species>.*` like Act 1's: a Keeper's lines
  * belong to the Keeper, not to an act, because the revisit outlives the act.
@@ -742,6 +744,417 @@ export const AZELF_REVISIT: KeeperSceneSpec = {
     reward: REVISIT_REWARD,
 };
 
+// ─── Off-story meetings (wild) ───
+
+/**
+ * A Keeper met OUTSIDE its story beat (`storyKeeperRow`'s `wild` pair): a
+ * save that reaches the dungeon before Act 2 sends it there, an old save
+ * that cleared it before the acts existed, or free play. The Keeper is busy
+ * with its own want and makes clear, in its own way, that the team is not
+ * expected yet, so the story scene still lands when it comes. Nothing here
+ * says what Act 2 is about. Keys: `story.keeper.<species>.wild.*`.
+ */
+const wild = (species: string) => `story.keeper.${species}.wild`;
+
+const HO_W = wild('ho-oh');
+export const HO_OH_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k(`${HO_W}.first.intro.1`),
+        partner(`${HO_W}.first.intro.2`, 'Worried'),
+        k(`${HO_W}.first.intro.3`),
+        k(`${HO_W}.first.intro.4`, 'Sad'),
+        k(`${HO_W}.first.intro.5`),
+    ],
+    challenge: [k(`${HO_W}.first.challenge.1`, 'Angry'), partner(`${HO_W}.first.challenge.2`, 'Surprised')],
+    outro: [k(`${HO_W}.first.outro.1`), k(`${HO_W}.first.outro.2`)],
+    reward: { money: 1000, key: `${HO_W}.first.reward` },
+};
+
+export const HO_OH_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k(`${HO_W}.revisit.intro.1`)],
+    challenge: [k(`${HO_W}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${HO_W}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const CE_W = wild('celebi');
+export const CELEBI_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        k(`${CE_W}.first.intro.1`, 'Surprised'),
+        partner(`${CE_W}.first.intro.2`),
+        k(`${CE_W}.first.intro.3`, 'Happy'),
+        k(`${CE_W}.first.intro.4`),
+    ],
+    challenge: [k(`${CE_W}.first.challenge.1`, 'Joyous')],
+    outro: [k(`${CE_W}.first.outro.1`, 'Happy'), k(`${CE_W}.first.outro.2`)],
+    reward: { money: 1000, key: `${CE_W}.first.reward` },
+    after: [partner(`${CE_W}.first.after.1`)],
+};
+
+export const CELEBI_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k(`${CE_W}.revisit.intro.1`, 'Happy')],
+    challenge: [k(`${CE_W}.revisit.challenge.1`, 'Joyous')],
+    outro: [k(`${CE_W}.revisit.outro.1`, 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+const LA_W = wild('latias');
+export const LATIAS_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'unseen',
+    intro: [
+        narrator(`${LA_W}.first.intro.1`),
+        k(`${LA_W}.first.intro.2`, 'Happy'),
+        hero(`${LA_W}.first.intro.3`),
+        k(`${LA_W}.first.intro.4`),
+        k(`${LA_W}.first.intro.5`),
+    ],
+    challenge: [k(`${LA_W}.first.challenge.1`, 'Determined')],
+    outro: [k(`${LA_W}.first.outro.1`, 'Pain'), k(`${LA_W}.first.outro.2`, 'Worried')],
+    reward: { money: 1000, key: `${LA_W}.first.reward` },
+};
+
+export const LATIAS_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'unseen',
+    intro: [k(`${LA_W}.revisit.intro.1`, 'Happy')],
+    challenge: [k(`${LA_W}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${LA_W}.revisit.outro.1`, 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+const LO_W = wild('latios');
+export const LATIOS_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k(`${LO_W}.first.intro.1`, 'Angry'),
+        k(`${LO_W}.first.intro.2`),
+        partner(`${LO_W}.first.intro.3`),
+        k(`${LO_W}.first.intro.4`),
+        k(`${LO_W}.first.intro.5`, 'Worried'),
+    ],
+    challenge: [k(`${LO_W}.first.challenge.1`, 'Determined')],
+    outro: [k(`${LO_W}.first.outro.1`)],
+    reward: { money: 1000, key: `${LO_W}.first.reward` },
+    after: [partner(`${LO_W}.first.after.1`, 'Worried')],
+};
+
+export const LATIOS_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k(`${LO_W}.revisit.intro.1`)],
+    challenge: [k(`${LO_W}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${LO_W}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const KY_W = wild('kyogre');
+export const KYOGRE_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        narrator(`${KY_W}.first.intro.1`),
+        k(`${KY_W}.first.intro.2`),
+        partner(`${KY_W}.first.intro.3`, 'Worried'),
+        k(`${KY_W}.first.intro.4`),
+        k(`${KY_W}.first.intro.5`, 'Sad'),
+    ],
+    challenge: [k(`${KY_W}.first.challenge.1`, 'Determined')],
+    outro: [k(`${KY_W}.first.outro.1`)],
+    reward: { money: 1000, key: `${KY_W}.first.reward` },
+};
+
+export const KYOGRE_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k(`${KY_W}.revisit.intro.1`)],
+    challenge: [k(`${KY_W}.revisit.challenge.1`)],
+    outro: [k(`${KY_W}.revisit.outro.1`, 'Sad')],
+    reward: REVISIT_REWARD,
+};
+
+const GR_W = wild('groudon');
+export const GROUDON_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k(`${GR_W}.first.intro.1`, 'Angry'),
+        hero(`${GR_W}.first.intro.2`),
+        k(`${GR_W}.first.intro.3`, 'Angry'),
+        partner(`${GR_W}.first.intro.4`),
+        k(`${GR_W}.first.intro.5`),
+    ],
+    challenge: [k(`${GR_W}.first.challenge.1`, 'Determined')],
+    outro: [k(`${GR_W}.first.outro.1`), k(`${GR_W}.first.outro.2`, 'Angry')],
+    reward: { money: 1000, key: `${GR_W}.first.reward` },
+};
+
+export const GROUDON_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k(`${GR_W}.revisit.intro.1`, 'Angry')],
+    challenge: [k(`${GR_W}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${GR_W}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const RA_W = wild('rayquaza');
+export const RAYQUAZA_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k(`${RA_W}.first.intro.1`, 'Angry'),
+        partner(`${RA_W}.first.intro.2`),
+        k(`${RA_W}.first.intro.3`, 'Joyous'),
+        k(`${RA_W}.first.intro.4`, 'Angry'),
+        k(`${RA_W}.first.intro.5`),
+    ],
+    challenge: [k(`${RA_W}.first.challenge.1`, 'Determined')],
+    outro: [k(`${RA_W}.first.outro.1`, 'Happy'), k(`${RA_W}.first.outro.2`)],
+    reward: { money: 1000, key: `${RA_W}.first.reward` },
+};
+
+export const RAYQUAZA_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k(`${RA_W}.revisit.intro.1`)],
+    challenge: [k(`${RA_W}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${RA_W}.revisit.outro.1`, 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+/** Before Jirachi's week it is asleep: the team plays with its dream, as on a revisit. */
+const JI_W = wild('jirachi');
+export const JIRACHI_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        narrator(`${JI_W}.first.intro.1`),
+        partner(`${JI_W}.first.intro.2`, 'Worried'),
+        narrator(`${JI_W}.first.intro.3`),
+        k(`${JI_W}.first.intro.4`),
+        k(`${JI_W}.first.intro.5`, 'Happy'),
+    ],
+    challenge: [k(`${JI_W}.first.challenge.1`, 'Joyous')],
+    outro: [narrator(`${JI_W}.first.outro.1`)],
+    reward: { money: 1000, key: `${JI_W}.first.reward` },
+    after: [partner(`${JI_W}.first.after.1`)],
+};
+
+export const JIRACHI_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k(`${JI_W}.revisit.intro.1`, 'Happy')],
+    challenge: [k(`${JI_W}.revisit.challenge.1`, 'Joyous')],
+    outro: [narrator(`${JI_W}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const UX_W = wild('uxie');
+export const UXIE_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        narrator(`${UX_W}.first.intro.1`),
+        k(`${UX_W}.first.intro.2`),
+        hero(`${UX_W}.first.intro.3`),
+        k(`${UX_W}.first.intro.4`),
+        k(`${UX_W}.first.intro.5`),
+    ],
+    challenge: [k(`${UX_W}.first.challenge.1`, 'Determined')],
+    outro: [k(`${UX_W}.first.outro.1`)],
+    reward: { money: 1000, key: `${UX_W}.first.reward` },
+};
+
+export const UXIE_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k(`${UX_W}.revisit.intro.1`)],
+    challenge: [k(`${UX_W}.revisit.challenge.1`)],
+    outro: [k(`${UX_W}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const ME_W = wild('mesprit');
+export const MESPRIT_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        narrator(`${ME_W}.first.intro.1`),
+        k(`${ME_W}.first.intro.2`, 'Happy'),
+        k(`${ME_W}.first.intro.3`),
+        partner(`${ME_W}.first.intro.4`, 'Surprised'),
+        k(`${ME_W}.first.intro.5`, 'Happy'),
+    ],
+    challenge: [k(`${ME_W}.first.challenge.1`, 'Joyous')],
+    outro: [k(`${ME_W}.first.outro.1`, 'Pain'), k(`${ME_W}.first.outro.2`, 'Happy')],
+    reward: { money: 1000, key: `${ME_W}.first.reward` },
+};
+
+export const MESPRIT_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k(`${ME_W}.revisit.intro.1`, 'Happy')],
+    challenge: [k(`${ME_W}.revisit.challenge.1`)],
+    outro: [k(`${ME_W}.revisit.outro.1`, 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+const AZ_W = wild('azelf');
+export const AZELF_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'swift',
+    intro: [
+        narrator(`${AZ_W}.first.intro.1`),
+        k(`${AZ_W}.first.intro.2`),
+        k(`${AZ_W}.first.intro.3`),
+        hero(`${AZ_W}.first.intro.4`),
+        narrator(`${AZ_W}.first.intro.5`),
+        k(`${AZ_W}.first.intro.6`, 'Happy'),
+    ],
+    challenge: [k(`${AZ_W}.first.challenge.1`, 'Determined')],
+    outro: [k(`${AZ_W}.first.outro.1`, 'Happy')],
+    reward: { money: 1000, key: `${AZ_W}.first.reward` },
+};
+
+export const AZELF_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'swift',
+    intro: [k(`${AZ_W}.revisit.intro.1`)],
+    challenge: [k(`${AZ_W}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${AZ_W}.revisit.outro.1`, 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── The Aegis Caves (optional, doc 68 §2.0): the Regi archive ───
+//
+// Three keepers of one wall, each reading its own line of the dot-script the
+// Ruin Scholars' quests (`story-quests.ts`, regi-cipher-*) piece together:
+// SEALED WHEN THREE / STAND APART / WAKE WHEN THREE STAND TOGETHER, which
+// Regigigas reads aloud in Act 3. They do not know who wrote it (the
+// puzzle); that it is a pre-Silence archive (doc 13 §6) is left for the
+// payoff. Their sounds and habits, after doc 68 §2.10's rules:
+// - Regirock: _Klak. Klak._ (stones settling); slow, dutiful; files
+//   everything; wants the wall whole.
+// - Regice: _(frost spreading: tink… tink.)_; prim, a librarian; says
+//   "Shh." first; wants quiet to read.
+// - Registeel: _CLANG._; a suspicious night guard; checks your paws for
+//   chisels; wants nothing taken.
+
+export const REGIROCK_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k('story.keeper.regirock.first.intro.1'),
+        k('story.keeper.regirock.first.intro.2'),
+        partner('story.keeper.regirock.first.intro.3', 'Surprised'),
+        {
+            when: { flag: 'regi_cipher_rock' },
+            lines: [k('story.keeper.regirock.first.cipher.1', 'Happy')],
+        },
+        k('story.keeper.regirock.first.intro.4'),
+        k('story.keeper.regirock.first.intro.5'),
+    ],
+    challenge: [k('story.keeper.regirock.first.challenge.1', 'Determined')],
+    outro: [
+        k('story.keeper.regirock.first.outro.1'),
+        k('story.keeper.regirock.first.outro.2'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.regirock.first.reward' },
+    after: [partner('story.keeper.regirock.first.after.1')],
+};
+
+export const REGIROCK_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k('story.keeper.regirock.revisit.intro.1')],
+    challenge: [k('story.keeper.regirock.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.regirock.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+export const REGICE_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k('story.keeper.regice.first.intro.1'),
+        k('story.keeper.regice.first.intro.2'),
+        hero('story.keeper.regice.first.intro.3'),
+        k('story.keeper.regice.first.intro.4', 'Angry'),
+        {
+            when: { flag: 'regi_cipher_ice' },
+            lines: [k('story.keeper.regice.first.cipher.1')],
+        },
+        k('story.keeper.regice.first.intro.5'),
+    ],
+    challenge: [k('story.keeper.regice.first.challenge.1', 'Determined')],
+    outro: [
+        k('story.keeper.regice.first.outro.1'),
+        k('story.keeper.regice.first.outro.2'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.regice.first.reward' },
+    after: [partner('story.keeper.regice.first.after.1')],
+};
+
+export const REGICE_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k('story.keeper.regice.revisit.intro.1')],
+    challenge: [k('story.keeper.regice.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.regice.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+export const REGISTEEL_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k('story.keeper.registeel.first.intro.1', 'Angry'),
+        k('story.keeper.registeel.first.intro.2'),
+        partner('story.keeper.registeel.first.intro.3', 'Worried'),
+        k('story.keeper.registeel.first.intro.4'),
+        {
+            when: { flag: 'regi_cipher_done' },
+            lines: [
+                k('story.keeper.registeel.first.cipher.1', 'Happy'),
+                k('story.keeper.registeel.first.cipher.2'),
+            ],
+        },
+        k('story.keeper.registeel.first.intro.5'),
+    ],
+    challenge: [k('story.keeper.registeel.first.challenge.1', 'Determined')],
+    outro: [
+        k('story.keeper.registeel.first.outro.1'),
+        k('story.keeper.registeel.first.outro.2'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.registeel.first.reward' },
+    after: [partner('story.keeper.registeel.first.after.1', 'Happy')],
+};
+
+export const REGISTEEL_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k('story.keeper.registeel.revisit.intro.1')],
+    challenge: [k('story.keeper.registeel.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.registeel.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+// ─── Deoxys, Meteor Cave (optional) ───
+//
+// Doc 13 §6 seeds Deoxys for a later campaign ("fell from somewhere that
+// isn't there anymore"); this scene keeps that a puzzle Deoxys has not
+// solved, not a pronouncement. Sound _(a hum that changes pitch)_; curious,
+// clinical, polite; wants to find which way is up; switches Forme
+// mid-sentence when it changes its mind.
+
+export const DEOXYS_FIRST: KeeperSceneSpec = {
+    mood: 'swift',
+    intro: [
+        k('story.keeper.deoxys.first.intro.1'),
+        k('story.keeper.deoxys.first.intro.2'),
+        partner('story.keeper.deoxys.first.intro.3', 'Surprised'),
+        k('story.keeper.deoxys.first.intro.4'),
+        k('story.keeper.deoxys.first.intro.5', 'Worried'),
+    ],
+    challenge: [k('story.keeper.deoxys.first.challenge.1', 'Determined')],
+    outro: [
+        k('story.keeper.deoxys.first.outro.1'),
+        k('story.keeper.deoxys.first.outro.2'),
+    ],
+    reward: { money: 1000, key: 'story.keeper.deoxys.first.reward' },
+    after: [partner('story.keeper.deoxys.first.after.1')],
+};
+
+export const DEOXYS_REVISIT: KeeperSceneSpec = {
+    mood: 'swift',
+    intro: [k('story.keeper.deoxys.revisit.intro.1')],
+    challenge: [k('story.keeper.deoxys.revisit.challenge.1', 'Determined')],
+    outro: [k('story.keeper.deoxys.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
 /** Every Act 2 spec, for the key-coverage and script-catalog specs. */
 export const ACT2_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
     HO_OH_FIRST,
@@ -767,4 +1180,34 @@ export const ACT2_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
     MESPRIT_REVISIT,
     AZELF_FIRST,
     AZELF_REVISIT,
+    HO_OH_WILD_FIRST,
+    HO_OH_WILD_REVISIT,
+    CELEBI_WILD_FIRST,
+    CELEBI_WILD_REVISIT,
+    LATIAS_WILD_FIRST,
+    LATIAS_WILD_REVISIT,
+    LATIOS_WILD_FIRST,
+    LATIOS_WILD_REVISIT,
+    KYOGRE_WILD_FIRST,
+    KYOGRE_WILD_REVISIT,
+    GROUDON_WILD_FIRST,
+    GROUDON_WILD_REVISIT,
+    RAYQUAZA_WILD_FIRST,
+    RAYQUAZA_WILD_REVISIT,
+    JIRACHI_WILD_FIRST,
+    JIRACHI_WILD_REVISIT,
+    UXIE_WILD_FIRST,
+    UXIE_WILD_REVISIT,
+    MESPRIT_WILD_FIRST,
+    MESPRIT_WILD_REVISIT,
+    AZELF_WILD_FIRST,
+    AZELF_WILD_REVISIT,
+    REGIROCK_FIRST,
+    REGIROCK_REVISIT,
+    REGICE_FIRST,
+    REGICE_REVISIT,
+    REGISTEEL_FIRST,
+    REGISTEEL_REVISIT,
+    DEOXYS_FIRST,
+    DEOXYS_REVISIT,
 };

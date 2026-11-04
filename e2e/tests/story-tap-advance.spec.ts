@@ -54,8 +54,12 @@ function tapPoint(where: 'margin' | 'canvas'): TapPoint | string {
     const canvas = document.querySelector('#game-container canvas')?.getBoundingClientRect();
     const box = document.querySelector('app-story-text-dialog');
     if (!canvas || !box) return 'no canvas or no story box';
-    // The box's top, its floating portrait included.
-    const boxTop = Math.min(...[box, ...box.querySelectorAll('*')].map(el => el.getBoundingClientRect().top));
+    // The box's top, its floating portrait included. Only what draws a box
+    // counts: an element with none (the frame's empty header, `display:
+    // none`) reports a rect of 0,0 and would put the box's top at the top
+    // of the page.
+    const rects = [box, ...box.querySelectorAll('*')].map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+    const boxTop = Math.min(...rects.map(r => r.top));
     const [w, h] = [innerWidth, Math.min(innerHeight, boxTop)];
     const bands = where === 'canvas'
         ? [{ x: canvas.left + canvas.width / 2, y: (canvas.top + Math.min(canvas.bottom, h)) / 2, size: Math.min(canvas.bottom, h) - canvas.top }]

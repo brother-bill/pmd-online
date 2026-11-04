@@ -135,7 +135,7 @@ describe('gateDetail', () => {
         const detail = gateDetail({ t, row, info: null, storyHere: false, raidClaimed: false });
         expect(detail.kind).toBe('group');
         expect(detail.regionId).toBe(region.id);
-        expect(detail.lines).toContain(enInstant('set_out.detail.group_hint'));
+        expect(detail.foldHint).toBe(true);
     });
 
     it('the Pit: Trials, no recruiting; the raid: boss-only recruiting, and claimed in words', () => {

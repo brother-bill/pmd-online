@@ -99,7 +99,7 @@ describe('BufferedActionIndicatorComponent', () => {
         view.update();
         expect(view.actions.buffered()).toBeNull();
         expect(view.chip()).toBeNull();
-        expect(view.live().textContent?.trim()).toBe('Wait cancelled. Your turn is not spent.');
+        expect(view.live().textContent?.trim()).toBe('Wait canceled. Your turn is not spent.');
     });
 
     it('when the prompt takes it, it leaves quietly — the move itself is the news', () => {

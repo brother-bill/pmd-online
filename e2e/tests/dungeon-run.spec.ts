@@ -134,11 +134,14 @@ test.describe('dungeon run through the real scenes', () => {
         await expect(home).toBeFocused();
 
         // Enter scopes the gate's list to the region; its places are rows.
+        // Matched on the row's NAME: a locked row reads "???" there, and its
+        // line names what opens it ("Locked: Clear Tiny Woods"), so a match
+        // on the whole row's text also finds the places Tiny Woods unlocks.
         await page.keyboard.press('Enter');
         const gate = page.locator('app-set-out-dialog');
         const tinyWoods = gate
             .locator('.place-list button.place')
-            .filter({ hasText: /tiny woods/i });
+            .filter({ has: page.locator('.name', { hasText: /^tiny woods$/i }) });
         await expect(tinyWoods).toBeVisible();
         await tinyWoods.click();
 

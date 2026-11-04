@@ -175,6 +175,17 @@ describe('GraphicsSettingsService', () => {
             expect(reopen().mode()).toBe('auto');
         });
 
+        it('Reset to Auto with a 3D view up stands at the guess from the GPU it told, never the blind High', () => {
+            const service = make();
+            // The camp's context told a software rasteriser; the player had picked Low.
+            service.device('Google SwiftShader');
+            service.setMode('low');
+            service.resetToAuto();
+            expect(service.autoVerdict()).toBeNull();
+            expect(service.preset()).toBe('low');
+            expect(service.autoWanted()).toBe(true);
+        });
+
         it('reads the device off navigator and the phone layout query', () => {
             expect(make(true).device('Mali-G78').mobile).toBe(true);
             expect(reopen(false).device('NVIDIA').gpu).toBe('NVIDIA');

@@ -273,6 +273,9 @@ const STATION_TAGS = members<StationTag | HudStage>()([
     'pass', 'hatch', 'bell', 'plate', 'table',
 ]);
 
+/** Act 4's story bosses with an off-story pair (keeper-scenes.act4.ts `wildRevisit`). */
+const ACT4_WILD_KEEPERS = ['calyrex', 'enamorus', 'okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos', 'pecharunt'];
+
 /**
  * Every template-built key in src/app, by pattern (each `${…}` hole a `*`).
  * A pattern the scan finds that is not here fails the spec: add it, with
@@ -290,6 +293,14 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.act4.*.revisit.intro.1': one(['okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos']),
     'story.act4.*.revisit.challenge.1': one(['okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos']),
     'story.act4.*.revisit.outro.1': one(['okidogi', 'munkidori', 'fezandipiti', 'ogerpon', 'terapagos']),
+    // The off-story ("wild") meetings of every story Keeper (#3355): subtree
+    // roots in Acts 2 and 3 (`wild()`), and Act 4's `wildScene()` root plus
+    // `wildRevisit()`'s short revisit. Lines checked by keeperSceneKeys.
+    'story.keeper.*.wild': { open: 'subtree roots; their lines are checked by keeperSceneKeys (boss-encounters.config.spec.ts)' },
+    'story.act4.*.wild.first': { open: 'subtree roots; their lines are checked by keeperSceneKeys (boss-encounters.config.spec.ts)' },
+    'story.act4.*.wild.revisit.intro.1': one(ACT4_WILD_KEEPERS),
+    'story.act4.*.wild.revisit.challenge.1': one(ACT4_WILD_KEEPERS),
+    'story.act4.*.wild.revisit.outro.1': one(ACT4_WILD_KEEPERS),
     'story.act1.mew.questions.*': one(MEW_QUESTIONS.flatMap(q =>
         ['prompt', ...q.optionKeys].map(option => `${q.id}.${option}`))),
     // ── combat log + status panel ──

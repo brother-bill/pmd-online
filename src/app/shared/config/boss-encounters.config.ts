@@ -28,73 +28,143 @@ import {
 import {
     AZELF_FIRST,
     AZELF_REVISIT,
+    AZELF_WILD_FIRST,
+    AZELF_WILD_REVISIT,
     CELEBI_FIRST,
     CELEBI_REVISIT,
+    CELEBI_WILD_FIRST,
+    CELEBI_WILD_REVISIT,
+    DEOXYS_FIRST,
+    DEOXYS_REVISIT,
     GROUDON_FIRST,
     GROUDON_REVISIT,
+    GROUDON_WILD_FIRST,
+    GROUDON_WILD_REVISIT,
+    HO_OH_FIRST,
+    HO_OH_REVISIT,
+    HO_OH_WILD_FIRST,
+    HO_OH_WILD_REVISIT,
     JIRACHI_REVISIT,
+    JIRACHI_WILD_FIRST,
+    JIRACHI_WILD_REVISIT,
     JIRACHI_WISH_CAVE,
     KYOGRE_FIRST,
     KYOGRE_REVISIT,
-    MESPRIT_FIRST,
-    MESPRIT_REVISIT,
-    RAYQUAZA_FIRST,
-    RAYQUAZA_REVISIT,
-    UXIE_FIRST,
-    UXIE_REVISIT,
-    HO_OH_FIRST,
-    HO_OH_REVISIT,
+    KYOGRE_WILD_FIRST,
+    KYOGRE_WILD_REVISIT,
     LATIAS_FIRST,
     LATIAS_REVISIT,
+    LATIAS_WILD_FIRST,
+    LATIAS_WILD_REVISIT,
     LATIOS_FIRST,
     LATIOS_REVISIT,
+    LATIOS_WILD_FIRST,
+    LATIOS_WILD_REVISIT,
+    MESPRIT_FIRST,
+    MESPRIT_REVISIT,
+    MESPRIT_WILD_FIRST,
+    MESPRIT_WILD_REVISIT,
+    RAYQUAZA_FIRST,
+    RAYQUAZA_REVISIT,
+    RAYQUAZA_WILD_FIRST,
+    RAYQUAZA_WILD_REVISIT,
+    REGICE_FIRST,
+    REGICE_REVISIT,
+    REGIROCK_FIRST,
+    REGIROCK_REVISIT,
+    REGISTEEL_FIRST,
+    REGISTEEL_REVISIT,
     TEAM_RASCAL_CHASE,
+    UXIE_FIRST,
+    UXIE_REVISIT,
+    UXIE_WILD_FIRST,
+    UXIE_WILD_REVISIT,
 } from '../../core/scenes/dungeon/keeper-scenes.act2';
 import {
     ARCEUS_FIRST,
     ARCEUS_REVISIT,
+    ARCEUS_WILD_FIRST,
+    ARCEUS_WILD_REVISIT,
     CHIME_BELL,
     CRESSELIA_FIRST,
     CRESSELIA_REVISIT,
+    CRESSELIA_WILD_FIRST,
+    CRESSELIA_WILD_REVISIT,
     DARKRAI_FIRST,
     DARKRAI_REVISIT,
+    DARKRAI_WILD_FIRST,
+    DARKRAI_WILD_REVISIT,
     DIALGA_FIRST,
     DIALGA_REVISIT,
+    DIALGA_WILD_FIRST,
+    DIALGA_WILD_REVISIT,
     GIRATINA_FIRST,
     GIRATINA_REVISIT,
+    GIRATINA_WILD_FIRST,
+    GIRATINA_WILD_REVISIT,
     KYUREM_FIRST,
     KYUREM_REVISIT,
+    KYUREM_WILD_FIRST,
+    KYUREM_WILD_REVISIT,
     PALKIA_FIRST,
     PALKIA_REVISIT,
+    PALKIA_WILD_FIRST,
+    PALKIA_WILD_REVISIT,
     PHIONE_FIRST,
     PHIONE_REVISIT,
+    PHIONE_WILD_FIRST,
+    PHIONE_WILD_REVISIT,
     REGIGIGAS_FIRST,
     REGIGIGAS_REVISIT,
+    REGIGIGAS_WILD_FIRST,
+    REGIGIGAS_WILD_REVISIT,
     RESHIRAM_FIRST,
     RESHIRAM_REVISIT,
+    RESHIRAM_WILD_FIRST,
+    RESHIRAM_WILD_REVISIT,
     SHAYMIN_FIRST,
     SHAYMIN_REVISIT,
+    SHAYMIN_WILD_FIRST,
+    SHAYMIN_WILD_REVISIT,
     ZEKROM_FIRST,
     ZEKROM_REVISIT,
+    ZEKROM_WILD_FIRST,
+    ZEKROM_WILD_REVISIT,
 } from '../../core/scenes/dungeon/keeper-scenes.act3';
 import {
     CALYREX_FIRST,
     CALYREX_REVISIT,
+    CALYREX_WILD_FIRST,
+    CALYREX_WILD_REVISIT,
     ENAMORUS_FIRST,
     ENAMORUS_REVISIT,
+    ENAMORUS_WILD_FIRST,
+    ENAMORUS_WILD_REVISIT,
     FEZANDIPITI_FIRST,
     FEZANDIPITI_REVISIT,
+    FEZANDIPITI_WILD_FIRST,
+    FEZANDIPITI_WILD_REVISIT,
     MUNKIDORI_FIRST,
     MUNKIDORI_REVISIT,
+    MUNKIDORI_WILD_FIRST,
+    MUNKIDORI_WILD_REVISIT,
     OGERPON_FIRST,
     OGERPON_REVISIT,
+    OGERPON_WILD_FIRST,
+    OGERPON_WILD_REVISIT,
     OKIDOGI_FIRST,
     OKIDOGI_REVISIT,
+    OKIDOGI_WILD_FIRST,
+    OKIDOGI_WILD_REVISIT,
     PECHARUNT_ALSO_PLAYS,
     PECHARUNT_FIRST,
     PECHARUNT_REVISIT,
+    PECHARUNT_WILD_FIRST,
+    PECHARUNT_WILD_REVISIT,
     TERAPAGOS_FIRST,
     TERAPAGOS_REVISIT,
+    TERAPAGOS_WILD_FIRST,
+    TERAPAGOS_WILD_REVISIT,
 } from '../../core/scenes/dungeon/keeper-scenes.act4';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from './story-runs.config';
 
@@ -181,21 +251,32 @@ function keeperRow(first: KeeperSceneSpec | BossEncounterScript, revisit: Keeper
 }
 
 /**
- * A story Keeper row (see `BossEncounter.story`): the template until the
- * beat is handed out, the scene when it is, the recognition ever after.
+ * A story Keeper row (see `BossEncounter.story`): the scene when the beat
+ * is handed out, the recognition ever after, and the wild pair (below)
+ * whenever the team arrives off the beat.
  */
 function storyKeeperRow(
     beat: string,
     first: KeeperSceneSpec,
     revisit: KeeperSceneSpec,
-    alsoPlays?: readonly string[],
+    opts: { wild: WildPair; alsoPlays?: readonly string[] },
 ): BossEncounter {
+    const [wildFirst, wildRevisit] = opts.wild;
     return {
-        first: GUARDIAN_TEMPLATE_SHORT,
-        revisit: GUARDIAN_TEMPLATE_SHORT,
-        story: { beat, first, revisit, ...(alsoPlays ? { alsoPlays } : {}) },
+        ...keeperRow(wildFirst, wildRevisit),
+        story: { beat, first, revisit, ...(opts.alsoPlays ? { alsoPlays: opts.alsoPlays } : {}) },
     };
 }
+
+/**
+ * A story Keeper met OFF its beat (#3355, owner 2026-11-03: the template is
+ * only for a guardian with no scene): a save the act has not reached yet, an
+ * old save that cleared the dungeon before the acts existed, free play by
+ * rank, and for good the dragon not picked at A3-7b. First meeting, then
+ * every off-story visit after; neither says anything the act's own scene
+ * has not said first (each act file's "Off-story meetings" section).
+ */
+type WildPair = readonly [first: KeeperSceneSpec, revisit: KeeperSceneSpec];
 
 /**
  * The shared guardian confrontation ("You have come here to destroy me!"
@@ -241,6 +322,12 @@ const LUGIA_FIRST: BossEncounterScript = {
     outro: playLugiaOutro,
 };
 
+/**
+ * Mt. Blaze's quarrel with no save to write to (a caller that passes no
+ * story state): the scene still plays, the side is just not remembered.
+ */
+const NO_SAVE: EncounterStory = { getChoice: () => Promise.resolve(null), setChoice: () => Promise.resolve() };
+
 /** Where the table is silent: the template, first visit and every visit after. */
 const DEFAULT_ENCOUNTER: BossEncounter = { first: GUARDIAN_TEMPLATE_SHORT, revisit: GUARDIAN_TEMPLATE_SHORT };
 
@@ -260,7 +347,7 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'tiny-woods': { first: BIDOOF_FIRST, revisit: GUARDIAN_TEMPLATE_SHORT },
     'frosty-forest': keeperRow({ intro: playArticunoIntro, outro: playArticunoOutro }, ARTICUNO_REVISIT),
     'mt-thunder': keeperRow(ZAPDOS_FIRST, ZAPDOS_REVISIT),
-    'mt-blaze': { ...keeperRow(GUARDIAN_TEMPLATE_SHORT, MOLTRES_REVISIT), firstWithStory: moltresEncounter },
+    'mt-blaze': { ...keeperRow(moltresEncounter(NO_SAVE), MOLTRES_REVISIT), firstWithStory: moltresEncounter },
     'western-cave': keeperRow(MEWTWO_FIRST, MEWTWO_REVISIT),
     'buried-relic': keeperRow(MEW_FIRST, MEW_REVISIT),
     'lightning-field': keeperRow(RAIKOU_FIRST, RAIKOU_REVISIT),
@@ -268,47 +355,56 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'northwind-field': keeperRow(SUICUNE_FIRST, SUICUNE_REVISIT),
     'surrounded-sea': keeperRow(LUGIA_FIRST, LUGIA_REVISIT),
     // ─── Act 2 (doc 68 §2), story Keepers: their beat decides, not the clear ───
-    'mt-faraway': storyKeeperRow('act2.ho-oh', HO_OH_FIRST, HO_OH_REVISIT),
-    'purity-forest': storyKeeperRow('act2.celebi', CELEBI_FIRST, CELEBI_REVISIT),
-    'pitfall-valley': storyKeeperRow('act2.latias', LATIAS_FIRST, LATIAS_REVISIT),
-    'northern-range': storyKeeperRow('act2.latios', LATIOS_FIRST, LATIOS_REVISIT),
-    'stormy-sea': storyKeeperRow('act2.kyogre', KYOGRE_FIRST, KYOGRE_REVISIT),
-    'magma-cavern': storyKeeperRow('act2.groudon', GROUDON_FIRST, GROUDON_REVISIT),
-    'sky-tower': storyKeeperRow('act2.rayquaza', RAYQUAZA_FIRST, RAYQUAZA_REVISIT),
+    'mt-faraway': storyKeeperRow('act2.ho-oh', HO_OH_FIRST, HO_OH_REVISIT, { wild: [HO_OH_WILD_FIRST, HO_OH_WILD_REVISIT] }),
+    'purity-forest': storyKeeperRow('act2.celebi', CELEBI_FIRST, CELEBI_REVISIT, { wild: [CELEBI_WILD_FIRST, CELEBI_WILD_REVISIT] }),
+    // The Regi archive (optional, doc 68 §2.0): plain Keeper rows, no beat.
+    'aegis-cave-rock': keeperRow(REGIROCK_FIRST, REGIROCK_REVISIT),
+    'aegis-cave-ice': keeperRow(REGICE_FIRST, REGICE_REVISIT),
+    'aegis-cave-steel': keeperRow(REGISTEEL_FIRST, REGISTEEL_REVISIT),
+    'pitfall-valley': storyKeeperRow('act2.latias', LATIAS_FIRST, LATIAS_REVISIT, { wild: [LATIAS_WILD_FIRST, LATIAS_WILD_REVISIT] }),
+    'northern-range': storyKeeperRow('act2.latios', LATIOS_FIRST, LATIOS_REVISIT, { wild: [LATIOS_WILD_FIRST, LATIOS_WILD_REVISIT] }),
+    'stormy-sea': storyKeeperRow('act2.kyogre', KYOGRE_FIRST, KYOGRE_REVISIT, { wild: [KYOGRE_WILD_FIRST, KYOGRE_WILD_REVISIT] }),
+    'magma-cavern': storyKeeperRow('act2.groudon', GROUDON_FIRST, GROUDON_REVISIT, { wild: [GROUDON_WILD_FIRST, GROUDON_WILD_REVISIT] }),
+    'sky-tower': storyKeeperRow('act2.rayquaza', RAYQUAZA_FIRST, RAYQUAZA_REVISIT, { wild: [RAYQUAZA_WILD_FIRST, RAYQUAZA_WILD_REVISIT] }),
+    // Deoxys (optional, doc 13 §6's later-campaign seed kept a puzzle): no beat.
+    'meteor-cave': keeperRow(DEOXYS_FIRST, DEOXYS_REVISIT),
     // Day 7 of Jirachi's Week: no fight, Jirachi goes to sleep (a `pass` scene).
-    'wish-cave': storyKeeperRow('act2.jirachi-day-7', JIRACHI_WISH_CAVE, JIRACHI_REVISIT),
-    'foggy-forest': storyKeeperRow('act2.uxie', UXIE_FIRST, UXIE_REVISIT),
-    'quicksand-cave': storyKeeperRow('act2.mesprit', MESPRIT_FIRST, MESPRIT_REVISIT),
-    'crystal-crossing': storyKeeperRow('act2.azelf', AZELF_FIRST, AZELF_REVISIT),
+    'wish-cave': storyKeeperRow('act2.jirachi-day-7', JIRACHI_WISH_CAVE, JIRACHI_REVISIT, { wild: [JIRACHI_WILD_FIRST, JIRACHI_WILD_REVISIT] }),
+    'foggy-forest': storyKeeperRow('act2.uxie', UXIE_FIRST, UXIE_REVISIT, { wild: [UXIE_WILD_FIRST, UXIE_WILD_REVISIT] }),
+    'quicksand-cave': storyKeeperRow('act2.mesprit', MESPRIT_FIRST, MESPRIT_REVISIT, { wild: [MESPRIT_WILD_FIRST, MESPRIT_WILD_REVISIT] }),
+    'crystal-crossing': storyKeeperRow('act2.azelf', AZELF_FIRST, AZELF_REVISIT, { wild: [AZELF_WILD_FIRST, AZELF_WILD_REVISIT] }),
     // The back-lanes chase (`story-runs.config.ts`): a story run, never a
     // registry dungeon, so the gang is all it ever plays.
     [RASCAL_CHASE_ID]: keeperRow(TEAM_RASCAL_CHASE, TEAM_RASCAL_CHASE),
     // ─── Act 3 (doc 70), story Keepers ───
-    'temporal-tower': storyKeeperRow('act3.dialga', DIALGA_FIRST, DIALGA_REVISIT),
-    'spacial-rift': storyKeeperRow('act3.palkia', PALKIA_FIRST, PALKIA_REVISIT),
-    'miracle-sea': storyKeeperRow('act3.phione', PHIONE_FIRST, PHIONE_REVISIT),
-    'world-abyss': storyKeeperRow('act3.giratina', GIRATINA_FIRST, GIRATINA_REVISIT),
-    'concealed-ruins': storyKeeperRow('act3.regigigas', REGIGIGAS_FIRST, REGIGIGAS_REVISIT),
-    'the-nightmare': storyKeeperRow('act3.cresselia', CRESSELIA_FIRST, CRESSELIA_REVISIT),
-    'dark-crater': storyKeeperRow('act3.darkrai', DARKRAI_FIRST, DARKRAI_REVISIT),
-    'hidden-land': storyKeeperRow('act3.arceus', ARCEUS_FIRST, ARCEUS_REVISIT),
-    'sky-peak-summit': storyKeeperRow('act3.shaymin', SHAYMIN_FIRST, SHAYMIN_REVISIT),
+    'temporal-tower': storyKeeperRow('act3.dialga', DIALGA_FIRST, DIALGA_REVISIT, { wild: [DIALGA_WILD_FIRST, DIALGA_WILD_REVISIT] }),
+    'spacial-rift': storyKeeperRow('act3.palkia', PALKIA_FIRST, PALKIA_REVISIT, { wild: [PALKIA_WILD_FIRST, PALKIA_WILD_REVISIT] }),
+    'miracle-sea': storyKeeperRow('act3.phione', PHIONE_FIRST, PHIONE_REVISIT, { wild: [PHIONE_WILD_FIRST, PHIONE_WILD_REVISIT] }),
+    'world-abyss': storyKeeperRow('act3.giratina', GIRATINA_FIRST, GIRATINA_REVISIT, { wild: [GIRATINA_WILD_FIRST, GIRATINA_WILD_REVISIT] }),
+    'concealed-ruins': storyKeeperRow('act3.regigigas', REGIGIGAS_FIRST, REGIGIGAS_REVISIT, { wild: [REGIGIGAS_WILD_FIRST, REGIGIGAS_WILD_REVISIT] }),
+    'the-nightmare': storyKeeperRow('act3.cresselia', CRESSELIA_FIRST, CRESSELIA_REVISIT, { wild: [CRESSELIA_WILD_FIRST, CRESSELIA_WILD_REVISIT] }),
+    'dark-crater': storyKeeperRow('act3.darkrai', DARKRAI_FIRST, DARKRAI_REVISIT, { wild: [DARKRAI_WILD_FIRST, DARKRAI_WILD_REVISIT] }),
+    'hidden-land': storyKeeperRow('act3.arceus', ARCEUS_FIRST, ARCEUS_REVISIT, { wild: [ARCEUS_WILD_FIRST, ARCEUS_WILD_REVISIT] }),
+    'sky-peak-summit': storyKeeperRow('act3.shaymin', SHAYMIN_FIRST, SHAYMIN_REVISIT, { wild: [SHAYMIN_WILD_FIRST, SHAYMIN_WILD_REVISIT] }),
     // The dragon pick (A3-7b): the first door taken plays its scene; the
     // other's beat is excluded from then on (`excludes`), so it is free play.
-    'wyvern-hill': storyKeeperRow('act3.reshiram', RESHIRAM_FIRST, RESHIRAM_REVISIT),
-    'far-amp-plains': storyKeeperRow('act3.zekrom', ZEKROM_FIRST, ZEKROM_REVISIT),
-    'vast-ice-mountain': storyKeeperRow('act3.kyurem', KYUREM_FIRST, KYUREM_REVISIT),
+    'wyvern-hill': storyKeeperRow('act3.reshiram', RESHIRAM_FIRST, RESHIRAM_REVISIT, { wild: [RESHIRAM_WILD_FIRST, RESHIRAM_WILD_REVISIT] }),
+    'far-amp-plains': storyKeeperRow('act3.zekrom', ZEKROM_FIRST, ZEKROM_REVISIT, { wild: [ZEKROM_WILD_FIRST, ZEKROM_WILD_REVISIT] }),
+    'vast-ice-mountain': storyKeeperRow('act3.kyurem', KYUREM_FIRST, KYUREM_REVISIT, { wild: [KYUREM_WILD_FIRST, KYUREM_WILD_REVISIT] }),
     // ─── Act 4 (doc 71), Movements 1 to 3: each a story descent (`story-descents.config.ts`) ───
-    'apple-woods': storyKeeperRow('act4.calyrex', CALYREX_FIRST, CALYREX_REVISIT),
-    'tiny-meadow': storyKeeperRow('act4.enamorus', ENAMORUS_FIRST, ENAMORUS_REVISIT),
-    'rock-path': storyKeeperRow('act4.okidogi', OKIDOGI_FIRST, OKIDOGI_REVISIT),
-    'side-path': storyKeeperRow('act4.munkidori', MUNKIDORI_FIRST, MUNKIDORI_REVISIT),
-    'forest-path': storyKeeperRow('act4.fezandipiti', FEZANDIPITI_FIRST, FEZANDIPITI_REVISIT),
-    'uproar-forest': storyKeeperRow('act4.ogerpon', OGERPON_FIRST, OGERPON_REVISIT),
-    'crystal-cave-depths': storyKeeperRow('act4.terapagos', TERAPAGOS_FIRST, TERAPAGOS_REVISIT),
+    'apple-woods': storyKeeperRow('act4.calyrex', CALYREX_FIRST, CALYREX_REVISIT, { wild: [CALYREX_WILD_FIRST, CALYREX_WILD_REVISIT] }),
+    'tiny-meadow': storyKeeperRow('act4.enamorus', ENAMORUS_FIRST, ENAMORUS_REVISIT, { wild: [ENAMORUS_WILD_FIRST, ENAMORUS_WILD_REVISIT] }),
+    'rock-path': storyKeeperRow('act4.okidogi', OKIDOGI_FIRST, OKIDOGI_REVISIT, { wild: [OKIDOGI_WILD_FIRST, OKIDOGI_WILD_REVISIT] }),
+    'side-path': storyKeeperRow('act4.munkidori', MUNKIDORI_FIRST, MUNKIDORI_REVISIT, { wild: [MUNKIDORI_WILD_FIRST, MUNKIDORI_WILD_REVISIT] }),
+    'forest-path': storyKeeperRow('act4.fezandipiti', FEZANDIPITI_FIRST, FEZANDIPITI_REVISIT, { wild: [FEZANDIPITI_WILD_FIRST, FEZANDIPITI_WILD_REVISIT] }),
+    'uproar-forest': storyKeeperRow('act4.ogerpon', OGERPON_FIRST, OGERPON_REVISIT, { wild: [OGERPON_WILD_FIRST, OGERPON_WILD_REVISIT] }),
+    'crystal-cave-depths': storyKeeperRow('act4.terapagos', TERAPAGOS_FIRST, TERAPAGOS_REVISIT, { wild: [TERAPAGOS_WILD_FIRST, TERAPAGOS_WILD_REVISIT] }),
     // The finale (A4-5c, A4-5d): Phase 1 together, then the unbinding and the
     // farewell per client, recorded after Pecharunt's own beat.
-    'silent-chasm': storyKeeperRow('act4.pecharunt', PECHARUNT_FIRST, PECHARUNT_REVISIT, PECHARUNT_ALSO_PLAYS),
+    'silent-chasm': storyKeeperRow('act4.pecharunt', PECHARUNT_FIRST, PECHARUNT_REVISIT, {
+        wild: [PECHARUNT_WILD_FIRST, PECHARUNT_WILD_REVISIT],
+        alsoPlays: PECHARUNT_ALSO_PLAYS,
+    }),
     // Chime under the waystation bell (A3-3d): a story run, as the chase is.
     [SKYREACH_BELL_ID]: keeperRow(CHIME_BELL, CHIME_BELL),
 };
@@ -328,36 +424,54 @@ export function bossEncounter(dungeonId: string): BossEncounter {
     return BOSS_ENCOUNTERS[dungeonId] ?? DEFAULT_ENCOUNTER;
 }
 
+/** What a boss floor is deciding between (`bossSceneSource`). */
+export interface BossSceneOptions {
+    storyGuardian: boolean;
+    storyState?: EncounterMemory;
+    /** The beat the director handed this boss floor, if any. */
+    storyBeat?: string | null;
+    /** Has the row's story beat (`BossEncounter.story.beat`) played? */
+    storyMet?: boolean;
+}
+
+/**
+ * Which of a row's scenes a boss floor plays, as a name: the decision
+ * `bossEncounterScript` makes, kept pure so a spec can read it without
+ * staging a scene. A handed beat wins over everything but a raid; a met
+ * beat wins over the off-story (`row`) pair.
+ */
+export type BossSceneSource = 'template' | 'story-first' | 'story-revisit' | 'row-with-save' | 'row';
+
+export function bossSceneSource(dungeonId: string, visit: BossVisit, opts: BossSceneOptions): BossSceneSource {
+    if (!opts.storyGuardian) return 'template';
+    const encounter = bossEncounter(dungeonId);
+    if (encounter.story) {
+        if (opts.storyBeat === encounter.story.beat) return 'story-first';
+        if (opts.storyMet) return 'story-revisit';
+    }
+    const withSave = visit === 'first' ? encounter.firstWithStory : encounter.revisitWithStory;
+    return opts.storyState && withSave ? 'row-with-save' : 'row';
+}
+
 /**
  * The scene a boss floor plays. `storyGuardian` is false for a raid (which
  * wears its source dungeon's id to borrow the tileset, but is not that
  * dungeon's story guardian) and for the pit: both always get the template.
  */
-export function bossEncounterScript(
-    dungeonId: string,
-    visit: BossVisit,
-    opts: {
-        storyGuardian: boolean;
-        storyState?: EncounterMemory;
-        /** The beat the director handed this boss floor, if any. */
-        storyBeat?: string | null;
-        /** Has the row's story beat (`BossEncounter.story.beat`) played? */
-        storyMet?: boolean;
-    },
-): BossEncounterScript {
-    if (!opts.storyGuardian) return GUARDIAN_TEMPLATE_SHORT;
+export function bossEncounterScript(dungeonId: string, visit: BossVisit, opts: BossSceneOptions): BossEncounterScript {
     const encounter = bossEncounter(dungeonId);
-    if (encounter.story) {
-        if (opts.storyBeat === encounter.story.beat) return keeper(encounter.story.first, opts.storyState);
-        if (opts.storyMet) return keeper(encounter.story.revisit, opts.storyState);
+    switch (bossSceneSource(dungeonId, visit, opts)) {
+        case 'template':
+            return GUARDIAN_TEMPLATE_SHORT;
+        case 'story-first':
+            return keeper(encounter.story!.first, opts.storyState);
+        case 'story-revisit':
+            return keeper(encounter.story!.revisit, opts.storyState);
+        case 'row-with-save':
+            return (visit === 'first' ? encounter.firstWithStory! : encounter.revisitWithStory!)(opts.storyState!);
+        case 'row':
+            return encounter[visit];
     }
-    if (visit === 'first' && opts.storyState && encounter.firstWithStory) {
-        return encounter.firstWithStory(opts.storyState);
-    }
-    if (visit === 'revisit' && opts.storyState && encounter.revisitWithStory) {
-        return encounter.revisitWithStory(opts.storyState);
-    }
-    return encounter[visit];
 }
 
 /**

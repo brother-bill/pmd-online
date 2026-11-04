@@ -22,7 +22,6 @@ export function actDetail(t: GateTranslate, row: ActRow, act: CampaignRouteAct):
     const kickers: GateKicker[] = [{ key: 'story', text: t('set_out.detail.kicker.story') }];
     if (row.state === 'locked') kickers.push({ key: 'locked', text: t('set_out.detail.kicker.locked') });
     const lines = [row.band, row.blurb, t('set_out.story.regions_line', { regions })];
-    if (row.state === 'current' || row.state === 'done') lines.push(t('set_out.detail.group_hint'));
     return {
         ...EMPTY,
         kind: row.state === 'locked' ? 'locked' : 'group',
@@ -31,6 +30,7 @@ export function actDetail(t: GateTranslate, row: ActRow, act: CampaignRouteAct):
         regionId: row.regionId,
         kickers,
         lines,
+        foldHint: row.state === 'current' || row.state === 'done',
     };
 }
 

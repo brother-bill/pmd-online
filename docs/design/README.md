@@ -67,7 +67,7 @@ say in your handoff why not.
 
 | Branch | What it holds |
 |---|---|
-| `origin/pilot/camp-3d-tripo-models` | The Forest camp in 3D, not wired into the game: `docs/art/camp-3d-tripo-pilot/slice.html`, a three.js vertical slice (terrain, foliage, lighting, campfire, fishing water, Video settings, mechanics hooks), and the Tripo models for it (house, stump table, well, barrel, every Forest yard piece, scenery, gather pickups; 42 GLBs per its README, each with its reference redraw) plus a preview page and gallery. Nine commits, last 2026-11-02 (#3340, #3519). Check it before any camp 3D, foliage or Tripo model work |
+| `origin/pilot/camp-3d-tripo-models` | The Forest camp in 3D, not wired into the game: `docs/art/camp-3d-tripo-pilot/slice.html`, a three.js vertical slice (terrain, foliage, lighting, campfire, fishing water, Video settings, mechanics hooks), and the Tripo models for it (house, stump table, well, barrel, every Forest yard piece, scenery, gather pickups; 42 GLBs in its `models/`, each with its reference redraw: 27 of them fill a `MODEL_REGISTRY` slot, which is the "27" doc 67 §7 counts, and the other 15 are `scenery_*` pieces with no slot. Of the 27, the `staging-story-2026-11` staging set carries 15, alongside 7 newer slots: the room's `bed`, `table`, `chair_wood`, `lamp` and `bookshelf`, plus `plant_leafy` and `house_tent_mudkip`; recounted 2026-11-04) plus a preview page and gallery. Nine commits, last 2026-11-02 (#3340, #3519). Check it before any camp 3D, foliage or Tripo model work |
 
 Checked 2026-11-04 over every `origin/pilot/*` and `origin/docs/*` branch.
 The other `docs/*` branches (`agents-owner-gate`,

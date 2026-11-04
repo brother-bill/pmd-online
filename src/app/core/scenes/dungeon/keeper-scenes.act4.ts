@@ -619,6 +619,156 @@ export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
     outro: [],
 };
 
+// ─── Off-story meetings (wild) ───
+
+/**
+ * The team reaches an Act 4 boss outside its story beat: a save the story
+ * has not brought here yet, an old save that cleared the dungeon before the
+ * acts, free play by rank (`boss-encounters.config.ts`, the row's own
+ * `first`/`revisit`). Each boss is busy with its want and says, its own
+ * way, that this is not the day, so the story scene still lands when it
+ * comes. Nothing here tells Act 4: no crossing, no chain snapping, no word
+ * of who holds the chains, no lamp. Keys: `story.act4.<keeper>.wild.*`.
+ */
+
+const wildScene = (keeper: string): string => `story.act4.${keeper}.wild.first`;
+const wildRevisit = (keeper: string, mood: KeeperSceneSpec['mood']): KeeperSceneSpec => ({
+    mood,
+    intro: [k(`story.act4.${keeper}.wild.revisit.intro.1`)],
+    challenge: [k(`story.act4.${keeper}.wild.revisit.challenge.1`)],
+    outro: [k(`story.act4.${keeper}.wild.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+});
+
+const CW = wildScene('calyrex');
+export const CALYREX_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k(`${CW}.intro.1`),
+        partner(`${CW}.intro.2`, 'Surprised'),
+        k(`${CW}.intro.3`, 'Happy'),
+        k(`${CW}.intro.4`, 'Worried'),
+        k(`${CW}.intro.5`),
+    ],
+    challenge: [k(`${CW}.challenge.1`)],
+    outro: [k(`${CW}.outro.1`, 'Happy'), k(`${CW}.outro.2`)],
+    reward: { money: 1000, key: `${CW}.reward` },
+    after: [partner(`${CW}.after.1`)],
+};
+export const CALYREX_WILD_REVISIT = wildRevisit('calyrex', 'calm');
+
+const EW = wildScene('enamorus');
+export const ENAMORUS_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        k(`${EW}.intro.1`, 'Joyous'),
+        hero(`${EW}.intro.2`),
+        k(`${EW}.intro.3`, 'Happy'),
+        k(`${EW}.intro.4`, 'Worried'),
+    ],
+    challenge: [k(`${EW}.challenge.1`, 'Joyous')],
+    outro: [k(`${EW}.outro.1`)],
+    reward: { money: 1000, key: `${EW}.reward` },
+};
+export const ENAMORUS_WILD_REVISIT = wildRevisit('enamorus', 'playful');
+
+const OW = wildScene('okidogi');
+export const OKIDOGI_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k(`${OW}.intro.1`, 'Angry'),
+        partner(`${OW}.intro.2`, 'Worried'),
+        k(`${OW}.intro.3`),
+        k(`${OW}.intro.4`, 'Determined'),
+        k(`${OW}.intro.5`),
+    ],
+    challenge: [k(`${OW}.challenge.1`, 'Angry')],
+    outro: [k(`${OW}.outro.1`)],
+    reward: { money: 1000, key: `${OW}.reward` },
+    after: [partner(`${OW}.after.1`, 'Worried')],
+};
+export const OKIDOGI_WILD_REVISIT = wildRevisit('okidogi', 'loud');
+
+const MW = wildScene('munkidori');
+export const MUNKIDORI_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'swift',
+    intro: [
+        k(`${MW}.intro.1`, 'Happy'),
+        hero(`${MW}.intro.2`),
+        k(`${MW}.intro.3`, 'Joyous'),
+        k(`${MW}.intro.4`),
+        partner(`${MW}.intro.5`),
+    ],
+    challenge: [k(`${MW}.challenge.1`, 'Joyous')],
+    outro: [k(`${MW}.outro.1`)],
+    reward: { money: 1000, key: `${MW}.reward` },
+};
+export const MUNKIDORI_WILD_REVISIT = wildRevisit('munkidori', 'swift');
+
+const FW = wildScene('fezandipiti');
+export const FEZANDIPITI_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        k(`${FW}.intro.1`, 'Happy'),
+        partner(`${FW}.intro.2`),
+        k(`${FW}.intro.3`, 'Joyous'),
+        k(`${FW}.intro.4`),
+    ],
+    challenge: [k(`${FW}.challenge.1`, 'Determined')],
+    outro: [k(`${FW}.outro.1`, 'Sad')],
+    reward: { money: 1000, key: `${FW}.reward` },
+};
+export const FEZANDIPITI_WILD_REVISIT = wildRevisit('fezandipiti', 'playful');
+
+const GW = wildScene('ogerpon');
+export const OGERPON_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'unseen',
+    intro: [
+        narrator(`${GW}.intro.0`),
+        k(`${GW}.intro.1`, 'Surprised'),
+        partner(`${GW}.intro.2`, 'Happy'),
+        k(`${GW}.intro.3`, 'Worried'),
+        k(`${GW}.intro.4`),
+    ],
+    challenge: [k(`${GW}.challenge.1`, 'Determined')],
+    outro: [k(`${GW}.outro.1`, 'Happy'), k(`${GW}.outro.2`, 'Sad')],
+    reward: { money: 1000, key: `${GW}.reward` },
+};
+export const OGERPON_WILD_REVISIT = wildRevisit('ogerpon', 'unseen');
+
+const TW = wildScene('terapagos');
+export const TERAPAGOS_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k(`${TW}.intro.1`),
+        partner(`${TW}.intro.2`, 'Surprised'),
+        k(`${TW}.intro.3`),
+        k(`${TW}.intro.4`),
+    ],
+    challenge: [k(`${TW}.challenge.1`)],
+    outro: [k(`${TW}.outro.1`)],
+    reward: { money: 1000, key: `${TW}.reward` },
+};
+export const TERAPAGOS_WILD_REVISIT = wildRevisit('terapagos', 'calm');
+
+/** Veiled on purpose: the campaign's antagonist, met before its story. A child in a shell, and nothing more said. */
+const PW = wildScene('pecharunt');
+export const PECHARUNT_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        narrator(`${PW}.intro.0`),
+        k(`${PW}.intro.1`, 'Joyous'),
+        partner(`${PW}.intro.2`, 'Worried'),
+        k(`${PW}.intro.3`, 'Happy'),
+        k(`${PW}.intro.4`),
+    ],
+    challenge: [k(`${PW}.challenge.1`, 'Joyous')],
+    outro: [k(`${PW}.outro.1`, 'Sad'), k(`${PW}.outro.2`, 'Happy')],
+    reward: { money: 1000, key: `${PW}.reward` },
+    after: [partner(`${PW}.after.1`, 'Worried')],
+};
+export const PECHARUNT_WILD_REVISIT = wildRevisit('pecharunt', 'playful');
+
 /** Every Act 4 Keeper scene, for the key validator and the specs. */
 export const ACT4_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
     CALYREX_FIRST,
@@ -639,4 +789,20 @@ export const ACT4_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
     PECHARUNT_REVISIT,
     DARKRAI_MOUTH,
     CHIME_LOST_AND_FOUND,
+    CALYREX_WILD_FIRST,
+    CALYREX_WILD_REVISIT,
+    ENAMORUS_WILD_FIRST,
+    ENAMORUS_WILD_REVISIT,
+    OKIDOGI_WILD_FIRST,
+    OKIDOGI_WILD_REVISIT,
+    MUNKIDORI_WILD_FIRST,
+    MUNKIDORI_WILD_REVISIT,
+    FEZANDIPITI_WILD_FIRST,
+    FEZANDIPITI_WILD_REVISIT,
+    OGERPON_WILD_FIRST,
+    OGERPON_WILD_REVISIT,
+    TERAPAGOS_WILD_FIRST,
+    TERAPAGOS_WILD_REVISIT,
+    PECHARUNT_WILD_FIRST,
+    PECHARUNT_WILD_REVISIT,
 };
