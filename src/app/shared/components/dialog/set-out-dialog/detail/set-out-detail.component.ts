@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadButton } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { InputGlyphComponent } from '../../../input-glyph/input-glyph.component';
 import { RegionIconComponent } from '../../../region-icon/region-icon.component';
 import { gateDetailIcon, type GateDetail } from './gate-detail';
 import { SetOutWildlifeComponent } from './set-out-wildlife.component';
@@ -24,7 +26,7 @@ import type { PlaceRequest } from './place-requests';
     selector: 'app-set-out-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, RegionIconComponent, SetOutWildlifeComponent],
+    imports: [LibGameButtonDirective, InputGlyphComponent, RegionIconComponent, SetOutWildlifeComponent],
     template: `
         @if (detail(); as d) {
         <header class="banner" [attr.data-kind]="d.kind">
@@ -47,10 +49,18 @@ import type { PlaceRequest } from './place-requests';
             }
         </header>
 
-        @if (d.lines.length > 0) {
+        @if (d.lines.length > 0 || foldHint()) {
         <ul class="lines">
             @for (line of d.lines; track $index) {
             <li>{{ line }}</li>
+            }
+            @if (foldHint(); as hint) {
+            <!-- The glyph is decoration; the sr-only sentence names the key. -->
+            <li class="fold-hint">
+                <span aria-hidden="true">{{ hint.before }}@if (hint.glyph) {<app-input-glyph
+                    class="fold-glyph" [keys]="foldKeys" [buttons]="foldButtons" />}{{ hint.after }}</span>
+                <span class="sr-only">{{ hint.spoken }}</span>
+            </li>
             }
         </ul>
         }
@@ -228,6 +238,23 @@ import type { PlaceRequest } from './place-requests';
                 list-style: none;
                 margin: 0;
                 padding: 0;
+            }
+
+            .fold-glyph {
+                margin: 0 0.25em;
+                vertical-align: middle;
+            }
+
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                padding: 0;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
+                border: 0;
             }
 
             .kickers {
@@ -473,6 +500,33 @@ export class SetOutDetailComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         return String(this.trans.instant(key, params));
     }
+
+    private readonly inputDevice = inject(InputDeviceService);
+    /**
+     * What folds a group: the list's own confirm (Enter, pad A — the cursor
+     * list and `DialogService`'s pad CONFIRM), so the hint names the key
+     * that does it rather than "Press to show or hide".
+     */
+    protected readonly foldKeys: readonly string[] = ['Enter'];
+    protected readonly foldButtons: readonly number[] = [LibGamepadButton.A];
+
+    /**
+     * "Press [glyph] to show or hide the places in this group.", split around
+     * the glyph so any word order (ja puts the key first) keeps it in place;
+     * on touch, a sentence about tapping, with no glyph.
+     */
+    protected readonly foldHint = computed(() => {
+        if (!this.detail()?.foldHint) return null;
+        if (this.inputDevice.device() === 'touch') {
+            const text = this.t('set_out.detail.group_hint_touch');
+            return { before: text, after: '', glyph: false, spoken: text };
+        }
+        const mark = '\u0001';
+        const [before, after = ''] = this.t('set_out.detail.group_hint', { key: mark }).split(mark);
+        const key = this.inputDevice.shortcut(this.foldKeys, this.foldButtons);
+        // The glyph's own margin is the gap, so a space in the sentence does not double it.
+        return { before: before.trimEnd(), after: after.trimStart(), glyph: true, spoken: this.t('set_out.detail.group_hint', { key }) };
+    });
 
     /** Focus the region's first action (Visit, else Enter a dungeon). */
     focusAction(): boolean {

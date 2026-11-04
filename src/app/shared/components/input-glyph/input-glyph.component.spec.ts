@@ -12,6 +12,13 @@ describe('inputGlyphView', () => {
         expect(inputGlyphView('keyboard', ['z'], [LibGamepadButton.Y])).toEqual({ kind: 'key', label: 'Z', shape: 'cap', tone: null });
     });
 
+    it('a named key prints short, as prompt sentences spell it (PgUp, not PageUp)', () => {
+        expect(inputGlyphView('keyboard', ['PageUp'], []).label).toBe('PgUp');
+        expect(inputGlyphView('keyboard', ['PageDown'], []).label).toBe('PgDn');
+        expect(inputGlyphView('keyboard', ['Enter'], []).label).toBe('Enter');
+        expect(inputGlyphView('keyboard', ['ArrowUp'], []).label).toBe('↑');
+    });
+
     it('the pad’s own face button, coloured, on a pad', () => {
         expect(inputGlyphView('gamepad', ['z'], [LibGamepadButton.Y])).toEqual({ kind: 'pad', label: 'Y', shape: 'face', tone: 'y' });
         expect(inputGlyphView('gamepad', [], [LibGamepadButton.A]).tone).toBe('a');

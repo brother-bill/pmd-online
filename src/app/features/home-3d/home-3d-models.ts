@@ -89,7 +89,36 @@ export const HOME_3D_MODEL_FRONT_YAW: Readonly<Partial<Record<string, number>>> 
     bookshelf: -Math.PI / 2,
 };
 
+/**
+ * A linear multiplier on a model's base colour, matching one Tripo piece's
+ * baked texture to the set it stands with. The room's chair came out a
+ * brighter, redder orange than the table it is pulled up to (polish pass
+ * 2026-11-04); its factor is the table texture's mean over the chair's, per
+ * channel in linear light, so the pair reads as one wood. The cure at the
+ * source is a regraded texture at the next derive (`models:tiers`), after
+ * which the row comes out of here.
+ */
+export const HOME_3D_MODEL_GRADE: Readonly<Partial<Record<string, readonly [number, number, number]>>> = {
+    chair_wood: [0.702, 0.82, 0.399],
+};
+
+/** Set a model's grade on its materials. They are shared by every placement, so this SETS, never multiplies. */
+function gradeModel(model: THREE.Object3D, modelId: string): void {
+    const grade = HOME_3D_MODEL_GRADE[modelId];
+    if (!grade) return;
+    model.traverse(node => {
+        const mesh = node as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) {
+            const color = (material as Partial<THREE.MeshStandardMaterial>).color;
+            if (color?.isColor) color.setRGB(grade[0], grade[1], grade[2]);
+        }
+    });
+}
+
 export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): THREE.Group {
+    gradeModel(model, spot.modelId);
     const holder = new THREE.Group();
     holder.name = `home-3d-model:${spot.instanceId}`;
     holder.userData['instanceId'] = spot.instanceId;

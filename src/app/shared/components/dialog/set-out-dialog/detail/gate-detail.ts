@@ -59,6 +59,12 @@ export interface GateDetail {
     readonly partyCapNote: string | null;
     /** A region's Visit / Enter a dungeon (the Regions tab); absent everywhere else. */
     readonly actions?: GateRegionActions;
+    /**
+     * The row folds: the pane ends on "Press [Enter] to show or hide …",
+     * which the component draws with the device's own glyph (it needs the
+     * live input device, so it is not one of `lines`).
+     */
+    readonly foldHint?: boolean;
 }
 
 export interface GateDetailInput {
@@ -146,7 +152,8 @@ export function gateDetail(input: GateDetailInput): GateDetail {
             subtitle: row.band,
             regionId: row.kind === 'region' ? row.groupId : null,
             kickers: [{ key: row.kind, text: t(row.kind === 'region' ? 'set_out.detail.kicker.region' : 'set_out.detail.kicker.route') }],
-            lines: [row.blurb, row.level, t('set_out.detail.group_hint')],
+            lines: [row.blurb, row.level],
+            foldHint: true,
         };
     }
     if (row.kind === 'dungeon') {

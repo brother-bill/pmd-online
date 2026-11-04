@@ -9,11 +9,12 @@ import {
     GUARDIAN_TEMPLATE_SHORT,
     bossEncounter,
     bossEncounterScript,
+    bossSceneSource,
     bossFirstMetFlag,
     bossStoryBeatOf,
     bossVisitFor,
 } from './boss-encounters.config';
-import type { BossEncounterScript } from './boss-encounters.config';
+import type { BossEncounterScript, BossVisit, EncounterMemory } from './boss-encounters.config';
 import { playLugiaIntro, playLugiaOutro } from '../../core/scenes/dungeon/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../../core/scenes/dungeon/mewtwo-cutscene';
 import { ACT1_KEEPER_SCENES } from '../../core/scenes/dungeon/keeper-scenes.act1';
@@ -34,6 +35,22 @@ import en from '../../../../public/i18n/en.json';
 /** Every director/music/sfx call resolves at once — only the lines matter. */
 function noop<T extends object>(): T {
     return new Proxy({}, { get: () => () => Promise.resolve() }) as T;
+}
+
+/**
+ * A stand-in for the Phaser scene a mood's entrance pokes (`cameras.main.shake`,
+ * tweens, sprites): every property is callable and every call returns another.
+ */
+function deepNoop(): unknown {
+    const target = () => undefined;
+    return new Proxy(target, {
+        get: (_t, prop) => {
+            if (prop === 'then') return undefined;
+            if (prop === Symbol.toPrimitive) return () => 0;
+            return deepNoop();
+        },
+        apply: () => deepNoop(),
+    });
 }
 
 const SPEAKER = { rosterId: 'hero', species: 'Riolu', dexNo: 447, name: 'Riolu' };
@@ -67,12 +84,18 @@ async function linesOf(
             return asked ? choice : {};
         },
         spawnLoneBoss: async () => null,
+        spawn: async () => null,
+        passWithoutFight: async () => undefined,
+        partyChoice: async (asked: { promptKey: string; optionKeys: string[] }) => {
+            said.push(asked.promptKey);
+            return asked.optionKeys[0];
+        },
         placeGoldenChest: async () => null,
         awardMoney: () => undefined,
         walkAlliesTo: async () => undefined,
         walkInTarget: { x: 5, y: 5 },
         bossTile: { x: 5, y: 2 },
-        scene: {},
+        scene: deepNoop(),
         setGraypatch: () => undefined,
         healGraypatch: async () => undefined,
     } as unknown as BossEncounterContext;
@@ -85,6 +108,10 @@ const ACT_1 = Array.from({ length: 10 }, (_, i) => getDungeonByIndex(i + 1)!.id)
 const ACT_2_ROWS = [
     'mt-faraway',
     'purity-forest',
+    // The Regi archive (optional): plain Keeper rows
+    'aegis-cave-rock',
+    'aegis-cave-ice',
+    'aegis-cave-steel',
     'pitfall-valley',
     'northern-range',
     RASCAL_CHASE_ID,
@@ -92,6 +119,7 @@ const ACT_2_ROWS = [
     'stormy-sea',
     'magma-cavern',
     'sky-tower',
+    'meteor-cave',
     'wish-cave',
     'foggy-forest',
     'quicksand-cave',
@@ -169,6 +197,112 @@ describe('the boss-encounter table', () => {
     });
 });
 
+/**
+ * #3355 (owner 2026-11-01: "a lot of boss battles replay the bidoof scene
+ * dialog still"; 2026-11-03: every legendary or boss has its own lines on
+ * both visits). Doc 68 §1's first campaign, every dungeon of the four acts
+ * (required and optional) and the story runs: none falls to the template,
+ * on either visit, on or off its story beat, with or without the save.
+ */
+const ACT_3_CAMPAIGN = [
+    'temporal-tower',
+    'spacial-rift',
+    'world-abyss',
+    'the-nightmare',
+    'dark-crater',
+    'hidden-land',
+    'wyvern-hill',
+    'far-amp-plains',
+    'vast-ice-mountain',
+    'miracle-sea',
+    'concealed-ruins',
+    'sky-peak-summit',
+];
+const CAMPAIGN = [
+    ...ACT_1,
+    ...Array.from({ length: 15 }, (_, i) => getDungeonByIndex(i + 11)!.id),
+    ...ACT_3_CAMPAIGN,
+    ...ACT_4_ROWS,
+    RASCAL_CHASE_ID,
+    SKYREACH_BELL_ID,
+];
+/** Where the template plays on purpose, and why. */
+const TEMPLATE_ON_PURPOSE: Record<string, readonly BossVisit[]> = {
+    // Bidoof's first battle IS the template (the joke, owner 2026-10-13);
+    // its revisit is the classic chest gag, short.
+    'tiny-woods': ['first', 'revisit'],
+};
+
+/** A save that remembers nothing (every reader answers "no"). */
+const BLANK_SAVE: EncounterMemory = {
+    getChoice: () => Promise.resolve(null),
+    setChoice: () => Promise.resolve(),
+    hasBeat: () => Promise.resolve(false),
+    getStoryFlag: () => Promise.resolve(false),
+};
+
+describe('every campaign boss has its own lines (#3355)', () => {
+    it('covers doc 68 §1: its 44 dungeons (the dragon pick counted once, so 45 doors) and the two story runs', () => {
+        expect(new Set(CAMPAIGN).size).toBe(45 + 2);
+        for (const id of CAMPAIGN) expect(BOSS_ENCOUNTERS[id], id).toBeDefined();
+    });
+
+    it.each(CAMPAIGN)('%s never plays the guardian template', id => {
+        const beat = bossStoryBeatOf(id);
+        const cases: { visit: BossVisit; storyBeat?: string | null; storyMet?: boolean }[] = [
+            { visit: 'first', storyBeat: null, storyMet: false },
+            { visit: 'revisit', storyBeat: null, storyMet: false },
+            ...(beat ? [{ visit: 'first' as const, storyBeat: beat }, { visit: 'revisit' as const, storyMet: true }] : []),
+        ];
+        for (const { visit, ...story } of cases) {
+            if (TEMPLATE_ON_PURPOSE[id]?.includes(visit)) continue;
+            for (const storyState of [undefined, BLANK_SAVE]) {
+                const script = bossEncounterScript(id, visit, { storyGuardian: true, storyState, ...story });
+                const label = `${id} ${visit} ${JSON.stringify(story)} save:${storyState !== undefined}`;
+                expect(script, label).not.toBe(GUARDIAN_TEMPLATE_SHORT);
+                expect(script.intro, label).not.toBe(playBossIntro);
+            }
+        }
+    });
+
+    it('keeps the allow-list honest: only Bidoof plays the template on purpose', () => {
+        expect(Object.keys(TEMPLATE_ON_PURPOSE)).toEqual(['tiny-woods']);
+        expect(bossEncounter('tiny-woods').revisit).toBe(GUARDIAN_TEMPLATE_SHORT);
+    });
+
+    it('never splices the comedy skeleton into a Keeper scene', () => {
+        for (const [name, spec] of Object.entries({ ...ACT1_KEEPER_SCENES, ...ACT2_KEEPER_SCENES, ...ACT3_KEEPER_SCENES, ...ACT4_KEEPER_SCENES })) {
+            for (const key of keeperSceneKeys(spec)) expect(key.startsWith('story.guardian.'), `${name}: ${key}`).toBe(false);
+        }
+    });
+
+    it('lets a handed beat (storyJump, the director) win over the off-story pair on either visit', () => {
+        for (const id of CAMPAIGN.filter(id => bossStoryBeatOf(id))) {
+            const beat = bossStoryBeatOf(id);
+            for (const visit of ['first', 'revisit'] as const) {
+                for (const storyState of [undefined, BLANK_SAVE]) {
+                    expect(bossSceneSource(id, visit, { storyGuardian: true, storyState, storyBeat: beat }), `${id} ${visit} handed`).toBe('story-first');
+                    expect(bossSceneSource(id, visit, { storyGuardian: true, storyState, storyBeat: beat, storyMet: true }), `${id} ${visit} handed again`).toBe('story-first');
+                    expect(bossSceneSource(id, visit, { storyGuardian: true, storyState, storyMet: true }), `${id} ${visit} met`).toBe('story-revisit');
+                    expect(bossSceneSource(id, visit, { storyGuardian: true, storyState, storyBeat: null }), `${id} ${visit} off`).toMatch(/^row/);
+                    expect(bossSceneSource(id, visit, { storyGuardian: false, storyState, storyBeat: beat }), `${id} ${visit} raid`).toBe('template');
+                }
+            }
+        }
+    });
+
+    it('meets a story Keeper off its beat with its own off-story lines', async () => {
+        for (const id of CAMPAIGN.filter(id => bossStoryBeatOf(id))) {
+            for (const visit of ['first', 'revisit'] as const) {
+                const script = bossEncounterScript(id, visit, { storyGuardian: true, storyState: BLANK_SAVE, storyBeat: null });
+                const lines = await linesOf(script.intro, id);
+                expect(lines.some(key => key.includes(`.wild.${visit}.`)), `${id} ${visit}: ${lines.join(', ')}`).toBe(true);
+                expect(lines.some(key => key.startsWith('story.guardian.')), id).toBe(false);
+            }
+        }
+    });
+});
+
 describe('first or revisit', () => {
     it('is a first visit only while the dungeon is uncleared and the meeting unrecorded', () => {
         expect(bossVisitFor({ cleared: false, firstMet: false })).toBe('first');
@@ -230,7 +364,8 @@ describe("Bidoof's first battle is the template", () => {
     });
 
     it('is the only guardian whose template outro carries the choice', async () => {
-        const lines = await linesOf(bossEncounter('sky-tower').first.outro, 'sky-tower');
+        // A raid wearing Sky Tower's id plays the short template.
+        const lines = await linesOf(bossEncounterScript('sky-tower', 'first', { storyGuardian: false }).outro, 'sky-tower');
         expect(lines).not.toContain(BIDOOF_SAVINGS_CHOICE_ID);
         expect(lines).toContain('story.guardian.chest.4');
     });
@@ -249,9 +384,13 @@ describe("Act 2's story Keepers (doc 68 §2.3, §2.4)", () => {
         const handed = bossEncounterScript('purity-forest', 'first', { storyGuardian: true, storyBeat: 'act2.celebi' });
         expect(await linesOf(handed.intro, 'purity-forest')).toContain('story.keeper.celebi.first.intro.1');
 
-        // Not handed (Act 1, or Act 2 unreleased): the template.
-        const template = bossEncounterScript('purity-forest', 'first', { storyGuardian: true, storyBeat: null });
-        expect(await linesOf(template.intro, 'purity-forest')).not.toContain('story.keeper.celebi.first.intro.1');
+        // Not handed (Act 1, or Act 2 unreleased): Celebi's off-story meeting, never the template.
+        const wild = bossEncounterScript('purity-forest', 'first', { storyGuardian: true, storyBeat: null });
+        const wildLines = await linesOf(wild.intro, 'purity-forest');
+        expect(wildLines).not.toContain('story.keeper.celebi.first.intro.1');
+        expect(wildLines).toContain('story.keeper.celebi.wild.first.intro.1');
+        const wildAgain = bossEncounterScript('purity-forest', 'revisit', { storyGuardian: true, storyBeat: null });
+        expect(await linesOf(wildAgain.intro, 'purity-forest')).toContain('story.keeper.celebi.wild.revisit.intro.1');
 
         // Met already: the Keeper's revisit.
         const again = bossEncounterScript('purity-forest', 'revisit', { storyGuardian: true, storyMet: true });

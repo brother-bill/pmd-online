@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import type { Signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
+import { InputGlyphComponent } from '../input-glyph/input-glyph.component';
 
 /** What a pager prints either side of itself, and the sentence AT hears instead. */
 export interface PageCue {
@@ -37,21 +39,22 @@ export function injectPageCue(): Signal<PageCue | null> {
 }
 
 /**
- * One side of the cue: a key cap beside a pager's ▲ or ▼. Decoration only
- * (`aria-hidden`) — the pager puts `PageCue.hint` in its `sr-only`
- * description, where it is one announced sentence rather than two floating
- * glyphs. Renders nothing on touch.
+ * One side of the cue: the shared input glyph (`app-input-glyph`, a key cap
+ * on keys, the pad's own trigger pill on a pad) beside a pager's ▲ or ▼ —
+ * the tab strip's Q/E cue drawn the same way, so the pager reads as an input
+ * and not as a stray box (owner review, 2026-11-04). Decoration only
+ * (`aria-hidden`, the glyph's own) — the pager puts `PageCue.hint` in its
+ * `sr-only` description, where it is one announced sentence rather than two
+ * floating glyphs. Renders nothing on touch.
  */
 @Component({
     selector: 'app-pmd-page-cue',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [InputGlyphComponent],
     template: `
-        @if (label(); as text) {
-        <!-- aria-hidden on the span, not the host: a display: contents
-             element can drop out of the accessibility tree and take its
-             ARIA with it, leaving the children exposed. -->
-        <span class="cue" aria-hidden="true">{{ text }}</span>
+        @if (shown()) {
+        <app-input-glyph class="cue" [keys]="keys()" [buttons]="buttons()" />
         }
     `,
     styles: [
@@ -60,22 +63,13 @@ export function injectPageCue(): Signal<PageCue | null> {
                 display: contents;
             }
 
-            /* The tab strip's cue, to the pixel, so LB/RB above a list and
-               LT/RT below it read as one family. */
+            /* The tab strip's glyph, so Q/E above a list and PgUp/PgDn below
+               it read as one family, at the rail's own 10px: the strip's
+               12px pushes "PgUp ▲ Page 56 / 56 ▼ PgDn" past a 320px phone's
+               panel at 2x (menu-panel.layout.spec.ts). */
             .cue {
-                display: flex;
-                align-items: center;
-                flex: 0 0 auto;
-                padding: 0 4px;
-                border: 1px solid rgba(255, 255, 255, 0.35);
-                border-radius: 4px;
-                background: rgba(255, 255, 255, 0.08);
+                align-self: center;
                 font-size: calc(10px * var(--ui-font-scale, 1));
-                /* Its own box, as the strip's: PgUp and LT must be the same
-                   height or the rail reflows when the device changes. */
-                line-height: 1.2;
-                white-space: nowrap;
-                opacity: 0.85;
             }
         `,
     ],
@@ -83,5 +77,12 @@ export function injectPageCue(): Signal<PageCue | null> {
 export class PmdPageCueComponent {
     readonly side = input.required<'prev' | 'next'>();
     private readonly cue = injectPageCue();
-    protected readonly label = computed(() => this.cue()?.[this.side()] ?? '');
+    private readonly bindings = inject(InputBindingsService);
+    private readonly action = computed(() =>
+        this.side() === 'prev' ? INPUT_ACTIONS.DIALOG_PAGE_PREV : INPUT_ACTIONS.DIALOG_PAGE_NEXT,
+    );
+    protected readonly shown = computed(() => !!this.cue()?.[this.side()]);
+    /** The bound inputs the glyph draws; a remap re-labels it. */
+    protected readonly keys = computed(() => this.bindings.keysFor(this.action()));
+    protected readonly buttons = computed(() => this.bindings.buttonsFor(this.action()));
 }

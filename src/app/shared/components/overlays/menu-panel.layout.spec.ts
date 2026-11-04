@@ -9,6 +9,8 @@ import {
 import { RANK_TIERS } from '../../config/rank.config';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
+import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
+import { inputGlyphView } from '../input-glyph/input-glyph.component';
 import { APP_ROOT, uiFontAdvances } from '../../../../testing/ui-font-metrics';
 
 /**
@@ -35,6 +37,7 @@ const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
 const PANEL = read('src/app/shared/components/overlays/pmd-menu-panel.scss');
 const RAIL = read('src/app/shared/components/cursor-list/pmd-cursor-rail.component.ts');
 const CUE = read('src/app/shared/components/cursor-list/pmd-page-cue.component.ts');
+const GLYPH = read('src/app/shared/components/input-glyph/input-glyph.component.ts');
 const MENU = read(
     'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts',
 );
@@ -74,8 +77,15 @@ const rail = {
     chevron: number(RAIL, /\.chev\s*\{[^}]*[\s;{]width:\s*(?:max\()?calc\((\d+)px/, 'chevron width'),
     counterFont: number(RAIL, /\.counter\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
     cueFont: number(CUE, /\.cue\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'cue font'),
-    cuePadX: number(CUE, /\.cue\s*\{[^}]*padding:\s*0 (\d+)px/, 'cue padding'),
-    cueBorder: number(CUE, /\.cue\s*\{[^}]*border:\s*(\d+)px solid/, 'cue border'),
+};
+
+/** The cue is the shared input glyph: its box, in em of the cue's font. */
+const glyph = {
+    font: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*font-size:\s*([\d.]+)em/, 'glyph font'),
+    minWidth: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*min-width:\s*([\d.]+)em/, 'glyph min width'),
+    padX: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*padding:\s*0 ([\d.]+)em/, 'glyph padding'),
+    // The widest border any shape draws (border-box, so it is inside min-width).
+    border: number(GLYPH, /\.glyph\[data-shape='cap'\]\s*\{[^}]*border:\s*(\d+)px solid/, 'glyph border'),
 };
 
 /** A glyph the game font lacks, at the fallback face's widest (see header). */
@@ -175,10 +185,15 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
             const device = TestBed.inject(InputDeviceService);
             for (const kind of ['keyboard', 'gamepad'] as const) {
                 device.use(kind);
-                const cue = (action: (typeof INPUT_ACTIONS)['DIALOG_PAGE_PREV' | 'DIALOG_PAGE_NEXT']) =>
-                    textWidth(device.binding(action), rail.cueFont * fs) +
-                    2 * rail.cuePadX +
-                    2 * rail.cueBorder;
+                const bindings = TestBed.inject(InputBindingsService);
+                const cue = (action: (typeof INPUT_ACTIONS)['DIALOG_PAGE_PREV' | 'DIALOG_PAGE_NEXT']) => {
+                    const { label } = inputGlyphView(kind, bindings.keysFor(action), bindings.buttonsFor(action));
+                    const em = rail.cueFont * fs * glyph.font;
+                    return Math.max(
+                        glyph.minWidth * em,
+                        textWidth(label, em) + 2 * glyph.padX * em + 2 * glyph.border,
+                    );
+                };
                 const row =
                     cue(INPUT_ACTIONS.DIALOG_PAGE_PREV) +
                     2 * rail.chevron * fs +

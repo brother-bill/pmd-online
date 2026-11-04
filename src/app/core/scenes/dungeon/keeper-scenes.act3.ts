@@ -545,6 +545,293 @@ export const JIRACHI_DREAMING: KeeperSceneSpec = {
 /** Said when the Partner waves for a player who did not (A3-5c). */
 export const JIRACHI_PARTNER_WAVE_KEY = 'story.act3.star-dreaming.wave.1';
 
+// ─── Off-story meetings (wild) ───
+
+/**
+ * The scene a story Keeper plays OUTSIDE its beat (owner 2026-11-03: every
+ * legendary has its own lines both ways; ticket #3355): a save the act has
+ * not reached yet, an old save that cleared the dungeon before the acts,
+ * free play, and for good the dragon NOT picked at A3-7b, whose beat is
+ * excluded once the other's scene played. The Keeper is busy with its want
+ * and says, in its own way, that this is not the time, so nothing of the
+ * act leaks and its story scene still lands when the beat comes.
+ * `*_WILD_FIRST` is the first such meeting, `*_WILD_REVISIT` every one after.
+ */
+const wild = (species: string) => `story.keeper.${species}.wild`;
+/** The team went to the OTHER dragon (the pick read off `north-dragon`). */
+const pickedReshiram = { choice: NORTH_DRAGON_CHOICE_ID, is: 'reshiram' } as const;
+const pickedZekrom = { choice: NORTH_DRAGON_CHOICE_ID, is: 'zekrom' } as const;
+
+const DG = wild('dialga');
+export const DIALGA_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k(`${DG}.first.intro.1`, 'Angry'),
+        hero(`${DG}.first.intro.2`),
+        k(`${DG}.first.intro.3`),
+        k(`${DG}.first.intro.4`, 'Worried'),
+        k(`${DG}.first.intro.5`),
+    ],
+    challenge: [k(`${DG}.first.challenge.1`, 'Determined')],
+    outro: [k(`${DG}.first.outro.1`)],
+    reward: { money: 1000, key: `${DG}.first.reward` },
+    after: [partner(`${DG}.first.after.1`)],
+};
+export const DIALGA_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k(`${DG}.revisit.intro.1`)],
+    challenge: [k(`${DG}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${DG}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const PK = wild('palkia');
+export const PALKIA_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k(`${PK}.first.intro.1`, 'Surprised'),
+        k(`${PK}.first.intro.2`),
+        partner(`${PK}.first.intro.3`),
+        k(`${PK}.first.intro.4`),
+        k(`${PK}.first.intro.5`, 'Happy'),
+    ],
+    challenge: [k(`${PK}.first.challenge.1`, 'Determined')],
+    outro: [k(`${PK}.first.outro.1`)],
+    reward: { money: 1000, key: `${PK}.first.reward` },
+};
+export const PALKIA_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k(`${PK}.revisit.intro.1`)],
+    challenge: [k(`${PK}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${PK}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const PH = wild('phione');
+export const PHIONE_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        k(`${PH}.first.intro.1`, 'Joyous'),
+        partner(`${PH}.first.intro.2`),
+        k(`${PH}.first.intro.3`, 'Happy'),
+        k(`${PH}.first.intro.4`),
+    ],
+    challenge: [k(`${PH}.first.challenge.1`, 'Joyous')],
+    outro: [k(`${PH}.first.outro.1`, 'Happy')],
+    reward: { money: 1000, key: `${PH}.first.reward` },
+    after: [partner(`${PH}.first.after.1`)],
+};
+export const PHIONE_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k(`${PH}.revisit.intro.1`, 'Joyous')],
+    challenge: [k(`${PH}.revisit.challenge.1`)],
+    outro: [k(`${PH}.revisit.outro.1`, 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+const GT = wild('giratina');
+export const GIRATINA_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k(`${GT}.first.intro.1`),
+        k(`${GT}.first.intro.2`),
+        partner(`${GT}.first.intro.3`, 'Worried'),
+        k(`${GT}.first.intro.4`),
+        k(`${GT}.first.intro.5`),
+    ],
+    challenge: [k(`${GT}.first.challenge.1`, 'Determined')],
+    outro: [k(`${GT}.first.outro.1`)],
+    reward: { money: 1000, key: `${GT}.first.reward` },
+};
+export const GIRATINA_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k(`${GT}.revisit.intro.1`)],
+    challenge: [k(`${GT}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${GT}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const RG = wild('regigigas');
+export const REGIGIGAS_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        narrator(`${RG}.first.intro.0`),
+        k(`${RG}.first.intro.1`),
+        partner(`${RG}.first.intro.2`, 'Worried'),
+        k(`${RG}.first.intro.3`),
+    ],
+    challenge: [k(`${RG}.first.challenge.1`, 'Determined')],
+    outro: [k(`${RG}.first.outro.1`), k(`${RG}.first.outro.2`)],
+    reward: { money: 1000, key: `${RG}.first.reward` },
+};
+export const REGIGIGAS_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [k(`${RG}.revisit.intro.1`)],
+    challenge: [k(`${RG}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${RG}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const CR = wild('cresselia');
+export const CRESSELIA_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k(`${CR}.first.intro.1`),
+        partner(`${CR}.first.intro.2`, 'Worried'),
+        k(`${CR}.first.intro.3`),
+        k(`${CR}.first.intro.4`),
+        k(`${CR}.first.intro.5`, 'Angry'),
+    ],
+    challenge: [k(`${CR}.first.challenge.1`, 'Determined')],
+    outro: [k(`${CR}.first.outro.1`)],
+    reward: { money: 1000, key: `${CR}.first.reward` },
+};
+export const CRESSELIA_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k(`${CR}.revisit.intro.1`)],
+    challenge: [k(`${CR}.revisit.challenge.1`)],
+    outro: [k(`${CR}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const DK = wild('darkrai');
+export const DARKRAI_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k(`${DK}.first.intro.1`),
+        hero(`${DK}.first.intro.2`),
+        k(`${DK}.first.intro.3`),
+        k(`${DK}.first.intro.4`),
+        k(`${DK}.first.intro.5`),
+    ],
+    challenge: [k(`${DK}.first.challenge.1`, 'Determined')],
+    outro: [k(`${DK}.first.outro.1`)],
+    reward: { money: 1000, key: `${DK}.first.reward` },
+    after: [partner(`${DK}.first.after.1`)],
+};
+export const DARKRAI_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k(`${DK}.revisit.intro.1`)],
+    challenge: [k(`${DK}.revisit.challenge.1`)],
+    outro: [k(`${DK}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const AR = wild('arceus');
+export const ARCEUS_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k(`${AR}.first.intro.1`, 'Happy'),
+        k(`${AR}.first.intro.2`),
+        partner(`${AR}.first.intro.3`, 'Surprised'),
+        k(`${AR}.first.intro.4`),
+        k(`${AR}.first.intro.5`, 'Happy'),
+    ],
+    challenge: [k(`${AR}.first.challenge.1`)],
+    outro: [k(`${AR}.first.outro.1`, 'Joyous')],
+    reward: { money: 1000, key: `${AR}.first.reward` },
+};
+export const ARCEUS_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [k(`${AR}.revisit.intro.1`, 'Happy')],
+    challenge: [k(`${AR}.revisit.challenge.1`)],
+    outro: [k(`${AR}.revisit.outro.1`, 'Happy')],
+    reward: REVISIT_REWARD,
+};
+
+const SH = wild('shaymin');
+export const SHAYMIN_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [
+        k(`${SH}.first.intro.1`, 'Surprised'),
+        hero(`${SH}.first.intro.2`),
+        k(`${SH}.first.intro.3`, 'Angry'),
+        k(`${SH}.first.intro.4`),
+    ],
+    challenge: [k(`${SH}.first.challenge.1`, 'Determined')],
+    outro: [k(`${SH}.first.outro.1`, 'Happy')],
+    reward: { money: 1000, key: `${SH}.first.reward` },
+};
+export const SHAYMIN_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'playful',
+    intro: [k(`${SH}.revisit.intro.1`)],
+    challenge: [k(`${SH}.revisit.challenge.1`)],
+    outro: [k(`${SH}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const RS = wild('reshiram');
+export const RESHIRAM_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k(`${RS}.first.intro.1`),
+        partner(`${RS}.first.intro.2`),
+        k(`${RS}.first.intro.3`),
+        { when: pickedZekrom, lines: [k(`${RS}.first.intro.other`)] },
+        k(`${RS}.first.intro.4`),
+    ],
+    challenge: [k(`${RS}.first.challenge.1`, 'Determined')],
+    outro: [k(`${RS}.first.outro.1`)],
+    reward: { money: 1000, key: `${RS}.first.reward` },
+};
+export const RESHIRAM_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k(`${RS}.revisit.intro.1`),
+        { when: pickedZekrom, lines: [k(`${RS}.revisit.intro.other`)] },
+    ],
+    challenge: [k(`${RS}.revisit.challenge.1`)],
+    outro: [k(`${RS}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const ZK = wild('zekrom');
+export const ZEKROM_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k(`${ZK}.first.intro.1`, 'Determined'),
+        partner(`${ZK}.first.intro.2`),
+        k(`${ZK}.first.intro.3`),
+        { when: pickedReshiram, lines: [k(`${ZK}.first.intro.other`)] },
+        k(`${ZK}.first.intro.4`),
+    ],
+    challenge: [k(`${ZK}.first.challenge.1`, 'Determined')],
+    outro: [k(`${ZK}.first.outro.1`, 'Happy')],
+    reward: { money: 1000, key: `${ZK}.first.reward` },
+};
+export const ZEKROM_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'loud',
+    intro: [
+        k(`${ZK}.revisit.intro.1`),
+        { when: pickedReshiram, lines: [k(`${ZK}.revisit.intro.other`)] },
+    ],
+    challenge: [k(`${ZK}.revisit.challenge.1`, 'Determined')],
+    outro: [k(`${ZK}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
+const KY = wild('kyurem');
+export const KYUREM_WILD_FIRST: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [
+        k(`${KY}.first.intro.1`),
+        partner(`${KY}.first.intro.2`, 'Worried'),
+        k(`${KY}.first.intro.3`, 'Sad'),
+        k(`${KY}.first.intro.4`),
+    ],
+    challenge: [k(`${KY}.first.challenge.1`)],
+    outro: [k(`${KY}.first.outro.1`)],
+    reward: { money: 1000, key: `${KY}.first.reward` },
+    after: [partner(`${KY}.first.after.1`, 'Sad')],
+};
+export const KYUREM_WILD_REVISIT: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k(`${KY}.revisit.intro.1`)],
+    challenge: [k(`${KY}.revisit.challenge.1`)],
+    outro: [k(`${KY}.revisit.outro.1`)],
+    reward: REVISIT_REWARD,
+};
+
 export const ACT3_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
     DIALGA_FIRST,
     DIALGA_REVISIT,
@@ -575,4 +862,28 @@ export const ACT3_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
     WINGULL_BOUND,
     PACHIRISU_BOUND,
     JIRACHI_DREAMING,
+    DIALGA_WILD_FIRST,
+    DIALGA_WILD_REVISIT,
+    PALKIA_WILD_FIRST,
+    PALKIA_WILD_REVISIT,
+    PHIONE_WILD_FIRST,
+    PHIONE_WILD_REVISIT,
+    GIRATINA_WILD_FIRST,
+    GIRATINA_WILD_REVISIT,
+    REGIGIGAS_WILD_FIRST,
+    REGIGIGAS_WILD_REVISIT,
+    CRESSELIA_WILD_FIRST,
+    CRESSELIA_WILD_REVISIT,
+    DARKRAI_WILD_FIRST,
+    DARKRAI_WILD_REVISIT,
+    ARCEUS_WILD_FIRST,
+    ARCEUS_WILD_REVISIT,
+    SHAYMIN_WILD_FIRST,
+    SHAYMIN_WILD_REVISIT,
+    RESHIRAM_WILD_FIRST,
+    RESHIRAM_WILD_REVISIT,
+    ZEKROM_WILD_FIRST,
+    ZEKROM_WILD_REVISIT,
+    KYUREM_WILD_FIRST,
+    KYUREM_WILD_REVISIT,
 };

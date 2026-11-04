@@ -29,7 +29,7 @@ async function stageActor(ctx: BossEncounterContext, load: () => Promise<Cutscen
     return actor ?? null;
 }
 
-/** First-visit Mt. Blaze scene; the table's revisit remains the guardian template. */
+/** First-visit Mt. Blaze scene; the revisit is Moltres's Keeper scene (`MOLTRES_REVISIT`). */
 export function moltresEncounter(storyState: EncounterStory): BossEncounterScript {
     return {
         intro: ctx => playMoltresIntro(ctx, storyState),

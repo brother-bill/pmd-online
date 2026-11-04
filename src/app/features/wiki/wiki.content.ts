@@ -711,7 +711,7 @@ function gateText(gate: {
         // unshipped one still reads as English rather than as its kind name:
         // the table is generated from the real gates, and half of them name
         // a mechanism that is written down and not built yet.
-        case 'region': return `travelling to ${REGION_NAMES[gate.regionId ?? ''] ?? gate.regionId}`;
+        case 'region': return `traveling to ${REGION_NAMES[gate.regionId ?? ''] ?? gate.regionId}`;
         case 'token': return `${gate.count} gang tokens`;
         case 'key': return 'a key item';
         case 'all': return (gate.of ?? []).map(g => gateText(g as { kind: string })).join(' and ');
@@ -802,7 +802,7 @@ export const FURNITURE_SET_NAMES: Readonly<Record<FurnitureSetId, string>> = {
     cafe: 'Corner Café',
     crystal: 'Crystal Grotto',
     music: 'Music Room',
-    spooky: 'Haunted Parlour',
+    spooky: 'Haunted Parlor',
     winter: 'Winter Lodge',
 };
 export const FURNITURE_SET_EFFECTS: Readonly<Record<FurnitureSetId, string>> = {
@@ -1285,7 +1285,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Hidden stairs. About a ${percent(BALANCE.hiddenStairsChance)} chance per floor, invisible until you are next to them unless something senses them. They lead to one of two rooms, on a ${percent(BALANCE.secretBazaarChance)} coin flip: a ${BALANCE.secretRoomWidth}×${BALANCE.secretRoomHeight} secret room with about ${BALANCE.secretRoomItems} items in it and nothing to fight, or the Secret Bazaar. Either exit puts you on the floor you would have reached anyway.`,
                 `The Secret Bazaar. A lamplit hall with five keepers standing behind a counter: Kirlia heals the whole team, Mime Jr. fills your Belly, Shedinja opens a way out of the dungeon with everything you are carrying, Ursaring lays out ${BALANCE.secretBazaarWares} wares, and Swalot will either buy an item off you or swallow one and bring up something else. They charge Poké, at the same depth markup Kecleon uses. Step up to a counter to be served; you cannot walk through one.`,
                 `Sealed stairs. A second staircase, in plain sight and padlocked, on about a ${percent(BALANCE.sealedChamberChance)} chance per floor. A Key opens it — Keys are a rare floor find and are never for sale — and behind it is a ${BALANCE.sealedChamberWidth}×${BALANCE.sealedChamberHeight} chamber with about ${BALANCE.sealedChamberItems} items and a deposit box. The Key is spent when you turn it, and only if you say yes.`,
-                `Shiny Pokémon. About 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild spawns, and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} story bosses. A shiny you recruit keeps its colours.`,
+                `Shiny Pokémon. About 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild spawns, and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} story bosses. A shiny you recruit keeps its colors.`,
                 `Darkness. A floor can shrink how far you see: ${BALANCE.darknessSightTiles.dark} tiles around you in a corridor on a dark floor, ${BALANCE.darknessSightTiles.dim} on a dim one, and the room you are standing in lit whole the moment you step into it. What you cannot see you cannot target, and the map remembers only ground you have actually seen. A Luminous Orb burns the darkness off the floor for good.`,
             ], note: 'Darkness IS built, but no dungeon is set dark yet — that call is still being made, so every floor you can currently walk into is fully lit, and boss arenas, dojo mats, the bazaar and the secret rooms will stay that way whatever is decided.' },
             { title: 'Weather', paragraphs: [
@@ -1328,7 +1328,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: TRAP_TABLE_WIKI,
             note: BALANCE.grudgeTrapRelativeToStepper
                 ? 'Every canon trap now has a row. The Grudge Trap curses whichever side did not step on it, so an enemy that springs one puts the grudge on your team.'
-                : 'Every canon trap now has a row. The Grudge Trap curses the enemies whoever springs it — a wild Pokémon that steps on one curses its own kind, because the alternative would make an enemy tripping a hazard a favour to you.' },
+                : 'Every canon trap now has a row. The Grudge Trap curses the enemies whoever springs it — a wild Pokémon that steps on one curses its own kind, because the alternative would make an enemy tripping a hazard a favor to you.' },
             { title: 'The Wonder Tile', paragraphs: [
                 'The Wonder Tile is the exception to everything above: permanent, always drawn, never used up, and worth walking onto. It wipes every stat change — yours included, so it is not free — and shakes off the conditions a tile is allowed to cure.',
                 'Which conditions those are is decided by a rule rather than a list. A guard you put on yourself is never stripped, because a tile that removed your own Reflect would be a hazard wearing a boon’s sprite. An affliction with no timer — the poisons, burn, a Leech Seed — is the kind that needs an item or the end of the floor, and the tile leaves it. Everything with a turn counter of its own is ended early.',
@@ -1810,7 +1810,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'The 3D view and walk mode', paragraphs: [
                 'On a device that can draw it, your house opens in 3D. You walk your Pokémon around the room in 3D exactly as you would in 2D — the same walls, the same doors — and every piece of furniture still does what it does: sit, sleep, read, open storage, water, harvest and craft. The prompt shows over the picture.',
-                'Walk mode is for rooms inside the house. The yard, the plot outside and the tent stay 2D. The camera is a fixed side-on stage that follows you; zoom it with = and − (RT and LT on a pad, or the on-screen buttons) and recentre it with C (R3). J, L3 or the “2D view” button switches between 2D and 3D, and your choice is remembered on this device only.',
+                'Walk mode is for rooms inside the house. The yard, the plot outside and the tent stay 2D. The camera is a fixed side-on stage that follows you; zoom it with = and − (RT and LT on a pad, or the on-screen buttons) and recenter it with C (R3). J, L3 or the “2D view” button switches between 2D and 3D, and your choice is remembered on this device only.',
                 'Opening the editor in a 3D room opens the 3D editor, which can also turn the camera, look from above, and slide side to side; closing it puts you back in walk mode. A visitor walks your rooms in 3D if their own device is set to 3D.',
             ], note: '3D needs WebGL 2. Without it, or with the browser’s data saver on, the house stays 2D and says why. If the graphics device resets mid-visit, the room drops back to 2D for the rest of that visit.' },
             { title: 'Furniture sets', paragraphs: [
@@ -1989,7 +1989,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             note: `Call for Backup and the Rescue Team add fighters only up to ${COLOSSEUM.teamCap} a side, so a full army gains nothing from them.` },
             { title: 'Seeds and orbs', paragraphs: [
                 `The pouch holds ${COLOSSEUM.pouchSlots} stacks, each of one kind; another of a kind you hold adds to its stack, and a new kind in a full pouch replaces a stack. They come from the Spoils (a pouch of ${COLOSSEUM.pouchCount}) and the stall, never from your bag, and they are gone when the run ends.`,
-                `Use one at the bell (Use an item at the bell, in the placement menu) or between turns: ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_ITEM)} or the top bar’s Items button asks for the item panel at the next turn, and pressing it again before then calls it off. Pick a seed or orb, then where it goes: a seed is aimed at one fighter, an orb by the fighter its square centres on, and each card says how many the square would reach.`,
+                `Use one at the bell (Use an item at the bell, in the placement menu) or between turns: ${colosseumBinding(INPUT_ACTIONS.COLOSSEUM_ITEM)} or the top bar’s Items button asks for the item panel at the next turn, and pressing it again before then calls it off. Pick a seed or orb, then where it goes: a seed is aimed at one fighter, an orb by the fighter its square centers on, and each card says how many the square would reach.`,
                 `At most ${COLOSSEUM.itemsPerBout} a bout, and one a turn. A use is saved before its turn plays. The opponent uses none.`,
             ], table: COLOSSEUM_TOKEN_TABLE },
             { title: 'Prizes, the Final bet and the daily limit', paragraphs: [
@@ -2022,7 +2022,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A table placed at home can be played: choose Play at it and the yard’s table lobby opens on that game — against the townsfolk, or with whoever is standing in your house, visitors included. Furniture never has stats.',
             ] },
             { title: 'Other things to do', bullets: [
-                'Munchlax plays rock-paper-scissors. One scored game a day; practise as much as you like. His bias for the day is fixed and identical for everybody, so his tell is honest.',
+                'Munchlax plays rock-paper-scissors. One scored game a day; practice as much as you like. His bias for the day is fixed and identical for everybody, so his tell is honest.',
                 'The casino runs a coin toss and a hand of blackjack against the house, and a dig you may take once a day.',
                 'Bellossom keeps the Stadium on the Guild Grounds — a rave with a rhythm game in it. Dance alone, or open a lobby and dance the same song in time with whoever joins; everyone on the floor sees everyone else move, in whatever they happen to be wearing. On a phone there is a Leave control, and the pad\'s START does the same.',
                 `Sparring at the dojo caps the level and nothing else. Money staked on a spar is held in a pool for ${Math.round(BALANCE.casino.sparPoolLifetimeMs / 60000)} minutes and settled when the bout ends.`,

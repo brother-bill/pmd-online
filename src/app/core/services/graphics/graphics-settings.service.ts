@@ -78,6 +78,15 @@ export class GraphicsSettingsService {
     private readonly _limits = signal<GraphicsLimits>(DEFAULT_GRAPHICS_LIMITS);
     private readonly _auto = signal<{ readonly preset: GraphicsPreset; readonly probed: boolean } | null>(null);
     private stepDownTold = false;
+    /**
+     * The device the last 3D view's context told (`device(gpu)`), or null
+     * before one has. Auto's stand-in reads it, so "Reset to Auto" with the
+     * camp up re-guesses from the real GPU instead of standing at the blind
+     * guess (High on a desktop) until the view's next frame: on a software
+     * rasteriser that one frame at High built the desktop model library and
+     * blocked the page for minutes.
+     */
+    private toldDevice: GraphicsDevice | null = null;
 
     /** What the player chose: Auto, a preset, or Custom. */
     readonly mode = this._mode.asReadonly();
@@ -137,7 +146,9 @@ export class GraphicsSettingsService {
     /** What Auto reads off this device, given the GPU string a 3D view's context tells. */
     device(gpu: string): GraphicsDevice {
         const nav = typeof navigator === 'undefined' ? undefined : (navigator as GraphicsNavigator);
-        return detectGraphicsDevice(gpu, nav, this.phoneScreen());
+        const device = detectGraphicsDevice(gpu, nav, this.phoneScreen());
+        if (gpu) this.toldDevice = device;
+        return device;
     }
 
     /** Auto's guess, made once per verdict: a guess already standing is kept. */
@@ -171,9 +182,12 @@ export class GraphicsSettingsService {
         return { preset, tell };
     }
 
-    /** Auto's stand-in before a 3D view has told it the GPU: the memory and the screen. */
+    /**
+     * Auto's stand-in while it has no verdict: the guess from the GPU a 3D
+     * view last told, or, before any has, from the memory and the screen.
+     */
     private blindGuess(): GraphicsPreset {
-        return guessGraphicsPreset(this.device(''));
+        return guessGraphicsPreset(this.toldDevice ?? this.device(''));
     }
 
     private phoneScreen(): boolean {

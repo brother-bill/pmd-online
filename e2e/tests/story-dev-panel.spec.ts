@@ -3,10 +3,11 @@ import { advanceReadyLine, readUntilBeat } from '../helpers/tutorial-story';
 import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Locator, Page } from '@playwright/test';
 import EN from '../../public/i18n/en.json';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/shared/lib/story/campaigns';
 
 /**
  * Settings → Developer → Story browser (owner, 2026-10-26): the panel opens
- * from Settings behind `?dev`, jumps to story points across both acts on the
+ * from Settings behind `?dev`, jumps to story points across Act 1 and the Square on the
  * dev save slot, plays a cutscene where it plays, and Restore gives the real
  * save back unchanged.
  *
@@ -84,7 +85,7 @@ async function setOnly(page: Page, panel: Locator, pointId: string): Promise<voi
 }
 
 test.describe('the developer story browser', () => {
-    test('counts the game, jumps across both acts on the dev slot, and restores the real save', async ({ game }) => {
+    test('counts the game, jumps across Act 1 and the Square on the dev slot, and restores the real save', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await setDevQuery(page, true);
@@ -92,9 +93,10 @@ test.describe('the developer story browser', () => {
             const before = await exportSave(page);
             const panel = await openStoryBrowser(page);
 
-            // The overview is the registries' count, opened on.
+            // The overview is the registries' count, opened on. Acts are the
+            // shipped campaigns (the acts, the Square and each epilogue).
             await expect(panel.locator('[data-count-id="dungeons"] .count-n')).toHaveText('104');
-            await expect(panel.locator('[data-count-id="acts"] .count-n')).toHaveText('2');
+            await expect(panel.locator('[data-count-id="acts"] .count-n')).toHaveText(String(BUILT_IN_STORY_CAMPAIGNS.length));
             await expect(panel.getByTestId('story-dev-slot')).toContainText('dev save slot');
 
             // Act 1: just before the guild induction. Everything it needs

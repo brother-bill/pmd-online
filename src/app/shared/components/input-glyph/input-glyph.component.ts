@@ -30,6 +30,26 @@ const PAD_LABEL: Readonly<Record<number, string>> = {
     [LibGamepadButton.DPAD_RIGHT]: '→',
 };
 
+/**
+ * Short key-cap prints for the named keys, matching
+ * `InputDeviceService.shortcut` (a cap reading "PageUp" would be twice the
+ * width of the "PgUp" every prompt sentence says).
+ */
+const KEY_LABEL: Readonly<Record<string, string>> = {
+    arrowup: '↑',
+    arrowdown: '↓',
+    arrowleft: '←',
+    arrowright: '→',
+    enter: 'Enter',
+    escape: 'Esc',
+    backspace: 'Backspace',
+    space: 'Space',
+    ' ': 'Space',
+    pageup: 'PgUp',
+    pagedown: 'PgDn',
+    delete: 'Del',
+};
+
 /** What one glyph draws: a key cap, a pad button, or nothing. */
 export interface InputGlyphView {
     readonly kind: 'key' | 'pad' | 'none';
@@ -52,7 +72,8 @@ export function inputGlyphView(device: InputDevice, keys: readonly string[], but
     }
     if (device === 'keyboard' && keys.length > 0) {
         const key = keys[0];
-        return { kind: 'key', label: key.length === 1 ? key.toUpperCase() : key, shape: 'cap', tone: null };
+        const label = KEY_LABEL[key.toLowerCase()] ?? (key.length === 1 ? key.toUpperCase() : key);
+        return { kind: 'key', label, shape: 'cap', tone: null };
     }
     return { kind: 'none', label: '', shape: 'cap', tone: null };
 }

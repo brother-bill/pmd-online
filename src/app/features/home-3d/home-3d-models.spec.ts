@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
-import { home3dModelSpots } from './home-3d-models';
+import { HOME_3D_MODEL_GRADE, home3dModelSpots, home3dStandModel } from './home-3d-models';
 import { home3dPieces, home3dShell } from './home-3d-layout';
 import { Home3dRoom, type Home3dModelSource } from './home-3d-room';
 
@@ -71,6 +71,18 @@ describe('room furniture as 3D models', () => {
         const head = new THREE.Box3().setFromObject(headboard).getCenter(new THREE.Vector3());
         expect(head.z).toBeLessThan((box.min.z + box.max.z) / 2);
         room.dispose();
+    });
+
+    it('grades the chair to the table it stands with, setting (not compounding) its shared material', () => {
+        const material = new THREE.MeshStandardMaterial();
+        const chair = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
+        const spot = { instanceId: 'c', modelId: 'chair_wood', x: 0, z: 0, w: 1, d: 1, rot: 0, maxH: 1 };
+        home3dStandModel(chair, spot);
+        home3dStandModel(chair, { ...spot, instanceId: 'c2' });
+        expect(material.color.toArray()).toEqual([...HOME_3D_MODEL_GRADE['chair_wood']!]);
+        const table = new THREE.MeshStandardMaterial();
+        home3dStandModel(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), table), { ...spot, modelId: 'table' });
+        expect(table.color.getHex()).toBe(0xffffff);
     });
 
     it('keeps the picture when there is no model', async () => {

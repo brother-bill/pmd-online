@@ -76,6 +76,7 @@ import {
     TEAM_RASCAL_CHASE,
     UXIE_FIRST,
     UXIE_REVISIT,
+    ACT2_KEEPER_SCENES,
 } from '../../../core/scenes/dungeon/keeper-scenes.act2';
 import { CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST, type StoryGuestDef } from '../../../core/scenes/dungeon/story-guests';
 import { ACT2_SHORE_CAST, ACT2_SHORE_LINES } from '../../../core/scenes/hub-world/act2-shore-cutscenes';
@@ -116,6 +117,7 @@ import {
     SHAYMIN_REVISIT,
     ZEKROM_FIRST,
     ZEKROM_REVISIT,
+    ACT3_KEEPER_SCENES,
 } from '../../../core/scenes/dungeon/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../../core/scenes/hub-world/act3-north-cutscenes';
 import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE } from '../../../core/scenes/hub-world/act4-square-cutscenes';
@@ -139,6 +141,7 @@ import {
     PECHARUNT_REVISIT,
     DARKRAI_MOUTH,
     CHIME_LOST_AND_FOUND,
+    ACT4_KEEPER_SCENES,
 } from '../../../core/scenes/dungeon/keeper-scenes.act4';
 import {
     ACT3_SQUARE_CAST,
@@ -1059,6 +1062,82 @@ const KEEPER_REVISITS: ScriptSection = {
     id: 'keeper-revisits',
     title: 'Keeper revisits',
     scenes: keeperRevisitScenes(),
+};
+
+/**
+ * Where each off-story pair and each beatless optional Keeper lives (#3355),
+ * by its spec-name prefix (`HO_OH_WILD_FIRST` → HO_OH, `REGIROCK_FIRST` →
+ * REGIROCK). The species is the reader's nameplate.
+ */
+const OFF_STORY_HOMES: Readonly<Record<string, { species: string; dungeonId: string }>> = {
+    HO_OH: { species: 'Ho-Oh', dungeonId: 'mt-faraway' },
+    CELEBI: { species: 'Celebi', dungeonId: 'purity-forest' },
+    REGIROCK: { species: 'Regirock', dungeonId: 'aegis-cave-rock' },
+    REGICE: { species: 'Regice', dungeonId: 'aegis-cave-ice' },
+    REGISTEEL: { species: 'Registeel', dungeonId: 'aegis-cave-steel' },
+    LATIAS: { species: 'Latias', dungeonId: 'pitfall-valley' },
+    LATIOS: { species: 'Latios', dungeonId: 'northern-range' },
+    KYOGRE: { species: 'Kyogre', dungeonId: 'stormy-sea' },
+    GROUDON: { species: 'Groudon', dungeonId: 'magma-cavern' },
+    RAYQUAZA: { species: 'Rayquaza', dungeonId: 'sky-tower' },
+    JIRACHI: { species: 'Jirachi', dungeonId: 'wish-cave' },
+    DEOXYS: { species: 'Deoxys', dungeonId: 'meteor-cave' },
+    UXIE: { species: 'Uxie', dungeonId: 'foggy-forest' },
+    MESPRIT: { species: 'Mesprit', dungeonId: 'quicksand-cave' },
+    AZELF: { species: 'Azelf', dungeonId: 'crystal-crossing' },
+    DIALGA: { species: 'Dialga', dungeonId: 'temporal-tower' },
+    PALKIA: { species: 'Palkia', dungeonId: 'spacial-rift' },
+    PHIONE: { species: 'Phione', dungeonId: 'miracle-sea' },
+    GIRATINA: { species: 'Giratina', dungeonId: 'world-abyss' },
+    REGIGIGAS: { species: 'Regigigas', dungeonId: 'concealed-ruins' },
+    CRESSELIA: { species: 'Cresselia', dungeonId: 'the-nightmare' },
+    DARKRAI: { species: 'Darkrai', dungeonId: 'dark-crater' },
+    ARCEUS: { species: 'Arceus', dungeonId: 'hidden-land' },
+    SHAYMIN: { species: 'Shaymin', dungeonId: 'sky-peak-summit' },
+    RESHIRAM: { species: 'Reshiram', dungeonId: 'wyvern-hill' },
+    ZEKROM: { species: 'Zekrom', dungeonId: 'far-amp-plains' },
+    KYUREM: { species: 'Kyurem', dungeonId: 'vast-ice-mountain' },
+    CALYREX: { species: 'Calyrex', dungeonId: 'apple-woods' },
+    ENAMORUS: { species: 'Enamorus', dungeonId: 'tiny-meadow' },
+    OKIDOGI: { species: 'Okidogi', dungeonId: 'rock-path' },
+    MUNKIDORI: { species: 'Munkidori', dungeonId: 'side-path' },
+    FEZANDIPITI: { species: 'Fezandipiti', dungeonId: 'forest-path' },
+    OGERPON: { species: 'Ogerpon', dungeonId: 'uproar-forest' },
+    TERAPAGOS: { species: 'Terapagos', dungeonId: 'crystal-cave-depths' },
+    PECHARUNT: { species: 'Pecharunt', dungeonId: 'silent-chasm' },
+};
+
+/** The beatless optional Keepers: a plain first and revisit, no story beat. */
+const BEATLESS_KEEPERS = ['REGIROCK', 'REGICE', 'REGISTEEL', 'DEOXYS'];
+
+/** Every `*_WILD_*` pair and every beatless Keeper's pair, in table order. */
+function offStoryScenes(): ScriptScene[] {
+    const specs = { ...ACT2_KEEPER_SCENES, ...ACT3_KEEPER_SCENES, ...ACT4_KEEPER_SCENES };
+    return Object.entries(specs).flatMap(([name, spec]) => {
+        const match = /^(.+?)(_WILD)?_(FIRST|REVISIT)$/.exec(name);
+        if (!match) return [];
+        const [, prefix, wild, visit] = match;
+        if (!wild && !BEATLESS_KEEPERS.includes(prefix)) return [];
+        const home = OFF_STORY_HOMES[prefix];
+        if (!home) return [];
+        const again = visit === 'REVISIT';
+        const when = wild
+            ? again ? 'every later visit off its story beat' : 'the first visit off its story beat (before the act sends the team, or free play)'
+            : again ? 'every visit after the first win' : 'the first visit';
+        return [{
+            id: `${wild ? 'wild' : 'keeper'}-${prefix.toLowerCase()}-${visit.toLowerCase()}`,
+            title: `${home.species}${wild ? ', off the story' : ''}${again ? ', again' : ''}`,
+            where: `${dungeonName(home.dungeonId)} boss floor, ${when} (${name}).`,
+            dungeonId: home.dungeonId,
+            entries: keeperSceneEntries(spec, home.species),
+        }];
+    });
+}
+
+const OFF_STORY_KEEPERS: ScriptSection = {
+    id: 'off-story-keepers',
+    title: 'Off-story meetings and optional Keepers',
+    scenes: offStoryScenes(),
 };
 
 const GUARDIAN_TEMPLATE: ScriptSection = {
@@ -2095,7 +2174,7 @@ const ACT4: ScriptSection = {
 };
 
 /** The whole story, in order. A later act appends its sections here. */
-export const STORY_SCRIPT: readonly ScriptSection[] = [ACT1_OPENING, SQUARE, ACT1_KEEPERS, KEEPER_REVISITS, GUARDIAN_TEMPLATE, ACT2, ACT3, ACT4];
+export const STORY_SCRIPT: readonly ScriptSection[] = [ACT1_OPENING, SQUARE, ACT1_KEEPERS, KEEPER_REVISITS, OFF_STORY_KEEPERS, GUARDIAN_TEMPLATE, ACT2, ACT3, ACT4];
 
 // ─── reading it ───
 
