@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../helpers/fixtures';
 import { openApp, playFromMenu } from '../helpers/boot';
+import { openHubMenu, hubMenuRow } from '../helpers/hub-menu';
 import { controlsUnderDock } from '../helpers/hud-dock';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 import { leanInto, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
@@ -498,10 +499,73 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
     }, { id: furnitureId, footprint });
 }
 
+/** Phaser frames a held key must have been down before a still walker counts as blocked. */
+const BLOCKED_AFTER_FRAMES = 6;
+/** …and the frames in a row its whole-pixel position must not change. */
+const BLOCKED_STILL_FRAMES = 3;
+/** The runaway bound: a walker this long without stopping never met the collider. */
+const BLOCKED_MAX_FRAMES = 240;
+
+/**
+ * Hold `key` down until a collider stops the walker, and return where it
+ * parked: `leanInto`'s question in ONE in-page wait. The open camp draws a
+ * software-GL frame in ~250ms on two CPUs and a CDP round trip takes ~0.8s
+ * beside it, so `leanInto`'s four to twelve bursts of key down, 220ms,
+ * key up and frame-apart reads cost 7–24s a lean here (two leans into the
+ * house were 43–50s of this test under `taskset -c 0,1`, and the CI run that
+ * timed it out at 180s was in its next lean). This one presses once and
+ * lets go when the page has seen the walker's whole-pixel position hold for
+ * `BLOCKED_STILL_FRAMES` Phaser frames, after it has been held for at least
+ * `BLOCKED_AFTER_FRAMES` (a walker that has not set off yet is not one
+ * against a wall). Bounded by frames, never by a clock.
+ */
+async function holdUntilBlocked(page: Page, key: string, label: string): Promise<{ x: number; y: number }> {
+    // A fresh count, and a walker to count: one round trip, not two.
+    const ready = await page.evaluate(() => {
+        delete (window as any).__campBlocked;
+        return (window as any).__pmdTestApi.playerPos() !== null;
+    });
+    if (!ready) await requirePlayerPos(page, label);
+    await page.keyboard.down(key);
+    let held: { frames: number; still: number; x: number; y: number } | undefined;
+    try {
+        const handle = await page.waitForFunction(({ after, still, max }) => {
+            const api = (window as any).__pmdTestApi;
+            const loop = api.phaserLoop();
+            const at = api.playerPos();
+            if (!loop || !at) return false;
+            const w = window as any;
+            const s = w.__campBlocked ??= { frame: loop.frame, x: at.x, y: at.y, frames: 0, still: 0 };
+            if (loop.frame === s.frame) return false;
+            s.frames += loop.frame - s.frame;
+            s.frame = loop.frame;
+            if (at.x === s.x && at.y === s.y) s.still++;
+            else Object.assign(s, { x: at.x, y: at.y, still: 0 });
+            const done = (s.frames >= after && s.still >= still) || s.frames >= max;
+            return done ? { frames: s.frames, still: s.still, x: s.x, y: s.y } : false;
+        }, { after: BLOCKED_AFTER_FRAMES, still: BLOCKED_STILL_FRAMES, max: BLOCKED_MAX_FRAMES }, { polling: 'raf' });
+        held = (await handle.jsonValue()) as { frames: number; still: number; x: number; y: number };
+    } finally {
+        await page.keyboard.up(key);
+    }
+    if (held.still < BLOCKED_STILL_FRAMES) {
+        throw new Error(`${label}: holding ${key} for ${held.frames} Phaser frames met no collider (last at ${held.x},${held.y})`);
+    }
+    // Where it stood still, key down, against the collider: letting go of
+    // Up there moves it nowhere, so this is also where it rests.
+    return { x: held.x, y: held.y };
+}
+
 test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a yard table, a pickup, and back to 2D', async ({ game }, testInfo) => {
-    // One journey through every camp surface (2D, 3D, house, craft, pickup,
-    // settings, back) on CI's software GL: ~80s alone, so 90s left no room
-    // for four workers' load. The steps keep their own short waits.
+    // One journey through the camp's surfaces (2D, 3D, house, craft, pickup,
+    // back; Settings → Video is the next test) on CI's software GL, where the open camp draws ~4
+    // frames a second whatever its size (vertex-bound: 960x540 and 480x270
+    // both measured 3.6-4.1 fps) and a bare `page.evaluate` takes ~0.8s.
+    // With Settings in it, `leanInto`'s bursts and one read a fact it took
+    // 138s under `taskset -c 0,1` (hub-eu-1 runs this file ~2.2x slower, and
+    // timed it out at 180s in build-sites 41867545624); now ~58s, with
+    // in-page waits (`holdUntilBlocked`) and merged reads. Keep its round
+    // trips few.
     test.setTimeout(180_000);
     const { page } = game;
     await game.skipWithoutAssets();
@@ -545,12 +609,23 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     // (`guessGraphicsPreset`), which the probe reports as Light. At Full, CI's `--disable-gpu` SwiftShader drew
     // the camp's first frame (3.43M triangles, a shadow map, the AO pass)
     // and no second one in ten seconds (build-sites 41583704764).
-    const drawn = await camp3dState();
+    // One read for the four facts: beside the camp on a software rasteriser
+    // every round trip is ~0.8s.
+    const opened = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        return {
+            drawn: api.camp3d?.state() ?? null,
+            prefs: api.campRendererPreference.state(),
+            stored: localStorage.getItem('pmd:camp-renderer'),
+            phaserRunning: api.phaserLoop().running,
+        };
+    });
+    const drawn = opened.drawn;
     if (/swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '')) expect(drawn?.quality, `Auto on ${drawn?.gpu}`).toBe('light');
-    expect(await prefs()).toMatchObject({ renderer: '3d', open: true });
-    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('3d');
+    expect(opened.prefs).toMatchObject({ renderer: '3d', open: true });
+    expect(opened.stored).toBe('3d');
     // Phaser keeps stepping (the walker lives there) behind its hidden canvas.
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
+    expect(opened.phaserRunning).toBe(true);
     const shotFrom = { at: Date.now(), frames: drawn?.frames ?? 0 };
     await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
         message: 'the camp draws a non-blank WebGL canvas',
@@ -565,35 +640,58 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     await expect(dock.getByRole('button', { name: '2D view', exact: true })).toBeVisible();
 
     // ── The camera's stop turn, on its real key.
-    const turnKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['camp3d.camera-turn-right'].keys[0]);
-    const stop = await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().stop);
+    const { turnKey, stop } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        return { turnKey: api.inputBindings()['camp3d.camera-turn-right'].keys[0] as string, stop: api.camp3d.state().stop as number };
+    });
     await page.keyboard.press(turnKey);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().stop)).toBe(stop + 1);
 
     // ── Real arrow keys into the house's foot: beside the doorway gap, Up
     // stops on the house, and stays stopped. The 2D walker is the one
     // simulation; the 3D view draws it.
-    const door = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().door);
-    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), { x: door.x - 18, y: door.y + 24 })).toBe(true);
-    const beside = await requirePlayerPos(page, 'beside the door');
-    const stopped = await leanInto(page, 'ArrowUp', 'walk into the house');
+    const { door, placed: besideDoor, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const door = api.plotBase().door as { x: number; y: number };
+        const placed = api.placeWalker(door.x - 18, door.y + 24) as boolean;
+        return { door, placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(besideDoor).toBe(true);
+    const beside = at ?? await requirePlayerPos(page, 'beside the door');
+    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk into the house');
     expect(stopped.y).toBeLessThan(beside.y);
     expect(stopped.y).toBeGreaterThan(door.y - 16);
-    expect(await leanInto(page, 'ArrowUp', 'the house still holds')).toEqual(stopped);
+    expect(await holdUntilBlocked(page, 'ArrowUp', 'the house still holds')).toEqual(stopped);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('PlotScene');
 
     // ── E at the yard's Crafting Table: walk up to it, then the real key.
-    const origin = await page.evaluate(() => (window as any).__pmdTestApi.plotBase().yard.origin);
-    const below = { x: origin.x + tableCell.x * 16 + 8, y: origin.y + (tableCell.y + 3) * 16 + 8 };
-    expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y), below)).toBe(true);
-    await leanInto(page, 'ArrowUp', 'walk up to the Crafting Table');
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.homeInteract())).toMatchObject({
+    expect(await page.evaluate(cell => {
+        const api = (window as any).__pmdTestApi;
+        const origin = api.plotBase().yard.origin;
+        return api.placeWalker(origin.x + cell.x * 16 + 8, origin.y + (cell.y + 3) * 16 + 8);
+    }, tableCell)).toBe(true);
+    await holdUntilBlocked(page, 'ArrowUp', 'walk up to the Crafting Table');
+    // The 2D scene's interaction, and the prompt it raised as the 3D view's
+    // chip, in one in-page wait: an `expect.poll` a fact pays its backoff
+    // and a ~0.8s round trip per read.
+    const interact = await page.waitForFunction(() => {
+        const api = (window as any).__pmdTestApi;
+        const interaction = api.homeInteract();
+        const prompt = api.camp3d.state().prompt;
+        return interaction?.verb === 'craft' && prompt !== null ? { interaction, prompt } : false;
+    }, undefined, { polling: 'raf', timeout: 30_000 }).then(async handle => (await handle.jsonValue()) as { interaction: unknown; prompt: string | null }).catch(async error => {
+        throw new Error(`no craft prompt at the table: ${JSON.stringify(await page.evaluate(() => ({
+            interaction: (window as any).__pmdTestApi.homeInteract(),
+            prompt: (window as any).__pmdTestApi.camp3d.state().prompt,
+        })))}\n${String(error)}`);
+    });
+    expect(interact.interaction).toMatchObject({
         // Pressed against the table, the walker's centre may already be in the
         // table's row, so `adjacent` is either; the verb is what matters.
         where: 'yard', furnitureId: 'crafting_table', verb: 'craft', swallowed: false,
     });
     // The prompt the 2D scene raised is the 3D view's chip and the canvas's name.
-    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().prompt)).not.toBeNull();
+    expect(interact.prompt).not.toBeNull();
     await expect(canvas).toHaveAccessibleName(/Current prompt: (?!none)/);
     await page.keyboard.press('e');
     const crafting = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: /Craft/ }) });
@@ -603,9 +701,12 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
 
     // ── One ground pickup, through the scene's real press: gone from the
     // camp, and its line read.
-    const pickups = await page.evaluate(() => (window as any).__pmdTestApi.campPickups());
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
     expect(pickups.length, 'the Forest lays ground pickups').toBeGreaterThan(0);
-    const taken = await page.evaluate(id => (window as any).__pmdTestApi.takeCampPickup(id), pickups[0].id);
     expect(taken).toMatchObject({ ok: true });
     await advanceReadyLine(page);
     expect((await page.evaluate(() => (window as any).__pmdTestApi.campPickups())).map((p: any) => p.id)).not.toContain(pickups[0].id);
@@ -616,39 +717,6 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect(bench.frames).toBeGreaterThan(0);
     expect(bench.drawCalls).toBeGreaterThan(0);
     testInfo.annotations.push({ type: 'camp3d-bench', description: JSON.stringify(bench) });
-
-    // ── Settings → Video (#3531), through the real menu: High, then Low,
-    // and the open camp swaps its model tier live, desktop to phone. Then
-    // Reset to Auto, so the device is left as the reset found it.
-    const graphics = () => page.evaluate(() => {
-        const state = (window as any).__pmdTestApi.camp3d.state();
-        return { preset: state.graphics.preset, tier: state.graphics.settings?.modelTier, libraryTier: state.models?.tier };
-    });
-    const settingsRow = page.locator('app-hub-menu button.menu-item', { hasText: /^\s*Settings\s*$/ });
-    await expect(async () => {
-        if (!(await settingsRow.isVisible())) await page.keyboard.press('Tab');
-        await expect(settingsRow).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 30_000 });
-    await settingsRow.click();
-    const quality = page.getByRole('radiogroup', { name: 'Quality' });
-    // High builds the desktop model library, which on a software rasteriser
-    // (CI's --disable-gpu) blocks the page for minutes under four workers —
-    // build-sites 41612399282 and 41617192317 timed out there, the second
-    // unable even to click Low afterwards. Auto never picks High on software
-    // GL, so a player there never sees that build; check High with a GPU only.
-    const software = /swiftshader|llvmpipe|software/i.test(drawn?.gpu ?? '');
-    if (!software) {
-        await quality.getByRole('radio', { name: 'High', exact: true }).check();
-        await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
-    }
-    await quality.getByRole('radio', { name: 'Low', exact: true }).check();
-    await expect.poll(graphics).toEqual({ preset: 'low', tier: 'phone', libraryTier: 'phone' });
-    expect(JSON.parse(await page.evaluate(() => localStorage.getItem('pmd:graphics') ?? '{}'))).toMatchObject({ mode: 'low' });
-    await page.getByRole('button', { name: 'Reset to Auto', exact: true }).click();
-    await expect(quality.getByRole('radio', { name: 'Auto', exact: true })).toBeChecked();
-    // Settings closes from its header X since the Close-only footers went (#3392).
-    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).click();
-    await expect(quality).toBeHidden();
 
     // ── "2D view": back to the painted camp, remembered, Phaser awake.
     const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);
@@ -661,4 +729,80 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame)).toBeGreaterThan(frameBefore);
     expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game-container > canvas')?.style.visibility ?? '')).not.toBe('hidden');
     await expect(dock.getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
+});
+
+/**
+ * Open the Forest camp (tier 1) and its 3D view by its real key, and wait
+ * for a second drawn frame: the start of a camp test whose subject is past
+ * the opening, which the journey above asserts.
+ */
+async function openForestCamp3d(page: Page): Promise<{ gpu: string | null }> {
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        api.pickTerrain('forest');
+        await api.setHomeTier(1);
+        await api.openPlot();
+    });
+    await page.waitForFunction(
+        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.houseDrawn,
+        undefined,
+        { timeout: 60_000 },
+    );
+    await waitForPlayerControl(page);
+    // J is taken once the camp OFFERS 3D, as the journey checks first.
+    await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state().offered)).toBe(true);
+    await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Forest Clearing in three dimensions/ });
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    return page.waitForFunction(() => {
+        const state = (window as any).__pmdTestApi.camp3d?.state();
+        return state && state.frames > 1 ? { gpu: state.gpu ?? null } : false;
+    }, undefined, { polling: 'raf', timeout: 30_000 }).then(async handle => (await handle.jsonValue()) as { gpu: string | null });
+}
+
+test('Settings → Video swaps the open camp\'s model tier live, then Reset to Auto', async ({ game }) => {
+    // Its own test since 2026-11-04: inside the journey above, even with
+    // that journey's round trips cut, the two ran ~80s under `taskset -c 0,1`,
+    // ~175s of its 180s on hub-eu-1 (build-sites 41867545624 timed out). This
+    // half takes ~30s; the warm reset between them is a few seconds and no
+    // page boot.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    const drawn = await openForestCamp3d(page);
+
+    // ── Settings → Video (#3531), through the real menu: High, then Low,
+    // and the open camp swaps its model tier live, desktop to phone. Then
+    // Reset to Auto, so the device is left as the reset found it.
+    const graphics = () => page.evaluate(() => {
+        const state = (window as any).__pmdTestApi.camp3d.state();
+        return { preset: state.graphics.preset, tier: state.graphics.settings?.modelTier, libraryTier: state.models?.tier };
+    });
+    // Tab toggles the menu, so it is opened on the menu's own state
+    // (`openHubMenu`), never pressed again because a slow frame had not
+    // painted it within a second. Inside Settings the controls are driven
+    // by keyboard, as a pad or keyboard player drives them: beside the open
+    // camp a click's actionability checks cost ~3.5s each, a key press ~1s.
+    await openHubMenu(page);
+    await hubMenuRow(page, 'Settings').click();
+    const quality = page.getByRole('radiogroup', { name: 'Quality' });
+    // High builds the desktop model library, which on a software rasteriser
+    // (CI's --disable-gpu) blocks the page for minutes under four workers —
+    // build-sites 41612399282 and 41617192317 timed out there, the second
+    // unable even to click Low afterwards. Auto never picks High on software
+    // GL, so a player there never sees that build; check High with a GPU only.
+    const software = /swiftshader|llvmpipe|software/i.test(drawn.gpu ?? '');
+    if (!software) {
+        await quality.getByRole('radio', { name: 'High', exact: true }).check();
+        await expect.poll(graphics).toEqual({ preset: 'high', tier: 'desktop', libraryTier: 'desktop' });
+    }
+    await quality.getByRole('radio', { name: 'Low', exact: true }).press('Space');
+    await expect.poll(graphics).toEqual({ preset: 'low', tier: 'phone', libraryTier: 'phone' });
+    expect(JSON.parse(await page.evaluate(() => localStorage.getItem('pmd:graphics') ?? '{}'))).toMatchObject({ mode: 'low' });
+    await page.getByRole('button', { name: 'Reset to Auto', exact: true }).press('Enter');
+    await expect(quality.getByRole('radio', { name: 'Auto', exact: true })).toBeChecked();
+    // Settings closes from its header X since the Close-only footers went (#3392).
+    await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).press('Enter');
+    await expect(quality).toBeHidden();
 });

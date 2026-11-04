@@ -456,6 +456,11 @@ export class RestaurantScene extends DistrictScene {
         this.pendingWatch = visit.pendingWatch;
     }
 
+    /** The café's furniture is the plot's catalogue, under the same keys. */
+    protected override extraTexturePrefixes(): readonly string[] {
+        return ['furniture-'];
+    }
+
     protected override onDistrictPreload(): void {
         // The stove's animated strip is an `objects/` atlas (404-tolerant).
         this.sheetLoader.preloadManifests(this, ['objects']);

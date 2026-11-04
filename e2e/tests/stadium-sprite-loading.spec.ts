@@ -1,5 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { APIResponse, Page, Route } from '@playwright/test';
+import { processAssetMirror } from '../helpers/asset-mirror';
 import { enterNorth } from '../helpers/boot';
 import { nextFrame } from '../helpers/walk';
 import type { StadiumSpeciesLoads, StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/core/services/test-api/stadium-sprite-diagnostics';
@@ -23,7 +24,9 @@ const ATLAS = /\/sprites\/0311\/.*-(Anim|Shadow)\.(png|json)(?:\?|$)/;
  * (deploy run 39845957888), the loader rightly hid the
  * failed atlas, and the reveal below waited out its 10s for a body that was
  * never coming. The bytes, the loader's timing and every assertion are the
- * same; a failure of the fetch itself now fails as itself, by URL. */
+ * same; a failure of the fetch itself now fails as itself, by URL. The
+ * fetch is the worker's asset mirror's (`asset-mirror-core.ts`), which
+ * answers a network error or a 5xx with its disk copy. */
 class AtlasBarrier {
     private readonly held = new Set<{ route: Route; finish: () => void }>();
     readonly requests: string[] = [];
@@ -40,6 +43,16 @@ class AtlasBarrier {
         });
     };
     private async complete(route: Route): Promise<void> {
+        // A release goes through the worker's CDN mirror like every other
+        // asset request, so a CDN blip at the moment of release (build-sites
+        // run 41867545624: `route.fetch: read ECONNRESET` on
+        // `Charge-Shadow.json`) gets the disk copy instead of failing the
+        // case. Only `PMD_E2E_ASSETS=live` fetches here by itself.
+        const mirror = processAssetMirror();
+        if (this.mode === 'release' && mirror) {
+            await mirror.handle(route);
+            return;
+        }
         let response: APIResponse | undefined;
         if (this.mode === 'release') {
             const url = route.request().url();
