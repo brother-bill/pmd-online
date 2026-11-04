@@ -11,16 +11,16 @@ import {
 } from '../../../../core/services/party/party-invite.service';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { ZosmaRowComponent } from '../zosma-row/zosma-row.component';
-import { locationKeyFor } from '../../../config/scene-registry';
-import { buildWorldRosterRows, type WorldRosterRow } from './world-roster-rows';
+import { getRegion } from '../../../config/regions.config';
+import { buildWorldRosterRows, worldRoomLabelKey, type WorldRosterPresence, type WorldRosterRow } from './world-roster-rows';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The world roster (doc 50 §7a.2, §10.3, §13 `roster`): everyone in this
  * world, in any room or away, by pseudonym.
  *
- * Each row says where they are — a town room, "away — Tiny Woods", or "at
- * home" — with their party tag (colour AND a shape and letter, never colour
+ * Each row says where they are — a town room, "away — Tiny Woods", "away
+ * (Friend Area)" or a region for a known zone, or "at home" — with their party tag (colour AND a shape and letter, never colour
  * alone), "Your party" for our own party (through `wid`, so a tag collision
  * cannot make a stranger look like a teammate), and a Mute & hide toggle on
  * every stranger. Muting reuses the chat mute list, keyed on the name we see,
@@ -236,6 +236,13 @@ export class WorldRosterDialogComponent {
     };
 
     protected readonly rows = computed(() => {
+        const selfId = this.session.worldSelfId();
+        const self = this.session.localPresence();
+        const presence = new Map<string, WorldRosterPresence>();
+        for (const peer of this.session.peers()) {
+            if (peer.wid) presence.set(peer.wid, peer);
+        }
+        if (selfId !== null) presence.set(selfId, self);
         const rows = buildWorldRosterRows({
             roster: this.session.worldRoster(),
             selfId: this.session.worldSelfId(),
@@ -246,6 +253,7 @@ export class WorldRosterDialogComponent {
                     .filter(wid => wid !== ''),
             ),
             isMuted: alias => this.chat.isMuted(alias),
+            presenceOf: id => presence.get(id),
         });
         // Opened from the dungeon gate's Invite (doc 69 §13 Q3): only the
         // players you can ask along, never yourself or your own party.
@@ -258,9 +266,13 @@ export class WorldRosterDialogComponent {
 
     protected whereText(row: WorldRosterRow): string {
         switch (row.where.kind) {
-            case 'room': {
-                const key = locationKeyFor(row.where.room);
-                return key ? this.t(key) : row.where.room;
+            case 'room':
+                return this.t(worldRoomLabelKey(row.where.room));
+            case 'zone': {
+                // On a region map or in a friend area: out of town, not at home.
+                const region = row.where.placeKey ? getRegion(row.where.placeKey) : undefined;
+                const place = region ? this.t(`${region.keyBase}.name`) : this.t('story.party.location.zone');
+                return this.t('story.zosma.roster.away', { dungeon: place });
             }
             case 'away':
                 return row.where.dungeonName === null

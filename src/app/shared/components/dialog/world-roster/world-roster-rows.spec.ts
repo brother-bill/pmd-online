@@ -1,7 +1,10 @@
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { partyTag } from '../../../lib/multiplayer/party-tag';
 import { partyTagMark } from '../../../config/party-tag.config';
-import { buildWorldRosterRows, type WorldRosterInput } from './world-roster-rows';
+import { buildWorldRosterRows, ROOM_FALLBACK_KEY, worldRoomLabelKey, type WorldRosterInput } from './world-roster-rows';
+import en from '../../../../../../public/i18n/en.json';
+import es from '../../../../../../public/i18n/es.json';
+import ja from '../../../../../../public/i18n/ja.json';
 
 /** The world roster's rows (doc 50 §7a.3, §10.3, §13 `roster`). */
 
@@ -71,5 +74,57 @@ describe('world roster rows', () => {
     it('has no self row before welcome, and no party outside one', () => {
         const list = rows({ selfId: null, partyWorldIds: new Set() });
         expect(list.some(r => r.isSelf || r.yourParty)).toBe(false);
+    });
+
+    it('reads a known zone as out of town, never at home (the relay puts a zone in no room)', () => {
+        const presenceOf = (id: string) =>
+            id === 'mate' ? { location: 'zone', placeKey: 'the-sealed-coast' }
+                : id === 'home' ? { location: 'zone' }
+                    : undefined;
+        const zoned = rows({
+            roster: [ME, { ...MATE, away: undefined }, HOMEBODY],
+            presenceOf,
+        });
+        expect(zoned.find(r => r.id === 'mate')!.where).toEqual({ kind: 'zone', placeKey: 'the-sealed-coast' });
+        expect(zoned.find(r => r.id === 'home')!.where).toEqual({ kind: 'zone', placeKey: null });
+        // A room or an away marker still wins over what presence says.
+        expect(rows({ presenceOf: () => ({ location: 'zone' }) }).find(r => r.id === 'x')!.where.kind).toBe('room');
+        expect(rows({ presenceOf: () => ({ location: 'zone' }) }).find(r => r.id === 'mate')!.where.kind).toBe('away');
+        // A plot is still home.
+        expect(rows({ presenceOf: () => ({ location: 'plot' }) }).find(r => r.id === 'home')!.where).toEqual({ kind: 'home' });
+    });
+
+    it('carries a room key this contract does not list yet (a region room) through untouched', () => {
+        const wide = { id: 'r', alias: 'Keen Lotad #0101', room: 'region:the-sealed-coast' } as unknown as WorldRosterEntry;
+        expect(rows({ roster: [wide] })[0].where).toEqual({ kind: 'room', room: 'region:the-sealed-coast' });
+    });
+});
+
+describe('worldRoomLabelKey', () => {
+    const lookup = (pack: unknown, key: string): unknown =>
+        key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], pack);
+
+    it('names a town room by its location key', () => {
+        expect(worldRoomLabelKey('hub')).toBe('story.party.location.hub');
+        expect(worldRoomLabelKey('restaurant')).toBe('story.party.location.restaurant');
+    });
+
+    it('names a region room by the region, in every pack', () => {
+        const key = worldRoomLabelKey('region:the-sealed-coast');
+        expect(key).toBe('dungeon_select.region.the-sealed-coast.name');
+        for (const pack of [en, es, ja]) {
+            const name = lookup(pack, key);
+            expect(typeof name).toBe('string');
+            expect(name).not.toBe('');
+        }
+        expect(lookup(es, key)).not.toBe(lookup(en, key));
+        expect(lookup(ja, key)).not.toBe(lookup(en, key));
+    });
+
+    it('falls back to a real label, never the raw key, for a room or region it cannot name', () => {
+        expect(worldRoomLabelKey('region:nowhere')).toBe(ROOM_FALLBACK_KEY);
+        expect(worldRoomLabelKey('rooftop')).toBe(ROOM_FALLBACK_KEY);
+        expect(worldRoomLabelKey('')).toBe(ROOM_FALLBACK_KEY);
+        for (const pack of [en, es, ja]) expect(typeof lookup(pack, ROOM_FALLBACK_KEY)).toBe('string');
     });
 });

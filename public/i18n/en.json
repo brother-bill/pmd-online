@@ -8784,7 +8784,8 @@
                 "away-somewhere": "away (in a dungeon)",
                 "home": "at home",
                 "mute": "Mute & hide",
-                "mute-aria": "Mute and hide {{name}}"
+                "mute-aria": "Mute and hide {{name}}",
+                "exploring": "out exploring"
             },
             "invite": {
                 "button": "Invite",

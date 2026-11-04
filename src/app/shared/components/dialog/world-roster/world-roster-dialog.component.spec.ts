@@ -41,7 +41,10 @@ class FakeSession {
         { id: 'home', alias: 'Calm Squirtle #0007', room: null },
         { id: 'x', alias: 'Bold Mudkip #0420', room: 'north' },
     ]);
-    readonly peers = signal([{ peerId: 'p1', wid: 'mate' }]);
+    readonly peers = signal<{ peerId: string; wid?: string; location?: string; placeKey?: string }[]>([
+        { peerId: 'p1', wid: 'mate' },
+    ]);
+    readonly localPresence = signal<{ location?: string; placeKey?: string }>({ location: 'hub' });
     joinWorld = vi.fn();
     leaveWorld = vi.fn();
 }
@@ -204,5 +207,40 @@ describe('WorldRosterDialogComponent', () => {
         fixture.detectChanges();
         expect(root.querySelector('li.row')).toBeNull();
         expect(root.querySelector('.notice')?.textContent).toContain('story.zosma.roster.not-in');
+    });
+
+    it('names a room this build does not list (a region room) without crashing or showing the key', async () => {
+        const { fixture, session, rowOf } = await setup();
+        session.worldRoster.set([
+            ...session.worldRoster(),
+            { id: 'r', alias: 'Keen Lotad #0101', room: 'region:the-sealed-coast' } as unknown as WorldRosterEntry,
+            { id: 'q', alias: 'Odd Natu #0102', room: 'region:nowhere' } as unknown as WorldRosterEntry,
+        ]);
+        fixture.detectChanges();
+        expect(rowOf('Keen Lotad').querySelector('.where')?.textContent?.trim()).toBe(
+            'dungeon_select.region.the-sealed-coast.name',
+        );
+        expect(rowOf('Odd Natu').querySelector('.where')?.textContent?.trim()).toBe('story.zosma.roster.exploring');
+    });
+
+    it('reads a party-mate or ourselves in a zone as away, not at home', async () => {
+        const { fixture, session, rowOf } = await setup();
+        session.worldRoster.set([
+            { id: 'me', alias: 'Quiet Eevee #0001', room: null, pt: TAG },
+            { id: 'mate', alias: 'Brave Charizard #4821', room: null, pt: TAG },
+            { id: 'home', alias: 'Calm Squirtle #0007', room: null },
+        ]);
+        session.localPresence.set({ location: 'zone' });
+        session.peers.set([{ peerId: 'p1', wid: 'mate', location: 'zone', placeKey: 'the-sealed-coast' }]);
+        fixture.detectChanges();
+        expect(rowOf('Quiet Eevee').querySelector('.where')?.textContent).toContain(
+            'story.zosma.roster.away {"dungeon":"story.party.location.zone"}',
+        );
+        expect(rowOf('Brave Charizard').querySelector('.where')?.textContent).toContain(
+            'story.zosma.roster.away {"dungeon":"dungeon_select.region.the-sealed-coast.name"}',
+        );
+        expect(rowOf('Brave Charizard').querySelector('.where')?.textContent).not.toContain('story.zosma.roster.home');
+        // A stranger's entry says nothing more than "no room", so it stays home.
+        expect(rowOf('Calm Squirtle').querySelector('.where')?.textContent).toContain('story.zosma.roster.home');
     });
 });

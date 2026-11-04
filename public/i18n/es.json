@@ -97,7 +97,7 @@
         "status_raid": "Incursión activa",
         "status_raid_claimed": "Incursión reclamada",
         "region_band": "Región",
-        "region_band_shut": "Rumor",
+        "region_band_shut": "Rumores",
         "route_band": "Ruta",
         "route_band_shut": "Ruta cerrada",
         "group_open": "{{open}} de {{total}} abiertas",
@@ -6955,7 +6955,8 @@
                 "away-somewhere": "fuera (en una mazmorra)",
                 "home": "en casa",
                 "mute": "Silenciar y ocultar",
-                "mute-aria": "Silenciar y ocultar a {{name}}"
+                "mute-aria": "Silenciar y ocultar a {{name}}",
+                "exploring": "explorando"
             },
             "invite": {
                 "button": "Invitar",
@@ -10077,5 +10078,32 @@
         "full": "Arte completo",
         "portraitOnly": "Solo retrato: aparece como Sustituto en las mazmorras hasta que SpriteCollab añada sus sprites",
         "none": "Aún sin arte: faltan el retrato y los sprites"
+    },
+    "set_out": {
+        "tab": {
+            "regions": {
+                "name": "Regiones",
+                "detail": "{{count}} por visitar"
+            }
+        },
+        "empty": {
+            "regions": "Todavía ninguna región tiene un mapa que visitar."
+        },
+        "detail": {
+            "kicker": {
+                "region": "Región"
+            }
+        },
+        "regions": {
+            "blurb_open": "Recorre sus caminos o parte hacia uno de sus lugares.",
+            "band_map": "Mapa abierto",
+            "band_no_map": "Aún sin mapa",
+            "visit_line": "Pasea por {{region}} con todos los que están allí.",
+            "no_map_line": "Esta región aún no tiene un mapa que recorrer. Sus lugares están abiertos desde la lista.",
+            "visit": "Visitar {{region}}",
+            "visit_aria": "Visitar {{region}}: ir a su mapa",
+            "browse": "Entrar en una mazmorra",
+            "browse_aria": "Entrar en una mazmorra de {{region}}: mostrar sus lugares"
+        }
     }
 }

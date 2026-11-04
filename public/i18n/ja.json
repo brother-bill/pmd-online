@@ -6955,7 +6955,8 @@
                 "away-somewhere": "おでかけちゅう（ダンジョン）",
                 "home": "いえに いる",
                 "mute": "ミュートして かくす",
-                "mute-aria": "{{name}}を ミュートして かくす"
+                "mute-aria": "{{name}}を ミュートして かくす",
+                "exploring": "たんけんちゅう"
             },
             "invite": {
                 "button": "さそう",
@@ -10077,5 +10078,32 @@
         "full": "グラフィックあり",
         "portraitOnly": "顔グラのみ：SpriteCollab にドット絵が入るまで、ダンジョンでは みがわりの姿で登場します",
         "none": "グラフィック準備中：顔グラもドット絵もまだありません"
+    },
+    "set_out": {
+        "tab": {
+            "regions": {
+                "name": "地方",
+                "detail": "訪れられる場所 {{count}}か所"
+            }
+        },
+        "empty": {
+            "regions": "訪れられるマップのある地方は、まだない。"
+        },
+        "detail": {
+            "kicker": {
+                "region": "地方"
+            }
+        },
+        "regions": {
+            "blurb_open": "道を歩いてまわるか、この地方の場所へ出発しよう。",
+            "band_map": "マップ開放中",
+            "band_no_map": "マップはまだない",
+            "visit_line": "{{region}}を、そこにいるみんなと歩きまわろう。",
+            "no_map_line": "この地方には、まだ歩けるマップがない。ここの場所はリストから選べる。",
+            "visit": "{{region}}へ行く",
+            "visit_aria": "{{region}}へ行く：マップへ移動",
+            "browse": "ダンジョンに入る",
+            "browse_aria": "{{region}}のダンジョンに入る：場所を表示"
+        }
     }
 }
