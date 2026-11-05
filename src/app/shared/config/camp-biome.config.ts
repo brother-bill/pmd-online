@@ -66,12 +66,19 @@ export interface CampBiome {
         readonly rockColour: number;
         readonly moss: boolean;
         /**
-         * Inside the camp a rock stands only where the bank runs this many of
-         * its scales out from its foot each way: a boulder never overhangs
-         * ground the walker stands on. 0 skips the check (the Forest's small
+         * Inside the camp a rock or a bush stands only where the bank runs
+         * this many of its scales out from its foot each way: neither ever
+         * overhangs ground the walker stands on. 0 skips the check (the Forest's small
          * rocks, as placed before the table).
          */
         readonly bankFootprint: number;
+        /**
+         * Off the camp's edge on the camera's side (`forest.view.toward`), no
+         * rock or bush within this many units: a walled camp's boulders and
+         * shrubs never stand between the lens and the walker. 0 keeps the
+         * Forest's scatter.
+         */
+        readonly viewClear: number;
     };
     readonly grass: { readonly share: number };
     readonly look: {
@@ -84,7 +91,7 @@ export interface CampBiome {
 const FOREST: CampBiome = {
     world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1 },
     forest: CAMP_3D.forest,
-    cover: { ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0 },
+    cover: { ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
     grass: { share: 1 },
     look: { times: CAMP_3D.look.times, fog: CAMP_3D.look.fog },
 };
@@ -106,10 +113,12 @@ const CAVESTOP: CampBiome = {
         hills: { ...CAMP_3D.world.hills, amplitude: 1.6, detailAmplitude: 0.45 },
         rim: { from: 0, to: 20, power: 1.1, height: 13, campRadius: 8 },
         edgeBand: 3.2,
-        // The painting: a bright green hollow, a pale stone ring, blue-grey slate.
+        // The painting: a bright green hollow, worn earth, blue-grey slate.
+        // Darker than the painting's pale stone: in the slice's light a pale
+        // slope reads as fog, not rock.
         colours: {
             grassA: 0x4f9a3e, grassB: 0x78b84e, grassDry: 0x9cb35a,
-            dirtA: 0xc9c9b4, dirtB: 0xaeb09c, rock: 0x8e9ea4, mud: 0x5c5a48, sand: 0xb0a88e,
+            dirtA: 0xa8916c, dirtB: 0x8c7a5c, rock: 0x6c7c84, mud: 0x5c5a48, sand: 0xb0a88e,
         },
         rockSlope: 0.12,
         brightness: 0.09,
@@ -117,7 +126,9 @@ const CAVESTOP: CampBiome = {
     forest: {
         ...CAMP_3D.forest,
         variants: { oaks: 0, conifers: 2 },
-        density: { nearWithin: 6, near: 0.18, midWithin: 22, mid: 0.32, far: 0.42 },
+        // None on the ring or just past it (the painting has tufts of green
+        // there, not trees); a thin wood on the rim's top, past 6 units.
+        density: { nearWithin: 6, near: 0, midWithin: 22, mid: 0.3, far: 0.42 },
         palettes: {
             conifers: [[0x1d4a3c, 0x356f4a, 0x6f9e58], [0x234a40, 0x3d7650, 0x7aa65e]],
             bushes: [[0x23503a, 0x3f8040, 0x7aae4c], [0x2a5444, 0x4a8a46, 0x8cb856], [0x2f5a3a, 0x548c3e, 0x96b852]],
@@ -125,7 +136,9 @@ const CAVESTOP: CampBiome = {
     },
     cover: {
         ...CAMP_3D.cover,
-        flowerPatches: 14,
+        // The cover crowds the ring: within 24 units of the camp's centre.
+        reach: 24,
+        flowerPatches: 6,
         ferns: 520,
         bushes: 140,
         rocks: 420,
@@ -134,18 +147,18 @@ const CAVESTOP: CampBiome = {
         rockScale: { min: 0.35, spread: 0.85 },
         rockColour: 0x9aa8ae,
         moss: true,
-        bankFootprint: 1.4,
+        bankFootprint: 2.2,
+        viewClear: 9,
     },
     grass: { share: 0.7 },
     look: {
-        // A cooler, deeper sky over the hollow, a darker bounce off the
-        // rock, and the fog closing a little nearer, so the walls read.
+        // A cooler, deeper sky over the hollow and a darker bounce off the rock.
         times: {
             day: { ...CAMP_3D.look.times.day, hemiGround: 0x6e6a58, horizon: 0xbcd0d4, zenith: 0x5f93cf },
             golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x7a6a50, horizon: 0xc0c6cc },
             night: CAMP_3D.look.times.night,
         },
-        fog: { ...CAMP_3D.look.fog, nearCap: 20 },
+        fog: CAMP_3D.look.fog,
     },
 };
 

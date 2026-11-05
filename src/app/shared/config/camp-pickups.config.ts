@@ -26,7 +26,7 @@ import type { TerrainId } from './terrain-registry';
  *    always tell them apart.
  *
  * `camp-pickups.config.spec.ts` holds every row to those rules. A terrain
- * with no row has no pickups; only Forest is authored so far.
+ * with no row has no pickups; Forest and Cave Stop are authored so far.
  */
 
 /** One authored pickup spot. */
@@ -52,6 +52,13 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
         // The south-west clearing below the yard, two spots apart.
         { id: 'twig-pile', x: 160, y: 360, itemId: 'twigs', qty: 2 },
         { id: 'tall-grass', x: 216, y: 408, itemId: 'plant_fiber', qty: 2 },
+    ],
+    cavestop: [
+        // The stone ring along the west wall, beside the yard's left edge.
+        { id: 'fallen-branch', x: 96, y: 240, itemId: 'wood', qty: 1 },
+        // The south-west of the hollow, under the rocks, then the green by the south path.
+        { id: 'twig-pile', x: 112, y: 400, itemId: 'twigs', qty: 2 },
+        { id: 'tall-grass', x: 200, y: 424, itemId: 'plant_fiber', qty: 2 },
     ],
 };
 

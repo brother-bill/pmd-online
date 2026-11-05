@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readDistrictMap } from '../../core/scenes/district/district-map';
 import { BALANCE } from '../../shared/config/balance.config';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { CAMP_3D_TERRAINS } from '../../shared/config/camp-3d-pilot.config';
 import { FRIEND_PLOT_SIGNS } from '../../shared/config/friend-plots';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { readGrayPng } from '../../../testing/gray-png';
@@ -13,7 +14,7 @@ import { campYardSquare, decodeCampHeightfield, type GrayImage } from './camp-he
 
 /**
  * The camp heightfield (ticket #3303, step 3): the sampler on hand-made
- * fields, then the committed forest heightmap against the forest's real map
+ * fields, then every pilot camp's committed heightmap against its real map
  * — the yard is level, every point a scene stands something on has a
  * height, and nowhere a walker fits is steeper than `CAMP_3D.maxWalkSlope`.
  */
@@ -112,22 +113,37 @@ describe('campYardSquare', () => {
     });
 });
 
-describe('the committed forest heightmap', () => {
-    const image = readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/forest.png'));
+/**
+ * Each pilot camp's painting size and how many reach cells its clearing
+ * holds at least: a broken flood cannot pass empty. A camp joins
+ * `CAMP_3D_TERRAINS` with a row here, or this table fails to type.
+ */
+const PILOT_MAPS = {
+    forest: { w: 504, h: 552, walkCells: 10_000 },
+    cavestop: { w: 456, h: 456, walkCells: 6_000 },
+} as const satisfies Partial<Record<(typeof CAMP_3D_TERRAINS)[number], { w: number; h: number; walkCells: number }>>;
+
+it('has a map row for every pilot camp', () => {
+    expect(Object.keys(PILOT_MAPS).sort()).toEqual([...CAMP_3D_TERRAINS].sort());
+});
+
+describe.each(Object.entries(PILOT_MAPS))('the committed %s heightmap', (terrain, size) => {
+    const camp = terrain as keyof typeof PILOT_MAPS;
+    const image = readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${camp}.png`));
     const hf = decodeCampHeightfield(image);
-    const map = readDistrictMap(terrainMapJson('forest'));
+    const map = readDistrictMap(terrainMapJson(camp));
     const point = (name: string) => {
         const anchor = map.anchors.get(name);
-        if (!anchor) throw new Error(`forest.json has no ${name} point`);
+        if (!anchor) throw new Error(`${camp}.json has no ${name} point`);
         return anchor;
     };
 
-    it('is one texel per 8 painting px: 63×69 for the 504×552 painting', () => {
-        expect(map.widthPx).toBe(504);
-        expect(map.heightPx).toBe(552);
+    it('is one texel per 8 painting px', () => {
+        expect(map.widthPx).toBe(size.w);
+        expect(map.heightPx).toBe(size.h);
         expect(CAMP_3D.texelPx).toBe(8);
-        expect(image.w).toBe(63);
-        expect(image.h).toBe(69);
+        expect(image.w).toBe(Math.ceil(size.w / 8));
+        expect(image.h).toBe(Math.ceil(size.h / 8));
         expect(hf.widthPx).toBe(map.widthPx);
         expect(hf.heightPx).toBe(map.heightPx);
     });
@@ -155,7 +171,7 @@ describe('the committed forest heightmap', () => {
             point('spawn'),
             point('house'),
             point('sign'),
-            ...FRIEND_PLOT_SIGNS.forest,
+            ...FRIEND_PLOT_SIGNS[camp],
         ];
         expect(points).toHaveLength(6);
         for (const at of points) {
@@ -169,7 +185,7 @@ describe('the committed forest heightmap', () => {
     });
 
     it('is no steeper than CAMP_3D.maxWalkSlope anywhere a walker fits', () => {
-        const grid = reachGrid(terrainObstacles('forest'), point('spawn'));
+        const grid = reachGrid(terrainObstacles(camp), point('spawn'));
         let checked = 0;
         let steepest = 0;
         for (let gy = 0; gy < grid.rows; gy++) {
@@ -185,7 +201,7 @@ describe('the committed forest heightmap', () => {
             }
         }
         // The clearing is most of the map; a broken flood cannot pass empty.
-        expect(checked).toBeGreaterThan(10_000);
+        expect(checked).toBeGreaterThan(size.walkCells);
         expect(steepest).toBeGreaterThan(0);
         expect(steepest).toBeLessThanOrEqual(CAMP_3D.maxWalkSlope);
     });

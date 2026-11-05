@@ -334,26 +334,6 @@
      "visible": true
     },
     {
-     "id": 30,
-     "name": "Assembly",
-     "x": 288,
-     "y": 144,
-     "width": 24,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 31,
-     "name": "Storage",
-     "x": 312,
-     "y": 168,
-     "width": 24,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 32,
      "name": "North_Exit",
      "x": 0,

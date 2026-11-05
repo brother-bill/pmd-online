@@ -42,7 +42,7 @@ describe('CAMP_BIOMES', () => {
         expect(forest.world).toEqual({ ...CAMP_3D.world, hasPond: true, rimCameraSide: 1 });
         // The rocks as `rock()` drew them, scattered at the old scale, unchecked.
         expect(forest.cover).toEqual({
-            ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0,
+            ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
         });
         expect(forest.grass.share).toBe(1);
     });
@@ -96,11 +96,21 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
         expect(named('tree-bark')).toHaveLength(oaks + conifers);
     });
 
-    it('keeps every rock\'s whole footprint clear of the ground a walker reaches, the house boxes in', () => {
+    it('keeps a walled camp\'s boulders and shrubs out of the lens: none just off the camp on the camera\'s side', () => {
+        const gap = biome.cover.viewClear;
+        const inGap = [...footprints('rock'), ...footprints('bush')].filter(rock => {
+            const edge = world.campDistance(rock.x, rock.z);
+            const toward = (rock.z - world.centre.z) / Math.max(Math.hypot(rock.x - world.centre.x, rock.z - world.centre.z), 1e-6);
+            return edge > 0 && edge < gap && toward > biome.forest.view.toward;
+        });
+        expect(inGap).toEqual([]);
+    });
+
+    it.each(['rock', 'bush'])('keeps every %s\'s whole footprint clear of the ground a walker reaches, the house boxes in', kind => {
         const grid = reachGrid(terrainObstacles(terrain), map.anchors.get('spawn')!, undefined, campSolidBoxes(terrain, door));
         const clear = Math.ceil(WALKER_CLEAR_PX / grid.step);
         const px = (value: number) => value / field.worldPerPx;
-        const rocks = footprints('rock').filter(rock => world.campDistance(rock.x, rock.z) === 0);
+        const rocks = footprints(kind).filter(rock => world.campDistance(rock.x, rock.z) === 0);
         let inside = 0;
         const bad: string[] = [];
         for (const rock of rocks) {
@@ -117,7 +127,8 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
                 }
             }
         }
-        expect(inside).toBeGreaterThan(0);
+        // Every pilot camp has rocks on its bank; a bush there is the biome's choice.
+        if (kind === 'rock') expect(inside).toBeGreaterThan(0);
         expect([...new Set(bad)]).toEqual([]);
     });
 });

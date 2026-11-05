@@ -311,7 +311,19 @@ export class CampFoliage {
             this.fernsPlaced.push({ matrix, colour: new THREE.Color().setScalar(0.85 + rng() * 0.3) });
         }
 
-        const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z));
+        // A bush or a boulder inside the camp keeps its footprint on the bank (`bankFootprint`
+        // × its scale each way), so none overhangs ground the walker stands on.
+        const onBankAround = (x: number, z: number, r: number): boolean => r <= 0 || world.campDistance(x, z) > 0
+            || [[r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => world.campDistance(x + dx, z + dz) > 0 || world.onBank(x + dx, z + dz));
+        // Off the camp's edge on the camera's side, a walled camp keeps its boulders and shrubs out of the lens (`viewClear`).
+        const { view } = biome.forest;
+        const inView = (x: number, z: number): boolean => {
+            if (cover.viewClear <= 0) return false;
+            const edge = world.campDistance(x, z);
+            const toward = (z - world.centre.z) / Math.max(Math.hypot(x - world.centre.x, z - world.centre.z), 1e-6);
+            return edge > 0 && edge < cover.viewClear && toward > view.toward;
+        };
+        const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
         (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES).forEach((pal, v) => {
             const geometry = bush(11 + v, pal);
             this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.leaves, bushesAt.length, true, false), true));
@@ -322,6 +334,7 @@ export class CampFoliage {
         for (const [x, z] of bushesAt) {
             const v = Math.floor(rng() * this.bushes.length);
             const s = 0.9 + rng() * 0.9;
+            if (!onBankAround(x, z, s * cover.bankFootprint)) continue;
             const matrix = compose(x, world.heightAt(x, z) - 0.05, z, rng() * Math.PI * 2, s);
             this.bushes[v].setMatrixAt(this.bushMax[v]++, matrix);
             this.bushMatrices[v].push(matrix);
@@ -336,11 +349,7 @@ export class CampFoliage {
         const putRock = (x: number, z: number, s: number, v: number, sink: number, pond: boolean) => {
             this.rockPlaced[v].push({ matrix: compose(x, world.heightAt(x, z) - sink * s, z, rng() * Math.PI * 2, s), pond });
         };
-        // A boulder inside the camp keeps its footprint on the bank (`bankFootprint`
-        // × its scale each way), so none overhangs ground the walker stands on.
-        const onBankAround = (x: number, z: number, r: number): boolean => r <= 0 || world.campDistance(x, z) > 0
-            || [[r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => world.campDistance(x + dx, z + dz) > 0 || world.onBank(x + dx, z + dz));
-        for (const [x, z] of scatter(scaled(cover.rocks), (x, z) => world.pondField(x, z) > 1.05 && world.dirtWeight(x, z) < 0.5 && wild(x, z))) {
+        for (const [x, z] of scatter(scaled(cover.rocks), (x, z) => world.pondField(x, z) > 1.05 && world.dirtWeight(x, z) < 0.5 && wild(x, z) && !inView(x, z))) {
             const s = cover.rockScale.min + rng() * cover.rockScale.spread;
             const v = Math.floor(rng() * 4);
             if (!onBankAround(x, z, s * cover.bankFootprint)) continue;

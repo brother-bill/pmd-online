@@ -12,7 +12,7 @@ import type { TerrainId } from './terrain-registry';
  * A terrain is listed by its registry id, so a camp the registry drops
  * fails `tsc` here rather than silently leaving the pilot on nothing.
  */
-export const CAMP_3D_TERRAINS: readonly TerrainId[] = ['forest'];
+export const CAMP_3D_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop'];
 
 /** Is this camp in the pilot? `terrains` is the shipped list unless a test says otherwise. */
 export function isCamp3dTerrain(id: TerrainId, terrains: readonly TerrainId[] = CAMP_3D_TERRAINS): boolean {
@@ -30,7 +30,7 @@ export function isCamp3dTerrain(id: TerrainId, terrains: readonly TerrainId[] = 
  * is drawn, never solid), and a camp joins it only with its reach specs
  * flooded with the house's boxes in.
  */
-export const PLOT_PROP_COLLIDER_TERRAINS: readonly TerrainId[] = ['forest'];
+export const PLOT_PROP_COLLIDER_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop'];
 
 /** Are this camp's props solid? `terrains` is the shipped list unless a test says otherwise. */
 export function hasPlotPropColliders(
