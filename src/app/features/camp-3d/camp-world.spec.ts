@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { EXTERIOR_ID } from '../../shared/lib/home/placement';
 import { campTestField, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
+import { campBiome } from '../../shared/config/camp-biome.config';
 import { campWorld } from './camp-world';
 
 /**
@@ -98,5 +99,51 @@ describe('campWorld', () => {
         const bare = campWorld(field, { yard: null, yardOrigin: FLAT_YARD_ORIGIN });
         expect(bare.yard).toBeNull();
         expect(bare.dirtWeight(4.5, 4.5)).toBeLessThan(world.dirtWeight(4.5, 4.5));
+    });
+});
+
+describe('campWorld with a drop (the Cliff\'s, doc 67 §14.7)', () => {
+    // A lip across the test field at y 200 px, stepping to 240 px east of x 160.
+    const drop = {
+        lip: [[0, 200], [158, 200], [162, 240], [320, 240]] as const,
+        depth: 9,
+        face: 64,
+        clouds: { below: 7.5, colour: 0xffffff, shade: 0xb8c8dc, drift: 0.15 },
+    };
+    const config = { ...campBiome('forest').world, drop, trails: [{ points: [[0, 40], [320, 40]] as const, halfWidth: 12 }] };
+    const dropped = campWorld(field, { yard, yardOrigin: FLAT_YARD_ORIGIN }, config);
+
+    it('leaves the ground above the lip as the heightfield, and falls it by the depth past the face, in the camp and out', () => {
+        for (const [px, py] of [[40, 150], [100, 199], [200, 230], [300, 100]]) {
+            expect(dropped.fallAt(px * wpp, py * wpp)).toBe(0);
+            expect(dropped.heightAt(px * wpp, py * wpp)).toBe(world.heightAt(px * wpp, py * wpp));
+        }
+        expect(dropped.fallAt(100 * wpp, 200 * wpp + 0.01)).toBeLessThan(0.01);
+        expect(dropped.fallAt(100 * wpp, 300 * wpp)).toBeCloseTo(drop.depth, 9);
+        expect(dropped.fallAt(250 * wpp, 310 * wpp)).toBeCloseTo(drop.depth, 9);
+        // Past the camp's south edge and either side, the world round it falls too.
+        for (const [x, z] of [[5, 14], [-6, 12], [16, 12], [5, 40]]) {
+            expect(dropped.fallAt(x, z)).toBeCloseTo(drop.depth, 9);
+            expect(dropped.heightAt(x, z)).toBeCloseTo(world.heightAt(x, z) - drop.depth, 9);
+        }
+        expect(dropped.lipY).toBe(dropped.heightAt(world.centre.x, world.centre.z));
+        expect(world.lipY).toBeNull();
+        expect(world.fallAt(5, 14)).toBe(0);
+    });
+
+    it('falls steadily down the face, never back up, and grows no bank on it', () => {
+        let last = 0;
+        for (let py = 200; py <= 264; py += 2) {
+            const fall = dropped.fallAt(80 * wpp, py * wpp);
+            expect(fall).toBeGreaterThanOrEqual(last - 1e-9);
+            last = fall;
+            expect(dropped.onBank(80 * wpp, (py + 1) * wpp)).toBe(false);
+        }
+    });
+
+    it('colours a trail as bare dirt along its line, and none of it off its width', () => {
+        expect(dropped.dirtWeight(160 * wpp, 40 * wpp)).toBeGreaterThan(0.9);
+        expect(dropped.dirtWeight(160 * wpp, 90 * wpp)).toBeLessThan(world.dirtWeight(160 * wpp, 90 * wpp) + 1e-9);
+        expect(world.dirtWeight(160 * wpp, 40 * wpp)).toBeLessThan(0.5);
     });
 });

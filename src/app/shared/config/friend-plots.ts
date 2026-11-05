@@ -49,7 +49,7 @@ export const FRIEND_PLOT_SLOTS: readonly number[] = Array.from(
 /** Each terrain's three sign points, slot order, in map px. */
 export const FRIEND_PLOT_SIGNS: Readonly<Record<TerrainId, readonly MapPoint[]>> = {
     forest: [{ x: 340, y: 400 }, { x: 284, y: 348 }, { x: 344, y: 264 }],
-    cliff: [{ x: 700, y: 292 }, { x: 644, y: 348 }, { x: 692, y: 404 }],
+    cliff: [{ x: 700, y: 292 }, { x: 640, y: 324 }, { x: 588, y: 296 }],
     cavestop: [{ x: 344, y: 408 }, { x: 396, y: 376 }, { x: 292, y: 384 }],
     snow: [{ x: 440, y: 192 }, { x: 492, y: 248 }, { x: 536, y: 152 }],
     canyon: [{ x: 1060, y: 332 }, { x: 1004, y: 388 }, { x: 1016, y: 296 }],

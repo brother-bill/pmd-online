@@ -52,9 +52,9 @@ export function campGrassShown(settings: Pick<GraphicsSettings, 'foliageDensity'
     return settings.foliageDensity >= CAMP_3D.grass.fromDensity;
 }
 
-/** Grass ground: off the yard's dirt and the path, out of the pond, and in the camp off its tree bank. */
+/** Grass ground: off the yard's dirt and the path, out of the pond, in the camp off its tree bank, and above any drop. */
 export function grassGround(world: CampWorld, x: number, z: number): boolean {
-    return world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12 && !world.onBank(x, z);
+    return world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12 && !world.onBank(x, z) && world.fallAt(x, z) === 0;
 }
 
 /** The whole scatter, at full density: up to `max` tufts within `CAMP_3D.grass.reach` of the camp's centre. */
@@ -82,7 +82,9 @@ export class CampGrass {
     private readonly max: number;
 
     constructor(world: CampWorld, uniforms: FoliageUniforms, options: CampGrassOptions) {
-        const tufts = scatterCampGrass(world, options.seed, Math.max(1, Math.round(CAMP_3D.grass.tufts * (options.share ?? 1))));
+        // A camp with no grass (the Snow's share 0) scatters none, not one.
+        const share = options.share ?? 1;
+        const tufts = scatterCampGrass(world, options.seed, share > 0 ? Math.max(1, Math.round(CAMP_3D.grass.tufts * share)) : 0);
         this.material = grassMaterial(uniforms);
         this.mesh = instanced(grassTuft(9), this.material, tufts.length, false, true);
         this.mesh.name = 'camp-3d-grass';

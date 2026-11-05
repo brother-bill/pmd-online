@@ -26,7 +26,7 @@ import type { TerrainId } from './terrain-registry';
  *    always tell them apart.
  *
  * `camp-pickups.config.spec.ts` holds every row to those rules. A terrain
- * with no row has no pickups; only Forest is authored so far.
+ * with no row has no pickups; Forest, Cave Stop and Spring are authored so far.
  */
 
 /** One authored pickup spot. */
@@ -52,6 +52,46 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
         // The south-west clearing below the yard, two spots apart.
         { id: 'twig-pile', x: 160, y: 360, itemId: 'twigs', qty: 2 },
         { id: 'tall-grass', x: 216, y: 408, itemId: 'plant_fiber', qty: 2 },
+    ],
+    cavestop: [
+        // The stone ring along the west wall, beside the yard's left edge.
+        { id: 'fallen-branch', x: 96, y: 240, itemId: 'wood', qty: 1 },
+        // The south-west of the hollow, under the rocks, then the green by the south path.
+        { id: 'twig-pile', x: 112, y: 400, itemId: 'twigs', qty: 2 },
+        { id: 'tall-grass', x: 200, y: 424, itemId: 'plant_fiber', qty: 2 },
+    ],
+    spring: [
+        // The strip is the yard almost wall to wall, and its north band holds
+        // the signs, the arrival point and the pool's walk-up: the two nodes
+        // lie on the green's south tongue, below the yard, a radius apart.
+        { id: 'fallen-branch', x: 270, y: 578, itemId: 'wood', qty: 1 },
+        { id: 'tall-grass', x: 330, y: 578, itemId: 'plant_fiber', qty: 2 },
+    ],
+    snow: [
+        // A snowfield grows no grass: a branch and a pile of twigs blown
+        // down off the drifts' woods, one each side of the field, beside
+        // the yard and below the snow lumps.
+        { id: 'fallen-branch', x: 152, y: 404, itemId: 'wood', qty: 1 },
+        { id: 'twig-pile', x: 444, y: 404, itemId: 'twigs', qty: 2 },
+    ],
+    garden: [
+        // The path is the yard from the clearing down: the two nodes lie on
+        // its south stretch, below the yard, a radius apart.
+        { id: 'fallen-branch', x: 194, y: 560, itemId: 'wood', qty: 1 },
+        { id: 'tall-grass', x: 212, y: 620, itemId: 'plant_fiber', qty: 2 },
+    ],
+    cliff: [
+        // The ledge's west end, past the yard and clear of the signs east:
+        // a branch under the pines, the long grass a radius on.
+        { id: 'fallen-branch', x: 112, y: 252, itemId: 'wood', qty: 1 },
+        { id: 'tall-grass', x: 180, y: 280, itemId: 'plant_fiber', qty: 2 },
+    ],
+    canyon: [
+        // Over the bridge, west: a branch by the wood's edge, twigs under a
+        // leafless tree's spread, long grass by the south-west plaza.
+        { id: 'fallen-branch', x: 150, y: 412, itemId: 'wood', qty: 1 },
+        { id: 'twig-pile', x: 300, y: 372, itemId: 'twigs', qty: 2 },
+        { id: 'tall-grass', x: 480, y: 360, itemId: 'plant_fiber', qty: 2 },
     ],
 };
 

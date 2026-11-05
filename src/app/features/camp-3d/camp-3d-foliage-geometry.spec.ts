@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, grassTuft, leafClusterPixels, leafClusterTexture,
-    OAK_PALETTES, oak, rock,
+    OAK_PALETTES, oak, rock, solidBush,
 } from './camp-3d-foliage-geometry';
 
 /** The camp's procedural plants and rocks (ticket #3338). */
@@ -78,6 +78,31 @@ describe('foliage builders', () => {
         tree.leaves.computeBoundingBox();
         expect(spruce.leaves.boundingBox!.max.y).toBeGreaterThan(4);
         expect(tree.leaves.boundingBox!.max.y).toBeLessThan(spruce.leaves.boundingBox!.max.y);
+    });
+});
+
+describe('solidBush (the software row\'s hedge)', () => {
+    it('is one opaque mound about a leaf bush\'s size, standing on the ground, shaded dark at the foot to light on top', () => {
+        const pal = BUSH_PALETTES[0];
+        const mound = solidBush(7, pal);
+        mound.computeBoundingBox();
+        const box = mound.boundingBox!;
+        expect(box.min.y).toBeLessThan(0.3);
+        expect(box.max.y).toBeGreaterThan(0.75);
+        expect(box.max.y).toBeLessThan(1.1);
+        expect(box.max.x - box.min.x).toBeGreaterThan(1);
+        expect(box.max.x - box.min.x).toBeLessThan(1.5);
+        const colour = mound.getAttribute('color');
+        const position = mound.getAttribute('position');
+        let low = 0;
+        let high = 0;
+        for (let i = 0; i < position.count; i++) {
+            if (position.getY(i) === box.min.y) low = Math.max(low, colour.getY(i));
+            if (position.getY(i) === box.max.y) high = Math.max(high, colour.getY(i));
+        }
+        expect(high).toBeGreaterThan(low);
+        expect(mound.getAttribute('normal')).toBeDefined();
+        mound.dispose();
     });
 });
 

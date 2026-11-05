@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import type { PlotFacts } from '../../core/services/home/camp-3d-walk.service';
+import { campBiome, type CampBiome } from '../../shared/config/camp-biome.config';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import type { CampHeightfield } from './camp-heightfield';
@@ -39,7 +40,31 @@ export interface CampPond {
     readonly rz: number;
 }
 
-export type CampWorldConfig = typeof CAMP_3D.world;
+/**
+ * A body of water the camp draws (`camp-3d-water.ts`): the west pond, or a
+ * pool inside the camp. `rect` is the box its surface covers, in world
+ * units; the surface shows only where the ground lies below `waterY`.
+ */
+export interface CampWaterBody {
+    readonly id: string;
+    readonly rect: { readonly x: number; readonly z: number; readonly w: number; readonly h: number };
+    readonly waterY: number;
+    /** A pool on the camp's own (authored) ground, rather than the world's pond. */
+    readonly inCamp: boolean;
+}
+
+/**
+ * Inside a pool's rectangle, the shore band in world units: `pondField` is 1
+ * at the waterline, under 1 below it and past 1.25 this far above it (sand,
+ * then grass, the pond's own bands).
+ */
+export const POOL_SHORE_BAND = 0.15;
+
+/** The world rows of a camp's biome (`camp-biome.config.ts`): the Forest's are `CAMP_3D.world`. */
+export type CampWorldConfig = CampBiome['world'];
+
+/** `pondField` everywhere on a camp with no pond: far outside any shore. */
+const NO_POND = 99;
 
 export interface CampWorld {
     readonly field: CampHeightfield;
@@ -49,20 +74,36 @@ export interface CampWorld {
     /** The yard's square in world units, or null with no yard. */
     readonly yard: WorldRect | null;
     readonly pond: CampPond;
+    /** Does this camp's world have its pond? With none, `pondField` is far outside it everywhere. */
+    readonly hasPond: boolean;
     /** The pond's surface height. */
     readonly waterY: number;
+    /** Every body of water drawn: the west pond when the biome has one, then the camp's pools. */
+    readonly waters: readonly CampWaterBody[];
     /** The ground's height at a world point. Equal to the heightfield's inside the camp; continuous across its edge. */
     heightAt(x: number, z: number): number;
     /** How far a world point is outside the camp: 0 on or inside it. */
     campDistance(x: number, z: number): number;
     /** How far a world point is from the path's centre line. */
     pathDistance(x: number, z: number): number;
-    /** The pond's normalised radius at a point: under 1 is in the pond. */
+    /** The pond's normalised radius at a point: under 1 is in the pond, or in a pool (its depth, `POOL_SHORE_BAND`). */
     pondField(x: number, z: number): number;
     /** How much of the ground at a point is bare dirt (the yard and the path), 0..1. */
     dirtWeight(x: number, z: number): number;
     /** A camp point on the tree bank under the 2D map's edge trees: the forest may grow there. */
     onBank(x: number, z: number): boolean;
+    /** How far the ground has fallen at a point past the biome's drop lip (world units), 0 above it or with no drop. */
+    fallAt(x: number, z: number): number;
+    /** The camp's floor height with a drop (the cloud sea lies its `below` under it), or null with no drop. */
+    readonly lipY: number | null;
+    /** How deep the biome's river cuts the ground at a point (world units), 0 off it or with none. */
+    riverCutAt(x: number, z: number): number;
+    /**
+     * The ground the walker's feet stand on: the heightfield in the camp
+     * (`camp3dActors`), uncut by a river, so a bridge's deck lies on it;
+     * `heightAt` past the camp.
+     */
+    walkHeightAt(x: number, z: number): number;
     /** The ground's colour at a point, given its slope (1 − normal.y). Linear, into `out`. */
     groundColour(x: number, z: number, slope: number, out: THREE.Color): THREE.Color;
     /** The grass's colour at a point (the tufts take it too). Linear, into `out`. */
@@ -118,7 +159,7 @@ function yardRect(facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>, worldPerPx: num
 export function campWorld(
     field: CampHeightfield,
     facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>,
-    config: CampWorldConfig = CAMP_3D.world,
+    config: CampWorldConfig = campBiome('forest').world,
 ): CampWorld {
     const { worldPerPx } = field;
     const camp: WorldRect = { x0: 0, z0: 0, x1: field.widthPx * worldPerPx, z1: field.heightPx * worldPerPx };
@@ -145,14 +186,54 @@ export function campWorld(
 
     const campDistance = (x: number, z: number) => rectDistance(camp, x, z);
 
+    // The river (the Canyon's): its line in world units, and its cut at a point.
+    const river = config.river
+        ? { ...config.river, line: config.river.points.map(([px, py]) => [px * worldPerPx, py * worldPerPx] as const) }
+        : null;
+    const riverCutAt = (x: number, z: number): number => {
+        if (!river) return 0;
+        const d = polylineDistance(river.line, x, z) / worldPerPx;
+        if (d >= river.halfWidth) return 0;
+        return river.depth * (1 - smoothstep(river.halfWidth - river.bank, river.halfWidth, d));
+    };
+    /** The authored ground, cut by the river: what the pools fill and the ground mesh draws. */
+    const cutField = (x: number, z: number) => fieldHeight(x, z) - riverCutAt(x, z);
+
     const pathDistance = (x: number, z: number): number => {
         const coarse = polylineDistance(pathCoarse, x, z);
         return coarse > 5 ? coarse : polylineDistance(pathFine, x, z);
     };
 
-    const pondField = (x: number, z: number): number => {
+    // The pools inside the camp: their rectangles in world units and levels in world height.
+    // A pool's level is a heightmap value, as the shipped heightmaps are read (`CAMP_3D.heightWorld` at 255).
+    const perValue = CAMP_3D.heightWorld / 255;
+    const pools: CampWaterBody[] = config.pools.map(p => ({
+        id: p.id,
+        rect: { x: p.x * worldPerPx, z: p.y * worldPerPx, w: p.w * worldPerPx, h: p.h * worldPerPx },
+        waterY: p.level * perValue,
+        inCamp: true,
+    }));
+    /** A pool's field at a point: by the ground's depth under its level, inside its rectangle only. */
+    const poolField = (x: number, z: number): number => {
+        let best = NO_POND;
+        for (const pool of pools) {
+            const { rect } = pool;
+            if (x < rect.x || z < rect.z || x > rect.x + rect.w || z > rect.z + rect.h) continue;
+            best = Math.min(best, 1 - (pool.waterY - cutField(x, z)) / POOL_SHORE_BAND);
+        }
+        return best;
+    };
+
+    /** The west pond's own field, NO_POND on a camp without it. */
+    const westPondField = (x: number, z: number): number => {
+        if (!config.hasPond) return NO_POND;
         const [lx, lz] = local(x, z);
         return Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) + fbm(lx * 0.45, lz * 0.45, 2) * pondCfg.wobble;
+    };
+
+    const pondField = (x: number, z: number): number => {
+        const inPool = pools.length > 0 ? poolField(x, z) : NO_POND;
+        return config.hasPond ? Math.min(inPool, westPondField(x, z)) : inPool;
     };
 
     /** The hills alone, before the camp, the path and the pond. */
@@ -161,11 +242,38 @@ export function campWorld(
         let y = floorY
             + fbm(lx * h.scale + 3.1, lz * h.scale - 1.7, 4) * h.amplitude
             + fbm(lx * h.detailScale, lz * h.detailScale, 2) * h.detailAmplitude;
-        y += Math.pow(smoothstep(rim.from, rim.to, d + rim.campRadius), rim.power) * rim.height;
+        let wall = Math.pow(smoothstep(rim.from, rim.to, d + rim.campRadius), rim.power) * rim.height;
+        // A walled camp keeps its rim low on the camera's side (+z); the Forest's share is 1, no change.
+        if (config.rimCameraSide !== 1) {
+            const toward = lz / Math.max(Math.hypot(lx, lz), 1e-6);
+            wall *= lerp(1, config.rimCameraSide, smoothstep(0.15, 0.75, toward));
+        }
+        y += wall;
         return y;
     };
 
-    const heightAt = (x: number, z: number): number => {
+    // The drop (the Cliff's): the lip's y in painting px at a painting x, held flat past its ends.
+    const drop = config.drop;
+    const lipAt = (px: number): number => {
+        const lip = drop!.lip;
+        if (px <= lip[0][0]) return lip[0][1];
+        for (let i = 0; i < lip.length - 1; i++) {
+            const [ax, ay] = lip[i];
+            const [bx, by] = lip[i + 1];
+            if (px <= bx) return bx > ax ? ay + (by - ay) * (px - ax) / (bx - ax) : by;
+        }
+        return lip[lip.length - 1][1];
+    };
+    const fallAt = (x: number, z: number): number => {
+        if (!drop) return 0;
+        const below = z / worldPerPx - lipAt(x / worldPerPx);
+        if (below <= 0) return 0;
+        // A rough face: ledges by noise along it, the fall itself smooth.
+        const rough = fbm(x * 0.6 + 11, z * 0.9, 2) * 0.12;
+        return drop.depth * smoothstep(0, drop.face, below) * (1 + rough * (1 - smoothstep(0, drop.face, below)));
+    };
+
+    const baseHeight = (x: number, z: number): number => {
         const d = campDistance(x, z);
         if (d === 0) return fieldHeight(x, z);
         const [lx, lz] = local(x, z);
@@ -176,9 +284,24 @@ export function campWorld(
         const blend = smoothstep(0, config.edgeBand, d * wobble);
         let ground = hills(lx, lz, d);
         ground -= (1 - smoothstep(config.path.innerHalfWidth, config.path.outerHalfWidth, pathDistance(x, z))) * config.path.depth;
-        ground = lerp(ground, waterY - pondCfg.bowlDepth, 1 - smoothstep(0.5, 1.35, pondField(x, z)));
+        if (config.hasPond) ground = lerp(ground, waterY - pondCfg.bowlDepth, 1 - smoothstep(0.5, 1.35, pondField(x, z)));
+        // A river runs on out of the camp along a valley floor held at the camp's edge height,
+        // so its banks never dip under its water where the hills would.
+        if (river) {
+            const off = polylineDistance(river.line, x, z) / worldPerPx - river.halfWidth;
+            ground = lerp(ground, Math.max(ground, edge), 1 - smoothstep(24, 120, off));
+        }
         return lerp(edge, ground, blend);
     };
+    /** The ground, fallen past the drop's lip where the biome has one. */
+    const heightAt = (x: number, z: number): number => baseHeight(x, z) - (drop ? fallAt(x, z) : 0) - riverCutAt(x, z);
+    const walkHeightAt = (x: number, z: number): number => (campDistance(x, z) === 0 ? fieldHeight(x, z) : heightAt(x, z));
+
+    // The camp's own bare trails, in world units.
+    const trails = (config.trails ?? []).map(t => ({
+        points: t.points.map(([px, py]) => [px * worldPerPx, py * worldPerPx] as const),
+        halfWidth: t.halfWidth * worldPerPx,
+    }));
 
     const dirtWeight = (x: number, z: number): number => {
         const [lx, lz] = local(x, z);
@@ -186,10 +309,14 @@ export function campWorld(
             ? 1 - smoothstep(-0.2, config.yardDirtMargin, rectDistance(yard, x, z) + fbm(lx * 0.9, lz * 0.9, 2) * 0.5)
             : 0;
         const pathDirt = 1 - smoothstep(0.55, 1.15, pathDistance(x, z) + fbm(lx * 0.8, lz * 0.8, 2) * 0.35);
-        return Math.max(yardDirt, pathDirt);
+        let trailDirt = 0;
+        for (const trail of trails) {
+            trailDirt = Math.max(trailDirt, 1 - smoothstep(trail.halfWidth - 0.15, trail.halfWidth + 0.2, polylineDistance(trail.points, x, z) + fbm(lx * 0.8 + 5, lz * 0.8, 2) * 0.3));
+        }
+        return Math.max(yardDirt, pathDirt, trailDirt);
     };
 
-    const onBank = (x: number, z: number): boolean => campDistance(x, z) === 0 && fieldHeight(x, z) > config.bankMinHeight;
+    const onBank = (x: number, z: number): boolean => campDistance(x, z) === 0 && fieldHeight(x, z) > config.bankMinHeight && fallAt(x, z) === 0;
 
     const grassColour = (x: number, z: number, out: THREE.Color): THREE.Color => {
         const [lx, lz] = local(x, z);
@@ -199,20 +326,50 @@ export function campWorld(
         return out;
     };
 
+    // Stone laid in the ground (the Snow's dais), in world units: a disc and its darker rim.
+    const marks = (config.marks ?? []).map(m => ({
+        x: m.x * worldPerPx, z: m.y * worldPerPx, r: m.r * worldPerPx, colour: new THREE.Color(m.colour), rim: new THREE.Color(m.rim),
+    }));
+
     const groundColour = (x: number, z: number, slope: number, out: THREE.Color): THREE.Color => {
         const [lx, lz] = local(x, z);
         grassColour(x, z, out);
         tmp.copy(colours.dirtA).lerp(colours.dirtB, smoothstep(-0.3, 0.5, fbm(lx * 0.5, lz * 0.5, 3)));
         out.lerp(tmp, dirtWeight(x, z));
         out.lerp(colours.rock, smoothstep(config.rockSlope, config.rockSlope + 0.18, slope + fbm(lx * 0.3, lz * 0.3, 2) * 0.08) * 0.85);
-        const pf = pondField(x, z);
-        out.lerp(colours.sand, (1 - smoothstep(1.0, 1.25, pf)) * smoothstep(0.75, 0.95, pf));
-        out.lerp(colours.mud, 1 - smoothstep(0.6, 0.95, pf));
+        // A drop's face (the Cliff's): the painting's pale and dark vertical
+        // streaks, by x only, so they run down the face; darker toward its foot.
+        const fall = drop ? fallAt(x, z) : 0;
+        if (fall > 0) {
+            const streak = smoothstep(-0.25, 0.25, fbm(x * 1.7 + 3, 0.5, 3));
+            tmp.copy(colours.rock).multiplyScalar(0.62 + 0.5 * streak);
+            out.lerp(tmp, smoothstep(0, 0.3, fall)).multiplyScalar(1 - 0.35 * smoothstep(0, drop!.depth, fall));
+        }
+        // The west pond's sandy ring; a pool's grass runs to its waterline (a
+        // band of sand on the authored ground's texel-sized slopes read as a
+        // jagged halo), and both are mud under the water.
+        const wpf = westPondField(x, z);
+        out.lerp(colours.sand, (1 - smoothstep(1.0, 1.25, wpf)) * smoothstep(0.75, 0.95, wpf));
+        out.lerp(colours.mud, 1 - smoothstep(0.6, 0.95, pools.length > 0 ? pondField(x, z) : wpf));
+        for (const mark of marks) {
+            const d = Math.hypot(x - mark.x, z - mark.z);
+            out.lerp(mark.rim, 1 - smoothstep(mark.r - 0.05, mark.r + 0.2, d));
+            out.lerp(mark.colour, 1 - smoothstep(mark.r - 0.45, mark.r - 0.2, d));
+        }
         return out.multiplyScalar(1 - config.brightness + 2 * config.brightness * (valueNoise(lx * 0.7, lz * 0.7) * 0.5 + 0.5));
     };
 
+    const westPond: CampWaterBody = {
+        id: 'pond',
+        rect: { x: pond.x - pond.rx * 1.6, z: pond.z - pond.rz * 1.6, w: pond.rx * 3.2, h: pond.rz * 3.2 },
+        waterY,
+        inCamp: false,
+    };
+    const waters: readonly CampWaterBody[] = [...(config.hasPond ? [westPond] : []), ...pools];
+
     return {
-        field, camp, centre, yard, pond, waterY,
-        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour,
+        field, camp, centre, yard, pond, hasPond: config.hasPond, waterY, waters,
+        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour, fallAt,
+        lipY: drop ? floorY : null, riverCutAt, walkHeightAt,
     };
 }

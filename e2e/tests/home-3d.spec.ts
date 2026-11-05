@@ -618,7 +618,7 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
         return {
             drawn: api.camp3d?.state() ?? null,
             prefs: api.campRendererPreference.state(),
-            stored: localStorage.getItem('pmd:camp-renderer'),
+            stored: localStorage.getItem('pmd:camp-renderer-v2'),
             phaserRunning: api.phaserLoop().running,
         };
     });
@@ -728,7 +728,7 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     await expect(canvas).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
     expect(await prefs()).toMatchObject({ renderer: '2d', open: false, offered: true });
-    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('2d');
+    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBe('2d');
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame)).toBeGreaterThan(frameBefore);
     expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game-container > canvas')?.style.visibility ?? '')).not.toBe('hidden');
@@ -736,20 +736,21 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
 });
 
 /**
- * Open the Forest camp (tier 1) and its 3D view by its real key, and wait
- * for a second drawn frame: the start of a camp test whose subject is past
- * the opening, which the journey above asserts.
+ * Open a pilot camp (tier 1, the Forest unless told) and its 3D view by its
+ * real key, and wait for a second drawn frame: the start of a camp test
+ * whose subject is past the opening, which the Forest journey above asserts.
  */
-async function openForestCamp3d(page: Page): Promise<{ gpu: string | null }> {
-    await page.evaluate(async () => {
+async function openCamp3d(page: Page, terrain = 'forest', name = /Forest Clearing in three dimensions/): Promise<{ gpu: string | null }> {
+    await page.evaluate(async terrain => {
         const api = (window as any).__pmdTestApi;
-        api.pickTerrain('forest');
+        api.pickTerrain(terrain);
         await api.setHomeTier(1);
         await api.openPlot();
-    });
+    }, terrain);
     await page.waitForFunction(
-        () => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.houseDrawn,
-        undefined,
+        terrain => (window as any).__pmdTestApi.currentScene() === 'PlotScene' && (window as any).__pmdTestApi.plotBase()?.houseDrawn
+            && (window as any).__pmdTestApi.plotBase()?.terrain === terrain,
+        terrain,
         { timeout: 60_000 },
     );
     await waitForPlayerControl(page);
@@ -758,7 +759,7 @@ async function openForestCamp3d(page: Page): Promise<{ gpu: string | null }> {
     await expect(page.locator('app-hud-dock').getByRole('button', { name: '3D view (preview)', exact: true })).toBeVisible();
     const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
     await page.keyboard.press(viewKey);
-    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Forest Clearing in three dimensions/ });
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name });
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     return page.waitForFunction(() => {
         const state = (window as any).__pmdTestApi.camp3d?.state();
@@ -774,7 +775,7 @@ test('Settings → Video swaps the open camp\'s model tier live, then Reset to A
     // page boot.
     const { page } = game;
     await game.skipWithoutAssets();
-    const drawn = await openForestCamp3d(page);
+    const drawn = await openCamp3d(page);
 
     // ── Settings → Video (#3531), through the real menu: High, then Low,
     // and the open camp swaps its model tier live, desktop to phone. Then
@@ -813,4 +814,285 @@ test('Settings → Video swaps the open camp\'s model tier live, then Reset to A
     // Settings closes from its header X since the Close-only footers went (#3392).
     await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close', exact: true }).press('Enter');
     await expect(quality).toBeHidden();
+});
+
+test('walks the Cave Stop in 3D: its own biome drawn, its house solid by arrow keys, a pickup, and back to 2D', async ({ game }) => {
+    // The second camp in the pilot (doc 67 §14): the same one simulation on
+    // other ground. The Forest journey above holds the view's own surfaces
+    // (the dock, the stored choice, the turn, the craft prompt); this holds
+    // what is the Cave Stop's: its heightmap and biome draw, the house's
+    // boxes it took with the pilot stop the real walker, and its pickups.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'cavestop', /Cave Rest Stop in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Cave Rest Stop in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Cave Stop draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('cavestop');
+
+    // ── Real arrow keys into the house's foot, beside the doorway gap.
+    const { door, placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const door = api.plotBase().door as { x: number; y: number };
+        const placed = api.placeWalker(door.x - 18, door.y + 24) as boolean;
+        return { door, placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const beside = at ?? await requirePlayerPos(page, 'beside the Cave Stop door');
+    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk into the Cave Stop house');
+    expect(stopped.y).toBeLessThan(beside.y);
+    expect(stopped.y).toBeGreaterThan(door.y - 16);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'twig-pile', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});
+
+test('walks the Spring in 3D: its pool drawn past the north wall, the walker stopped short of the water, a pickup, and back to 2D', async ({ game }) => {
+    // The third camp in the pilot (doc 67 §14.3): the first with water
+    // inside the camp. The pool is a picture of the 2D map's own water,
+    // behind the wall along its shore, so the real arrow keys walking north
+    // up the strip stop on that wall, short of the water, in both views.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'spring', /Luminous Spring in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Luminous Spring in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Spring draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('spring');
+
+    // ── Real arrow keys north up the strip, into the wall along the pool's shore.
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(264, 372) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'on the Spring strip');
+    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk north to the Spring pool');
+    expect(stopped.y).toBeLessThan(start.y);
+    // The wall's foot is y 312 (spring.json's `Spring` box); the water's edge is north of it.
+    expect(stopped.y).toBeGreaterThanOrEqual(312);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});
+
+test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, and back to 2D', async ({ game }) => {
+    // The fourth camp in the pilot (doc 67 §14.5): a snowfield whose seven
+    // painted snow lumps are the 2D map's own boxes, each with a rock drawn
+    // on it in 3D, so the real arrow keys walking north into one stop at
+    // its foot in both views, never on an invisible wall.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'snow', /Snowfield in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Snowfield in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Snow draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('snow');
+
+    // ── Real arrow keys north into the west lump (snow.json's box at 168..184 × 240..256).
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(176, 300) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'below the west snow lump');
+    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk north into the west snow lump');
+    expect(stopped.y).toBeLessThan(start.y);
+    // Stopped by the lump's box, at its foot: not short of it, not through it.
+    expect(stopped.y).toBeGreaterThanOrEqual(256);
+    expect(stopped.y).toBeLessThan(280);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'twig-pile']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});
+
+test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pickup, and back to 2D', async ({ game }) => {
+    // The fifth camp in the pilot (doc 67 §14.6): one path between two
+    // hedges. The hedge rows are the 2D map's own wall boxes drawn as bushes
+    // on every setting, so the real arrow keys walking west off the path
+    // stop at the hedge in both views, never on an invisible wall.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'garden', /Gracidea Garden in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Gracidea Garden in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Garden draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('garden');
+
+    // ── Real arrow keys west into the path's west hedge (garden.json's wall boxes end at x 160 there).
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(204, 320) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'on the Garden path');
+    const stopped = await holdUntilBlocked(page, 'ArrowLeft', 'walk west into the path\'s hedge');
+    expect(stopped.x).toBeLessThan(start.x);
+    // Stopped by the hedge's box, at its foot: not short of it, not through it.
+    expect(stopped.x).toBeGreaterThanOrEqual(160);
+    expect(stopped.x).toBeLessThan(184);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});
+
+test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, and back to 2D', async ({ game }) => {
+    // The sixth camp in the pilot (doc 67 §14.7): a ledge over a sea of
+    // cloud. The 2D map's lip boxes follow the painting's grass edge, and
+    // the 3D ground falls away past them, so the real arrow keys walking
+    // south stop on the grass at the edge in both views, never on the face.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'cliff', /Cliff Camp in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Cliff Camp in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Cliff draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('cliff');
+
+    // ── Real arrow keys south to the lip (cliff.json's lip box at 212..320 starts at y 340).
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(300, 290) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'on the Cliff ledge');
+    const stopped = await holdUntilBlocked(page, 'ArrowDown', 'walk south to the cliff\'s lip');
+    expect(stopped.y).toBeGreaterThan(start.y);
+    // Stopped by the lip's box, on the grass: not short of it, not over it.
+    expect(stopped.y).toBeGreaterThanOrEqual(320);
+    expect(stopped.y).toBeLessThan(340);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});
+
+test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a pickup, and back to 2D', async ({ game }) => {
+    // The seventh camp (doc 67 §14.8): a river cut through the floor under a
+    // plank bridge. The 2D map's rail boxes run along the deck's edges, so
+    // the real arrow keys walking south on the bridge stop on the planks,
+    // never over the water, in both views.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'canyon', /Canyon Camp in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Canyon Camp in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Canyon draws a non-blank WebGL canvas',
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('canyon');
+
+    // ── Real arrow keys south across the deck (canyon.json's south rail box starts at y 418).
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(672, 396) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'on the Canyon bridge');
+    const stopped = await holdUntilBlocked(page, 'ArrowDown', 'walk south along the bridge\'s deck');
+    expect(stopped.y).toBeGreaterThan(start.y);
+    // Stopped by the rail, on the planks: the river below never reached.
+    expect(stopped.y).toBeGreaterThanOrEqual(400);
+    expect(stopped.y).toBeLessThan(418);
+    expect(Math.abs(stopped.x - 672)).toBeLessThan(4);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'twig-pile', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
 });

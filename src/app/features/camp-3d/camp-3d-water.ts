@@ -1,19 +1,26 @@
 import * as THREE from 'three';
 
+import type { CampBiomeWater } from '../../shared/config/camp-biome.config';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import {
     SKY_GRADIENT_GLSL, WATER_NORMAL_GLSL, WATER_RIPPLES_GLSL, WATER_WAVES_GLSL,
 } from '../../shared/lib/three/water-shaders';
 import type { CampLook } from './camp-3d-look';
-import type { CampWorld } from './camp-world';
+import type { CampWaterBody, CampWorld } from './camp-world';
 
 /**
- * The camp's pond (ticket #3338): the Lakeside's water
+ * The camp's water (ticket #3338): the Lakeside's water
  * (`shared/lib/three/water-shaders.ts`: its waves, ripples and sky
  * reflection), coloured the slice's way: shallow to deep by the depth over
- * the pond's bowl, read from a baked height texture of the ground, with
- * foam where it is shallow and a sun glint. One plane, one draw; the only
- * transparent thing in the camp, and the only one that needs to be.
+ * the ground, read from a baked height texture of it, with foam where it is
+ * shallow and a sun glint. One plane, one draw, per body of water
+ * (`CampWorld.waters`): the west pond, or a pool inside the camp (doc 67
+ * §14: the Spring's), whose shore is wherever the authored ground rises
+ * above its level. The surface discards every fragment over dry ground, so
+ * a water edge always meets the ground on the heightmap's own contour. With
+ * a light column over it the water glows round the column's foot
+ * (`setGlow`). The only transparent thing in the camp, and the only one
+ * that needs to be.
  */
 
 const VERTEX = /* glsl */ `
@@ -45,6 +52,8 @@ uniform float uFoamDepth;
 uniform vec3 uShallow;
 uniform vec3 uDeep;
 uniform vec3 uFoam;
+uniform vec4 uGlowAt;
+uniform vec3 uGlowColor;
 varying vec3 vWorld;
 void main() {
     vec2 uv = (vWorld.xz - uRect.xy) / uRect.zw;
@@ -63,7 +72,9 @@ void main() {
     float wobble = (vnoise(vWorld.xz * 2.5 + uTime * 0.3) - 0.5) * 0.03;
     float foam = 1.0 - smoothstep(0.015, uFoamDepth + wobble, depth);
     col = mix(col, uFoam, foam * 0.85);
-    float alpha = max(mix(0.6, 0.92, smoothstep(0.0, 0.35, depth)), foam);
+    float glow = uGlowAt.w > 0.0 ? 1.0 - smoothstep(0.0, uGlowAt.w, length(vWorld.xz - uGlowAt.xy)) : 0.0;
+    col += uGlowColor * glow * glow * (0.85 + 0.15 * sin(uTime * 1.3));
+    float alpha = max(max(mix(0.6, 0.92, smoothstep(0.0, 0.35, depth)), foam), glow * 0.95);
     gl_FragColor = vec4(col, alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -71,15 +82,25 @@ void main() {
 }
 `;
 
+type WaterRect = CampWaterBody['rect'];
+
 /** The pond's rectangle: its ellipse's box grown 1.6 times, so the bowl's rim is inside it. */
-export function pondRect(world: Pick<CampWorld, 'pond'>): { readonly x: number; readonly z: number; readonly w: number; readonly h: number } {
+export function pondRect(world: Pick<CampWorld, 'pond'>): WaterRect {
     const { pond } = world;
     return { x: pond.x - pond.rx * 1.6, z: pond.z - pond.rz * 1.6, w: pond.rx * 3.2, h: pond.rz * 3.2 };
 }
 
-/** The ground under the pond's rectangle, one byte a texel over its height range. */
-export function bakePondHeights(world: Pick<CampWorld, 'pond' | 'heightAt'>, texels: number): { data: Uint8Array; min: number; range: number } {
-    const rect = pondRect(world);
+/** The west pond as a body of water, whether or not the biome draws it. */
+export function westPondBody(world: Pick<CampWorld, 'pond' | 'waterY'>): CampWaterBody {
+    return { id: 'pond', rect: pondRect(world), waterY: world.waterY, inCamp: false };
+}
+
+/** The ground under a body's rectangle (the west pond's unless told), one byte a texel over its height range. */
+export function bakePondHeights(
+    world: Pick<CampWorld, 'pond' | 'heightAt'>,
+    texels: number,
+    rect: WaterRect = pondRect(world),
+): { data: Uint8Array; min: number; range: number } {
     const heights = new Float32Array(texels * texels);
     let min = Infinity;
     let max = -Infinity;
@@ -102,10 +123,19 @@ export class CampPond {
     private readonly heights: THREE.DataTexture;
     private readonly uniforms: Record<string, THREE.IUniform>;
 
-    constructor(world: CampWorld) {
+    /**
+     * `body`: the water to draw, the west pond unless told (a pool from
+     * `world.waters`); `colours`: the biome's water (`CAMP_3D.water`'s
+     * unless told).
+     */
+    constructor(
+        world: CampWorld,
+        readonly body: CampWaterBody = westPondBody(world),
+        private readonly colours: CampBiomeWater = CAMP_3D.water,
+    ) {
         const { water } = CAMP_3D;
-        const rect = pondRect(world);
-        const baked = bakePondHeights(world, water.heightTexels);
+        const { rect } = body;
+        const baked = bakePondHeights(world, water.heightTexels, rect);
         this.heights = new THREE.DataTexture(baked.data, water.heightTexels, water.heightTexels, THREE.RedFormat, THREE.UnsignedByteType);
         this.heights.magFilter = THREE.LinearFilter;
         this.heights.minFilter = THREE.LinearFilter;
@@ -124,12 +154,14 @@ export class CampPond {
             uHeight: { value: null },
             uRect: { value: new THREE.Vector4(rect.x, rect.z, rect.w, rect.h) },
             uHeightRange: { value: new THREE.Vector2(baked.min, baked.range) },
-            uWaterY: { value: world.waterY },
+            uWaterY: { value: body.waterY },
             uFullDepth: { value: water.fullDepth },
             uFoamDepth: { value: water.foamDepth },
-            uShallow: { value: new THREE.Color(water.shallow) },
-            uDeep: { value: new THREE.Color(water.deep) },
-            uFoam: { value: new THREE.Color(water.foam) },
+            uShallow: { value: new THREE.Color(colours.shallow) },
+            uDeep: { value: new THREE.Color(colours.deep) },
+            uFoam: { value: new THREE.Color(colours.foam) },
+            uGlowAt: { value: new THREE.Vector4(0, 0, 0, 0) },
+            uGlowColor: { value: new THREE.Color(0, 0, 0) },
         }]);
         // `merge` clones values; the texture is shared, not copied.
         this.uniforms['uHeight'].value = this.heights;
@@ -144,15 +176,27 @@ export class CampPond {
         const plane = new THREE.PlaneGeometry(rect.w, rect.h);
         plane.rotateX(-Math.PI / 2);
         this.mesh = new THREE.Mesh(plane, material);
-        this.mesh.name = 'camp-3d-pond';
-        this.mesh.position.set(rect.x + rect.w / 2, world.waterY, rect.z + rect.h / 2);
+        this.mesh.name = body.inCamp ? `camp-3d-pool:${body.id}` : 'camp-3d-pond';
+        this.mesh.position.set(rect.x + rect.w / 2, body.waterY, rect.z + rect.h / 2);
         this.mesh.renderOrder = 2;
+        // A camp with no pond in its biome draws no west pond (its bowl is not dug either); a pool always draws.
+        this.mesh.visible = body.inCamp || world.hasPond;
+    }
+
+    /**
+     * A light column's foot on the water: a glow of `colour` × `strength`
+     * fading out over `radius` world units round (`x`, `z`). Strength 0 or
+     * no radius is none (the default).
+     */
+    setGlow(x: number, z: number, radius: number, colour: number, strength: number): void {
+        (this.uniforms['uGlowAt'].value as THREE.Vector4).set(x, z, strength > 0 ? radius : 0, 0);
+        (this.uniforms['uGlowColor'].value as THREE.Color).set(colour).multiplyScalar(strength);
     }
 
     /** The water's light and sky follow the time of day. */
     setLook(look: CampLook): void {
-        const { water } = CAMP_3D;
-        const t = CAMP_3D.look.times[look.time];
+        const water = this.colours;
+        const t = look.row;
         const u = this.uniforms;
         (u['uLightDir'].value as THREE.Vector3).copy(look.sunDir);
         (u['uLightColor'].value as THREE.Color).set(t.sun).multiplyScalar(t.sunIntensity / 3);

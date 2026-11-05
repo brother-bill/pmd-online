@@ -10,7 +10,7 @@
  "tileheight": 8,
  "infinite": false,
  "nextlayerid": 7,
- "nextobjectid": 336,
+ "nextobjectid": 339,
  "tilesets": [],
  "properties": [
   {
@@ -74,16 +74,6 @@
      "visible": true
     },
     {
-     "id": 4,
-     "name": "",
-     "x": 728,
-     "y": 144,
-     "width": 16,
-     "height": 32,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 5,
      "name": "",
      "x": 832,
@@ -94,32 +84,12 @@
      "visible": true
     },
     {
-     "id": 6,
-     "name": "",
-     "x": 456,
-     "y": 152,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 7,
      "name": "",
      "x": 0,
      "y": 168,
      "width": 344,
      "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 8,
-     "name": "",
-     "x": 400,
-     "y": 168,
-     "width": 32,
-     "height": 24,
      "rotation": 0,
      "visible": true
     },
@@ -140,16 +110,6 @@
      "y": 176,
      "width": 288,
      "height": 32,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 11,
-     "name": "",
-     "x": 312,
-     "y": 176,
-     "width": 16,
-     "height": 24,
      "rotation": 0,
      "visible": true
     },
@@ -194,46 +154,6 @@
      "visible": true
     },
     {
-     "id": 16,
-     "name": "",
-     "x": 640,
-     "y": 192,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 17,
-     "name": "",
-     "x": 632,
-     "y": 200,
-     "width": 8,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 18,
-     "name": "",
-     "x": 656,
-     "y": 200,
-     "width": 64,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 19,
-     "name": "",
-     "x": 856,
-     "y": 200,
-     "width": 32,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 20,
      "name": "",
      "x": 904,
@@ -264,32 +184,12 @@
      "visible": true
     },
     {
-     "id": 23,
-     "name": "",
-     "x": 640,
-     "y": 208,
-     "width": 8,
-     "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 24,
      "name": "",
      "x": 960,
      "y": 208,
      "width": 192,
      "height": 32,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 25,
-     "name": "",
-     "x": 240,
-     "y": 224,
-     "width": 48,
-     "height": 40,
      "rotation": 0,
      "visible": true
     },
@@ -304,52 +204,12 @@
      "visible": true
     },
     {
-     "id": 27,
-     "name": "",
-     "x": 224,
-     "y": 232,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 28,
-     "name": "",
-     "x": 288,
-     "y": 232,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 29,
      "name": "",
      "x": 0,
      "y": 240,
      "width": 192,
      "height": 112,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 30,
-     "name": "",
-     "x": 896,
-     "y": 240,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 31,
-     "name": "",
-     "x": 960,
-     "y": 240,
-     "width": 8,
-     "height": 24,
      "rotation": 0,
      "visible": true
     },
@@ -364,42 +224,12 @@
      "visible": true
     },
     {
-     "id": 33,
-     "name": "",
-     "x": 232,
-     "y": 248,
-     "width": 8,
-     "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 34,
      "name": "",
      "x": 528,
      "y": 248,
      "width": 48,
      "height": 72,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 35,
-     "name": "",
-     "x": 952,
-     "y": 248,
-     "width": 8,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 36,
-     "name": "",
-     "x": 200,
-     "y": 256,
-     "width": 24,
-     "height": 16,
      "rotation": 0,
      "visible": true
     },
@@ -440,16 +270,6 @@
      "y": 272,
      "width": 8,
      "height": 104,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 41,
-     "name": "",
-     "x": 704,
-     "y": 272,
-     "width": 16,
-     "height": 16,
      "rotation": 0,
      "visible": true
     },
@@ -564,16 +384,6 @@
      "visible": true
     },
     {
-     "id": 53,
-     "name": "",
-     "x": 752,
-     "y": 304,
-     "width": 48,
-     "height": 40,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 54,
      "name": "",
      "x": 944,
@@ -600,36 +410,6 @@
      "y": 312,
      "width": 8,
      "height": 64,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 57,
-     "name": "",
-     "x": 736,
-     "y": 312,
-     "width": 16,
-     "height": 40,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 58,
-     "name": "",
-     "x": 800,
-     "y": 312,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 59,
-     "name": "",
-     "x": 1040,
-     "y": 312,
-     "width": 16,
-     "height": 16,
      "rotation": 0,
      "visible": true
     },
@@ -664,16 +444,6 @@
      "visible": true
     },
     {
-     "id": 63,
-     "name": "",
-     "x": 880,
-     "y": 320,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 64,
      "name": "",
      "x": 992,
@@ -694,32 +464,12 @@
      "visible": true
     },
     {
-     "id": 66,
-     "name": "",
-     "x": 440,
-     "y": 328,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 67,
      "name": "",
      "x": 632,
      "y": 328,
      "width": 16,
      "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 68,
-     "name": "",
-     "x": 728,
-     "y": 328,
-     "width": 8,
-     "height": 24,
      "rotation": 0,
      "visible": true
     },
@@ -744,16 +494,6 @@
      "visible": true
     },
     {
-     "id": 71,
-     "name": "",
-     "x": 576,
-     "y": 336,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 72,
      "name": "",
      "x": 640,
@@ -764,82 +504,12 @@
      "visible": true
     },
     {
-     "id": 73,
-     "name": "",
-     "x": 720,
-     "y": 336,
-     "width": 8,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 74,
-     "name": "",
-     "x": 496,
-     "y": 344,
-     "width": 32,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 75,
-     "name": "",
-     "x": 912,
-     "y": 344,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 76,
-     "name": "",
-     "x": 96,
-     "y": 352,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 77,
-     "name": "",
-     "x": 408,
-     "y": 352,
-     "width": 16,
-     "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 78,
-     "name": "",
-     "x": 936,
-     "y": 416,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 79,
-     "name": "",
-     "x": 1064,
-     "y": 416,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 80,
      "name": "",
      "x": 0,
-     "y": 424,
+     "y": 440,
      "width": 48,
-     "height": 200,
+     "height": 184,
      "rotation": 0,
      "visible": true
     },
@@ -847,9 +517,9 @@
      "id": 81,
      "name": "",
      "x": 56,
-     "y": 424,
+     "y": 440,
      "width": 48,
-     "height": 200,
+     "height": 184,
      "rotation": 0,
      "visible": true
     },
@@ -857,9 +527,9 @@
      "id": 82,
      "name": "",
      "x": 112,
-     "y": 424,
+     "y": 440,
      "width": 48,
-     "height": 200,
+     "height": 184,
      "rotation": 0,
      "visible": true
     },
@@ -870,16 +540,6 @@
      "y": 424,
      "width": 64,
      "height": 200,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 84,
-     "name": "",
-     "x": 992,
-     "y": 424,
-     "width": 24,
-     "height": 16,
      "rotation": 0,
      "visible": true
     },
@@ -927,8 +587,18 @@
      "id": 89,
      "name": "",
      "x": 160,
+     "y": 456,
+     "width": 32,
+     "height": 168,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 336,
+     "name": "",
+     "x": 192,
      "y": 440,
-     "width": 64,
+     "width": 32,
      "height": 184,
      "rotation": 0,
      "visible": true
@@ -947,9 +617,9 @@
      "id": 91,
      "name": "",
      "x": 592,
-     "y": 448,
+     "y": 528,
      "width": 48,
-     "height": 176,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -974,22 +644,12 @@
      "visible": true
     },
     {
-     "id": 94,
-     "name": "",
-     "x": 264,
-     "y": 456,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 95,
      "name": "",
      "x": 528,
-     "y": 456,
+     "y": 528,
      "width": 48,
-     "height": 168,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -1024,22 +684,12 @@
      "visible": true
     },
     {
-     "id": 99,
-     "name": "",
-     "x": 512,
-     "y": 464,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 100,
      "name": "",
      "x": 576,
-     "y": 464,
+     "y": 528,
      "width": 16,
-     "height": 160,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -1050,16 +700,6 @@
      "y": 472,
      "width": 24,
      "height": 152,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 102,
-     "name": "",
-     "x": 304,
-     "y": 480,
-     "width": 32,
-     "height": 24,
      "rotation": 0,
      "visible": true
     },
@@ -1077,9 +717,9 @@
      "id": 104,
      "name": "",
      "x": 520,
-     "y": 496,
+     "y": 528,
      "width": 8,
-     "height": 128,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -1087,9 +727,9 @@
      "id": 105,
      "name": "",
      "x": 512,
-     "y": 504,
+     "y": 528,
      "width": 8,
-     "height": 120,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -1117,9 +757,9 @@
      "id": 108,
      "name": "",
      "x": 360,
-     "y": 512,
+     "y": 528,
      "width": 48,
-     "height": 112,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -1127,9 +767,9 @@
      "id": 109,
      "name": "",
      "x": 432,
-     "y": 512,
+     "y": 528,
      "width": 72,
-     "height": 112,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -1137,9 +777,9 @@
      "id": 110,
      "name": "",
      "x": 408,
-     "y": 520,
+     "y": 528,
      "width": 24,
-     "height": 104,
+     "height": 96,
      "rotation": 0,
      "visible": true
     },
@@ -1174,6 +814,26 @@
      "visible": true
     },
     {
+     "id": 337,
+     "name": "Bridge_Rail",
+     "x": 632,
+     "y": 374,
+     "width": 88,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 338,
+     "name": "Bridge_Rail",
+     "x": 632,
+     "y": 418,
+     "width": 88,
+     "height": 8,
+     "rotation": 0,
+     "visible": true
+    },
+    {
      "id": 114,
      "name": "East_Exit",
      "x": 1148,
@@ -1190,126 +850,6 @@
      "y": 0,
      "width": 4,
      "height": 624,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 116,
-     "name": "Assembly",
-     "x": 984,
-     "y": 352,
-     "width": 24,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 117,
-     "name": "Storage",
-     "x": 932,
-     "y": 352,
-     "width": 24,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 118,
-     "name": "Pot_0",
-     "x": 512,
-     "y": 504,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 119,
-     "name": "Pot_1",
-     "x": 528,
-     "y": 504,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 120,
-     "name": "Pot_2",
-     "x": 632,
-     "y": 200,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 121,
-     "name": "Pot_3",
-     "x": 656,
-     "y": 200,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 122,
-     "name": "Pot_4",
-     "x": 720,
-     "y": 336,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 123,
-     "name": "Pot_5",
-     "x": 736,
-     "y": 336,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 124,
-     "name": "Pot_6",
-     "x": 520,
-     "y": 496,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 125,
-     "name": "Pot_7",
-     "x": 640,
-     "y": 192,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 126,
-     "name": "Pot_8",
-     "x": 728,
-     "y": 328,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 127,
-     "name": "Pot_9",
-     "x": 912,
-     "y": 344,
-     "width": 16,
-     "height": 16,
      "rotation": 0,
      "visible": true
     },
@@ -1400,286 +940,6 @@
      "y": 312,
      "width": 16,
      "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 137,
-     "name": "Campfire_0",
-     "x": 304,
-     "y": 480,
-     "width": 32,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 138,
-     "name": "Campfire_1",
-     "x": 400,
-     "y": 168,
-     "width": 32,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 139,
-     "name": "Campfire_2",
-     "x": 496,
-     "y": 344,
-     "width": 32,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 140,
-     "name": "Campfire_3",
-     "x": 856,
-     "y": 200,
-     "width": 32,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 141,
-     "name": "Fence_9",
-     "x": 232,
-     "y": 280,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 142,
-     "name": "Fence_0",
-     "x": 0,
-     "y": 424,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 143,
-     "name": "Fence_1",
-     "x": 56,
-     "y": 424,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 144,
-     "name": "Fence_2",
-     "x": 112,
-     "y": 424,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 145,
-     "name": "Fence_3",
-     "x": 360,
-     "y": 512,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 146,
-     "name": "Fence_4",
-     "x": 456,
-     "y": 512,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 147,
-     "name": "Fence_5",
-     "x": 528,
-     "y": 248,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 148,
-     "name": "Fence_6",
-     "x": 672,
-     "y": 200,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 149,
-     "name": "Fence_7",
-     "x": 936,
-     "y": 416,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 150,
-     "name": "Fence_8",
-     "x": 1064,
-     "y": 416,
-     "width": 48,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 151,
-     "name": "Logs_Small_0",
-     "x": 96,
-     "y": 352,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 152,
-     "name": "Logs_Small_1",
-     "x": 168,
-     "y": 440,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 153,
-     "name": "Logs_Small_2",
-     "x": 200,
-     "y": 256,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 154,
-     "name": "Logs_Small_3",
-     "x": 232,
-     "y": 472,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 155,
-     "name": "Logs_Small_4",
-     "x": 432,
-     "y": 512,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 156,
-     "name": "Logs_Small_5",
-     "x": 440,
-     "y": 328,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 157,
-     "name": "Logs_Small_6",
-     "x": 456,
-     "y": 152,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 158,
-     "name": "Logs_Small_7",
-     "x": 576,
-     "y": 336,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 159,
-     "name": "Logs_Small_8",
-     "x": 896,
-     "y": 240,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 160,
-     "name": "Logs_Small_9",
-     "x": 992,
-     "y": 424,
-     "width": 24,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 161,
-     "name": "Logs_Stacked_0",
-     "x": 592,
-     "y": 440,
-     "width": 48,
-     "height": 32,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 162,
-     "name": "Tent_2",
-     "x": 240,
-     "y": 224,
-     "width": 48,
-     "height": 40,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 163,
-     "name": "Tent_0",
-     "x": 528,
-     "y": 456,
-     "width": 48,
-     "height": 40,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 164,
-     "name": "Tent_1",
-     "x": 752,
-     "y": 304,
-     "width": 48,
-     "height": 40,
      "rotation": 0,
      "visible": true
     }

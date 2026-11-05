@@ -79,6 +79,8 @@ import {
     starterGardenPlacements,
     yardOrigin,
 } from './base-ground';
+import { lotCampFacts, lotCampFrame } from './lot-camp-view';
+import type { LotCamp } from './lot-camp-view';
 import { campDressingItems } from '../../../shared/config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { plotPropColliders } from './plot-prop-colliders';
@@ -93,7 +95,7 @@ import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindin
 import type { DialogService } from '../../services/dialog/dialog.service';
 import { Home3dWalkService } from '../../services/home/home-3d-walk.service';
 import { Camp3dWalkService } from '../../services/home/camp-3d-walk.service';
-import type { PlotFacts, PlotFrame } from '../../services/home/camp-3d-walk.service';
+import type { PlotFacts, PlotFrame, PlotSceneSource } from '../../services/home/camp-3d-walk.service';
 import { HomeEditorStore } from '../../services/home/home-editor.store';
 import { HomeResidentsDialogComponent } from '../../../shared/components/dialog/home-residents-dialog/home-residents-dialog.component';
 import { HomeResidentsService } from '../../services/home/home-residents.service';
@@ -181,7 +183,7 @@ import {
 } from './interior-set';
 import type { InteriorSet, YardGroundArt } from './interior-set';
 import { isOutdoorRoom, yardGroundCut } from '../../../shared/lib/home/yard-ground';
-import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts } from '../../services/home/home-3d-overlay.service';
+import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts, Home3dYardHouse } from '../../services/home/home-3d-overlay.service';
 import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
@@ -639,6 +641,8 @@ export class PlotScene extends DistrictScene {
     private detachHome3d?: () => void;
     /** Withdraws this camp from the camp's 3D view (`Camp3dWalkService.attachSource`, ticket #3303). */
     private detachCamp3d?: () => void;
+    /** What this scene last attached to `Camp3dWalkService`: its shutdown leaves only its own view. */
+    private camp3dSource?: PlotSceneSource;
 
     // ─── friend plots (doc 22 §6.4, ticket #2018) ───
     /** The three slots of the road on screen as last read; null where none can be. */
@@ -3119,9 +3123,17 @@ export class PlotScene extends DistrictScene {
             sold: !!plot?.owner,
             operation: this.visits.operation(),
             edit: this.plotEditGate(slot, plot),
+            // The camp this sign stands on: the slot's 3D view is drawn in
+            // its theme (owner 2026-11-05), on camps the 3D view draws.
+            ...(this.camp3dWalk.pilots(this.terrain.id) ? { camp: this.lotCamp() } : {}),
         });
         // Through the sign, not the house: the house's door stays shut.
         await this.enterInterior({ door: false });
+    }
+
+    /** The camp on screen as a slot's 3D view borrows it (`lot-camp-view.ts`). */
+    private lotCamp(): LotCamp {
+        return { terrainId: this.terrain.id, painting: this.campFacts().painting, door: this.doorPoint() };
     }
 
     /**
@@ -4041,7 +4053,7 @@ export class PlotScene extends DistrictScene {
                     const lot = this.lotView();
                     this.editor.setInsideHouse(this.houseOpen && (lot ? !!lot.edit?.mayDecorate : !this.visits.readOnly()));
                     const room = this.walkRoom();
-                    if (room && (!isOutdoorRoom(room) || this.lotView())) this.home3dWalk.enterRoom();
+                    if (room && (!isOutdoorRoom(room) || this.lotView()) && !this.attachLotCamp3d()) this.home3dWalk.enterRoom();
                 }
                 this.cameras.main.fadeIn(BALANCE.homeRoomFadeMs, 0, 0, 0);
             }
@@ -4093,8 +4105,9 @@ export class PlotScene extends DistrictScene {
         this.player.inputLocked = true;
         // Walking the room in 3D, the curtain covers it before it goes, so
         // the 2D room it gives back is never on screen (owner 2026-11-04).
-        await this.coverBefore3dLeaves(Scenes.Plot, this.home3dWalk.isOpen());
+        await this.coverBefore3dLeaves(Scenes.Plot, this.home3dWalk.isOpen() || this.camp3dWalk.isOpen());
         await this.home3dWalk.leaveRoom(true);
+        await this.leaveLotCamp3d();
         this.editor.setInsideHouse(false);
         await this.handoffInterior(
             () => this.fadeOut(BALANCE.homeRoomFadeMs),
@@ -5200,13 +5213,71 @@ export class PlotScene extends DistrictScene {
     private attachCamp3d(): void {
         if (this.roomScene || !this.camp3dWalk.pilots(this.terrain.id)) return;
         this.detachCamp3d?.();
-        this.detachCamp3d = this.camp3dWalk.attachSource({
-            facts: () => this.campFacts(),
-            frame: () => this.campFrame(),
-        });
+        this.camp3dSource = { facts: () => this.campFacts(), frame: () => this.campFrame() };
+        this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
         // Arriving under the curtain (out of the house, back from a road):
         // it lifts onto the camp's first 3D frame, not the 2D camp.
         if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());
+    }
+
+    /**
+     * A slot's view walks in the camp's own 3D view, themed as the camp its
+     * sign stands on (`lot-camp-view.ts`, owner 2026-11-05), instead of the
+     * room's plain 3D view: its pieces as the yard, the show home on the
+     * base's door while for sale. True when it attached; false (a lot view
+     * entered without a camp, or a camp the 3D view does not draw) leaves
+     * the room's walk mode to the caller.
+     */
+    private attachLotCamp3d(): boolean {
+        const lot = this.lotView();
+        const camp = lot?.camp;
+        if (!lot || !camp || !this.camp3dWalk.pilots(camp.terrainId)) return false;
+        this.detachCamp3d?.();
+        this.camp3dSource = {
+            facts: () => lotCampFacts(camp, this.lotRoom(lot), this.lotCampHouse(lot, camp)),
+            frame: () => this.lotCampFrame(lot, camp),
+        };
+        this.detachCamp3d = this.camp3dWalk.attachSource(this.camp3dSource);
+        if (this.camp3dWalk.willShow()) this.hold3dReveal(this.camp3dWalk.whenDrawn());
+        return true;
+    }
+
+    /** The show home on the camp's door while the slot is for sale; none once sold. */
+    private lotCampHouse(lot: FriendLotView, camp: LotCamp): Home3dYardHouse | null {
+        if (lot.sold) return null;
+        const house = showHouseFor(lot.slot);
+        return this.sheetLoader.exists('objects', house.sheet)
+            ? home3dYardHouse(house, camp.door, this.loadedHouseVisual(house))
+            : null;
+    }
+
+    /** The room's frame as `campFrame` reports the camp's, moved onto the camp (`lotCampFrame`). */
+    private lotCampFrame(lot: FriendLotView, camp: LotCamp): PlotFrame | null {
+        const leader = this.leaderFrame();
+        if (!leader) return null;
+        const camera = this.cameras.main;
+        const room = this.lotRoom(lot);
+        return lotCampFrame(plotFrame({
+            ...this.peerFilter(),
+            terrainId: camp.terrainId,
+            leader,
+            peers: this.session.peers(),
+            residents: [],
+            prompt: this.promptFrameInput(),
+            chat: this.chatLines(),
+            pickups: [],
+            stageActors: this.stageActorFrames(),
+            camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
+            garden: { yard: room, day: null },
+        }), camp, room);
+    }
+
+    /** The slot's camp view goes, awaited as `leaveRoom` is; nothing when it never attached. */
+    private async leaveLotCamp3d(): Promise<void> {
+        if (!this.roomScene || !this.detachCamp3d) return;
+        this.detachCamp3d();
+        this.detachCamp3d = undefined;
+        await this.camp3dWalk.leavePlot();
     }
 
     /**
@@ -5235,6 +5306,7 @@ export class PlotScene extends DistrictScene {
 
     /** Into walk mode for the room on screen, holding the arrival's curtain for its first 3D frame. */
     private enterWalk(): void {
+        if (this.attachLotCamp3d()) return;
         this.home3dWalk.enterRoom();
         if (this.home3dWalk.willShow()) this.hold3dReveal(this.home3dWalk.whenDrawn());
     }
@@ -5250,7 +5322,7 @@ export class PlotScene extends DistrictScene {
     /** J / L3: the room's walk toggle inside, the camp's outside; neither while UI owns input. */
     private toggle3dView(): void {
         if (this.isUiCaptured()) return;
-        if (this.roomScene) this.home3dWalk.toggle();
+        if (this.roomScene && !this.detachCamp3d) this.home3dWalk.toggle();
         else this.camp3dWalk.toggle();
     }
 
@@ -5357,7 +5429,12 @@ export class PlotScene extends DistrictScene {
         unavailableNotice?.close();
         this.stagingGeneration++;
         if (this.roomScene) void this.home3dWalk.leaveRoom();
-        else void this.camp3dWalk.leavePlot();
+        // Phaser may shut this scene down after the next one attached its
+        // own source (the camp entering a slot's view): that one stays.
+        if ((!this.roomScene || this.detachCamp3d) && !this.camp3dWalk.holdsOther(this.camp3dSource)) {
+            void this.camp3dWalk.leavePlot();
+        }
+        this.camp3dSource = undefined;
         this.detachCamp3d?.();
         this.detachCamp3d = undefined;
         this.suspendOutdoorLighting();

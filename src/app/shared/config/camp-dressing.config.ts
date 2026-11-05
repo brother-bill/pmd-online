@@ -38,6 +38,9 @@ export const CAMP_DRESSING: Partial<Record<TerrainId, readonly CampDressingPiece
     // Front right of the tent, two cells off the porch: in sight of the door
     // and the camera, clear of the porch, the sign and the friend plots' signs.
     forest: [{ id: 'campfire', furnitureId: 'campfire', dx: 2, dy: 3, fire: true }],
+    // The rest stop's fire, at the Forest's offset: on the open green south
+    // east of the door, off the porch, the sign and the round path.
+    cavestop: [{ id: 'campfire', furnitureId: 'campfire', dx: 2, dy: 3, fire: true }],
 };
 
 /** The instance id prefix of a dressing piece: never a saved piece's. */

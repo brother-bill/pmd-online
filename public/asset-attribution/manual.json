@@ -9337,7 +9337,547 @@
         "modeller"
       ],
       "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Mudkip starter tent's own PixelLab sprite (objects/Tent_Mudkip.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbour onto white, redrawn with image_to_image (seedream_v5, the camp concept painting camp_golden.jpg as the style reference; task 97979fbe-0b02-462b-9b7b-c9c95d49e58b, 5 credits), then image_to_3d v3.1 (task 8d9d571c-be74-499c-bbfb-94c109138001; geometry detailed, texture v3.5 detailed, delight on, PBR off; 60 credits; master 1.95M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp). The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Mudkip's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
-      "sha256": "15983d1d9ac3bb0b7dcc72d0f53a595a12d11b0b7cbc351369be91c0b4fb83eb"
+      "sha256": "1cf9a09ada2e1fb1d684181b6ba18e7c00953f4672fd3104c567118e6dc1801d"
+    },
+    {
+      "path": "models/scenery_spring_ledge.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 93528ac0-516d-4408-983c-40b876a58958), then image_to_3d v3.1 (master task 2baa647c-649e-4fba-a114-bb17795d15c3; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "b5599bcb9ccda7d89ffab4e25070421426acde5b0ecffb17ef6beae12f0e0e9b"
+    },
+    {
+      "path": "models/scenery_spring_boulder.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 25f3a654-5f25-4865-8735-752761cebdb9), then image_to_3d v3.1 (master task 15b6c8de-054f-452a-ab32-78f73924e6cb; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7be78461f293a8ec155b8c44e627d01b46d533b5e2671a2534315f8b437a6603"
+    },
+    {
+      "path": "models/scenery_spring_crystal.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 2005373f-fc85-4e83-a1ea-3cd3ff6a416c), then image_to_3d v3.1 (master task a8b1b922-d7e1-41f1-ab58-defc6fb22481; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8dc682a242e0b645a2d460de5c267448510555f24c6666b527caaddc7e663cec"
+    },
+    {
+      "path": "models/scenery_ice_pillar.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 09aad98e-c838-4a90-939b-8638e4ea4834), then image_to_3d v3.1 (master task 288c8431-23d2-4db6-9236-1b720c0c6745; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "979bd0580651c9b03116139c0e926b45be42708dc14af6f68dba3d3780b24000"
+    },
+    {
+      "path": "models/scenery_ice_arch.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task f4b6c8a1-cff3-4a97-9a5a-912d885a1192), then image_to_3d v3.1 (master task 460cdd7a-96c2-4537-a166-154a8ab9e6c0; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "02a78de6571306178c2a91c63254ceab5a663c9c7f733c6d5a69d512f567b188"
+    },
+    {
+      "path": "models/scenery_snowflake_dais.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 60ee151b-2617-49ed-9d4e-8f0ee40e062f), then image_to_3d v3.1 (master task e51bc1af-762f-4915-a82d-76de7c330695; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its flattened to 0.4 height in a flatten_fix root node so it stays a ground decal. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7d0016fef55ab64d124484e1fdb81974562277745c80418b0880bfb4799b6a7d"
+    },
+    {
+      "path": "models/scenery_snow_rock.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 0a61e6c6-7aa3-425a-8627-f7f385efa444), then image_to_3d v3.1 (master task e29daf8a-2583-48ac-873e-eb25a91eafbc; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight off, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "f7042d0a788aec748718caf3d1ca64401ffda7c9ec05301758fa9ae3b9df42cd"
+    },
+    {
+      "path": "models/scenery_gracidea_stump.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 45de5c3e-a38d-4e6f-ac07-0e6bbeeadd46), then image_to_3d v3.1 (master task f09ce15f-fb71-47fe-b4e2-9450420d7620; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "5e7a753b8c2e9e22f3bb43aec1d3b19bb2dc71b3c151961e66f5e4e52deb5800"
+    },
+    {
+      "path": "models/scenery_garden_boulder.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 38c6f6da-550a-4a18-b769-8d1288248f9e), then image_to_3d v3.1 (master task f5a512f8-2bdc-4bdf-844e-2b70f644a994; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "5013beb0f7705bad8a80d8d8b7b2986cf2b4572cc648e0838bd1c4dcacd9e74b"
+    },
+    {
+      "path": "models/scenery_rail_fence.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 2315ed2a-4a3a-4df4-b1ff-f6c888320dc9), then image_to_3d v3.1 (master task afbc3810-dcf4-46ec-9cde-b068e3caafcc; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "2843d7d5bfe31a37dc24f37fdcc65d36fef54016ff35301dd5ad7a0bf04fcbd8"
+    },
+    {
+      "path": "models/scenery_cliff_rocks.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 9ab3d6bf-554f-4840-a03e-2881e3c7ab8d), then image_to_3d v3.1 (master task c6b76009-a278-426c-9858-cab12e3840e7; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "974ad223b000bcb875a7eaa45ab3ebfca37e0d09d063ce7cd7de14e6dc5484d7"
+    },
+    {
+      "path": "models/scenery_plank_bridge.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 96434db6-bad2-4807-aeb6-7b3f89dc24df), then image_to_3d v3.1 (master task da7d9e23-430b-481c-b3e2-88b95f865ee3; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "0fc1120b3406b8416b4477b78a03678ef6a7933e6c2b01de5c39c61008a74ff6"
+    },
+    {
+      "path": "models/scenery_dead_tree.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 3ea708cf-e285-44fe-ad86-da3e6bfd4b5f), then image_to_3d v3.1 (master task 3c2c6576-3c78-4163-bc4b-e1b017606daf; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "2dc7b02be11dbd281e62fd3a0d8a303ef8126a76844cbeedf3d46be9aeca9247"
+    },
+    {
+      "path": "models/scenery_red_rocks.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 8988cc93-8b05-485a-80f0-adf7b549f854), then image_to_3d v3.1 (master task cdb3996d-a04d-4138-99a9-fefe5621c43b; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "eb9146777c48e8fd8f3b8cd14fad938d0796db1755f4bd6afa2aad02ef30c15c"
+    },
+    {
+      "path": "models/scenery_mesa_wall.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task 6d527626-e462-4372-b546-a605f9dbc3f9), then image_to_3d v3.1 (master task abe4fd26-df5c-4020-bc4d-89dfe461a579; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has a flatten_fix root node (y x 0.73), and its grass texels were hue-shifted +11 degrees (mustard to the painting's yellow-green) by the operator. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "42ccf296fe0edb03ef161383a5e098b04c82e6d7f5895b92d16e115f60988a2a"
+    },
+    {
+      "path": "models/scenery_canyon_shrub.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task c7f75365-8c57-4c32-8969-89a60a77c66e), then image_to_3d v3.1 (master task 7b223b9d-8394-47ae-a484-0d746b217731; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). Its phone tier keeps 2.6k triangles: the simplifier stops there on this leafy mesh. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "324cb7672e557c32001d084bf9341c4a56bb7f48a2458646faf3a02c6c6cd3c6"
+    },
+    {
+      "path": "models/scenery_cave_boulder.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task df495caf-211b-4273-b504-e9125ccce1eb), then image_to_3d v3.1 (master task b3ff1c5a-1614-4c2d-b451-79de2b185c1d; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "382a9532aa9bf11281cd44dcc841f8b98c99493e5e5a004460b5c8f968845be7"
+    },
+    {
+      "path": "models/scenery_cave_mouth.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-05 (camp 3D scenery, doc 67 §14.3): a text description redrawn with image_to_image (seedream_v5, the pilot's approved scenery_boulder redraw as the style anchor; redraw task e6f33e58-f8b6-4dec-afa7-e571ff8cdb1e), then image_to_3d v3.1 (master task 60fa29f9-17d5-4e9b-9343-34335eaf1797; seed 1102, geometry standard, texture v3.5-20260815 detailed, delight on, PBR off). The master has its yaw -90 baked in a yaw_fix root node. Tiers derived with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/13.5k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "aebfd1b88eb2a7c8b9d5c3a38c9b2b1b448362651dffc783c45bd44972be9b02"
+    },
+    {
+      "path": "models/scenery_conifer_a.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a tall conifer fir tree with layered tiers of dark green branches) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 0a4fd7e3-317e-48d8-b7ff-11b5e4a536cd), then image_to_3d v3.1 (master task 0e50f1d6-edfc-43a3-9026-1b229e016725; seed 1102, face_limit 5000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.9k/4.9k triangles (the master has only 4,858 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "fd7f778f543f426ef3972f73afde8d841b36069868edf5a84278d719ea348503"
+    },
+    {
+      "path": "models/scenery_conifer_c.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a wide old pine tree with a thick brown trunk and rounded puffy clumps of dark green needles) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task cc18bf1a-705f-44ae-8708-af3646e5e832), then image_to_3d v3.1 (master task 9433ba38-07a8-4690-9070-47ee43198abf; seed 1102, face_limit 5000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). The pilot README lists it as the broadleaf oak in the conifer c slot. Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.7k/4.7k triangles (the master has only 4,714 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "80d3bba0686b29ffffa9eaef22da6c4e859d8f2c1d9e45bd22cf88f7a967b156"
+    },
+    {
+      "path": "models/scenery_pine_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a small young pine sapling) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task b86b1860-c60d-4905-899c-008c1cc3ad9b), then image_to_3d v3.1 (master task 06096a75-e730-4c55-9039-b72a5a060bf7; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,870 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "9215d007071ebff49592d500b691964f625687243ed37967ac2adab4737b7267"
+    },
+    {
+      "path": "models/scenery_bush_round.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a round puffy leafy green bush) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 23794d17-754b-497b-b113-c1da185841fc), then image_to_3d v3.1 (master task 1ffd917e-3d01-4b3e-b2f3-91926822736f; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.8k/2.8k triangles (the master has only 2,797 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "ed9bf35c585edb0db76b4cf6efbe9431432fa5504cc45f413fd66574da26481f"
+    },
+    {
+      "path": "models/scenery_bush_leafy.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a round leafy berry bush covered in red berries) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 7bcc036c-81d5-471c-876b-529788f81a96), then image_to_3d v3.1 (master task 37b332f5-dabb-4aad-ad75-c6e3c6612581; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). This is the berry-bush retry: the berries were lost in the texture, so it is kept as a plain leafy bush. Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.4k/2.9k/2.9k triangles (the master has only 2,921 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "1923a7428fc83de954b0712ec0e1cdead2498d533ce1be50fbf3548d8bf2aff2"
+    },
+    {
+      "path": "models/scenery_flower_bush.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a small round leafy bush covered in pink and white blossoms) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 81dae1a2-fba8-4f33-a4cc-7f92a6cfdc61), then image_to_3d v3.1 (master task 02ad7975-9b0b-46b1-9e93-b83061a83385; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.8k/2.8k triangles (the master has only 2,796 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "63b3e2e186b3b37bc77a9f4b5a1a86a784f20111040ef911933d57ec683e9f9c"
+    },
+    {
+      "path": "models/scenery_fern.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a forest fern with arching green fronds) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 394b022d-61db-405b-b60a-bbd1683946ec), then image_to_3d v3.1 (master task b85bd8e4-a1e5-4248-b300-ee30df54b1e8; seed 1102, face_limit 1500, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.3k/1.5k/1.5k triangles (the master has only 1,474 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "ff3d88a92eb6c5ba4eadd8b40a051e97beaeb3197c32941482af5cd16bd76116"
+    },
+    {
+      "path": "models/scenery_grass_clump.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a small clump of tall green grass blades) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 86d32442-edd3-4e50-9e78-e6a908661237), then image_to_3d v3.1 (master task db2b139c-b926-497f-aa5a-b7e9da4c309d; seed 1102, face_limit 1500, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.3k/1.4k/1.4k triangles (the master has only 1,414 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "3a58118118ca9a4eb2b6b83664ac2e63fc00894deb8e588b85c9530a7df678fb"
+    },
+    {
+      "path": "models/scenery_mushroom_cluster.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a cluster of three forest mushrooms with red and tan caps on a mossy base) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 05f34496-3b9a-4a30-a2fa-a5d39912aa43), then image_to_3d v3.1 (master task 66d44412-6b5e-4ee9-8990-08d2114aa5a1; seed 1102, face_limit 1500, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.3k/1.4k/1.4k triangles (the master has only 1,432 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "aeee08a8c656a49321b254add843f25a46713a95d6e37ab293d5b7fffc1046a0"
+    },
+    {
+      "path": "models/scenery_rock_mossy_a.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a medium rounded gray rock with a patch of moss on top) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task e5db2673-060e-4472-afe5-c26e4e1a515f), then image_to_3d v3.1 (master task 58c9706f-2e9a-49f2-8d05-a1926cd7d2dc; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,896 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "6ea32f607381251fc15d18877efdeda18ac3c36b641ed45d9e56636901fd83ea"
+    },
+    {
+      "path": "models/scenery_rock_mossy_b.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a low flat light-gray stone slab with moss along its edges) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task 05470963-703c-41a3-bd6b-52a95ac8c4e0), then image_to_3d v3.1 (master task ff02133e-1439-40dd-b867-080ae5ca5901; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,886 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "0f75e44e25b639b71e912aaf9db5e3a4acb6a21ff040895cc82e7816ded4e905"
+    },
+    {
+      "path": "models/scenery_boulder.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a large rounded gray boulder with cracks and grass tufts at its base) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task b23235c0-4600-4e53-8396-5410fe62ae82), then image_to_3d v3.1 (master task 94b3f023-b8bc-47e9-9ea6-e8b8b78c1de1; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,886 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c16b3334ad6ce5028b04a116f8f09f6e6d51613921eb3d7f06199e6b120b481b"
+    },
+    {
+      "path": "models/scenery_log_fallen.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a fallen hollow log with moss patches and a small mushroom) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task b3842853-bfeb-4ae3-9b5f-1a20f3695bc2), then image_to_3d v3.1 (master task 6b6aa057-e14e-4876-81c7-ffe3d98030e0; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). The master has its yaw 90 baked in a yaw_fix root node. Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,937 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "919ffc58774949c6e54cb0b2cc1d20c93826e0ce6d314bfda0621d4629772a31"
+    },
+    {
+      "path": "models/scenery_stump_small.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a small cut tree stump with a ring-marked top and spreading roots) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task c6be0fc0-6dd1-4ba3-9687-e7fe803d1ee8), then image_to_3d v3.1 (master task 5554815d-cf65-4097-96b8-29396f800c84; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.8k/2.8k triangles (the master has only 2,798 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "9c72fe2d3207c4a1cf4d35682d8221b94e185b8a188440a840ec266351834e2e"
+    },
+    {
+      "path": "models/scenery_torch_post.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator with Tripo3D on 2026-11-02 (Forest camp scenery batch, #3519; pilot branch pilot/camp-3d-tripo-models, docs/art/camp-3d-tripo-pilot/README.md): a text description (a standing wooden torch post with a burning cloth head) redrawn with image_to_image (seedream_v5, the pilot's approved house redraw as the style anchor; redraw task a67c54dd-fc3f-4bb7-a3f1-900c3ee0e9ae), then image_to_3d v3.1 (master task 78c730c6-6b22-409c-aacd-92f9aabd5e88; seed 1102, face_limit 3000, geometry standard, texture left at Tripo's default (v3.0), PBR off; 5 + 30 credits). This is the batch's torch post, not the vertical slice's (master c3e43524-cb81-424b-9eb7-9781c7c681ea). Tiers derived on 2026-11-04 from the pilot branch's copy of the master with `pnpm run models:tiers derive <master> <id> --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/2.9k/2.9k triangles (the master has only 2,870 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "56270e61cbb68d9634ffc0369d0b230a2e5e13d843c6c69e78bc226c9a685c0c"
+    },
+    {
+      "path": "models/house_tent_bulbasaur.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Bulbasaur starter tent's own PixelLab sprite (objects/Tent_Bulbasaur.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task d61fa6d1-abaa-4f45-b209-99dbb257f78d, 5 credits), then image_to_3d v3.1 (task 7040c6ae-abb6-4c57-8566-9d8e696f7407; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.44M triangles). This is the second try: the first (redraw 4fb2e00a-dc63-48eb-8d45-684d9537d191, model 5dbe6d04-8890-4cf5-8254-cb877f541298) was dropped because its door was an open hole. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Bulbasaur's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.6k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "bdf4d1677815a484214d26839b04e712e5be1f9f915ae3d41042c715695f1c4a"
+    },
+    {
+      "path": "models/house_tent_charmander.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Charmander starter tent's own PixelLab sprite (objects/Tent_Charmander.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task ea8776e4-1cf3-4b25-9b6e-f3063c7281ab, 5 credits), then image_to_3d v3.1 (task f82105ec-ebbe-4ea8-a615-13e9498eb165; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.43M triangles). This is the second try: the first (redraw a5268aa0-2c4a-4174-b064-001f5040323d, model 116f8ddb-933d-4262-8f60-afa87f244b3e) was dropped because its door was an orange recess that did not read as a door. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Charmander's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8e270e55599e62f220d7cd778f21ab8093b0eadf90e1c4b233cef9f3d140e304"
+    },
+    {
+      "path": "models/house_tent_squirtle.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Squirtle starter tent's own PixelLab sprite (objects/Tent_Squirtle.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 32e865bc-a990-454a-9b64-9a1dc810bc1d, 5 credits), then image_to_3d v3.1 (task 0a72c934-28a4-4ba0-9edd-5eae1fab1882; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.41M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Squirtle's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "6ef9ed43d88018af33d4b071f6467c235ad55abb80a26fa604edefad24d68c06"
+    },
+    {
+      "path": "models/house_tent_pikachu.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Pikachu starter tent's own PixelLab sprite (objects/Tent_Pikachu.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 4789eb5f-9053-48c8-aa11-7e95ae758dfc, 5 credits), then image_to_3d v3.1 (task f7d004e1-971e-407f-9698-02b534069190; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Pikachu's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "d48a01c21ead1e0b931f421ab0dc7289026a54c96b7b5be0b504635d15af63f3"
+    },
+    {
+      "path": "models/house_tent_chikorita.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Chikorita starter tent's own PixelLab sprite (objects/Tent_Chikorita.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task ee5e4547-13cb-4781-8689-e71b4b8fef84, 5 credits), then image_to_3d v3.1 (task de3d18b1-ff2d-4a45-b2f2-375aef6e0eb5; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Chikorita's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "a95504b9479f10c57b6d9cd98c1325ebd938fda36d6863de8ad1eed8220ceef3"
+    },
+    {
+      "path": "models/house_tent_cyndaquil.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Cyndaquil starter tent's own PixelLab sprite (objects/Tent_Cyndaquil.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task ef6b51b4-7e06-4612-8048-88b0a712a845, 5 credits), then image_to_3d v3.1 (task 354da59e-f10a-4e2a-ab52-ae7a90996a2f; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.48M triangles). This is the second try: the first (redraw 85bbccfd-a6ac-441a-8400-6c78bf07cf19, model bdd41dd1-5dd0-45a6-9998-41ae14412fcf) was dropped because its door was an open hole. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Cyndaquil's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "71108e2effbd13a864c8f04c1007e656f2d487ae43140c7563ffcfb26985e508"
+    },
+    {
+      "path": "models/house_tent_totodile.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Totodile starter tent's own PixelLab sprite (objects/Tent_Totodile.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 099707b8-5824-4832-a7ce-6a387d88e671, 5 credits), then image_to_3d v3.1 (task 658ae373-5579-4537-92f7-bbf90f21bea0; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Totodile's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7786b2c47ad88b377a883445dd473c7d11676d76a86d77d06e80e5aa89a8d73b"
+    },
+    {
+      "path": "models/house_tent_treecko.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Treecko starter tent's own PixelLab sprite (objects/Tent_Treecko.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 07bc2bfb-9eb0-4f4a-af38-a9492ef735b7, 5 credits), then image_to_3d v3.1 (task cb81ca01-b122-4964-9111-ba35683fc7f6; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.47M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Treecko's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.5k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "b53b92dda2ddfd5a65235e4ba796884c5a28cf7caee6f6a407ccd41aa5020f5e"
+    },
+    {
+      "path": "models/house_tent_torchic.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Torchic starter tent's own PixelLab sprite (objects/Tent_Torchic.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task c65c3364-1e42-4538-b861-8d44b3b6e834, 5 credits), then image_to_3d v3.1 (task 6e03b963-af57-4b71-a7e0-6b3e1533312a; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Torchic's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "94bd96cc084d82c17021257129211a636177f1f6049cb009a7f51c4b982a02ea"
+    },
+    {
+      "path": "models/house_tent_turtwig.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Turtwig starter tent's own PixelLab sprite (objects/Tent_Turtwig.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task fa2890fc-5ecd-4aa7-97f5-197354340de6, 5 credits), then image_to_3d v3.1 (task 63d25503-ac73-4f1a-b690-3681dc5b6f25; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Turtwig's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.2k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "48430b4b627a97b237da8e21721c53e710a4f9a08666d9882bc0f76a46f15e86"
+    },
+    {
+      "path": "models/house_tent_chimchar.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Chimchar starter tent's own PixelLab sprite (objects/Tent_Chimchar.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task aa47b179-3ee3-4e3b-9918-9d4f66f02aac, 5 credits), then image_to_3d v3.1 (task 71a3c847-5a0d-4c0f-8c16-0cdb4f33de12; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). This is the second try: the first (redraw 2e4e0429-b5d8-4d68-a92f-c15c1aa5ef41, model 75eb2bdb-8c88-4e49-8dba-323631da348d) was dropped because its back and flame were weak. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Chimchar's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4.4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "eab2b34cdce00ac283d0818125d29f61a483f70d27c3363f6930f76927198be1"
+    },
+    {
+      "path": "models/house_tent_piplup.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Piplup starter tent's own PixelLab sprite (objects/Tent_Piplup.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task d64c8b54-2577-42ac-a300-19cade3e1139, 5 credits), then image_to_3d v3.1 (task b6b605c1-7d7e-479d-a9b4-7fc98d529a11; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). This is the second try: the first (redraw 5ec79e50-3430-4f3c-95a2-f7f3b1c3ecce, model 5b2bc3cb-3b15-4f08-81b4-5936c26dafa4) was dropped because its door was pale pink, not dark. Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Piplup's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "36beaf55d86897c4bf043b861d0e7190c1db0ffa6c9af6f7113b7ac8cf8679f5"
+    },
+    {
+      "path": "models/house_tent_shinx.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Shinx starter tent's own PixelLab sprite (objects/Tent_Shinx.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 4f427d94-39c9-4569-86ab-78a7653f7733, 5 credits), then image_to_3d v3.1 (task d75d9e40-564a-43be-91f6-854906f9ca9e; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.49M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shinx's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "7538a530751cd5d0c685075eb25a911409f86b51151a16716ba8b8a0153ed0aa"
+    },
+    {
+      "path": "models/house_tent_riolu.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Riolu starter tent's own PixelLab sprite (objects/Tent_Riolu.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 5e2897b1-a130-4ee1-9617-6827a6ccdba1, 5 credits), then image_to_3d v3.1 (task 44413b0a-a402-4476-ad2c-2a381be3295a; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.50M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Riolu's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "70d641b5a526c4456d9d21bf525179652e3bd58ff2120287ef544e0492027a1a"
+    },
+    {
+      "path": "models/house_tent_phanpy.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D: the Phanpy starter tent's own PixelLab sprite (objects/Tent_Phanpy.None, see the starter-tents row in docs/asset-attribution.md), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task b6a90643-41d3-4924-8929-96c2ac82e538, 5 credits), then image_to_3d v3.1 (task 8af86fba-0bae-4ee1-a07d-0304d90a2448; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits; master 1.45M triangles). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as Mudkip's does. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Phanpy's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "8338b3c22c046fb2552982c178323680c75db4734c6b1383dc46dfaea2b8d53b"
+    },
+    {
+      "path": "models/bed.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D (the 3D room's furniture): the room's own wooden bed sprite (objects/Bed_Wood.None, furniture-registry row `bed`), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the owner's indoor-layout reference image (\"indoor base building small layout.png\") as the style reference; redraw task bd616dc0-1f2a-4f48-ae47-5c042626c643, 5 credits), then image_to_3d v3.1 (master task f457d6b4-af46-427b-921d-3c2a6a1aa04a; face_limit 12000, geometry standard, texture v3.5-20260815 standard, delight on, PBR off, no seed set; 30 credits; master 11,316 triangles). The model faces +X as generated; the room turns it to face the camera in code (HOME_3D_MODEL_FRONT_YAW in home-3d-models.ts). Tiers derived with `pnpm run models:tiers derive <master> bed --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/11.3k/11.3k triangles (the master has only 11,316 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "c8b6876c4d3edacfe6558f9fcb1bd70acc55594f601ab07d76b0b36c3eeea9df"
+    },
+    {
+      "path": "models/table.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D (the 3D room's furniture): a text description of the room's wooden table (objects/Table_Wood.None, furniture-registry row `table`; the sprite itself was not an input) drawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 2067ab44-dc74-475c-ae61-55457da43cc7, 5 credits), then image_to_3d v3.1 (master task 3cc40d02-7a56-43c6-b1fd-4e4555886fa4; face_limit 12000, geometry standard, texture v3.5-20260815 standard, delight on, PBR off, no seed set; 30 credits; master 11,406 triangles). The model faces +X as generated; the room turns it to face the camera in code (HOME_3D_MODEL_FRONT_YAW in home-3d-models.ts). Tiers derived with `pnpm run models:tiers derive <master> table --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/11.4k/11.4k triangles (the master has only 11,406 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "b6dcaab9676f39aca9204e9600e2c79418d9358a0032148296aac1d59d6537c9"
+    },
+    {
+      "path": "models/chair_wood.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D (the 3D room's furniture): the room's own wooden chair sprite (objects/Chair_Wood.None, furniture-registry row `chair_wood`), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 8ccbd861-fe78-4c0f-81ff-6fbcf78a9616, 5 credits), then image_to_3d v3.1 (master task 811e30a7-7958-47c2-accf-f205e41b658d; face_limit 10000, geometry standard, texture v3.5-20260815 standard, delight on, PBR off, no seed set; 30 credits; master 9,272 triangles). The model faces +X as generated; the room turns it to face the camera in code (HOME_3D_MODEL_FRONT_YAW in home-3d-models.ts). Tiers derived with `pnpm run models:tiers derive <master> chair_wood --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/9.3k/9.3k triangles (the master has only 9,272 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "090c2cd6e1cd6b6c2977d979c2889b0fda4bfc50517d1e4da65151a2acb5afd7"
+    },
+    {
+      "path": "models/lamp.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D (the 3D room's furniture): the room's own table lamp sprite (objects/Lamp_Table.None, furniture-registry row `lamp`), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task ce2a2028-6623-469c-8a17-8a346a532d28, 5 credits), then image_to_3d v3.1 (master task c44e7994-caec-43fd-acfb-b0eabac29a86; face_limit 8000, geometry standard, texture v3.5-20260815 standard, delight on, PBR off, no seed set; 30 credits; master 7,640 triangles). The model faces +X as generated; the room turns it to face the camera in code (HOME_3D_MODEL_FRONT_YAW in home-3d-models.ts). Tiers derived with `pnpm run models:tiers derive <master> lamp --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/7.6k triangles (the master has only 7,640 triangles, so the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "5c270c95edb566b6ff8313d7d3db2e271578a72a117ad243c6e7f736696aeae7"
+    },
+    {
+      "path": "models/bookshelf.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D (the 3D room's furniture): the room's own bookshelf sprite (objects/Bookshelf_Small_Front.None, furniture-registry row `bookshelf`, itself one of the front-on redraws in docs/art/front-redraw-2026-10-06.json), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task 12f29f62-d69b-4c40-9bbd-f8e24622dd4d, 5 credits), then image_to_3d v3.1 (master task e52920ac-336a-46cd-88ac-eee39b92daf9; face_limit 12000, geometry standard, texture v3.5-20260815 standard, delight on, PBR off, no seed set; 30 credits; master 10,981 triangles). The model faces +X as generated; the room turns it to face the camera in code (HOME_3D_MODEL_FRONT_YAW in home-3d-models.ts). Tiers derived with `pnpm run models:tiers derive <master> bookshelf --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/11k/11k triangles (the master has only 10,981 triangles, so the desktop and high tiers keep the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "182de23e365b6127f5631c79974094330976c0e270e561dd1deeeee1915f6277"
+    },
+    {
+      "path": "models/plant_leafy.glb",
+      "kind": "model",
+      "contributors": [],
+      "missingRoles": [
+        "modeller"
+      ],
+      "provenance": "Made for this project by the operator on 2026-11-04 with Tripo3D (the 3D room's furniture): the room's own leafy potted plant sprite (objects/Plant_Leafy.None, furniture-registry row `plant_leafy`), enlarged nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the approved bed redraw bd616dc0-1f2a-4f48-ae47-5c042626c643 as the style anchor; redraw task ea3de31b-1fcd-46db-989d-ce3814dc2ffb, 5 credits), then image_to_3d v3.1 (master task ad8743bd-d9ba-4fb8-8a5c-fa40ec82c3fd; face_limit 8000, geometry standard, texture v3.5-20260815 standard, delight on, PBR off, no seed set; 30 credits; master 7,606 triangles). Tiers derived with `pnpm run models:tiers derive <master> plant_leafy --small --textures webp`. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 1.2k/4.5k/7.6k triangles (the master has only 7,606 triangles, so the high tier keeps the whole mesh), 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+      "sha256": "15729d5e6339a5779f6644f8bc411e043615d97c2d811fed7ef029086ab8b7e5"
     }
   ]
 }

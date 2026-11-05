@@ -246,10 +246,14 @@ export function oak(seed: number, pal: Palette): TreeGeometry {
     return { kind: 'oak', bark, leaves: canopy(clumps, r, pal) };
 }
 
-/** Tiers of overlapping drooping leaf petals, like the concept's conifers. */
-export function conifer(seed: number, pal: Palette): TreeGeometry {
+/**
+ * Tiers of overlapping drooping leaf petals, like the concept's conifers.
+ * `round` (the Cliff's painted pines) makes it shorter with a fuller top:
+ * the same draws, so the default shape is unchanged.
+ */
+export function conifer(seed: number, pal: Palette, round = false): TreeGeometry {
     const r = mulberry32(seed);
-    const height = 4.2 + r() * 1.8;
+    const height = round ? 3.1 + r() * 0.8 : 4.2 + r() * 1.8;
     const tiers = 7 + Math.floor(r() * 2);
     const bark = barkTube(new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0, 0.6, 0), new THREE.Vector3(0, 1.3, 0),
@@ -261,7 +265,7 @@ export function conifer(seed: number, pal: Palette): TreeGeometry {
     for (let k = 0; k < tiers; k++) {
         const f = k / (tiers - 1);
         const tierH = lerp(1.3, 0.75, f);
-        const radius = lerp(1.65, 0.42, f) * (0.92 + 0.16 * r());
+        const radius = lerp(round ? 1.55 : 1.65, round ? 0.85 : 0.42, f) * (0.92 + 0.16 * r());
         const yTop = 0.8 + f * (height - 1.6) + tierH;
         const petals = Math.round(lerp(13, 6, f));
         const rot = r() * Math.PI * 2;
@@ -313,6 +317,42 @@ export function bush(seed: number, pal: Palette): THREE.BufferGeometry {
         clumps.push({ c: new THREE.Vector3(Math.cos(a) * d, 0.32 + r() * 0.2, Math.sin(a) * d), r: 0.32 + r() * 0.16 });
     }
     return canopy(clumps, r, pal, { cards: 30, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
+}
+
+/**
+ * A bush as one opaque lumpy mound in its palette, no leaf cards: the
+ * software row's hedge (`CampFoliage`), where the cards' cut-out overdraw
+ * was most of the Garden's frame. About the leaf bush's size (0.6 across,
+ * 0.9 tall at scale 1), shaded dark at its foot to light on top.
+ */
+export function solidBush(seed: number, pal: Palette): THREE.BufferGeometry {
+    const r = mulberry32(seed);
+    let geometry: THREE.BufferGeometry = new THREE.IcosahedronGeometry(0.6, 1);
+    geometry.deleteAttribute('uv');
+    geometry.deleteAttribute('normal');
+    const welded = mergeVertices(geometry);
+    geometry.dispose();
+    geometry = welded;
+    const position = geometry.getAttribute('position');
+    const o = r() * 100;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+        v.fromBufferAttribute(position, i);
+        // Lumps like the clumps of leaves, a flattened foot sunk in the ground.
+        v.multiplyScalar(1 + noise3(v.x * 3 + o, v.y * 3, v.z * 3) * 0.16);
+        position.setXYZ(i, v.x, Math.max(v.y * 0.78, -0.2) + 0.42, v.z);
+    }
+    geometry.computeVertexNormals();
+    const colour = new Float32Array(position.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < position.count; i++) {
+        const t = smoothstep(0.1, 0.95, position.getY(i));
+        c.copy(pal[0]).lerp(pal[1], smoothstep(0, 0.6, t)).lerp(pal[2], smoothstep(0.6, 1, t) * 0.7);
+        c.multiplyScalar(0.9 + 0.2 * valueNoise(position.getX(i) * 5 + o, position.getZ(i) * 5));
+        colour.set([c.r, c.g, c.b], i * 3);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+    return geometry;
 }
 
 export function grassTuft(seed: number): THREE.BufferGeometry {
@@ -430,8 +470,14 @@ export function fern(seed: number): THREE.BufferGeometry {
     return soup.geometry();
 }
 
-/** A noise-bumped boulder: lilac grey, a crisp moss cap where it faces up, darker underneath. */
-export function rock(seed: number, moss = true): THREE.BufferGeometry {
+/**
+ * A noise-bumped boulder: lilac grey (or the biome's `tint`), a crisp moss
+ * cap where it faces up, darker underneath.
+ */
+export function rock(seed: number, moss = true, tint?: number, cap?: number): THREE.BufferGeometry {
+    const base = tint === undefined ? ROCK : new THREE.Color(tint);
+    // What lies on its top: moss, or the biome's own (the Snow's snow).
+    const top = cap === undefined ? MOSS : new THREE.Color(cap);
     const r = mulberry32(seed);
     let geometry: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 3);
     geometry.deleteAttribute('uv');
@@ -458,8 +504,8 @@ export function rock(seed: number, moss = true): THREE.BufferGeometry {
         const x = position.getX(i);
         const y = position.getY(i);
         const z = position.getZ(i);
-        c.copy(ROCK).multiplyScalar(0.85 + 0.25 * valueNoise(x * 3 + o, z * 3));
-        if (moss) c.lerp(MOSS, smoothstep(0.84, 0.88, normal.getY(i) + noise3(x * 2, y * 2, z * 2) * 0.18) * 0.92);
+        c.copy(base).multiplyScalar(0.85 + 0.25 * valueNoise(x * 3 + o, z * 3));
+        if (moss) c.lerp(top, smoothstep(0.84, 0.88, normal.getY(i) + noise3(x * 2, y * 2, z * 2) * 0.18) * 0.92);
         c.multiplyScalar(lerp(0.55, 1, smoothstep(-0.12, 0.25, y)));
         colour.set([c.r, c.g, c.b], i * 3);
     }

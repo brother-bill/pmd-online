@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { HOME_3D_WALK } from '../../shared/config/home-3d-walk.config';
 import { GRAPHICS } from '../../shared/config/graphics.config';
 import { DEFAULT_GRAPHICS_LIMITS, graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
@@ -58,6 +59,11 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(typeof options.models?.manifest).toBe('function');
             expect(options.models?.prefetched).toBeDefined();
             expect(rig.scene().start).toHaveBeenCalledOnce();
+            // The first frame counts as drawn only once the house and the yard
+            // have their models (owner 2026-11-05: no 2D-art house before the 3D one).
+            expect(rig.scene().propsSettled).toHaveBeenCalledOnce();
+            expect(rig.holdFirstFrame).toHaveBeenCalledExactlyOnceWith(rig.scene().propsSettled.mock.results[0]?.value, HOME_3D_WALK.firstFrameSettleMs);
+            expect(rig.holdFirstFrame.mock.invocationCallOrder[0]).toBeLessThan(rig.scene().start.mock.invocationCallOrder[0]);
             // Phaser keeps stepping, headless; its canvas is hidden, never destroyed.
             expect(rig.game.loop.callback).not.toBe(rig.ownStep);
             rig.game.loop.callback(0, 16);

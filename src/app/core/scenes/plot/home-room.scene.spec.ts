@@ -92,7 +92,7 @@ describe('dedicated base room input', () => {
 
 
 /** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), off the real prototype for the plain subjects below. */
-const WALK_HELPERS = Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves']
+const WALK_HELPERS = Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'attachLotCamp3d', 'leaveLotCamp3d']
     .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown]));
 
 const staging = PlotScene.prototype as unknown as {
@@ -195,6 +195,34 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
         expect(subject.editor.setInsideHouse).toHaveBeenCalledExactlyOnceWith(false);
     });
 
+    it("a slot lent a camp is walked in that camp's own 3D view, not the room's plain one (owner 2026-11-05)", async () => {
+        const lotRoom: RoomLayout = { id: EXTERIOR_ID, w: 9, h: 9, placed: [] };
+        const camp = { terrainId: 'snow', painting: { key: 'below-snow', image: 'maps/snow.png', w: 640, h: 480 }, door: { x: 312, y: 200 } };
+        const lot = { slot: 1, room: lotRoom, sold: true, operation: 0, camp };
+        const attachSource = vi.fn((_source: { facts(): { terrainId: string; yard: unknown; house: unknown } }) => vi.fn());
+        const subject = staged({
+            player: { inputLocked: false }, suspendOutdoorLighting: vi.fn(),
+            viewRoom: () => lotRoom, lotView: () => lot, lotRoom: () => lotRoom,
+            loadShadowArt: async () => undefined, loadAnimatedProps: async () => true,
+            spawnResidents: async () => undefined, buildHouse: vi.fn(), applyRoomEffects: vi.fn(),
+            home3d: { attachScene: vi.fn(() => () => undefined) }, editor: { setInsideHouse: vi.fn(), setPlotTarget: vi.fn() },
+            visits: { readOnly: () => true, operation: () => 0 },
+            home3dWalk: { enterRoom: vi.fn(), willShow: () => false, whenDrawn: async () => undefined }, teardownInterior: vi.fn(), interiorOpen: false,
+            camp3dWalk: { pilots: (id: string) => id === 'snow', attachSource, willShow: () => true, whenDrawn: async () => undefined },
+            sceneLoading: { holdReveal: vi.fn() }, scene: { isActive: () => true, key: 'HomeRoomScene' },
+            lotHolder: signal<{ lot: object; name: string | null } | null>(null),
+            loadLotHolder: vi.fn(async () => undefined),
+            crashReports: { reportRejection: () => () => undefined },
+        });
+        await staging.mountRoom.call(subject);
+        expect(subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
+        expect(attachSource).toHaveBeenCalledOnce();
+        const facts = attachSource.mock.calls[0][0].facts();
+        expect(facts).toMatchObject({ terrainId: 'snow', yard: lotRoom, house: null });
+        // The curtain waits for the camp's first frame, as on the camp itself.
+        expect(subject.sceneLoading.holdReveal).toHaveBeenCalledOnce();
+    });
+
     it('does not tear down a new room when an outgoing atlas await rejects late', async () => {
         const wait = deferred();
         const subject = {
@@ -274,7 +302,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             ...WALK_HELPERS,
             stagingGeneration: 1, structureLoad: 0, suspendOutdoorLighting: vi.fn(),
             editor: { setInsideHouse: () => { throw new Error('teardown'); } },
-            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: () => false, attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => undefined), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         };
         try {
             expect(() => staging.onShutdown.call(subject)).toThrow('teardown');
@@ -295,6 +323,7 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
                 scene: { isActive: () => opts.active ?? true },
                 player: { inputLocked: false },
                 suspendOutdoorLighting: vi.fn(), resumeOutdoorLighting: vi.fn(),
+                camp3dWalk: { pilots: () => false, isOpen: () => false, leavePlot: vi.fn(async () => undefined) },
                 home3dWalk: {
                     isOpen: () => false,
                     leaveRoom: vi.fn(() => { order.push('leave'); return Promise.resolve(); }),
@@ -331,6 +360,22 @@ describe('Plot/HomeRoom staging belongs to one visit', () => {
             const yard = exiting({ room: { id: EXTERIOR_ID, w: 8, h: 6, placed: [] } });
             await expect(staging.leaveInterior.call(yard.subject)).rejects.toThrow('transition failed');
             expect(yard.subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
+        });
+
+        it("a slot walked in its camp's view leaves it, and gets it back when the exit fails", async () => {
+            const slot = exiting({ room: { id: EXTERIOR_ID, w: 9, h: 9, placed: [] }, lot: { slot: 1, sold: true, camp: { terrainId: 'snow' } } });
+            const detach = vi.fn();
+            const attachSource = vi.fn(() => vi.fn());
+            Object.assign(slot.subject, {
+                detachCamp3d: detach,
+                lotRoom: () => ({ id: EXTERIOR_ID, w: 9, h: 9, placed: [] }),
+                camp3dWalk: { pilots: () => true, isOpen: () => false, leavePlot: vi.fn(async () => undefined), holdsOther: () => false, attachSource, willShow: () => false },
+            });
+            await expect(staging.leaveInterior.call(slot.subject)).rejects.toThrow('transition failed');
+            expect(detach).toHaveBeenCalledOnce();
+            expect(slot.subject.camp3dWalk.leavePlot).toHaveBeenCalledOnce();
+            expect(attachSource).toHaveBeenCalledOnce();
+            expect(slot.subject.home3dWalk.enterRoom).not.toHaveBeenCalled();
         });
 
         it("a friend-plot slot's view is yard-shaped and armed walk, so it comes back too", async () => {

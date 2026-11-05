@@ -39,6 +39,7 @@ import type { FakeTranslation } from './fakes/translation';
 export class FakeCamp3dScene {
     readonly stageCamera = new StageSetCamera({ reducedMotion: true });
     readonly start: Mock<() => void> = vi.fn();
+    readonly propsSettled: Mock<() => Promise<void>> = vi.fn(() => Promise.resolve());
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
@@ -110,6 +111,8 @@ export interface Camp3dViewRig {
     readonly detach: ReturnType<typeof vi.fn>;
     readonly attach: ReturnType<typeof vi.fn>;
     readonly reported: ReturnType<typeof vi.fn>;
+    /** `Camp3dWalkService.holdFirstFrame`: what the view's first frame was held on. */
+    readonly holdFirstFrame: ReturnType<typeof vi.fn>;
     readonly game: {
         canvas: HTMLCanvasElement;
         loop: { callback: (time: number, delta: number) => void; sleep: ReturnType<typeof vi.fn>; wake: ReturnType<typeof vi.fn> };
@@ -143,6 +146,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
     const detach = vi.fn();
     const attach = vi.fn(() => detach);
     const reported = vi.fn();
+    const holdFirstFrame = vi.fn();
     const ownStep = vi.fn();
     const game = {
         canvas: document.createElement('canvas'),
@@ -166,7 +170,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => path } },
             { provide: CrashReportService, useValue: { reportRejection: (where: string) => (error: unknown) => reported(where, error) } },
             { provide: DialogService, useValue: fakeDialogService({ hasOpenDialogs: vi.fn(() => dialogsOpen()) }) },
-            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach } },
+            { provide: Camp3dWalkService, useValue: { plotFacts: () => facts, plotFrame: () => frame(), attach, holdFirstFrame } },
             { provide: GardenService, useValue: { today: () => Promise.resolve('2026-11-02') } },
             InputBindingsService,
             { provide: SceneService, useValue: { getCurrentScene: () => ({ game }) } },
@@ -197,6 +201,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
         frame,
         lost,
         detach,
+        holdFirstFrame,
         attach,
         reported,
         game,

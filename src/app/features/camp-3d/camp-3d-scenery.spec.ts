@@ -6,10 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { readDistrictMap } from '../../core/scenes/district/district-map';
 import { BALANCE } from '../../shared/config/balance.config';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { campBiome } from '../../shared/config/camp-biome.config';
 import { campPickupsFor } from '../../shared/config/camp-pickups.config';
-import { CAMP_SCENERY, campSceneryFor, SCENERY_FOOTPRINT, type CampSceneryPiece } from '../../shared/config/camp-scenery.config';
+import { CAMP_SCENERY, campSceneryFor, SCENERY_FOOTPRINT, SOLID_OVERHANG_PX, type CampSceneryPiece } from '../../shared/config/camp-scenery.config';
 import { FRIEND_PLOT_SIGNS } from '../../shared/config/friend-plots';
-import { MODEL_REGISTRY, SCENERY_KINDS } from '../../shared/config/model-registry';
+import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, type SceneryKind } from '../../shared/config/model-registry';
 import { graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { EXTERIOR_ID } from '../../shared/lib/home/placement';
@@ -24,13 +25,13 @@ import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
 
 /**
- * The camp's authored landscaping (#3519): the Forest's list against its
- * real ground, then the pieces as the scene stands them.
+ * The camps' authored landscaping (#3519, doc 67 §14): each camp's list
+ * against its real ground, then the pieces as the scene stands them.
  *
  * The pieces are not solid (doc 67 §5.1): the 3D view draws the 2D walker,
  * and a solid piece would need a 2D box the narrow banks have no room for.
- * So every footprint stays where no walker can stand: this spec floods the
- * Forest from its arrival point, the house's boxes in, and holds each
+ * So every footprint stays where no walker can stand: this spec floods each
+ * camp from its arrival point, the house's boxes in, and holds each
  * footprint `WALKER_CLEAR_PX` (half a sprite) clear of every cell the walker
  * reaches. That alone keeps them off the yard, the signs, the pickups and
  * every route; the other checks say so in their own words.
@@ -46,12 +47,25 @@ const WALKER_CLEAR_PX = 16;
 /** Past the path's inner half-width by this much, world units: off its bare dirt (`CampWorld.dirtWeight` fades out by 1.15). */
 const PATH_DIRT_PAD = 0.6;
 
-describe('the Forest\'s authored scenery', () => {
-    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/forest.png')));
-    const map = readDistrictMap(terrainMapJson('forest'));
+/** Past a decal's flat ground, world units: the ground under a walk-over piece is flat to this. */
+const DECAL_FLAT = 0.03;
+
+/** A walk-over decal's highest point over the ground the walker stands on, world units (≈ 4 px of sprite). */
+const DECAL_MAX_RISE = 0.13;
+
+const CAMPS_WITH_SCENERY = Object.keys(CAMP_SCENERY) as (keyof typeof CAMP_SCENERY & string)[];
+
+it('authors scenery for all seven camps, each with a heightmap', () => {
+    expect(CAMPS_WITH_SCENERY.sort()).toEqual(['canyon', 'cavestop', 'cliff', 'forest', 'garden', 'snow', 'spring']);
+    for (const camp of CAMPS_WITH_SCENERY) expect(existsSync(join(APP_ROOT, `public/maps/heightmaps/${camp}.png`)), camp).toBe(true);
+});
+
+describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
+    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${camp}.png`)));
+    const map = readDistrictMap(terrainMapJson(camp));
     const point = (name: string) => {
         const anchor = map.anchors.get(name);
-        if (!anchor) throw new Error(`forest.json has no ${name} point`);
+        if (!anchor) throw new Error(`${camp}.json has no ${name} point`);
         return anchor;
     };
     const door = point('house');
@@ -60,28 +74,32 @@ describe('the Forest\'s authored scenery', () => {
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
         yardOrigin: { x: yardSquare.x, y: yardSquare.y },
-    });
-    const pieces = campSceneryFor('forest');
+    }, campBiome(camp).world);
+    const pieces = campSceneryFor(camp);
     const placements = campSceneryPlacements(pieces, world);
     const px = (value: number) => value / field.worldPerPx;
     /** A placement's footprint in painting px, sampled densely enough for a 2 px grid. */
     const footprintPx = (p: SceneryPlacement) => footprintPoints(p, 1, 6).map(at => ({ x: px(at.x), y: px(at.z) }));
+    const decal = (p: SceneryPlacement) => SCENERY_FOOTPRINT[p.kind].walkOver !== undefined;
 
-    it('is authored, with unique ids, every kind the pilot made, and a small hero set', () => {
-        expect(pieces.length).toBeGreaterThanOrEqual(20);
+    it('is authored with unique ids, only the camp\'s own kinds, and a small hero set', () => {
+        expect(pieces.length).toBeGreaterThan(0);
         expect(new Set(pieces.map(piece => piece.id)).size).toBe(pieces.length);
-        const kinds = new Set(pieces.map(piece => piece.kind));
-        expect(SCENERY_KINDS.filter(kind => !kinds.has(kind))).toEqual([]);
-        const heroes = pieces.filter(piece => piece.rank === 'hero');
-        expect(heroes.length).toBeGreaterThanOrEqual(8);
+        const own: readonly string[] = CAMP_SCENERY_KINDS[camp];
+        expect(pieces.filter(piece => !own.includes(piece.kind)).map(piece => piece.id)).toEqual([]);
         // The frame of the set, not the bulk of it: Low draws heroes and dressing, so both stay few.
-        expect(heroes.length).toBeLessThanOrEqual(16);
+        expect(pieces.filter(piece => piece.rank === 'hero').length).toBeLessThanOrEqual(16);
         expect(pieces.filter(piece => piece.rank !== 'detail').length).toBeLessThanOrEqual(24);
-        expect(Object.keys(CAMP_SCENERY)).toEqual(['forest']);
+        if (camp === 'forest') {
+            // The pilot stands every kind it made, and at least eight heroes.
+            const kinds = new Set(pieces.map(piece => piece.kind));
+            expect(own.filter(kind => !kinds.has(kind as SceneryKind))).toEqual([]);
+            expect(pieces.filter(piece => piece.rank === 'hero').length).toBeGreaterThanOrEqual(8);
+        }
     });
 
-    it('keeps every footprint off the ground a walker reaches, the house boxes in', () => {
-        const grid = reachGrid(terrainObstacles('forest'), point('spawn'), undefined, campSolidBoxes('forest', door));
+    it('keeps every footprint off the ground a walker reaches, the house boxes in (a solid piece on its box, a decal excepted)', () => {
+        const grid = reachGrid(terrainObstacles(camp), point('spawn'), undefined, campSolidBoxes(camp, door));
         // The flood's open cells are body centres; a footprint must stay clear of each by half a sprite.
         const reach = Math.ceil(WALKER_CLEAR_PX / grid.step);
         const touched = (x: number, y: number): boolean => {
@@ -98,17 +116,44 @@ describe('the Forest\'s authored scenery', () => {
         let opened = 0;
         for (const cell of grid.open) opened += cell;
         // A broken flood cannot pass empty.
-        expect(opened).toBeGreaterThan(10_000);
-        const bad = placements.filter(p => footprintPx(p).some(at => touched(at.x, at.y))).map(p => p.id);
+        expect(opened).toBeGreaterThan(3_000);
+        const bad = placements.filter(p => !p.solid && !decal(p) && footprintPx(p).some(at => touched(at.x, at.y))).map(p => p.id);
         expect(bad).toEqual([]);
     });
 
-    it('stays off the yard square, the signs, the door, the spawn and the pickups', () => {
+    it('stands a solid piece on its own map box: its ground contact inside it, and the box one of the map\'s colliders', () => {
+        const boxes = terrainObstacles(camp).colliders.flatMap(c => (c.kind === 'rect' ? [c] : []));
+        for (const p of placements.filter(p => p.solid)) {
+            const box = p.solid!;
+            expect(boxes.some(c => c.x === box.x && c.y === box.y && c.w === box.w && c.h === box.h), p.id).toBe(true);
+            // Its ground contact (`base`): a rock's whole foot, a dead tree's trunk and roots under its branches.
+            const contact = footprintPoints(p, SCENERY_FOOTPRINT[p.kind].base, 6).map(at => ({ x: px(at.x), y: px(at.z) }));
+            const out = contact.filter(at => at.x < box.x - SOLID_OVERHANG_PX || at.x > box.x + box.w + SOLID_OVERHANG_PX
+                || at.y < box.y - SOLID_OVERHANG_PX || at.y > box.y + box.h + SOLID_OVERHANG_PX);
+            expect(out, p.id).toEqual([]);
+        }
+    });
+
+    it('lays a walk-over decal flat on flat ground, its face under the walker\'s feet and its top no step (a bridge\'s rails outside its deck)', () => {
+        for (const p of placements.filter(decal)) {
+            // The ground the walker stands on: a bridge's river runs on under it, cut by the world.
+            const ground = footprintPoints(p, 1, 6).map(at => world.walkHeightAt(at.x, at.z));
+            expect(Math.max(...ground) - Math.min(...ground), p.id).toBeLessThanOrEqual(DECAL_FLAT);
+            const { deck } = SCENERY_FOOTPRINT[p.kind].walkOver!;
+            if (deck === undefined) expect(p.y + p.height - Math.max(...ground), p.id).toBeLessThanOrEqual(DECAL_MAX_RISE);
+            expect(p.y + p.height * SCENERY_FOOTPRINT[p.kind].walkOver!.surface, p.id).toBeCloseTo(Math.max(...ground) + CAMP_3D.scenery.decalLift, 9);
+        }
+    });
+
+    it('stays off the yard square, the signs, the door, the spawn and the pickups (a painted solid prop where the painting has it)', () => {
         const inYard = (at: { x: number; y: number }) =>
             at.x >= yardSquare.x && at.x <= yardSquare.x + yardSquare.w && at.y >= yardSquare.y && at.y <= yardSquare.y + yardSquare.h;
-        const marks = [point('spawn'), door, point('sign'), ...FRIEND_PLOT_SIGNS.forest, ...campPickupsFor('forest')];
+        const marks = [point('spawn'), door, point('sign'), ...FRIEND_PLOT_SIGNS[camp], ...campPickupsFor(camp)];
         for (const p of placements) {
             const foot = footprintPx(p);
+            // A solid piece is the painting's own lump on the 2D map's own box: the 2D camp already has it
+            // there, and the yard refuses a cell on a map box (`blockedYardCells`), so no yard piece meets it.
+            if (p.solid) continue;
             expect(foot.some(inYard), p.id).toBe(false);
             for (const mark of marks) {
                 const nearest = Math.min(...foot.map(at => Math.hypot(at.x - mark.x, at.y - mark.y)));
@@ -117,15 +162,42 @@ describe('the Forest\'s authored scenery', () => {
         }
     });
 
-    it('stays off the 3D world\'s path dirt and out of the pond and its ring of rocks, near the camp', () => {
+    it('stays off the 3D world\'s path dirt and out of the water (a bridge over it), near the camp', () => {
         const { path } = CAMP_3D.world;
         for (const p of placements) {
+            const bridge = SCENERY_FOOTPRINT[p.kind].walkOver?.deck !== undefined;
             for (const at of footprintPoints(p)) {
                 expect(world.pathDistance(at.x, at.z), p.id).toBeGreaterThan(path.innerHalfWidth + PATH_DIRT_PAD);
-                expect(world.pondField(at.x, at.z), p.id).toBeGreaterThan(1.12);
+                if (!bridge) expect(world.pondField(at.x, at.z), p.id).toBeGreaterThan(1.12);
             }
             // Hero dressing round the clearing, never lost in the far woods.
             expect(world.campDistance(p.x, p.z), p.id).toBeLessThan(2);
+        }
+    });
+
+    it('keeps the walker on a bridge\'s deck: every body it holds over the river between its rails', () => {
+        const grid = reachGrid(terrainObstacles(camp), point('spawn'), undefined, campSolidBoxes(camp, door));
+        for (const p of placements.filter(p => SCENERY_FOOTPRINT[p.kind].walkOver?.deck !== undefined)) {
+            const deckHalf = px(p.hz * SCENERY_FOOTPRINT[p.kind].walkOver!.deck!);
+            let onIt = 0;
+            for (let gy = 0; gy < grid.rows; gy++) {
+                for (let gx = 0; gx < grid.cols; gx++) {
+                    if (!grid.open[gy * grid.cols + gx]) continue;
+                    const dx = (gx + 0.5) * grid.step - px(p.x);
+                    const dy = (gy + 0.5) * grid.step - px(p.z);
+                    // Into the bridge's own frame: along its span, and across it.
+                    const along = dx * Math.cos(p.yaw) - dy * Math.sin(p.yaw);
+                    const across = dx * Math.sin(p.yaw) + dy * Math.cos(p.yaw);
+                    if (Math.abs(along) > px(p.hx) || Math.abs(across) > px(p.hz)) continue;
+                    // Over the river: where the bridge is all that holds the walker up.
+                    const wpp = field.worldPerPx;
+                    if (world.riverCutAt((gx + 0.5) * grid.step * wpp, (gy + 0.5) * grid.step * wpp) <= 0) continue;
+                    onIt++;
+                    // The body's half (8 px) inside the deck's band, never on a rail.
+                    expect(Math.abs(across) + 8, `${p.id} (${(gx + 0.5) * grid.step},${(gy + 0.5) * grid.step})`).toBeLessThanOrEqual(deckHalf + 0.5);
+                }
+            }
+            expect(onIt, p.id).toBeGreaterThan(0);
         }
     });
 
@@ -149,7 +221,7 @@ describe('the Forest\'s authored scenery', () => {
 
     it('stands each piece on its ground: sunk a little under the lowest point of its base, never floating', () => {
         const { sink } = CAMP_3D.scenery;
-        for (const p of placements) {
+        for (const p of placements.filter(p => !decal(p))) {
             const base = footprintPoints(p, SCENERY_FOOTPRINT[p.kind].base).map(at => world.heightAt(at.x, at.z));
             const lowest = Math.min(...base);
             expect(p.y, p.id).toBeLessThan(lowest);

@@ -1,6 +1,7 @@
 import { CROPS, cropOf, type CropId } from './crops.config';
 import { FLOWER_SPECIES, FLOWER_STAGE_LADDER, isFlowerRow, type FlowerSpecies, type FlowerStage } from './flower-genetics';
 import type { FurnitureDef } from './furniture-registry';
+import type { CampId } from './terrain-registry';
 
 /**
  * The 3D models a view may ask `PmdModelLibrary` for (ticket #3303, step 5),
@@ -56,8 +57,13 @@ function placeholder(id: string, scale = 1, yOffset = 0): ModelRow {
     return { path: `models/${id}.glb`, scale, yOffset, status: 'placeholder' };
 }
 
-function tieredPlaceholder(id: string): ModelRow {
-    return { ...placeholder(id), tiered: true };
+/**
+ * A room piece's uploaded tiers: the room fits each model to its piece's
+ * footprint and height itself (`home-3d-models.ts`), so the row carries no
+ * size or base of its own.
+ */
+function roomShipped(id: string): ModelRow {
+    return { ...placeholder(id), status: 'shipped', tiered: true };
 }
 
 /**
@@ -84,14 +90,13 @@ function starterTent(id: `house_tent_${string}`, base: number): ModelRow {
 
 /**
  * A landscape model's slot (#3519): `scenery_<kind>`, tiered, its size and
- * base already measured off the pilot's file (`models:tiers` output, desktop
- * tier), but `placeholder` until the operator uploads its tiers. Shipping
- * one is swapping `scenery(...)` for `shipped(...)` with the same numbers,
- * plus its credit row. A placeholder slot draws nothing: the camp's scenery
- * (`camp-scenery.config.ts`) has no drawing of its own to stand in.
+ * base measured off its file (`models:tiers` output, desktop tier). All 33
+ * are uploaded (2026-11-05), each with its credit row; a camp's scenery
+ * (`camp-scenery.config.ts`) draws nothing of its own while a model is
+ * missing or still loading, bar the stand-in rocks on a painted solid lump.
  */
 function scenery(kind: string, size: number, base: number): ModelRow {
-    return { ...shipped(`scenery_${kind}`, size, base), status: 'placeholder' };
+    return shipped(`scenery_${kind}`, size, base);
 }
 
 /**
@@ -112,22 +117,22 @@ export const MODEL_REGISTRY = {
     'house_house': shipped('house_house', 3.0, 0.489),
     'house_dome': placeholder('house_dome'),
     'house_hut': placeholder('house_hut'),
-    'house_tent_bulbasaur': placeholder('house_tent_bulbasaur'),
-    'house_tent_charmander': placeholder('house_tent_charmander'),
-    'house_tent_squirtle': placeholder('house_tent_squirtle'),
-    'house_tent_pikachu': placeholder('house_tent_pikachu'),
-    'house_tent_chikorita': placeholder('house_tent_chikorita'),
-    'house_tent_cyndaquil': placeholder('house_tent_cyndaquil'),
-    'house_tent_totodile': placeholder('house_tent_totodile'),
-    'house_tent_treecko': placeholder('house_tent_treecko'),
-    'house_tent_torchic': placeholder('house_tent_torchic'),
+    'house_tent_bulbasaur': starterTent('house_tent_bulbasaur', 0.46),
+    'house_tent_charmander': starterTent('house_tent_charmander', 0.5),
+    'house_tent_squirtle': starterTent('house_tent_squirtle', 0.5),
+    'house_tent_pikachu': starterTent('house_tent_pikachu', 0.481),
+    'house_tent_chikorita': starterTent('house_tent_chikorita', 0.449),
+    'house_tent_cyndaquil': starterTent('house_tent_cyndaquil', 0.5),
+    'house_tent_totodile': starterTent('house_tent_totodile', 0.499),
+    'house_tent_treecko': starterTent('house_tent_treecko', 0.5),
+    'house_tent_torchic': starterTent('house_tent_torchic', 0.448),
     'house_tent_mudkip': starterTent('house_tent_mudkip', 0.484),
-    'house_tent_turtwig': placeholder('house_tent_turtwig'),
-    'house_tent_chimchar': placeholder('house_tent_chimchar'),
-    'house_tent_piplup': placeholder('house_tent_piplup'),
-    'house_tent_shinx': placeholder('house_tent_shinx'),
-    'house_tent_riolu': placeholder('house_tent_riolu'),
-    'house_tent_phanpy': placeholder('house_tent_phanpy'),
+    'house_tent_turtwig': starterTent('house_tent_turtwig', 0.439),
+    'house_tent_chimchar': starterTent('house_tent_chimchar', 0.5),
+    'house_tent_piplup': starterTent('house_tent_piplup', 0.491),
+    'house_tent_shinx': starterTent('house_tent_shinx', 0.488),
+    'house_tent_riolu': starterTent('house_tent_riolu', 0.5),
+    'house_tent_phanpy': starterTent('house_tent_phanpy', 0.396),
     // The yard's standing pieces, one an outdoor object-layer furniture row, by its id.
     'sign': placeholder('sign'),
     'pot': placeholder('pot'),
@@ -158,7 +163,7 @@ export const MODEL_REGISTRY = {
     'statue_guild': placeholder('statue_guild'),
     'statue_dungeon': placeholder('statue_dungeon'),
     'statue_friend': placeholder('statue_friend'),
-    'plant_leafy': placeholder('plant_leafy'),
+    'plant_leafy': shipped('plant_leafy', 0.62, 0.499),
     'plant_tall': placeholder('plant_tall'),
     'crate': placeholder('crate'),
     'barrel': shipped('barrel', 0.55, 0.447),
@@ -253,11 +258,11 @@ export const MODEL_REGISTRY = {
     // The room's indoor-only pieces (`ROOM_MODEL_FURNITURE`), one a furniture
     // id, tiered (`models:tiers`). An outdoor row standing in a room uses its
     // yard slot above: one object, one model.
-    'bed': tieredPlaceholder('bed'),
-    'table': tieredPlaceholder('table'),
-    'chair_wood': tieredPlaceholder('chair_wood'),
-    'lamp': tieredPlaceholder('lamp'),
-    'bookshelf': tieredPlaceholder('bookshelf'),
+    'bed': roomShipped('bed'),
+    'table': roomShipped('table'),
+    'chair_wood': roomShipped('chair_wood'),
+    'lamp': roomShipped('lamp'),
+    'bookshelf': roomShipped('bookshelf'),
     // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
     // models, sized by their longest side in world units (a yard cell is 0.5).
     'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
@@ -275,6 +280,27 @@ export const MODEL_REGISTRY = {
     'scenery_log_fallen': scenery('log_fallen', 2.2, 0.302),
     'scenery_stump_small': scenery('stump_small', 0.75, 0.27),
     'scenery_torch_post': scenery('torch_post', 1.5, 0.5),
+    // Every other camp's own (doc 67 §14.3, Tripo 2026-11-05, staged in
+    // `~/pokemon-assets/pipeline/staging-camps-2026-11/models/`): the sizes
+    // are §14.3's, the bases read off the desktop tiers.
+    'scenery_spring_ledge': scenery('spring_ledge', 6, 0.274),
+    'scenery_spring_boulder': scenery('spring_boulder', 2, 0.394),
+    'scenery_spring_crystal': scenery('spring_crystal', 1.5, 0.439),
+    'scenery_ice_pillar': scenery('ice_pillar', 2.5, 0.5),
+    'scenery_ice_arch': scenery('ice_arch', 4, 0.41),
+    'scenery_snowflake_dais': scenery('snowflake_dais', 3, 0.027),
+    'scenery_snow_rock': scenery('snow_rock', 1.2, 0.337),
+    'scenery_gracidea_stump': scenery('gracidea_stump', 3, 0.311),
+    'scenery_garden_boulder': scenery('garden_boulder', 1.5, 0.499),
+    'scenery_rail_fence': scenery('rail_fence', 2, 0.281),
+    'scenery_cliff_rocks': scenery('cliff_rocks', 1.5, 0.281),
+    'scenery_plank_bridge': scenery('plank_bridge', 3.5, 0.147),
+    'scenery_dead_tree': scenery('dead_tree', 2, 0.499),
+    'scenery_red_rocks': scenery('red_rocks', 1.2, 0.349),
+    'scenery_mesa_wall': scenery('mesa_wall', 4, 0.249),
+    'scenery_canyon_shrub': scenery('canyon_shrub', 1, 0.356),
+    'scenery_cave_boulder': scenery('cave_boulder', 1.5, 0.318),
+    'scenery_cave_mouth': scenery('cave_mouth', 6, 0.228),
 } as const satisfies Readonly<Record<string, ModelRow>>;
 
 export type ModelId = keyof typeof MODEL_REGISTRY;
@@ -316,13 +342,32 @@ export function cropModelId(crop: CropId, stage: FlowerStage): string {
     return `crop_${crop}_${stage}`;
 }
 
-/** The landscape models the pilot made (#3519), each a `scenery_<kind>` slot. */
-export const SCENERY_KINDS = [
-    'conifer_a', 'conifer_c', 'pine_small', 'bush_round', 'bush_leafy', 'flower_bush', 'fern', 'grass_clump',
-    'mushroom_cluster', 'rock_mossy_a', 'rock_mossy_b', 'boulder', 'log_fallen', 'stump_small', 'torch_post',
-] as const;
+/**
+ * Each camp's landscape models, by camp (#3519, doc 67 §5.1 and §14): a
+ * camp's authored scenery (`CAMP_SCENERY`) may stand only its own kinds, so
+ * the Snow never borrows the Forest's mossy log and each camp reads as
+ * itself. The Forest's 15 are the pilot's; the rest are §14.3's.
+ */
+export const CAMP_SCENERY_KINDS = {
+    forest: [
+        'conifer_a', 'conifer_c', 'pine_small', 'bush_round', 'bush_leafy', 'flower_bush', 'fern', 'grass_clump',
+        'mushroom_cluster', 'rock_mossy_a', 'rock_mossy_b', 'boulder', 'log_fallen', 'stump_small', 'torch_post',
+    ],
+    cavestop: ['cave_boulder', 'cave_mouth'],
+    spring: ['spring_ledge', 'spring_boulder', 'spring_crystal'],
+    snow: ['ice_pillar', 'ice_arch', 'snowflake_dais', 'snow_rock'],
+    garden: ['gracidea_stump', 'garden_boulder'],
+    cliff: ['rail_fence', 'cliff_rocks'],
+    canyon: ['plank_bridge', 'dead_tree', 'red_rocks', 'mesa_wall', 'canyon_shrub'],
+} as const satisfies Readonly<Record<CampId, readonly string[]>>;
 
-export type SceneryKind = typeof SCENERY_KINDS[number];
+/** A camp's own landscape kinds. */
+export type CampSceneryKind<C extends CampId> = (typeof CAMP_SCENERY_KINDS)[C][number];
+
+/** Every landscape model, each a `scenery_<kind>` slot. */
+export const SCENERY_KINDS: readonly SceneryKind[] = Object.values(CAMP_SCENERY_KINDS).flat();
+
+export type SceneryKind = CampSceneryKind<CampId>;
 
 /** A landscape model's slot: `scenery_<kind>`. */
 export function sceneryModelId(kind: SceneryKind): `scenery_${SceneryKind}` {

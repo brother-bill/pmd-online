@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { CAMP_PICKUP_ITEMS } from './camp-pickups.config';
 import { FURNITURE_REGISTRY } from './furniture-registry';
 import { HOUSES } from './house-registry';
+import { CAMPS } from './terrain-registry';
 import {
+    CAMP_SCENERY_KINDS,
     gardenModelIds,
     hasYardModel,
     houseModelId,
@@ -156,7 +158,7 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(hasYardModel({ id: 'indoor', layer: 'object' })).toBe(false);
     });
 
-    it('has a tiered landscape slot per pilot model (#3519), sized and based, a placeholder until its upload', () => {
+    it('has a tiered landscape slot per camp model (#3519, doc 67 §14), sized, based and shipped', () => {
         for (const kind of SCENERY_KINDS) {
             const row: ModelRow = MODEL_REGISTRY[sceneryModelId(kind)];
             expect(row.path).toBe(`models/scenery_${kind}.glb`);
@@ -166,7 +168,12 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
             expect(row.yOffset).toBeGreaterThan(0);
             expect(row.yOffset).toBeLessThanOrEqual(row.scale / 2);
         }
-        expect(SCENERY_KINDS).toHaveLength(15);
+        expect(SCENERY_KINDS).toHaveLength(15 + 18);
+        // One kind, one camp: no camp shares another's model.
+        expect(new Set(SCENERY_KINDS).size).toBe(SCENERY_KINDS.length);
+        expect(Object.keys(CAMP_SCENERY_KINDS).sort()).toEqual(CAMPS.map(camp => camp.id).sort());
+        // All 33 uploaded with their credit rows (2026-11-05).
+        expect(SCENERY_KINDS.filter(kind => MODEL_REGISTRY[sceneryModelId(kind)].status !== 'shipped')).toEqual([]);
     });
 });
 
@@ -178,27 +185,30 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
  * Skipped where the folder is absent (CI, after the upload).
  */
 const STAGED_MODELS = join(process.env['HOME'] ?? '', 'pokemon-assets/pipeline/staging-story-2026-11/models');
-
-const STAGED_MANIFEST = join(STAGED_MODELS, 'manifest.json');
-const IS_STAGED = existsSync(STAGED_MANIFEST);
+const STAGED_CAMP_MODELS = join(process.env['HOME'] ?? '', 'pokemon-assets/pipeline/staging-camps-2026-11/models');
 
 // Vitest still runs a skipped suite's body to collect it, so the read waits on the same check.
-describe.skipIf(!IS_STAGED)('MODEL_REGISTRY — shipped rows are staged', () => {
-    const staged = (IS_STAGED ? JSON.parse(readFileSync(STAGED_MANIFEST, 'utf8')) : { models: {} }) as {
+describe.each([
+    { folder: STAGED_MODELS, expected: ['house_tent_mudkip', 'house_house', 'campfire', 'well', 'stump_table', 'barrel', 'scenery_boulder', 'bed', 'plant_leafy'] },
+    { folder: STAGED_CAMP_MODELS, expected: ['scenery_snowflake_dais', 'scenery_spring_ledge', 'scenery_cave_mouth'] },
+])('MODEL_REGISTRY — shipped rows are staged in $folder', ({ folder, expected }) => {
+    const present = existsSync(join(folder, 'manifest.json'));
+    const staged = (present ? JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8')) : { models: {} }) as {
         readonly models: Readonly<Record<string, Readonly<Record<string, number>>>>;
     };
     // Rows another batch staged elsewhere are theirs to check; these are this folder's.
     const ids = MODEL_IDS.filter(id => MODEL_REGISTRY[id].status === 'shipped' && staged.models[id]);
 
-    it('stages the Forest camp\'s models', () => {
-        expect(ids).toEqual(expect.arrayContaining(['house_tent_mudkip', 'house_house', 'campfire', 'well', 'stump_table', 'barrel']));
+    it.skipIf(!present)('stages its models, every one shipped', () => {
+        expect(ids).toEqual(expect.arrayContaining(expected));
+        expect(Object.keys(staged.models).filter(id => !ids.includes(id as (typeof ids)[number]))).toEqual([]);
     });
 
-    it.each(ids)('%s has every tier on disk, at the size the manifest says', id => {
+    it.skipIf(!present).each(ids)('%s has every tier on disk, at the size the manifest says', id => {
         const row: ModelRow = MODEL_REGISTRY[id];
         expect(row.tiered).toBe(true);
         for (const tier of ['phone', 'desktop', 'high'] as const) {
-            const file = join(STAGED_MODELS, modelFilePath(row, tier).replace(/^models\//, ''));
+            const file = join(folder, modelFilePath(row, tier).replace(/^models\//, ''));
             expect(existsSync(file)).toBe(true);
             expect(readFileSync(file).byteLength).toBe(staged.models[id][tier]);
         }
