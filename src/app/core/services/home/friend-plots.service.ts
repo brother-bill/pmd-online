@@ -17,6 +17,7 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { PlotLoansService } from './plot-loans.service';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import type { PlotEditTarget } from '../../../shared/lib/home/plot-edit-gate';
+import type { LotCamp } from '../../scenes/plot/lot-camp-view';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
 /**
@@ -53,6 +54,12 @@ export interface FriendLotView {
      * the decorate flow's door. Null for every other slot and every guest.
      */
     edit: PlotEditTarget | null;
+    /**
+     * The camp the slot's sign stands on, lent to the slot's 3D view so it
+     * is drawn in that camp's theme (`lot-camp-view.ts`). Absent on a lot
+     * view entered from nowhere with a camp (a spec's).
+     */
+    camp?: LotCamp;
 }
 
 /** One slot's pieces and the version they were read at — a layout save's base. */

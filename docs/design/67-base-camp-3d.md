@@ -40,7 +40,7 @@ which the view's `scene.start()` sits outside of on purpose).
   the 2D camp's.
 - **Gate and preference** (§2): a pilot camp, a device that can draw it,
   the 3D switch on, the editor closed, and the camp's own stored choice,
-  `pmd:camp-renderer`, which defaults to 2D.
+  `pmd:camp-renderer-v2`, which defaults to 3D (owner 2026-11-05).
 - **The renderer** (§3): `Camp3dScene` composes the authored heightfield, a
   procedural world round it, the house and yard drawn by the home view's own
   builders, billboarded actors, `StageSetCamera` and `PmdModelLibrary`.
@@ -144,12 +144,22 @@ context has been lost on this visit.
 
 - **The preference** is `CampRendererPreferenceService`
   (`core/services/home/camp-renderer-preference.service.ts`), localStorage key
-  `pmd:camp-renderer` (`CAMP_RENDERER_STORAGE_KEY`). It is its own choice,
+  `pmd:camp-renderer-v2` (`CAMP_RENDERER_STORAGE_KEY`). It is its own choice,
   separate from the room's (`home-renderer-preference.service.ts`), because a
   player who likes the 3D room may still want the painted camp.
-  - **Decided (B3D-2): the default is 2D**, unlike the room's 3D. The camp is
-    where the plot's story beats, the garden and the friend plots play, and
-    they had not been drawn in 3D when the default was set.
+  - **Decided (owner 2026-11-05): the default is 3D** on a device that
+    passes `HOME_3D_DEVICE` (WebGL2, `MAX_TEXTURE_SIZE` >= 2048, no
+    Save-Data). That includes a software rasteriser: Auto draws it on the
+    `software` row, 15-21 fps against §9.2's floor of 15. Anything else
+    (no WebGL2, Save-Data) keeps the 2D camp. B3D-2's 2D default is gone;
+    choices stored under it (`pmd:camp-renderer`) are dropped once, unread,
+    so everyone starts from the new default and a choice made since sticks.
+  - The arrival's curtain lifts onto the camp's first 3D frame with its
+    house and yard models standing (`Camp3dWalkService.holdFirstFrame`,
+    within `HOME_3D_WALK.firstFrameSettleMs`): a placeholder card waits out
+    of the scene for its model and stands in only for a slot with none.
+  - A friend plot's slot view (the show-home tour) is walked in this view,
+    in the theme of the camp its sign stands on (`lot-camp-view.ts`).
   - Presentation only: it never enters the save, a home snapshot or a party
     message, so a visitor never inherits it.
 - **What stores a choice.** J / L3 (`toggle`), the dock's "3D view

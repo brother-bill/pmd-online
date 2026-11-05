@@ -238,7 +238,7 @@ function welcomeFixture(historic = false) {
         terrain: terrainFor('forest'),
         // A save already on a camp: no free re-pick is owed after the welcome.
         terrains: { stale: () => false },
-        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), toggle: vi.fn(), isOpen: () => mode.camp },
+        camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), holdsOther: () => false, toggle: vi.fn(), isOpen: () => mode.camp },
         bindings: { actionFor: vi.fn(() => undefined), buttonsFor: () => [] },
         isUiCaptured: () => false,
         save: { getStoryFlag: async () => profile.storyFlags['tutorial-skip-home-pending'], getHome: async () => ({ tier: 0 }), mutateProfile: mutate },
@@ -431,7 +431,7 @@ describe('the outdoor plot and the camp 3D view', () => {
         const camp3dWalk = {
             pilots: vi.fn((id: TerrainId) => pilot.includes(id)),
             attachSource: vi.fn(() => detach),
-            leavePlot: vi.fn(async () => {}),
+            leavePlot: vi.fn(async () => {}), holdsOther: () => false,
             toggle: vi.fn(),
             isOpen: () => false,
             willShow: () => false,
@@ -634,7 +634,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             input: { on: vi.fn(), keyboard: { on: keydown } },
             events: { on: vi.fn(), once: vi.fn(), off: vi.fn() },
             bindings: { actionFor: vi.fn(() => INPUT_ACTIONS.HOME_VIEW_3D), buttonsFor: () => [] },
-            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
+            camp3dWalk: { pilots: vi.fn(() => true), attachSource: vi.fn(() => vi.fn()), leavePlot: vi.fn(async () => {}), holdsOther: () => false, toggle: vi.fn(), isOpen: () => false, willShow: () => false, whenDrawn: async () => undefined },
         });
         await Reflect.get(PlotScene.prototype, 'onDistrictReady').call(f.scene);
         const camp3dWalk = Reflect.get(f.scene, 'camp3dWalk') as { attachSource: ReturnType<typeof vi.fn>; toggle: ReturnType<typeof vi.fn> };

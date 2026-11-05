@@ -253,6 +253,16 @@ export class Camp3dWalkService extends FullViewHost {
         return this.close();
     }
 
+    /**
+     * Is a source other than `mine` attached now? A plot scene shutting down
+     * after the next scene (a room, a slot's view, the camp again) already
+     * attached its own must leave that one standing, not `leavePlot` it.
+     */
+    holdsOther(mine: PlotSceneSource | undefined): boolean {
+        const now = untracked(this.source);
+        return !!now && now !== mine;
+    }
+
     /** J / L3 outdoors: to the OTHER view than the one on screen, stored. After a lost context that is 3D. */
     toggle(): void {
         if (!untracked(this.offered)) return;

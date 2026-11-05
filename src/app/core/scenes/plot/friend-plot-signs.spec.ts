@@ -39,6 +39,8 @@ function subject(visit: Record<string, unknown> | null = null) {
         arrivedFrom: 'hub',
         terrain: { id: 'forest', water: false, descriptor: { mapJson: 'maps/forest.json' } },
         editor: { tier: () => 1, plotView: () => null },
+        // Forest's 3D view is the camp lane's to switch on: none here, so no camp is lent.
+        camp3dWalk: { pilots: () => false },
         anchors: {} as Record<string, { x: number; y: number }>,
         plotSigns: new Map(),
         // No ground pickups drawn: the walk-ups here are the signs' alone.
@@ -241,6 +243,20 @@ describe('friend-plot signs on the plot scene', () => {
             closed.complete();
             await vi.waitFor(() => expect(enterInterior).toHaveBeenCalled());
             expect(scene.friendPlots.lot()).toEqual({ slot: 2, room: friendLotRoom(2, null), sold: false, operation: 3, edit: null });
+        });
+
+        it('lends the slot the camp its sign stands on, on a camp the 3D view draws (owner 2026-11-05)', async () => {
+            const { scene } = subject();
+            const painting = { key: 'below-snow', image: 'maps/snow.png', w: 640, h: 480 };
+            Object.assign(scene, {
+                enterInterior: vi.fn(async () => undefined), departing: false, player: { face: vi.fn(), sprite: {} },
+                terrain: { id: 'snow', water: false, descriptor: {} },
+                camp3dWalk: { pilots: (id: string) => id === 'snow' },
+                campFacts: () => ({ painting }),
+                doorPoint: () => ({ x: 312, y: 200 }),
+            });
+            await call(scene, 'enterLot', 2);
+            expect(scene.friendPlots.lot()).toMatchObject({ slot: 2, camp: { terrainId: 'snow', painting, door: { x: 312, y: 200 } } });
         });
 
         it('…and the holder\'s lot once sold', async () => {

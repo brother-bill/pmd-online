@@ -105,6 +105,19 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
     });
 
+    it("tells a shutting-down scene whether the next scene's source has replaced its own", () => {
+        const { walk } = setup();
+        const camp = source();
+        expect(walk.holdsOther(camp)).toBe(false);
+        walk.attachSource(camp);
+        expect(walk.holdsOther(camp)).toBe(false);
+        expect(walk.holdsOther(undefined)).toBe(true);
+        const slot = source();
+        walk.attachSource(slot);
+        expect(walk.holdsOther(camp)).toBe(true);
+        expect(walk.holdsOther(slot)).toBe(false);
+    });
+
     it('shows with every term true, and closes when any one of them goes', () => {
         localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, editorOpen, flush } = setup();
