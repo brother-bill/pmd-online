@@ -7,12 +7,13 @@ code wins; line numbers drift, so read the file before trusting a line. The
 owner's decisions are marked **Owner**; everything else marked **Decided**
 was decided by the child job that built it, and its PR says so._
 
-**Status 2026-11-05: built on all seven West-road camps, opt-in.**
+**Status 2026-11-05: built on all seven West-road camps, 3D by default.**
 Every camp's outdoor plot has a 3D view
 (`CAMP_3D_TERRAINS = ['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff', 'canyon']`),
-each drawn from its own biome row (§14). It is a preview: the camp's
-default renderer stays 2D, and a player opts in with J / L3 or the dock's
-"3D view (preview)". `MODEL_REGISTRY` has 180 slots; 60 are shipped
+each drawn from its own biome row (§14). A device that can draw it
+(`HOME_3D_DEVICE`) opens the camp in 3D (owner 2026-11-05, §2); one that
+cannot keeps the 2D camp, and J / L3 or the dock's view toggle switches
+either way. `MODEL_REGISTRY` has 180 slots; 60 are shipped
 (the story batch's 42, among them the house, every starter tent, the
 yard pieces, the room's five and the Forest's 15 `scenery_*`, plus the
 other camps' 18 `scenery_*`; uploaded 2026-11-05) and the other 120 are
@@ -1735,7 +1736,60 @@ The seventh and largest camp (1152×624): mesas, a river and a bridge.
    bridge's middle (672,396) stops on the planks before the south rail
    (y in [400,418)), a pickup, J back.
 
-FPS_AND_REVIEWS_PLACEHOLDER
+### 14.9 Frame rates and reviews, the Garden to the Canyon (2026-11-05)
+
+**The software row** (§9.2's floor of 15), `camp3d.bench` at 960×540 on
+SwiftShader (`taskset -c 0,1`), the branch's e2e build, default zoom /
+zoomed out, on an otherwise idle box:
+
+| Camp | Software row (fps) | Draws | What it draws |
+|---|---|---|---|
+| Forest, this branch | 15.3 / 14.6, 16.4 / 15.4 | 27 / 30 | 260 billboards, 164 flowers, 36 ferns, 28 bushes, 39 rocks |
+| Forest, `894f8eaf` (#1290, the base) | 14.6 / 13.8, 15.0 / 13.5 | 27 / 30 | the same |
+| Garden, hedges as leaf cards | 11.2 / 11.0 | 19 | 264 billboards, 153 flowers, 134 hedge bushes |
+| Garden, hedges as mounds (shipped) | 17.6 / 16.6, 17.3 / 16.6 | 20 | the same, the hedges one opaque draw |
+| Cliff | 18.9 / 18.4 | 15 | 121 billboards, 60 flowers, the cloud sea |
+| Canyon | 19.1 / 18.4 | 18 / 22 | 230 billboards, 51 flowers, the river |
+
+- **The Forest is not slower on this branch.** It was benched against
+  its base build in one session, alternating (B, A, B, A). The branch
+  matched or beat the base each time. Its counts and draw calls are §9.2's
+  exactly. The gap to §9.2's 2026-11-04 numbers (18.4–19.3 / 17.9–18.0)
+  shows on the base build too, so it comes from the box and not the code.
+  Run to run, the same build varies by about ±1.5 fps. The zoomed-out
+  row sits right at the floor.
+- **The Garden's cost was its hedges.** On a narrow path, 134 leaf-card
+  bushes sit close to the lens, and their cut-out overdraw cost about
+  6 fps. As opaque mounds (`solidBush`, 80 triangles each) they cost
+  about 1.
+- **Not changed:** drawing the sky last, so the depth test skips covered
+  pixels, bought nothing on SwiftShader. It was tried and reverted.
+
+**Reviews.** Each camp had three passes. Every pass covered day, golden
+and night, a turn, zoomed out, and Low and the software row, each beside
+the real 2D camp. The shots are `garden-r*`, `cliff-r*` and `canyon-r*`.
+- **Garden:**
+  - r1: the hedges read as beads (fixed with denser, smaller bushes), and
+    the flowers were too sparse (now seeded in the meadows).
+  - r2: the path reads as itself between its hedges, with the stump under
+    its light and the boulders in the meadows.
+  - r3: the software row's mounds.
+- **Cliff:**
+  - r1: the face was a grey blur, a pine filled the lens, and the grass
+    was too tall. Fixed with a 24 px streaked face, the wood set back and
+    the grass at half share.
+  - r2/r3: the ledge, the fall and the cloud sea read as the painting's
+    cliff on every turn.
+- **Canyon:**
+  - r1: oaks boxed in the east arrival, and the camera was pulled in to
+    the walker. Fixed by setting the wood back (`campMargin`) and
+    thinning the grass.
+  - r2: zoomed out, the wood still filled the frame (`campMargin` 7).
+  - r3: the river, the bridge, the mesas, the dead trees and the red
+    rocks all read clear.
+- **Seen, not changed:** the flower model's heads are small and dark
+  beside the painting's pastel meadows. That model is shared with the
+  Forest, so it belongs to its own pass.
 
 **Bars every camp is held to** (the owner's): no clipped or floating piece,
 nothing on a path, a door or the yard (the biome spec's footprint check and
