@@ -1002,3 +1002,50 @@ test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pic
     await expect(canvas).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
 });
+
+test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, and back to 2D', async ({ game }) => {
+    // The sixth camp in the pilot (doc 67 §14.7): a ledge over a sea of
+    // cloud. The 2D map's lip boxes follow the painting's grass edge, and
+    // the 3D ground falls away past them, so the real arrow keys walking
+    // south stop on the grass at the edge in both views, never on the face.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'cliff', /Cliff Camp in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Cliff Camp in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Cliff draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('cliff');
+
+    // ── Real arrow keys south to the lip (cliff.json's lip box at 212..320 starts at y 340).
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(300, 290) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'on the Cliff ledge');
+    const stopped = await holdUntilBlocked(page, 'ArrowDown', 'walk south to the cliff\'s lip');
+    expect(stopped.y).toBeGreaterThan(start.y);
+    // Stopped by the lip's box, on the grass: not short of it, not over it.
+    expect(stopped.y).toBeGreaterThanOrEqual(320);
+    expect(stopped.y).toBeLessThan(340);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});

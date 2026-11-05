@@ -119,14 +119,26 @@ export function campSceneryPlacements(pieces: readonly CampSceneryPiece[], world
 }
 
 /**
- * A rock for the forest to stand on each solid piece's box (`CampFoliage`'s
- * stand-ins) while its model is a placeholder: centred on the box, as wide
- * as its narrow side. World units.
+ * Rocks for the forest to stand on each solid piece's box (`CampFoliage`'s
+ * stand-ins) while its model is a placeholder: as wide as the box's narrow
+ * side, one centred on a squat box (a snow lump) and a row of them along a
+ * long one (a fence), so no length of a box is an invisible wall. World units.
  */
 export function sceneryStandIns(placements: readonly SceneryPlacement[], worldPerPx: number): FoliageStandIn[] {
-    return placements.flatMap(p => p.solid
-        ? [{ x: (p.solid.x + p.solid.w / 2) * worldPerPx, z: (p.solid.y + p.solid.h / 2) * worldPerPx, r: (Math.min(p.solid.w, p.solid.h) / 2) * worldPerPx }]
-        : []);
+    return placements.flatMap(p => {
+        if (!p.solid) return [];
+        const { x, y, w, h } = p.solid;
+        const narrow = Math.min(w, h);
+        const count = Math.max(1, Math.round(Math.max(w, h) / narrow));
+        return Array.from({ length: count }, (_, i) => {
+            const t = (i + 0.5) / count;
+            return {
+                x: (w >= h ? x + w * t : x + w / 2) * worldPerPx,
+                z: (w >= h ? y + h / 2 : y + h * t) * worldPerPx,
+                r: (narrow / 2) * worldPerPx,
+            };
+        });
+    });
 }
 
 /**

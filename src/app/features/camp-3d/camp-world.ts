@@ -92,6 +92,10 @@ export interface CampWorld {
     dirtWeight(x: number, z: number): number;
     /** A camp point on the tree bank under the 2D map's edge trees: the forest may grow there. */
     onBank(x: number, z: number): boolean;
+    /** How far the ground has fallen at a point past the biome's drop lip (world units), 0 above it or with no drop. */
+    fallAt(x: number, z: number): number;
+    /** The camp's floor height with a drop (the cloud sea lies its `below` under it), or null with no drop. */
+    readonly lipY: number | null;
     /** The ground's colour at a point, given its slope (1 − normal.y). Linear, into `out`. */
     groundColour(x: number, z: number, slope: number, out: THREE.Color): THREE.Color;
     /** The grass's colour at a point (the tufts take it too). Linear, into `out`. */
@@ -227,7 +231,28 @@ export function campWorld(
         return y;
     };
 
-    const heightAt = (x: number, z: number): number => {
+    // The drop (the Cliff's): the lip's y in painting px at a painting x, held flat past its ends.
+    const drop = config.drop;
+    const lipAt = (px: number): number => {
+        const lip = drop!.lip;
+        if (px <= lip[0][0]) return lip[0][1];
+        for (let i = 0; i < lip.length - 1; i++) {
+            const [ax, ay] = lip[i];
+            const [bx, by] = lip[i + 1];
+            if (px <= bx) return bx > ax ? ay + (by - ay) * (px - ax) / (bx - ax) : by;
+        }
+        return lip[lip.length - 1][1];
+    };
+    const fallAt = (x: number, z: number): number => {
+        if (!drop) return 0;
+        const below = z / worldPerPx - lipAt(x / worldPerPx);
+        if (below <= 0) return 0;
+        // A rough face: ledges by noise along it, the fall itself smooth.
+        const rough = fbm(x * 0.6 + 11, z * 0.9, 2) * 0.12;
+        return drop.depth * smoothstep(0, drop.face, below) * (1 + rough * (1 - smoothstep(0, drop.face, below)));
+    };
+
+    const baseHeight = (x: number, z: number): number => {
         const d = campDistance(x, z);
         if (d === 0) return fieldHeight(x, z);
         const [lx, lz] = local(x, z);
@@ -241,6 +266,14 @@ export function campWorld(
         if (config.hasPond) ground = lerp(ground, waterY - pondCfg.bowlDepth, 1 - smoothstep(0.5, 1.35, pondField(x, z)));
         return lerp(edge, ground, blend);
     };
+    /** The ground, fallen past the drop's lip where the biome has one. */
+    const heightAt = (x: number, z: number): number => baseHeight(x, z) - (drop ? fallAt(x, z) : 0);
+
+    // The camp's own bare trails, in world units.
+    const trails = (config.trails ?? []).map(t => ({
+        points: t.points.map(([px, py]) => [px * worldPerPx, py * worldPerPx] as const),
+        halfWidth: t.halfWidth * worldPerPx,
+    }));
 
     const dirtWeight = (x: number, z: number): number => {
         const [lx, lz] = local(x, z);
@@ -248,10 +281,14 @@ export function campWorld(
             ? 1 - smoothstep(-0.2, config.yardDirtMargin, rectDistance(yard, x, z) + fbm(lx * 0.9, lz * 0.9, 2) * 0.5)
             : 0;
         const pathDirt = 1 - smoothstep(0.55, 1.15, pathDistance(x, z) + fbm(lx * 0.8, lz * 0.8, 2) * 0.35);
-        return Math.max(yardDirt, pathDirt);
+        let trailDirt = 0;
+        for (const trail of trails) {
+            trailDirt = Math.max(trailDirt, 1 - smoothstep(trail.halfWidth - 0.15, trail.halfWidth + 0.2, polylineDistance(trail.points, x, z) + fbm(lx * 0.8 + 5, lz * 0.8, 2) * 0.3));
+        }
+        return Math.max(yardDirt, pathDirt, trailDirt);
     };
 
-    const onBank = (x: number, z: number): boolean => campDistance(x, z) === 0 && fieldHeight(x, z) > config.bankMinHeight;
+    const onBank = (x: number, z: number): boolean => campDistance(x, z) === 0 && fieldHeight(x, z) > config.bankMinHeight && fallAt(x, z) === 0;
 
     const grassColour = (x: number, z: number, out: THREE.Color): THREE.Color => {
         const [lx, lz] = local(x, z);
@@ -272,6 +309,14 @@ export function campWorld(
         tmp.copy(colours.dirtA).lerp(colours.dirtB, smoothstep(-0.3, 0.5, fbm(lx * 0.5, lz * 0.5, 3)));
         out.lerp(tmp, dirtWeight(x, z));
         out.lerp(colours.rock, smoothstep(config.rockSlope, config.rockSlope + 0.18, slope + fbm(lx * 0.3, lz * 0.3, 2) * 0.08) * 0.85);
+        // A drop's face (the Cliff's): the painting's pale and dark vertical
+        // streaks, by x only, so they run down the face; darker toward its foot.
+        const fall = drop ? fallAt(x, z) : 0;
+        if (fall > 0) {
+            const streak = smoothstep(-0.25, 0.25, fbm(x * 1.7 + 3, 0.5, 3));
+            tmp.copy(colours.rock).multiplyScalar(0.62 + 0.5 * streak);
+            out.lerp(tmp, smoothstep(0, 0.3, fall)).multiplyScalar(1 - 0.35 * smoothstep(0, drop!.depth, fall));
+        }
         // The west pond's sandy ring; a pool's grass runs to its waterline (a
         // band of sand on the authored ground's texel-sized slopes read as a
         // jagged halo), and both are mud under the water.
@@ -296,6 +341,7 @@ export function campWorld(
 
     return {
         field, camp, centre, yard, pond, hasPond: config.hasPond, waterY, waters,
-        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour,
+        heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour, fallAt,
+        lipY: drop ? floorY : null,
     };
 }

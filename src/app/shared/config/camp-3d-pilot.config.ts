@@ -13,7 +13,7 @@ import type { TerrainId } from './terrain-registry';
  * A terrain is listed by its registry id, so a camp the registry drops
  * fails `tsc` here rather than silently leaving the pilot on nothing.
  */
-export const CAMP_3D_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow', 'garden'];
+export const CAMP_3D_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff'];
 
 /** Is this camp in the pilot? `terrains` is the shipped list unless a test says otherwise. */
 export function isCamp3dTerrain(id: TerrainId, terrains: readonly TerrainId[] = CAMP_3D_TERRAINS): boolean {
@@ -27,11 +27,11 @@ export function isCamp3dTerrain(id: TerrainId, terrains: readonly TerrainId[] = 
  * view draws the 2D walker, so the two are one simulation, and a box that
  * only one of them honoured would be a wall in one and air in the other.
  *
- * Forest, Cave Stop, Spring, Snow and Garden. Off this list a camp keeps `base-ground.ts`'s rule (the house
+ * Forest, Cave Stop, Spring, Snow, Garden and Cliff. Off this list a camp keeps `base-ground.ts`'s rule (the house
  * is drawn, never solid), and a camp joins it only with its reach specs
  * flooded with the house's boxes in.
  */
-export const PLOT_PROP_COLLIDER_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow', 'garden'];
+export const PLOT_PROP_COLLIDER_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff'];
 
 /** Are this camp's props solid? `terrains` is the shipped list unless a test says otherwise. */
 export function hasPlotPropColliders(

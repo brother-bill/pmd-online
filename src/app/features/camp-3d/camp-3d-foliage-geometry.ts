@@ -246,10 +246,14 @@ export function oak(seed: number, pal: Palette): TreeGeometry {
     return { kind: 'oak', bark, leaves: canopy(clumps, r, pal) };
 }
 
-/** Tiers of overlapping drooping leaf petals, like the concept's conifers. */
-export function conifer(seed: number, pal: Palette): TreeGeometry {
+/**
+ * Tiers of overlapping drooping leaf petals, like the concept's conifers.
+ * `round` (the Cliff's painted pines) makes it shorter with a fuller top:
+ * the same draws, so the default shape is unchanged.
+ */
+export function conifer(seed: number, pal: Palette, round = false): TreeGeometry {
     const r = mulberry32(seed);
-    const height = 4.2 + r() * 1.8;
+    const height = round ? 3.1 + r() * 0.8 : 4.2 + r() * 1.8;
     const tiers = 7 + Math.floor(r() * 2);
     const bark = barkTube(new THREE.CatmullRomCurve3([
         new THREE.Vector3(0, -0.1, 0), new THREE.Vector3(0, 0.6, 0), new THREE.Vector3(0, 1.3, 0),
@@ -261,7 +265,7 @@ export function conifer(seed: number, pal: Palette): TreeGeometry {
     for (let k = 0; k < tiers; k++) {
         const f = k / (tiers - 1);
         const tierH = lerp(1.3, 0.75, f);
-        const radius = lerp(1.65, 0.42, f) * (0.92 + 0.16 * r());
+        const radius = lerp(round ? 1.55 : 1.65, round ? 0.85 : 0.42, f) * (0.92 + 0.16 * r());
         const yTop = 0.8 + f * (height - 1.6) + tierH;
         const petals = Math.round(lerp(13, 6, f));
         const rot = r() * Math.PI * 2;

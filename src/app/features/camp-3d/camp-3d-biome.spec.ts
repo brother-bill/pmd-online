@@ -99,14 +99,26 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
         expect(named('tree-bark')).toHaveLength(oaks + conifers);
     });
 
-    it('grows no tree inside the camp off its bank, nor in a rectangle its row keeps clear', () => {
-        const trees = footprints('tree-bark').filter(tree => world.campDistance(tree.x, tree.z) === 0);
+    it('grows no tree inside the camp off its bank, nor in a rectangle its row keeps clear (the painting\'s own trees excepted)', () => {
         const px = (value: number) => value / field.worldPerPx;
+        const anchored = (tree: { x: number; z: number }) => (biome.forest.anchors ?? []).some(a => Math.hypot(px(tree.x) - a.x, px(tree.z) - a.y) < 0.5);
+        const trees = footprints('tree-bark').filter(tree => world.campDistance(tree.x, tree.z) === 0 && !anchored(tree));
         const offBank = trees.filter(tree => !world.onBank(tree.x, tree.z));
         const inClear = trees.filter(tree => (biome.forest.clear ?? []).some(r =>
             px(tree.x) >= r.x && px(tree.x) <= r.x + r.w && px(tree.z) >= r.y && px(tree.z) <= r.y + r.h));
         expect(offBank).toEqual([]);
         expect(inClear).toEqual([]);
+    });
+
+    it('stands each of the painting\'s own trees on its trunk\'s map box, where the walker never goes', () => {
+        const boxes = terrainObstacles(terrain).colliders.flatMap(c => (c.kind === 'rect' ? [c] : []));
+        const px = (value: number) => value / field.worldPerPx;
+        const anchors = biome.forest.anchors ?? [];
+        const trunks = footprints('tree-bark').filter(tree => anchors.some(a => Math.hypot(px(tree.x) - a.x, px(tree.z) - a.y) < 0.5));
+        expect(trunks).toHaveLength(anchors.length);
+        for (const a of anchors) {
+            expect(boxes.some(b => a.x >= b.x && a.x <= b.x + b.w && a.y >= b.y && a.y <= b.y + b.h), `(${a.x},${a.y})`).toBe(true);
+        }
     });
 
     it('keeps a walled camp\'s boulders and shrubs out of the lens: none just off the camp on the camera\'s side', () => {
@@ -253,5 +265,81 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
         }
         expect(off).toEqual([]);
         foliage.dispose();
+    });
+});
+
+describe('the Cliff\'s own world (doc 67 §14.7)', () => {
+    const biome = campBiome('cliff');
+    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/cliff.png')));
+    const door = readDistrictMap(terrainMapJson('cliff')).anchors.get('house')!;
+    const yardSquare = campYardSquare(door);
+    const tiles = yardSquare.w / CELL_PX;
+    const world = campWorld(field, {
+        yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
+        yardOrigin: { x: yardSquare.x, y: yardSquare.y },
+    }, biome.world);
+    const placements = campSceneryPlacements(campSceneryFor('cliff'), world);
+    const standIns = sceneryStandIns(placements, field.worldPerPx);
+    const detail = { cover: 1, reach: 40 };
+
+    it('lines each fence box with stand-in rocks on every setting, each inside its box', () => {
+        const solids = placements.filter(p => p.solid);
+        expect(solids).toHaveLength(5);
+        const inBox = (s: { x: number; z: number }) => solids.some(p => {
+            const b = p.solid!;
+            const [x, y] = [s.x / field.worldPerPx, s.z / field.worldPerPx];
+            return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+        });
+        expect(standIns.every(inBox)).toBe(true);
+        // A 104 px rail is six or seven rocks, not one in its middle.
+        expect(standIns.length).toBeGreaterThanOrEqual(5 + 2 * 3);
+        const plain = new CampFoliage(world, foliageUniforms(), detail, biome);
+        const lined = new CampFoliage(world, foliageUniforms(), detail, biome, standIns);
+        for (const row of ['software', 'low', 'high'] as const) {
+            plain.applyGraphics(graphicsPreset(row));
+            lined.applyGraphics(graphicsPreset(row));
+            expect(lined.counts().rocks - plain.counts().rocks, row).toBe(standIns.length);
+        }
+        plain.dispose();
+        lined.dispose();
+    });
+
+    it('grows nothing down the drop\'s face or under its clouds', () => {
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
+        foliage.applyGraphics({ ...graphicsPreset('ultra'), impostorFrom: 1000, drawDistance: 1000 });
+        const m = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        const fallen: string[] = [];
+        for (const child of foliage.group.children) {
+            if (!(child instanceof THREE.InstancedMesh)) continue;
+            for (let i = 0; i < child.count; i++) {
+                child.getMatrixAt(i, m);
+                at.setFromMatrixPosition(m);
+                if (world.fallAt(at.x, at.z) > 0) fallen.push(`${child.name} (${at.x.toFixed(1)},${at.z.toFixed(1)})`);
+            }
+        }
+        expect(fallen).toEqual([]);
+        foliage.dispose();
+        const grass = new CampGrass(world, foliageUniforms(), { seed: 'cliff', share: biome.grass.share });
+        grass.applyGraphics(graphicsPreset('ultra'));
+        for (let i = 0; i < grass.mesh.count; i++) {
+            grass.mesh.getMatrixAt(i, m);
+            at.setFromMatrixPosition(m);
+            expect(world.fallAt(at.x, at.z)).toBe(0);
+        }
+        grass.dispose();
+    });
+
+    it('drops the ground past the painting\'s lip below the cloud sea, and keeps the ledge where the walker stands', () => {
+        const { drop } = biome.world;
+        expect(drop).toBeDefined();
+        const wpp = field.worldPerPx;
+        // Past the face, the foot of the fall lies under the clouds.
+        expect(world.heightAt(396 * wpp, 500 * wpp)).toBeLessThan(world.lipY! - drop!.clouds.below);
+        // The ledge under the door, the spawn and the signs stands on the heightfield.
+        for (const name of ['house', 'spawn', 'sign']) {
+            const p = readDistrictMap(terrainMapJson('cliff')).anchors.get(name)!;
+            expect(world.fallAt(p.x * wpp, p.y * wpp), name).toBe(0);
+        }
     });
 });

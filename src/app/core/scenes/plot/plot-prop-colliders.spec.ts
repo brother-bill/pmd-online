@@ -371,8 +371,8 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
 });
 
 describe('the pilot list', () => {
-    it('is Forest, Cave Stop, Spring, Snow and Garden, and a ground off it has no prop colliders', () => {
-        expect(PLOT_PROP_COLLIDER_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow', 'garden']);
+    it('is Forest, Cave Stop, Spring, Snow, Garden and Cliff, and a ground off it has no prop colliders', () => {
+        expect(PLOT_PROP_COLLIDER_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow', 'garden', 'cliff']);
         expect(hasPlotPropColliders('sacred-field')).toBe(false);
         expect(hasPlotPropColliders('canyon', ['canyon'])).toBe(true);
     });

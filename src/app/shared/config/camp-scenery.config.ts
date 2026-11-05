@@ -227,8 +227,27 @@ export const CAMP_SCENERY: CampSceneryList = {
         { id: 'west-meadow-boulder', kind: 'garden_boulder', x: 96, y: 530, yaw: 40, scale: 0.7, rank: 'dressing' },
         { id: 'east-meadow-boulder', kind: 'garden_boulder', x: 272, y: 552, yaw: -30, scale: 0.6, rank: 'dressing' },
     ],
-    // TODO(doc 67 §14.3): the Cliff's and the Canyon's pieces come with
-    // their camps; their kinds and slots are ready.
+    // The Cliff (doc 67 §14.7). The painting's rail fences: the five on the
+    // ledge each on its map box (`solid`), the three on the north slope as
+    // dressing; grey rocks just over the lip, on the face, where the painting's
+    // stumps stood on PMDO's ground.
+    cliff: [
+        { id: 'fence-lip-west', kind: 'rail_fence', x: 236, y: 316, yaw: 0, scale: 1.05, rank: 'hero', solid: { x: 200, y: 308, w: 72, h: 16 } },
+        { id: 'fence-lip-door', kind: 'rail_fence', x: 404, y: 316, yaw: 0, scale: 0.4, rank: 'hero', solid: { x: 392, y: 308, w: 24, h: 16 } },
+        { id: 'fence-lip-east', kind: 'rail_fence', x: 492, y: 316, yaw: 0, scale: 1.5, rank: 'hero', solid: { x: 440, y: 308, w: 104, h: 16 } },
+        { id: 'fence-post-west', kind: 'rail_fence', x: 164, y: 340, yaw: 0, scale: 0.4, rank: 'hero', solid: { x: 152, y: 332, w: 24, h: 16 } },
+        { id: 'fence-post-east', kind: 'rail_fence', x: 596, y: 340, yaw: 0, scale: 0.4, rank: 'hero', solid: { x: 584, y: 332, w: 24, h: 16 } },
+        { id: 'fence-north-west', kind: 'rail_fence', x: 108, y: 92, yaw: 0, scale: 1.1, rank: 'dressing' },
+        { id: 'fence-north-mid', kind: 'rail_fence', x: 252, y: 68, yaw: 0, scale: 0.4, rank: 'dressing' },
+        { id: 'fence-north-east', kind: 'rail_fence', x: 696, y: 90, yaw: 0, scale: 1.0, rank: 'dressing' },
+        { id: 'fence-north-far-east', kind: 'rail_fence', x: 760, y: 90, yaw: 0, scale: 1.0, rank: 'dressing' },
+        { id: 'lip-rocks-west', kind: 'cliff_rocks', x: 130, y: 414, yaw: 15, scale: 0.7, rank: 'hero' },
+        { id: 'lip-rocks-door', kind: 'cliff_rocks', x: 282, y: 372, yaw: -20, scale: 0.6, rank: 'hero' },
+        { id: 'lip-rocks-mid', kind: 'cliff_rocks', x: 566, y: 392, yaw: 30, scale: 0.6, rank: 'dressing' },
+        { id: 'lip-rocks-east', kind: 'cliff_rocks', x: 668, y: 418, yaw: -10, scale: 0.6, rank: 'dressing' },
+    ],
+    // TODO(doc 67 §14.3): the Canyon's pieces come with its camp; its kinds
+    // and slots are ready.
 };
 
 /** A terrain's authored scenery; none where nothing is authored. */

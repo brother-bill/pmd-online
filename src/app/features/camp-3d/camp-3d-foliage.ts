@@ -331,7 +331,7 @@ export class CampFoliage {
         };
         // A kind the biome grows none of (the Snow's flowers and ferns) stays at none.
         const scaled = (n: number) => (n > 0 ? Math.max(1, Math.round(n * detail.cover)) : 0);
-        const groundOk = (x: number, z: number) => world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12;
+        const groundOk = (x: number, z: number) => world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12 && world.fallAt(x, z) === 0;
         const wild = (x: number, z: number) => world.campDistance(x, z) > 0 || world.onBank(x, z);
 
         // Flowers: patches of one or two colours.
@@ -438,7 +438,7 @@ export class CampFoliage {
         const putRock = (x: number, z: number, s: number, v: number, sink: number, pond: boolean) => {
             this.rockPlaced[v].push({ matrix: compose(x, world.heightAt(x, z) - sink * s, z, rng() * Math.PI * 2, s), pond });
         };
-        for (const [x, z] of scatter(scaled(cover.rocks), (x, z) => world.pondField(x, z) > 1.05 && world.dirtWeight(x, z) < 0.5 && wild(x, z) && !inView(x, z))) {
+        for (const [x, z] of scatter(scaled(cover.rocks), (x, z) => world.pondField(x, z) > 1.05 && world.dirtWeight(x, z) < 0.5 && world.fallAt(x, z) === 0 && wild(x, z) && !inView(x, z))) {
             const s = cover.rockScale.min + rng() * cover.rockScale.spread;
             const v = Math.floor(rng() * 4);
             if (!onBankAround(x, z, s * cover.bankFootprint)) continue;
@@ -699,7 +699,7 @@ export class CampFoliage {
         const coniferPalettes = palettesOf(forest.palettes?.conifers) ?? CONIFER_PALETTES;
         const variants: TreeGeometry[] = [
             ...oakPalettes.slice(0, forest.variants.oaks).map((pal, i) => oak(101 + i * 7, pal)),
-            ...coniferPalettes.slice(0, forest.variants.conifers).map((pal, i) => conifer(301 + i * 11, pal)),
+            ...coniferPalettes.slice(0, forest.variants.conifers).map((pal, i) => conifer(301 + i * 11, pal, forest.roundConifers ?? false)),
         ];
         const oaks = forest.variants.oaks;
         const conifers = forest.variants.conifers;
@@ -721,6 +721,8 @@ export class CampFoliage {
                 if (r > detail.reach) continue;
                 if (edge === 0 ? !world.onBank(x, z) || inClear(x, z) : edge < forest.campMargin) continue;
                 if (world.pathDistance(x, z) < forest.pathClear || world.pondField(x, z) < forest.pondClear) continue;
+                // Nothing grows down a drop's face or under its clouds.
+                if (world.fallAt(x, z) > 0) continue;
                 // The camera looks from +z: keep most of that side open near the camp.
                 const toward = (z - world.centre.z) / Math.max(r, 1e-6);
                 if (toward > forest.view.toward && edge < forest.view.within && rng() < forest.view.skip) continue;
@@ -735,6 +737,16 @@ export class CampFoliage {
                 this.placed[variant].push({ matrix: compose(x, y, z, rng() * Math.PI * 2, s), r, tint });
             }
         }
+        // The painting's own trees (`forest.anchors`), each on its trunk's map box.
+        (forest.anchors ?? []).forEach((anchor, i) => {
+            const x = anchor.x * perPx;
+            const z = anchor.y * perPx;
+            const variant = anchor.kind === 'oak' ? i % Math.max(oaks, 1) : oaks + (i % Math.max(conifers, 1));
+            if (!this.placed[variant]) return;
+            const r = Math.hypot(x - world.centre.x, z - world.centre.z);
+            const matrix = compose(x, world.heightAt(x, z) - forest.sink, z, rng() * Math.PI * 2, anchor.scale);
+            this.placed[variant].push({ matrix, r, tint: forest.tint.min + forest.tint.spread / 2 });
+        });
         for (const list of this.placed) list.sort((a, b) => a.r - b.r);
 
         const { impostor } = forest;

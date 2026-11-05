@@ -99,6 +99,29 @@ export interface CampBiomeSnowfall {
     readonly colour: number;
 }
 
+/**
+ * A drop on the camera's side (the Cliff's, doc 67 §14.7). South of the
+ * `lip` (painting px, west to east, its y read between points by x and held
+ * flat past its ends) the ground falls `depth` world units over `face` px,
+ * inside the camp and out, so the world round the camp falls with it. The
+ * 2D map's own boxes stop the walker at the lip, so no walker ever stands
+ * on the face. A sea of cloud lies `clouds.below` units under the lip's
+ * ground (`CampCloudSea`), hiding the foot of the fall.
+ */
+export interface CampBiomeDrop {
+    readonly lip: readonly (readonly [number, number])[];
+    readonly depth: number;
+    readonly face: number;
+    readonly clouds: {
+        readonly below: number;
+        readonly colour: number;
+        /** The shadowed side of the cloud tops, sRGB hex. */
+        readonly shade: number;
+        /** Drift, world units a second (stilled by reduced motion). */
+        readonly drift: number;
+    };
+}
+
 /** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
 export interface CampBiomeHedge {
     readonly points: readonly (readonly [number, number])[];
@@ -127,6 +150,13 @@ export interface CampBiome {
          * a disc in painting px and its colour, with a darker rim.
          */
         readonly marks?: readonly { readonly x: number; readonly y: number; readonly r: number; readonly colour: number; readonly rim: number }[];
+        /**
+         * Bare trails across the camp (the Cliff's sand trail), coloured as
+         * the yard's dirt: a painting-px polyline and its half width in px.
+         */
+        readonly trails?: readonly { readonly points: readonly (readonly [number, number])[]; readonly halfWidth: number }[];
+        /** The ground falling away south of a lip (the Cliff's drop into the sky, §14.7), or none. */
+        readonly drop?: CampBiomeDrop;
     };
     readonly forest: Widen<typeof CAMP_3D.forest> & {
         /**
@@ -134,6 +164,14 @@ export interface CampBiome {
          * the Spring's ledge, boulders and pool stand high but are not woods.
          */
         readonly clear?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
+        /**
+         * The painting's own trees (the Cliff's pines), painting px: each grows
+         * where it is, bank or not, on its trunk's map box (the biome spec
+         * holds the box), at `scale`. `kind` picks the row's oaks or conifers.
+         */
+        readonly anchors?: readonly { readonly x: number; readonly y: number; readonly kind: 'oak' | 'conifer'; readonly scale: number }[];
+        /** Grow the conifers short and round-topped (the Cliff's painted pines). */
+        readonly roundConifers?: boolean;
         /** Leaf palettes per kind; absent, the Forest's (`camp-3d-foliage-geometry.ts`). */
         readonly palettes?: {
             readonly oaks?: readonly CampBiomePalette[];
@@ -540,12 +578,101 @@ const GARDEN: CampBiome = {
 };
 
 /** The biome of every camp drawn in 3D; a camp not listed draws the Forest's. */
+/**
+ * Cliff Camp, the Cliff (doc 67 §14.7): a grass ledge high over the sky.
+ * A pale sand trail runs east to west under a grass slope rising north to
+ * a ridge, rail fences along the slope and the lip, a few round pines, and
+ * the south edge a rock face falling into a sea of cloud. The heightmap
+ * keeps the ledge one flat lawn and raises the slope; the world drops the
+ * ground south of the painting's lip (`world.drop`) and lays the cloud
+ * sea under it. The world round it: round pines only, on the ridge's far
+ * side and the painting's three (`forest.anchors`); the trail and the yard
+ * as sand; a high, clear sky with little fog.
+ */
+const CLIFF: CampBiome = {
+    world: {
+        ...CAMP_3D.world,
+        hasPond: false,
+        // The camera's side falls with the drop: no rim there at all.
+        rimCameraSide: 0,
+        pools: [],
+        rim: { ...CAMP_3D.world.rim, height: 6 },
+        // The painting: a bright yellow-green lawn, a pale sand trail, grey-tan rock.
+        colours: {
+            grassA: 0x92cc56, grassB: 0xa6d862, grassDry: 0xb4d468,
+            dirtA: 0xe8dca0, dirtB: 0xd8c88a, rock: 0x9c9682, mud: 0x5a5a3a, sand: 0xe8dca0,
+        },
+        rockSlope: 0.3,
+        brightness: 0.05,
+        // The sand trail across the north of the ledge, west to east.
+        trails: [{ points: [[0, 190], [120, 186], [264, 168], [420, 172], [560, 182], [680, 176], [792, 184]], halfWidth: 13 }],
+        drop: {
+            // The painting's grass lip, west to east: the face starts under it.
+            lip: [[0, 388], [166, 388], [170, 365], [211, 365], [215, 342], [318, 342], [322, 323], [382, 323], [386, 341], [543, 341], [547, 363], [638, 363], [642, 388], [792, 388]],
+            depth: 9,
+            face: 24,
+            clouds: { below: 7.5, colour: 0xffffff, shade: 0xb8c8dc, drift: 0.15 },
+        },
+    },
+    forest: {
+        ...CAMP_3D.forest,
+        variants: { oaks: 0, conifers: 3 },
+        roundConifers: true,
+        // Back off the ledge's open ends, so a pine never fills the lens at the road.
+        campMargin: 4,
+        // The whole painting: only its own three pines stand on it.
+        clear: [{ x: 0, y: 0, w: 792, h: 528 }],
+        anchors: [
+            { x: 22, y: 124, kind: 'conifer', scale: 0.95 },
+            { x: 14, y: 326, kind: 'conifer', scale: 0.9 },
+            { x: 88, y: 350, kind: 'conifer', scale: 1.0 },
+        ],
+        palettes: {
+            conifers: [
+                [0x1e5a34, 0x2e8a4a, 0x52c46a],
+                [0x1c5430, 0x2a8044, 0x4cb862],
+                [0x225e36, 0x32904e, 0x58c870],
+            ],
+        },
+    },
+    cover: {
+        ...CAMP_3D.cover,
+        flowerPatches: 24,
+        ferns: 10,
+        bushes: 20,
+        rocks: 30,
+        pondRocks: 0,
+        flowerColours: [0xf6f2ea, 0xf4d64a, 0xf08cb0],
+        rockScale: { min: 0.3, spread: 0.5 },
+        rockColour: 0xa49e8c,
+        moss: false,
+        bankFootprint: 2.2,
+        viewClear: 6,
+    },
+    grass: { share: 0.5 },
+    water: CAMP_3D.water,
+    lightColumn: null,
+    look: {
+        // High and open: a clear blue sky, the haze pushed far out.
+        times: {
+            day: {
+                ...CAMP_3D.look.times.day,
+                horizon: 0xcfe4f6, zenith: 0x4f8ee0,
+            },
+            golden: CAMP_3D.look.times.golden,
+            night: CAMP_3D.look.times.night,
+        },
+        fog: { nearCap: 40, nearOfDraw: 0.6, farOfDraw: 1.3 },
+    },
+};
+
 export const CAMP_BIOMES: Readonly<Partial<Record<CampId, CampBiome>>> = {
     forest: FOREST,
     cavestop: CAVESTOP,
     spring: SPRING,
     snow: SNOW,
     garden: GARDEN,
+    cliff: CLIFF,
 };
 
 /** A terrain's biome; any terrain without a row draws the Forest's. */

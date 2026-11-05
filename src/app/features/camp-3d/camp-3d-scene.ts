@@ -39,6 +39,7 @@ import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
 import { CampSnowfall } from './camp-3d-snowfall';
+import { CampCloudSea } from './camp-3d-clouds';
 import { CampPond } from './camp-3d-water';
 import type { CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
@@ -197,6 +198,8 @@ export class Camp3dScene {
     private readonly lightColumn: CampLightColumn | null;
     /** The biome's falling snow (the Snow's), or none. */
     private readonly snowfall: CampSnowfall | null;
+    /** The sea of cloud under the Cliff's drop, or none. */
+    private readonly clouds: CampCloudSea | null;
     private readonly foliage: CampFoliage;
     private readonly grass: CampGrass;
     private props: Camp3dProps;
@@ -284,6 +287,14 @@ export class Camp3dScene {
             if (this.snowfall) {
                 built.push(this.snowfall);
                 this.scene.add(this.snowfall.points);
+            }
+            const drop = biome.world.drop;
+            this.clouds = drop && this.world.lipY !== null
+                ? new CampCloudSea(drop.clouds, new THREE.Vector3(this.world.centre.x, this.world.lipY - drop.clouds.below, this.world.centre.z))
+                : null;
+            if (this.clouds) {
+                built.push(this.clouds);
+                this.scene.add(this.clouds.mesh);
             }
             // The authored landscaping, worked out first: a piece on a painted
             // solid prop has the forest stand a rock on its box until it ships.
@@ -521,6 +532,7 @@ export class Camp3dScene {
         for (const water of this.waters) water.dispose();
         this.lightColumn?.dispose();
         this.snowfall?.dispose();
+        this.clouds?.dispose();
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -545,6 +557,7 @@ export class Camp3dScene {
             ...this.waters.map(water => water.mesh),
             ...(this.lightColumn ? [this.lightColumn.mesh] : []),
             ...(this.snowfall ? [this.snowfall.points] : []),
+            ...(this.clouds ? [this.clouds.mesh] : []),
             ...this.foliage.hiddenFromAo,
             this.grass.mesh,
             ...this.props.cardMeshes(),
@@ -749,6 +762,7 @@ export class Camp3dScene {
         this.uniforms.uWind.value = this.reducedMotion ? 0 : 1;
         for (const water of this.waters) water.setTime(seconds);
         this.lightColumn?.setClock(seconds);
+        this.clouds?.setClock(seconds);
         // The plot's frame, once: the camera follows its leader, and its
         // actors and pickups are drawn from it.
         const frame = this.options.source.frame();
