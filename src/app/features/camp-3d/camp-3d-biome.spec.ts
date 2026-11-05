@@ -1,0 +1,123 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { readDistrictMap } from '../../core/scenes/district/district-map';
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { CAMP_3D_TERRAINS } from '../../shared/config/camp-3d-pilot.config';
+import { CAMP_BIOMES, campBiome } from '../../shared/config/camp-biome.config';
+import { graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
+import { CELL_PX } from '../../shared/lib/home/furniture-draw';
+import { EXTERIOR_ID } from '../../shared/lib/home/placement';
+import { readGrayPng } from '../../../testing/gray-png';
+import { terrainMapJson, terrainObstacles } from '../../../testing/home-zone-maps';
+import { campSolidBoxes, reachGrid } from '../../../testing/station-reach';
+import { CampFoliage } from './camp-3d-foliage';
+import { foliageUniforms } from './camp-3d-materials';
+import { CampPond } from './camp-3d-water';
+import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
+import { campWorld } from './camp-world';
+
+/**
+ * Each camp's biome (doc 67 §14): the Forest's row is the pilot's values,
+ * so the Forest draws what it drew before the table; every pilot camp has
+ * a row; and on each pilot camp's real ground, nothing the biome grows
+ * stands where the walker does.
+ */
+
+const APP_ROOT = ['.', 'apps/pmd-online']
+    .map(path => join(process.cwd(), path))
+    .find(root => existsSync(join(root, 'public/maps/heightmaps')))!;
+
+/** Half a walker's sprite, px, as `camp-3d-scenery.spec.ts` keeps its pieces clear. */
+const WALKER_CLEAR_PX = 16;
+
+describe('CAMP_BIOMES', () => {
+    it('gives the Forest the pilot\'s own rows, so it draws exactly as before', () => {
+        const forest = campBiome('forest');
+        expect(forest.forest).toBe(CAMP_3D.forest);
+        expect(forest.look.times).toBe(CAMP_3D.look.times);
+        expect(forest.look.fog).toBe(CAMP_3D.look.fog);
+        expect(forest.world).toEqual({ ...CAMP_3D.world, hasPond: true, rimCameraSide: 1 });
+        // The rocks as `rock()` drew them, scattered at the old scale, unchecked.
+        expect(forest.cover).toEqual({
+            ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0,
+        });
+        expect(forest.grass.share).toBe(1);
+    });
+
+    it('has a row for every camp in the 3D pilot, and draws the Forest\'s for any other', () => {
+        for (const terrain of CAMP_3D_TERRAINS) expect(CAMP_BIOMES[terrain as keyof typeof CAMP_BIOMES], terrain).toBeDefined();
+        expect(campBiome('cliff')).toBe(campBiome('forest'));
+    });
+});
+
+describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
+    const biome = campBiome(terrain);
+    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${terrain}.png`)));
+    const map = readDistrictMap(terrainMapJson(terrain));
+    const door = map.anchors.get('house')!;
+    const yardSquare = campYardSquare(door);
+    const tiles = yardSquare.w / CELL_PX;
+    const world = campWorld(field, {
+        yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
+        yardOrigin: { x: yardSquare.x, y: yardSquare.y },
+    }, biome.world);
+    const foliage = new CampFoliage(world, foliageUniforms(), { cover: 1, reach: 40 }, biome);
+    foliage.applyGraphics({ ...graphicsPreset('ultra'), impostorFrom: 1000, drawDistance: 1000 });
+    const meshes = foliage.group.children.filter((child): child is THREE.InstancedMesh => child instanceof THREE.InstancedMesh);
+    const named = (prefix: string) => meshes.filter(mesh => mesh.name.startsWith(`camp-3d-${prefix}`));
+
+    /** Each drawn instance's foot (world) and horizontal radius (world): its geometry's, scaled. */
+    const footprints = (prefix: string) => named(prefix).flatMap(mesh => {
+        mesh.geometry.computeBoundingBox();
+        const box = mesh.geometry.boundingBox!;
+        const r0 = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
+        const m = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        const q = new THREE.Quaternion();
+        const s = new THREE.Vector3();
+        return Array.from({ length: mesh.count }, (_, i) => {
+            mesh.getMatrixAt(i, m);
+            m.decompose(at, q, s);
+            return { x: at.x, z: at.z, r: r0 * s.x };
+        });
+    });
+
+    it('draws a pond only where the biome has one', () => {
+        const pond = new CampPond(world);
+        expect(pond.mesh.visible).toBe(biome.world.hasPond);
+        pond.dispose();
+    });
+
+    it('grows the tree kinds its row names, and none of the others', () => {
+        const { oaks, conifers } = biome.forest.variants;
+        expect(named('tree-bark')).toHaveLength(oaks + conifers);
+    });
+
+    it('keeps every rock\'s whole footprint clear of the ground a walker reaches, the house boxes in', () => {
+        const grid = reachGrid(terrainObstacles(terrain), map.anchors.get('spawn')!, undefined, campSolidBoxes(terrain, door));
+        const clear = Math.ceil(WALKER_CLEAR_PX / grid.step);
+        const px = (value: number) => value / field.worldPerPx;
+        const rocks = footprints('rock').filter(rock => world.campDistance(rock.x, rock.z) === 0);
+        let inside = 0;
+        const bad: string[] = [];
+        for (const rock of rocks) {
+            inside++;
+            const cx = Math.floor(px(rock.x) / grid.step);
+            const cy = Math.floor(px(rock.z) / grid.step);
+            const reach = Math.ceil(px(rock.r) / grid.step) + clear;
+            for (let gy = cy - reach; gy <= cy + reach; gy++) {
+                for (let gx = cx - reach; gx <= cx + reach; gx++) {
+                    if (gx < 0 || gy < 0 || gx >= grid.cols || gy >= grid.rows || !grid.open[gy * grid.cols + gx]) continue;
+                    const dx = (gx + 0.5) * grid.step - px(rock.x);
+                    const dy = (gy + 0.5) * grid.step - px(rock.z);
+                    if (Math.hypot(dx, dy) < px(rock.r) + WALKER_CLEAR_PX) bad.push(`(${px(rock.x).toFixed(0)},${px(rock.z).toFixed(0)}) r${px(rock.r).toFixed(0)}`);
+                }
+            }
+        }
+        expect(inside).toBeGreaterThan(0);
+        expect([...new Set(bad)]).toEqual([]);
+    });
+});

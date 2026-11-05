@@ -147,12 +147,14 @@ export class CampPond {
         this.mesh.name = 'camp-3d-pond';
         this.mesh.position.set(rect.x + rect.w / 2, world.waterY, rect.z + rect.h / 2);
         this.mesh.renderOrder = 2;
+        // A camp with no pond in its biome draws no water (its bowl is not dug either).
+        this.mesh.visible = world.hasPond;
     }
 
     /** The water's light and sky follow the time of day. */
     setLook(look: CampLook): void {
         const { water } = CAMP_3D;
-        const t = CAMP_3D.look.times[look.time];
+        const t = look.row;
         const u = this.uniforms;
         (u['uLightDir'].value as THREE.Vector3).copy(look.sunDir);
         (u['uLightColor'].value as THREE.Color).set(t.sun).multiplyScalar(t.sunIntensity / 3);

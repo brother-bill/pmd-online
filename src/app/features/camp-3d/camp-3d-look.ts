@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { campBiome, type CampBiome, type CampBiomeTime } from '../../shared/config/camp-biome.config';
 import type { FoliageUniforms } from './camp-3d-materials';
 
 /**
@@ -58,8 +59,10 @@ export function sunDirection(elevationDeg: number, azimuthDeg: number, out = new
 }
 
 /** The fog for a draw distance: from `min(nearCap, draw × nearOfDraw)` to `draw × farOfDraw`. */
-export function fogRange(drawDistance: number): { readonly near: number; readonly far: number } {
-    const { fog } = CAMP_3D.look;
+export function fogRange(
+    drawDistance: number,
+    fog: CampBiome['look']['fog'] = CAMP_3D.look.fog,
+): { readonly near: number; readonly far: number } {
     return { near: Math.min(fog.nearCap, drawDistance * fog.nearOfDraw), far: drawDistance * fog.farOfDraw };
 }
 
@@ -79,7 +82,12 @@ export class CampLook {
     };
     private current: CampTimeOfDay = CAMP_3D.look.defaultTime;
 
-    constructor(scene: THREE.Scene, private readonly uniforms: FoliageUniforms) {
+    /** `look`: the camp's biome's light and fog (`camp-biome.config.ts`); absent, the Forest's. */
+    constructor(
+        scene: THREE.Scene,
+        private readonly uniforms: FoliageUniforms,
+        private readonly look: CampBiome['look'] = campBiome('forest').look,
+    ) {
         const { shadow } = CAMP_3D.look;
         this.sun.castShadow = false;
         const camera = this.sun.shadow.camera;
@@ -119,9 +127,14 @@ export class CampLook {
         return this.current;
     }
 
+    /** This camp's light at the current time of day. */
+    get row(): CampBiomeTime {
+        return this.look.times[this.current];
+    }
+
     /** The exposure ACES reads at this time of day. */
     get exposure(): number {
-        return CAMP_3D.look.times[this.current].exposure;
+        return this.row.exposure;
     }
 
     get night(): boolean {
@@ -130,7 +143,7 @@ export class CampLook {
 
     setTime(time: CampTimeOfDay): void {
         this.current = time;
-        const t = CAMP_3D.look.times[time];
+        const t = this.look.times[time];
         sunDirection(t.elevationDeg, t.azimuthDeg, this.sunDir);
         this.sun.color.set(t.sun);
         this.sun.intensity = t.sunIntensity;
@@ -145,11 +158,11 @@ export class CampLook {
         u.uSunDir.value.copy(this.sunDir);
         u.uGlow.value.set(t.sunGlow);
         // The slice's rim strengths are relative to golden hour's.
-        this.uniforms.uRim.value.set(t.rim).multiplyScalar(t.rimStrength / CAMP_3D.look.times.golden.rimStrength);
+        this.uniforms.uRim.value.set(t.rim).multiplyScalar(t.rimStrength / this.look.times.golden.rimStrength);
     }
 
     setDrawDistance(drawDistance: number): void {
-        const { near, far } = fogRange(drawDistance);
+        const { near, far } = fogRange(drawDistance, this.look.fog);
         this.fog.near = near;
         this.fog.far = far;
     }

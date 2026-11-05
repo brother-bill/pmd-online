@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import type { PlotFacts } from '../../core/services/home/camp-3d-walk.service';
-import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { campBiome, type CampBiome } from '../../shared/config/camp-biome.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import type { CampHeightfield } from './camp-heightfield';
 import { fbm, lerp, smoothstep, valueNoise } from './camp-noise';
@@ -39,7 +39,11 @@ export interface CampPond {
     readonly rz: number;
 }
 
-export type CampWorldConfig = typeof CAMP_3D.world;
+/** The world rows of a camp's biome (`camp-biome.config.ts`): the Forest's are `CAMP_3D.world`. */
+export type CampWorldConfig = CampBiome['world'];
+
+/** `pondField` everywhere on a camp with no pond: far outside any shore. */
+const NO_POND = 99;
 
 export interface CampWorld {
     readonly field: CampHeightfield;
@@ -49,6 +53,8 @@ export interface CampWorld {
     /** The yard's square in world units, or null with no yard. */
     readonly yard: WorldRect | null;
     readonly pond: CampPond;
+    /** Does this camp's world have its pond? With none, `pondField` is far outside it everywhere. */
+    readonly hasPond: boolean;
     /** The pond's surface height. */
     readonly waterY: number;
     /** The ground's height at a world point. Equal to the heightfield's inside the camp; continuous across its edge. */
@@ -118,7 +124,7 @@ function yardRect(facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>, worldPerPx: num
 export function campWorld(
     field: CampHeightfield,
     facts: Pick<PlotFacts, 'yard' | 'yardOrigin'>,
-    config: CampWorldConfig = CAMP_3D.world,
+    config: CampWorldConfig = campBiome('forest').world,
 ): CampWorld {
     const { worldPerPx } = field;
     const camp: WorldRect = { x0: 0, z0: 0, x1: field.widthPx * worldPerPx, z1: field.heightPx * worldPerPx };
@@ -151,6 +157,7 @@ export function campWorld(
     };
 
     const pondField = (x: number, z: number): number => {
+        if (!config.hasPond) return NO_POND;
         const [lx, lz] = local(x, z);
         return Math.hypot((x - pond.x) / pond.rx, (z - pond.z) / pond.rz) + fbm(lx * 0.45, lz * 0.45, 2) * pondCfg.wobble;
     };
@@ -161,7 +168,13 @@ export function campWorld(
         let y = floorY
             + fbm(lx * h.scale + 3.1, lz * h.scale - 1.7, 4) * h.amplitude
             + fbm(lx * h.detailScale, lz * h.detailScale, 2) * h.detailAmplitude;
-        y += Math.pow(smoothstep(rim.from, rim.to, d + rim.campRadius), rim.power) * rim.height;
+        let wall = Math.pow(smoothstep(rim.from, rim.to, d + rim.campRadius), rim.power) * rim.height;
+        // A walled camp keeps its rim low on the camera's side (+z); the Forest's share is 1, no change.
+        if (config.rimCameraSide !== 1) {
+            const toward = lz / Math.max(Math.hypot(lx, lz), 1e-6);
+            wall *= lerp(1, config.rimCameraSide, smoothstep(0.15, 0.75, toward));
+        }
+        y += wall;
         return y;
     };
 
@@ -212,7 +225,7 @@ export function campWorld(
     };
 
     return {
-        field, camp, centre, yard, pond, waterY,
+        field, camp, centre, yard, pond, hasPond: config.hasPond, waterY,
         heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour,
     };
 }

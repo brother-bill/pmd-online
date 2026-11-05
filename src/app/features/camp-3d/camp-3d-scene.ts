@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { campBiome } from '../../shared/config/camp-biome.config';
 import { campSceneryFor } from '../../shared/config/camp-scenery.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
@@ -251,8 +252,10 @@ export class Camp3dScene {
             this.renderer.shadowMap.type = THREE.PCFShadowMap;
             this.renderer.shadowMap.enabled = false;
 
-            this.world = campWorld(this.field, this.facts);
-            this.look = new CampLook(this.scene, this.uniforms);
+            // The camp's biome (doc 67 §14): what grows, lies and shines round it.
+            const biome = campBiome(this.facts.terrainId);
+            this.world = campWorld(this.field, this.facts, biome.world);
+            this.look = new CampLook(this.scene, this.uniforms, biome.look);
             built.push(this.look);
             this.groundStepScale = this.graphics.groundStepScale;
             this.ground = this.buildGround(this.groundStepScale);
@@ -261,12 +264,12 @@ export class Camp3dScene {
             this.pond = new CampPond(this.world);
             built.push(this.pond);
             this.scene.add(this.pond.mesh);
-            this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE);
+            this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome);
             built.push(this.foliage);
             this.scene.add(this.foliage.group);
             this.grass = new CampGrass(this.world, this.uniforms, {
                 seed: this.facts.terrainId,
-                share: (options.foliage ?? FULL_FOLIAGE).cover,
+                share: (options.foliage ?? FULL_FOLIAGE).cover * biome.grass.share,
             });
             built.push(this.grass);
             this.scene.add(this.grass.mesh);
@@ -524,7 +527,7 @@ export class Camp3dScene {
     private applyTime(time: CampTimeOfDay): void {
         this.look.setTime(time);
         this.renderer.toneMappingExposure = this.look.exposure;
-        this.tint.set(CAMP_3D.look.times[time].actorTint);
+        this.tint.set(this.look.row.actorTint);
         this.pond.setLook(this.look);
         this.props.setFireTime(time);
         // The billboards were baked under the old light.
