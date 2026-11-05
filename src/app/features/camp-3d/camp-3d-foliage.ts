@@ -609,6 +609,9 @@ export class CampFoliage {
             this.treeShapes.push(treeShapes(geometry));
         });
         const rng = mulberry32(2026);
+        const perPx = world.field.worldPerPx;
+        const inClear = (x: number, z: number) => (forest.clear ?? []).some(r =>
+            x >= r.x * perPx && x <= (r.x + r.w) * perPx && z >= r.y * perPx && z <= (r.y + r.h) * perPx);
         const cells = Math.ceil(detail.reach / forest.cell);
         for (let gx = -cells; gx <= cells; gx++) {
             for (let gz = -cells; gz <= cells; gz++) {
@@ -617,7 +620,7 @@ export class CampFoliage {
                 const r = Math.hypot(x - world.centre.x, z - world.centre.z);
                 const edge = world.campDistance(x, z);
                 if (r > detail.reach) continue;
-                if (edge === 0 ? !world.onBank(x, z) : edge < forest.campMargin) continue;
+                if (edge === 0 ? !world.onBank(x, z) || inClear(x, z) : edge < forest.campMargin) continue;
                 if (world.pathDistance(x, z) < forest.pathClear || world.pondField(x, z) < forest.pondClear) continue;
                 // The camera looks from +z: keep most of that side open near the camp.
                 const toward = (z - world.centre.z) / Math.max(r, 1e-6);

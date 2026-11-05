@@ -44,14 +44,66 @@ export type CampBiomeTimeOfDay = keyof typeof CAMP_3D.look.times;
 /** A palette for a foliage kind: dark, mid and light, sRGB hex. */
 export type CampBiomePalette = readonly [number, number, number];
 
+/** A body of water inside the camp, in painting px: its rectangle, and its level as a heightmap value. */
+export interface CampBiomePool {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+    /** The surface's height as a heightmap texel value (0..255, `CAMP_3D.heightWorld` at 255). */
+    readonly level: number;
+}
+
+/** The water's colours by day and night, sRGB hex; `glow` lights the surface under a light column. */
+export interface CampBiomeWater {
+    readonly shallow: number;
+    readonly deep: number;
+    readonly foam: number;
+    readonly nightShallow: number;
+    readonly nightDeep: number;
+    readonly nightFoam: number;
+}
+
+/**
+ * A shaft of light (the Spring's, from the sky into its pool): an unlit,
+ * additive cylinder, kept out of the AO pass, that pools as a glow on any
+ * water under it. `x`, `y` in painting px; `radius` and `height` in world
+ * units; `strength` per time of day.
+ */
+export interface CampBiomeLightColumn {
+    readonly x: number;
+    readonly y: number;
+    readonly radius: number;
+    readonly height: number;
+    readonly colour: number;
+    readonly strength: Readonly<Record<CampBiomeTimeOfDay, number>>;
+    /** The glow on the water under it: its radius in world units. */
+    readonly glowRadius: number;
+}
+
 export interface CampBiome {
     readonly world: Widen<typeof CAMP_3D.world> & {
         /** A pond off the camp's west edge (`world.pond` places it). */
         readonly hasPond: boolean;
         /** The valley rim's height on the camera's side, as a share of `rim.height`. */
         readonly rimCameraSide: number;
+        /**
+         * Water inside the camp (the Spring's pool): each a rectangle of the
+         * painting and a level. The surface draws where the authored ground
+         * lies below the level, so its shore is the heightmap's own contour;
+         * the bowl is dug in the heightmap by hand, never by the world. It
+         * stands only where the 2D map lets no walker go
+         * (`camp-3d-water.spec.ts` floods the camp to hold it).
+         */
+        readonly pools: readonly CampBiomePool[];
     };
     readonly forest: Widen<typeof CAMP_3D.forest> & {
+        /**
+         * Painting-px rectangles of the camp where no tree grows, bank or not:
+         * the Spring's ledge, boulders and pool stand high but are not woods.
+         */
+        readonly clear?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
         /** Leaf palettes per kind; absent, the Forest's (`camp-3d-foliage-geometry.ts`). */
         readonly palettes?: {
             readonly oaks?: readonly CampBiomePalette[];
@@ -81,6 +133,10 @@ export interface CampBiome {
         readonly viewClear: number;
     };
     readonly grass: { readonly share: number };
+    /** The water's colours (the west pond and any pool), as `CAMP_3D.water`'s. */
+    readonly water: CampBiomeWater;
+    /** A shaft of light standing on a point of the camp (the Spring's), or none. */
+    readonly lightColumn: CampBiomeLightColumn | null;
     readonly look: {
         readonly times: Readonly<Record<CampBiomeTimeOfDay, CampBiomeTime>>;
         readonly fog: Widen<typeof CAMP_3D.look.fog>;
@@ -89,10 +145,12 @@ export interface CampBiome {
 
 /** The pilot's biome: `CAMP_3D`'s own rows, by reference. */
 const FOREST: CampBiome = {
-    world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1 },
+    world: { ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] },
     forest: CAMP_3D.forest,
     cover: { ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0 },
     grass: { share: 1 },
+    water: CAMP_3D.water,
+    lightColumn: null,
     look: { times: CAMP_3D.look.times, fog: CAMP_3D.look.fog },
 };
 
@@ -110,6 +168,7 @@ const CAVESTOP: CampBiome = {
         ...CAMP_3D.world,
         hasPond: false,
         rimCameraSide: 0.12,
+        pools: [],
         hills: { ...CAMP_3D.world.hills, amplitude: 1.6, detailAmplitude: 0.45 },
         rim: { from: 0, to: 20, power: 1.1, height: 13, campRadius: 8 },
         edgeBand: 3.2,
@@ -151,6 +210,8 @@ const CAVESTOP: CampBiome = {
         viewClear: 9,
     },
     grass: { share: 0.7 },
+    water: CAMP_3D.water,
+    lightColumn: null,
     look: {
         // A cooler, deeper sky over the hollow and a darker bounce off the rock.
         times: {
@@ -162,10 +223,95 @@ const CAVESTOP: CampBiome = {
     },
 };
 
+/**
+ * The Luminous Spring: a green strip between two banks of deep teal forest,
+ * opening north onto a glowing pool under a shaft of light, with a stone
+ * ledge and its falls behind it. The pool is the camp's own water (its bowl
+ * is dug in the heightmap, under the painting's pool, past the 2D map's
+ * north wall); the side banks carry the forest down both sides. Conifers
+ * only, in the painting's teal; dark teal bushes and ferns in the shade;
+ * the grass a bluer green; no pond off the west edge; a cool, misty light
+ * with the fog drawn in closer.
+ */
+const SPRING: CampBiome = {
+    world: {
+        ...CAMP_3D.world,
+        hasPond: false,
+        rimCameraSide: 0.5,
+        pools: [
+            // The painting's pool, ledge foot to beach: x 168..432, y 96..312 (dry ground on every side of the box).
+            { id: 'spring-pool', x: 168, y: 96, w: 264, h: 216, level: 104 },
+        ],
+        hills: { ...CAMP_3D.world.hills, amplitude: 1.8 },
+        rim: { ...CAMP_3D.world.rim, height: 9 },
+        // The painting: a bright blue-green strip, dark teal shade under the
+        // trees, mossy blue-grey stone, pale sand at the pool's beach.
+        colours: {
+            grassA: 0x3f8a52, grassB: 0x62b45a, grassDry: 0x6e9a5a,
+            dirtA: 0x8c8a6a, dirtB: 0x76765c, rock: 0x5e7478, mud: 0x2e4a44, sand: 0xa8a48a,
+        },
+        rockSlope: 0.2,
+        brightness: 0.08,
+    },
+    forest: {
+        ...CAMP_3D.forest,
+        variants: { oaks: 0, conifers: 4 },
+        // The ledge, its boulders and the pool: high ground, but no woods.
+        clear: [{ x: 144, y: 0, w: 312, h: 304 }],
+        palettes: {
+            conifers: [
+                [0x123a3a, 0x24605a, 0x4c8c78],
+                [0x153e3c, 0x2a6a60, 0x56987e],
+                [0x10363a, 0x1f5a5a, 0x468474],
+                [0x18443e, 0x2e7064, 0x5ea084],
+            ],
+            bushes: [[0x14403a, 0x2a6a58, 0x4e9070], [0x174a3e, 0x307660, 0x5a9c78], [0x123c38, 0x26625a, 0x488a72]],
+        },
+    },
+    cover: {
+        ...CAMP_3D.cover,
+        flowerPatches: 10,
+        ferns: 420,
+        bushes: 150,
+        rocks: 90,
+        pondRocks: 0,
+        flowerColours: [0xe8f6f2, 0x8fd6e0, 0xb6a8f0],
+        rockScale: { min: 0.3, spread: 0.6 },
+        rockColour: 0x8a9ea2,
+        moss: true,
+        bankFootprint: 2.2,
+        viewClear: 0,
+    },
+    grass: { share: 0.85 },
+    water: {
+        ...CAMP_3D.water,
+        // The painting's teal, a lit shallow over a deep green-blue; the shore
+        // a paler teal, never white (a white rim read as an outline).
+        shallow: 0x3cc4b0, deep: 0x0f6e72, foam: 0x56c6b4,
+        nightShallow: 0x2a8a88, nightDeep: 0x0a3440, nightFoam: 0x2f8a88,
+    },
+    lightColumn: {
+        // The shaft from the sky into the middle of the pool (the painting's glow).
+        x: 300, y: 196, radius: 0.85, height: 26, colour: 0x9ff6ee,
+        strength: { day: 0.55, golden: 0.6, night: 0.9 },
+        glowRadius: 1.6,
+    },
+    look: {
+        // Cool and misty: a blue-green bounce off the teal, a paler horizon, the fog closer.
+        times: {
+            day: { ...CAMP_3D.look.times.day, hemiSky: 0xc2dcec, hemiGround: 0x4e6a5c, horizon: 0xbcd6da, zenith: 0x5e98c8 },
+            golden: { ...CAMP_3D.look.times.golden, hemiGround: 0x5e6650, horizon: 0xc2cccc },
+            night: { ...CAMP_3D.look.times.night, hemiGround: 0x14222a, horizon: 0x16283c },
+        },
+        fog: { nearCap: 16, nearOfDraw: 0.3, farOfDraw: 0.95 },
+    },
+};
+
 /** The biome of every camp drawn in 3D; a camp not listed draws the Forest's. */
 export const CAMP_BIOMES: Readonly<Partial<Record<CampId, CampBiome>>> = {
     forest: FOREST,
     cavestop: CAVESTOP,
+    spring: SPRING,
 };
 
 /** A terrain's biome; any terrain without a row draws the Forest's. */

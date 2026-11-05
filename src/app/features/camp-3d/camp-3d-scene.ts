@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import { campBiome } from '../../shared/config/camp-biome.config';
+import { campBiome, type CampBiomeLightColumn } from '../../shared/config/camp-biome.config';
 import { campSceneryFor } from '../../shared/config/camp-scenery.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
@@ -37,6 +37,7 @@ import { foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
 import { CampScenery, campSceneryPlacements, type CampSceneryCounts } from './camp-3d-scenery';
+import { CampLightColumn } from './camp-3d-light-column';
 import { CampPond } from './camp-3d-water';
 import type { CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
@@ -187,7 +188,10 @@ export class Camp3dScene {
     private ground: CampGround;
     /** The `groundStepScale` the ground was built at. */
     private groundStepScale: number;
-    private readonly pond: CampPond;
+    /** The camp's water: the west pond, and any pool inside the camp (`CampWorld.waters`). */
+    private readonly waters: readonly CampPond[];
+    /** The biome's shaft of light (the Spring's), or none. */
+    private readonly lightColumn: CampLightColumn | null;
     private readonly foliage: CampFoliage;
     private readonly grass: CampGrass;
     private props: Camp3dProps;
@@ -261,9 +265,16 @@ export class Camp3dScene {
             this.ground = this.buildGround(this.groundStepScale);
             built.push(this.ground);
             this.scene.add(this.ground.mesh);
-            this.pond = new CampPond(this.world);
-            built.push(this.pond);
-            this.scene.add(this.pond.mesh);
+            this.waters = this.world.waters.map(body => new CampPond(this.world, body, biome.water));
+            for (const water of this.waters) {
+                built.push(water);
+                this.scene.add(water.mesh);
+            }
+            this.lightColumn = this.buildLightColumn(biome.lightColumn);
+            if (this.lightColumn) {
+                built.push(this.lightColumn);
+                this.scene.add(this.lightColumn.mesh);
+            }
             this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome);
             built.push(this.foliage);
             this.scene.add(this.foliage.group);
@@ -492,7 +503,8 @@ export class Camp3dScene {
         this.models.dispose();
         this.foliage.dispose();
         this.grass.dispose();
-        this.pond.dispose();
+        for (const water of this.waters) water.dispose();
+        this.lightColumn?.dispose();
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -514,7 +526,8 @@ export class Camp3dScene {
     private hiddenFromAo(): THREE.Object3D[] {
         return [
             this.look.sky,
-            this.pond.mesh,
+            ...this.waters.map(water => water.mesh),
+            ...(this.lightColumn ? [this.lightColumn.mesh] : []),
             ...this.foliage.hiddenFromAo,
             this.grass.mesh,
             ...this.props.cardMeshes(),
@@ -528,7 +541,8 @@ export class Camp3dScene {
         this.look.setTime(time);
         this.renderer.toneMappingExposure = this.look.exposure;
         this.tint.set(this.look.row.actorTint);
-        this.pond.setLook(this.look);
+        for (const water of this.waters) water.setLook(this.look);
+        this.lightColumn?.setTime(time);
         this.props.setFireTime(time);
         // The billboards were baked under the old light.
         this.foliage.bakeImpostors(this.renderer, this.look.hemi, this.look.sun, this.look.sunDir);
@@ -593,6 +607,24 @@ export class Camp3dScene {
         old.dispose();
         this.props.setFireTime(this.look.time);
         this.applyGraphics();
+    }
+
+    /**
+     * The biome's light column on its point of the camp: its foot on the
+     * water of the pool it stands in, or on the ground; that pool's surface
+     * glows round the foot.
+     */
+    private buildLightColumn(config: CampBiomeLightColumn | null): CampLightColumn | null {
+        if (!config) return null;
+        const x = config.x * this.field.worldPerPx;
+        const z = config.y * this.field.worldPerPx;
+        const under = this.waters.find(water => {
+            const { rect } = water.body;
+            return x >= rect.x && x <= rect.x + rect.w && z >= rect.z && z <= rect.z + rect.h;
+        });
+        const y = Math.max(this.world.heightAt(x, z), under?.body.waterY ?? -Infinity);
+        under?.setGlow(x, z, config.glowRadius, config.colour, 1);
+        return new CampLightColumn(config, new THREE.Vector3(x, y, z));
     }
 
     /** The ground at a setting's spacing: the camp's grid is the heightfield's always; outside it `coarseStep × stepScale`. */
@@ -696,7 +728,8 @@ export class Camp3dScene {
         const seconds = this.reducedMotion ? 0 : nowMs / 1000;
         this.uniforms.uTime.value = seconds;
         this.uniforms.uWind.value = this.reducedMotion ? 0 : 1;
-        this.pond.setTime(seconds);
+        for (const water of this.waters) water.setTime(seconds);
+        this.lightColumn?.setClock(seconds);
         // The plot's frame, once: the camera follows its leader, and its
         // actors and pickups are drawn from it.
         const frame = this.options.source.frame();

@@ -48,10 +48,11 @@ function setup(opts: { block?: Home3dDeviceBlock | null; pilot?: readonly Terrai
 }
 
 describe('the camp pilot list (ticket #3303)', () => {
-    it('ships Forest (B3D-10) and Cave Stop (2026-11-04) on, and no other camp', () => {
-        expect(CAMP_3D_TERRAINS).toEqual(['forest', 'cavestop']);
+    it('ships Forest (B3D-10), Cave Stop and Spring (2026-11-04) on, and no other camp', () => {
+        expect(CAMP_3D_TERRAINS).toEqual(['forest', 'cavestop', 'spring']);
         expect(isCamp3dTerrain('forest')).toBe(true);
         expect(isCamp3dTerrain('cavestop')).toBe(true);
+        expect(isCamp3dTerrain('spring')).toBe(true);
         expect(isCamp3dTerrain('cliff')).toBe(false);
         expect(isCamp3dTerrain('forest', [])).toBe(false);
         expect(isCamp3dTerrain('cliff', ['forest'])).toBe(false);

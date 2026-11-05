@@ -69,4 +69,16 @@ describe('a solid-prop camp\'s map has no wall inside its clearing', () => {
         ];
         for (const spot of spots) expect(grid.open[grid.cellAt(spot)], `(${spot.x},${spot.y})`).toBe(1);
     });
+
+    it('spring: the grass where PMDO\'s Assembly and Storage boxes stood is walked on, the house in', () => {
+        // Two 24 px boxes on the strip's painted grass, each touching the
+        // east wall's 8 px edge, so the rule above did not see them: removed
+        // from spring.json by hand (2026-11-04) and held here.
+        const map = readDistrictMap(terrainMapJson('spring'));
+        const door = map.anchors.get('house')!;
+        const grid = reachGrid(terrainObstacles('spring'), map.anchors.get('spawn')!, undefined, campSolidBoxes('spring', door));
+        for (const spot of [{ x: 392, y: 396 }, { x: 388, y: 484 }]) {
+            expect(grid.open[grid.cellAt(spot)], `(${spot.x},${spot.y})`).toBe(1);
+        }
+    });
 });

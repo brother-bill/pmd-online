@@ -121,6 +121,7 @@ describe('campYardSquare', () => {
 const PILOT_MAPS = {
     forest: { w: 504, h: 552, walkCells: 10_000 },
     cavestop: { w: 456, h: 456, walkCells: 6_000 },
+    spring: { w: 600, h: 600, walkCells: 3_000 },
 } as const satisfies Partial<Record<(typeof CAMP_3D_TERRAINS)[number], { w: number; h: number; walkCells: number }>>;
 
 it('has a map row for every pilot camp', () => {
@@ -184,13 +185,16 @@ describe.each(Object.entries(PILOT_MAPS))('the committed %s heightmap', (terrain
         }
     });
 
-    it('is no steeper than CAMP_3D.maxWalkSlope anywhere a walker fits', () => {
+    it('is no steeper than CAMP_3D.maxWalkSlope anywhere a walker reaches', () => {
+        // Reached from the arrival point, not merely clear of colliders: the
+        // Spring's map leaves its pool and ledge collider-free behind a wall
+        // no walker crosses, and that ground is dug and raised on purpose.
         const grid = reachGrid(terrainObstacles(camp), point('spawn'));
         let checked = 0;
         let steepest = 0;
         for (let gy = 0; gy < grid.rows; gy++) {
             for (let gx = 0; gx < grid.cols; gx++) {
-                if (!grid.walkable[gy * grid.cols + gx]) continue;
+                if (!grid.open[gy * grid.cols + gx]) continue;
                 // The flood's cell centre is the walker's body centre, in map px.
                 const x = gx * grid.step + grid.step / 2;
                 const y = gy * grid.step + grid.step / 2;

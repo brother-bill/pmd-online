@@ -862,3 +862,49 @@ test('walks the Cave Stop in 3D: its own biome drawn, its house solid by arrow k
     await expect(canvas).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
 });
+
+test('walks the Spring in 3D: its pool drawn past the north wall, the walker stopped short of the water, a pickup, and back to 2D', async ({ game }) => {
+    // The third camp in the pilot (doc 67 §14.3): the first with water
+    // inside the camp. The pool is a picture of the 2D map's own water,
+    // behind the wall along its shore, so the real arrow keys walking north
+    // up the strip stop on that wall, short of the water, in both views.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'spring', /Luminous Spring in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Luminous Spring in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Spring draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('spring');
+
+    // ── Real arrow keys north up the strip, into the wall along the pool's shore.
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(264, 372) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'on the Spring strip');
+    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk north to the Spring pool');
+    expect(stopped.y).toBeLessThan(start.y);
+    // The wall's foot is y 312 (spring.json's `Spring` box); the water's edge is north of it.
+    expect(stopped.y).toBeGreaterThanOrEqual(312);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});

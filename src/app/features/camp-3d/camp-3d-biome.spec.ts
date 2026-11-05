@@ -39,7 +39,7 @@ describe('CAMP_BIOMES', () => {
         expect(forest.forest).toBe(CAMP_3D.forest);
         expect(forest.look.times).toBe(CAMP_3D.look.times);
         expect(forest.look.fog).toBe(CAMP_3D.look.fog);
-        expect(forest.world).toEqual({ ...CAMP_3D.world, hasPond: true, rimCameraSide: 1 });
+        expect(forest.world).toEqual({ ...CAMP_3D.world, hasPond: true, rimCameraSide: 1, pools: [] });
         // The rocks as `rock()` drew them, scattered at the old scale, unchecked.
         expect(forest.cover).toEqual({
             ...CAMP_3D.cover, rockScale: { min: 0.25, spread: 0.5 }, rockColour: 0xb0a8b8, moss: true, bankFootprint: 0, viewClear: 0,
@@ -94,6 +94,16 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
     it('grows the tree kinds its row names, and none of the others', () => {
         const { oaks, conifers } = biome.forest.variants;
         expect(named('tree-bark')).toHaveLength(oaks + conifers);
+    });
+
+    it('grows no tree inside the camp off its bank, nor in a rectangle its row keeps clear', () => {
+        const trees = footprints('tree-bark').filter(tree => world.campDistance(tree.x, tree.z) === 0);
+        const px = (value: number) => value / field.worldPerPx;
+        const offBank = trees.filter(tree => !world.onBank(tree.x, tree.z));
+        const inClear = trees.filter(tree => (biome.forest.clear ?? []).some(r =>
+            px(tree.x) >= r.x && px(tree.x) <= r.x + r.w && px(tree.z) >= r.y && px(tree.z) <= r.y + r.h));
+        expect(offBank).toEqual([]);
+        expect(inClear).toEqual([]);
     });
 
     it('keeps a walled camp\'s boulders and shrubs out of the lens: none just off the camp on the camera\'s side', () => {
