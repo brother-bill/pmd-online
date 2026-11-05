@@ -7,16 +7,21 @@ import { parseZoneAmbienceSpec } from '../../src/app/shared/lib/zones/zone-ambie
 import { rasterWaterRegions } from '../../src/app/core/scenes/district/ambience/water/water-regions';
 
 /**
- * Peanut Swamp and Turtleshell Pond still-water masks on a real native-home
- * visit (doc 61-native-home-pond-ambience-proof).
+ * Peanut Swamp and Turtleshell Pond still-water masks on a real visit to the
+ * zone (doc 61-native-home-pond-ambience-proof).
  *
- * Geometry, picker and arrival are `native-home-zones.spec.ts`'s; the masks
- * against the decoded paintings and the renderer against a fake scene are the
- * unit spec's. Only a browser shows the seam: the served sidecars mounting
- * over the CDN painting in a live PlotScene, atlas frames advancing on
- * Phaser's real loop, the outdoor lighting repainting the canvas, reduced
- * motion freezing them, and walking home releasing every atlas. A CDN skip
- * proves nothing visual.
+ * These two were native HOMES when this proof was written: a base stood on
+ * them, so the spec arrived on the plot. Since 2026-11-05 a base stands only
+ * on the seven camps (owner), and these maps are Friend Areas (doc 65) drawn
+ * by the zone scene. So the spec walks into them there, through the same
+ * `DistrictScene` water renderer, and asserts the same things.
+ *
+ * The masks against the decoded paintings and the renderer against a fake
+ * scene are the unit spec's. Only a browser shows the seam: the served
+ * sidecars mounting over the CDN painting in a live ZoneScene, atlas frames
+ * advancing on Phaser's real loop, the outdoor lighting repainting the
+ * canvas, reduced motion freezing them, and walking out releasing every
+ * atlas. A CDN skip proves nothing visual.
  *
  * No wall-clock: every wait polls state, the one key hold is a COMMAND
  * (walk into the east road) released once the scene has changed, and later
@@ -26,9 +31,15 @@ import { rasterWaterRegions } from '../../src/app/core/scenes/district/ambience/
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via Node-scope helpers.
 
-interface Sprite {
-    texture: string; frame: string; name?: string; x: number; y: number; originX: number; originY: number;
-    visible: boolean; alpha: number; scaleX: number; scaleY: number; w: number; h: number;
+interface Layer {
+    region: string; texture: string; textureLive: boolean; frame: string;
+    x: number; y: number; width: number; height: number; depth: number; visible: boolean;
+}
+interface Observation {
+    slug: string; loopFrame: number;
+    ambience: { state: string; regionCount: number; textureCount: number; issues: string[] } | null;
+    painting: { texture: string; x: number; y: number; width: number; height: number; depth: number; visible: boolean } | null;
+    water: Layer[];
 }
 
 test.describe.configure({ mode: 'serial' });
@@ -36,10 +47,10 @@ const ZONES = [PEANUT, TURTLE];
 
 const loopFrame = (page: Page): Promise<number> =>
     page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame);
-const sprites = (page: Page, key: string): Promise<Sprite[]> =>
-    page.evaluate(k => (window as any).__pmdTestApi.sceneSprites(k), key);
+const observe = (page: Page): Promise<Observation | null> =>
+    page.evaluate(() => (window as any).__pmdTestApi.zoneAmbience());
 
-/** Mean canvas luminance from a frame rendered after `hour` took hold (native-home-zones' method). */
+/** Mean canvas luminance from a frame rendered after `hour` took hold (base-camp-grounds' method). */
 async function luminance(page: Page, hour: number): Promise<number> {
     const before = await page.evaluate(h => {
         (window as any).__pmdLighting.setHour(h);
@@ -65,7 +76,7 @@ async function luminance(page: Page, hour: number): Promise<number> {
 }
 
 /**
- * One home visit, from the square to the plot and walked home again. Both
+ * One zone visit, from the square into the zone and walked out again. Both
  * zones in one test since 2026-10-18: the first visit already ends standing
  * in the square, which is where the second starts, so a second test only
  * bought a second warm reset (~8s on a CI runner).
@@ -74,42 +85,36 @@ async function visitPond(page: Page, zone: (typeof ZONES)[number]): Promise<void
     const spec = parseZoneAmbienceSpec(zone, zone.slug)!;
     expect(spec, 'the committed sidecar parses').not.toBeNull();
     const regions = rasterWaterRegions(spec);
-    const prefix = `${zone.slug}:water:`;
+    const bounds = new Map(regions.map(({ region, mask }) => [region.id, mask.bounds!]));
     try {
-        await page.evaluate(async slug => {
-            const api = (window as any).__pmdTestApi;
-            // The writes with Phaser's loop asleep (`arrange`); the walk to the plot after.
-            await api.arrange(async () => {
-                await api.setHomeTier(1);
-                await api.markStoryBeat('square.plot');
-                await api.markStoryBeat('home.arrival');
-                await api.pickTerrain(slug);
-            });
-            await api.openPlot();
-        }, zone.slug);
-        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        expect(await page.evaluate(slug => (window as any).__pmdTestApi.enterZone(slug), zone.slug)).toBe(true);
+        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'ZoneScene');
         await waitForPlayerControl(page);
-        await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()))
-            .toMatchObject({ terrain: zone.slug, house: 'house', houseDrawn: true });
         await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.cameraEffects()))
             .toMatchObject({ fading: false, alpha: 1 });
 
-        // Mounted: one visible, unscaled sprite per authored region, on its own native bounds over the painting.
-        await expect.poll(async () => (await sprites(page, prefix)).length, `${zone.slug} water mounted in PlotScene`)
-            .toBe(regions.length);
-        // The letterbox backdrop mirrors slices of the same texture; the painting is the whole frame.
-        const painting = (await sprites(page, `plot-${zone.slug}-below`)).find(sprite => !sprite.frame.startsWith('letterbox:'))!;
-        expect(painting, 'the native painting is on the display list').toBeDefined();
-        const left = painting.x - painting.originX * painting.w, top = painting.y - painting.originY * painting.h;
-        const mounted = await sprites(page, prefix);
-        for (const { region, mask } of regions) {
-            const layer = mounted.find(sprite => sprite.name === `${prefix}${region.id}`);
-            expect(layer, region.id).toBeDefined();
-            expect({ x: layer!.x - left, y: layer!.y - top, w: layer!.w, h: layer!.h, scaleX: layer!.scaleX, scaleY: layer!.scaleY,
-                visible: layer!.visible }, region.id)
-                .toEqual({ x: mask.bounds!.x, y: mask.bounds!.y, w: mask.bounds!.w, h: mask.bounds!.h, scaleX: 1, scaleY: 1, visible: true });
+        // Mounted: one visible layer per authored region, every atlas live, over the painting.
+        await expect.poll(async () => {
+            const seen = await observe(page);
+            return seen?.slug === zone.slug && seen.ambience?.state === 'ready' && seen.water.length === regions.length &&
+                seen.water.every(layer => layer.textureLive) && !!seen.painting?.visible;
+        }, `${zone.slug} water mounted in ZoneScene`).toBe(true);
+        const ready = (await observe(page))!;
+        // ZoneScene also mounts the zone's biome life (`BiomeRenderer`), which
+        // PlotScene did not, and the diagnostics sum both renderers' atlases:
+        // the water's own count is pinned exactly below, by its sprites.
+        expect(ready.ambience).toMatchObject({ regionCount: regions.length, issues: [] });
+        expect(ready.ambience!.textureCount).toBeGreaterThanOrEqual(regions.length);
+        // On its own native bounds over the painting.
+        for (const layer of ready.water) {
+            const mask = bounds.get(layer.region);
+            expect(mask, `${layer.region} is an authored region`).toBeDefined();
+            expect({ x: layer.x - ready.painting!.x, y: layer.y - ready.painting!.y, w: layer.width, h: layer.height,
+                visible: layer.visible }, layer.region)
+                .toEqual({ x: mask!.x, y: mask!.y, w: mask!.w, h: mask!.h, visible: true });
+            expect(layer.depth, `${layer.region} draws above the painting`).toBeGreaterThan(ready.painting!.depth);
         }
-        const atlases = mounted.map(sprite => sprite.texture);
+        const atlases = ready.water.map(layer => layer.texture);
         expect(new Set(atlases).size).toBe(regions.length);
         // A key the hook would refuse by prefix reads false, so "released" below only counts after "live" here.
         expect(await page.evaluate(keys => (window as any).__pmdTestApi.zoneWaterTexturesLive(keys), atlases))
@@ -118,8 +123,8 @@ async function visitPond(page: Page, zone: (typeof ZONES)[number]): Promise<void
         // Live motion on the real loop: every region leaves its first frame.
         const moved = new Set<string>();
         await expect.poll(async () => {
-            for (const sprite of await sprites(page, prefix))
-                if (sprite.frame !== mounted.find(first => first.name === sprite.name)?.frame) moved.add(sprite.name!);
+            for (const layer of (await observe(page))?.water ?? [])
+                if (layer.frame !== ready.water.find(first => first.region === layer.region)?.frame) moved.add(layer.region);
             return moved.size;
         }, 'every authored region advances its frames').toBe(regions.length);
 
@@ -128,35 +133,35 @@ async function visitPond(page: Page, zone: (typeof ZONES)[number]): Promise<void
         await expect.poll(async () => day = await luminance(page, 12)).toBeGreaterThan(0);
         await test.info().attach(`${zone.slug}-day`, { body: await page.screenshot(), contentType: 'image/png' });
         await test.info().attach(`${zone.slug}-day-facts`,
-            { body: JSON.stringify({ luminance: day, water: await sprites(page, prefix) }, null, 2), contentType: 'application/json' });
+            { body: JSON.stringify({ luminance: day, water: (await observe(page))?.water }, null, 2), contentType: 'application/json' });
         let night = 0;
-        await expect.poll(async () => night = await luminance(page, 0), 'the home visibly darkens at night').toBeLessThan(day * 0.8);
-        const dark = await sprites(page, prefix);
-        expect(dark.every(sprite => sprite.visible)).toBe(true);
-        await expect.poll(async () => (await sprites(page, prefix)).some((sprite, i) => sprite.frame !== dark[i].frame),
+        await expect.poll(async () => night = await luminance(page, 0), 'the zone visibly darkens at night').toBeLessThan(day * 0.8);
+        const dark = (await observe(page))!.water;
+        expect(dark.every(layer => layer.visible && layer.textureLive)).toBe(true);
+        await expect.poll(async () => ((await observe(page))?.water ?? []).some((layer, i) => layer.frame !== dark[i].frame),
             'the shimmer keeps moving at night').toBe(true);
         await test.info().attach(`${zone.slug}-night`, { body: await page.screenshot(), contentType: 'image/png' });
         await test.info().attach(`${zone.slug}-night-facts`,
-            { body: JSON.stringify({ luminance: night, water: await sprites(page, prefix) }, null, 2), contentType: 'application/json' });
+            { body: JSON.stringify({ luminance: night, water: (await observe(page))?.water }, null, 2), contentType: 'application/json' });
 
         // Reduced motion: frame zero on every layer, held across genuinely later frames, then resumed.
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await expect.poll(async () => (await sprites(page, prefix)).every(sprite => sprite.frame === '0' && sprite.visible),
+        await expect.poll(async () => ((await observe(page))?.water ?? []).every(layer => layer.frame === '0' && layer.visible),
             'reduced motion settles every layer on frame zero').toBe(true);
         const frozenAt = await loopFrame(page);
         for (const later of [4, 8, 12]) {
             await expect.poll(() => loopFrame(page)).toBeGreaterThanOrEqual(frozenAt + later);
-            expect((await sprites(page, prefix)).map(sprite => [sprite.name, sprite.frame, sprite.x, sprite.y]))
-                .toEqual(mounted.map(sprite => [sprite.name, '0', sprite.x, sprite.y]));
+            expect((await observe(page))!.water.map(layer => [layer.region, layer.frame, layer.x, layer.y]))
+                .toEqual(ready.water.map(layer => [layer.region, '0', layer.x, layer.y]));
         }
         await page.emulateMedia({ reducedMotion: 'no-preference' });
-        await expect.poll(async () => (await sprites(page, prefix)).some(sprite => sprite.frame !== '0'), 'motion resumes').toBe(true);
+        await expect.poll(async () => ((await observe(page))?.water ?? []).some(layer => layer.frame !== '0'), 'motion resumes').toBe(true);
 
-        // Walk home: no water sprite survives and every captured atlas is released.
+        // Walk out by the east road: no water survives and every captured atlas is released.
         await page.evaluate(() => (window as any).__pmdLighting.clear());
         await walkIntoExit(page, 'ArrowRight', 'HubWorldScene');
         await waitForPlayerControl(page);
-        expect(await sprites(page, prefix)).toEqual([]);
+        expect(await observe(page)).toBeNull();
         await expect.poll(() => page.evaluate(keys => (window as any).__pmdTestApi.zoneWaterTexturesLive(keys), atlases))
             .toEqual(atlases.map(() => false));
     } finally {
@@ -165,7 +170,7 @@ async function visitPond(page: Page, zone: (typeof ZONES)[number]): Promise<void
     }
 }
 
-test('peanut-swamp and turtleshell-pond: native pond shimmer animates, lights, freezes and retires on a real home visit', async ({ game }) => {
-    await game.skipWithoutAssets([...ZONES.map(zone => `feature/zone/${zone.slug}.png`), 'objects/House_Normal.None.png']);
+test('peanut-swamp and turtleshell-pond: pond shimmer animates, lights, freezes and retires on a real zone visit', async ({ game }) => {
+    await game.skipWithoutAssets(ZONES.map(zone => `feature/zone/${zone.slug}.png`));
     for (const zone of ZONES) await test.step(zone.slug, () => visitPond(game.page, zone));
 });

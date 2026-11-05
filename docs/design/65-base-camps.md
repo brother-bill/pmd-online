@@ -11,6 +11,12 @@
 This is Rescue Team's Friend Areas rule, on the 57 friend-area paintings the
 game already ships as zones (doc 61, the zone registry).
 
+**A Friend Area is a home for your Pokémon, not ground for your base**
+(owner, 2026-11-05). The base stands only on the seven camps, which have a
+3D view (doc 67), and Change of Ground offers only those. A base that stood
+on a friend-area zone before is moved to the camp most like it, and gets one
+free Change of Ground (doc 22's 2026-11-05 note).
+
 ## 1. Habitats
 
 Every species lives in exactly one Friend Area: `habitatOf(species)` in

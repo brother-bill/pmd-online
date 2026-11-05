@@ -11,7 +11,7 @@ import {
 } from '../../../shared/lib/home/home-snapshot';
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home/home-snapshot';
 import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../../../shared/lib/home/placement';
-import { sanitizeTerrainId } from '../../../shared/config/terrain-registry';
+import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
 import { houseForTier, sanitizeHouseId, starterTentFor } from '../../../shared/config/house-registry';
 import type { StarterTentId } from '../../../shared/config/house-registry';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
@@ -183,7 +183,7 @@ export class HomeService {
             // visitor's `houseForTier` reads back as a themed tent at tier 0.
             // It is the HOST's hero that picks it; the visitor's client only
             // ever reads this id back.
-            terrain: sanitizeTerrainId(home.terrain),
+            terrain: sanitizeBaseTerrain(home.terrain),
             house: houseForTier(sanitizeHouseId(home.house), tier, heroTent).id,
             rooms,
             residents: residents.map(entry => ({

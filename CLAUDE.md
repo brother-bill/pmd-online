@@ -300,10 +300,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - **An e2e test is for a player journey or browser-only wiring.** A new
     zone, arena, NPC line or asset is a unit or table test, not one more
     iteration of an e2e loop. A data table becomes ONE journey plus a table
-    check: `native-home-zones` gives one zone the whole journey, sweeps the
-    other nineteen's paintings in parts of ten (one plot entry per part,
-    then a ground switch in place per zone), and leaves each zone's picker
-    row, saved choice and night grade to unit specs (its header maps them);
+    check: `base-camp-grounds` gives one camp the whole journey, sweeps the
+    other six camps with a ground switch in place each, and leaves each
+    camp's picker row, saved choice and night grade to unit specs (its
+    header maps them);
     `boss-arena-ambience` enters two boss floors, and every arena is a row
     in `boss-arena-backdrop.spec.ts` and `zone-ambience-real-zones.spec.ts`.
   - **The budget: the whole suite runs in 20 minutes or less on hub-eu-1

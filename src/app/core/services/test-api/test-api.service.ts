@@ -86,7 +86,7 @@ import { GardenService } from '../home/garden.service';
 import { HomeEditorStore } from '../home/home-editor.store';
 import { HomeTerrainService } from '../home/home-terrain.service';
 import { HomeDeedsService } from '../home/home-deeds.service';
-import { sanitizeTerrainId } from '../../../shared/config/terrain-registry';
+import { isCampId } from '../../../shared/config/terrain-registry';
 import { resolveRoomEffects } from '../../../shared/lib/home/room-effects';
 import { InputBindingsService } from '../input/input-bindings.service';
 import { ALL_INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
@@ -3110,9 +3110,28 @@ export class TestApiService {
              * camp should be skipping. Takes effect on the next entry to the
              * plot, exactly as a pick made at Wares does. Made ON the plot,
              * the yard watcher restages the scene on the new ground in place
-             * (`PlotScene.restageForTerrain`), which the zone sweep relies on.
+             * (`PlotScene.restageForTerrain`), which the camp sweep relies on.
+             *
+             * Camps only, as the picker is: a home zone is refused out loud
+             * rather than clamped, so a spec cannot think it stood a base on
+             * one. `seedSavedTerrain` below writes a zone for the specs that
+             * need an old save.
              */
-            pickTerrain: (id: string) => this.terrains.choose(sanitizeTerrainId(id)),
+            pickTerrain: (id: string) => {
+                if (!isCampId(id)) throw new Error(`pickTerrain: ${id} is not one of the seven camps`);
+                return this.terrains.choose(id);
+            },
+
+            /**
+             * Write `pmdHome.terrain` raw, with no clamp — the way a build
+             * from before 2026-11-05 left a save standing on a home zone
+             * (or the plot grant left it on the partner's friend area). For
+             * the specs that prove such a save lands on a camp and is offered
+             * one free Change of Ground. The next `terrains.load()` reads it.
+             */
+            seedSavedTerrain: async (raw: string) => {
+                await this.save.updateHome({ terrain: raw });
+            },
 
             /**
              * What the interact key would do where the player is pointing

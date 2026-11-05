@@ -99,6 +99,11 @@ import {
     type FriendAreasData,
     type FriendAreasResult,
 } from '../../../shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
+import {
+    TerrainPickerDialogComponent,
+    type TerrainPickerData,
+} from '../../../shared/components/dialog/terrain-picker-dialog/terrain-picker-dialog.component';
+import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { CampSlug } from '../../../shared/config/camps.config';
 import type { ZoneSceneData } from '../zone/zone.scene';
 import type { HomeVisitResult } from '../../../shared/components/dialog/home-visit-dialog/home-visit-dialog.component';
@@ -435,6 +440,7 @@ export class PlotScene extends DistrictScene {
     private narration?: object;
     private homeWelcome?: object;
     private rescueThanks?: object;
+    private groundOffer?: object;
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly tutorialReward = inject(TutorialRewardService);
     private readonly battleSfx = inject(BattleSfxService);
@@ -1171,7 +1177,8 @@ export class PlotScene extends DistrictScene {
      * The first arrival's two scenes, in order: the family's thank-you while
      * it is owed, then the Partner's welcome. The welcome waits for a
      * thank-you that did not finish, so the next arrival plays them in the
-     * same order again.
+     * same order again. After both, the free Change of Ground a save on an
+     * old ground is owed (`maybeOfferNewGround`).
      */
     private async playHomeStory(stage: StagingTicket): Promise<void> {
         try {
@@ -1184,6 +1191,40 @@ export class PlotScene extends DistrictScene {
             if (error instanceof SceneLoadCancelled) return;
             this.crashReports.reportRejection('PlotScene.homeArrival')(error);
         });
+        await this.maybeOfferNewGround(stage).catch(this.crashReports.reportRejection('PlotScene.offerNewGround'));
+    }
+
+    /**
+     * A save that still stands on a ground no longer offered — a home zone,
+     * from before only the seven camps were (owner 2026-11-05) — arrives on
+     * the camp nearest it (`HomeTerrainService.stale`). Here, on the owner's
+     * own plot and after the arrival scenes, it is offered ONE free Change
+     * of Ground. Picking moves the base, and the yard watcher restages the
+     * plot on the new camp; leaving the picker writes the camp it is
+     * standing on. Either way the old ground is gone from the save, so the
+     * offer is never made twice. The yard layout is not touched by either
+     * (`HomeTerrainService.choose`).
+     */
+    private async maybeOfferNewGround(stage: StagingTicket): Promise<void> {
+        if (this.groundOffer) return;
+        const attempt = {};
+        this.groundOffer = attempt;
+        try {
+            const owned = () => this.groundOffer === attempt && this.stageOwns(stage) && !this.roomScene &&
+                !this.visits.readOnly() && !this.mapPreview.active() && !this.roomIn3d();
+            if (!owned() || !this.terrains.stale()) return;
+            const data: TerrainPickerData = { moved: true };
+            const ref = this.dialogService.open<TerrainPickerDialogComponent, TerrainPickerData, BaseTerrainId | undefined>(
+                TerrainPickerDialogComponent,
+                { data, backdropClass: 'cdk-overlay-transparent-backdrop' },
+            );
+            await firstValueFrom(ref.closed, { defaultValue: undefined });
+            // The offer was made, so it is spent whether or not this stage
+            // still owns the plot: a no-op once a pick has landed.
+            if (this.terrains.stale()) await this.terrains.settleStale();
+        } finally {
+            if (this.groundOffer === attempt) this.groundOffer = undefined;
+        }
     }
 
     /**

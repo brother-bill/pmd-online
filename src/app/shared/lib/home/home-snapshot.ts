@@ -3,8 +3,8 @@ import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
-import { sanitizeTerrainId } from '../../config/terrain-registry';
-import type { TerrainId } from '../../config/terrain-registry';
+import { sanitizeBaseTerrain } from '../../config/terrain-registry';
+import type { BaseTerrainId } from '../../config/terrain-registry';
 import { sanitizeHouseId } from '../../config/house-registry';
 import type { HouseId } from '../../config/house-registry';
 import { sanitizeSwatchRef } from '../../config/swatch-registry';
@@ -76,8 +76,12 @@ export interface HomeSnapshot {
      * They are not optional on the shape even though older payloads omit
      * them: `sanitizeHomeSnapshot` fills the default, which means every
      * consumer reads a terrain that exists rather than branching on absence.
+     *
+     * Always one of the seven camps: a host whose save still names a home
+     * zone (picked before 2026-11-05) is stood on the camp nearest it
+     * (`sanitizeBaseTerrain`), never on the zone and never on nothing.
      */
-    terrain: TerrainId;
+    terrain: BaseTerrainId;
     house: HouseId;
     rooms: RoomLayout[];
     residents: HomeResidentSnap[];
@@ -300,8 +304,9 @@ export function sanitizeHomeSnapshot(input: unknown): HomeSnapshot | null {
         // Clamped to THIS build's registries (doc 33 §3, W5a): a peer naming
         // a camp or a structure we do not ship gets the defaults, because
         // both ids are only ever used to pick a row out of a table — never to
-        // build a path, a URL or a texture key.
-        terrain: sanitizeTerrainId(raw['terrain']),
+        // build a path, a URL or a texture key. A home zone (a base picked
+        // before only camps were offered) is the camp nearest it.
+        terrain: sanitizeBaseTerrain(raw['terrain']),
         house: sanitizeHouseId(raw['house']),
         rooms,
         residents,

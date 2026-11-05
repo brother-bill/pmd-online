@@ -214,7 +214,7 @@ export function getHouse(id: string | undefined): HouseDef | undefined {
 
 /**
  * Anything at all → a structure this build can draw. Unknown ids become the
- * plain house, which is the same rule `sanitizeTerrainId` follows: the value
+ * plain house, which is the same rule `sanitizeBaseTerrain` follows: the value
  * picks a row out of this table and is never used to build a path.
  */
 export function sanitizeHouseId(value: unknown): HouseId {

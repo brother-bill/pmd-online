@@ -5,12 +5,13 @@ import { HomeService, heroStarterTent } from './home.service';
 import { StoryStateService } from '../story/story-state.service';
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import {
+    CAMPS,
     DEFAULT_TERRAIN,
-    TERRAINS,
-    sanitizeTerrainId,
+    isStaleBaseTerrain,
+    sanitizeBaseTerrain,
     terrainFor,
 } from '../../../shared/config/terrain-registry';
-import type { TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
+import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
 import { houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
 import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
 
@@ -31,6 +32,19 @@ import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/ho
  * a Wares row at `BALANCE.terrainRepickPrice`; neither price lives here,
  * because this service only knows where the player's base is, not what
  * moving it costs.
+ *
+ * ## Only the seven camps (owner 2026-11-05)
+ *
+ * A base stands on a camp: the 3D camp view is the base's default, and only
+ * the camps have one. Until then a base could also stand on any of the
+ * home-zone maps, and the plot grant put new saves on the partner's friend
+ * area, so saves out there still say a zone. Those are not rewritten on
+ * read: `load()` stands them on the nearest camp (`sanitizeBaseTerrain`) and
+ * raises `stale`, and the plot offers ONE free Change of Ground for it
+ * (`PlotScene.maybeOfferNewGround`). Picking writes the camp; leaving the
+ * picker writes the camp it stood on (`settleStale`). Either way the stored
+ * zone is gone after that one offer, so it is offered once. No schema bump:
+ * the stored value that is not a camp IS the record that the offer is owed.
  */
 @Injectable({ providedIn: 'root' })
 export class HomeTerrainService {
@@ -47,7 +61,7 @@ export class HomeTerrainService {
      * looked yet" and "the player has not chosen yet" want the same picture.
      * `chosen` below is the one that can tell those apart.
      */
-    private readonly _terrain = signal<TerrainId>(DEFAULT_TERRAIN);
+    private readonly _terrain = signal<BaseTerrainId>(DEFAULT_TERRAIN);
     readonly terrain = this._terrain.asReadonly();
 
     private readonly _house = signal<HouseId>('house');
@@ -66,13 +80,22 @@ export class HomeTerrainService {
     readonly chosen = this._chosen.asReadonly();
 
     /**
+     * Does the save still name a ground that is not a camp? Then the base is
+     * standing on the nearest camp in its place, and one free Change of
+     * Ground is owed (see the class comment).
+     */
+    private readonly _stale = signal(false);
+    readonly stale = this._stale.asReadonly();
+
+    /**
      * Re-read `pmdHome`, and the hero's tent with it (`heroStarterTent`), so
      * an evolution shows the next time the plot opens. Cheap, and every
      * caller may await it.
      */
-    async load(): Promise<TerrainId> {
+    async load(): Promise<BaseTerrainId> {
         const [home, heroTent] = await Promise.all([this.save.getHome(), heroStarterTent(this.story)]);
-        this._terrain.set(sanitizeTerrainId(home.terrain));
+        this._terrain.set(sanitizeBaseTerrain(home.terrain));
+        this._stale.set(isStaleBaseTerrain(home.terrain));
         this._house.set(sanitizeHouseId(home.house));
         this._heroTent.set(heroTent);
         this._chosen.set(typeof home.terrain === 'string' && !!home.terrain);
@@ -89,9 +112,12 @@ export class HomeTerrainService {
         return terrainFor(this.mapPreview.terrain() ?? this._terrain());
     }
 
-    /** Every camp a player may pick, in the registry's own picker order. */
+    /**
+     * Every ground a base may stand on: the seven camps, in the registry's
+     * own picker order. The first pick and Change of Ground both read this.
+     */
     options(): readonly TerrainDef[] {
-        return TERRAINS;
+        return CAMPS;
     }
 
     /**
@@ -106,14 +132,29 @@ export class HomeTerrainService {
      * arrive at the camp the owner is standing in (doc 22 §6.2's throttle
      * still applies, this is just one more thing the snapshot carries).
      */
-    async choose(id: TerrainId): Promise<TerrainId> {
-        const terrain = sanitizeTerrainId(id);
+    async choose(id: BaseTerrainId): Promise<BaseTerrainId> {
+        const terrain = sanitizeBaseTerrain(id);
         await this.save.updateHome({ terrain });
         this._terrain.set(terrain);
         this._chosen.set(true);
+        this._stale.set(false);
         this.sync.markDirty();
         this.homes.markDirty();
         return terrain;
+    }
+
+    /**
+     * The free re-pick was offered and left: write the camp the base has been
+     * standing on in the zone's place, so it is not offered again. A save
+     * that is no longer stale (a pick landed in between) is left alone.
+     */
+    async settleStale(): Promise<void> {
+        const home = await this.save.getHome();
+        if (!isStaleBaseTerrain(home.terrain)) {
+            this._stale.set(false);
+            return;
+        }
+        await this.choose(sanitizeBaseTerrain(home.terrain));
     }
 
     /** Swap the structure on the plot (the operator's two crops, once cut). */

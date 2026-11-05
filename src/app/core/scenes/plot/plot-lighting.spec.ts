@@ -5,7 +5,7 @@ import type { HouseDef } from '../../../shared/config/house-registry';
 import { sheetFrameName } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
 import type { SheetEntry } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
 import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
-import { HOME_ZONE_IDS, TERRAINS, isHomeZone, terrainFor } from '../../../shared/config/terrain-registry';
+import { CAMPS, HOME_ZONE_IDS, TERRAINS, isHomeZone, nearestCamp, terrainFor } from '../../../shared/config/terrain-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { ZONE_REGISTRY } from '../../../shared/config/zone-registry';
@@ -129,14 +129,23 @@ describe('plot lighting profiles', () => {
             stagingGeneration: 0, stagingOwner: 0, scene: { isActive: () => true },
         });
         const keys = new Set<string>();
-        for (const terrain of TERRAINS) {
+        for (const terrain of CAMPS) {
             visiting = { terrain: terrain.id };
             const descriptor = await methods.resolveDescriptor.call(subject);
             expect(descriptor.lighting).toBe(PLOT_LIGHTING[terrain.id]);
             expect(descriptor.cacheKey).toBe(terrain.descriptor.cacheKey);
             keys.add(districtCacheKey(descriptor));
         }
-        expect(keys.size).toBe(TERRAINS.length);
+        expect(keys.size).toBe(CAMPS.length);
+        // A host whose save still says a home zone stands on the camp nearest
+        // it (owner 2026-11-05), with that camp's lighting and loader key.
+        for (const id of HOME_ZONE_IDS) {
+            visiting = { terrain: id };
+            const descriptor = await methods.resolveDescriptor.call(subject);
+            const camp = terrainFor(nearestCamp(id));
+            expect(descriptor.lighting).toBe(PLOT_LIGHTING[camp.id]);
+            expect(descriptor.cacheKey).toBe(camp.descriptor.cacheKey);
+        }
         visiting = undefined;
         expect((await methods.resolveDescriptor.call(subject)).lighting).toBe(PLOT_LIGHTING.forest);
     });
@@ -220,9 +229,10 @@ describe('plot lighting profiles', () => {
 });
 
 describe('a native home-zone plot after dark', () => {
-    // The browser proves this once, on a real canvas (`native-home-zones.spec.ts`,
-    // the Rub-a-Dub River journey). The grade does not vary by terrain, so the
-    // other nineteen are proved here: each zone's own descriptor, its painting
+    // The browser proves the grade once, on a real canvas, on the camps
+    // (`base-camp-grounds.spec.ts`). It does not vary by terrain, and the home
+    // zones are no longer base grounds (the map preview still stands a plot on
+    // them), so every zone is proved here: its own descriptor, its painting
     // mounted the way `DistrictScene` mounts it, and midnight against noon.
     const luma = (tint: number): number => BALANCE.lighting.grade.luma.reduce(
         (sum, weight, channel) => sum + ((tint >> (16 - 8 * channel)) & 0xff) * weight, 0);

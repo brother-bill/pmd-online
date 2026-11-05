@@ -70,6 +70,17 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         expect(out!.teamName).toBe('Team Test');
     });
 
+    it.each([
+        ['beau-plains', 'forest'],
+        ['mt-cleft', 'cliff'],
+        ['rub-a-dub-river', 'spring'],
+        ['magma-cavern', 'forest'],
+        ['moon', 'forest'],
+    ] as const)('stands a host whose ground is %s on the %s camp (only camps are bases since 2026-11-05)', (terrain, camp) => {
+        const out = sanitizeHomeSnapshot({ ...validSnapshot(), terrain });
+        expect(out?.terrain).toBe(camp);
+    });
+
     it('refuses anything that is not an object', () => {
         for (const junk of [null, undefined, 42, 'a home', [], true]) {
             expect(sanitizeHomeSnapshot(junk)).toBeNull();

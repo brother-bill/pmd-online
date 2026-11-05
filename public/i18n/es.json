@@ -3297,9 +3297,11 @@
             },
             "terrain": {
                 "title": "¿Qué terreno?",
+                "list": "Campamentos",
                 "intro": {
                     "free": "Persian: «La escritura está firmada, miau. Ahora dime: ¿dónde lo quieres? La primera elección corre de mi cuenta».",
-                    "paid": "Sudowoodo: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana. Con raíces y todo»."
+                    "paid": "Sudowoodo: «¿Mudar la base entera? {{price}} Pokés, y estará en pie por la mañana. Con raíces y todo».",
+                    "moved": "Sudowoodo: «Ahora las bases van en los siete campamentos, amigo. Moví la tuya a {{camp}}. Elige el campamento que quieras, gratis por esta vez»."
                 },
                 "here": "(estás aquí)",
                 "close": "Dejarlo donde está",
@@ -3309,34 +3311,10 @@
                 "unavailable": "No se ha podido cargar este terreno con seguridad. Volverás a la plaza; tu terreno elegido no cambia.",
                 "ware": {
                     "name": "Cambio de terreno",
-                    "info": "Muda la base entera a otro campamento. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
+                    "info": "Muda la base entera a otro de los siete campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
                     "kept": "Sudowoodo: «Te quedas, entonces. Muy sensato. Yo tampoco me muevo nunca».",
                     "moved": "Sudowoodo: «¡Mudado! Cuidado con el escalón: ahora es {{ground}}»."
                 },
-                "groups": {
-                    "camps": "Campamentos"
-                },
-                "habitats": {
-                    "plains": "Llanuras",
-                    "badlands": "Tierras áridas",
-                    "pond": "Estanques",
-                    "forest": "Bosques",
-                    "volcano": "Volcanes",
-                    "ruins": "Ruinas",
-                    "desert": "Desiertos",
-                    "lake": "Lagos",
-                    "river": "Ríos",
-                    "mountain": "Montañas",
-                    "swamp": "Pantanos",
-                    "cave": "Cuevas",
-                    "beach": "Playas",
-                    "ice": "Campos de hielo",
-                    "island": "Islas",
-                    "sea": "Mar",
-                    "sky": "Cielo"
-                },
-                "habitat-list": "Hábitats",
-                "habitat-count": "{{habitat}}, terrenos: {{count}}",
                 "safari": {
                     "name": "Safari",
                     "blurb": "Hierba abierta bajo grandes acacias, con rocas claras y un cielo amplio."

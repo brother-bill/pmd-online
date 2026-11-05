@@ -212,7 +212,26 @@ This is a finite set of playable homes, not all 69 friend areas; an unsupported 
 fallback. Neither the spring nor the forest camp is ever a granted
 default.)_
 
+_(corrected 2026-11-05: this note and the section below no longer describe
+the base. By the owner's call of 2026-11-05 a base stands only on the seven
+camps (forest, cliff, cavestop, snow, canyon, spring, garden), because 3D is
+meant to be the default for growing flowers, crafting and the mechanics still
+to come, and the zones have no 3D view. `HomeTerrainService.options()` is
+`CAMPS`, and a base's ground is typed `BaseTerrainId`. The grant now maps the
+partner's friend area to its nearest camp (`nearestCamp()` in
+`terrain-registry.ts`): the Charmander-with-Pikachu example above now gets
+Forest Clearing. A save that still names a zone is read as its nearest camp
+(`sanitizeBaseTerrain()`), keeps its yard, and its next plot arrival opens
+the picker once, free (`PlotScene.maybeOfferNewGround()`,
+`HomeTerrainService.stale`/`settleStale()`). The home-zone registry below
+still exists: Friend Areas (doc 65) walk those zones, the developer map
+preview stands a plot on them, and cutscenes use them as backgrounds.)_
+
 #### Which friend areas are homes (owner 2026-10-16, #2613)
+
+_(Superseded 2026-11-05 for the base: see the note above. None of them is a
+base ground now. The ledger still says which zones have an authored plot map,
+which the map preview uses.)_
 
 **The rule.** The FIRST home is the partner's own friend area, or its
 primary type's fallback zone (the grant above, unchanged). Any friend area

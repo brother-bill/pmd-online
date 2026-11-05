@@ -1,4 +1,4 @@
-import { terrainFor } from '../../../shared/config/terrain-registry';
+import { sanitizeBaseTerrain, terrainFor } from '../../../shared/config/terrain-registry';
 import type { TerrainDef } from '../../../shared/config/terrain-registry';
 import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
 
@@ -9,12 +9,17 @@ import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
  * like every other field of their snapshot; at home it is our own pick. That
  * is what makes visiting a base mean anything now that a base is a place
  * rather than a layout.
+ *
+ * The host's ground is clamped again here, not only in the snapshot
+ * sanitiser: this decides which MAP the plot loads, and a host whose save
+ * still names a home zone (a base picked before 2026-11-05) must land on the
+ * camp nearest it, never on the zone and never on nothing.
  */
 export function visitGround(
     snapshot: Pick<HomeSnapshot, 'terrain'> | null,
     own: TerrainDef,
 ): TerrainDef {
-    return snapshot ? terrainFor(snapshot.terrain) : own;
+    return snapshot ? terrainFor(sanitizeBaseTerrain(snapshot.terrain)) : own;
 }
 
 /**

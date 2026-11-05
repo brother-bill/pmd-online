@@ -475,33 +475,35 @@ describe('tutorial plot handoff ownership — actual saved profile', () => {
     });
 
     // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
-    // this fixture's Charmander hero has a Pikachu partner.
-    it('grants the starter plot on the partner\'s own friend area', async () => {
+    // this fixture's Charmander hero has a Pikachu partner, whose Energetic
+    // Forest is a Friend Area, so the base goes on the forest camp (owner
+    // 2026-11-05: a base stands only on the seven camps).
+    it('grants the starter plot on the camp nearest the partner\'s friend area', async () => {
         const { save, deeds, story, markDirty } = realSetup();
         await deeds.grantTutorialPlot();
-        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain: 'energetic-forest' });
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain: 'forest' });
         expect(await story.hasBeat('square.plot')).toBe(true);
         expect(markDirty).toHaveBeenCalledOnce();
     });
 
-    it('heals a terrain-less granted save onto the partner\'s ground', async () => {
+    it('heals a terrain-less granted save onto the partner\'s camp', async () => {
         const { save, deeds, story } = realSetup([{ id: 'main' }]);
         await story.markBeat('square.plot');
         expect(await deeds.healGrantedPlot()).toBe(true);
-        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain: 'energetic-forest' });
+        expect(await save.getHome()).toMatchObject({ tier: 0, visibility: 'private', terrain: 'forest' });
     });
 
     it.each([
-        ['Cryogonal', 'frigid-cavern'],
-        ['Trubbish', 'poison-swamp'],
-        ['Rookidee', 'flyaway-forest'],
-        ['Munna', 'sky-blue-plains'],
-        ['Roggenrola', 'boulder-cave'],
-        ['Klink', 'magnetic-quarry'],
-        ['Snorunt', 'frigid-cavern'],
-        // Its own RT row, not the Ice fallback, now that the row is a home.
-        ['Articuno', 'legendary-island'],
-    ] as const)('persists %s native %s plot through the real grant and keeps it on re-entry', async (partner, terrain) => {
+        ['Cryogonal', 'snow'],
+        ['Trubbish', 'spring'],
+        ['Rookidee', 'forest'],
+        ['Munna', 'forest'],
+        ['Roggenrola', 'cavestop'],
+        ['Klink', 'canyon'],
+        ['Snorunt', 'snow'],
+        // Its own RT row (Legendary Island), not the Ice fallback.
+        ['Articuno', 'spring'],
+    ] as const)('persists %s on the %s camp through the real grant and keeps it on re-entry', async (partner, terrain) => {
         const { save, deeds, story, db } = realSetup([], partner);
         await deeds.grantTutorialPlot();
         const granted = await save.getHome();

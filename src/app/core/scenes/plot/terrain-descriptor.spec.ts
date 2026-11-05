@@ -14,7 +14,8 @@ import {
     DEFAULT_TERRAIN,
     TERRAINS,
     getTerrain,
-    sanitizeTerrainId,
+    sanitizeBaseTerrain,
+    isStaleBaseTerrain,
     terrainCacheKey,
 } from '../../../shared/config/terrain-registry';
 import { HOME_ZONE_BATCHES } from '../../../shared/config/home-zones';
@@ -74,13 +75,14 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
     });
 
     it('offers every partner, evolution and type-fallback home, and only friend areas', () => {
-        // The deed's FIRST home is the partner's friend area or its type
-        // fallback (doc 22, owner 2026-10-16), so those are the floor: the
+        // A Friend Area (doc 65) is the partner's friend area or its type
+        // fallback, so those are the floor of the authored maps: the
         // friend area of every partner a player can be handed, of every
         // species that line becomes — a Bulbasaur that evolves still has its
-        // plains to go home to — and every primary-type fallback zone. Any
-        // friend area may be offered beyond that (Sudowoodo's Change of
-        // Ground row), so this is a superset check, not an equality.
+        // plains to go home to — and every primary-type fallback zone. Since
+        // 2026-11-05 none of them is a BASE ground (the base picker offers
+        // the seven camps); they stay authored as Friend Areas and the
+        // developer map preview. A superset check, not an equality.
         const dex = pmdGenerations.get(9).species;
         const species = new Set<string>();
         const homes = new Set<string>();
@@ -228,16 +230,29 @@ describe('the base terrains (doc 33 §2/§3, W5a)', () => {
         // The MP-1 rule, for the two fields W5a put on the wire: a peer
         // naming a camp we do not ship sends us to the default, because the
         // id picks a row out of a table and is never a path or a URL.
-        expect(sanitizeTerrainId('snow')).toBe('snow');
-        expect(sanitizeTerrainId('safari')).toBe('safari');
+        expect(sanitizeBaseTerrain('snow')).toBe('snow');
+        // A home zone is drawable (the developer map preview stands the plot
+        // on one) but it is not a base: a save or a peer naming one is the
+        // camp nearest it (owner 2026-11-05).
         expect(terrainFor('safari')).toBe(HOME_ZONES[0]);
-        expect(sanitizeTerrainId('energetic-forest')).toBe('energetic-forest');
-        // A boss arena is a zone, never a home.
-        expect(sanitizeTerrainId('magma-cavern')).toBe(DEFAULT_TERRAIN);
-        expect(sanitizeTerrainId('peak')).toBe(DEFAULT_TERRAIN);
-        expect(sanitizeTerrainId('../../../etc/passwd')).toBe(DEFAULT_TERRAIN);
-        expect(sanitizeTerrainId(undefined)).toBe(DEFAULT_TERRAIN);
-        expect(sanitizeTerrainId(42)).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeBaseTerrain('safari')).toBe('forest');
+        expect(sanitizeBaseTerrain('energetic-forest')).toBe('forest');
+        expect(sanitizeBaseTerrain('mt-cleft')).toBe('cliff');
+        // A boss arena is a zone, never a home, and has no habitat.
+        expect(sanitizeBaseTerrain('magma-cavern')).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeBaseTerrain('peak')).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeBaseTerrain('../../../etc/passwd')).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeBaseTerrain(undefined)).toBe(DEFAULT_TERRAIN);
+        expect(sanitizeBaseTerrain(42)).toBe(DEFAULT_TERRAIN);
+        for (const camp of CAMPS) expect(sanitizeBaseTerrain(camp.id)).toBe(camp.id);
+        for (const id of HOME_ZONE_IDS) expect(CAMPS.map(camp => camp.id)).toContain(sanitizeBaseTerrain(id));
+
+        // Only a stored value that is not a camp owes the free re-pick.
+        expect(isStaleBaseTerrain('safari')).toBe(true);
+        expect(isStaleBaseTerrain('moon')).toBe(true);
+        expect(isStaleBaseTerrain('forest')).toBe(false);
+        expect(isStaleBaseTerrain(undefined)).toBe(false);
+        expect(isStaleBaseTerrain('')).toBe(false);
 
         expect(sanitizeHouseId('dome')).toBe('dome');
         expect(sanitizeHouseId('mansion')).toBe('house');

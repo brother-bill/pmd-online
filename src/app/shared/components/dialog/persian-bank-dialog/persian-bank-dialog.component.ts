@@ -11,7 +11,7 @@ import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
 import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
-import type { TerrainId } from '../../../config/terrain-registry';
+import type { BaseTerrainId } from '../../../config/terrain-registry';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
 import { DOCUMENT } from '@angular/common';
@@ -400,7 +400,7 @@ export class PersianBankDialogComponent {
         try {
             await this.terrains.load();
             if (this.terrains.chosen()) return;
-            const ref = this.dialogs.open<TerrainPickerDialogComponent, TerrainId | undefined>(
+            const ref = this.dialogs.open<TerrainPickerDialogComponent, BaseTerrainId | undefined>(
                 TerrainPickerDialogComponent,
                 { backdropClass: 'cdk-overlay-transparent-backdrop' },
             );

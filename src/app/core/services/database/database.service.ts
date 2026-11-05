@@ -656,7 +656,7 @@ export interface PmdHome {
      *
      * Deliberately NOT typed to the unions here. This is the STORED shape,
      * which may have been written by a build that shipped a camp this one
-     * does not, and the clamps (`sanitizeTerrainId`/`sanitizeHouseId`) are
+     * does not, and the clamps (`sanitizeBaseTerrain`/`sanitizeHouseId`) are
      * what turn a stored string into a terrain we can actually draw — the
      * same arrangement `PlacedItemState` has with `FlowerState`.
      *
