@@ -94,16 +94,6 @@ test('an old save on a home zone lands on the nearest camp with its yard, and is
     await waitForPlayerControl(page);
     await walkIntoExit(page, 'ArrowRight', 'HubWorldScene');
     await waitForPlayerControl(page);
-    // One plain visit back on the same camp first, so the yard is the one a
-    // later entry keeps: the first re-entry after the debug planting thins
-    // it on any ground, a camp's own included (seen 2026-11-05, outside
-    // this change), and that is not what this spec is about.
-    await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
-    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
-    await arrivalSettled(page);
-    await waitForPlayerControl(page);
-    await walkIntoExit(page, 'ArrowRight', 'HubWorldScene');
-    await waitForPlayerControl(page);
     // Then the save's ground written raw, the way an older build left it.
     await page.evaluate(() => (window as any).__pmdTestApi.seedSavedTerrain('mt-cleft'));
     await expect.poll(async () => (await readSave(page))?.terrain).toBe('mt-cleft');
@@ -153,4 +143,47 @@ test('an old save on a home zone lands on the nearest camp with its yard, and is
     await arrivalSettled(page);
     await expect(picker).toHaveCount(0);
     expect((await readSave(page))?.terrain).toBe('cliff');
+});
+
+/** Each yard piece by identity and cell: what a re-entry must not change. */
+function yardPieces(home: SavedHome | undefined): unknown[] {
+    const placed = (home?.rooms ?? []).find(room => room.id === 'yard')?.placed ?? [];
+    return (placed as { instanceId: string; furnitureId: string; x: number; y: number }[])
+        .map(({ instanceId, furnitureId, x, y }) => ({ instanceId, furnitureId, x, y }))
+        .sort((a, b) => a.instanceId.localeCompare(b.instanceId));
+}
+
+test('the starter garden is all still there after leaving and coming back twice', async ({ game }) => {
+    // Until 2026-11-05 the debug planting laid 2×2 beds one cell apart: the
+    // write took them, and the first re-entry's reconcile evicted every
+    // other one (4 beds became 2).
+    const { page } = game;
+    await game.skipWithoutAssets(['feature/district/forest.png', 'objects/House_Normal.None.png']);
+    await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        await api.arrange(async () => {
+            await api.setHomeTier(1);
+            await api.markStoryBeat('square.plot');
+            await api.markStoryBeat('home.arrival');
+            await api.pickTerrain('forest');
+        });
+    });
+    await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+    await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+    await arrivalSettled(page);
+    const seeded = yardPieces(await readSave(page)).length;
+    const { planted } = await page.evaluate(() => (window as any).__pmdTestApi.plantStarterGarden());
+    expect(planted).toBeGreaterThan(1);
+    await expect.poll(async () => yardPieces(await readSave(page)).length).toBe(seeded + planted);
+    const garden = yardPieces(await readSave(page));
+
+    for (let visit = 0; visit < 2; visit++) {
+        await waitForPlayerControl(page);
+        await walkIntoExit(page, 'ArrowRight', 'HubWorldScene');
+        await waitForPlayerControl(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
+        await page.waitForFunction(() => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
+        await arrivalSettled(page);
+        expect(yardPieces(await readSave(page))).toEqual(garden);
+    }
 });

@@ -20,11 +20,14 @@ import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement'
 import type { ColliderSpec, DistrictObject } from '../district/district-map';
 import {
     blockedYardCells,
+    footprintYardCells,
     houseArtBox,
     houseSolidBox,
     seedYardPlacements,
+    starterGardenPlacements,
     yardOrigin,
 } from './base-ground';
+import { reconcileRooms } from '../../../shared/lib/home/layout-reconcile';
 import { yardStructureDepth, yardWalkerDepth } from './yard-set';
 import { DISTRICT_DEPTHS } from '../district/district-plumbing';
 
@@ -345,6 +348,78 @@ describe("the camp's own flower beds become the owner's (doc 33 §2)", () => {
                 freeSlots: 0,
             }),
         ).toEqual([]);
+    });
+});
+
+describe('what a yard is handed survives the next load (doc 33 §2)', () => {
+    const bed = (name: string, x: number, y: number): DistrictObject => ({ name, x, y, props: {} });
+    const yard = (tier: number, placed: PlacedItem[] = []): RoomLayout => ({
+        id: EXTERIOR_ID,
+        ...exteriorSize(tier),
+        placed,
+    });
+    /** What a reload keeps: the same reconcile `HomeEditorStore.load` runs. */
+    const keptOnLoad = (room: RoomLayout, tier: number) => reconcileRooms([room], tier);
+
+    it('plants the starter garden without overlapping a 2×2 bed, so re-entry keeps every bed', () => {
+        // The bug (2026-11-05): beds laid on consecutive "free" cells, one
+        // cell apart; the write took four, the next load evicted two.
+        const tier = 1;
+        const beds = starterGardenPlacements({
+            room: yard(tier),
+            tier,
+            blocked: new Set(),
+            rows: BALANCE.debugStarterGarden,
+        });
+        expect(beds.length).toBeGreaterThan(1);
+        const planted = yard(tier, beds);
+        expect(keptOnLoad(planted, tier).evicted).toEqual([]);
+        expect(keptOnLoad(planted, tier).rooms[0].placed).toEqual(beds);
+    });
+
+    it("plants around the yard's own pieces and the ground it refuses", () => {
+        const tier = 4;
+        const camp: PlacedItem = {
+            instanceId: 'flowers_town_3-camp-0-0', furnitureId: 'flowers_town_3', x: 0, y: 0, rot: 0, layer: 'floor',
+        };
+        const blocked = new Set([cellKey(2, 0), cellKey(3, 1)]);
+        const beds = starterGardenPlacements({
+            room: yard(tier, [camp]),
+            tier,
+            blocked,
+            rows: BALANCE.debugStarterGarden,
+        });
+        expect(beds).toHaveLength(6);
+        const room = yard(tier, [camp, ...beds]);
+        expect(keptOnLoad(room, tier).evicted).toEqual([]);
+        const cells = [...footprintYardCells(beds)];
+        expect(cells.filter(key => blocked.has(key) || footprintYardCells([camp]).has(key))).toEqual([]);
+    });
+
+    it("never seeds a camp bed that hangs off the grid or lands on another bed's footprint", () => {
+        const tier = 2;
+        const size = exteriorSize(tier);
+        const origin = yardOrigin(DOOR, tier);
+        const at = (cx: number, cy: number) => ({ x: origin.x + cx * CELL_PX + 8, y: origin.y + cy * CELL_PX + 8 });
+        const existing: PlacedItem = {
+            instanceId: 'flowers_town_1-0', furnitureId: 'flowers_town_1', x: 4, y: 4, rot: 0, layer: 'floor',
+        };
+        const seeds = seedYardPlacements({
+            decorations: [
+                bed('Flowers_Town_2', at(size.w - 1, 0).x, at(size.w - 1, 0).y), // half off the grid
+                bed('Flowers_Town_2', at(5, 5).x, at(5, 5).y), // on the existing bed's footprint
+                bed('Flowers_Town_2', at(0, 0).x, at(0, 0).y),
+                bed('Flowers_Town_2', at(1, 1).x, at(1, 1).y), // on the bed just seeded
+            ],
+            size,
+            origin,
+            blocked: new Set(),
+            taken: footprintYardCells([existing]),
+            freeSlots: 8,
+            cap: 8,
+        });
+        expect(seeds.map(seed => [seed.x, seed.y])).toEqual([[0, 0]]);
+        expect(keptOnLoad(yard(tier, [existing, ...seeds]), tier).evicted).toEqual([]);
     });
 });
 
