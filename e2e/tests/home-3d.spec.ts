@@ -500,6 +500,21 @@ async function placeInYard(page: Page, furnitureId: string): Promise<{ x: number
     }, { id: furnitureId, footprint });
 }
 
+/**
+ * The draw rate a camp test holds the open camp to once its drawing is
+ * proven (`__pmdTestApi.camp3d.pace`, `Camp3dScene.pace`). CI draws it on
+ * SwiftShader (`--disable-gpu`), which renders as fast as the CPUs let it
+ * and so takes both of hub-eu-1's whatever the camp's rate. Phaser's
+ * frames, every key press and every round trip were what was left. That
+ * made a walk's length the runner's load: build-sites 42007713370 timed the
+ * Forest journey out at 180s still in its last click, and its re-run passed.
+ * Two frames a second leaves the CPUs to the simulation and the test, and
+ * still draws the walker, the prompt chip and the canvas's name, which are
+ * written after each drawn frame. Phaser's loop is its own, so the walker
+ * steps at the display's rate either way. Auto judges no paced frame.
+ */
+const CAMP_PACE_FPS = 2;
+
 /** Phaser frames a held key must have been down before a still walker counts as blocked. */
 const BLOCKED_AFTER_FRAMES = 6;
 /** …and the frames in a row its whole-pixel position must not change. */
@@ -509,12 +524,13 @@ const BLOCKED_MAX_FRAMES = 240;
 
 /**
  * Hold `key` down until a collider stops the walker, and return where it
- * parked: `leanInto`'s question in ONE in-page wait. The open camp draws a
- * software-GL frame in ~250ms on two CPUs and a CDP round trip takes ~0.8s
- * beside it, so `leanInto`'s four to twelve bursts of key down, 220ms,
- * key up and frame-apart reads cost 7–24s a lean here (two leans into the
- * house were 43–50s of this test under `taskset -c 0,1`, and the CI run that
- * timed it out at 180s was in its next lean). This one presses once and
+ * parked: `leanInto`'s question in ONE in-page wait. Beside an open camp
+ * drawing flat out on a software rasteriser a CDP round trip took ~0.8s, so
+ * `leanInto`'s four to twelve bursts of key down, 220ms, key up and
+ * frame-apart reads cost 7–24s a lean (two leans into the house were 43–50s
+ * of the Forest journey under `taskset -c 0,1`, and the CI run that timed
+ * it out at 180s was in its next lean). The camp tests now pace the camp
+ * (`CAMP_PACE_FPS`) before they walk, and this still presses once and
  * lets go when the page has seen the walker's whole-pixel position hold for
  * `BLOCKED_STILL_FRAMES` Phaser frames, after it has been held for at least
  * `BLOCKED_AFTER_FRAMES` (a walker that has not set off yet is not one
@@ -559,14 +575,15 @@ async function holdUntilBlocked(page: Page, key: string, label: string): Promise
 
 test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a yard table, a pickup, and back to 2D', async ({ game }, testInfo) => {
     // One journey through the camp's surfaces (2D, 3D, house, craft, pickup,
-    // back; Settings → Video is the next test) on CI's software GL, where the open camp draws ~4
-    // frames a second whatever its size (vertex-bound: 960x540 and 480x270
-    // both measured 3.6-4.1 fps) and a bare `page.evaluate` takes ~0.8s.
-    // With Settings in it, `leanInto`'s bursts and one read a fact it took
-    // 138s under `taskset -c 0,1` (hub-eu-1 runs this file ~2.2x slower, and
-    // timed it out at 180s in build-sites 41867545624); now ~58s, with
-    // in-page waits (`holdUntilBlocked`) and merged reads. Keep its round
-    // trips few.
+    // back; Settings → Video is the next test) on CI's software GL, where the
+    // open camp, drawing flat out, takes both CPUs. With Settings in it,
+    // `leanInto`'s bursts and one read a fact it took 138s under
+    // `taskset -c 0,1` (hub-eu-1 runs this file ~2.2x slower, and timed it
+    // out at 180s in build-sites 41867545624); ~58s with in-page waits
+    // (`holdUntilBlocked`) and merged reads. It still timed out at 180s on
+    // 2026-11-05 (build-sites 42007713370, passed on re-run), so the camp
+    // is paced (`CAMP_PACE_FPS`) from the moment its drawing is proven to
+    // the way back, except for the bench. Keep its round trips few anyway.
     test.setTimeout(180_000);
     const { page } = game;
     await game.skipWithoutAssets();
@@ -643,11 +660,18 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     });
     await expect(dock.getByRole('button', { name: '2D view', exact: true })).toBeVisible();
 
+    // ── Drawing is proven: from here the camp is paced (`CAMP_PACE_FPS`),
+    // so the walk's frames and round trips are not the rasteriser's.
     // ── The camera's stop turn, on its real key.
-    const { turnKey, stop } = await page.evaluate(() => {
+    const { turnKey, stop, paced } = await page.evaluate(fps => {
         const api = (window as any).__pmdTestApi;
-        return { turnKey: api.inputBindings()['camp3d.camera-turn-right'].keys[0] as string, stop: api.camp3d.state().stop as number };
-    });
+        return {
+            turnKey: api.inputBindings()['camp3d.camera-turn-right'].keys[0] as string,
+            stop: api.camp3d.state().stop as number,
+            paced: api.camp3d.pace(fps) as boolean,
+        };
+    }, CAMP_PACE_FPS);
+    expect(paced, 'the camp takes the pace').toBe(true);
     await page.keyboard.press(turnKey);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().stop)).toBe(stop + 1);
 
@@ -716,8 +740,17 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     expect((await page.evaluate(() => (window as any).__pmdTestApi.campPickups())).map((p: any) => p.id)).not.toContain(pickups[0].id);
 
     // The bench, for the PR: the camp at today's quality with Phaser
-    // stepping headless beside it.
-    const bench = await page.evaluate(async () => (window as any).__pmdTestApi.camp3d.bench(1000));
+    // stepping headless beside it, unpaced for its second, then paced again
+    // for the click.
+    const bench = await page.evaluate(async fps => {
+        const camp = (window as any).__pmdTestApi.camp3d;
+        camp.pace(0);
+        try {
+            return await camp.bench(1000);
+        } finally {
+            camp.pace(fps);
+        }
+    }, CAMP_PACE_FPS);
     expect(bench.frames).toBeGreaterThan(0);
     expect(bench.drawCalls).toBeGreaterThan(0);
     testInfo.annotations.push({ type: 'camp3d-bench', description: JSON.stringify(bench) });
@@ -831,7 +864,11 @@ test('walks the Cave Stop in 3D: its own biome drawn, its house solid by arrow k
         // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
         timeout: 30_000,
     }).toBeGreaterThan(32);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('cavestop');
+    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
+    expect(await page.evaluate(fps => {
+        const camp = (window as any).__pmdTestApi.camp3d;
+        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
+    }, CAMP_PACE_FPS)).toEqual({ terrain: 'cavestop', paced: true });
 
     // ── Real arrow keys into the house's foot, beside the doorway gap.
     const { door, placed, at } = await page.evaluate(() => {
@@ -877,7 +914,11 @@ test('walks the Spring in 3D: its pool drawn past the north wall, the walker sto
         // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
         timeout: 30_000,
     }).toBeGreaterThan(32);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('spring');
+    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
+    expect(await page.evaluate(fps => {
+        const camp = (window as any).__pmdTestApi.camp3d;
+        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
+    }, CAMP_PACE_FPS)).toEqual({ terrain: 'spring', paced: true });
 
     // ── Real arrow keys north up the strip, into the wall along the pool's shore.
     const { placed, at } = await page.evaluate(() => {
@@ -923,7 +964,11 @@ test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, 
         // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
         timeout: 30_000,
     }).toBeGreaterThan(32);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('snow');
+    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
+    expect(await page.evaluate(fps => {
+        const camp = (window as any).__pmdTestApi.camp3d;
+        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
+    }, CAMP_PACE_FPS)).toEqual({ terrain: 'snow', paced: true });
 
     // ── Real arrow keys north into the west lump (snow.json's box at 168..184 × 240..256).
     const { placed, at } = await page.evaluate(() => {
@@ -970,7 +1015,11 @@ test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pic
         // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
         timeout: 30_000,
     }).toBeGreaterThan(32);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('garden');
+    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
+    expect(await page.evaluate(fps => {
+        const camp = (window as any).__pmdTestApi.camp3d;
+        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
+    }, CAMP_PACE_FPS)).toEqual({ terrain: 'garden', paced: true });
 
     // ── Real arrow keys west into the path's west hedge (garden.json's wall boxes end at x 160 there).
     const { placed, at } = await page.evaluate(() => {
@@ -1017,7 +1066,11 @@ test('walks the Cliff in 3D: the lip stops the walker over the drop, a pickup, a
         // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
         timeout: 30_000,
     }).toBeGreaterThan(32);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('cliff');
+    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
+    expect(await page.evaluate(fps => {
+        const camp = (window as any).__pmdTestApi.camp3d;
+        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
+    }, CAMP_PACE_FPS)).toEqual({ terrain: 'cliff', paced: true });
 
     // ── Real arrow keys south to the lip (cliff.json's lip box at 212..320 starts at y 340).
     const { placed, at } = await page.evaluate(() => {
@@ -1063,7 +1116,11 @@ test('walks the Canyon in 3D: the bridge\'s rails hold the walker on its deck, a
         message: 'the Canyon draws a non-blank WebGL canvas',
         timeout: 30_000,
     }).toBeGreaterThan(32);
-    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('canyon');
+    // Drawing is proven: the walk runs on a paced camp (`CAMP_PACE_FPS`, the Forest journey's reason).
+    expect(await page.evaluate(fps => {
+        const camp = (window as any).__pmdTestApi.camp3d;
+        return { terrain: camp.state().terrain, paced: camp.pace(fps) };
+    }, CAMP_PACE_FPS)).toEqual({ terrain: 'canyon', paced: true });
 
     // ── Real arrow keys south across the deck (canyon.json's south rail box starts at y 418).
     const { placed, at } = await page.evaluate(() => {

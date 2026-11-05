@@ -716,6 +716,37 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.dispose();
     });
 
+    it('holds the draw rate to a probe\'s pace under the player\'s cap, through a new cap, and lifts it', () => {
+        const { scene } = build({ limits: { devicePixelRatioCap: 2, fpsCap: 30 } });
+        scene.start();
+        const at = (n: number) => (1000 / 60) * n;
+        let n = 0;
+        /** The frames drawn over the next second of a 60 Hz display's ticks. */
+        const second = () => {
+            const before = scene.frameCount();
+            for (const end = n + 60; n < end;) tick!(at(++n));
+            return scene.frameCount() - before;
+        };
+        scene.pace(10);
+        expect(scene.paced).toBe(true);
+        // The first tick draws, then one each 100 ms: 11 in the first second, 10 a second after.
+        expect(second()).toBe(11);
+        expect(second()).toBe(10);
+        // A pace above the player's cap draws at the cap.
+        scene.pace(60);
+        expect(second()).toBe(30);
+        // A new cap keeps the pace.
+        scene.pace(10);
+        scene.setLimits({ devicePixelRatioCap: 2, fpsCap: 0 });
+        second();
+        expect(second()).toBe(10);
+        // Lifted, with no cap: every tick.
+        scene.pace(0);
+        expect(scene.paced).toBe(false);
+        expect(second()).toBe(60);
+        scene.dispose();
+    });
+
     it('reads the GPU string off its own context, and nothing where the context hides it', () => {
         const { scene } = build();
         const renderer = (scene as unknown as { renderer: { getContext?: () => unknown } }).renderer;

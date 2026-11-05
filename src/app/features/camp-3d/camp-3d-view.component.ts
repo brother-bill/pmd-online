@@ -693,6 +693,22 @@ export class Camp3dViewComponent {
                 }
             },
             /**
+             * Hold the camp's drawing to `fps` frames a second, or lift the
+             * hold with 0 (`Camp3dScene.pace`); false with no camp drawing.
+             * Auto judges none of a paced view's frames: its run stops
+             * here and begins again from the lifted pace, as on a fresh
+             * view, so a probe's rate is never taken for the device's.
+             */
+            pace: (fps: number): boolean => {
+                const scene = this.scene;
+                if (!scene || this.interrupted) return false;
+                const wasPaced = scene.paced;
+                scene.pace(fps);
+                if (scene.paced) this.autoRun.stop();
+                else if (wasPaced) this.autoRun.begin(scene.gpuRenderer());
+                return true;
+            },
+            /**
              * Pin a quality (or 'auto') as Settings → Video would: Full is the
              * High preset, Light the Low one. The phone probe benches both in one boot.
              */
