@@ -11,6 +11,7 @@ import { HOME_3D_DEVICE, type Home3dDeviceBlock } from './home-3d-capability';
 import { Home3dOverlayService } from './home-3d-overlay.service';
 import { HomeEditorStore } from './home-editor.store';
 import { HOME_RENDERER_STORAGE_KEY, HomeRendererPreferenceService } from './home-renderer-preference.service';
+import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 
 function facts(terrainId: TerrainId = 'forest'): PlotFacts {
     return {
@@ -62,7 +63,7 @@ describe('the camp pilot list (ticket #3303)', () => {
         expect(isCamp3dTerrain('canyon', ['forest'])).toBe(false);
     });
 
-    it('is what the service reads by default: Forest is offered, and still opens nothing until chosen', () => {
+    it('is what the service reads by default: Forest is offered, and opens in 3D with nothing chosen', () => {
         localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
         TestBed.configureTestingModule({ providers: [
             { provide: HomeEditorStore, useValue: { open: signal(false) } },
@@ -75,10 +76,8 @@ describe('the camp pilot list (ticket #3303)', () => {
         walk.attachSource(source('forest'));
         TestBed.tick();
         expect(walk.offered()).toBe(true);
-        expect(walk.isOpen()).toBe(false);
-        TestBed.inject(CampRendererPreferenceService).setRenderer('3d');
-        TestBed.tick();
         expect(walk.isOpen()).toBe(true);
+        expect(TestBed.inject(CampRendererPreferenceService).choice()).toBeNull();
         localStorage.removeItem(CAMP_RENDERER_STORAGE_KEY);
         TestBed.resetTestingModule();
     });
@@ -95,11 +94,12 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         localStorage.removeItem(HOME_RENDERER_STORAGE_KEY);
     });
 
-    it('stays 2D by default: a source on a pilot camp opens nothing until the player chooses 3D', () => {
+    it('opens in 3D by default (owner 2026-11-05): a source on a pilot camp, a capable device, nothing stored', () => {
         const { walk, preference, flush, device } = setup();
         walk.attachSource(source());
+        expect(walk.willShow()).toBe(true);
         flush();
-        expect(walk.isOpen()).toBe(false);
+        expect(walk.isOpen()).toBe(true);
         expect(device).toHaveBeenCalledTimes(1);
         expect(preference.choice()).toBeNull();
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
@@ -174,28 +174,43 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     });
 
     it("reads the camp's own choice, never the room's", () => {
-        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '3d');
+        localStorage.setItem(HOME_RENDERER_STORAGE_KEY, '2d');
         const { walk, flush } = setup();
-        expect(TestBed.inject(HomeRendererPreferenceService).renderer()).toBe('3d');
+        expect(TestBed.inject(HomeRendererPreferenceService).renderer()).toBe('2d');
         walk.attachSource(source());
         flush();
-        expect(walk.isOpen()).toBe(false);
+        expect(walk.isOpen()).toBe(true);
     });
 
-    it('remembers both toggle directions under pmd:camp-renderer', () => {
+    it('remembers both toggle directions under pmd:camp-renderer-v2', () => {
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
         flush();
-        walk.toggle();
-        flush();
         expect(walk.isOpen()).toBe(true);
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
         walk.toggle();
         flush();
         expect(walk.isOpen()).toBe(false);
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('2d');
         expect(preference.choice()).toBe('2d');
+        walk.toggle();
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBeNull();
+    });
+
+    it('a stored 2D is kept on the next plot visit: the default never overrides a choice', async () => {
+        const { walk, flush } = setup();
+        walk.attachSource(source());
+        flush();
+        walk.toggle();
+        flush();
+        expect(walk.isOpen()).toBe(false);
+        await walk.leavePlot();
+        walk.attachSource(source());
+        expect(walk.willShow()).toBe(false);
+        flush();
+        expect(walk.isOpen()).toBe(false);
     });
 
     it('the toggle is inert while the editor owns the yard', () => {
@@ -240,22 +255,16 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
     });
 
-    it('a lost context with no stored choice stores none either, and the next plot visit may be 3D again', async () => {
+    it('a lost context with no stored choice stores none either, and the next plot visit is 3D again', async () => {
         const { walk, preference, flush } = setup();
         walk.attachSource(source());
-        walk.toggle();
         flush();
         expect(walk.isOpen()).toBe(true);
-        preference.clearChoice();
-        flush();
-        expect(walk.isOpen()).toBe(false);
-        // Choose 3D again without storing: not possible, so store it, then lose the context.
-        preference.setRenderer('3d');
-        flush();
         walk.contextLost();
         flush();
         expect(walk.isOpen()).toBe(false);
-        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBe('3d');
+        expect(preference.choice()).toBeNull();
+        expect(localStorage.getItem(CAMP_RENDERER_STORAGE_KEY)).toBeNull();
         await walk.leavePlot();
         walk.attachSource(source());
         flush();
@@ -367,6 +376,39 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         flush();
         expect(preference.choice()).toBeNull();
         expect(walk.isOpen()).toBe(false);
+    });
+
+    it("holds the first frame's report on what the view asked (its house's model), then reports it drawn", async () => {
+        const { walk, flush } = setup();
+        walk.attachSource(source());
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        let land!: () => void;
+        walk.holdFirstFrame(new Promise<void>(resolve => { land = resolve; }), 60_000);
+        const drawn = vi.fn();
+        void walk.whenDrawn().then(drawn);
+        const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
+        const park = new PhaserLoopPark();
+        park.simulate(game);
+        await new Promise(resolve => setTimeout(resolve, 50));
+        expect(drawn).not.toHaveBeenCalled();
+        land();
+        await vi.waitFor(() => expect(drawn).toHaveBeenCalledOnce());
+        park.wake();
+    });
+
+    it('a first-frame hold never outlasts its time limit', async () => {
+        const { walk, flush } = setup();
+        walk.attachSource(source());
+        flush();
+        walk.holdFirstFrame(new Promise<void>(() => undefined), 20);
+        const drawn = vi.fn();
+        void walk.whenDrawn().then(drawn);
+        const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
+        const park = new PhaserLoopPark();
+        park.simulate(game);
+        await vi.waitFor(() => expect(drawn).toHaveBeenCalledOnce());
+        park.wake();
     });
 
     it('serves the facts and the frame the scene registered', () => {

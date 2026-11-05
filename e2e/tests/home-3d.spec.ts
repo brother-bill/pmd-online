@@ -618,7 +618,7 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
         return {
             drawn: api.camp3d?.state() ?? null,
             prefs: api.campRendererPreference.state(),
-            stored: localStorage.getItem('pmd:camp-renderer'),
+            stored: localStorage.getItem('pmd:camp-renderer-v2'),
             phaserRunning: api.phaserLoop().running,
         };
     });
@@ -728,7 +728,7 @@ test('walks the Forest camp in 3D: J, the house collider by arrow keys, E at a y
     await expect(canvas).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d ?? null)).toBeNull();
     expect(await prefs()).toMatchObject({ renderer: '2d', open: false, offered: true });
-    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer'))).toBe('2d');
+    expect(await page.evaluate(() => localStorage.getItem('pmd:camp-renderer-v2'))).toBe('2d');
     expect(await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().running)).toBe(true);
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.phaserLoop().frame)).toBeGreaterThan(frameBefore);
     expect(await page.evaluate(() => document.querySelector<HTMLCanvasElement>('#game-container > canvas')?.style.visibility ?? '')).not.toBe('hidden');

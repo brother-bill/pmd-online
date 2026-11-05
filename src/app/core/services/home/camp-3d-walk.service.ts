@@ -156,6 +156,8 @@ export class Camp3dWalkService extends FullViewHost {
     private readonly lost = signal(false);
     /** The lost-context alert is up. */
     readonly interrupted = signal(false);
+    /** What the mounted view's first frame waits for before it counts as drawn (`holdFirstFrame`). */
+    private firstFrameHold: Promise<void> | null = null;
 
     /**
      * Could the camp be shown in 3D right now — a pilot camp attached, a
@@ -177,13 +179,32 @@ export class Camp3dWalkService extends FullViewHost {
         // (`whenDrawn`). Root service: never unsubscribed.
         onPhaserSimulated(() => {
             if (!this.isOpen()) return;
-            afterFrames(2, () => this.reportDrawn());
+            const hold = this.firstFrameHold ?? Promise.resolve();
+            this.firstFrameHold = null;
+            void hold.then(() => afterFrames(2, () => this.reportDrawn()));
         });
         effect(() => {
             const show = this.shows();
             untracked(() => {
                 if (show && !this.isOpen()) void this.open();
                 else if (!show && this.isOpen()) void this.close();
+            });
+        });
+    }
+
+    /**
+     * The view about to start its loop: its first frame is not "drawn" (the
+     * door's curtain stays down, `whenDrawn`) until `until` settles, or
+     * `maxMs` has passed. The camp holds it on its house's and yard's models
+     * (owner 2026-11-05: no 2D house before the 3D one), so the curtain lifts
+     * onto the camp with its house standing.
+     */
+    holdFirstFrame(until: Promise<unknown>, maxMs: number): void {
+        this.firstFrameHold = new Promise<void>(resolve => {
+            const timer = setTimeout(resolve, Math.max(0, maxMs));
+            void until.then(() => undefined, () => undefined).then(() => {
+                clearTimeout(timer);
+                resolve();
             });
         });
     }
