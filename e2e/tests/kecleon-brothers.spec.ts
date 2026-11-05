@@ -1,7 +1,7 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { leanInto, requirePlayerPos, waitForPlayerControl, walkRoute } from '../helpers/walk';
-import { enterStallAlcove } from '../helpers/stall-alcove';
+import { leanInto, nextFrame, waitForPlayerControl } from '../helpers/walk';
+import { ALCOVE_APPROACH, enterStallAlcove } from '../helpers/stall-alcove';
 import { closeDialog } from '../helpers/close-dialog';
 
 /**
@@ -19,12 +19,11 @@ import { closeDialog } from '../helpers/close-dialog';
  *    "from the tile in front of each", verified by walking and not by radius
  *    maths. So this presses arrow keys.
  * 2. Chansey's register is back on the east road, at (784,262) on v5's
- *    contract. Walking 280px to it is the only thing that can show the
- *    counter is on ground the player can reach from the square's spawn — `openHubStation('team')`
- *    opened her dialog perfectly for the whole time she was on another map.
- *    `hub-station-reach.spec.ts` holds this route's legs, the counter edge
- *    the lean stops on and the prompt there against the collider fixture,
- *    so a station move or a re-cut hitbox fails offline before it fails here.
+ *    contract. That walk was a second test here until 2026-11-05; the route
+ *    from the square's spawn, the counter edge a lean stops on and the
+ *    prompt there are `square-v5-reach.spec.ts` ("offers every station
+ *    somewhere a player can stand", `counter-team`) against the collider
+ *    fixture, and the register's dialog is `hub.spec.ts`'s team test.
  *
  * The two brothers are the reason the walk is aimed at WALLS rather than at
  * points. A key press cannot place the walker more precisely than ~32px on a
@@ -46,20 +45,22 @@ import { closeDialog } from '../helpers/close-dialog';
 /** Walk-up interaction radius — `BALANCE.walkUpPromptRadiusPx`. */
 const STATION_RADIUS = 56;
 
-/** The east–west road below the square's shops (v5), clear from x 300 to 816. */
-const ROAD_Y = 300;
-
 /**
- * Chansey's counter on v5's live contract: a collider [752,264,64,24], so its
- * bottom edge is y 288 and the walkable ground in front of her starts there —
- * 26px from her anchor at (784,262), well inside the radius. Finish the
- * horizontal road leg first: a diagonal from its western corner reaches the
- * counter’s side before it can cross to the frontage. Then lean north until
- * the real counter wall stops the walker.
+ * The leader's frame this file needs to mean anything for a LARGE walker:
+ * Articuno's Walk frame is 88×88 (`sprite-frame-sizes.json`). At or above
+ * this, the old fixed body offset would have been at least 24px adrift.
  */
-const REGISTER = { x: 784, y: 262 };
-const REGISTER_COUNTER = { left: 752, right: 816, bottom: 288 };
-const REGISTER_ROAD = { x: REGISTER.x, y: ROAD_Y };
+const BIG_FRAME_PX = 64;
+
+/** The walker's sprite, frame and Arcade body together (`__pmdTestApi.walkerBody`). */
+function walkerBody(page: Page): Promise<{
+    frame: { w: number; h: number; originX: number; originY: number };
+    body: { w: number; h: number; offset: { x: number; y: number } };
+    bodyOffsetPx: number;
+    feetDy: number;
+} | null> {
+    return page.evaluate(() => (window as any).__pmdTestApi.walkerBody());
+}
 
 /** The square's live station points and the prompt it resolved this frame. */
 function hubStations(page: Page): Promise<{
@@ -81,7 +82,18 @@ function hubStations(page: Page): Promise<{
 test.describe.configure({ mode: 'serial' });
 
 test.describe('the square after the owner corrections (doc 32 §3)', () => {
-    test('each Kecleon answers from his own side of the stall', async ({ game }) => {
+    // Led by the biggest thing that can lead a team (fleet/job-1029): this
+    // was `large-sprite-reach.spec.ts`'s own walk to Kecleon until
+    // 2026-11-05. `HubWorldPlayer` used to pin its 16×16 Arcade body with a
+    // fixed `setOffset(8,16)`, right on a 32px frame and 28px adrift on
+    // Articuno's 88px one, so a large leader could not reach the counter.
+    // `hub-station-reach.spec.ts` holds the geometry for every frame size;
+    // what only a browser shows is Phaser re-deriving the real body from the
+    // frame it draws, through the atlas landing and a walk's animation. The
+    // warm reset stamps the starter.
+    test.use({ resetOptions: { starter: { nature: 'Docile', species: 'Articuno' } } });
+
+    test('each Kecleon answers from his own side of the stall, for a large leader too', async ({ game }) => {
         // The square's painting and the leader's sheet off the CDN, on a
         // runner that renders in software — and still inside the suite's 90s
         // default, because every walk below is bounded and fails inside 20s
@@ -111,6 +123,35 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
             .toBe(true);
         await waitForPlayerControl(page, 30_000);
 
+        // ── the large leader's body, before anybody walks ──────────────────
+        // The atlas arrives after the body is created, so this is also the
+        // assertion that the re-fit happens at all: at creation the sprite is
+        // still on Phaser's 32px `__MISSING` frame. The body follows at the
+        // next PRE-update step, not in the same instant, so it is polled.
+        await expect
+            .poll(async () => (await walkerBody(page))?.frame.w ?? 0, {
+                message: 'the leader never loaded a real frame',
+                timeout: 30_000,
+            })
+            .toBeGreaterThanOrEqual(BIG_FRAME_PX);
+        await expect
+            .poll(
+                async () => {
+                    const b = await walkerBody(page);
+                    return b ? b.body.offset.x - (b.frame.originX - 8) : null;
+                },
+                { message: 'the body was never re-fit to the loaded frame', timeout: 10_000 },
+            )
+            .toBe(0);
+        const resting = (await walkerBody(page))!;
+        expect(
+            Math.abs(resting.bodyOffsetPx),
+            `the ${resting.frame.w}×${resting.frame.h} walker's body is ${resting.bodyOffsetPx}px off its own sprite`,
+        ).toBeLessThanOrEqual(1);
+        expect(resting.feetDy, 'the feet box hangs below the sprite, not above it').toBe(8);
+        expect([resting.body.w, resting.body.h]).toEqual([16, 16]);
+        expect(resting.body.offset.y).toBe(resting.frame.originY);
+
         const { stations } = await hubStations(page);
         const shop = stations.find(s => s.key === 'shop');
         const tms = stations.find(s => s.key === 'tmshop');
@@ -123,9 +164,17 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         expect(tms!.y).toBe(shop!.y);
 
         // ── into the alcove ────────────────────────────────────────────────
-        // The road below the mouth, then Up+Left until the walls stop it —
-        // an alcove narrower than one key press on a slow box is entered by
-        // its walls, not aimed at (`helpers/stall-alcove.ts`).
+        // Stood on the road below the mouth (`placeWalker`: the walk there
+        // from the spawn is `hub-station-reach.spec.ts`'s), then Up+Left
+        // until the walls stop it — an alcove narrower than one key press on
+        // a slow box is entered by its walls, not aimed at
+        // (`helpers/stall-alcove.ts`).
+        expect(await page.evaluate(
+            (at: { x: number; y: number }) => (window as any).__pmdTestApi.placeWalker(at.x, at.y),
+            ALCOVE_APPROACH,
+        )).toBe(true);
+        await nextFrame(page);
+        await nextFrame(page);
         await enterStallAlcove(page);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe(
             'HubWorldScene',
@@ -143,6 +192,11 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
             .poll(async () => (await hubStations(page)).prompt, { timeout: 20_000 })
             .toBe('shop');
         await page.keyboard.press('KeyE');
+        // …and the body is still under the sprite after a walk's worth of
+        // animation frames, which is what the per-preupdate re-fit is for.
+        const walked = (await walkerBody(page))!;
+        expect(Math.abs(walked.bodyOffsetPx), 'the body drifted off the sprite on the walk').toBeLessThanOrEqual(1);
+        expect(walked.feetDy).toBe(8);
         const kecleon = page.getByRole('dialog', { name: 'Kecleon Shop' });
         await expect(kecleon).toBeVisible({ timeout: 20_000 });
         await closeDialog(kecleon);
@@ -166,59 +220,4 @@ test.describe('the square after the owner corrections (doc 32 §3)', () => {
         await expect(tmShop).toHaveCount(0);
     });
 
-    test('the Team Register is back on the east road, and walkable to', async ({ game }) => {
-        const { page } = game;
-        await game.skipWithoutAssets();
-
-        await page.evaluate(() => (window as any).__pmdTestApi.markStoryBeat('act1.awakening'));
-        await page.waitForFunction(
-            () =>
-                !!(window as any).__pmdTestApi.playerPos() &&
-                !!(window as any).__pmdTestApi.hubStations(),
-            { timeout: 60_000 },
-        );
-        await expect
-            .poll(async () => (await hubStations(page)).promptReady, {
-                message: 'the square never built its walk-up prompt',
-                timeout: 30_000,
-            })
-            .toBe(true);
-        await waitForPlayerControl(page, 30_000);
-
-        const { stations } = await hubStations(page);
-        const team = stations.find(s => s.key === 'team');
-        expect(team, 'the register is not in the square').toBeDefined();
-        expect({ x: team!.x, y: team!.y }).toEqual(REGISTER);
-
-        const start = await requirePlayerPos(page, 'the register');
-        // The bug class is a station nobody can get to, so the walk has to
-        // start a real distance away — v5's spawn is 280px west of her.
-        expect(Math.hypot(start.x - team!.x, start.y - team!.y)).toBeGreaterThan(250);
-        expect((await hubStations(page)).prompt).not.toBe('team');
-
-        // Onto the road below the shops, east along it, then up to the
-        // counter. Legs rather than one call so a failure names the stretch
-        // that broke.
-        await walkRoute(page, [
-            { point: { x: 520, y: ROAD_Y }, label: 'onto the road at the crossroads', tolerance: 32 },
-            { point: { x: 740, y: ROAD_Y }, label: 'east to the register', tolerance: 32 },
-            { point: REGISTER_ROAD, label: 'south of Chansey’s counter', tolerance: 16 },
-        ]);
-        const at = await leanInto(page, 'ArrowUp', 'Chansey’s counter front wall');
-        expect(at.x, 'the walker reached the counter frontage').toBeGreaterThan(REGISTER_COUNTER.left + 8);
-        expect(at.x, 'the walker stayed in front of the counter').toBeLessThan(REGISTER_COUNTER.right - 8);
-        expect(at.y, 'the walker stopped on the counter’s south edge').toBe(REGISTER_COUNTER.bottom);
-        expect(Math.hypot(at.x - team!.x, at.y - team!.y)).toBeLessThan(STATION_RADIUS);
-        await expect
-            .poll(async () => (await hubStations(page)).prompt, { timeout: 20_000 })
-            .toBe('team');
-
-        // …and the walk-up opens the register itself, by the key a player
-        // presses. Same dialog the guild tree-hut door opened while she was
-        // on the Guild Grounds — doc 32 §3's corrections are moves.
-        await page.keyboard.press('KeyE');
-        await expect(page.getByRole('dialog', { name: 'Team & Guild Register' })).toBeVisible({
-            timeout: 20_000,
-        });
-    });
 });

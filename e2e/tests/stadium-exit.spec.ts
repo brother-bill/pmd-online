@@ -16,28 +16,29 @@ import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkTo } 
  * - a key is event-driven, and Phaser emits `keydown-E` for every OS
  *   auto-repeat — so an E held past the repeat delay fired the door again.
  *
- * Both held-input proofs below reproduced it on the build before the fix:
- * back in `ClubScene` within two seconds of leaving it. Fixed twice over:
+ * Both held-input cases reproduced it on the build before the fix: back in
+ * `ClubScene` within two seconds of leaving it. Fixed twice over:
  *
  * - `stadium-door` is a real point on `north.json`, outside the prompt;
  * - `InteractEdge` makes every district's interact wait for the input to be
  *   seen up after an arrival, and ignores key auto-repeat.
  *
  * Why this needs a browser: the seam IS the subject — real keyboard events
- * through Phaser's window listeners, and the touch deck's DOM buttons writing
- * the virtual pad a scene polls, across a real scene transition. The unit
- * halves are `interact-edge.spec.ts` (the frames) and the two district specs
- * (where the landing is).
+ * through Phaser's window listeners, across a real scene transition. The
+ * unit halves are `interact-edge.spec.ts` (the frames, including "does not
+ * take a pad/touch button held across the arrival") and the two district
+ * specs (where the landing is).
+ *
+ * The touch deck's X held through the exit was a third case here until
+ * 2026-11-05 (owner-approved test audit): it cost a second club entry and
+ * a doorway placement under touch emulation, for the polled-button half
+ * `interact-edge.spec.ts` already pins. The E case keeps the real keyboard
+ * seam, and Esc keeps the club's other way out (no unit spec binds it).
  *
  * The hold is a COMMAND, not a wait: the input goes down at the club's door
  * and stays down until the grounds' station input is live and polling (see
  * `waitForGrounds`), whatever the box's clock.
  * "Two seconds later" is counted in rendered frames for the same reason.
- *
- * Touch runs on the shared page by emulating it (CDP touch + the media query
- * `TouchDeviceService` watches), which mounts the real touch deck without a
- * cold boot. It is switched on inside the club, after the keyboard proof, and
- * undone before the test hands the page back.
  */
 
 /** Bellossom's post — the station anchor the walk-up radius is measured from. */
@@ -165,12 +166,11 @@ async function reenterByE(page: Page): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 test.describe('leaving the Stadium (owner 2026-09-23)', () => {
-    // ONE test, ONE club entry: the touch case used to be its own test, and
-    // paid a second walk Guild Grounds → club → doorway, because the fixture
-    // resets between tests and a reset from INSIDE the club currently throws
-    // in `ClubScene.updateReflections`. Each proof still names its input in
-    // every assertion message, so a failure says which one bounced.
-    test('E held (auto-repeating) and the touch deck X held through the exit do not re-open the door', async ({
+    // ONE test, ONE club entry: a reset from INSIDE the club currently throws
+    // in `ClubScene.updateReflections`, so the test ends on the grounds.
+    // Each proof names its input in every assertion message, so a failure
+    // says which one bounced.
+    test('E held (auto-repeating) through the exit does not re-open the door, and Esc lands outside too', async ({
         game,
     }) => {
         const { page } = game;
@@ -192,38 +192,11 @@ test.describe('leaving the Stadium (owner 2026-09-23)', () => {
         await expectOutsideTheStadium(page, 'E held');
         // …and the door still works: back into range, one fresh press.
         await reenterByE(page);
-        await standAtClubDoorway(page);
-
-        // ── the touch deck's X, held through the exit ──
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-        await cdp.send('Emulation.setEmulatedMedia', {
-            features: [
-                { name: 'hover', value: 'none' },
-                { name: 'pointer', value: 'coarse' },
-            ],
-        });
-        try {
-            const x = page.locator('app-touch-controls button.face-x');
-            await expect(x, 'the touch deck never mounted').toBeVisible();
-
-            const touch = { pointerId: 7, isPrimary: true, pointerType: 'touch' };
-            await x.dispatchEvent('pointerdown', touch);
-            await waitForGrounds(page);
-            await x.dispatchEvent('pointerup', touch);
-
-            await expectOutsideTheStadium(page, 'touch deck X held');
-        } finally {
-            await cdp.send('Emulation.setEmulatedMedia', { features: [] });
-            await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
-            await cdp.detach();
-        }
 
         // ── Esc, the club's other way out ──
         // It lands outside too. It also hands the page back on the grounds:
         // the shared page's reset from INSIDE the club throws (see above) and
         // costs a re-boot.
-        await reenterByE(page);
         await page.keyboard.press('Escape');
         await waitForGrounds(page);
         await expectOutsideTheStadium(page, 'Esc');

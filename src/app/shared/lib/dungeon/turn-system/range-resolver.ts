@@ -136,10 +136,6 @@ export class RangeResolver {
             context.getRoomIndex ? pos => context.getRoomIndex!(pos) : undefined,
         );
 
-        console.debug(
-            `[Range] ${attacker.speciesName} using ${moveName}: range=${move.range} dir=${attacker.direction} → ${tiles.length} tiles checked`,
-        );
-
         // For 'floor' range, we can't enumerate all tiles — handled by caller
         // For other ranges, check each tile for entities.
         //
@@ -180,14 +176,6 @@ export class RangeResolver {
         // "all team members in the room")
         if (move.target === 'party') {
             targets.unshift(attacker);
-        }
-
-        if (targets.length > 0) {
-            console.debug(
-                `[Range]   → targets: [${targets
-                    .map(t => `${t.speciesName}@(${t.position.x},${t.position.y})`)
-                    .join(', ')}]`,
-            );
         }
 
         return targets;

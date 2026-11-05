@@ -28,6 +28,8 @@ import {
     putBackShopItems,
 } from './kecleon-shop';
 import { TileInteractionHandler } from './turn-system/tile-interaction-handler';
+import { TurnEngine } from './turn-system/turn-engine';
+import type { ShopCheckoutChoice, ShopCheckoutSheet } from './kecleon-shop';
 import type { UnpaidItem } from './turn-system/dungeon-turn.store';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
@@ -358,6 +360,59 @@ describe('kecleon shop — paying, putting back, and not', () => {
         expect(store.unpaidItems()).toHaveLength(0);
         const tile = state.getTileStateAt(2, 2)?.hasItem;
         expect(tile).toEqual({ itemKey: ORAN, count: 1, pickedUp: false, shopPrice: 120 });
+    });
+
+    /**
+     * The engine's half of a step off the carpet (`TurnEngine
+     * .resolveShopCheckout`, which the tile handler's `shop-checkout` result
+     * runs): the scene's prompt gets the sheet, and its answer is applied.
+     * The browser walk that used to prove this was `e2e/tests/kecleon-shop`
+     * (cut 2026-11-05); the dialog the prompt opens is
+     * `kecleon-counter-dialog.component.spec.ts`.
+     */
+    async function resolveWith(choice: ShopCheckoutChoice | undefined, money = 0) {
+        const { store, state } = held();
+        store.setRunMoney(money);
+        const sheets: ShopCheckoutSheet[] = [];
+        const engine = {
+            store,
+            dungeonState: state,
+            addMessage: (key: string) => void store.messages.push(key),
+            recordShopCheckoutBoundary: () => undefined,
+            onShopCheckoutPrompt: async (sheet: ShopCheckoutSheet) => {
+                sheets.push(sheet);
+                return choice as ShopCheckoutChoice;
+            },
+        };
+        await (TurnEngine.prototype as unknown as { resolveShopCheckout(): Promise<void> })
+            .resolveShopCheckout.call(engine);
+        return { store, state, sheets };
+    }
+
+    it('a step off the carpet shows the scene the sheet, and a put-back clears the debt', async () => {
+        const { store, state, sheets } = await resolveWith('put-back');
+        expect(sheets).toHaveLength(1);
+        expect(sheets[0]).toMatchObject({ total: 120, canPay: false });
+        expect(store.unpaidItems()).toHaveLength(0);
+        expect(store.shopHostile()).toBe(false);
+        expect(state.getTileStateAt(2, 2)?.hasItem).toMatchObject({ itemKey: ORAN, shopPrice: 120 });
+        expect(store.messages).toContain('dungeon.log.shop.put-back');
+    });
+
+    it('a closed sheet is a put-back, never a free theft', async () => {
+        const { store } = await resolveWith(undefined);
+        expect(store.unpaidItems()).toHaveLength(0);
+        expect(store.shopHostile()).toBe(false);
+        expect(store.inventory()).toHaveLength(0);
+    });
+
+    it('pay settles from run money, and running for it turns the shop', async () => {
+        const paid = await resolveWith('pay', 200);
+        expect(paid.store.runMoney()).toBe(80);
+        expect(paid.store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
+        const stolen = await resolveWith('steal');
+        expect(stolen.store.shopHostile()).toBe(true);
+        expect(stolen.store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
     });
 
     /**

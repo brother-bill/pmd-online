@@ -1,24 +1,30 @@
 import { test, expect } from '../helpers/fixtures';
-import { advanceReadyLine, readUntilBeat } from '../helpers/tutorial-story';
 import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Locator, Page } from '@playwright/test';
-import EN from '../../public/i18n/en.json';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../src/app/shared/lib/story/campaigns';
 
 /**
  * Settings → Developer → Story browser (owner, 2026-10-26): the panel opens
- * from Settings behind `?dev`, jumps to story points across Act 1 and the Square on the
- * dev save slot, plays a cutscene where it plays, and Restore gives the real
- * save back unchanged.
+ * from Settings behind `?dev`, jumps to story points across Act 1 and the
+ * Square on the dev save slot, and Restore gives the real save back
+ * unchanged.
  *
  * What only a browser shows is the seam: the gate read off the live URL, the
  * Settings row and the lazy dialog, each jump's whole save write over real
- * IndexedDB with Phaser asleep, the travel into the square or a boss floor,
- * the real cutscene picking its beat up there, the banner, and the restore
- * (`exportSave`, the blob the cloud would get) before and after. The story
- * line itself, its dependency chains and the overview's counts are
- * unit-pinned in `story-timeline.spec.ts`, `story-dev-catalog.spec.ts` and
+ * IndexedDB with Phaser asleep, and the restore (`exportSave`, the blob the
+ * cloud would get) before and after. The story line itself, its dependency
+ * chains and the overview's counts are unit-pinned in
+ * `story-timeline.spec.ts`, `story-dev-catalog.spec.ts` and
  * `game-overview.spec.ts`.
+ *
+ * Play's travel (a cutscene where it plays, a boss floor, an injected room, a
+ * square entry, an interaction) was two more tests here until 2026-11-05.
+ * Each kind of travel is `story-dev.service.spec.ts` ("Play travels where
+ * the point plays"), the banner is `story-dev-banner.component.spec.ts`, and
+ * the scenes it reached are their own specs: Team Alakazam and the evening
+ * bell in `team-alakazam-cutscene.spec.ts` / `vignette-bell-cutscene.spec.ts`,
+ * the graypatch room in `graypatch-room.spec.ts`, the wrongness posting in
+ * `board-wrongness.spec.ts`.
  *
  * `?dev` is added with `history.replaceState` rather than a reload, as in
  * `map-browser.spec.ts`.
@@ -132,120 +138,6 @@ test.describe('the developer story browser', () => {
             await expect.poll(() => slotParked(page), { timeout: 60_000 }).toBe(false);
             await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
             expect(await exportSave(page)).toEqual(before);
-        } finally {
-            await setDevQuery(page, false);
-        }
-    });
-
-    test('plays a cutscene where it plays, and goes to a boss floor', async ({ game }) => {
-        const { page } = game;
-        await game.skipWithoutAssets();
-        await setDevQuery(page, true);
-        try {
-            const before = await exportSave(page);
-            let panel = await openStoryBrowser(page);
-
-            // Team Alakazam's sighting: Play closes the panel, writes the
-            // save to just before it and enters the square, where the
-            // director hands the scene its beat.
-            await panel.getByTestId('story-dev-tab-story').click();
-            await panel.locator('[data-play-point="beat:act1.alakazam-sighting"]').click();
-            await expect(panel).toHaveCount(0);
-            await readUntilBeat(page, 'act1.alakazam-sighting', 16);
-            const flags = await page.evaluate(async () => (await (window as any).__pmdTestApi.getProfile()).storyFlags);
-            expect(flags?.['team-alakazam-intro']).toBe(true);
-            expect(await beatsPlayed(page)).not.toContain('act1.guild-induction');
-            await expect(page.getByTestId('story-dev-banner')).toContainText('Team Alakazam');
-
-            // A story boss: Mewtwo's floor, from the panel the banner opens.
-            await page.getByTestId('story-dev-banner-panel').click();
-            panel = page.locator('app-story-dev-dialog');
-            await expect(panel).toBeVisible();
-            await panel.locator('[data-play-point="beat:act1.mewtwo"]').click();
-            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('DungeonScene');
-            await expect(page.getByTestId('story-dev-banner-square')).toBeVisible();
-
-            // Restore from the banner, out of the dungeon: the real save back.
-            await page.getByTestId('story-dev-banner-restore').click();
-            await expect.poll(() => slotParked(page), { timeout: 60_000 }).toBe(false);
-            await expect(page.getByTestId('story-dev-banner')).toHaveCount(0);
-            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
-            expect(await exportSave(page)).toEqual(before);
-        } finally {
-            await setDevQuery(page, false);
-        }
-    });
-
-    /**
-     * The three kinds of home a Play can travel to, one row each, in one
-     * session through the banner (owner 2026-11-01: "why can't i see all
-     * these other cutscenes?"). Each ends with the REAL scene code holding
-     * the point: the graypatch room armed on Mt. Thunder floor 3 (an
-     * injected room — its jump used to land on floor 2 whenever the floor
-     * card was still holding, so nothing armed), the evening bell read to
-     * its beat (a square entry after a floor), and the board opened on the
-     * wrongness posting (an interaction). Nothing is staged by hand.
-     */
-    test('plays an injected-room point, a square-entry point and an interaction point in turn', async ({ game }) => {
-        const { page } = game;
-        await game.skipWithoutAssets();
-        await setDevQuery(page, true);
-        try {
-            let panel = await openStoryBrowser(page);
-            await panel.getByTestId('story-dev-tab-story').click();
-
-            // A1-5: into Mt. Thunder, floor 3, with the graypatch room armed.
-            await panel.locator('[data-play-point="beat:act1.first-graypatch"]').click();
-            await expect(panel).toHaveCount(0);
-            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('DungeonScene');
-            await expect
-                .poll(
-                    () =>
-                        page.evaluate(() => {
-                            const state = (window as any).__pmdTestApi.dungeonState();
-                            return { floor: state.floorNumber, armed: state.graypatchArmed };
-                        }),
-                    { timeout: 60_000 },
-                )
-                .toEqual({ floor: 3, armed: true });
-            await expect(page.getByTestId('story-dev-banner')).toContainText('graypatch');
-
-            // A1-6: back to the square, where its entry plays the bell.
-            await page.getByTestId('story-dev-banner-panel').click();
-            panel = page.locator('app-story-dev-dialog');
-            await expect(panel).toBeVisible();
-            await panel.locator('[data-play-point="beat:act1.vignette-bell"]').click();
-            await expect(panel).toHaveCount(0);
-            // The bell asks one question on the way ("Whose bell is it?"):
-            // Enter takes the focused option, as a player would, and the
-            // reading goes on to the beat.
-            for (let line = 0; line < 24; line++) {
-                const outcome = await advanceReadyLine(page, { beat: 'act1.vignette-bell' });
-                if (outcome === 'settled') break;
-                if (outcome === 'choice') await page.keyboard.press('Enter');
-            }
-            await expect.poll(() => beatsPlayed(page), { timeout: 30_000 }).toContain('act1.vignette-bell');
-            expect(await beatsPlayed(page)).not.toContain('act1.wrongness-posted');
-
-            // A1-8a: the square again, then the board, posting the wrong job.
-            await page.getByTestId('story-dev-banner-panel').click();
-            panel = page.locator('app-story-dev-dialog');
-            await expect(panel).toBeVisible();
-            await panel.locator('[data-play-point="beat:act1.wrongness-posted"]').click();
-            await expect(panel).toHaveCount(0);
-            const board = page.locator('app-bulletin-board-dialog');
-            await expect(board).toBeVisible({ timeout: 60_000 });
-            // The posting itself: the board's town-feature notices share its
-            // note class, so the class alone matches every pinned note.
-            await expect(board.getByRole('note').filter({ hasText: EN.story.act1.wrongness1.post })).toBeVisible();
-            await expect.poll(() => beatsPlayed(page)).toContain('act1.wrongness-posted');
-
-            // Restore from the banner once the board is away.
-            await page.keyboard.press('Escape');
-            await expect(board).toHaveCount(0);
-            await page.getByTestId('story-dev-banner-restore').click();
-            await expect.poll(() => slotParked(page), { timeout: 60_000 }).toBe(false);
-            await expect.poll(() => currentScene(page), { timeout: 60_000 }).toBe('HubWorldScene');
         } finally {
             await setDevQuery(page, false);
         }

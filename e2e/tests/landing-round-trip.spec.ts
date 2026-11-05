@@ -1,7 +1,6 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import type { Leg } from '../helpers/walk';
-import { playerPos, waitForPlayerControl, walkIntoExit, walkRoute } from '../helpers/walk';
+import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { enterSouth } from '../helpers/boot';
 import { expectReadableWorldText } from '../helpers/readable-text';
 
@@ -30,17 +29,20 @@ import { expectReadableWorldText } from '../helpers/readable-text';
  * `spawn-south`, which stands 32px above its rect. The walk across the
  * square to the road mouth (544px, ~18s on a runner at
  * `simSecondsPerSecond: 0.19`) proved a lane the square's obstacle fixture
- * already proves, and CI run 39088928612 timed this test out at 90s. The
- * beach walk stays: the pier is the walk this spec is about.
- * Canvas + CDN test, so it skips itself when the asset host is unreachable,
- * like the rest of the canvas suite.
+ * already proves, and CI run 39088928612 timed this test out at 90s.
  *
- * Every leg of that walk goes through `helpers/walk.ts` (fleet/job-608). This
- * spec used to hold a key for a computed number of milliseconds and keep
- * whatever ground that covered; on a GitHub runner it covered a twelfth of it
- * (the game clock ran in slow motion — `shared/lib/time/game-clock.ts`), and
- * because no leg ever FAILED, the test died three times at a 240s timeout
- * instead of once in twenty seconds with the trail in the error.
+ * The beach walk went the same way on 2026-11-05 (owner-approved test
+ * audit): the walker is PLACED on the pier and below the north opening
+ * (`placeWalker`), because the lane between them, round the spring's
+ * plinth, is `district-lane-reach.spec.ts`'s, walked offline over the
+ * shipped collider fixture with the prompt changing hands on the way. Both
+ * road crossings are still walked into, the pond still opens from its live
+ * prompt and takes a cast, and the way home still lands at `spawn-south`.
+ *
+ * Canvas + CDN test, so it skips itself when the asset host is unreachable,
+ * like the rest of the canvas suite. The road walks go through
+ * `helpers/walk.ts` (fleet/job-608), which fails a stalled walk in seconds
+ * with its trail rather than running a test out.
  */
 
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
@@ -59,49 +61,29 @@ const SPAWN_NORTH = { x: 252, y: 12 };
 /** The `ferry` anchor on south.json — the end of the pier. */
 const FERRY = { x: 252, y: 476 };
 /**
- * The lane down the beach, and why it bends. The path itself is clear at
- * x 252 from the tree band to the water EXCEPT for the centre plinth, a 24²
- * collider at (240,312) that Manaphy's spring stands on — so the walk steps
- * out to x 312 around it and comes back. (Flood over the shipped obstacle
- * layer, the same geometry `district-station-reach.spec.ts` asserts against.)
+ * On the boards at the end of the pier, where the walk down the beach used
+ * to stop: the boards end at y 472 (`south-obstacles.json`), so a walker
+ * aimed at `FERRY` comes to rest at y ~456, inside the 56px walk-up radius.
  */
-const PLINTH_DETOUR_X = 312;
-const DETOUR_ENTER_Y = 280;
-const DETOUR_LEAVE_Y = 360;
-/**
- * Down the beach to the boards, around the plinth. Named legs, because the
- * bend is the interesting part: "around the plinth (312,360)" in a failure
- * says something "stopped at (293,245)" never did.
- */
-const TO_THE_PIER: readonly Leg[] = [
-    { point: { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, label: 'down the beach path' },
-    { point: { x: PLINTH_DETOUR_X, y: DETOUR_ENTER_Y }, label: 'east of the spring plinth' },
-    { point: { x: PLINTH_DETOUR_X, y: DETOUR_LEAVE_Y }, label: 'past the spring plinth' },
-    { point: { x: SPAWN_NORTH.x, y: DETOUR_LEAVE_Y }, label: 'back onto the path' },
-    // The station point itself, at a tolerance inside the 56px walk-up radius
-    // — NOT a point 24px short of it at a tolerance of 12. The boards end at
-    // y 472 (`south-obstacles.json`), so the walk is stopped by the map at
-    // y ~456 whatever it was aiming at, and asking for ±12px of a spot the
-    // geometry already decides is asking a real key press for a precision it
-    // does not have (`INPUT_STEP_PX`).
-    { point: FERRY, label: 'the end of the pier', tolerance: 40 },
-];
+const ON_THE_PIER = { x: FERRY.x, y: 456 };
+/** The top of the beach path, below the north opening's exit rect. */
+const BELOW_THE_OPENING = { x: SPAWN_NORTH.x, y: 60 };
 
 /**
- * And home. Back onto the path BEFORE heading north: the detour lane is
- * inside the tree band above y 200 (the band leaves only x 200–304 open up
- * there), so a leg straight from the detour to the opening walks into the
- * trees and stalls against them.
+ * Stand the walker on a point without walking there (`placeWalker`, a
+ * `Body.reset`), then a frame for the feet box and the prompt to follow it.
  */
-const TO_THE_OPENING: readonly Leg[] = [
-    { point: { x: SPAWN_NORTH.x, y: DETOUR_LEAVE_Y }, label: 'off the boards' },
-    { point: { x: PLINTH_DETOUR_X, y: DETOUR_LEAVE_Y }, label: 'east of the plinth again' },
-    { point: { x: PLINTH_DETOUR_X, y: DETOUR_ENTER_Y }, label: 'north past the plinth' },
-    { point: { x: SPAWN_NORTH.x, y: DETOUR_ENTER_Y }, label: 'back onto the path' },
-    { point: { x: SPAWN_NORTH.x, y: 60 }, label: 'the north opening' },
-];
-
-
+async function standAt(page: Page, at: { x: number; y: number }, label: string): Promise<{ x: number; y: number }> {
+    expect(
+        await page.evaluate(p => (window as any).__pmdTestApi.placeWalker(p.x, p.y), at),
+        `no walker to place at ${label}`,
+    ).toBe(true);
+    await nextFrame(page);
+    await nextFrame(page);
+    const pos = await requirePlayerPos(page, label);
+    expect(Math.hypot(pos.x - at.x, pos.y - at.y), `${label}: stood at (${pos.x},${pos.y})`).toBeLessThan(8);
+    return pos;
+}
 
 /** Actual canvas/camera geometry, plus a retained screenshot for visual review. */
 async function expectSouthViewportFit(page: Page, label: string): Promise<void> {
@@ -172,14 +154,11 @@ function currentScene(page: Page): Promise<string | null> {
 
 test.describe('the Landing round trip (doc 32 §6 H3)', () => {
     test('the Landing → the pier → a cast → back up to spawn-south → down the south road on foot', async ({ game }) => {
-        // The one spec whose subject is a WALK, and a walk is bounded by the
-        // game clock, not the CPU: on a runner at `simSecondsPerSecond: 0.19`
-        // the ~1,100px down the beach, round the plinth and back takes about
-        // a minute on its own (helpers/walk.ts). 25s on the operator's box,
-        // a 90s timeout in CI run 39111310747.
+        // Two district loads off the CDN and two road walks bounded by the
+        // game clock, not the CPU (`simSecondsPerSecond: 0.19` on a runner).
+        // It walked the whole beach too until 2026-11-05, and timed out at
+        // 90s in CI run 39111310747; kept slow until a CI run re-measures it.
         test.slow();
-        // Keep the round trip inside the standard 90-second case budget.
-        // Walking retains its progress bounds and blocked-route diagnostics.
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/south.png']);
 
@@ -252,11 +231,18 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         ).not.toBe('pond');
         await waitForPlayerControl(page, 30_000);
 
-        // ── down the beach to the end of the pier ──────────────────────────
-        const atPier = await walkRoute(page, TO_THE_PIER);
+        // ── out to the end of the pier ─────────────────────────────────────
+        // Placed, not walked (2026-11-05). The ~1,100px down the beach and
+        // round the spring's plinth and back was a minute of a CI runner's
+        // game clock for a lane `district-lane-reach.spec.ts` walks offline
+        // over the shipped collider fixture ("the Landing, the spring → the
+        // pier → off it → back on"), the prompt changing hands on the way
+        // included. What stays a browser fact is the pier deck standing the
+        // walker (the hole the painting has) and the live prompt there.
+        const atPier = await standAt(page, ON_THE_PIER, 'the end of the pier');
 
         // Standing on the boards, inside the walk-up radius, with the prompt
-        // resolved to the pond — the walk this whole ticket is about.
+        // resolved to the pond.
         expect(Math.hypot(atPier.x - FERRY.x, atPier.y - FERRY.y)).toBeLessThan(56);
         await expect(async () => {
             const live = await page.evaluate(() =>
@@ -287,10 +273,11 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         await page.keyboard.press('Escape');
         await expect(page.locator('app-pond-overlay')).toBeHidden({ timeout: 15_000 });
 
-        // ── and back up the beach path ─────────────────────────────────────
+        // ── and back up to the north opening ───────────────────────────────
+        // Placed below it, then WALKED into its rect: the road home is held
+        // into with intent, which is the rule under test.
         await waitForPlayerControl(page, 30_000);
-        const atOpening = await walkRoute(page, TO_THE_OPENING);
-        expect(Math.abs(atOpening.x - SPAWN_NORTH.x)).toBeLessThan(20);
+        await standAt(page, BELOW_THE_OPENING, 'below the north opening');
         await walkIntoExit(page, 'ArrowUp', 'HubWorldScene');
 
         // The square catches the player above its south road — `spawn-south`,
