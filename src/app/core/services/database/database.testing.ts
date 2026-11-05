@@ -113,7 +113,13 @@ export class FakeCollection<T extends Row> {
                 if (prop === 'remove') return remove;
                 if (prop === 'incrementalModify') {
                     return async (modify: (current: T) => T) => {
-                        Object.assign(row, modify({ ...row }));
+                        // RxDB stores what the modifier returns, whole: a key it
+                        // leaves out is gone (a cleared `arrivedAs`), not kept.
+                        const next = modify({ ...row });
+                        for (const key of Object.keys(row)) {
+                            if (!(key in next)) delete (row as Record<string, unknown>)[key];
+                        }
+                        Object.assign(row, next);
                         this.written.next();
                         return this.wrap(row);
                     };

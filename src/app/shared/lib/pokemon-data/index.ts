@@ -41,8 +41,8 @@ export { CANON_MOVE_RANGES, getCanonMoveRange } from './pmd-canon-ranges';
 export { getPMDSpriteInfo, getPMDSpecies, rollGender } from './pmd-species-adapter';
 
 // Portraits: the forme's SpriteCollab variant, by dex number
-export type { PortraitVariants } from './pmd-portrait';
-export { portraitShinyOf, portraitVariantsFor } from './pmd-portrait';
+export type { ArrivedFormName, PortraitVariantOptions, PortraitVariants } from './pmd-portrait';
+export { arrivedFormVariant, portraitShinyOf, portraitVariantsFor } from './pmd-portrait';
 
 // Mega evolution (held-stone mode switch)
 export type { MegaForme } from './pmd-mega';

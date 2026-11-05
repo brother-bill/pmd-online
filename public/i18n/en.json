@@ -15087,7 +15087,8 @@
     "speciesArt": {
         "full": "Full art",
         "portraitOnly": "Portrait only: appears as a Substitute in dungeons until SpriteCollab adds its sprites",
-        "none": "No art yet: portrait and sprites missing"
+        "none": "No art yet: portrait and sprites missing",
+        "arrivedAs": "Shown as {{shown}}, arrived as {{arrived}}"
     },
     "save_closed": {
         "title": "Your save was closed",

@@ -1,7 +1,7 @@
 import { growHomeRooms } from '../../../shared/lib/home/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { Injectable, inject, isDevMode } from '@angular/core';
-import type { Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
+import type { ArrivedAs, Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { filter, from, map, switchMap, type Observable } from 'rxjs';
@@ -902,6 +902,12 @@ export class SaveService {
              */
             acquisitionKey?: string;
             /**
+             * The exact form it arrived as from another game (a Minecraft
+             * Bring copies the register row's); omitted or null = shown as
+             * itself.
+             */
+            arrivedAs?: ArrivedAs | null;
+            /**
              * Omitted = rolled for the species. `null` = genderless by
              * decree, never rolled: a server-granted identity says so for a
              * genderless species, and a local roll must not overrule it.
@@ -982,6 +988,7 @@ export class SaveService {
             ...(opts.origin ? { origin: opts.origin } : {}),
             ...(opts.vaultId ? { vaultId: opts.vaultId } : {}),
             ...(opts.acquisitionKey ? { acquisitionKey: opts.acquisitionKey } : {}),
+            ...(opts.arrivedAs ? { arrivedAs: { id: opts.arrivedAs.id, name: opts.arrivedAs.name } } : {}),
             ...(opts.registeredAt ? { registered: true, registeredAt: opts.registeredAt } : {}),
             recruitedAt: new Date().toISOString(),
         };
@@ -1461,8 +1468,19 @@ export class SaveService {
             `${id}:${target.name}`,
             await this.unlockLedger.snapshot(await this.getProfile()),
         );
-        const after = { ...before, species: target.name, dexNo: target.num };
-        await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo });
+        // The form it arrived as belongs to the species it was: a
+        // Flabébé-Blue's "Blue" says nothing about the Floette it became,
+        // and the travel core clears it on any species change too.
+        const { arrivedAs: _formerForm, ...rest } = before;
+        const after: PmdRosterEntry = { ...rest, species: target.name, dexNo: target.num };
+        if (before.arrivedAs) {
+            await doc.incrementalModify(stored => {
+                const { arrivedAs: _dropped, ...kept } = stored;
+                return { ...kept, species: after.species, dexNo: after.dexNo };
+            });
+        } else {
+            await doc.incrementalPatch({ species: after.species, dexNo: after.dexNo });
+        }
         this.rosterIdentity.publish({ before, after });
         return after;
     }

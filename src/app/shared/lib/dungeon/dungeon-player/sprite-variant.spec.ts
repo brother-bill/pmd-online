@@ -118,6 +118,39 @@ describe('pickSpriteVariant', () => {
     });
 });
 
+/** Unown (0201) as the live CDN serves it (2026-11-05): a letter per form, each with its shiny. */
+const UNOWN = [
+    v('0000', '0000'),
+    v('0000/0001', 'Shiny'),
+    v('0001', 'B'),
+    v('0001/0001', 'B_Shiny'),
+    v('0026', 'Exclamation'),
+    v('0026/0001', 'Exclamation_Shiny'),
+];
+
+/** Flabébé (0669) with the Blue form's shiny missing. */
+const FLABEBE = [v('0000', '0000'), v('0000/0001', 'Shiny'), v('0003', 'Blue')];
+
+describe('pickSpriteVariant — the form it arrived as', () => {
+    it("picks the arrived form by SpriteCollab's form number, and its shiny for a shiny", () => {
+        expect(pickSpriteVariant(UNOWN, { form: '0001' })?.id).toBe('0001');
+        expect(pickSpriteVariant(UNOWN, { form: '0026', shiny: true })?.id).toBe('0026/0001');
+    });
+
+    it('keeps the form when only the shiny recolour is missing', () => {
+        expect(pickSpriteVariant(FLABEBE, { form: '0003', shiny: true })?.id).toBe('0003');
+    });
+
+    it("draws the species' own coat when the manifest lacks the form — never another dex's sprite", () => {
+        expect(pickSpriteVariant(VENUSAUR, { form: '0002' })).toBeUndefined();
+        expect(pickSpriteVariant(VENUSAUR, { form: '0002', shiny: true })?.id).toBe('0000/0001');
+    });
+
+    it('a mega the leader evolved into wins over the form', () => {
+        expect(pickSpriteVariant(CHARIZARD, { form: '0003', mega: 'Mega-X' })?.id).toBe('0001');
+    });
+});
+
 describe('spriteVariantFor — the roster entry is the one source', () => {
     const charizard = { species: 'Charizard', heldItem: 'charizardite_x', moves: ['Ember'] };
 
@@ -134,6 +167,25 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
             mega: 'Mega-X',
         });
         expect(spriteVariantFor(charizard, 'evolved')).toEqual({ mega: 'Mega-X' });
+    });
+
+    it('carries the form a Minecraft arrival came as, beside its coat', () => {
+        expect(spriteVariantFor({ species: 'Unown', arrivedAs: { name: 'Unown-B' } })).toEqual({ form: '0001' });
+        expect(spriteVariantFor({ species: 'Flabébé', shiny: true, arrivedAs: { name: 'Flabébé-Blue' } })).toEqual({
+            shiny: true,
+            form: '0003',
+        });
+    });
+
+    it('no form for a battle state, another species, or a form with no art', () => {
+        const venusaur = { species: 'Venusaur', heldItem: 'venusaurite', moves: [] };
+        expect(spriteVariantFor({ ...venusaur, arrivedAs: { name: 'Venusaur-Mega' } })).toEqual({});
+        // Its stone still megas it in a fight, as any Venusaur's does.
+        expect(spriteVariantFor({ ...venusaur, arrivedAs: { name: 'Venusaur-Mega' } }, 'held-stone')).toEqual({
+            mega: 'Mega',
+        });
+        expect(spriteVariantFor({ species: 'Floette', arrivedAs: { name: 'Flabébé-Blue' } })).toEqual({});
+        expect(spriteVariantFor({ species: 'Pikachu', arrivedAs: { name: 'Pikachu-Alola-Bias' } })).toEqual({});
     });
 
     it("the leader's rule covers Rayquaza's move-gated mega; an ally's does not", () => {
@@ -168,6 +220,10 @@ describe('spriteVariantKey', () => {
             spriteVariantKey({ mega: 'Mega-Y' }),
             // a fixed NPC coat must never share a manager with the base coat
             spriteVariantKey({ variantId: '0001' }),
+            // an arrived form is a coat of its own, shiny or not
+            spriteVariantKey({ form: '0001' }),
+            spriteVariantKey({ shiny: true, form: '0001' }),
+            spriteVariantKey({ form: '0026' }),
         ];
         expect(keys[0]).toBe('');
         expect(new Set(keys).size).toBe(keys.length);

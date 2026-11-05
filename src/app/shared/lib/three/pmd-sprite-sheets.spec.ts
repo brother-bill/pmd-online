@@ -43,6 +43,11 @@ const manifest = {
             metadata: { id: '0001', name: 'Shiny', path: 'shiny', is_shiny: true },
             animations: { Idle: anim('Idle') },
         },
+        // A form, never a coat: only an arrived `form` asks for it.
+        '0006': {
+            metadata: { id: '0006', name: 'Libre', path: 'libre', is_shiny: false },
+            animations: { Idle: anim('Idle') },
+        },
     },
 };
 
@@ -141,6 +146,16 @@ describe('PmdSpriteSheets', () => {
         const sheet = await sheets.load('0025', ['Idle'], { shiny: true });
         expect(sheet.variantId).toBe('0001');
         expect(requested.some(u => u.includes('/shiny/Idle-Anim.png'))).toBe(true);
+    });
+
+    it('draws the form a Pokémon arrived as when the manifest has it, its base when not', async () => {
+        const { sheets, requested } = fakeCdn();
+        const libre = await sheets.load('0025', ['Idle'], { form: '0006' });
+        expect(libre.variantId).toBe('0006');
+        expect(requested.some(u => u.includes('/libre/Idle-Anim.png'))).toBe(true);
+        // Its own cache entry: the plain Pikachu beside it is not drawn Libre.
+        expect((await sheets.load('0025', ['Idle'])).variantId).toBe('0000');
+        expect((await sheets.load('0025', ['Idle'], { form: '0009' })).variantId).toBe('0000');
     });
 
     it('caches per registry: the same ask is one fetch', async () => {

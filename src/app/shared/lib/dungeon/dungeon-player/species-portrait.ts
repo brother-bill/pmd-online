@@ -1,4 +1,5 @@
 import { getPMDSpriteInfo, portraitVariantsFor } from '../../pokemon-data';
+import type { ArrivedFormName } from '../../pokemon-data';
 import type { PortraitLoaderService, PortraitVariant } from './portrait-loader.service';
 
 /** The slice of `PortraitLoaderService` a static species portrait needs. */
@@ -7,9 +8,15 @@ export type SpeciesPortraitSource = Pick<
     'getManifest' | 'preloadTraits' | 'buildImageUrl'
 >;
 
-/** What the portrait shows beyond the species: today, only the coat. */
+/** What the portrait shows beyond the species: the coat, and the form it arrived as. */
 export interface SpeciesPortraitOptions {
     shiny?: boolean;
+    /**
+     * The form it arrived as from another game (`arrivedAs` on a roster
+     * entry or a traveller): its SpriteCollab form when there is one
+     * (`arrivedFormVariant`), else the species' own portrait.
+     */
+    arrivedAs?: ArrivedFormName | null;
 }
 
 /**
@@ -52,8 +59,9 @@ export function speciesArtKey(status: SpeciesArtStatus): string {
 
 /**
  * One static portrait for a species, as an `<img>` URL: its forme's variant
- * (`portraitVariantsFor`: Squawkabilly-Blue is portraits/0931/0001/, and a
- * shiny prefers 0001/0001), its `Normal` face (else its first), decoded
+ * (`portraitVariantsFor`: Squawkabilly-Blue is portraits/0931/0001/, an
+ * Unown that arrived as Unown-B is portraits/0201/0001/, and a shiny
+ * prefers 0001/0001), its `Normal` face (else its first), decoded
  * before the URL is handed back so the picture never pops in half-drawn.
  *
  * Found by DEX NUMBER, whatever the sprites: a species with no overworld

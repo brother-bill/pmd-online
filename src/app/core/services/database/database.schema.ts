@@ -102,7 +102,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 9,
+    version: 10,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -238,6 +238,21 @@ export const pmdRosterSchema = {
             type: 'string',
             maxLength: 36,
         },
+        /**
+         * v10: the exact form it arrived as from another game, where PMD
+         * shows it as its species (`ArrivedAs` in pmd-contracts: Minecraft's
+         * Unown B on an Unown). Absent = shown as itself, which is every
+         * Pokémon saved before this. Declared so a cloud restore
+         * (PmdRosterEntrySchema carries it) can insert it.
+         */
+        arrivedAs: {
+            type: 'object',
+            properties: {
+                id: { type: 'string', maxLength: 40 },
+                name: { type: 'string', maxLength: 64 },
+            },
+            required: ['id', 'name'],
+        },
     },
     required: [
         'id',
@@ -260,7 +275,8 @@ export const pmdRosterSchema = {
  * Every step so far is the IDENTITY: v1 pp, v2 shiny, v3 iq, v4 gender,
  * v5 statBoosts, v6 origin/vaultId/registered/registeredAt, v7
  * `heldItemSticky` (doc 30 §1.4), v8 `moveLinks` (doc 30 §1.6), v9
- * `acquisitionKey` (doc 28 §3.1.4). All
+ * `acquisitionKey` (doc 28 §3.1.4), v10 `arrivedAs` (the form a Minecraft
+ * arrival came as). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -275,6 +291,7 @@ export const pmdRosterMigrations = {
     7: (doc: unknown) => doc,
     8: (doc: unknown) => doc,
     9: (doc: unknown) => doc,
+    10: (doc: unknown) => doc,
 };
 
 /**

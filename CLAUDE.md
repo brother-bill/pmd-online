@@ -728,7 +728,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   species, and portrait 0000 is SpriteCollab's placeholder Bulbasaur
   (Squawkabilly-Blue, 2026-10-20). A Pokémon's art status ("Full art" /
   "Portrait only" / "No art yet") is `SpeciesArtNoteComponent`, fed by the
-  same lookup (`SpeciesArtCache` for a list).
+  same lookup (`SpeciesArtCache` for a list). A Minecraft arrival PMD shows
+  as its species carries `arrivedAs` (an Unown that came as Unown-B): its
+  portrait AND sprite form is `arrivedFormVariant` (`pmd-portrait.ts`, the
+  same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
+  lookups and the cache and picked up by `spriteVariantFor`; its words are
+  `arrivedAsLine`, in the row's accessible name, never art alone.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`

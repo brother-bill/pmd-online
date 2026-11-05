@@ -106,7 +106,8 @@ export function minecraftSendBlock(
  *   since the last checkpoint.
  * - **Bring** (an `arrived` deposit) adds the entry the response describes:
  *   the register uuid as its id, `origin: 'minecraft'`, sealed, the mirror's
- *   level, XP and moves, into storage.
+ *   level, XP and moves, and the form it arrived as (`arrivedAs`: an Unown B
+ *   is an Unown drawn as its B), into storage.
  * - **Cancel** (an `on-the-way` delivery the server has not claimed) adds the
  *   entry back. It never left, so it gets back the origin it had when this
  *   device sent it; a Pokémon sent from another device gets the nearest
@@ -248,6 +249,9 @@ export class MinecraftTransferService {
             xp: row.mirror?.xp ?? pmdXpForLevel(level),
             iq: row.mirror?.iq,
             statBoosts: mirrorBoosts(row.mirror),
+            // The register row's, from this answer: where PMD shows it as its
+            // species, the exact form it came as (its art and its label).
+            arrivedAs: row.arrivedAs ?? null,
             toStorage: true,
         });
         this.sync.markDirty();

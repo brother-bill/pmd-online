@@ -10078,7 +10078,8 @@
     "speciesArt": {
         "full": "Arte completo",
         "portraitOnly": "Solo retrato: aparece como Sustituto en las mazmorras hasta que SpriteCollab añada sus sprites",
-        "none": "Aún sin arte: faltan el retrato y los sprites"
+        "none": "Aún sin arte: faltan el retrato y los sprites",
+        "arrivedAs": "Se muestra como {{shown}}, llegó como {{arrived}}"
     },
     "set_out": {
         "tab": {

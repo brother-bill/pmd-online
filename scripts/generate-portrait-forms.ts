@@ -10,6 +10,12 @@
  * that dex against those names, and writes
  * src/app/shared/lib/pokemon-data/portrait-forms.generated.ts.
  *
+ * A form's number is SpriteCollab's, so it names the same form under
+ * sprites/ as under portraits/: the table places a Pokémon's sprite
+ * variant too (`arrivedFormVariant`, 2026-11-05: an Unown B from Minecraft
+ * is sprites/0201/0001/ and portraits/0201/0001/). Cosmetic formes are in
+ * it since then, for that reason.
+ *
  * The tracker is read at the SpriteCollab commit the CDN was built from
  * (`meta/versions.lock.json` on the CDN), so the table names the forms the
  * CDN actually holds. Override with SPRITECOLLAB_COMMIT=<sha>.
@@ -107,20 +113,56 @@ function hasFemale(node: TrackerNode): boolean {
     return Object.values(base?.subgroups ?? {}).some(shiny => !!shiny.subgroups?.[FEMALE]);
 }
 
+/** One forme to place: its dex number, base species, forme name, and whether it is the female forme. */
+interface Forme {
+    num: number;
+    baseSpecies: string;
+    forme: string;
+    female: boolean;
+}
+
+/**
+ * Every forme with a name: the dex's own (`Dex.species.all()`), and the
+ * cosmetic ones it leaves out of that list (Unown's letters, Flabébé's
+ * colours, Furfrou's trims: `cosmeticFormes`), which a Pokémon from
+ * Minecraft can arrive as (`arrivedAs`, species-portrait.ts). A cosmetic
+ * forme is named off its own name, since `Dex.species.get` does not resolve
+ * 'Flabébé-Blue' (its accent breaks the id).
+ */
+function allFormes(): Forme[] {
+    const formes: Forme[] = [];
+    for (const species of Dex.species.all()) {
+        if (species.num <= 0) continue;
+        if (species.forme) {
+            // A female forme (Meowstic-F, Indeedee-F) is SpriteCollab's female
+            // variant of the base form, not a form of its own. Unown-F is a letter.
+            formes.push({
+                num: species.num,
+                baseSpecies: species.baseSpecies,
+                forme: species.forme,
+                female: species.forme === 'F' && species.gender === 'F',
+            });
+        }
+        for (const cosmetic of species.cosmeticFormes ?? []) {
+            const forme = cosmetic.slice(species.name.length + 1);
+            if (cosmetic.startsWith(`${species.name}-`) && forme) {
+                formes.push({ num: species.num, baseSpecies: species.name, forme, female: false });
+            }
+        }
+    }
+    return formes;
+}
+
 const table = new Map<number, Map<string, string>>();
 let unmatched = 0;
-for (const species of Dex.species.all()) {
-    if (!species.forme || species.num <= 0) continue;
+for (const species of allFormes()) {
     const node = tracker[String(species.num).padStart(4, '0')];
     if (!node) continue;
-    // A female forme (Meowstic-F, Indeedee-F) is SpriteCollab's female
-    // variant of the base form, not a form of its own.
-    const variant =
-        species.forme === 'F'
-            ? hasFemale(node)
-                ? `${BASE_FORM}/${PLAIN}/${FEMALE}`
-                : null
-            : formFor(node, species.baseSpecies, species.forme);
+    const variant = species.female
+        ? hasFemale(node)
+            ? `${BASE_FORM}/${PLAIN}/${FEMALE}`
+            : null
+        : formFor(node, species.baseSpecies, species.forme);
     if (!variant) {
         unmatched++;
         continue;
@@ -145,8 +187,10 @@ const rows = [...table.entries()]
 const file = `/**
  * Which SpriteCollab portrait variant each @pkmn forme is drawn with, per
  * dex number: \`PORTRAIT_FORMS[931].Blue\` is '0001', so a
- * Squawkabilly-Blue's portrait is portraits/0931/0001/. A forme that is not
- * listed (and every base species) is the base form, '0000'. A female forme
+ * Squawkabilly-Blue's portrait is portraits/0931/0001/. The form number is
+ * SpriteCollab's, so it is the sprite variant too (sprites/0931/0001/), and
+ * cosmetic formes (Unown's letters, Flabébé's colours) are listed. A forme
+ * that is not listed (and every base species) is the base form, '0000'. A female forme
  * is the base form's female variant ('0000/0000/0002'), SpriteCollab's
  * form / shiny / gender path.
  *

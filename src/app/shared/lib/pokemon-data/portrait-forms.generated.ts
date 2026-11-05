@@ -1,8 +1,10 @@
 /**
  * Which SpriteCollab portrait variant each @pkmn forme is drawn with, per
  * dex number: `PORTRAIT_FORMS[931].Blue` is '0001', so a
- * Squawkabilly-Blue's portrait is portraits/0931/0001/. A forme that is not
- * listed (and every base species) is the base form, '0000'. A female forme
+ * Squawkabilly-Blue's portrait is portraits/0931/0001/. The form number is
+ * SpriteCollab's, so it is the sprite variant too (sprites/0931/0001/), and
+ * cosmetic formes (Unown's letters, Flabébé's colours) are listed. A forme
+ * that is not listed (and every base species) is the base form, '0000'. A female forme
  * is the base form's female variant ('0000/0000/0002'), SpriteCollab's
  * form / shiny / gender path.
  *
@@ -72,6 +74,7 @@ export const PORTRAIT_FORMS: Readonly<Record<number, Readonly<Record<string, str
     181: { Mega: '0001' },
     194: { Paldea: '0002' },
     199: { Galar: '0001' },
+    201: { B: '0001', C: '0002', D: '0003', E: '0004', Exclamation: '0026', F: '0005', G: '0006', H: '0007', I: '0008', J: '0009', K: '0010', L: '0011', M: '0012', N: '0013', O: '0014', P: '0015', Q: '0016', Question: '0027', R: '0017', S: '0018', T: '0019', U: '0020', V: '0021', W: '0022', X: '0023', Y: '0024', Z: '0025' },
     208: { Mega: '0001' },
     211: { Hisui: '0001' },
     212: { Mega: '0001' },
@@ -133,6 +136,7 @@ export const PORTRAIT_FORMS: Readonly<Record<number, Readonly<Record<string, str
     570: { Hisui: '0001' },
     571: { Hisui: '0001' },
     585: { Autumn: '0002', Summer: '0001', Winter: '0003' },
+    586: { Autumn: '0002', Summer: '0001', Winter: '0003' },
     618: { Galar: '0001' },
     628: { Hisui: '0001' },
     641: { Therian: '0001' },
@@ -144,7 +148,10 @@ export const PORTRAIT_FORMS: Readonly<Record<number, Readonly<Record<string, str
     649: { Burn: '0003', Chill: '0004', Douse: '0001', Shock: '0002' },
     658: { Ash: '0001' },
     666: { Archipelago: '0009', Continental: '0004', Elegant: '0006', Fancy: '0018', Garden: '0005', 'High Plains': '0010', 'Icy Snow': '0001', Jungle: '0017', Marine: '0008', Modern: '0007', Monsoon: '0013', Ocean: '0016', Pokeball: '0019', Polar: '0002', River: '0012', Sandstorm: '0011', Savanna: '0014', Sun: '0015', Tundra: '0003' },
-    670: { Eternal: '0005' },
+    669: { Blue: '0003', Orange: '0002', White: '0004', Yellow: '0001' },
+    670: { Blue: '0003', Eternal: '0005', Orange: '0002', White: '0004', Yellow: '0001' },
+    671: { Blue: '0003', Orange: '0002', White: '0004', Yellow: '0001' },
+    676: { Dandy: '0006', Debutante: '0004', Diamond: '0003', Heart: '0001', Kabuki: '0008', 'La Reine': '0007', Matron: '0005', Pharaoh: '0009', Star: '0002' },
     678: { F: '0000/0000/0002' },
     681: { Blade: '0001' },
     705: { Hisui: '0001' },
@@ -180,7 +187,7 @@ export const PORTRAIT_FORMS: Readonly<Record<number, Readonly<Record<string, str
     851: { Gmax: '0001' },
     858: { Gmax: '0001' },
     861: { Gmax: '0001' },
-    869: { 'Caramel-Swirl': '0049', Gmax: '0063', 'Lemon-Cream': '0028', 'Matcha-Cream': '0014', 'Mint-Cream': '0021', 'Rainbow-Swirl': '0056', 'Ruby-Cream': '0007', 'Ruby-Swirl': '0042' },
+    869: { 'Caramel-Swirl': '0049', Gmax: '0063', 'Lemon-Cream': '0028', 'Matcha-Cream': '0014', 'Mint-Cream': '0021', 'Rainbow-Swirl': '0056', 'Ruby-Cream': '0007', 'Ruby-Swirl': '0042', 'Salted-Cream': '0035' },
     875: { Noice: '0001' },
     876: { F: '0000/0000/0002' },
     877: { Hangry: '0001' },

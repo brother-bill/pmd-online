@@ -548,6 +548,100 @@ describe('TravellingPokemonPaneComponent', () => {
             });
         });
 
+        /**
+         * A Cobblemon form the species catalogue lacks travels as its species
+         * with `arrivedAs` naming the form (pmd-contracts' travel
+         * `originalForm`). Its portrait is the form's, and the row SAYS so in
+         * words: in the action's accessible name (what a screen reader reads
+         * when the keyboard lands on the row) and in the info line.
+         */
+        describe('a traveller shown as its species, that arrived as another form', () => {
+            const ARRIVED_AS_LINE = 'speciesArt.arrivedAs {"shown":"Unown","arrived":"Unown-B"}';
+            const UNOWN_B = traveller({
+                registerId: 'reg-unown',
+                transferId: 'tx-unown',
+                species: 'Unown',
+                dexNo: 201,
+                level: 10,
+                pmdLevel: 10,
+                levelCapped: false,
+                nickname: null,
+                arrivedAs: { id: 'unownb', name: 'Unown-B' },
+            });
+            const plain = (path: string) => ({ id: path, path, traits: ['Normal'] });
+
+            beforeEach(() => {
+                manifests['0201'] = {
+                    id: '0201',
+                    default_variant: '0000',
+                    variants: { '0000': plain('0000'), '0001': plain('0001') },
+                };
+            });
+
+            it("shows the form's portrait, not the plain species'", async () => {
+                const el = await render(linked([UNOWN_B]));
+                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                    'https://cdn.test/portraits/0201/0001/Normal.png',
+                );
+            });
+
+            it("puts the line in the row's accessible name, reached by keyboard focus", async () => {
+                const el = await render(linked([UNOWN_B]));
+                const [bring] = rowButtons(el);
+                expect(bring.getAttribute('aria-label')).toBe(
+                    `minecraftTravel.action.bringAria {"name":"Unown"} (transfer.origin.minecraft) — ${ARRIVED_AS_LINE}`,
+                );
+                // The row's one control is in the tab order, so Tab lands on it
+                // and a screen reader announces that name.
+                expect(bring.tabIndex).toBe(0);
+                bring.focus();
+                expect(document.activeElement).toBe(bring);
+            });
+
+            it('shows the line as text in the info line, not as an icon or a colour', async () => {
+                const el = await render(linked([UNOWN_B]));
+                const info = el.querySelector('.info')!;
+                expect(info.textContent).toContain(ARRIVED_AS_LINE);
+                expect(info.closest('[aria-hidden="true"]')).toBeNull();
+            });
+
+            it('says it on the Bring here confirm too', async () => {
+                minecraft.bring.mockResolvedValue({ ok: true, entry: null, traveller: null });
+                const el = await render(linked([UNOWN_B]));
+                rowButtons(el)[0].click();
+                await settle();
+                expect(confirm).toHaveBeenCalledWith(
+                    expect.objectContaining({ note: expect.stringContaining(ARRIVED_AS_LINE) }),
+                );
+            });
+
+            it('says nothing of the kind for a traveller shown as itself', async () => {
+                const el = await render(linked([{ ...UNOWN_B, arrivedAs: null }]));
+                expect(rowButtons(el)[0].getAttribute('aria-label')).not.toContain('speciesArt.arrivedAs');
+                expect(el.querySelector('.info')!.textContent).not.toContain('speciesArt.arrivedAs');
+                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                    'https://cdn.test/portraits/0201/0000/Normal.png',
+                );
+            });
+
+            it('names it on a roster entry in the Send picker as well', async () => {
+                vi.spyOn(TestBed.inject(SaveService), 'getRoster').mockResolvedValue([
+                    entry({ id: 'unown', species: 'Unown', dexNo: 201, arrivedAs: { id: 'unownb', name: 'Unown-B' } }),
+                ]);
+                const el = await render(linked([]));
+                sendButton(el)!.click();
+                await settle();
+                const [send] = rowButtons(el);
+                expect(send.getAttribute('aria-label')).toBe(
+                    `minecraftTravel.action.sendAria {"name":"Unown"} — ${ARRIVED_AS_LINE}`,
+                );
+                expect(el.querySelector('.info')!.textContent).toContain(ARRIVED_AS_LINE);
+                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                    'https://cdn.test/portraits/0201/0001/Normal.png',
+                );
+            });
+        });
+
         it('says why, and asks nobody, when the Pokémon is in Minecraft', async () => {
             const el = await render(linked([IN_MINECRAFT]));
             rowButtons(el)[0].click();

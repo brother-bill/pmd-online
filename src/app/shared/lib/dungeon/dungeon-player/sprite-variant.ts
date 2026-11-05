@@ -1,5 +1,5 @@
-import { megaEligibility, resolveMega } from '../../pokemon-data';
-import type { MegaForme } from '../../pokemon-data';
+import { arrivedFormVariant, megaEligibility, resolveMega } from '../../pokemon-data';
+import type { ArrivedFormName, MegaForme } from '../../pokemon-data';
 import type { PokemonVariant } from './pokemon-sprite-manager';
 
 /**
@@ -30,6 +30,13 @@ export interface SpriteVariant {
      * sprite drawn through it.
      */
     variantId?: string;
+    /**
+     * The SpriteCollab form it arrived as from another game ('0001': an
+     * Unown B from Minecraft, `arrivedFormVariant`), drawn in place of the
+     * species' base form when the manifest has it. Part of
+     * `spriteVariantKey`, like the coat.
+     */
+    form?: string;
 }
 
 /**
@@ -54,6 +61,8 @@ export interface SpriteVariantSource {
     shiny?: boolean;
     heldItem?: string | null;
     moves?: readonly string[];
+    /** The form it arrived as from another game (`PmdRosterEntry.arrivedAs`). */
+    arrivedAs?: ArrivedFormName | null;
 }
 
 /** The mega forme `entry` fights and renders in under `rule`, if any. */
@@ -67,12 +76,20 @@ export function megaFormeFor(
         : megaEligibility(entry.species, entry.heldItem, entry.moves);
 }
 
-/** A roster Pokémon's coat: its shiny flag, plus its mega forme under `rule`. */
+/**
+ * A roster Pokémon's coat: its shiny flag, its mega forme under `rule`, and
+ * the form it arrived as (`arrivedFormVariant`: none for a battle state,
+ * whatever `rule` says, since PMD plays it as its species).
+ */
 export function spriteVariantFor(
     entry: SpriteVariantSource | null | undefined,
     rule: MegaRule = 'never',
 ): SpriteVariant {
-    return spriteVariant(entry?.shiny === true, megaFormeFor(entry, rule)?.forme);
+    const form = entry ? arrivedFormVariant(entry.species, entry.arrivedAs) : null;
+    return {
+        ...spriteVariant(entry?.shiny === true, megaFormeFor(entry, rule)?.forme),
+        ...(form ? { form } : {}),
+    };
 }
 
 /**
@@ -105,13 +122,14 @@ function spriteVariant(shiny: boolean, mega: string | undefined): SpriteVariant 
 
 /**
  * The coat as a key suffix: '' for the base coat, else `:shiny`,
- * `:mega:<forme>` or `:shiny:mega:<forme>`. It is the loader's cache-key
+ * `:mega:<forme>` or `:shiny:mega:<forme>`, then `:v:<id>` and
+ * `:form:<form>` when set. It is the loader's cache-key
  * suffix (a shiny and a normal manager must never be shared — a manager's
  * variant is mutable and every sprite on it repaints) and the ghost
  * signature a changed coat rebuilds on.
  */
 export function spriteVariantKey(variant: SpriteVariant | undefined): string {
-    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}`;
+    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}${variant?.form ? `:form:${variant.form}` : ''}`;
 }
 
 /** What a manifest variant IS, read off its name (see `variantTraits`). */
@@ -159,6 +177,12 @@ export function variantTraits(variant: Pick<PokemonVariant, 'name'>): SpriteVari
  * player recognises. A mega asks for its own letter first and takes any
  * mega after that (a Charizard with only Mega X art still towers). Gendered
  * and other-form variants are never picked: a coat is not a form change.
+ *
+ * The one form that is picked is the one it ARRIVED as (`want.form`), by
+ * SpriteCollab's form number, which is the manifest key ('0001',
+ * '0001/0001' for its shiny): an Unown B, a Flabébé-Blue. A manifest without
+ * that form draws the species' own base (the nearest art there is), shiny
+ * or not; it never borrows another dex's sprite.
  */
 export function pickSpriteVariant(
     variants: readonly PokemonVariant[],
@@ -168,7 +192,7 @@ export function pickSpriteVariant(
         const exact = variants.find(variant => variant.id === want.variantId);
         if (exact) return exact;
     }
-    if (!want?.shiny && !want?.mega) return undefined;
+    if (!want?.shiny && !want?.mega && !want?.form) return undefined;
     const plain = variants
         .map(variant => ({ variant, traits: variantTraits(variant) }))
         .filter(({ traits }) => !traits.female && !traits.otherForm);
@@ -181,6 +205,11 @@ export function pickSpriteVariant(
         const megas = lettered.length > 0 ? lettered : plain.filter(({ traits }) => traits.mega);
         const mega = (want.shiny ? find(true, true, megas) : undefined) ?? find(true, false, megas);
         if (mega) return mega;
+    }
+    if (want.form) {
+        const byId = (id: string) => variants.find(variant => variant.id === id);
+        const form = (want.shiny ? byId(`${want.form}/0001`) : undefined) ?? byId(want.form);
+        if (form) return form;
     }
     return want.shiny ? find(false, true) : undefined;
 }

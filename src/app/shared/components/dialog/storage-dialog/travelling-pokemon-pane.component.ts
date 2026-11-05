@@ -39,6 +39,7 @@ import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-ove
 import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
 import { SpeciesArtCache } from '../../species-art-note/species-art-cache';
 import { speciesArtKey } from '../../../lib/dungeon/dungeon-player/species-portrait';
+import { arrivedAsLine } from '../../species-art-note/arrived-as-line';
 import {
     TRAVELLING_FILTERS,
     readTravellingFilter,
@@ -127,7 +128,7 @@ interface Candidate {
             @let row = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
                 <span class="portrait-cell" aria-hidden="true">
-                    @if (art.url(row.entry.species, row.entry.shiny === true); as url) {
+                    @if (art.url(row.entry.species, row.entry.shiny === true, row.entry.arrivedAs); as url) {
                     <img class="portrait" [src]="url" alt="" />
                     } @else {
                     <span class="portrait placeholder">?</span>
@@ -289,7 +290,7 @@ interface Candidate {
             @let row = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
                 <span class="portrait-cell" aria-hidden="true">
-                    @if (art.url(row.mon.species, row.mon.shiny); as url) {
+                    @if (art.url(row.mon.species, row.mon.shiny, arrivedAsOf(row)); as url) {
                     <img class="portrait" [src]="url" alt="" />
                     } @else {
                     <span class="portrait placeholder">?</span>
@@ -697,6 +698,8 @@ export class TravellingPokemonPaneComponent implements OnInit {
         const row = this.cursorRow();
         if (!row) return '';
         const parts = [this.describe(row)];
+        const arrived = this.arrivedLine(row);
+        if (arrived) parts.push(arrived);
         const blocked = this.blockedText(row);
         if (blocked) parts.push(blocked);
         return parts.join(' — ');
@@ -705,7 +708,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
     /** The cursor Pokémon's art status, for the line under the info. */
     protected readonly cursorArt = computed(() => {
         const row = this.cursorRow();
-        return row ? this.art.status(row.mon.species, row.mon.shiny) : null;
+        return row ? this.art.status(row.mon.species, row.mon.shiny, this.arrivedAsOf(row)) : null;
     });
 
     /** The cursor candidate's art status. */
@@ -713,7 +716,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
         const rows = this.candidates();
         if (rows.length === 0) return null;
         const { entry } = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
-        return this.art.status(entry.species, entry.shiny === true);
+        return this.art.status(entry.species, entry.shiny === true, entry.arrivedAs);
     });
 
     /** The cursor candidate in full, and why it cannot go if it cannot. */
@@ -722,6 +725,8 @@ export class TravellingPokemonPaneComponent implements OnInit {
         if (rows.length === 0) return '';
         const row = rows[Math.min(this.list()?.cursor() ?? 0, rows.length - 1)];
         const parts = [this.describeEntry(row.entry)];
+        const arrived = arrivedAsLine(this.t.bind(this), row.entry.species, row.entry.arrivedAs);
+        if (arrived) parts.push(arrived);
         if (row.block) parts.push(this.blockText(row));
         return parts.join(' — ');
     });
@@ -817,6 +822,16 @@ export class TravellingPokemonPaneComponent implements OnInit {
         return row.mon.species;
     }
 
+    /** The form a Minecraft traveller arrived as, where PMD shows it as its species; brobot's never differ. */
+    protected arrivedAsOf(row: TravellingRow): MinecraftTraveller['arrivedAs'] {
+        return row.counter === 'minecraft' ? (row.mon.arrivedAs ?? null) : null;
+    }
+
+    /** "Shown as Unown, arrived as Unown-B", or '' (`arrivedAsLine`). */
+    private arrivedLine(row: TravellingRow): string {
+        return arrivedAsLine(this.t.bind(this), row.mon.species, this.arrivedAsOf(row));
+    }
+
     /** "Lv 100 (Lv 150 in brobot / Minecraft)" when the cap applies, else "Lv 42". */
     protected levelText(row: TravellingRow): string {
         if (row.counter === 'brobot') {
@@ -882,7 +897,10 @@ export class TravellingPokemonPaneComponent implements OnInit {
             : this.t('minecraftTravel.action.bring');
     }
 
-    /** The action, then where the Pokémon is from, then why it cannot run if it cannot. */
+    /**
+     * The action, then where the Pokémon is from, then what it arrived as
+     * when PMD shows it as its species, then why it cannot run if it cannot.
+     */
     protected actionAria(row: TravellingRow): string {
         const origin = this.originLabel(row.origin);
         if (row.counter === 'brobot') {
@@ -896,13 +914,15 @@ export class TravellingPokemonPaneComponent implements OnInit {
         }
         const mon = row.mon;
         const name = this.displayName(row);
+        const arrived = this.arrivedLine(row);
+        const from = arrived ? `(${origin}) — ${arrived}` : `(${origin})`;
         switch (mon.state) {
             case 'arrived':
-                return `${this.t('minecraftTravel.action.bringAria', { name })} (${origin})`;
+                return `${this.t('minecraftTravel.action.bringAria', { name })} ${from}`;
             case 'on-the-way':
-                return `${this.t('minecraftTravel.action.cancelAria', { name })} (${origin})`;
+                return `${this.t('minecraftTravel.action.cancelAria', { name })} ${from}`;
             default:
-                return `${this.t('minecraftTravel.action.inMinecraftAria', { name })} (${origin}) — ${this.minecraftStateInfo(mon)}`;
+                return `${this.t('minecraftTravel.action.inMinecraftAria', { name })} ${from} — ${this.minecraftStateInfo(mon)}`;
         }
     }
 
@@ -912,7 +932,8 @@ export class TravellingPokemonPaneComponent implements OnInit {
 
     protected sendAria(row: Candidate): string {
         const label = this.t('minecraftTravel.action.sendAria', { name: row.entry.species });
-        return row.block ? `${label} — ${this.blockText(row)}` : label;
+        const arrived = arrivedAsLine(this.t.bind(this), row.entry.species, row.entry.arrivedAs);
+        return [label, arrived, row.block ? this.blockText(row) : ''].filter(Boolean).join(' — ');
     }
 
     /** Name, shiny and gender in words, the level, where it is from and where it is. */
@@ -1041,7 +1062,9 @@ export class TravellingPokemonPaneComponent implements OnInit {
         }
         const name = this.displayName(row);
         const bringing = mon.state === 'arrived';
-        const artStatus = this.art.status(mon.species, mon.shiny);
+        const artStatus = this.art.status(mon.species, mon.shiny, mon.arrivedAs);
+        const arrived = this.arrivedLine(row);
+        const note = [artStatus ? this.t(speciesArtKey(artStatus)) : '', arrived].filter(Boolean).join(' · ');
         const confirmed = await this.dialogs.confirm(
             bringing
                 ? {
@@ -1052,7 +1075,7 @@ export class TravellingPokemonPaneComponent implements OnInit {
                               : 'minecraftTravel.confirm.bringBody',
                           { name, level: mon.pmdLevel, full: mon.level },
                       ),
-                      ...(artStatus ? { note: this.t(speciesArtKey(artStatus)) } : {}),
+                      ...(note ? { note } : {}),
                       confirmLabel: this.t('minecraftTravel.action.bring'),
                       cancelLabel: this.t('minecraftTravel.confirm.no'),
                       defaultTo: 'cancel',
@@ -1102,7 +1125,9 @@ export class TravellingPokemonPaneComponent implements OnInit {
         ]);
         this.unregisteredCount.set(roster.length - registered.length);
         this.picking.set(true);
-        void this.art.load(registered.map(entry => ({ species: entry.species, shiny: entry.shiny === true })));
+        void this.art.load(
+            registered.map(entry => ({ species: entry.species, shiny: entry.shiny === true, arrivedAs: entry.arrivedAs })),
+        );
     }
 
     protected closePicker(): void {
