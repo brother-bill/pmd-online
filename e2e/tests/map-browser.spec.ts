@@ -3,8 +3,8 @@ import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import type { Page } from '@playwright/test';
 
 /**
- * Settings → Developer → Map browser (owner, 2026-10-22): one preview of
- * each kind of map, and Return, with the save unchanged at the end.
+ * Settings → Developer → Map browser (owner, 2026-10-22): a chain of
+ * previews, and Return, with the save unchanged at the end.
  *
  * What only a browser shows is the seam: the developer gate read off the
  * live URL (`?dev`), the Settings row, the dialog, the banner, each real
@@ -21,14 +21,20 @@ import type { Page } from '@playwright/test';
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hook via window inside each callback, never via a Node-scope helper.
 
-/** One previewable row per kind, and the scene its preview stands in. */
+/**
+ * Three previewable rows, and the scene each preview stands in: a camp (a
+ * PlotScene over the real save), the beach cold open (a story scene) and a
+ * boss arena (the browser's own MapPreviewScene). Until 2026-11-05 it was one
+ * of each of six kinds; the other three (a district, a home room, a Friend
+ * Area zone) are entered by their own specs, every row's route is
+ * `map-preview-registry.spec.ts`, and the restore after any preview is
+ * `map-preview.service.spec.ts`. Three is still a chain of previews, Browse
+ * between them, then Return.
+ */
 const PREVIEWS: readonly { id: string; scene: string }[] = [
-    { id: 'town:guild-grounds', scene: 'DistrictNorthScene' },
     { id: 'camps:snow', scene: 'PlotScene' },
-    { id: 'interiors:home-room', scene: 'HomeRoomScene' },
     { id: 'cutscene:beach', scene: 'BeachIntroScene' },
     { id: 'boss:mt-thunder', scene: 'MapPreviewScene' },
-    { id: 'other:waterfall-lake', scene: 'ZoneScene' },
 ];
 
 function exportSave(page: Page): Promise<Record<string, unknown>> {
@@ -59,7 +65,7 @@ async function openSettingsMapBrowser(page: Page): Promise<void> {
 }
 
 test.describe('the developer map browser', () => {
-    test('previews one map of each kind, returns, and the save is unchanged', async ({ game }) => {
+    test('previews a camp, a cutscene and a boss arena, returns, and the save is unchanged', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await setDevQuery(page, true);

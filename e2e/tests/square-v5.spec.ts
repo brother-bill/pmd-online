@@ -1,9 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { HUB_ENTRY_BEATS } from '../helpers/boot';
 import { test, expect } from '../helpers/fixtures';
-import { leanInto } from '../helpers/walk';
 import { closeDialog } from '../helpers/close-dialog';
 
 /**
@@ -22,11 +20,17 @@ import { closeDialog } from '../helpers/close-dialog';
  * plaza lamp), served by `page.route` from a host that does not exist,
  * through the `?square-v5-base` folder rule, so the pixels it measures do
  * not move with the art: Kangaskhan standing in FRONT of the storage it
- * keeps, the night as a light map that lights the leader under a lamp, the
- * windows coming on, the sleeper, the shipped square's whole cast
- * standing in it, the shiny Psyduck included, and a walk right from the
- * west exit across the west bridge's deck. The keepers, townsfolk and
- * sleeper are CDN sprites, so both need the assets like every square spec.
+ * keeps, the night as a light map that lights the leader under a lamp (on
+ * the real canvas's pixels), the windows coming on, and the sleeper. The
+ * keepers and sleeper are CDN sprites, so both need the assets like every
+ * square spec.
+ *
+ * Trimmed 2026-11-05 (owner-approved test audit): it also re-entered the
+ * shipped square to read its cast, checked the same cast standing in v5
+ * (the shiny Psyduck in its coat) and walked the west bridge. The cast is
+ * `square-v5-layout.spec.ts` ("the whole cast stands on v5…") and the
+ * bridge `square-v5-reach.spec.ts` ("from the west exit, holding right
+ * alone crosses the west bridge…"), both against the shipped data.
  *
  * The RULES (the contract, depth by foot row, the light map's maths, the
  * window schedule, the plants' motion, the roster) are unit specs beside
@@ -58,17 +62,9 @@ interface HubStations {
     promptReady: boolean;
 }
 
-interface TownsfolkReport {
-    layout: string;
-    expected: string[];
-    standing: { id: string; shiny: boolean }[];
-}
-
 // NOTE: page.evaluate callbacks serialize into the browser — reference the
 // hooks via window inside each callback.
 const report = (page: Page): Promise<V5Report | null> => page.evaluate(() => (window as any).__pmdTestApi.squareV5());
-const townsfolk = (page: Page): Promise<TownsfolkReport | null> =>
-    page.evaluate(() => (window as any).__pmdTestApi.squareTownsfolk());
 const hubStations = (page: Page): Promise<HubStations | null> => page.evaluate(() => (window as any).__pmdTestApi.hubStations());
 
 /** The live contract every player's square is built from. */
@@ -202,30 +198,13 @@ test.describe('square v5, the default square', () => {
 });
 
 test.describe('square v5: depth and the night, on the fixture', () => {
-    // The shiny Psyduck joins the square once act 1 is complete; the square
-    // reads the beats at create time, hence the rebuild.
-    test.use({
-        contextOptions: { reducedMotion: 'no-preference' },
-        resetOptions: { beats: [...HUB_ENTRY_BEATS, 'act1.complete'], rebuild: true },
-    });
+    test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-    test('Kangaskhan in front of its storage, a lamp lighting the leader, the windows on, the whole cast, the west bridge', async ({ game }) => {
+    test('Kangaskhan in front of its storage, a lamp lighting the leader, the windows on', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets();
         await serveFixture(page);
         try {
-            // The shipped square's cast first (the fallback v5 replaces): who
-            // the story stands up today.
-            await page.evaluate(() => (window as any).__pmdTestApi.useSquare('shipped'));
-            expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
-            await expect(async () => {
-                const shipped = await townsfolk(page);
-                expect(shipped?.layout).toBe('shipped');
-                expect(shipped?.standing.length).toBe(shipped?.expected.length);
-            }).toPass({ timeout: 30_000 });
-            const shippedCast = (await townsfolk(page))!.expected;
-            expect(shippedCast).toContain('cultivator-student-shiny');
-
             await page.evaluate(base => (window as any).__pmdTestApi.useSquare('v5', base), ART);
             expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
             await expect(async () => {
@@ -247,15 +226,6 @@ test.describe('square v5: depth and the night, on the fixture', () => {
             const kangaskhan = v5.stations.find(station => station.key === 'storage')!;
             expect(kangaskhan.depth!).toBeGreaterThan(storage.depth);
             expect(counter.depth).toBeGreaterThan(kangaskhan.depth!);
-
-            // The same cast as the shipped square, the shiny Psyduck in its coat.
-            await expect(async () => {
-                const cast = await townsfolk(page);
-                expect(cast?.layout).toBe('v5');
-                expect(cast?.expected).toEqual(shippedCast);
-                expect(cast?.standing.map(row => row.id)).toEqual(shippedCast);
-                expect(cast?.standing.find(row => row.id === 'cultivator-student-shiny')?.shiny).toBe(true);
-            }).toPass({ timeout: 30_000 });
 
             // Night: the map is drawn, every lamp and the window on.
             await page.evaluate(() => (window as any).__pmdLighting.setHour(22));
@@ -281,19 +251,6 @@ test.describe('square v5: depth and the night, on the fixture', () => {
             // Noon: the map hides (a white multiply is the art itself).
             await page.evaluate(() => (window as any).__pmdLighting.setHour(10));
             await expect.poll(async () => (await report(page))?.night?.lightMap.visible).toBe(false);
-
-            // The west bridge (owner 2026-10-24: coming from base camp and
-            // walking right, its collider stopped him short of the planks).
-            // From where the west exit lands a walker (`v4ReturnSpawn`:
-            // (36,314), facing right), holding right and nothing else
-            // crosses the deck on Arcade's own bodies: the walker comes to
-            // rest only well past the river (x 120..175), on the row it
-            // started on. `square-v5-reach.spec.ts` walks every row.
-            await place(page, 36, 314);
-            await expect.poll(async () => (await report(page))?.leader?.y).toBe(314);
-            const crossed = await leanInto(page, 'ArrowRight', 'west bridge, right only');
-            expect(crossed.x).toBeGreaterThan(200);
-            expect(crossed.y).toBe(314);
         } finally {
             await page.evaluate(() => {
                 (window as any).__pmdLighting?.clear();

@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { enterBossFloor } from '../helpers/boot';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 
@@ -25,13 +25,17 @@ interface ArenaApi {
     getStoryRecord(): Promise<{ choices: Record<string, string> } | null>;
 }
 
-// Two boss-floor entries, in this order: the missing-art case, then one
-// arena's painting and its ambience's motion, which also carries the Moltres
-// choice, so Mt. Blaze's genuine floor is entered once for all three. The
-// painting was Mt. Thunder's own entry until 2026-10-18 (78s of CI run
-// 39088928612, the suite's slowest test after the cold open, for a second
-// read of the same boss route); which arena shows it is the unit tables'
-// business, as below. What the arenas used to
+// One boss-floor entry: one arena's painting and its ambience's motion,
+// which also carries the Moltres choice, so Mt. Blaze's genuine floor is
+// entered once for both. The painting was Mt. Thunder's own entry until
+// 2026-10-18 (78s of CI run 39088928612, for a second read of the same boss
+// route). A missing-art entry (the painting's GET aborted, the floor still
+// playable on its tiles) was a second test here until 2026-11-05; that
+// fallback is boss-arena-backdrop.spec.ts ("leaves tiles alone for an
+// unmapped dungeon or a failed art request") and
+// core/scenes/dungeon/boss-arena-ambience.spec.ts ("reaches turn setup while
+// decorative sidecars never settle"). Which arena shows it is the unit
+// tables' business, as below. What the arenas used to
 // prove here is engine-side and lives in unit tables: each arena's
 // presentation, crop and object depth, and where its leader stands and draws,
 // in boss-arena-backdrop.spec.ts (the crop is the fixed room's cover crop of
@@ -116,32 +120,6 @@ async function sampleObject(page: Page, identity: ObjectIdentity) {
         return { frame: api.phaserLoop()?.frame ?? -1, object: object ?? null };
     }, identity);
 }
-
-// This must precede every successful painting load in this serial file. A warm
-// TextureManager entry would bypass the route and MUST fail the request proof.
-test('missing native boss art leaves the real boss floor playable with its tile fallback', async ({ game }) => {
-    await game.skipWithoutAssets();
-    const page = game.page;
-    const pattern = '**/feature/zone/mt-blaze.png*';
-    let aborted = 0;
-    const abortPainting = async (route: Route) => {
-        if (route.request().method() === 'GET' && new URL(route.request().url()).pathname.endsWith('/feature/zone/mt-blaze.png')) {
-            await route.abort('failed'); aborted++;
-        } else await route.continue();
-    };
-    await page.route(pattern, abortPainting);
-    try {
-        await enterBossFloor(page, 'mt-blaze', 3218);
-        await expect.poll(() => aborted, 'the actual native-painting GET was aborted').toBeGreaterThan(0);
-        await expect(page.locator('app-story-text-dialog')).toBeVisible();
-        await advanceBossIntro(page);
-        const rendered = await observation(page);
-        expect(rendered).toMatchObject({ state: 'failed', slug: 'mt-blaze', presentation: null });
-        expect(rendered?.objects).toEqual([]);
-        expect(rendered?.actors).toHaveLength(1);
-        expect(await introComplete(page)).toBe(true);
-    } finally { await page.unroute(pattern, abortPainting); }
-});
 
 // Both sides' records, challenges and outros are moltres-encounter.spec.ts;
 // the browser proves one real reply reaches the save and the real fight, on

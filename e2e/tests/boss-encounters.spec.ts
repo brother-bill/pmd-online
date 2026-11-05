@@ -1,5 +1,5 @@
 import { test, expect } from '../helpers/fixtures';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { enterBossFloor } from '../helpers/boot';
 import { advanceReadyLine } from '../helpers/tutorial-story';
 
@@ -62,120 +62,17 @@ test.describe('first-visit boss encounters', () => {
     });
 });
 
-const CORRECT_OPTIONS: Readonly<Record<string, number>> = {
-    awakening: 1, savings: 2, woods: 0, memory: 1,
-    fire: 2, water: 0, electric: 1, ghost: 2,
-};
-
-// The active prompt follows the runtime's seeded question draw.
-interface EncounterProbe {
-    step: string | null;
-    openChoice: boolean;
-    promptKey: string | null;
-    outcome: 'fight' | 'pass' | null;
-}
-
-async function encounter(page: Page): Promise<EncounterProbe | null> {
-    return page.evaluate(() => (window as unknown as {
-        __pmdTestApi: { bossEncounter(): EncounterProbe | null };
-    }).__pmdTestApi.bossEncounter());
-}
-
 async function dungeonState(page: Page): Promise<{ phase: string; bossCount: number; endReason: string | null }> {
     return page.evaluate(() => (window as unknown as { __pmdTestApi: EncounterTestApi }).__pmdTestApi.dungeonState());
 }
 
-/** Pick a reply, then wait for the box to render the pick. */
-async function answer(page: Page, reply: Locator): Promise<void> {
-    const option = await reply.elementHandle();
-    const before = await page.evaluate(() => document.querySelector('app-story-text-dialog .story-line-sizer')
-        ?.getAttribute('data-text') ?? null);
-    try {
-        await option!.click();
-        // A party ballot disables its replies; a solo pick moves to the next
-        // line, which may reuse this very button.
-        await page.waitForFunction(({ option, before }) =>
-            !option.isConnected || (option as HTMLButtonElement).disabled ||
-            document.querySelector('app-story-text-dialog .story-line-sizer')?.getAttribute('data-text') !== before,
-        { option: option!, before }, { polling: 'raf' });
-    } finally {
-        await option?.dispose();
-    }
-}
-
-/**
- * Read an encounter line by line, until the party ballot `step` is open or,
- * for `'outcome'`, until the scene has taken the box away and settled on a
- * fight or a pass. A choice is never pressed here.
- *
- * Each line is `advanceReadyLine` (2026-10-22): one in-page wait that
- * captures the line and focuses its Continue, the keyboard's press (one to
- * finish a crawl, one to acknowledge), and one in-page answer each, which
- * waits for the box to render the press. An empty gap between two batches is
- * not the end of the dialogue, only the scene's outcome is (`encounter:
- * 'outcome'`). It was a handle capture, three evaluates, an
- * `ElementHandle.press` (~0.8s) and two polls a line. `maxLines` counts the
- * lines read.
- */
-async function readEncounter(page: Page, until: { step: string } | 'outcome', maxLines: number): Promise<void> {
-    const want = until === 'outcome' ? null : until.step;
-    for (let lines = 0; ;) {
-        const read = await advanceReadyLine(page, { encounter: 'outcome' });
-        if (read === 'settled') {
-            expect(want, 'the encounter settled its outcome before the ballot opened').toBeNull();
-            return;
-        }
-        if (read === 'choice') {
-            // An answered ballot keeps its replies, disabled, until the box closes.
-            const ballot = await page.evaluate(() => {
-                const state = (window as unknown as {
-                    __pmdTestApi: { bossEncounter(): EncounterProbe | null };
-                }).__pmdTestApi.bossEncounter();
-                return { open: !!document.querySelector('app-story-text-dialog .choice-option:not(:disabled)'),
-                    step: state?.step ?? null, openChoice: !!state?.openChoice };
-            });
-            if (!ballot.open) {
-                await page.waitForFunction(() => !document.querySelector('app-story-text-dialog .choice-option') ||
-                    !!document.querySelector('app-story-text-dialog .choice-option:not(:disabled)'), undefined, { polling: 'raf' });
-                continue;
-            }
-            if (want !== null && ballot.openChoice && ballot.step === want) return;
-            throw new Error(`ballot ${ballot.step} opened while reading toward ${want ?? 'the outcome'}`);
-        }
-        if (read === 'read') {
-            lines++;
-            expect(lines, `the encounter reached ${want ?? 'its outcome'} within ${maxLines} lines`).toBeLessThanOrEqual(maxLines);
-        }
-    }
-}
-
-// Both quiz branches, and every question position, are mew-encounter.spec.ts.
-// The browser keeps the branch nothing else walks end to end: three real
-// replies, a pass and a gift, then the run's real clear.
-test.describe('Mew first visit', () => {
-    test('three correct answers clear without spawning Mew', async ({ game }) => {
-        await game.skipWithoutAssets();
-        const page = game.page;
-        await enterBossFloor(page, 'buried-relic', 15142);
-        await readEncounter(page, { step: 'offer' }, 24);
-        await answer(page, page.getByRole('button', { name: 'Take the quiz', exact: true }));
-        for (let i = 1; i <= 3; i++) {
-            await readEncounter(page, { step: `q${i}` }, 24);
-            const state = await encounter(page);
-            const id = state?.promptKey?.match(/^story\.act1\.mew\.questions\.([a-z]+)\.prompt$/)?.[1];
-            expect(id, 'active question exposed by bossEncounter()').toBeDefined();
-            const correct = CORRECT_OPTIONS[id!];
-            expect(correct).toBeDefined();
-            await answer(page, page.locator('app-story-text-dialog .choice-option').nth(correct));
-        }
-        await readEncounter(page, 'outcome', 16);
-        expect((await encounter(page))?.outcome).toBe('pass');
-        await expect.poll(async () => {
-            const { endReason, bossCount } = await dungeonState(page);
-            return { endReason, bossCount };
-        }, { timeout: 60_000 }).toEqual({ endReason: 'clear', bossCount: 0 });
-    });
-});
+// Mew's quiz on the Buried Relic (three correct replies, a pass, no spawn)
+// was a test here until 2026-11-05: both quiz branches, every question
+// position and the pass are mew-encounter.spec.ts ("passes with one Reviver
+// Seed only after all three correct answers", "registers the quiz on the
+// Buried Relic first visit only"); a boss floor's pass ending in the run's
+// real clear is Articuno's test above, and a real reply through the party
+// ballot reaching the save is boss-arena-ambience.spec.ts's Moltres choice.
 
 // Mt. Blaze's Moltres choice is played on boss-arena-ambience.spec.ts's mt-blaze
 // entry, which already walks that boss intro to the fight.
