@@ -125,6 +125,7 @@ const PILOT_MAPS = {
     snow: { w: 600, h: 648, walkCells: 10_000 },
     garden: { w: 408, h: 672, walkCells: 3_000 },
     cliff: { w: 792, h: 528, walkCells: 6_000 },
+    canyon: { w: 1152, h: 624, walkCells: 15_000 },
 } as const satisfies Partial<Record<(typeof CAMP_3D_TERRAINS)[number], { w: number; h: number; walkCells: number }>>;
 
 it('has a map row for every pilot camp', () => {

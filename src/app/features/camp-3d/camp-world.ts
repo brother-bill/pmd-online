@@ -96,6 +96,14 @@ export interface CampWorld {
     fallAt(x: number, z: number): number;
     /** The camp's floor height with a drop (the cloud sea lies its `below` under it), or null with no drop. */
     readonly lipY: number | null;
+    /** How deep the biome's river cuts the ground at a point (world units), 0 off it or with none. */
+    riverCutAt(x: number, z: number): number;
+    /**
+     * The ground the walker's feet stand on: the heightfield in the camp
+     * (`camp3dActors`), uncut by a river, so a bridge's deck lies on it;
+     * `heightAt` past the camp.
+     */
+    walkHeightAt(x: number, z: number): number;
     /** The ground's colour at a point, given its slope (1 − normal.y). Linear, into `out`. */
     groundColour(x: number, z: number, slope: number, out: THREE.Color): THREE.Color;
     /** The grass's colour at a point (the tufts take it too). Linear, into `out`. */
@@ -178,6 +186,19 @@ export function campWorld(
 
     const campDistance = (x: number, z: number) => rectDistance(camp, x, z);
 
+    // The river (the Canyon's): its line in world units, and its cut at a point.
+    const river = config.river
+        ? { ...config.river, line: config.river.points.map(([px, py]) => [px * worldPerPx, py * worldPerPx] as const) }
+        : null;
+    const riverCutAt = (x: number, z: number): number => {
+        if (!river) return 0;
+        const d = polylineDistance(river.line, x, z) / worldPerPx;
+        if (d >= river.halfWidth) return 0;
+        return river.depth * (1 - smoothstep(river.halfWidth - river.bank, river.halfWidth, d));
+    };
+    /** The authored ground, cut by the river: what the pools fill and the ground mesh draws. */
+    const cutField = (x: number, z: number) => fieldHeight(x, z) - riverCutAt(x, z);
+
     const pathDistance = (x: number, z: number): number => {
         const coarse = polylineDistance(pathCoarse, x, z);
         return coarse > 5 ? coarse : polylineDistance(pathFine, x, z);
@@ -198,7 +219,7 @@ export function campWorld(
         for (const pool of pools) {
             const { rect } = pool;
             if (x < rect.x || z < rect.z || x > rect.x + rect.w || z > rect.z + rect.h) continue;
-            best = Math.min(best, 1 - (pool.waterY - fieldHeight(x, z)) / POOL_SHORE_BAND);
+            best = Math.min(best, 1 - (pool.waterY - cutField(x, z)) / POOL_SHORE_BAND);
         }
         return best;
     };
@@ -264,10 +285,17 @@ export function campWorld(
         let ground = hills(lx, lz, d);
         ground -= (1 - smoothstep(config.path.innerHalfWidth, config.path.outerHalfWidth, pathDistance(x, z))) * config.path.depth;
         if (config.hasPond) ground = lerp(ground, waterY - pondCfg.bowlDepth, 1 - smoothstep(0.5, 1.35, pondField(x, z)));
+        // A river runs on out of the camp along a valley floor held at the camp's edge height,
+        // so its banks never dip under its water where the hills would.
+        if (river) {
+            const off = polylineDistance(river.line, x, z) / worldPerPx - river.halfWidth;
+            ground = lerp(ground, Math.max(ground, edge), 1 - smoothstep(24, 120, off));
+        }
         return lerp(edge, ground, blend);
     };
     /** The ground, fallen past the drop's lip where the biome has one. */
-    const heightAt = (x: number, z: number): number => baseHeight(x, z) - (drop ? fallAt(x, z) : 0);
+    const heightAt = (x: number, z: number): number => baseHeight(x, z) - (drop ? fallAt(x, z) : 0) - riverCutAt(x, z);
+    const walkHeightAt = (x: number, z: number): number => (campDistance(x, z) === 0 ? fieldHeight(x, z) : heightAt(x, z));
 
     // The camp's own bare trails, in world units.
     const trails = (config.trails ?? []).map(t => ({
@@ -342,6 +370,6 @@ export function campWorld(
     return {
         field, camp, centre, yard, pond, hasPond: config.hasPond, waterY, waters,
         heightAt, campDistance, pathDistance, pondField, dirtWeight, onBank, groundColour, grassColour, fallAt,
-        lipY: drop ? floorY : null,
+        lipY: drop ? floorY : null, riverCutAt, walkHeightAt,
     };
 }

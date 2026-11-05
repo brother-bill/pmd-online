@@ -55,8 +55,8 @@ const DECAL_MAX_RISE = 0.13;
 
 const CAMPS_WITH_SCENERY = Object.keys(CAMP_SCENERY) as (keyof typeof CAMP_SCENERY & string)[];
 
-it('authors scenery for the Forest, Cave Stop, Spring, Snow, Garden and Cliff, each camp with a heightmap', () => {
-    expect(CAMPS_WITH_SCENERY.sort()).toEqual(['cavestop', 'cliff', 'forest', 'garden', 'snow', 'spring']);
+it('authors scenery for all seven camps, each with a heightmap', () => {
+    expect(CAMPS_WITH_SCENERY.sort()).toEqual(['canyon', 'cavestop', 'cliff', 'forest', 'garden', 'snow', 'spring']);
     for (const camp of CAMPS_WITH_SCENERY) expect(existsSync(join(APP_ROOT, `public/maps/heightmaps/${camp}.png`)), camp).toBe(true);
 });
 
@@ -134,11 +134,13 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
         }
     });
 
-    it('lays a walk-over decal flat on flat ground, its face under the walker\'s feet and its top no step', () => {
+    it('lays a walk-over decal flat on flat ground, its face under the walker\'s feet and its top no step (a bridge\'s rails outside its deck)', () => {
         for (const p of placements.filter(decal)) {
-            const ground = footprintPoints(p, 1, 6).map(at => world.heightAt(at.x, at.z));
+            // The ground the walker stands on: a bridge's river runs on under it, cut by the world.
+            const ground = footprintPoints(p, 1, 6).map(at => world.walkHeightAt(at.x, at.z));
             expect(Math.max(...ground) - Math.min(...ground), p.id).toBeLessThanOrEqual(DECAL_FLAT);
-            expect(p.y + p.height - Math.max(...ground), p.id).toBeLessThanOrEqual(DECAL_MAX_RISE);
+            const { deck } = SCENERY_FOOTPRINT[p.kind].walkOver!;
+            if (deck === undefined) expect(p.y + p.height - Math.max(...ground), p.id).toBeLessThanOrEqual(DECAL_MAX_RISE);
             expect(p.y + p.height * SCENERY_FOOTPRINT[p.kind].walkOver!.surface, p.id).toBeCloseTo(Math.max(...ground) + CAMP_3D.scenery.decalLift, 9);
         }
     });
@@ -160,15 +162,42 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
         }
     });
 
-    it('stays off the 3D world\'s path dirt and out of the water, near the camp', () => {
+    it('stays off the 3D world\'s path dirt and out of the water (a bridge over it), near the camp', () => {
         const { path } = CAMP_3D.world;
         for (const p of placements) {
+            const bridge = SCENERY_FOOTPRINT[p.kind].walkOver?.deck !== undefined;
             for (const at of footprintPoints(p)) {
                 expect(world.pathDistance(at.x, at.z), p.id).toBeGreaterThan(path.innerHalfWidth + PATH_DIRT_PAD);
-                expect(world.pondField(at.x, at.z), p.id).toBeGreaterThan(1.12);
+                if (!bridge) expect(world.pondField(at.x, at.z), p.id).toBeGreaterThan(1.12);
             }
             // Hero dressing round the clearing, never lost in the far woods.
             expect(world.campDistance(p.x, p.z), p.id).toBeLessThan(2);
+        }
+    });
+
+    it('keeps the walker on a bridge\'s deck: every body it holds over the river between its rails', () => {
+        const grid = reachGrid(terrainObstacles(camp), point('spawn'), undefined, campSolidBoxes(camp, door));
+        for (const p of placements.filter(p => SCENERY_FOOTPRINT[p.kind].walkOver?.deck !== undefined)) {
+            const deckHalf = px(p.hz * SCENERY_FOOTPRINT[p.kind].walkOver!.deck!);
+            let onIt = 0;
+            for (let gy = 0; gy < grid.rows; gy++) {
+                for (let gx = 0; gx < grid.cols; gx++) {
+                    if (!grid.open[gy * grid.cols + gx]) continue;
+                    const dx = (gx + 0.5) * grid.step - px(p.x);
+                    const dy = (gy + 0.5) * grid.step - px(p.z);
+                    // Into the bridge's own frame: along its span, and across it.
+                    const along = dx * Math.cos(p.yaw) - dy * Math.sin(p.yaw);
+                    const across = dx * Math.sin(p.yaw) + dy * Math.cos(p.yaw);
+                    if (Math.abs(along) > px(p.hx) || Math.abs(across) > px(p.hz)) continue;
+                    // Over the river: where the bridge is all that holds the walker up.
+                    const wpp = field.worldPerPx;
+                    if (world.riverCutAt((gx + 0.5) * grid.step * wpp, (gy + 0.5) * grid.step * wpp) <= 0) continue;
+                    onIt++;
+                    // The body's half (8 px) inside the deck's band, never on a rail.
+                    expect(Math.abs(across) + 8, `${p.id} (${(gx + 0.5) * grid.step},${(gy + 0.5) * grid.step})`).toBeLessThanOrEqual(deckHalf + 0.5);
+                }
+            }
+            expect(onIt, p.id).toBeGreaterThan(0);
         }
     });
 

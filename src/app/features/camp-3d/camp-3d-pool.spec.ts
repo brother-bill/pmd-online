@@ -6,12 +6,14 @@ import { readDistrictMap } from '../../core/scenes/district/district-map';
 import { CAMP_3D_TERRAINS } from '../../shared/config/camp-3d-pilot.config';
 import { campBiome } from '../../shared/config/camp-biome.config';
 import { campPickupsFor } from '../../shared/config/camp-pickups.config';
+import { campSceneryFor, SCENERY_FOOTPRINT } from '../../shared/config/camp-scenery.config';
 import { FRIEND_PLOT_SIGNS } from '../../shared/config/friend-plots';
 import type { TerrainId } from '../../shared/config/terrain-registry';
 import { EXTERIOR_ID } from '../../shared/lib/home/placement';
 import { readGrayPng } from '../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../testing/station-reach';
+import { campSceneryPlacements } from './camp-3d-scenery';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
@@ -49,7 +51,20 @@ describe.each(WITH_POOLS)('the %s camp\'s pools', terrain => {
     }, biome.world);
     const pools = world.waters.filter(water => water.inCamp);
     const px = (world: number) => world / field.worldPerPx;
-    const groundPx = (x: number, y: number) => field.heightAt(x, y);
+    // The drawn ground: the heightfield, cut by a river where the biome has one (the Canyon's).
+    const groundPx = (x: number, y: number) => world.heightAt(x * field.worldPerPx, y * field.worldPerPx);
+    /** A point on another pool's box at the same level: a river's tiles meet there, its water running on. */
+    const seam = (pool: (typeof pools)[number], x: number, y: number) => pools.some(other => other !== pool && other.waterY === pool.waterY
+        && x >= px(other.rect.x) && x <= px(other.rect.x + other.rect.w) && y >= px(other.rect.z) && y <= px(other.rect.z + other.rect.h));
+    /** A point under a bridge's deck (a walk-over piece with a `deck`): the walker crosses the water there. */
+    const bridges = campSceneryPlacements(campSceneryFor(terrain as TerrainId), world).filter(p => SCENERY_FOOTPRINT[p.kind].walkOver?.deck !== undefined);
+    const onBridge = (x: number, y: number) => bridges.some(b => {
+        const dx = x * field.worldPerPx - b.x;
+        const dz = y * field.worldPerPx - b.z;
+        const along = dx * Math.cos(b.yaw) - dz * Math.sin(b.yaw);
+        const across = dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw);
+        return Math.abs(along) <= b.hx && Math.abs(across) <= b.hz;
+    });
 
     it.each(pools.map(pool => [pool.id, pool] as const))('%s holds water, deep in the middle', (_id, pool) => {
         const { rect } = pool;
@@ -66,7 +81,7 @@ describe.each(WITH_POOLS)('the %s camp\'s pools', terrain => {
         expect(deepest).toBeGreaterThan(0.3);
     });
 
-    it.each(pools.map(pool => [pool.id, pool] as const))('%s meets dry ground on every side of its box: no straight water edge', (_id, pool) => {
+    it.each(pools.map(pool => [pool.id, pool] as const))('%s meets dry ground on every side of its box, or its next tile: no straight water edge', (_id, pool) => {
         const { rect } = pool;
         const x0 = px(rect.x);
         const x1 = px(rect.x + rect.w);
@@ -74,7 +89,7 @@ describe.each(WITH_POOLS)('the %s camp\'s pools', terrain => {
         const y1 = px(rect.z + rect.h);
         const wetEdge: string[] = [];
         const check = (x: number, y: number) => {
-            if (groundPx(x, y) <= pool.waterY) wetEdge.push(`(${x.toFixed(0)},${y.toFixed(0)})`);
+            if (groundPx(x, y) <= pool.waterY && !seam(pool, x, y)) wetEdge.push(`(${x.toFixed(0)},${y.toFixed(0)})`);
         };
         for (let x = x0; x <= x1; x += 2) { check(x, y0); check(x, y1); }
         for (let y = y0; y <= y1; y += 2) { check(x0, y); check(x1, y); }
@@ -91,6 +106,8 @@ describe.each(WITH_POOLS)('the %s camp\'s pools', terrain => {
                 open++;
                 const cx = (gx + 0.5) * grid.step;
                 const cy = (gy + 0.5) * grid.step;
+                // A bridge's deck holds the walker over its river (`camp-3d-scenery.spec.ts` keeps him between its rails).
+                if (onBridge(cx, cy)) continue;
                 for (let dy = -WATER_CLEAR_PX; dy <= WATER_CLEAR_PX; dy += 2) {
                     for (let dx = -WATER_CLEAR_PX; dx <= WATER_CLEAR_PX; dx += 2) {
                         const x = cx + dx;

@@ -45,6 +45,11 @@ import type { CampId, TerrainId } from './terrain-registry';
  *     ground decal the walker crosses. It is sunk until its walked face
  *     (`surface`, a share of its height over its base) lies on the
  *     ground, so his feet stand on it; the ground under it is flat.
+ *     A bridge (the Canyon's plank bridge) is a walk-over piece with a
+ *     `deck`: the walked ground under it is the heightfield's (the river is
+ *     cut by the world, `CampBiomeRiver`), it may span water, and its rails
+ *     stand outside the deck's band, which the 2D map's own boxes keep the
+ *     walker inside.
  */
 export type SceneryRank = 'hero' | 'dressing' | 'detail';
 
@@ -78,8 +83,12 @@ export interface SceneryFootprint {
     readonly hx: number;
     readonly hz: number;
     readonly base: number;
-    /** A ground decal the walker crosses: its walked face's height over its base, as a share of its height. */
-    readonly walkOver?: { readonly surface: number };
+    /**
+     * A ground decal the walker crosses: its walked face's height over its
+     * base, as a share of its height; a bridge's `deck`, the share of its
+     * half depth (`hz`) its planks span between the rails.
+     */
+    readonly walkOver?: { readonly surface: number; readonly deck?: number };
 }
 
 /**
@@ -121,7 +130,8 @@ export const SCENERY_FOOTPRINT: Readonly<Record<SceneryKind, SceneryFootprint>> 
     garden_boulder: { hx: 0.498, hz: 0.491, base: 1 },
     rail_fence: { hx: 0.5, hz: 0.118, base: 1 },
     cliff_rocks: { hx: 0.5, hz: 0.388, base: 1 },
-    plank_bridge: { hx: 0.499, hz: 0.235, base: 1 },
+    // The deck's top over its base, and the band between the rope rails, read off the desktop tier.
+    plank_bridge: { hx: 0.499, hz: 0.235, base: 1, walkOver: { surface: 0.55, deck: 0.66 } },
     dead_tree: { hx: 0.484, hz: 0.211, base: 0.55 },
     red_rocks: { hx: 0.5, hz: 0.359, base: 1 },
     mesa_wall: { hx: 0.5, hz: 0.445, base: 1 },
@@ -246,8 +256,34 @@ export const CAMP_SCENERY: CampSceneryList = {
         { id: 'lip-rocks-mid', kind: 'cliff_rocks', x: 566, y: 392, yaw: 30, scale: 0.6, rank: 'dressing' },
         { id: 'lip-rocks-east', kind: 'cliff_rocks', x: 668, y: 418, yaw: -10, scale: 0.6, rank: 'dressing' },
     ],
-    // TODO(doc 67 §14.3): the Canyon's pieces come with its camp; its kinds
-    // and slots are ready.
+    // The Canyon (doc 67 §14.8). The painting's leafless trees and red rocks,
+    // each on its map box (`solid`); the plank bridge over the river's south
+    // leg, its deck on the walked ground (`walkOver` with a `deck`); the
+    // sandstone faces dressed where the mesas meet the floor; shrubs up top.
+    canyon: [
+        { id: 'dead-tree-1', kind: 'dead_tree', x: 320, y: 192, yaw: 0, scale: 0.6, rank: 'hero', solid: { x: 312, y: 184, w: 16, h: 16 } },
+        { id: 'dead-tree-2', kind: 'dead_tree', x: 272, y: 464, yaw: 90, scale: 0.6, rank: 'hero', solid: { x: 264, y: 456, w: 16, h: 16 } },
+        { id: 'dead-tree-3', kind: 'dead_tree', x: 416, y: 352, yaw: 0, scale: 0.6, rank: 'hero', solid: { x: 408, y: 344, w: 16, h: 16 } },
+        { id: 'dead-tree-4', kind: 'dead_tree', x: 712, y: 280, yaw: 90, scale: 0.6, rank: 'hero', solid: { x: 704, y: 272, w: 16, h: 16 } },
+        { id: 'dead-tree-5', kind: 'dead_tree', x: 736, y: 168, yaw: 0, scale: 0.6, rank: 'hero', solid: { x: 728, y: 160, w: 16, h: 16 } },
+        { id: 'dead-tree-6', kind: 'dead_tree', x: 888, y: 328, yaw: 90, scale: 0.6, rank: 'hero', solid: { x: 880, y: 320, w: 16, h: 16 } },
+        { id: 'dead-tree-7', kind: 'dead_tree', x: 952, y: 514, yaw: 0, scale: 0.5, rank: 'hero', solid: { x: 944, y: 504, w: 16, h: 16 } },
+        { id: 'dead-tree-8', kind: 'dead_tree', x: 960, y: 256, yaw: 90, scale: 0.6, rank: 'hero', solid: { x: 952, y: 248, w: 16, h: 16 } },
+        { id: 'dead-tree-9', kind: 'dead_tree', x: 1048, y: 320, yaw: 0, scale: 0.6, rank: 'hero', solid: { x: 1040, y: 312, w: 16, h: 16 } },
+        { id: 'red-rocks-north', kind: 'red_rocks', x: 536, y: 196, yaw: 10, scale: 0.85, rank: 'dressing', solid: { x: 520, y: 184, w: 32, h: 24 } },
+        { id: 'red-rocks-east', kind: 'red_rocks', x: 960, y: 316, yaw: 180, scale: 0.85, rank: 'dressing', solid: { x: 944, y: 304, w: 32, h: 24 } },
+        { id: 'red-rock-east', kind: 'red_rocks', x: 1000, y: 328, yaw: 0, scale: 0.45, rank: 'dressing', solid: { x: 992, y: 320, w: 16, h: 16 } },
+        { id: 'red-rock-road', kind: 'red_rocks', x: 1120, y: 432, yaw: 0, scale: 0.45, rank: 'dressing', solid: { x: 1112, y: 424, w: 16, h: 16 } },
+        { id: 'bridge', kind: 'plank_bridge', x: 672, y: 400, yaw: 0, scale: 1, rank: 'hero' },
+        { id: 'mesa-west', kind: 'mesa_wall', x: 96, y: 246, yaw: 0, scale: 0.7, rank: 'dressing' },
+        { id: 'mesa-north-west', kind: 'mesa_wall', x: 420, y: 100, yaw: 0, scale: 0.5, rank: 'dressing' },
+        { id: 'mesa-north', kind: 'mesa_wall', x: 600, y: 100, yaw: 0, scale: 0.5, rank: 'dressing' },
+        { id: 'mesa-north-east', kind: 'mesa_wall', x: 820, y: 100, yaw: 0, scale: 0.5, rank: 'dressing' },
+        { id: 'shrub-mesa-west', kind: 'canyon_shrub', x: 330, y: 92, yaw: 0, scale: 0.8, rank: 'detail' },
+        { id: 'shrub-mesa-mid', kind: 'canyon_shrub', x: 644, y: 148, yaw: 0, scale: 0.8, rank: 'detail' },
+        { id: 'shrub-mesa-east', kind: 'canyon_shrub', x: 948, y: 150, yaw: 0, scale: 0.7, rank: 'detail' },
+        { id: 'shrub-mesa-far-east', kind: 'canyon_shrub', x: 1124, y: 284, yaw: 0, scale: 0.8, rank: 'detail' },
+    ],
 };
 
 /** A terrain's authored scenery; none where nothing is authored. */

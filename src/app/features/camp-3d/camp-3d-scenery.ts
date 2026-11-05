@@ -105,7 +105,9 @@ export function campSceneryPlacements(pieces: readonly CampSceneryPiece[], world
             // A unit-cube file stands its base `yOffset` under its centre: twice it is its height.
             height: 2 * row.yOffset * scale,
         };
-        const under = footprintPoints(placed, foot.base).map(point => world.heightAt(point.x, point.z));
+        // A walk-over piece lies on the ground the walker stands on (uncut by a river); any other on the drawn ground.
+        const groundAt = foot.walkOver ? world.walkHeightAt : world.heightAt;
+        const under = footprintPoints(placed, foot.base).map(point => groundAt(point.x, point.z));
         const { sink, decalLift } = CAMP_3D.scenery;
         const extra = piece.solid ? { solid: piece.solid } : {};
         if (foot.walkOver) {

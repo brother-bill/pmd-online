@@ -122,6 +122,22 @@ export interface CampBiomeDrop {
     };
 }
 
+/**
+ * A river cut into the ground along a painting-px polyline (the Canyon's,
+ * doc 67 §14.8): `depth` world units deep on its line, its banks easing up
+ * over the last `bank` px of its `halfWidth`. The world cuts it (the drawn
+ * ground and the water's shore), never the heightmap: the walker's feet
+ * stand on the heightfield (`CampWorld.walkHeightAt`), so a bridge's deck
+ * over it is the heightfield's level and the river runs on under it. Its
+ * water is the row's `pools`, at one level, tiled along it.
+ */
+export interface CampBiomeRiver {
+    readonly points: readonly (readonly [number, number])[];
+    readonly halfWidth: number;
+    readonly bank: number;
+    readonly depth: number;
+}
+
 /** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
 export interface CampBiomeHedge {
     readonly points: readonly (readonly [number, number])[];
@@ -157,6 +173,8 @@ export interface CampBiome {
         readonly trails?: readonly { readonly points: readonly (readonly [number, number])[]; readonly halfWidth: number }[];
         /** The ground falling away south of a lip (the Cliff's drop into the sky, §14.7), or none. */
         readonly drop?: CampBiomeDrop;
+        /** A river cut along a line (the Canyon's, §14.8), or none. */
+        readonly river?: CampBiomeRiver;
     };
     readonly forest: Widen<typeof CAMP_3D.forest> & {
         /**
@@ -666,6 +684,98 @@ const CLIFF: CampBiome = {
     },
 };
 
+/**
+ * Canyon Camp, the Canyon (doc 67 §14.8): the largest ground. Terraced
+ * sandstone mesas north, a river from the west round a bend and south
+ * under a plank bridge, then east, sand trails along it and round a loop,
+ * leafless trees and red rocks standing in the dry grass, and a broadleaf
+ * wood along the south. The heightmap raises the mesas in their painted
+ * bands and the wood to a bank and keeps the floor flat; the world cuts
+ * the river along its line (`world.river`) and fills it with four pool
+ * tiles at one level, so the water runs on under the bridge's deck, which
+ * lies on the heightfield the walker stands on.
+ */
+const CANYON: CampBiome = {
+    world: {
+        ...CAMP_3D.world,
+        hasPond: false,
+        rimCameraSide: 0.6,
+        rim: { ...CAMP_3D.world.rim, height: 12 },
+        // The painting: a dry yellow-green floor, pale sand trails, red-purple sandstone.
+        colours: {
+            grassA: 0xbcc858, grassB: 0xccd466, grassDry: 0xd6cc6e,
+            dirtA: 0xecc68c, dirtB: 0xdcb07a, rock: 0xa87462, mud: 0x6a5a3a, sand: 0xe8c890,
+        },
+        rockSlope: 0.3,
+        brightness: 0.05,
+        // The river's water: four tiles along it at one level (heightmap value 65, under the floor's 100).
+        pools: [
+            { id: 'river-west', x: -160, y: 256, w: 552, h: 112, level: 65 },
+            { id: 'river-bend', x: 392, y: 248, w: 248, h: 104, level: 65 },
+            { id: 'river-bridge', x: 640, y: 248, w: 96, h: 280, level: 65 },
+            { id: 'river-east', x: 736, y: 440, w: 672, h: 88, level: 65 },
+        ],
+        river: {
+            // Down the painted water's middle, measured off the painting (it is 38-46 px wide, its dark lip in).
+            points: [[-200, 326], [360, 326], [384, 316], [404, 298], [424, 293], [600, 293], [640, 297], [662, 314], [673, 340],
+                [673, 440], [680, 465], [700, 483], [1352, 485]],
+            halfWidth: 22,
+            bank: 8,
+            depth: 0.55,
+        },
+        // The sand trails: west to east along the river, the loop north, the plaza south-west.
+        trails: [
+            { points: [[0, 396], [160, 392], [300, 404], [460, 396], [600, 400], [760, 396], [900, 392], [1152, 388]], halfWidth: 18 },
+            { points: [[324, 256], [420, 236], [600, 232], [760, 228], [830, 240], [846, 300], [850, 380]], halfWidth: 12 },
+            { points: [[320, 430], [420, 460], [520, 440], [560, 412]], halfWidth: 34 },
+        ],
+    },
+    forest: {
+        ...CAMP_3D.forest,
+        // Broadleaf oaks in the wood south, nothing on the mesas or the floor;
+        // the wood stands back off the edge, so the east road's arrival and the
+        // camera's arm over it stay open, zoomed out too (reviews 1 and 2: oaks
+        // boxed the spawn in, then filled the zoomed-out frame).
+        variants: { oaks: 3, conifers: 0 },
+        campMargin: 7,
+        clear: [{ x: 0, y: 0, w: 1152, h: 432 }],
+        palettes: {
+            oaks: [
+                [0x2c6a1e, 0x4e9a2a, 0x8ccc3e],
+                [0x306e22, 0x56a030, 0x96d244],
+                [0x2a641c, 0x4a9028, 0x84c03a],
+            ],
+            bushes: [[0x4a6a24, 0x6a8a30, 0x98b048], [0x506e28, 0x728e34, 0xa0b44c], [0x466422, 0x66842e, 0x8ea844]],
+        },
+    },
+    cover: {
+        ...CAMP_3D.cover,
+        flowerPatches: 18,
+        ferns: 10,
+        bushes: 60,
+        rocks: 70,
+        pondRocks: 0,
+        flowerColours: [0xf4d64a, 0xf6f2ea, 0xe89a5a],
+        rockScale: { min: 0.3, spread: 0.6 },
+        rockColour: 0xb27a5e,
+        moss: false,
+        bankFootprint: 1.2,
+        viewClear: 6,
+    },
+    grass: { share: 0.45 },
+    water: CAMP_3D.water,
+    lightColumn: null,
+    look: {
+        // A warm dry light, a pale hot sky.
+        times: {
+            day: { ...CAMP_3D.look.times.day, horizon: 0xf0e2c4, zenith: 0x6a9ad8 },
+            golden: CAMP_3D.look.times.golden,
+            night: CAMP_3D.look.times.night,
+        },
+        fog: CAMP_3D.look.fog,
+    },
+};
+
 export const CAMP_BIOMES: Readonly<Partial<Record<CampId, CampBiome>>> = {
     forest: FOREST,
     cavestop: CAVESTOP,
@@ -673,6 +783,7 @@ export const CAMP_BIOMES: Readonly<Partial<Record<CampId, CampBiome>>> = {
     snow: SNOW,
     garden: GARDEN,
     cliff: CLIFF,
+    canyon: CANYON,
 };
 
 /** A terrain's biome; any terrain without a row draws the Forest's. */
