@@ -2696,6 +2696,10 @@ export function parseRhythmMessage(raw: unknown): RhythmMessage | null {
             const reason = oneOf(raw['reason'], ['completed', 'cancelled', 'coordinator-left'] as const);
             return authority && reason ? { version, kind, runId, authority, reason } : null;
         }
+        case 'nudge': {
+            const act = oneOf(raw['act'], ['shake', 'cheer'] as const);
+            return act ? { version, kind, runId, act } : null;
+        }
         default: return null;
     }
 }

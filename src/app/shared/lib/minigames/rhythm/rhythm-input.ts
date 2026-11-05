@@ -165,3 +165,43 @@ export const QUIT_BUTTONS: readonly number[] = [
 export function quitHeldOnPad(pad: Gamepad | null): boolean {
     return QUIT_BUTTONS.some(button => padButtonPressed(pad, button));
 }
+
+/**
+ * The pad's nudges (doc 72 §6), on the four shoulder buttons — the only ones
+ * left that are neither a lane nor the way out: LB / RB pick which friend's
+ * preview is targeted, RT shakes that friend, LT cheers the floor.
+ */
+export type RhythmPadNudge = 'prev' | 'next' | 'shake' | 'cheer';
+
+export const NUDGE_BUTTONS: Readonly<Record<RhythmPadNudge, number>> = {
+    prev: LibGamepadButton.LB,
+    next: LibGamepadButton.RB,
+    shake: LibGamepadButton.RT,
+    cheer: LibGamepadButton.LT,
+};
+
+export type NudgeHeld = Readonly<Record<RhythmPadNudge, boolean>>;
+
+export const NO_NUDGES_HELD: NudgeHeld = { prev: false, next: false, shake: false, cheer: false };
+
+export function nudgeStateFromPad(pad: Gamepad | null): NudgeHeld {
+    if (!pad) return NO_NUDGES_HELD;
+    return {
+        prev: padButtonPressed(pad, NUDGE_BUTTONS.prev),
+        next: padButtonPressed(pad, NUDGE_BUTTONS.next),
+        shake: padButtonPressed(pad, NUDGE_BUTTONS.shake),
+        cheer: padButtonPressed(pad, NUDGE_BUTTONS.cheer),
+    };
+}
+
+/** Nudge buttons that went down between two samples. */
+export function nudgeEdges(previous: NudgeHeld, next: NudgeHeld): RhythmPadNudge[] {
+    return (Object.keys(NUDGE_BUTTONS) as RhythmPadNudge[]).filter(name => next[name] && !previous[name]);
+}
+
+/** The keyboard's nudges: 1–3 shake that friend's preview, C cheers. Null for any other key. */
+export function nudgeForKey(code: string): { act: 'shake'; slot: number } | { act: 'cheer' } | null {
+    if (code === 'KeyC') return { act: 'cheer' };
+    const digit = /^(?:Digit|Numpad)([1-3])$/.exec(code);
+    return digit ? { act: 'shake', slot: Number(digit[1]) - 1 } : null;
+}

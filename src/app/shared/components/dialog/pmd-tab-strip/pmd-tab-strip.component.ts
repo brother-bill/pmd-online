@@ -197,6 +197,7 @@ const FOCUSABLE_SELECTOR = [
                     type="button"
                     role="tab"
                     libGameBtn variant="secondary" class="tab"
+                    [class.has-glyph]="!!tab.glyph"
                     [id]="tabId(tab.key)"
                     [class.active]="selected() === tab.key"
                     [attr.aria-selected]="selected() === tab.key"
@@ -204,7 +205,7 @@ const FOCUSABLE_SELECTOR = [
                     [attr.tabindex]="selected() === tab.key ? 0 : -1"
                     (click)="choose(tab.key, true)">
                     @if (tab.glyph) {
-                    <span class="glyph" aria-hidden="true">{{ tab.glyph }}</span>
+                    <span class="glyph" aria-hidden="true"><span class="glyph-mark">{{ tab.glyph }}</span></span>
                     }
                     <span class="text">
                         <span class="label">{{ tab.label }}
@@ -306,22 +307,57 @@ const FOCUSABLE_SELECTOR = [
                 flex-wrap: nowrap;
             }
 
+            /* A rail reads down its left edge: the lib centres a button's
+               content, which in a full-width rail tab put each icon wherever
+               its label's width left it (owner, 2026-11-04: "the icons [...]
+               are all over the place depending on the text content"). */
             .strip.vertical .tab {
                 flex: none;
                 display: flex;
                 align-items: center;
+                justify-content: flex-start;
                 gap: 8px;
                 text-align: left;
+            }
+
+            /* A tab with an icon is two columns: the icon in a fixed-width
+               column, the text after it. Every icon then sits at the same x
+               whatever its glyph's own width, and a long label (es, ja) wraps
+               under the label, never under the icon. Top-aligned, with the
+               icon box one label line tall, so the icon centres on the
+               FIRST line however many lines the label and the state line
+               take. */
+            .strip .tab.has-glyph {
+                display: grid;
+                grid-template-columns: var(--pmd-tab-glyph-column, 1.4em) minmax(0, max-content);
+                justify-content: center;
+                align-items: start;
+                column-gap: 6px;
+            }
+
+            .strip.vertical .tab.has-glyph {
+                grid-template-columns: var(--pmd-tab-glyph-column, 1.4em) minmax(0, 1fr);
+                justify-content: stretch;
+                column-gap: 8px;
             }
 
             .text {
                 display: flex;
                 flex-direction: column;
                 min-width: 0;
+                overflow-wrap: anywhere;
             }
 
+            /* One label line tall (the tab's font at its 1.1 line-height),
+               so centring the mark in it centres it on the first line. */
             .glyph {
-                flex: none;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                height: 1.1em;
+            }
+
+            .glyph-mark {
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1;
             }

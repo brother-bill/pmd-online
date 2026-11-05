@@ -234,7 +234,8 @@
                 "boss": "Jefe",
                 "boss_type": "Tipo del jefe",
                 "weak_to": "Débil a",
-                "entry_level": "Tu nivel"
+                "entry_level": "Tu nivel",
+                "boss_variant": "Forma del jefe"
             },
             "value": {
                 "recommended": "Nv {{level}}+",
@@ -244,7 +245,10 @@
                 "boss": "{{species}} · Nv {{level}}",
                 "boss_swarm": "{{species}} ×{{count}} · Nv {{level}}",
                 "boss_hidden": "??? · Nv {{level}} (se revela al superarla)",
-                "boss_shiny": "{{species}} variocolor · Nv {{level}}",
+                "boss_variant_type": "Tipo {{type}}",
+                "boss_variant_forme": "Forma {{forme}}",
+                "boss_variant_shiny": "✨ Variocolor",
+                "boss_variant_join": "{{a}} · {{b}}",
                 "pit_level": "Todos entran con Nv {{level}}",
                 "pit_boss": "Un legendario variocolor cada {{interval}} pisos"
             },
@@ -1196,8 +1200,7 @@
                 }
             },
             "soon": {
-                "ok": "Vale",
-                "close": "Cerrar"
+                "ok": "Vale"
             },
             "charter": {
                 "1": "…El libro. El libro fundacional. Llevo queriendo preguntar por él… mm. Once años. Hoy pregunto.",
@@ -2961,7 +2964,9 @@
                 "title": "Escrituras del camino del oeste",
                 "buy": "Comprar",
                 "buy-label": "Comprar la escritura de {{item}} por {{price}} Pokés",
+                "info-label": "Sobre la escritura de {{item}}",
                 "locked": "Persian hablará de esta cuando tengas la escritura anterior.",
+                "locked-short": "Bloqueada",
                 "refused": {
                     "no-next-tier": "Persian: «En ese camino ya no queda nada que venderte, querido».",
                     "gate-locked": "Persian: «Una escritura cada vez. El banco no es una escalera en la que puedas saltarte peldaños».",
@@ -4454,6 +4459,11 @@
                 "timeLabel": "Hora del día",
                 "timeLive": "Reloj real",
                 "timeHint": "Fija la luz del pueblo a una hora (hora de Nueva York) solo en este dispositivo, para revisar el anochecer y la noche. Reloj real vuelve a seguir la hora real; recargar también."
+            },
+            "audio": {
+                "rhythmTiming": "Sincronía del ritmo",
+                "rhythmTimingHint": "Para el Estadio. Si las flechas llegan a la línea antes de que oigas el ritmo (auriculares Bluetooth, una tele), súbelo.",
+                "rhythmTimingValue": "{{ms}} ms"
             }
         },
         "issueReport": {
@@ -5441,7 +5451,8 @@
                     "miss": "Fallo"
                 },
                 "tapToPlay": "Pulsa una tecla o toca para empezar la música.",
-                "syncTooLate": "Esta canción casi ha terminado: ¡únete a la próxima!"
+                "syncTooLate": "Esta canción casi ha terminado: ¡únete a la próxima!",
+                "nowPlaying": "Sonando ahora"
             },
             "lane": {
                 "left": "Flecha izquierda",
@@ -5585,6 +5596,17 @@
                     "few": "Quedaste en el puesto {{rank}} de {{count}}.",
                     "other": "Quedaste en el puesto {{rank}} de {{count}}."
                 }
+            },
+            "nudge": {
+                "shake": "Sacudir la pantalla de {{name}}",
+                "cheer": "Animar",
+                "cheerLabel": "Animar a todos",
+                "gotShake": "¡{{name}} sacudió tu pantalla!",
+                "gotCheer": "¡{{name}} te está animando!",
+                "sent": "¡Enviado!",
+                "wait": "Espera",
+                "hint": "{{shake}} para sacudir a un amigo · {{cheer}} para animar",
+                "tapFriend": "Toca a un amigo"
             }
         },
         "relearner": {
@@ -9649,7 +9671,8 @@
                 "aria": "En cola: {{action}}. Se hará cuando empiece tu turno. Actívalo para cancelarlo.",
                 "announce-queued": "{{action}} en cola. Se hará cuando empiece tu turno. Pulsa Escape o B, o tócalo, para cancelarlo.",
                 "announce-cancelled": "{{action}} cancelado. No gastas el turno."
-            }
+            },
+            "cutscene_loading": "Cargando la escena…"
         },
         "swap": {
             "title": "¡Bolsa llena!",

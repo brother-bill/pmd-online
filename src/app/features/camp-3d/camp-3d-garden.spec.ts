@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+
+import type { PlotFacts } from '../../core/services/home/camp-3d-walk.service';
+import { plotFrame } from '../../core/scenes/plot/plot-frame';
+import { BALANCE } from '../../shared/config/balance.config';
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { CELL_PX } from '../../shared/lib/home/furniture-draw';
+import type { FlowerState } from '../../shared/lib/home/garden';
+import { EXTERIOR_ID, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
+import { campTestField, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
+import { Camp3dGarden, camp3dDampMarks } from './camp-3d-garden';
+
+/**
+ * The camp's live garden (F3 Garden panel, 2026-11-04): the watch that tells
+ * the scene to restage its props when the plot's yard or garden day moves,
+ * and the 2D bed's damp mark laid on the 3D ground.
+ */
+
+const DAY = '2026-11-04';
+const field = campTestField();
+
+function flower(id: string, x: number, state: FlowerState): PlacedItem {
+    return { instanceId: id, furnitureId: 'flowers_town_3', x, y: 1, rot: 0, layer: 'floor', state };
+}
+
+function yard(...placed: PlacedItem[]): RoomLayout {
+    return { id: EXTERIOR_ID, w: 6, h: 6, placed };
+}
+
+function facts(room: RoomLayout | null): PlotFacts {
+    return {
+        terrainId: 'forest',
+        painting: { key: 'forest', image: null, w: 320, h: 320 },
+        yardOrigin: { ...FLAT_YARD_ORIGIN },
+        yard: room,
+        house: null,
+        sign: null,
+    };
+}
+
+const watered = (stage: FlowerState['stage']): FlowerState => ({ genes: '111', stage, wateredDay: DAY, birthDay: DAY });
+const dry = (stage: FlowerState['stage']): FlowerState => ({ genes: '111', stage, wateredDay: '2026-11-03', birthDay: DAY });
+
+describe('camp3dDampMarks', () => {
+    it('marks the flowers that drank today, full size on a bloom and the damp scale below it', () => {
+        const marks = camp3dDampMarks(
+            yard(flower('bloom', 0, watered('bloom')), flower('seed', 2, watered('seed')), flower('dry', 4, dry('bud'))),
+            FLAT_YARD_ORIGIN, field, DAY,
+        );
+        expect(marks.map(mark => [mark.instanceId, mark.glint])).toEqual([['bloom', true], ['seed', false]]);
+        const cell = CELL_PX * field.worldPerPx;
+        expect(marks[0].size).toBeCloseTo(cell);
+        expect(marks[1].size).toBeCloseTo(cell * BALANCE.flowerDampMarkScale);
+        // On the bed's footprint centre, just over the ground and its contact shadow.
+        const centre = field.toWorld(FLAT_YARD_ORIGIN.x + CELL_PX / 2, FLAT_YARD_ORIGIN.y + 1.5 * CELL_PX);
+        expect(marks[0].x).toBeCloseTo(centre.x);
+        expect(marks[0].z).toBeCloseTo(centre.z);
+        expect(marks[0].y).toBeGreaterThan(centre.y + CAMP_3D.view.shadowLift);
+    });
+
+    it('draws no marks without a day or a yard', () => {
+        expect(camp3dDampMarks(yard(flower('a', 0, watered('bloom'))), FLAT_YARD_ORIGIN, field, null)).toEqual([]);
+        expect(camp3dDampMarks(null, FLAT_YARD_ORIGIN, field, DAY)).toEqual([]);
+    });
+});
+
+describe('Camp3dGarden', () => {
+    it('asks for nothing while the frame shows the yard and day it was staged with', () => {
+        const room = yard(flower('a', 0, dry('bud')));
+        const garden = new Camp3dGarden(facts(room), field, DAY);
+        expect(garden.sync(undefined)).toBeNull();
+        expect(garden.sync({ yard: room, day: DAY })).toBeNull();
+        // No day reported yet: keep the staging's.
+        expect(garden.sync({ yard: room, day: null })).toBeNull();
+        garden.dispose();
+    });
+
+    it('restages on a new yard object, with the staging kept and the marks redrawn', () => {
+        const room = yard(flower('a', 0, dry('bud')));
+        const garden = new Camp3dGarden(facts(room), field, DAY);
+        expect(garden.markCount()).toBe(0);
+        const wateredYard = yard(flower('a', 0, watered('bud')));
+        const restage = garden.sync({ yard: wateredYard, day: DAY });
+        expect(restage?.facts.yard).toBe(wateredYard);
+        expect(restage?.facts.yardOrigin).toEqual(FLAT_YARD_ORIGIN);
+        expect(restage?.gardenDay).toBe(DAY);
+        expect(garden.markCount()).toBe(1);
+        // Once seen, the same yard asks for nothing.
+        expect(garden.sync({ yard: wateredYard, day: DAY })).toBeNull();
+        garden.dispose();
+    });
+
+    it('restages when the day turns over, which clears yesterday’s damp marks', () => {
+        const room = yard(flower('a', 0, watered('bloom')));
+        const garden = new Camp3dGarden(facts(room), field, DAY);
+        expect(garden.markCount()).toBe(1);
+        const restage = garden.sync({ yard: room, day: '2026-11-05' });
+        expect(restage?.gardenDay).toBe('2026-11-05');
+        expect(garden.markCount()).toBe(0);
+        garden.dispose();
+    });
+
+    it('reads a frame with no yard room as the staging’s empty yard, not as a change', () => {
+        const empty = yard();
+        const garden = new Camp3dGarden(facts(empty), field, DAY);
+        expect(garden.sync({ yard: null, day: DAY })).toBeNull();
+        // The first bed planted makes the yard room: that is a change.
+        const planted = yard(flower('a', 0, watered('bloom')));
+        expect(garden.sync({ yard: planted, day: DAY })?.facts.yard).toBe(planted);
+        garden.dispose();
+    });
+});
+
+describe('plotFrame garden', () => {
+    it('passes the yard through by reference, the change signal the 3D view compares', () => {
+        const room = yard();
+        const frame = plotFrame({
+            terrainId: 'forest',
+            plotKey: 'owner',
+            selfId: 'me',
+            roomKey: '',
+            leader: { species: 'Pikachu', variant: {}, x: 0, y: 0, dir: 'down', moving: false, running: false, sitting: false },
+            peers: [],
+            residents: [],
+            prompt: null,
+            camera: { x: 0, y: 0, following: true },
+            garden: { yard: room, day: DAY },
+        });
+        expect(frame.garden?.yard).toBe(room);
+        expect(frame.garden?.day).toBe(DAY);
+    });
+});

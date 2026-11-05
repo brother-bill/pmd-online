@@ -681,6 +681,58 @@ export const BALANCE = {
     xpYieldLevelOffset: 6,
     /** Recommended level increase per dungeon unlock, before rounding. */
     dungeonLevelSlope: 0.95,
+    /**
+     * A dungeon's first clear pays a Reviver Seed only while its registry
+     * `index` (the unlock chain, `dungeon-registry.ts`) is at most this; past
+     * it the first-clear item comes from the DL table in `firstClearItem`,
+     * which no longer holds a seed. Owner 2026-11-04: "For the early dungeons
+     * its fine, but after the first 15, it should stop."
+     *
+     * 13, not 15 (owner's follow-up decision, 2026-11-04): the old seed tier
+     * was "DL < 15", which with the 0.95 slope already stopped at index 13,
+     * and 15 would have ADDED two seeds (Aegis Cave Ice and Steel pay a Max
+     * Elixir). Same count as before; keyed on the index, not the DL, so
+     * retuning `dungeonLevelSlope` cannot move the cut.
+     */
+    firstClearReviverSeedDungeons: 13,
+    /**
+     * Reviver Seed supply outside first clears (owner, 2026-11-04: "too many
+     * reviver seeds being handed out"). Floor loot was the largest source by
+     * far, then the boss drop, then rescues.
+     */
+    reviverSeedSupply: {
+        /**
+         * The seed's weight in `FLOOR_LOOT_POOL` (it was its `shopWeight`, 3).
+         * Half as common on the floor (owner 2026-11-04). The pool is an
+         * array indexed by a seeded draw, so a fractional weight is spelled
+         * with `floorLootPoolResolution` below.
+         */
+        floorLootWeight: 1.5,
+        /**
+         * Entries per unit of loot weight in `FLOOR_LOOT_POOL`. 2 so the
+         * seed's 1.5 is a whole 3 entries while every other row doubles:
+         * each other item's share is unchanged and the seed's halves
+         * (3/240 → 3/477). Changing it remaps every floor draw: bump
+         * `GENERATOR_VERSION` with it.
+         */
+        floorLootPoolResolution: 2,
+        /**
+         * Boss drops: the seed entry of a DL-tier pool pays only on the FIRST
+         * defeat of that dungeon's boss (owner 2026-11-04). On a revisit the
+         * same roll picks among the tier's other entries.
+         */
+        bossDropSeedFirstDefeatOnly: true,
+        /**
+         * Rescue rewards in the difficulty-1 band (dungeons 1–21) pay a seed
+         * on one rescue in this many, chosen by a hash of the mission id (so
+         * the board, a party peer and a re-claim all name the same item and
+         * there is nothing to re-roll); the rest pay `rescueStandInItem`.
+         * Owner 2026-11-04: rescue seeds rarer.
+         */
+        rescueSeedOneIn: 3,
+        /** What a difficulty-1 rescue pays when it is not a seed: the next rung of the ladder. */
+        rescueStandInItem: 'max_elixir',
+    },
     /** Regular-floor level range above the dungeon's recommended level. */
     dungeonFloorLevelSpan: 4,
     /** Boss level increase over the dungeon's recommended level. */
@@ -753,6 +805,28 @@ export const BALANCE = {
      * not balance; a long walk adds its own headroom on top.
      */
     cutsceneBeatDeadlineMs: 8_000,
+
+    /**
+     * A boss cutscene's wait on its assets (owner playtest 2026-11-04: the
+     * party stood frozen ~15 s before a Keeper's intro on a slow link).
+     */
+    cutsceneAssets: {
+        /**
+         * How long the intro waits for its speakers' portraits before it
+         * plays on with whatever arrived. The rest keep loading behind the
+         * scene, and a line whose face is not in yet loads it itself
+         * (`StoryTextDialogComponent.loadPortrait`). Measured on the live
+         * CDN: every emotion of three speakers is ~110 files, well under a
+         * second on a good link.
+         */
+        portraitWaitMs: 2_500,
+        /**
+         * A cutscene waiting on assets this long shows the HUD's "Loading
+         * scene…" cue (`CutsceneLoadingCueService`). Shorter waits are part
+         * of the scene's own pacing and say nothing.
+         */
+        cueAfterMs: 700,
+    },
 
     /**
      * The beach cold open (doc 15 A1-1, `BeachIntroScene`). Presentation,
@@ -2605,15 +2679,21 @@ export const BALANCE = {
          * nets 606 a run on average and profits 40% of the time: a run must
          * win three bouts to beat the fee, and any fee from 150 to 300 draws
          * that line in the same place.
+         * Owner, 2026-11-04: "reduce the entry price to 100poke instead, 300
+         * feels like a lot". With bout 1 at 50 a won bout 1 still loses 50,
+         * and two wins (250) beat the fee, so the line moves from three bouts
+         * to two (doc 64 §5.1 E1).
          */
-        entryFee: 300,
+        entryFee: 100,
         /**
          * The prize for each won bout before the Final, into the purse.
          * Back-loaded so playing on always earns more per minute than winning
-         * bout 1 and starting again (§5.1 E1); with the fee, cashing out after
-         * bout 1 or 2 loses Poké. Kept by recalibration (doc 64 v2 §9.4).
+         * bout 1 and starting again (§5.1 E1); with the 100 fee, cashing out
+         * after bout 1 loses 50. Kept by recalibration (doc 64 v2 §9.4).
+         * Owner, 2026-11-04: bout 1 pays 50 so "win bout 1, cash out, pay
+         * again" loses 50 a loop instead of breaking even.
          */
-        prizes: [100, 200, 350, 550, 800],
+        prizes: [50, 200, 350, 550, 800],
         /** The Final's bonus, paid on a win, bet or no bet. */
         finalPrize: 1_500,
         /**
@@ -4741,6 +4821,52 @@ export const BALANCE = {
          * re-sample every ~9 s each, and the coordinator stays under 4 sends/s.
          */
         coordinatorClockRepliesPerSec: 0.75,
+    },
+    /**
+     * The Stadium's song clock and judging (doc 72 §4). The judgement windows
+     * themselves stay in `RHYTHM.windows` (rhythm.config.ts, the documented
+     * table exception: windows, payouts and grades are read together); these
+     * are the clock's numbers around them.
+     */
+    stadiumClock: {
+        /**
+         * Share of a reading's error the smoothed clock takes each frame. The
+         * media element's `currentTime` arrives in steps (a few ms in Chrome,
+         * tens in Firefox); 0.12 averages those out in ~10 frames without
+         * lagging a real tempo.
+         */
+        smoothingGain: 0.12,
+        /** A reading this far off the smoothed clock is a seek or a stall: snap to it. */
+        resyncMs: 80,
+        /** The output latency the AudioContext reports is trusted up to this (a Bluetooth headset is ~200). */
+        maxOutputLatencyMs: 300,
+        /** The player's calibration (Settings → Audio → Rhythm timing), ms: the slider's range and step. */
+        calibrationMinMs: -250,
+        calibrationMaxMs: 250,
+        calibrationStepMs: 5,
+        /** The music has this long after the count-in to start before the run judges on the wall clock instead. */
+        audioStartGraceMs: 1_500,
+        /** Every this many beats (dev builds and `?debug`), the drift log prints the clock against the beat grid. */
+        driftLogEveryBeats: 16,
+    },
+    /**
+     * Stadium nudges between dancers (doc 72 §6): a shake of a friend's
+     * screen from their preview, and a cheer to everyone. Cosmetic only.
+     */
+    stadiumNudge: {
+        /** How often we may shake one friend, and how often anybody at all. */
+        shakeCooldownMs: 4_000,
+        anyCooldownMs: 1_200,
+        cheerCooldownMs: 3_000,
+        /** Inbound: nudges accepted per sender per window (more are dropped). */
+        inboundPerSender: 3,
+        inboundWindowMs: 5_000,
+        /** How long the shake (or its reduced-motion border pulse) lasts. */
+        shakeMs: 420,
+        /** Peak horizontal shake, design px. */
+        shakeAmplitudePx: 14,
+        /** How long the little emote that names the sender stays up. */
+        emoteMs: 1_600,
     },
     /**
      * Player trade over the party room (doc 54 §7). The commit resend reuses

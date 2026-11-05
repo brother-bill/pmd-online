@@ -74,22 +74,36 @@ describe('the west-road plot explains itself (playtest 2026-09-12)', () => {
             title: lookup(`${PLOT.keyBase}.name`),
             body: lookup(`${PLOT.keyBase}.soon`),
             confirmLabel: lookup('story.square.soon.ok'),
-            cancelLabel: lookup('story.square.soon.close'),
+            notice: true,
         };
+        const close = vi.fn();
         TestBed.configureTestingModule({
             imports: [ConfirmDialogComponent],
             providers: [
                 { provide: DIALOG_DATA, useValue: data },
-                // As DialogService.confirm opens it: disableClose, so no X.
-                { provide: DialogRef, useValue: { close: vi.fn(), config: { disableClose: true } } },
+                // As `openSimpleDialog` opens it: closable, so the frame draws its X.
+                { provide: DialogRef, useValue: { close, config: { disableClose: false } } },
+                // The frame's X reads its name through the translation service.
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
             ],
         });
         const fixture = TestBed.createComponent(ConfirmDialogComponent);
         fixture.detectChanges();
-        const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+        const host = fixture.nativeElement as HTMLElement;
+        const text = host.textContent ?? '';
 
         expect(text).toContain(data.title);
         expect(text).toContain(data.body);
+        // Owner, 2026-11-04: the X and OK, and no footer Close beside them.
+        expect(host.querySelector('[data-pmd-frame-close]')).not.toBeNull();
+        const footer = [...host.querySelectorAll<HTMLButtonElement>('.actions button')];
+        expect(footer.map(button => button.textContent?.trim())).toEqual([lookup('story.square.soon.ok')]);
+        // OK is the first tabbable in DOM order (the X renders last), so the
+        // CDK's first-tabbable autofocus lands on it.
+        const tabbable = [...host.querySelectorAll<HTMLButtonElement>('button')];
+        expect(tabbable[0]).toBe(footer[0]);
+        footer[0]!.click();
+        expect(close).toHaveBeenCalledWith(true);
     });
 
     it('that copy says where the plot is and what gates the next step', () => {

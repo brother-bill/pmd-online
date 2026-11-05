@@ -234,7 +234,8 @@
                 "boss": "ボス",
                 "boss_type": "ボスのタイプ",
                 "weak_to": "弱点",
-                "entry_level": "きみのレベル"
+                "entry_level": "きみのレベル",
+                "boss_variant": "ボスのすがた"
             },
             "value": {
                 "recommended": "Lv {{level}}以上",
@@ -244,7 +245,10 @@
                 "boss": "{{species}} ・ Lv {{level}}",
                 "boss_swarm": "{{species}} ×{{count}} ・ Lv {{level}}",
                 "boss_hidden": "??? ・ Lv {{level}}（初クリアで判明）",
-                "boss_shiny": "色違いの{{species}} ・ Lv {{level}}",
+                "boss_variant_type": "{{type}}タイプ",
+                "boss_variant_forme": "{{forme}}フォルム",
+                "boss_variant_shiny": "✨ 色違い",
+                "boss_variant_join": "{{a}} ・ {{b}}",
                 "pit_level": "全員Lv {{level}}で入る",
                 "pit_boss": "{{interval}}フロアごとに色違いの伝説"
             },
@@ -1196,8 +1200,7 @@
                 }
             },
             "soon": {
-                "ok": "わかった",
-                "close": "とじる"
+                "ok": "わかった"
             },
             "charter": {
                 "1": "…台帳。創立の台帳だ。ずっとたずねようと思っていたんだ……ふむ。十一年。きょう、たずねるよ。",
@@ -2961,7 +2964,9 @@
                 "title": "西の道の権利書",
                 "buy": "買う",
                 "buy-label": "{{item}}の権利書を{{price}}ポケで買う",
+                "info-label": "{{item}}の権利書について",
                 "locked": "ひとつ前の権利書を手に入れたら、ペルシアンが この話をしてくれる。",
+                "locked-short": "未解放",
                 "refused": {
                     "no-next-tier": "ペルシアン「あの道には もう売れるものは残っていないよ、きみ」",
                     "gate-locked": "ペルシアン「権利書は ひとつずつだ。銀行は 段を飛ばして のぼれる はしごではない」",
@@ -4454,6 +4459,11 @@
                 "timeLabel": "時刻",
                 "timeLive": "実際の時計",
                 "timeHint": "この端末でだけ、町の明るさを指定した時刻（ニューヨーク時間）に固定して、夕方や夜を確認できます。「実際の時計」で元に戻ります。再読み込みでも戻ります。"
+            },
+            "audio": {
+                "rhythmTiming": "リズムのタイミング",
+                "rhythmTimingHint": "スタジアム用。ビートが聞こえる前に矢印がラインに着くなら（Bluetoothヘッドホンやテレビ）、上げてください。",
+                "rhythmTimingValue": "{{ms}} ms"
             }
         },
         "issueReport": {
@@ -5441,7 +5451,8 @@
                     "miss": "ミス"
                 },
                 "tapToPlay": "キーを押すかタップして音楽を始めよう。",
-                "syncTooLate": "この曲はもうすぐ終わり！次の曲に参加しよう。"
+                "syncTooLate": "この曲はもうすぐ終わり！次の曲に参加しよう。",
+                "nowPlaying": "ただいま再生中"
             },
             "lane": {
                 "left": "左矢印",
@@ -5585,6 +5596,17 @@
                     "few": "{{count}}人中{{rank}}位でした。",
                     "other": "{{count}}人中{{rank}}位でした。"
                 }
+            },
+            "nudge": {
+                "shake": "{{name}}の画面をゆらす",
+                "cheer": "応援",
+                "cheerLabel": "みんなを応援する",
+                "gotShake": "{{name}}が画面をゆらした！",
+                "gotCheer": "{{name}}が応援している！",
+                "sent": "送った！",
+                "wait": "待って",
+                "hint": "{{shake}}で友だちをゆらす · {{cheer}}で応援",
+                "tapFriend": "友だちをタップ"
             }
         },
         "relearner": {
@@ -9649,7 +9671,8 @@
                 "aria": "よやく中：{{action}}。じぶんの ばんが きたら じっこうします。おすと とりけします。",
                 "announce-queued": "{{action}}を よやくしました。じぶんの ばんが きたら じっこうします。Escape か B、または タップで とりけせます。",
                 "announce-cancelled": "{{action}}を とりけしました。ターンは つかっていません。"
-            }
+            },
+            "cutscene_loading": "シーンを読み込み中…"
         },
         "swap": {
             "title": "どうぐばこが いっぱい！",

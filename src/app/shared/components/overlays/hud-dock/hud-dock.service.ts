@@ -43,6 +43,34 @@ export const HUD_DOCK_START_BLOCK_SIZE_VAR = '--hud-dock-start-block-size';
 export const HUD_DOCK_START_INLINE_SIZE_VAR = '--hud-dock-start-inline-size';
 
 /**
+ * The other way round: where the dungeon's bottom bar STARTS, in screen px
+ * from the canvas box's left edge, published by the dungeon HUD on the same
+ * box (owner 2026-11-04: the log "needs a little more space"). The floor's
+ * log, docked in the start corner, grows right up to it — so it takes what
+ * the bar actually leaves (two move cards leave more than four) and never
+ * reaches under it. Unset while the bar is not on screen, and the log keeps
+ * its floor measure then.
+ *
+ * No loop: the bar's own limit reads the start lane's FLOOR reach
+ * (HUD_DOCK_START_INLINE_SIZE_VAR, the lane stays at its floor width), never
+ * the grown log, so a log that widened cannot squeeze a bar that grows.
+ */
+export const HUD_BAR_INLINE_START_VAR = '--hud-bar-inline-start';
+
+/**
+ * The bar's start for `HUD_BAR_INLINE_START_VAR`: its left edge's distance
+ * from the box's left edge, floored to whole px (a px short of the bar is
+ * on the safe side); null when it does not sit in the box at all.
+ */
+export function hudBarInlineStart(
+    bar: Pick<DOMRectReadOnly, 'left' | 'right' | 'width'>,
+    box: Pick<DOMRectReadOnly, 'left' | 'right'>,
+): number | null {
+    if (bar.width <= 0 || bar.left >= box.right || bar.right <= box.left) return null;
+    return Math.max(0, Math.floor(bar.left - box.left));
+}
+
+/**
  * The bottom-right HUD dock's registry (#3112).
  *
  * The chat pill, the house's Decorate/Residents buttons and the 3D walk

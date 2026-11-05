@@ -2552,6 +2552,7 @@ export class PlotScene extends DistrictScene {
             rolled: boolean;
             dayKey: string;
             events: { kind: string; species: string; colour: string | null }[];
+            firstBlooms: { species: string; colour: string }[];
             tickets: number;
             completed: string[];
             rained: boolean;
@@ -2569,6 +2570,7 @@ export class PlotScene extends DistrictScene {
                           species: event.species,
                           colour: event.colour ?? null,
                       })),
+                      firstBlooms: this.lastRoll.firstBlooms.map(entry => ({ ...entry })),
                       tickets: this.lastRoll.tickets,
                       completed: [...this.lastRoll.completed],
                       rained: this.lastRoll.rained,
@@ -2644,7 +2646,9 @@ export class PlotScene extends DistrictScene {
      * the slot cap is the tier's. Refuses on somebody else's plot (MP-1) and
      * when the yard is full, out loud, rather than silently planting nothing.
      */
-    async debugPlantGarden(): Promise<{ planted: number; reason?: string }> {
+    async debugPlantGarden(
+        rows: readonly { furnitureId: string; count: number }[] = BALANCE.debugStarterGarden,
+    ): Promise<{ planted: number; reason?: string }> {
         if (this.visits.readOnly()) return { planted: 0, reason: 'visiting' };
         const room = this.yardRoom();
         if (!room) return { planted: 0, reason: 'no-yard' };
@@ -2655,7 +2659,7 @@ export class PlotScene extends DistrictScene {
         let slots = slotCap(this.editor.tier(), true) - room.placed.length;
         const planted: PlacedItem[] = [];
         let cursor = 0;
-        for (const row of BALANCE.debugStarterGarden) {
+        for (const row of rows) {
             for (let n = 0; n < row.count; n++) {
                 if (slots <= 0 || cursor >= free.length) break;
                 const def = getFurnitureDef(row.furnitureId);
@@ -2708,6 +2712,26 @@ export class PlotScene extends DistrictScene {
             }
         }
         return out;
+    }
+
+    /**
+     * Redraw the garden after a write made behind the scene's back (the F3
+     * Garden panel's water-all and reset go through `GardenService`), and
+     * take a roll's report as the scene's own when one is handed in — the
+     * same three refreshes `debugAdvanceGardenDay` makes.
+     */
+    async debugShowGarden(report?: GardenRollReport): Promise<ReturnType<PlotScene['debugGarden']>> {
+        if (report) {
+            this.gardenDay = report.dayKey;
+            this.lastRoll = report;
+        } else {
+            this.gardenDay = await this.garden.today();
+        }
+        if (!this.scene.isActive()) return this.debugGarden();
+        this.refreshInterior();
+        await this.refreshYard();
+        await this.refreshPickups();
+        return this.debugGarden();
     }
 
     /** Advance a day for the ?debug probe without changing the real daily clock. */
@@ -5278,6 +5302,7 @@ export class PlotScene extends DistrictScene {
             pickups: this.drawnPickups(),
             stageActors: this.stageActorFrames(),
             camera: { ...cameraCentre(camera), following: cameraFollowing(camera) },
+            garden: { yard: this.yardRoom() ?? null, day: this.gardenDay ?? null },
         });
     }
 

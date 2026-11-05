@@ -1,5 +1,11 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
+import {
+    RhythmNudgeInbox,
+    RhythmNudgeOutbox,
+    type RhythmNudgeAct,
+    type RhythmNudgeReceived,
+} from '../../../shared/lib/minigames/rhythm/rhythm-nudge';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { electHost } from '../../../shared/lib/multiplayer/host-election';
 import {
@@ -339,6 +345,11 @@ export class RhythmSessionService {
     private readonly _lobby = signal<RhythmLobby | null>(null);
     private readonly _peerHits = signal<ReadonlyMap<string, readonly RhythmHit[]>>(new Map());
     private readonly _roomRun = signal<RhythmRoomRun | null>(null, { equal: sameRoomRun });
+    /** Doc 72 §6: our send cooldowns, and every sender's arrival window. */
+    private readonly nudgeOutbox = new RhythmNudgeOutbox();
+    private readonly nudgeInbox = new RhythmNudgeInbox();
+    private nudgeId = 0;
+    private readonly _nudge = signal<RhythmNudgeReceived | null>(null);
 
     /** What the session is doing on the wire. */
     readonly status = this._status.asReadonly();
@@ -356,6 +367,8 @@ export class RhythmSessionService {
     readonly peerHits = this._peerHits.asReadonly();
     /** The run the room advertises right now, or null — see `RhythmRoomRun`. */
     readonly roomRun = this._roomRun.asReadonly();
+    /** The last nudge (shake or cheer) a dancer in our run sent us that passed the gate. */
+    readonly nudge = this._nudge.asReadonly();
     readonly inRun = computed(() => {
         const run = this._activeRun();
         return run !== null && run.role !== 'left';
@@ -914,6 +927,37 @@ export class RhythmSessionService {
      * survivors elect); a coordinator alone ends the run, which is what
      * takes it out of everybody's discovery. Idempotent.
      */
+    /**
+     * Shake one dancer's screen, or cheer the whole floor (doc 72 §6). Only
+     * mid-song, only at a dancer with a live row, and only off cooldown;
+     * false when nothing was sent.
+     */
+    sendNudge(act: RhythmNudgeAct, peerId?: string): boolean {
+        const p = this.p;
+        if (!p || p.left || p.ended || p.lobby || !dancing(p.status)) return false;
+        if (act === 'shake') {
+            const row = peerId ? this.rows.get(peerId) : undefined;
+            if (!row || row.gone || row.waiting || !this.transport.peers().includes(row.peerId)) return false;
+        } else if (this.activePeers(null).length === 0) {
+            return false;
+        }
+        if (!this.nudgeOutbox.take(act, this.clock.now(), peerId)) return false;
+        const message: RhythmMessage = { version: RHYTHM_VERSION, kind: 'nudge', runId: p.run.runId, act };
+        if (act === 'shake') this.transport.send(message, peerId);
+        else this.transport.send(message);
+        return true;
+    }
+
+    /** When `act` (at `peerId`) can next be sent, on the session clock; `<= nudgeNow()` is now. */
+    nudgeReadyAt(act: RhythmNudgeAct, peerId?: string): number {
+        return this.nudgeOutbox.readyAt(act, peerId);
+    }
+
+    /** The session clock the nudge cooldowns are kept on. */
+    nudgeNow(): number {
+        return this.clock.now();
+    }
+
     leaveRun(): void {
         const p = this.p;
         if (!p || p.left) return;
@@ -965,9 +1009,27 @@ export class RhythmSessionService {
             case 'end':
                 this.onEnd(message.runId, message.authority, from);
                 break;
+            case 'nudge':
+                this.onNudge(message.runId, message.act, from);
+                return;
         }
         this.checkWaiters();
         this.publishRoom();
+    }
+
+    /**
+     * A shake or a cheer (doc 72 §6). Played only from a dancer with a live
+     * row in the run we are dancing in (never a lobby), and at most `inboundPerSender` per
+     * window per sender, whatever the sender's own cooldown says.
+     */
+    private onNudge(runId: string, act: RhythmNudgeAct, from: string): void {
+        const p = this.p;
+        if (!p || p.left || p.ended || p.lobby || p.run.runId !== runId || !dancing(p.status)) return;
+        const row = this.rows.get(from);
+        if (!row || row.gone || row.waiting) return;
+        const now = this.clock.now();
+        if (!this.nudgeInbox.admit(from, now)) return;
+        this._nudge.set({ id: ++this.nudgeId, from, act, atMs: now });
     }
 
     private onHello(from: string, runId: string | undefined): void {
@@ -1810,4 +1872,9 @@ function sameProgress(a: RhythmProgress, b: RhythmProgress): boolean {
 /** The wire bounds a join position to [-count-in, duration]; ours always fits. */
 function clampJoin(positionMs: number, durationMs: number): number {
     return Math.max(-BALANCE.stadiumSync.countInMs, Math.min(durationMs, Math.round(positionMs)));
+}
+
+/** In the song (counting in or playing), as opposed to a lobby seat or a finished run. */
+function dancing(status: Participation['status']): boolean {
+    return status === 'ready' || status === 'playing';
 }

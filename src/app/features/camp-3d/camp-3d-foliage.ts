@@ -63,6 +63,25 @@ interface TreeMeshes {
 export type ImpostorRenderer = Pick<THREE.WebGLRenderer,
     'getRenderTarget' | 'setRenderTarget' | 'getClearColor' | 'getClearAlpha' | 'setClearColor' | 'clear' | 'render'>;
 
+/**
+ * Ground a standing scenery model has taken (`CampScenery.keepOut`, #3519):
+ * no tree, bush, rock, fern or flower of the forest is drawn with its foot
+ * inside the circle, so an authored piece never stands in a procedural one.
+ */
+export interface FoliageKeepOut {
+    readonly x: number;
+    readonly z: number;
+    readonly r: number;
+}
+
+/** A flower or fern as scattered: its matrix and its colour, written by `writeCover`. */
+interface PlacedCover {
+    readonly matrix: THREE.Matrix4;
+    readonly colour: THREE.Color;
+}
+
+type FoliageSettings = Pick<GraphicsSettings, 'foliageDensity' | 'drawDistance' | 'impostorFrom' | 'coverShare' | 'thinTreesFrom' | 'farTreeShare'>;
+
 export interface FoliageCounts {
     readonly nearTrees: number;
     readonly farTrees: number;
@@ -212,7 +231,11 @@ export class CampFoliage {
     private readonly rocks: THREE.InstancedMesh[] = [];
     /** Each rock variant's rocks, in the order they were placed. */
     private readonly rockPlaced: PlacedRock[][] = [];
-    private readonly coverMax: { flowers: number; ferns: number };
+    private readonly coverMax = { flowers: 0, ferns: 0 };
+    private readonly flowersPlaced: PlacedCover[] = [];
+    private readonly fernsPlaced: PlacedCover[] = [];
+    private keepOut: readonly FoliageKeepOut[] = [];
+    private settings: FoliageSettings | null = null;
     private readonly impostorScene = new THREE.Scene();
     private readonly impostorHemi = new THREE.HemisphereLight();
     private readonly impostorSun = new THREE.DirectionalLight();
@@ -246,7 +269,6 @@ export class CampFoliage {
         const scaled = (n: number) => Math.max(1, Math.round(n * detail.cover));
         const groundOk = (x: number, z: number) => world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12;
         const wild = (x: number, z: number) => world.campDistance(x, z) > 0 || world.onBank(x, z);
-        const colour = new THREE.Color();
 
         // Flowers: patches of one or two colours.
         const flowerColours = cover.flowerColours.map(hex => new THREE.Color(hex));
@@ -264,21 +286,18 @@ export class CampFoliage {
         }
         this.flowerHeads = this.add('flower-heads', instanced(flowerHead(), this.materials.plants, flowersAt.length, false, true), true);
         this.flowerStems = this.add('flower-stems', instanced(flowerStem(), this.materials.plants, flowersAt.length, false, true), true);
-        flowersAt.forEach(([x, z, k], i) => {
+        for (const [x, z, k] of flowersAt) {
             const s = 0.8 + rng() * 0.6;
-            const m = compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s);
-            this.flowerHeads.setMatrixAt(i, m);
-            this.flowerStems.setMatrixAt(i, m);
-            this.flowerHeads.setColorAt(i, flowerColours[k]);
-        });
+            this.flowersPlaced.push({ matrix: compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s), colour: flowerColours[k] });
+        }
 
         const fernsAt = scatter(scaled(cover.ferns), (x, z) => groundOk(x, z) && wild(x, z));
         this.ferns = this.add('ferns', instanced(fern(4), this.materials.plants, fernsAt.length, true, true), true);
-        fernsAt.forEach(([x, z], i) => {
+        for (const [x, z] of fernsAt) {
             const s = 0.9 + rng() * 0.8;
-            this.ferns.setMatrixAt(i, compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s));
-            this.ferns.setColorAt(i, colour.setScalar(0.85 + rng() * 0.3));
-        });
+            const matrix = compose(x, world.heightAt(x, z), z, rng() * Math.PI * 2, s);
+            this.fernsPlaced.push({ matrix, colour: new THREE.Color().setScalar(0.85 + rng() * 0.3) });
+        }
 
         const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z));
         BUSH_PALETTES.forEach((pal, v) => {
@@ -313,7 +332,22 @@ export class CampFoliage {
             putRock(pond.x + Math.cos(a) * pond.rx * 1.02, pond.z + Math.sin(a) * pond.rz * 1.02, 0.2 + rng() * 0.3, 3, 0.25, true);
         }
         this.showRocks(1);
-        this.coverMax = { flowers: flowersAt.length, ferns: fernsAt.length };
+        this.writeCover();
+    }
+
+    /**
+     * The ground standing scenery models have taken (#3519): the forest's
+     * instances there go, and come back when the list no longer holds them.
+     * No circles, the forest exactly as placed.
+     */
+    setKeepOut(circles: readonly FoliageKeepOut[]): void {
+        const same = circles.length === this.keepOut.length
+            && circles.every((c, i) => c.x === this.keepOut[i].x && c.z === this.keepOut[i].z && c.r === this.keepOut[i].r);
+        if (same) return;
+        this.keepOut = [...circles];
+        this.writeCover();
+        if (this.settings) this.applyGraphics(this.settings);
+        else this.showRocks(1);
     }
 
     /**
@@ -322,9 +356,8 @@ export class CampFoliage {
      * the draw distance, or past `thinTreesFrom` and left out by
      * `farTreeShare`).
      */
-    applyGraphics(
-        settings: Pick<GraphicsSettings, 'foliageDensity' | 'drawDistance' | 'impostorFrom' | 'coverShare' | 'thinTreesFrom' | 'farTreeShare'>,
-    ): void {
+    applyGraphics(settings: FoliageSettings): void {
+        this.settings = settings;
         const density = settings.foliageDensity;
         const share = settings.coverShare;
         const { cover } = CAMP_3D;
@@ -336,9 +369,14 @@ export class CampFoliage {
         this.cardFade.value = settings.impostorFrom <= 0 ? 1 : 0;
         const solid: FoliageBound[] = [];
         this.bushes.forEach((mesh, v) => {
-            const count = Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density) * share);
+            const wanted = Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density) * share);
+            let count = 0;
+            for (const matrix of this.bushMatrices[v].slice(0, wanted)) {
+                if (!this.clearOf(matrix)) continue;
+                mesh.setMatrixAt(count++, matrix);
+                solid.push(boundAt(this.bushShapes[v], matrix));
+            }
             show(mesh, count);
-            for (const matrix of this.bushMatrices[v].slice(0, count)) solid.push(boundAt(this.bushShapes[v], matrix));
         });
 
         let near = 0;
@@ -352,6 +390,7 @@ export class CampFoliage {
             for (const placed of this.placed[v]) {
                 if (placed.r > settings.drawDistance) break;
                 if (placed.r >= settings.thinTreesFrom && !keptAtShare(thinned++, settings.farTreeShare)) continue;
+                if (!this.clearOf(placed.matrix)) continue;
                 const mesh = placed.r < settings.impostorFrom;
                 for (const shape of this.treeShapes[v]) solid.push(boundAt(shape, placed.matrix));
                 tint.setScalar(placed.tint);
@@ -484,10 +523,36 @@ export class CampFoliage {
             let count = 0;
             for (const rock of placed) {
                 if (!rock.pond && seen++ >= keep) continue;
+                if (!this.clearOf(rock.matrix)) continue;
                 mesh.setMatrixAt(count++, rock.matrix);
             }
             show(mesh, count);
         });
+    }
+
+    /** Is an instance's foot outside every keep-out circle? */
+    private clearOf(matrix: THREE.Matrix4): boolean {
+        const e = matrix.elements;
+        return this.keepOut.every(c => Math.hypot(e[12] - c.x, e[14] - c.z) >= c.r);
+    }
+
+    /**
+     * Write the flowers and ferns clear of the keep-out first, so a
+     * setting's share (the first of them) never counts one that is hidden.
+     */
+    private writeCover(): void {
+        const write = (placed: readonly PlacedCover[], meshes: readonly THREE.InstancedMesh[]): number => {
+            let count = 0;
+            for (const { matrix, colour } of placed) {
+                if (!this.clearOf(matrix)) continue;
+                for (const mesh of meshes) mesh.setMatrixAt(count, matrix);
+                meshes[0].setColorAt(count, colour);
+                count++;
+            }
+            return count;
+        };
+        this.coverMax.flowers = write(this.flowersPlaced, [this.flowerHeads, this.flowerStems]);
+        this.coverMax.ferns = write(this.fernsPlaced, [this.ferns]);
     }
 
     /** Name a draw (`camp-3d-<what>`), add it, and keep it from the AO pass if it is a card. */

@@ -1,0 +1,319 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+
+import { readDistrictMap } from '../../core/scenes/district/district-map';
+import { BALANCE } from '../../shared/config/balance.config';
+import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { campPickupsFor } from '../../shared/config/camp-pickups.config';
+import { CAMP_SCENERY, campSceneryFor, SCENERY_FOOTPRINT, type CampSceneryPiece } from '../../shared/config/camp-scenery.config';
+import { FRIEND_PLOT_SIGNS } from '../../shared/config/friend-plots';
+import { MODEL_REGISTRY, SCENERY_KINDS } from '../../shared/config/model-registry';
+import { graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
+import { CELL_PX } from '../../shared/lib/home/furniture-draw';
+import { EXTERIOR_ID } from '../../shared/lib/home/placement';
+import { MODEL_FILE } from '../../shared/lib/three/pmd-model-library';
+import { campTestField, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
+import { readGrayPng } from '../../../testing/gray-png';
+import { terrainMapJson, terrainObstacles } from '../../../testing/home-zone-maps';
+import { campSolidBoxes, reachGrid } from '../../../testing/station-reach';
+import type { Camp3dModelSource } from './camp-3d-props';
+import { CampScenery, campSceneryPlacements, footprintPoints, sceneryShown, type SceneryPlacement } from './camp-3d-scenery';
+import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
+import { campWorld } from './camp-world';
+
+/**
+ * The camp's authored landscaping (#3519): the Forest's list against its
+ * real ground, then the pieces as the scene stands them.
+ *
+ * The pieces are not solid (doc 67 §5.1): the 3D view draws the 2D walker,
+ * and a solid piece would need a 2D box the narrow banks have no room for.
+ * So every footprint stays where no walker can stand: this spec floods the
+ * Forest from its arrival point, the house's boxes in, and holds each
+ * footprint `WALKER_CLEAR_PX` (half a sprite) clear of every cell the walker
+ * reaches. That alone keeps them off the yard, the signs, the pickups and
+ * every route; the other checks say so in their own words.
+ */
+
+const APP_ROOT = ['.', 'apps/pmd-online']
+    .map(path => join(process.cwd(), path))
+    .find(root => existsSync(join(root, 'public/maps/heightmaps')))!;
+
+/** Half a walker's sprite, px: a footprint this close to where the walker's feet go would show him standing in it. */
+const WALKER_CLEAR_PX = 16;
+
+/** Past the path's inner half-width by this much, world units: off its bare dirt (`CampWorld.dirtWeight` fades out by 1.15). */
+const PATH_DIRT_PAD = 0.6;
+
+describe('the Forest\'s authored scenery', () => {
+    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/forest.png')));
+    const map = readDistrictMap(terrainMapJson('forest'));
+    const point = (name: string) => {
+        const anchor = map.anchors.get(name);
+        if (!anchor) throw new Error(`forest.json has no ${name} point`);
+        return anchor;
+    };
+    const door = point('house');
+    const yardSquare = campYardSquare(door);
+    const tiles = yardSquare.w / CELL_PX;
+    const world = campWorld(field, {
+        yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
+        yardOrigin: { x: yardSquare.x, y: yardSquare.y },
+    });
+    const pieces = campSceneryFor('forest');
+    const placements = campSceneryPlacements(pieces, world);
+    const px = (value: number) => value / field.worldPerPx;
+    /** A placement's footprint in painting px, sampled densely enough for a 2 px grid. */
+    const footprintPx = (p: SceneryPlacement) => footprintPoints(p, 1, 6).map(at => ({ x: px(at.x), y: px(at.z) }));
+
+    it('is authored, with unique ids, every kind the pilot made, and a small hero set', () => {
+        expect(pieces.length).toBeGreaterThanOrEqual(20);
+        expect(new Set(pieces.map(piece => piece.id)).size).toBe(pieces.length);
+        const kinds = new Set(pieces.map(piece => piece.kind));
+        expect(SCENERY_KINDS.filter(kind => !kinds.has(kind))).toEqual([]);
+        const heroes = pieces.filter(piece => piece.rank === 'hero');
+        expect(heroes.length).toBeGreaterThanOrEqual(8);
+        // The frame of the set, not the bulk of it: Low draws heroes and dressing, so both stay few.
+        expect(heroes.length).toBeLessThanOrEqual(16);
+        expect(pieces.filter(piece => piece.rank !== 'detail').length).toBeLessThanOrEqual(24);
+        expect(Object.keys(CAMP_SCENERY)).toEqual(['forest']);
+    });
+
+    it('keeps every footprint off the ground a walker reaches, the house boxes in', () => {
+        const grid = reachGrid(terrainObstacles('forest'), point('spawn'), undefined, campSolidBoxes('forest', door));
+        // The flood's open cells are body centres; a footprint must stay clear of each by half a sprite.
+        const reach = Math.ceil(WALKER_CLEAR_PX / grid.step);
+        const touched = (x: number, y: number): boolean => {
+            const cx = Math.floor(x / grid.step);
+            const cy = Math.floor(y / grid.step);
+            for (let gy = cy - reach; gy <= cy + reach; gy++) {
+                for (let gx = cx - reach; gx <= cx + reach; gx++) {
+                    if (gx < 0 || gy < 0 || gx >= grid.cols || gy >= grid.rows) continue;
+                    if (grid.open[gy * grid.cols + gx]) return true;
+                }
+            }
+            return false;
+        };
+        let opened = 0;
+        for (const cell of grid.open) opened += cell;
+        // A broken flood cannot pass empty.
+        expect(opened).toBeGreaterThan(10_000);
+        const bad = placements.filter(p => footprintPx(p).some(at => touched(at.x, at.y))).map(p => p.id);
+        expect(bad).toEqual([]);
+    });
+
+    it('stays off the yard square, the signs, the door, the spawn and the pickups', () => {
+        const inYard = (at: { x: number; y: number }) =>
+            at.x >= yardSquare.x && at.x <= yardSquare.x + yardSquare.w && at.y >= yardSquare.y && at.y <= yardSquare.y + yardSquare.h;
+        const marks = [point('spawn'), door, point('sign'), ...FRIEND_PLOT_SIGNS.forest, ...campPickupsFor('forest')];
+        for (const p of placements) {
+            const foot = footprintPx(p);
+            expect(foot.some(inYard), p.id).toBe(false);
+            for (const mark of marks) {
+                const nearest = Math.min(...foot.map(at => Math.hypot(at.x - mark.x, at.y - mark.y)));
+                expect(nearest, `${p.id} by (${mark.x},${mark.y})`).toBeGreaterThanOrEqual(BALANCE.walkUpPromptRadiusPx);
+            }
+        }
+    });
+
+    it('stays off the 3D world\'s path dirt and out of the pond and its ring of rocks, near the camp', () => {
+        const { path } = CAMP_3D.world;
+        for (const p of placements) {
+            for (const at of footprintPoints(p)) {
+                expect(world.pathDistance(at.x, at.z), p.id).toBeGreaterThan(path.innerHalfWidth + PATH_DIRT_PAD);
+                expect(world.pondField(at.x, at.z), p.id).toBeGreaterThan(1.12);
+            }
+            // Hero dressing round the clearing, never lost in the far woods.
+            expect(world.campDistance(p.x, p.z), p.id).toBeLessThan(2);
+        }
+    });
+
+    it('never stands two pieces in each other', () => {
+        const inside = (at: { x: number; z: number }, p: SceneryPlacement) => {
+            const dx = at.x - p.x;
+            const dz = at.z - p.z;
+            // Back into the piece's own frame (the inverse of `footprintPoints`' turn).
+            const lx = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
+            const lz = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
+            return Math.abs(lx) < p.hx && Math.abs(lz) < p.hz;
+        };
+        const clashes: string[] = [];
+        for (const a of placements) {
+            for (const b of placements) {
+                if (a !== b && footprintPoints(a, 1, 4).some(at => inside(at, b))) clashes.push(`${a.id}/${b.id}`);
+            }
+        }
+        expect(clashes).toEqual([]);
+    });
+
+    it('stands each piece on its ground: sunk a little under the lowest point of its base, never floating', () => {
+        const { sink } = CAMP_3D.scenery;
+        for (const p of placements) {
+            const base = footprintPoints(p, SCENERY_FOOTPRINT[p.kind].base).map(at => world.heightAt(at.x, at.z));
+            const lowest = Math.min(...base);
+            expect(p.y, p.id).toBeLessThan(lowest);
+            expect(lowest - p.y, p.id).toBeLessThanOrEqual(sink.max + 1e-9);
+            expect(p.height, p.id).toBeCloseTo(2 * MODEL_REGISTRY[p.slot].yOffset * p.scale, 9);
+        }
+    });
+});
+
+describe('campSceneryPlacements', () => {
+    const world = campWorld(campTestField(), { yard: { id: EXTERIOR_ID, w: 6, h: 6, placed: [] }, yardOrigin: FLAT_YARD_ORIGIN });
+    const piece = (over: Partial<CampSceneryPiece> = {}): CampSceneryPiece => ({ id: 'p', kind: 'log_fallen', x: 128, y: 128, yaw: 90, rank: 'hero', ...over });
+
+    it('maps painting px to world units, turns by yaw in degrees and sizes by the slot and the piece', () => {
+        const [p] = campSceneryPlacements([piece({ scale: 0.5 })], world);
+        const row = MODEL_REGISTRY.scenery_log_fallen;
+        expect(p.x).toBeCloseTo(128 * world.field.worldPerPx);
+        expect(p.z).toBeCloseTo(128 * world.field.worldPerPx);
+        expect(p.yaw).toBeCloseTo(Math.PI / 2);
+        expect(p.hx).toBeCloseTo(SCENERY_FOOTPRINT.log_fallen.hx * row.scale * 0.5);
+        expect(p.slot).toBe('scenery_log_fallen');
+    });
+
+    it('turns a footprint as three.js turns the model: a quarter turn lays its width along z', () => {
+        const [p] = campSceneryPlacements([piece()], world);
+        const along = footprintPoints(p).map(at => at.z - p.z);
+        const across = footprintPoints(p).map(at => at.x - p.x);
+        expect(Math.max(...along)).toBeCloseTo(p.hx, 6);
+        expect(Math.max(...across)).toBeCloseTo(p.hz, 6);
+    });
+
+    it('stands on the lowest ground under its base on a slope', () => {
+        // The test field climbs east past px 212.
+        const [p] = campSceneryPlacements([piece({ x: 260, yaw: 0, kind: 'boulder' })], world);
+        const west = world.heightAt(p.x - p.hx, p.z);
+        const east = world.heightAt(p.x + p.hx, p.z);
+        expect(east).toBeGreaterThan(west);
+        expect(p.y).toBeLessThan(west);
+    });
+});
+
+describe('sceneryShown', () => {
+    it('draws nothing on the software row, the heroes and dressing from Low and the detail where the grass grows', () => {
+        const rows = ['software', 'low', 'medium', 'high', 'ultra'] as const;
+        const shown = (rank: 'hero' | 'dressing' | 'detail') => rows.map(row => sceneryShown(rank, graphicsPreset(row)));
+        expect(shown('hero')).toEqual([false, true, true, true, true]);
+        expect(shown('dressing')).toEqual([false, true, true, true, true]);
+        expect(shown('detail')).toEqual([false, false, true, true, true]);
+    });
+});
+
+describe('CampScenery', () => {
+    const world = campWorld(campTestField(), { yard: { id: EXTERIOR_ID, w: 6, h: 6, placed: [] }, yardOrigin: FLAT_YARD_ORIGIN });
+    const placements = campSceneryPlacements([
+        { id: 'log', kind: 'log_fallen', x: 120, y: 120, yaw: 0, rank: 'hero' },
+        { id: 'fern', kind: 'fern', x: 180, y: 180, yaw: 0, rank: 'detail' },
+    ], world);
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    /** A source that hands back a model for `shipped` slots, as the library does for a shipped row. */
+    function source(shipped: readonly string[], file = 'a') {
+        const asked: string[] = [];
+        const models: Camp3dModelSource = {
+            load: (id, placeholder) => {
+                asked.push(id);
+                if (!shipped.includes(id)) return Promise.resolve(placeholder);
+                const model = new THREE.Group();
+                model.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+                model.userData[MODEL_FILE] = `${id}.${file}`;
+                return Promise.resolve(model);
+            },
+        };
+        return { models, asked };
+    }
+
+    it('draws nothing and takes no ground while every slot is a placeholder', async () => {
+        const { models, asked } = source([]);
+        let changes = 0;
+        const scenery = new CampScenery(placements, models, () => changes++);
+        scenery.applyGraphics(graphicsPreset('high'));
+        await settle();
+        expect(asked).toEqual(['scenery_log_fallen', 'scenery_fern']);
+        let meshes = 0;
+        scenery.group.traverse(child => { if ((child as THREE.Mesh).isMesh) meshes++; });
+        expect(meshes).toBe(0);
+        expect(scenery.keepOut()).toEqual([]);
+        expect(scenery.bounds()).toEqual([]);
+        expect(changes).toBe(0);
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 2, models: 0 });
+    });
+
+    it('stands a shipped model in its piece, takes its ground and tells the scene', async () => {
+        const { models } = source(['scenery_log_fallen']);
+        let changes = 0;
+        const scenery = new CampScenery(placements, models, () => changes++);
+        scenery.applyGraphics(graphicsPreset('high'));
+        await settle();
+        expect(changes).toBe(1);
+        expect(scenery.counts().models).toBe(1);
+        const [log] = placements;
+        const [circle] = scenery.keepOut();
+        expect(circle.x).toBeCloseTo(log.x);
+        expect(circle.r).toBeCloseTo(Math.hypot(log.hx, log.hz) + CAMP_3D.scenery.keepOutPad);
+        const holder = scenery.group.getObjectByName('camp-3d-scenery:log')!;
+        expect(holder.position.y).toBeCloseTo(log.y);
+        expect(holder.children[0].name).toBe('camp-3d-model:scenery_log_fallen');
+        expect(scenery.bounds()[0].y1).toBeCloseTo(log.y + log.height);
+    });
+
+    it('asks only for what a setting shows, and a hidden piece gives its ground back', async () => {
+        const { models, asked } = source(['scenery_log_fallen', 'scenery_fern']);
+        const scenery = new CampScenery(placements, models);
+        // The software row draws none, so it fetches none.
+        scenery.applyGraphics(graphicsPreset('software'));
+        await settle();
+        expect(asked).toEqual([]);
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 0, models: 0 });
+        scenery.applyGraphics(graphicsPreset('low'));
+        await settle();
+        expect(asked).toEqual(['scenery_log_fallen']);
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 1, models: 1 });
+        expect(scenery.keepOut()).toHaveLength(1);
+        scenery.applyGraphics(graphicsPreset('high'));
+        await settle();
+        expect(asked).toEqual(['scenery_log_fallen', 'scenery_fern']);
+        expect(scenery.keepOut()).toHaveLength(2);
+        // Back down: the fern stays loaded but hidden, and its ground goes back to the forest.
+        scenery.applyGraphics(graphicsPreset('low'));
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 1, models: 2 });
+        expect(scenery.keepOut()).toHaveLength(1);
+        await scenery.reloadModels();
+        expect(asked).toHaveLength(4);
+    });
+
+    it('swaps a reloaded tier\'s file in place, and keeps the one standing when the file is the same', async () => {
+        let file = 'phone';
+        const shipped = new Set(['scenery_log_fallen']);
+        const models: Camp3dModelSource = {
+            load: (id, placeholder) => {
+                if (!shipped.has(id)) return Promise.resolve(placeholder);
+                const model = new THREE.Group();
+                model.userData[MODEL_FILE] = `${id}.${file}`;
+                return Promise.resolve(model);
+            },
+        };
+        const scenery = new CampScenery(placements, models);
+        scenery.applyGraphics(graphicsPreset('high'));
+        await settle();
+        const first = scenery.modelObjects()[0];
+        await scenery.reloadModels();
+        expect(scenery.modelObjects()[0]).toBe(first);
+        file = 'desktop';
+        await scenery.reloadModels();
+        expect(scenery.modelObjects()[0]).not.toBe(first);
+        expect(first.parent).toBeNull();
+        expect(scenery.modelObjects()).toHaveLength(1);
+    });
+
+    it('ignores a model that lands after dispose', async () => {
+        const { models } = source(['scenery_log_fallen']);
+        const scenery = new CampScenery(placements, models);
+        scenery.applyGraphics(graphicsPreset('high'));
+        scenery.dispose();
+        await settle();
+        expect(scenery.counts().models).toBe(0);
+    });
+});

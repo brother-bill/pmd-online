@@ -155,6 +155,37 @@ describe('gateDetail', () => {
         expect(raidDetail.kickers.map(k => k.key)).toEqual(['raid', 'raid-claimed']);
         expect(raidDetail.flags.map(f => f.text)).toEqual([enInstant('set_out.detail.flag.recruit_boss')]);
     });
+
+    it('the raid names its boss’s forme and coat: base Arceus, Normal type, shiny (owner 2026-11-04)', () => {
+        const [, raid] = specialRows(rowContext(true), { pit: true, raid: { name: 'Arceus Raid', claimed: false } });
+        const detail = gateDetail({
+            t,
+            row: raid,
+            info: entryInfo(infoContext({ raidBoss: 'Arceus', raidName: 'Arceus Raid' }), { kind: 'raid' }),
+            storyHere: false,
+            raidClaimed: false,
+        });
+        expect(detail.tiles.map(tile => tile.key)).toEqual(['recommended', 'enemies', 'floors', 'boss', 'boss_variant', 'boss_type', 'weak_to']);
+        const variant = detail.tiles.find(tile => tile.key === 'boss_variant')!;
+        expect(variant.value).toBe('Normal type · ✨ Shiny');
+        expect(variant.label).toBe(enInstant('dungeon_select.info.label.boss_variant'));
+        expect(detail.tiles.find(tile => tile.key === 'boss')!.value).toMatch(/^Arceus · Lv \d+$/);
+        expect(detail.tiles.find(tile => tile.key === 'boss_type')!.value).toBe('Normal');
+
+        // A raid boss with one forme still states its coat.
+        const kyogre = entryInfo(infoContext(), { kind: 'raid' }).facts.find(fact => fact.key === 'boss_variant')!;
+        expect(kyogre.value).toBe('✨ Shiny');
+    });
+
+    it('a cleared dungeon names its boss’s forme, never a coat it only rolls for; unseen, nothing', () => {
+        const hidden = DUNGEON_REGISTRY.find(def => def.boss.species === 'Arceus')!;
+        const facts = (cleared: boolean) => entryInfo(infoContext(), { kind: 'dungeon', row: dungeonRow(rowContext(cleared), hidden, 0) }).facts;
+        expect(facts(true).find(fact => fact.key === 'boss_variant')!.value).toBe('Normal type');
+        expect(facts(false).some(fact => fact.key === 'boss_variant')).toBe(false);
+        // A single-forme boss gets no tile at all.
+        const plain = entryInfo(infoContext(), { kind: 'dungeon', row: dungeonRow(rowContext(true), TINY_WOODS, 0) }).facts;
+        expect(plain.some(fact => fact.key === 'boss_variant')).toBe(false);
+    });
 });
 
 describe('gateDetailIcon', () => {

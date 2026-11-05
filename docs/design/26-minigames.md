@@ -742,12 +742,16 @@ core/services/rhythm/rhythm.service.ts      the clock, the chart fetch, the payo
 shared/components/overlays/rhythm/…         the note highway (DOM)
 core/scenes/club/club.scene.ts + club-stage.ts  the room
 public/beatmaps/stadium-rave.json           the chart, as data
-scripts/beatmap.py                          the chart generator (+ README-beatmap.md)
+scripts/rhythm-chart/build_chart.py         the chart generator, format v2 (doc 72)
 ```
 
 ---
 
 ## §10.2 The beat map format (v1)
+
+> **Superseded on 2026-11-04 by format v2, [doc 72](72-rhythm-charts.md)**
+> (`scripts/rhythm-chart/build_chart.py`, librosa). `parseBeatmap` still
+> reads this v1 shape; nothing ships in it any more.
 
 A chart is **data**, fetched from `public/beatmaps/<id>.json`. The file name is
 the chart id and nothing else names it.

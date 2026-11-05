@@ -513,7 +513,7 @@ describe('boss vote lifecycle', () => {
         const h = client(0);
         Object.assign(h.scene, {
             storySay: { say: async (lines: StoryLine[]) => { await lines[0].choice!.party!.result; return {}; } },
-            floorEntry: { clear: vi.fn() }, setGraypatch: vi.fn(), cleanupTurnSystem: vi.fn(),
+            floorEntry: { clear: vi.fn() }, cutsceneCue: { clear: vi.fn() }, setGraypatch: vi.fn(), cleanupTurnSystem: vi.fn(),
         });
         Object.assign(h.scene.dungeonTurnStore, { endDungeon: vi.fn() });
         const pending = invokeBoss<Promise<string>>(h.boss, 'bossPartyChoice', choice);

@@ -236,7 +236,8 @@
                 "boss": "Boss",
                 "boss_type": "Boss type",
                 "weak_to": "Weak to",
-                "entry_level": "Your level"
+                "entry_level": "Your level",
+                "boss_variant": "Boss form"
             },
             "value": {
                 "recommended": "Lv {{level}}+",
@@ -246,7 +247,10 @@
                 "boss": "{{species}} · Lv {{level}}",
                 "boss_swarm": "{{species}} ×{{count}} · Lv {{level}}",
                 "boss_hidden": "??? · Lv {{level}} (revealed on your first clear)",
-                "boss_shiny": "Shiny {{species}} · Lv {{level}}",
+                "boss_variant_type": "{{type}} type",
+                "boss_variant_forme": "{{forme}} Forme",
+                "boss_variant_shiny": "✨ Shiny",
+                "boss_variant_join": "{{a}} · {{b}}",
                 "pit_level": "Everyone enters at Lv {{level}}",
                 "pit_boss": "A shiny legendary every {{interval}} floors",
                 "floors_hidden": "Unknown until cleared",
@@ -2565,7 +2569,7 @@
             "well": {
                 "open": {
                     "1": "Night. Crickets. Somewhere far below, a single drop of water.",
-                    "2": "Behind the crossroads stone, where there was only a gray patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.",
+                    "2": "Past the crossroads stone, in the corner of the square where there was only a gray patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.",
                     "3": "{{partner}} is sitting on the rim."
                 },
                 "bell": {
@@ -2871,8 +2875,7 @@
                 }
             },
             "soon": {
-                "ok": "OK",
-                "close": "Close"
+                "ok": "OK"
             },
             "charter": {
                 "1": "…The ledger. The founding ledger. I've been meaning to ask after it for… mm. Eleven years. Today I'm asking.",
@@ -3070,9 +3073,9 @@
             },
             "oldwell": {
                 "name": "The Old Well",
-                "hint": "A well? In my square? There is no well. There is a gray patch of cobbles behind the crossroads stone that I have been meaning to have looked at. …I should have it looked at.",
-                "open": "The Old Well, behind the crossroads stone. Water rights filed under W. The water is very cold and very deep, and it is mine. Well. The town's. Mostly mine.",
-                "notice": "NOTICE: The Old Well behind the crossroads stone has been entered in the Charter. Water rights are filed with the bank, under W. Please do not wish into it. (Signed, Persian.)"
+                "hint": "A well? In my square? There is no well. There is a gray patch of cobbles past the crossroads stone, down in the corner, that I have been meaning to have looked at. …I should have it looked at.",
+                "open": "The Old Well, in the corner past the crossroads stone. Water rights filed under W. The water is very cold and very deep, and it is mine. Well. The town's. Mostly mine.",
+                "notice": "NOTICE: The Old Well past the crossroads stone has been entered in the Charter. Water rights are filed with the bank, under W. Please do not wish into it. (Signed, Persian.)"
             }
         },
         "daily": {
@@ -4643,7 +4646,9 @@
                 "title": "West-road deeds",
                 "buy": "Buy",
                 "buy-label": "Buy the {{item}} deed for {{price}} Poké",
+                "info-label": "About the {{item}} deed",
                 "locked": "Persian will talk about this one once you hold the deed below it.",
+                "locked-short": "Locked",
                 "refused": {
                     "no-next-tier": "Persian: “There is nothing left on that road to sell you, dear.”",
                     "gate-locked": "Persian: “One deed at a time. The bank is not a ladder you may skip rungs on.”",
@@ -6230,6 +6235,11 @@
                 "timeLabel": "Time of day",
                 "timeLive": "Live clock",
                 "timeHint": "Pins the town’s light to an hour (New York time) on this device only, to check dusk and night. Live clock follows the real time again; a reload does too."
+            },
+            "audio": {
+                "rhythmTiming": "Rhythm timing",
+                "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
+                "rhythmTimingValue": "{{ms}} ms"
             }
         },
         "issueReport": {
@@ -7251,7 +7261,8 @@
                     "miss": "Miss"
                 },
                 "tapToPlay": "Press any key or tap to start the music.",
-                "syncTooLate": "This song is nearly over. Catch the next one!"
+                "syncTooLate": "This song is nearly over. Catch the next one!",
+                "nowPlaying": "Now playing"
             },
             "lane": {
                 "left": "Left arrow",
@@ -7395,6 +7406,17 @@
                     "few": "You placed {{rank}}rd of {{count}}.",
                     "other": "You placed {{rank}}th of {{count}}."
                 }
+            },
+            "nudge": {
+                "shake": "Shake {{name}}'s screen",
+                "cheer": "Cheer",
+                "cheerLabel": "Cheer everyone on",
+                "gotShake": "{{name}} shook your screen!",
+                "gotCheer": "{{name}} is cheering you on!",
+                "sent": "Sent!",
+                "wait": "Wait",
+                "hint": "{{shake}} to shake a friend · {{cheer}} to cheer",
+                "tapFriend": "Tap a friend"
             }
         },
         "relearner": {
@@ -14623,7 +14645,8 @@
                 "aria": "Party",
                 "collapse": "Collapse the party panel",
                 "expand": "Expand the party panel"
-            }
+            },
+            "cutscene_loading": "Loading scene…"
         },
         "swap": {
             "title": "Bag full!",

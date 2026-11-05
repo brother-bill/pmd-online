@@ -9,6 +9,8 @@ import {
 import { RANK_TIER_RP, rankTierForRp } from '@singularity/pmd-contracts';
 import { RANK_TIERS } from '../../../config/rank.config';
 import { getItemDef } from '../../../config/item-registry';
+import { BALANCE } from '../../../config/balance.config';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
 
 describe('rank engine (doc 04)', () => {
     it('maps RP to the canon tier thresholds', () => {
@@ -61,9 +63,24 @@ describe('rank engine (doc 04)', () => {
     it('awards first-clear RP and a DL-scaled reward item (doc 03 §1)', () => {
         expect(firstClearRp(3)).toBe(5);
         expect(firstClearRp(100)).toBe(15);
-        expect(firstClearItem(3)).toEqual({ itemId: 'reviver_seed', qty: 1 });
-        expect(firstClearItem(40)).toEqual({ itemId: 'protein', qty: 1 });
-        expect(firstClearItem(90)).toEqual({ itemId: 'joy_seed', qty: 2 });
+        expect(firstClearItem(3, 1)).toEqual({ itemId: 'reviver_seed', qty: 1 });
+        expect(firstClearItem(40, 39)).toEqual({ itemId: 'protein', qty: 1 });
+        expect(firstClearItem(90, 92)).toEqual({ itemId: 'joy_seed', qty: 2 });
+    });
+
+    it('pays a first-clear Reviver Seed for the first 13 dungeons only (owner 2026-11-04)', () => {
+        const cap = BALANCE.firstClearReviverSeedDungeons;
+        expect(cap).toBe(13);
+        const seeds = DUNGEON_REGISTRY.filter(
+            d => firstClearItem(dungeonLevel(d.index), d.index).itemId === 'reviver_seed',
+        );
+        expect(seeds.map(d => d.index)).toEqual(Array.from({ length: cap }, (_, i) => i + 1));
+        // Past the cut the DL table pays, and it never names a seed.
+        for (const dl of [1, 14, 15, 34, 35, 55, 75, 100]) {
+            expect(firstClearItem(dl, cap + 1).itemId).not.toBe('reviver_seed');
+        }
+        // A story descent clears a late dungeon at its own capped DL: no seed.
+        expect(firstClearItem(dungeonLevel(52), 91).itemId).toBe('protein');
     });
 
     it('reports every tier crossed by one award', () => {
@@ -74,8 +91,8 @@ describe('rank engine (doc 04)', () => {
 
     it('boss drops pay a valid registry consumable at every DL and roll (doc 03 §1)', () => {
         for (const dl of [1, 24, 25, 54, 55, 80, 120]) {
-            for (const roll of [0, 0.25, 0.5, 0.75, 0.999]) {
-                const drop = bossDropItem(dl, roll);
+            for (const roll of [0, 0.25, 0.5, 0.75, 0.999]) for (const first of [true, false]) {
+                const drop = bossDropItem(dl, roll, first);
                 expect(drop.qty).toBeGreaterThan(0);
                 const def = getItemDef(drop.itemId);
                 expect(def, `${drop.itemId} (dl ${dl}, roll ${roll}) must exist`).toBeTruthy();
@@ -88,11 +105,26 @@ describe('rank engine (doc 04)', () => {
 
     it('boss drop tiers scale with dungeon level', () => {
         // roll 0 picks the first pool entry of each tier deterministically
-        expect(bossDropItem(5, 0).itemId).toBe('oran_berry');
-        expect(bossDropItem(40, 0).itemId).toBe('sitrus_berry');
-        expect(bossDropItem(90, 0).itemId).toBe('reviver_seed');
+        expect(bossDropItem(5, 0, true).itemId).toBe('oran_berry');
+        expect(bossDropItem(40, 0, true).itemId).toBe('sitrus_berry');
+        expect(bossDropItem(90, 0, true).itemId).toBe('reviver_seed');
         // out-of-range rolls clamp instead of exploding
-        expect(bossDropItem(5, 1.5).itemId).toBe('escape_orb');
-        expect(bossDropItem(5, -1).itemId).toBe('oran_berry');
+        expect(bossDropItem(5, 1.5, true).itemId).toBe('escape_orb');
+        expect(bossDropItem(5, -1, true).itemId).toBe('oran_berry');
+    });
+
+    it('a boss drops a Reviver Seed only on its first defeat (owner 2026-11-04)', () => {
+        expect(BALANCE.reviverSeedSupply.bossDropSeedFirstDefeatOnly).toBe(true);
+        const rolls = Array.from({ length: 200 }, (_, i) => i / 200);
+        for (const dl of [5, 24, 25, 40, 54, 55, 80, 100]) {
+            const first = rolls.map(roll => bossDropItem(dl, roll, true).itemId);
+            const revisit = rolls.map(roll => bossDropItem(dl, roll, false).itemId);
+            expect(revisit, `dl ${dl}`).not.toContain('reviver_seed');
+            // The other entries are the tier's own, unchanged.
+            expect(new Set(revisit), `dl ${dl}`).toEqual(new Set(first.filter(id => id !== 'reviver_seed')));
+        }
+        // A first defeat still can: the seed is in the DL 25+ tiers.
+        expect(rolls.map(roll => bossDropItem(40, roll, true).itemId)).toContain('reviver_seed');
+        expect(rolls.map(roll => bossDropItem(90, roll, true).itemId)).toContain('reviver_seed');
     });
 });

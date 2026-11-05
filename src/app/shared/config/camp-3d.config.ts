@@ -114,6 +114,20 @@ export const CAMP_3D = {
         fade: { nearFrom: 1.8, nearTo: 0.7, radius: 1.1, focusGap: 1.3 },
     },
     /**
+     * The authored landscaping (`camp-3d-scenery.ts`, `camp-scenery.config.ts`,
+     * #3519). `sink`: a piece stands this share of its height under the
+     * lowest ground beneath its base, at most `max` units, so no slope
+     * shows daylight under it. `keepOutPad`: how far past its footprint's
+     * corner the forest yields to a standing piece. `detailFromDensity`:
+     * the `detail` pieces show from this much cover up, where the grass
+     * grows (`grass.fromDensity`: Medium and higher).
+     */
+    scenery: {
+        sink: { share: 0.06, max: 0.08 },
+        keepOutPad: 0.2,
+        detailFromDensity: 0.5,
+    },
+    /**
      * The campfire's fire (`CampFire`, owner 2026-11-04): the slice's,
      * value for value, scaled by `scale` from its 1.35-unit ring to the
      * camp's 0.8 one. `fromDensity`: lit (point light, flames, embers,
@@ -368,11 +382,13 @@ export const CAMP_3D = {
      * High, Light is Low. Light's main pass is Full's count by a swap:
      * it drops the grass and shows the contact blobs, which stand in for
      * the shadow map it has not got. Measured 2026-11-02 on placeholder
-     * props: a shipped model adds its meshes less one, as above.
+     * props: a shipped model adds its meshes less one, as above. +1 main
+     * on 2026-11-04: the garden's damp marks (`camp-3d-garden.ts`), one
+     * instanced draw for every flower watered today, kept from GTAO.
      */
     drawBudget: {
-        full: { main: 71, shadow: 41, ao: 18 },
-        light: { main: 71, shadow: 0, ao: 0 },
+        full: { main: 72, shadow: 41, ao: 18 },
+        light: { main: 72, shadow: 0, ao: 0 },
     },
     /**
      * The view (`Camp3dViewComponent`, B3D-10): the town's lighting phase

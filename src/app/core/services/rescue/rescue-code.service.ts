@@ -23,11 +23,11 @@ import { ProgressService } from '../progress/progress.service';
 import { SaveService } from '../save/save.service';
 import { SceneService } from '../scene/scene.service';
 import {
-    RESCUE_REWARD_ITEMS,
     RESCUE_REWARD_RP,
     rescueCodeFrom,
     rescueCodeMissionId,
     rescueJobIdFrom,
+    rescueRewardItem,
 } from './rescue.service';
 import { freshSeed } from '../../../shared/lib/dungeon/rng';
 
@@ -311,10 +311,11 @@ export class RescueCodeService {
     missionFor(reading: RescueCodeReading): Mission {
         const { code, dungeon, speciesName } = reading;
         const difficulty = Math.min(5, Math.max(1, Math.ceil(dungeon.index / 21)));
+        // The code the player typed, verbatim — the run this mission
+        // rides is re-derived from this id and nothing else.
+        const id = rescueCodeMissionId(reading.normalized);
         return {
-            // The code the player typed, verbatim — the run this mission
-            // rides is re-derived from this id and nothing else.
-            id: rescueCodeMissionId(reading.normalized),
+            id,
             kind: 'player-rescue',
             type: 'rescue',
             dungeonId: dungeon.id,
@@ -328,7 +329,7 @@ export class RescueCodeService {
             reward: {
                 money: 0,
                 rp: RESCUE_REWARD_RP,
-                item: RESCUE_REWARD_ITEMS[difficulty - 1],
+                item: rescueRewardItem(difficulty, id),
             },
         };
     }

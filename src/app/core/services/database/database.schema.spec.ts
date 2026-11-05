@@ -37,9 +37,14 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('restedBellyBonus');
     });
     it('versions frozen-run settlement identity at v11 without requiring it on legacy runs', () => {
-        expect(pmdRunStateSchema.version).toBe(12);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(11);
         expect(pmdRunStateSchema.properties.collapseSettlementId).toEqual({ type: 'string', maxLength: 64 });
         expect(pmdRunStateSchema.required).not.toContain('collapseSettlementId');
+    });
+    it('records a parked run’s story descent at v13 without requiring it on legacy runs', () => {
+        expect(pmdRunStateSchema.version).toBe(13);
+        expect(pmdRunStateSchema.properties.storyDescentBeat).toEqual({ type: ['string', 'null'] });
+        expect(pmdRunStateSchema.required).not.toContain('storyDescentBeat');
     });
 });
 

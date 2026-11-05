@@ -1,4 +1,4 @@
-import type { PlotFrame } from '../../services/home/camp-3d-walk.service';
+import type { PlotFrame, PlotGardenFrame } from '../../services/home/camp-3d-walk.service';
 import type { WalkChatLine, WalkKeyedActorFrame, WalkPickupFrame, WalkStageActorFrame } from '../../services/home/walk-frame';
 import type { PeerPresence } from '../../services/party/party-session.service';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
@@ -29,6 +29,8 @@ export interface PlotFrameInput extends RoomPeerFilter {
     readonly stageActors?: readonly WalkStageActorFrame[];
     /** Phaser's main camera: its centre in world px, and whether it is following the walker. */
     readonly camera: { readonly x: number; readonly y: number; readonly following: boolean };
+    /** The yard and the garden's day, passed through by reference: the room's identity is the change signal. */
+    readonly garden?: PlotGardenFrame;
 }
 
 /**
@@ -57,5 +59,6 @@ export function plotFrame(input: PlotFrameInput): PlotFrame {
         stageActors: (input.stageActors ?? []).map(({ id, species, variant, x, y, dir, moving, alpha }) =>
             ({ id, species, variant, x, y, dir, moving, alpha })),
         camera: { x: input.camera.x, y: input.camera.y, following: input.camera.following },
+        ...(input.garden ? { garden: { yard: input.garden.yard, day: input.garden.day } } : {}),
     };
 }

@@ -15,6 +15,8 @@ import {
     pickupModelId,
     ROOM_MODEL_FURNITURE,
     roomModelId,
+    SCENERY_KINDS,
+    sceneryModelId,
     yardModelId,
     type ModelRow,
 } from './model-registry';
@@ -103,6 +105,7 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         garden: gardenModelIds(),
         pickup: CAMP_PICKUP_ITEMS.map(pickupModelId),
         room: ROOM_MODEL_FURNITURE,
+        scenery: SCENERY_KINDS.map(sceneryModelId),
     };
 
     it.each(Object.keys(families))('every %s slot has its row', family => {
@@ -152,6 +155,19 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(hasYardModel(def('crop_bed_reviver'))).toBe(false);
         expect(hasYardModel({ id: 'indoor', layer: 'object' })).toBe(false);
     });
+
+    it('has a tiered landscape slot per pilot model (#3519), sized and based, a placeholder until its upload', () => {
+        for (const kind of SCENERY_KINDS) {
+            const row: ModelRow = MODEL_REGISTRY[sceneryModelId(kind)];
+            expect(row.path).toBe(`models/scenery_${kind}.glb`);
+            expect(row.tiered).toBe(true);
+            expect(row.scale).toBeGreaterThan(0);
+            // A unit-cube master's base is at most half its side.
+            expect(row.yOffset).toBeGreaterThan(0);
+            expect(row.yOffset).toBeLessThanOrEqual(row.scale / 2);
+        }
+        expect(SCENERY_KINDS).toHaveLength(15);
+    });
 });
 
 /**
@@ -163,8 +179,12 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
  */
 const STAGED_MODELS = join(process.env['HOME'] ?? '', 'pokemon-assets/pipeline/staging-story-2026-11/models');
 
-describe.skipIf(!existsSync(join(STAGED_MODELS, 'manifest.json')))('MODEL_REGISTRY — shipped rows are staged', () => {
-    const staged = JSON.parse(readFileSync(join(STAGED_MODELS, 'manifest.json'), 'utf8')) as {
+const STAGED_MANIFEST = join(STAGED_MODELS, 'manifest.json');
+const IS_STAGED = existsSync(STAGED_MANIFEST);
+
+// Vitest still runs a skipped suite's body to collect it, so the read waits on the same check.
+describe.skipIf(!IS_STAGED)('MODEL_REGISTRY — shipped rows are staged', () => {
+    const staged = (IS_STAGED ? JSON.parse(readFileSync(STAGED_MANIFEST, 'utf8')) : { models: {} }) as {
         readonly models: Readonly<Record<string, Readonly<Record<string, number>>>>;
     };
     // Rows another batch staged elsewhere are theirs to check; these are this folder's.

@@ -5,9 +5,11 @@ import {
     ElementRef,
     Injector,
     afterNextRender,
+    afterRenderEffect,
     computed,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { Grid, GridCell, GridCellWidget, GridRow } from '@angular/aria/grid';
@@ -86,6 +88,8 @@ import { HAGGLER_DISCOUNT, hagglerActiveFor } from '../../../lib/dungeon/turn-sy
 import { getPMDSpecies } from '../../../lib/pokemon-data';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { wareTileFit } from './shop-shelf-fit';
+import type { WareTileFit } from './shop-shelf-fit';
 
 interface BagRow {
     itemId: string;
@@ -303,6 +307,11 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                     rowWrap="nowrap"
                     colWrap="continuous"
                     #grid="appPmdIconGrid"
+                    #shelfGrid
+                    [class.tiles]="tileFit() !== null"
+                    [style.--pmd-tile-cols]="tileFit()?.cols"
+                    [style.--pmd-tile-h.px]="tileFit()?.height"
+                    [style.--pmd-tile-desc-lines]="tileFit()?.descLines"
                     [appPmdIconGrid]="rows()"
                     [appPmdHoverDetail]="hoverDetail()"
                     [hoverDetailDisabled]="panelRow() !== null || terrainPickerOpen()"
@@ -322,6 +331,10 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                 (pointerenter)="hoverCell($event, grid, slot.index)"
                                 (focus)="point(slot.index)"
                                 (click)="openPanel(item, slot.index)">
+                                <!-- The art's box: the whole cell in the
+                                     icon grid, a square at the start of a
+                                     tile (shop-shelf-fit.ts). -->
+                                <span class="art-box">
                                 @if (hasIcon(item.key)) {
                                 <app-item-icon
                                     class="art"
@@ -344,10 +357,32 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                                     glyphFor(item.key)
                                 }}</span>
                                 }
+                                <!-- Stock, or how many you hold: on the art,
+                                     where storage puts a quantity, so it is
+                                     never read as part of the price. -->
+                                @if (tileFit() && item.showQty) {
+                                <span class="tile-qty" aria-hidden="true">×{{ item.qty }}</span>
+                                }
+                                </span>
+                                @if (tileFit()) {
+                                <!-- A tile says what a cell keeps behind the
+                                     cursor. Hidden from the accessibility
+                                     tree: the button's label already says
+                                     all of it, and the same words twice is
+                                     noise. -->
+                                <span class="tile-text" aria-hidden="true">
+                                    <span class="tile-head">
+                                        <span class="tile-name">{{ item.name }}</span>
+                                        <span class="tile-price">{{ t('story.shop.grid.price', { price: item.price }) }}</span>
+                                    </span>
+                                    <span class="tile-desc">{{ describe(item.key) }}</span>
+                                </span>
+                                } @else {
                                 <!-- The badge storage spends on a quantity: at
                                      a counter the one number you read off a
                                      shelf at a glance is the PRICE. -->
                                 <span class="tag" aria-hidden="true">{{ item.price }}</span>
+                                }
                                 <!-- Marker AND the word — the word is in the
                                      label and the info line; never colour
                                      alone (WCAG 1.4.1). -->
@@ -642,6 +677,109 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 width: 100%;
                 height: 100%;
                 object-fit: contain;
+            }
+
+            /* In the icon grid the art box is not a box at all: the art
+               fills the cell, as it always did. */
+            .art-box {
+                display: contents;
+            }
+
+            /* ── Ware tiles (shop-shelf-fit.ts) ──
+               The whole shelf on one page, each ware with its name, its
+               price in gold and what it does, the row's width shared out
+               between the columns the fit chose. Still FIXED boxes: the
+               width depends on the box and the column count, never on how
+               many tiles a row holds, so the directive's floor(box / stride)
+               reads back the same count (less the one pixel kept in hand
+               for offsetWidth's rounding). */
+            .grid.tiles .cell {
+                width: calc(
+                    (100% - (var(--pmd-tile-cols) - 1) * var(--pmd-icon-gap)) / var(--pmd-tile-cols) - 1px
+                );
+                height: var(--pmd-tile-h);
+            }
+
+            /* Text from the top, so every tile's name sits on one line
+               across the row whatever its description's length; the art
+               stays centred in its own box. */
+            .grid.tiles .icon {
+                align-items: flex-start;
+                justify-content: flex-start;
+                gap: var(--ui-space-4);
+                text-align: start;
+            }
+
+            .grid.tiles .art-box {
+                display: flex;
+                flex: 0 0 auto;
+                align-items: center;
+                justify-content: center;
+                position: relative;
+                align-self: center;
+                width: 32px;
+                height: 32px;
+                image-rendering: pixelated;
+            }
+
+            .tile-text {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+
+            .tile-head {
+                display: flex;
+                align-items: baseline;
+                gap: var(--ui-space-3);
+                min-width: 0;
+            }
+
+            .tile-name {
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            /* The quantity badge, storage's shape. x is a fallback-face
+               glyph: its own stated box. */
+            .tile-qty {
+                position: absolute;
+                right: -4px;
+                bottom: -4px;
+                padding: 0 2px;
+                background: rgba(0, 0, 0, 0.7);
+                border-radius: calc(2px * var(--ui-chrome, 1));
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.1;
+            }
+
+            .tile-price {
+                flex: 0 0 auto;
+                white-space: nowrap;
+                color: var(--pmd-gold);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                font-variant-numeric: tabular-nums;
+            }
+
+            /* As many lines as the fit made room for, then an ellipsis: the
+               whole sentence is in the label, the info line and the menu. */
+            .tile-desc {
+                display: -webkit-box;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: var(--pmd-tile-desc-lines, 1);
+                line-clamp: var(--pmd-tile-desc-lines, 1);
+                overflow: hidden;
+                font-size: calc(10.5px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+                color: rgba(255, 255, 255, 0.82);
             }
 
             /* The stand-in for a ware with no sprite: an emote's own glyph,
@@ -977,6 +1115,50 @@ export class KecleonShopDialogComponent {
     /** The one icon grid: what it points at is what the info line says. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
 
+    /** The same grid's element: its box decides cells or tiles. */
+    private readonly shelf = viewChild<ElementRef<HTMLElement>>('shelfGrid');
+    private readonly shelfBox = signal<{ width: number; height: number } | null>(null);
+    private shelfObserver: ResizeObserver | null = null;
+    private observedShelf: HTMLElement | null = null;
+
+    /**
+     * Tiles when the whole shelf fits as tiles, else null and the icon grid
+     * (shop-shelf-fit.ts, owner 2026-11-04). The box is the grid's own,
+     * which the directive sizes from the pane (flex: 1 1 0) and not from
+     * its cells, so switching to tiles cannot change the box it was chosen
+     * from.
+     */
+    protected readonly tileFit = computed<WareTileFit | null>(() => {
+        const box = this.shelfBox();
+        return box ? wareTileFit(box, this.rows().length) : null;
+    });
+
+    /** Watch whichever shelf grid stands; a tab change builds a new one. */
+    private readonly watchShelf = afterRenderEffect(() => {
+        const element = this.shelf()?.nativeElement ?? null;
+        untracked(() => {
+            if (element === this.observedShelf) return;
+            this.shelfObserver?.disconnect();
+            this.observedShelf = element;
+            if (!element) return;
+            if (typeof ResizeObserver !== 'undefined') {
+                this.shelfObserver ??= new ResizeObserver(() => this.readShelf());
+                this.shelfObserver.observe(element);
+            }
+            this.readShelf();
+        });
+    });
+
+    private readShelf(): void {
+        const element = this.observedShelf;
+        if (!element) return;
+        const width = element.clientWidth;
+        const height = element.clientHeight;
+        const now = this.shelfBox();
+        if (now && now.width === width && now.height === height) return;
+        this.shelfBox.set(width > 0 && height > 0 ? { width, height } : null);
+    }
+
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
     }
@@ -1239,6 +1421,7 @@ export class KecleonShopDialogComponent {
     });
 
     constructor() {
+        this.destroyRef.onDestroy(() => this.shelfObserver?.disconnect());
         // Stock quality/size scales with team rank tier (doc 08 §3)
         void this.save.getProfile().then(profile => {
             const tier = rankForRp(profile.rankPoints).tier;

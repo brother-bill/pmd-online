@@ -520,6 +520,27 @@ app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
     @include theme.game-interactive-states(("[aria-selected='true']", "[aria-pressed='true']"));
 }
 
+// ngx-ui's `lib-info-tip`, PMD's look. The "i" sits in the pane (zoomed,
+// so its button is authored px like everything there); its bubble is
+// portaled to the overlay container, OUTSIDE the zoomed pane, so it is
+// unscaled screen space: one font size magnified off --ui-magnification
+// (the row menu's and hover card's rule) and every other length in em.
+lib-info-tip {
+    --lib-info-tip-glyph-color: var(--pmd-info);
+}
+
+.lib-info-tip-overlay {
+    --lib-info-tip-font-size: max(12px, calc(11px * var(--ui-magnification, 3)));
+    --lib-info-tip-line-height: 1.35;
+    --lib-info-tip-max-width: min(24em, calc(100vw - 32px));
+    --lib-info-tip-padding: 0.6em 0.8em;
+    --lib-info-tip-radius: 0.4em;
+    --lib-info-tip-bg: rgba(12, 18, 38, 0.98);
+    --lib-info-tip-fg: #fff;
+    --lib-info-tip-border: 1px solid var(--pmd-gold);
+    --lib-info-tip-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+}
+
 // Notched/home-indicator devices: dialogs center inside the SAFE viewport,
 // not the physical one — the iPhone home bar was covering bottom buttons
 // ("Pick a partner" in landscape). env() is 0 everywhere else, so this is

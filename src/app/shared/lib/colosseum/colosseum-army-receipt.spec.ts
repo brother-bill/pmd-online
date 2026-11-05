@@ -238,8 +238,8 @@ describe('starting a v2.1 run (doc 64 v2 §1.2, §1.5, §5)', () => {
         const nearly = { ...TODAY, net: C.dailyNetWinCap - 100 };
         const { steps } = playRun(W(6), false, nearly);
         const last = steps.at(-1)!;
-        expect(last.moneyDelta).toBe(3_500);
-        expect(last.day.net).toBe(nearly.net - C.entryFee + 3_500);
+        expect(last.moneyDelta).toBe(3_450);
+        expect(last.day.net).toBe(nearly.net - C.entryFee + 3_450);
         expect(startArmyRunReceipt(last.receipt, last.day, 2, bank, MONEY)).toEqual({ ok: false, reason: 'gateClosed' });
     });
 
@@ -339,7 +339,7 @@ describe('the army grows by one a bout (§1.3)', () => {
         for (let i = 0; i < 2; i++) r = fight(toPlacement(r), 'red').receipt;
         while (armyPhase(r) !== 'stall') r = pickOnce(r);
         expect(r.run.bout).toBe(2);
-        expect(r.run.purse).toBe(300);
+        expect(r.run.purse).toBe(250);
         const offer = armyStallOffer(r);
         expect(offer).toHaveLength(C.stallPieces);
         expect(armyStallOffer(reload(r)!)).toEqual(offer);
@@ -348,7 +348,7 @@ describe('the army grows by one a bout (§1.3)', () => {
         expect(cheap).toBeGreaterThanOrEqual(0);
         const room = r.run.kit.length >= C.kitSlots ? 0 : undefined;
         const bought = ok(buyArmyStallPiece(r, expectOf(r), cheap, room, TODAY)).receipt;
-        expect(bought.run.purse).toBe(300 - price(cheap));
+        expect(bought.run.purse).toBe(250 - price(cheap));
         expect(bought.run.kit).toContainEqual(offer[cheap]);
         expect(bought.stallBought).toEqual([cheap]);
         expect(reload(bought)).toEqual(bought);
@@ -362,8 +362,8 @@ describe('the army grows by one a bout (§1.3)', () => {
 });
 
 describe('hearts, cash out and the Final through the receipt', () => {
-    it('pays a flawless run 3,500, with the Final bet 5,500, once, with `paid` in the same step', () => {
-        for (const [bet, payout] of [[false, 3_500], [true, 5_500]] as const) {
+    it('pays a flawless run 3,450, with the Final bet 5,400, once, with `paid` in the same step', () => {
+        for (const [bet, payout] of [[false, 3_450], [true, 5_400]] as const) {
             const { r, steps } = playRun(W(6), bet);
             expect(steps).toHaveLength(6);
             expect(steps.slice(0, 5).every(s => s.moneyDelta === 0)).toBe(true);
@@ -381,14 +381,14 @@ describe('hearts, cash out and the Final through the receipt', () => {
     it('ends when the hearts run out, keeping half the purse', () => {
         const { r, steps } = playRun(['red', 'blue', 'red', 'blue']);
         expect(steps).toHaveLength(C.hearts + 2);
-        expect(r.run).toMatchObject({ over: true, endReason: 'hearts', hearts: 0, purse: 450, payout: 225 });
-        expect(steps.at(-1)!.moneyDelta).toBe(225);
+        expect(r.run).toMatchObject({ over: true, endReason: 'hearts', hearts: 0, purse: 400, payout: 200 });
+        expect(steps.at(-1)!.moneyDelta).toBe(200);
     });
 
     it('takes the whole purse on a lost Final bet, whatever the hearts, and pushes it on a draw', () => {
         expect(playRun([...W(5), 'blue'], true).r.run).toMatchObject({ endReason: 'betLost', payout: 0, hearts: C.hearts - 1 });
-        expect(playRun([...W(5), null], true).r.run).toMatchObject({ endReason: 'finalDrawn', payout: 2_000 });
-        expect(playRun([...W(5), 'blue'], false).r.run).toMatchObject({ endReason: 'finalLost', payout: 2_000 });
+        expect(playRun([...W(5), null], true).r.run).toMatchObject({ endReason: 'finalDrawn', payout: 1_950 });
+        expect(playRun([...W(5), 'blue'], false).r.run).toMatchObject({ endReason: 'finalLost', payout: 1_950 });
     });
 
     it('cashes out between bouts only, never inside a sealed one', () => {
@@ -396,8 +396,8 @@ describe('hearts, cash out and the Final through the receipt', () => {
         const sealed = ok(sealArmyBout(r, expectOf(r), { seed: 5 }, bank, TODAY)).receipt;
         expect(cashOutArmyRun(sealed, expectOf(sealed), TODAY)).toEqual({ ok: false, reason: 'phase' });
         const out = ok(cashOutArmyRun(r, expectOf(r), TODAY));
-        expect(out.moneyDelta).toBe(650);
-        expect(out.receipt.run).toMatchObject({ endReason: 'cashOut', payout: 650 });
+        expect(out.moneyDelta).toBe(600);
+        expect(out.receipt.run).toMatchObject({ endReason: 'cashOut', payout: 600 });
         expect(cashOutArmyRun(out.receipt, expectOf(out.receipt), TODAY)).toEqual({ ok: false, reason: 'phase' });
     });
 
@@ -413,7 +413,7 @@ describe('hearts, cash out and the Final through the receipt', () => {
         expect(sealArmyBout(broke, expectOf(broke), { seed: 1, finalBet: true }, bank, TODAY)).toEqual({ ok: false, reason: 'bet' });
         const final = toPlacement(r);
         const sealed = ok(sealArmyBout(final, expectOf(final), { seed: 1, finalBet: true }, bank, TODAY)).receipt;
-        expect(sealed.boutRecord?.finalBet).toEqual({ stake: 2_000 });
+        expect(sealed.boutRecord?.finalBet).toEqual({ stake: 1_950 });
     });
 });
 
@@ -463,9 +463,9 @@ describe('a reload replays the sealed bout (§1.5 R11)', () => {
         expect(sealArmyBout(plainBack, expectOf(plainBack), { seed: 77, finalBet: true }, bank, TODAY)).toEqual({ ok: false, reason: 'phase' });
         const bet = ok(sealArmyBout(final, expectOf(final), { seed: 77, finalBet: true }, bank, TODAY)).receipt;
         const betBack = reload(bet)!;
-        expect(betBack.boutRecord?.finalBet).toEqual({ stake: 2_000 });
+        expect(betBack.boutRecord?.finalBet).toEqual({ stake: 1_950 });
         expect(ok(settleArmyBout(betBack, 77, 'blue', bank, TODAY)).moneyDelta).toBe(0);
-        expect(ok(settleArmyBout(plainBack, 77, 'blue', bank, TODAY)).moneyDelta).toBe(2_000);
+        expect(ok(settleArmyBout(plainBack, 77, 'blue', bank, TODAY)).moneyDelta).toBe(1_950);
     });
 
     it('refuses a formation that is not the army’s placement', () => {
@@ -486,9 +486,9 @@ describe('a bank that changed mid-run (§1.5 R12)', () => {
         const newBank = { ...bank, simVersion: 'f00dfeed' };
         expect(armyCard(bet, newBank)).toBeNull();
         const off = ok(callOffArmyRun(bet, newBank, TODAY));
-        expect(off.moneyDelta).toBe(2_000 + C.entryFee);
+        expect(off.moneyDelta).toBe(1_950 + C.entryFee);
         expect(off.receipt).toMatchObject({ paid: true, boutRecord: null });
-        expect(off.receipt.run).toMatchObject({ endReason: 'calledOff', payout: 2_000 + C.entryFee });
+        expect(off.receipt.run).toMatchObject({ endReason: 'calledOff', payout: 1_950 + C.entryFee });
         expect(reload(off.receipt)).toEqual(off.receipt);
         // An edited card does not resolve either.
         const edited = { ...final, card: final.card.map((e, i) => (i === FINAL_BOUT ? { ...e, side: e.side === 'red' ? 'blue' : 'red' } as const : e)) };
@@ -680,14 +680,14 @@ describe('seeds and orbs through the receipt (doc 64 §4.3 S5, S6, S8)', () => {
             else r = pickOnce(r);
         }
         expect(r.run.bout).toBe(2);
-        expect(r.run.purse).toBe(300);
+        expect(r.run.purse).toBe(250);
         const stacks = armyStallStacks(r);
         expect(stacks).toHaveLength(C.stallTokens);
         expect(armyStallStacks(reload(r)!)).toEqual(stacks);
         const price = stackPrice(stacks[0]!.item);
         expect(price).toBe(C.stallStackPrices[stacks[0]!.item.endsWith('_orb') ? 'orb' : 'seed']);
         const bought = ok(buyArmyStallStack(r, expectOf(r), 0, undefined, TODAY)).receipt;
-        expect(bought.run.purse).toBe(300 - price);
+        expect(bought.run.purse).toBe(250 - price);
         expect(bought.run.stallSpent).toBe(price);
         expect(bought.run.items).toEqual([stacks[0]]);
         expect(bought.stallBought).toEqual([C.stallPieces]);

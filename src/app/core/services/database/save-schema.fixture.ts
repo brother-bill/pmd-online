@@ -532,13 +532,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 12,
-        "fingerprint": "f0ef70b2",
+        "version": 13,
+        "fingerprint": "f9b3fbdc",
         "previous": {
-            "version": 11,
-            "commit": "76520133",
+            "version": 12,
+            "commit": "e5732a56",
             "schema": {
-                "version": 11,
+                "version": 12,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -626,6 +626,124 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "restedBellyBonus": {
                         "type": "number"
+                    },
+                    "tutorialSkipSettlement": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "maxLength": 36
+                            },
+                            "runInstanceId": {
+                                "type": "string",
+                                "maxLength": 36
+                            },
+                            "money": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                            },
+                            "goods": {
+                                "type": "array",
+                                "maxItems": 256,
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "itemId": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
+                                        },
+                                        "qty": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 2147483647
+                                        },
+                                        "stickyQty": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 2147483647
+                                        },
+                                        "destination": {
+                                            "type": "string",
+                                            "enum": [
+                                                "bag",
+                                                "storage",
+                                                "owed"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "itemId",
+                                        "qty",
+                                        "stickyQty"
+                                    ]
+                                }
+                            },
+                            "members": {
+                                "type": "array",
+                                "maxItems": 32,
+                                "items": {
+                                    "type": "object",
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 64
+                                        },
+                                        "level": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 100
+                                        },
+                                        "xp": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                        },
+                                        "moves": {
+                                            "type": "array",
+                                            "maxItems": 4,
+                                            "items": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 64
+                                            }
+                                        },
+                                        "pp": {
+                                            "type": "array",
+                                            "maxItems": 4,
+                                            "items": {
+                                                "type": "integer",
+                                                "minimum": 0
+                                            }
+                                        },
+                                        "moveLinks": {
+                                            "type": "array",
+                                            "maxItems": 3,
+                                            "items": {
+                                                "type": "boolean"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "id",
+                                        "level",
+                                        "xp",
+                                        "moves"
+                                    ]
+                                }
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "money",
+                            "goods",
+                            "members"
+                        ]
                     },
                     "collapseSettlementId": {
                         "type": "string",

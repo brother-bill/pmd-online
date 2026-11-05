@@ -6,7 +6,11 @@ import {
     rescueJobIdFrom,
     rescueJobToMission,
     rescueMissionId,
+    rescueRewardItem,
+    rescueCodeMissionId,
+    RESCUE_REWARD_ITEMS,
 } from './rescue.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { RescueJob } from './rescue.service';
 
 const job = (overrides: Partial<RescueJob> = {}): RescueJob => ({
@@ -173,5 +177,34 @@ describe('rescue transport boundary', () => {
     });
     it('retains legacy attached reward conversion', () => {
         expect(rescueJobToMission(job({ rewardItemId: 'joy_seed' })).reward.bonusItem).toBe('joy_seed');
+    });
+});
+
+describe('rescue reward items (owner 2026-11-04: rescue seeds rarer)', () => {
+    const supply = BALANCE.reviverSeedSupply;
+
+    it('pays a difficulty-1 seed on about one rescue in rescueSeedOneIn, the stand-in otherwise', () => {
+        expect(supply.rescueSeedOneIn).toBe(3);
+        const items = Array.from({ length: 3000 }, (_, i) => rescueRewardItem(1, rescueMissionId(i + 1)));
+        const seeds = items.filter(item => item === 'reviver_seed').length;
+        expect(new Set(items)).toEqual(new Set(['reviver_seed', supply.rescueStandInItem]));
+        expect(seeds / items.length).toBeGreaterThan(0.29);
+        expect(seeds / items.length).toBeLessThan(0.38);
+    });
+
+    it('names the same item for the same mission every time, board or code', () => {
+        for (const id of [rescueMissionId(7), rescueCodeMissionId('ABCDEFGHJKMNPQRSTUVW')]) {
+            const first = rescueRewardItem(1, id);
+            for (let i = 0; i < 5; i++) expect(rescueRewardItem(1, id)).toBe(first);
+        }
+        const mission = rescueJobToMission(job({ id: 7, dungeonIndex: 3 }));
+        expect(mission.reward.item).toBe(rescueRewardItem(1, mission.id));
+    });
+
+    it('leaves the higher rungs as they were', () => {
+        for (let difficulty = 2; difficulty <= 5; difficulty++) {
+            expect(rescueRewardItem(difficulty, rescueMissionId(1))).toBe(RESCUE_REWARD_ITEMS[difficulty - 1]);
+        }
+        expect(rescueJobToMission(job()).reward.item).toBe(RESCUE_REWARD_ITEMS[1]);
     });
 });

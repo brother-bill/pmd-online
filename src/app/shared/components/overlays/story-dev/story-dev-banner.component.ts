@@ -1,10 +1,34 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { STORY_DEV_REFUSALS, StoryDevService } from '../../../../core/services/story-dev/story-dev.service';
 import { openStoryDevPanel } from '../../../../core/services/story-dev/open-story-dev-panel';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { Scenes } from '../../../enums/scenes';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+
+/**
+ * Where the banner's collapsed state is kept: per viewer, in this browser
+ * only. Storage can be missing or throw (private window, blocked site
+ * data), so both ends fail soft to "expanded".
+ */
+export const STORY_DEV_BANNER_COLLAPSED_KEY = 'pmd-story-dev-banner-collapsed';
+
+function readCollapsed(): boolean {
+    try {
+        return globalThis.localStorage?.getItem(STORY_DEV_BANNER_COLLAPSED_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function writeCollapsed(collapsed: boolean): void {
+    try {
+        if (collapsed) globalThis.localStorage?.setItem(STORY_DEV_BANNER_COLLAPSED_KEY, '1');
+        else globalThis.localStorage?.removeItem(STORY_DEV_BANNER_COLLAPSED_KEY);
+    } catch {
+        /* Storage blocked: the choice lasts for this page only. */
+    }
+}
 
 /** A neighbouring point of the line, as the banner's Back / Next name it. */
 interface Neighbour {
@@ -41,6 +65,10 @@ interface Neighbour {
  * length in `em` off it, so the four stacked banners (rejoin, transfer,
  * map preview, this) keep their rows at any magnification. The 24px button
  * floor stays real px: it is a floor on the rendered target (WCAG 2.5.8).
+ *
+ * Hide / Show dev panel folds it to one chip in the same corner (owner
+ * 2026-11-04), remembered per viewer in localStorage. No shortcut: the
+ * banner family has none, and the free keys belong to the game.
  */
 @Component({
     imports: [LibGameButtonDirective],
@@ -49,8 +77,25 @@ interface Neighbour {
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (dev.active() && !dialogs.hasOpenDialogs()) {
-            <div class="banner" role="status" data-testid="story-dev-banner">
-                <span class="text">Dev save slot · your real save is parked{{ label() ? ' · ' + label() : '' }}</span>
+            <div class="banner" [class.collapsed]="collapsed()" role="status" data-testid="story-dev-banner">
+                <div class="head">
+                    @if (!collapsed()) {
+                        <span class="text">Dev save slot · your real save is parked{{ label() ? ' · ' + label() : '' }}</span>
+                    }
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="action toggle"
+                        data-testid="story-dev-banner-toggle"
+                        aria-controls="story-dev-banner-body"
+                        [attr.aria-expanded]="!collapsed()"
+                        [attr.aria-label]="collapsed() ? null : 'Hide dev panel'"
+                        (click)="toggle()">
+                        {{ collapsed() ? (progressText() ? 'Show dev panel · working' : 'Show dev panel') : 'Hide' }}
+                    </button>
+                </div>
+                <div class="body" id="story-dev-banner-body" data-testid="story-dev-banner-body" [hidden]="collapsed()">
                 @if (progressText(); as working) {
                     <span class="strip" data-testid="story-dev-banner-progress">{{ working }}</span>
                     <button type="button" libGameBtn variant="secondary" class="action" data-testid="story-dev-banner-cancel" (click)="dev.cancel()">Cancel</button>
@@ -86,6 +131,7 @@ interface Neighbour {
                         </details>
                     }
                 }
+                </div>
             </div>
         }
     `,
@@ -105,9 +151,9 @@ interface Neighbour {
                 left: max(8px, 0.4em);
                 z-index: 70;
                 display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                gap: 0.65em;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.5em;
                 max-width: min(40em, calc(100vw - 16px));
                 padding: 0.5em 0.85em;
                 border: max(1px, 0.08em) solid var(--pmd-warn);
@@ -115,6 +161,35 @@ interface Neighbour {
                 background: var(--hud-panel-bg, rgba(12, 14, 24, 0.92));
                 color: #fff;
                 font-family: var(--font-family-base);
+            }
+
+            /* Collapsed (owner 2026-11-04: "so it isn't taking up as much
+               space all the time so I can properly see all the scenes"):
+               one chip in the same corner, still warn-bordered so the
+               parked save is never forgotten. */
+            .banner.collapsed {
+                padding: 0.25em;
+            }
+
+            .head {
+                display: flex;
+                align-items: center;
+                gap: 0.65em;
+            }
+
+            .head > .text {
+                flex: 1 1 auto;
+            }
+
+            .body {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.65em;
+            }
+
+            .body[hidden] {
+                display: none;
             }
 
             .text,
@@ -163,6 +238,15 @@ export class StoryDevBannerComponent {
     private readonly scenes = inject(SceneService);
 
     protected readonly refusals = STORY_DEV_REFUSALS;
+
+    /** Folded to its chip: the viewer's choice, kept across reloads. */
+    protected readonly collapsed = signal(readCollapsed());
+
+    protected toggle(): void {
+        const next = !this.collapsed();
+        this.collapsed.set(next);
+        writeCollapsed(next);
+    }
 
     private readonly points = computed(() => (this.dev.active() ? this.dev.points() : []));
 

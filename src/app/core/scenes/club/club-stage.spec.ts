@@ -332,17 +332,18 @@ describe('beatPulse', () => {
     });
 
     it("is the shipped chart's own grid, so the room is on the kick", () => {
-        // CLUB_PULSE is a copy of what `scripts/beatmap.py` measured; a
-        // regenerated chart that moves the grid has to move it too.
-        expect(CLUB_PULSE.beatMs).toBeCloseTo(STADIUM_RAVE.beatSec * 1000, 3);
-        expect(CLUB_PULSE.offsetMs).toBeCloseTo(STADIUM_RAVE.offsetSec * 1000, 3);
+        // CLUB_PULSE is a copy of what `scripts/rhythm-chart/build_chart.py`
+        // measured; a regenerated chart that moves the grid has to move it too.
+        const beatMs = 60_000 / STADIUM_RAVE.timing.bpm;
+        expect(CLUB_PULSE.beatMs).toBeCloseTo(beatMs, 3);
+        expect(CLUB_PULSE.offsetMs).toBeCloseTo(STADIUM_RAVE.timing.offsetMs, 3);
         // ...and it stays on the chart for the whole song: the swell peaks
         // on the beat nearest the LAST note, not just the first.
-        const onBeat = STADIUM_RAVE.notes.filter(note => {
-            const beats = (note.t - STADIUM_RAVE.offsetSec) / STADIUM_RAVE.beatSec;
+        const onBeat = STADIUM_RAVE.difficulties.normal.notes.filter(note => {
+            const beats = ((note[0] as number) - STADIUM_RAVE.timing.offsetMs) / beatMs;
             return Math.abs(beats - Math.round(beats)) < 0.01;
         });
-        const lastBeatMs = onBeat[onBeat.length - 1]!.t * 1000;
+        const lastBeatMs = onBeat[onBeat.length - 1]![0] as number;
         expect(beatPulse(lastBeatMs)).toBeGreaterThan(0.99);
     });
 

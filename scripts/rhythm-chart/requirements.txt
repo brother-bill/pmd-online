@@ -1,0 +1,34 @@
+# The Stadium chart builder's toolchain (scripts/rhythm-chart/build_chart.py).
+# Pinned to the exact versions the shipped charts were built with, so a
+# re-run writes the same notes. Python 3.12; ffmpeg on PATH (audioread
+# decodes the mp3 through it when libsndfile cannot).
+#
+#   python3 -m venv ~/.venvs/pmd-rhythm
+#   ~/.venvs/pmd-rhythm/bin/pip install -r scripts/rhythm-chart/requirements.txt
+librosa==0.11.0
+numpy==2.5.4
+scipy==1.18.1
+soundfile==0.14.0
+soxr==1.1.0
+audioread==3.1.0
+numba==0.68.1
+llvmlite==0.50.0
+scikit-learn==1.9.1
+joblib==1.6.0
+threadpoolctl==3.7.0
+lazy-loader==0.6
+decorator==5.3.1
+msgpack==1.2.4
+pooch==1.9.0
+platformdirs==4.14.5
+packaging==26.3
+requests==2.34.2
+certifi==2026.10.23
+charset-normalizer==3.5.2
+idna==3.20
+urllib3==2.8.0
+cffi==2.1.1
+pycparser==3.12
+typing_extensions==4.16.0
+cloudpickle==3.1.2
+narwhals==2.28.0

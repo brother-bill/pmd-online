@@ -119,4 +119,10 @@ export type RhythmMessage =
           hits?: string;
       }>
     | Versioned<{ kind: 'leave'; runId: string; seq: number }>
-    | Versioned<{ kind: 'end'; runId: string; authority: RhythmAuthority; reason: RhythmEndReason }>;
+    | Versioned<{ kind: 'end'; runId: string; authority: RhythmAuthority; reason: RhythmEndReason }>
+    /**
+     * Cosmetic, mid-song (doc 72 §6): shake ONE dancer's screen (sent to that
+     * peer only) or cheer the floor (sent to all). Additive: a build without
+     * it drops it at its parse gate, so the version does not move.
+     */
+    | Versioned<{ kind: 'nudge'; runId: string; act: 'shake' | 'cheer' }>;

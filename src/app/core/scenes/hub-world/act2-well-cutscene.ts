@@ -1,6 +1,6 @@
 import type { StoryLine } from '../../../shared/components/dialog/story-text-dialog/story-text-dialog.component';
-import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import { castLines, lightScene, sceneLine, type SceneLine } from '../base/story-staging';
+import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 
 /**
@@ -9,9 +9,10 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
  * thesis said for the first time, and the bell that does not ring. Then
  * the act card (the square opens it, `ActCompleteDialogComponent`).
  *
- * The well has no art yet (doc 68 §3.2 TODO, item 7): the camera holds on
- * the crossroads stone, which the well stands behind, and the narrator
- * draws it.
+ * The camera pans to the well itself (`opts.well`: the scene passes
+ * `OLD_WELL_POINT`, the plaza's bottom-right corner since owner 2026-11-04)
+ * and holds there; nobody is staged on it, the narrator puts the Partner on
+ * the rim.
  */
 
 /** The hero's answer on the rim (doc 68 §2.9): the Partner remembers it at Dialga's door. */
@@ -45,14 +46,14 @@ function linesFor(ctx: Act2SquareContext): (table: readonly SceneLine[]) => Stor
 /** The scene. Resolves with the hero's `well-reply`, null when the box closed unanswered. */
 export async function playOldWell(
     ctx: Act2SquareContext,
-    opts: { stone: StagePoint; keptBellPromise: boolean },
+    opts: { well: StagePoint; keptBellPromise: boolean },
 ): Promise<WellReply | null> {
     const say = linesFor(ctx);
     const L = ACT2_WELL_LINES;
     const light = lightScene(ctx.scene, 'night', { reducedMotion: ctx.reducedMotion() });
     ctx.playNightTheme();
     try {
-        await ctx.director.panTo(opts.stone, ctx.reducedMotion() ? 0 : 700);
+        await ctx.director.panTo(opts.well, ctx.reducedMotion() ? 0 : 700);
         await ctx.say(say(L.open));
         if (opts.keptBellPromise) await ctx.say(say(L.bell));
         const result = await ctx.say([

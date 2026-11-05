@@ -126,6 +126,27 @@ export class AudioGraphService implements OnDestroy {
         return true;
     }
 
+    /**
+     * How late the speakers are behind what the graph hands them, ms: the
+     * context's `baseLatency + outputLatency` (doc 72 §4). 0 with no running
+     * context, or where the browser does not report it (Safari reports no
+     * `outputLatency`). The Stadium takes it off the song clock so notes land
+     * when the sound is HEARD.
+     */
+    outputLatencyMs(): number {
+        const ctx = this.liveContext();
+        if (!ctx) return 0;
+        const base = Number.isFinite(ctx.baseLatency) ? ctx.baseLatency : 0;
+        const output = Number.isFinite(ctx.outputLatency) ? ctx.outputLatency : 0;
+        return (base + output) * 1000;
+    }
+
+    /** The running context's own clock, ms, or null: an independent witness for the Stadium's drift log. */
+    contextTimeMs(): number | null {
+        const ctx = this.liveContext();
+        return ctx ? ctx.currentTime * 1000 : null;
+    }
+
     /** `'unsupported'` where there is no WebAudio at all; else the state. */
     state(): AudioContextState | 'unsupported' {
         if (this.unsupported) return 'unsupported';

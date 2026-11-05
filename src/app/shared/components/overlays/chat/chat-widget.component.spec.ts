@@ -2069,3 +2069,51 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
         expect(sheet).toMatch(/\.chat-panel\.in-dungeon[^{]*\.chat-log[^{]*\{[^}]*scrollbar-width:\s*thin/);
     });
 });
+
+/**
+ * Owner, 2026-11-04: the floor's log "needs a little more space", and its
+ * "Collapse arrow ... and the scrollbar are overflowing ontop of each
+ * other". Pinned on the stylesheet, since jsdom lays nothing out; the
+ * layout itself is measured by the dungeon HUD (HUD_BAR_INLINE_START_VAR).
+ */
+describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner 2026-11-04)', () => {
+    const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const source = readFileSync(
+        join(appRoot, 'src/app/shared/components/overlays/chat/chat-widget.component.ts'),
+        'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    /** The body of the one top-level rule written against exactly `selector`. */
+    const rule = (selector: string): string => {
+        const start = source.indexOf(`\n            ${selector} {`);
+        expect(start, `${selector} rule`).toBeGreaterThan(-1);
+        return source.slice(start, source.indexOf('\n            }', start));
+    };
+
+    it('grows past its floor up to where the bar starts, in em, never under the floor', () => {
+        const panel = rule('.chat-panel.in-dungeon.dock-start');
+        // The floor is the lane (100% less the margin), the old width; the
+        // grown width reads the bar's published start, less the panel's own
+        // 16 design px inset and a 16 design px gutter (32 design px is
+        // 32/36 em), capped at a reading measure in em.
+        expect(panel).toMatch(
+            /width:\s*max\(\s*calc\(100% - \(#\{design-em\(16px\)\} - 12px\)\),\s*min\(calc\(var\(--hud-bar-inline-start, 0px\) - #\{design-em\(32px\)\}\), ([\d.]+)em\)\s*\);/,
+        );
+        // A flex item of the lane, which stays at the floor width: without
+        // this the lane would shrink it straight back.
+        expect(panel).toMatch(/flex:\s*none;/);
+        // ...and '.chat-panel.in-dock' caps a docked panel at its lane.
+        expect(panel).toMatch(/max-width:\s*none;/);
+    });
+
+    it('keeps the fold arrow out of the transcript, on the panel top edge', () => {
+        const fold = rule('.chat-panel.in-dungeon.dock-start .log-fold');
+        expect(fold).toMatch(/top:\s*calc\(max\(24px, 1\.1em\) \/ -2\);/);
+        // Not a transform: the button press offset is one, and would undo it.
+        expect(fold).not.toMatch(/transform:/);
+        expect(fold).toMatch(/pointer-events:\s*auto;/);
+        const log = rule('.chat-panel.in-dungeon.dock-start .chat-log');
+        expect(log).toMatch(/scrollbar-gutter:\s*stable;/);
+        // No arrow-sized hole beside the text any more.
+        expect(log).not.toMatch(/padding-inline-end:\s*max\(24px/);
+    });
+});

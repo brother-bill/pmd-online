@@ -65,7 +65,14 @@ describe('RhythmService: leaving a run (doc 26 §10.4)', () => {
                 { provide: SaveService, useValue: { earnMoney } },
                 {
                     provide: MusicService,
-                    useValue: { play, stop, current: () => null, positionMs: () => null },
+                    useValue: {
+                        play,
+                        stop,
+                        current: () => null,
+                        positionMs: () => null,
+                        prepareSynced: async () => 'ready',
+                        startSynced: async () => 'playing',
+                    },
                 },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
             ],

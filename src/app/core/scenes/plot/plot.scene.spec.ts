@@ -538,6 +538,7 @@ describe('the outdoor plot and the camp 3D view', () => {
     it('the frame is the walker, the ghosts on this plot, the prompt, the chat and the camera, in plot px', () => {
         const f = campFixture();
         const sprite = { x: 488, y: 336 };
+        const yard = { id: 'yard', w: 6, h: 6, placed: [] };
         Object.assign(f.scene, {
             player: { sprite, direction: 'up', isMoving: true, running: true },
             leader: { species: 'Pikachu', shiny: true },
@@ -556,7 +557,8 @@ describe('the outdoor plot and the camp 3D view', () => {
                 peerId: 'indoors', name: 'In', species: 'Mew', badge: '', floor: 0, hp: 1, maxHp: 1,
                 x: 1, y: 1, location: 'plot', homeOwner: 'owner', homeRoom: 'main', dir: 'left', mv: 0, lastSeen: 0,
             }] },
-            visits: { plotKey: () => 'owner' },
+            visits: { plotKey: () => 'owner', snapshot: () => ({ rooms: [yard] }) },
+            gardenDay: '2026-11-04',
             friendPlots: { lot: () => null },
             cameras: { main: { scrollX: 160, scrollY: 120, width: 640, height: 360, _follow: sprite } },
         });
@@ -573,7 +575,10 @@ describe('the outdoor plot and the camp 3D view', () => {
             pickups: [{ id: 'twig-pile', itemId: 'twigs', x: 160, y: 360 }],
             stageActors: [],
             camera: { x: 480, y: 300, following: true },
+            garden: { yard, day: '2026-11-04' },
         });
+        // The yard rides by reference: its identity is what the 3D view restages on.
+        expect(frame.garden.yard).toBe(yard);
         // A cutscene's pan: the camera has let go of the walker. Its centre is
         // read off the scroll the pan writes, not the `midPoint` only a
         // rendered frame updates, which a headless step never runs.

@@ -55,7 +55,7 @@ the hold in the brief did not apply. The full write-up is doc 67 §9.1.
   tier (`camp3dPrefetchModelIds`, in `shared/lib/home/camp-model-ids.ts`).
   It fetches only files the manifest lists, holds at most 12 MB, and asks
   nothing while no tiered model is shipped (all of them today).
-- **Pipeline.** `pnpm run models:tiers -- derive <master.glb> <id>`
+- **Pipeline.** `pnpm run models:tiers derive <master.glb> <id>`
   (`scripts/derive-model-tiers.ts`):
   - steps: weld, simplify to the tier's triangles, dedup and prune; resize
     to the tier's texture size with its unsharp mask; then KTX2, or

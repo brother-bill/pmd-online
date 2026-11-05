@@ -314,52 +314,12 @@
      "visible": true
     },
     {
-     "id": 28,
-     "name": "",
-     "x": 320,
-     "y": 208,
-     "width": 48,
-     "height": 40,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 29,
-     "name": "",
-     "x": 304,
-     "y": 216,
-     "width": 16,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 30,
-     "name": "",
-     "x": 368,
-     "y": 216,
-     "width": 16,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 31,
      "name": "",
      "x": 104,
      "y": 240,
      "width": 8,
      "height": 64,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 32,
-     "name": "",
-     "x": 312,
-     "y": 240,
-     "width": 8,
-     "height": 8,
      "rotation": 0,
      "visible": true
     },
@@ -380,16 +340,6 @@
      "y": 248,
      "width": 8,
      "height": 48,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 35,
-     "name": "",
-     "x": 336,
-     "y": 248,
-     "width": 24,
-     "height": 8,
      "rotation": 0,
      "visible": true
     },
@@ -424,52 +374,12 @@
      "visible": true
     },
     {
-     "id": 39,
-     "name": "",
-     "x": 136,
-     "y": 288,
-     "width": 48,
-     "height": 40,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 40,
-     "name": "",
-     "x": 120,
-     "y": 296,
-     "width": 16,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 41,
-     "name": "",
-     "x": 184,
-     "y": 296,
-     "width": 16,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 42,
      "name": "",
      "x": 104,
      "y": 320,
      "width": 8,
      "height": 64,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 43,
-     "name": "",
-     "x": 184,
-     "y": 320,
-     "width": 8,
-     "height": 8,
      "rotation": 0,
      "visible": true
     },
@@ -490,16 +400,6 @@
      "y": 328,
      "width": 8,
      "height": 48,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 46,
-     "name": "",
-     "x": 144,
-     "y": 328,
-     "width": 24,
-     "height": 8,
      "rotation": 0,
      "visible": true
     },
@@ -530,36 +430,6 @@
      "y": 336,
      "width": 8,
      "height": 32,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 50,
-     "name": "",
-     "x": 312,
-     "y": 360,
-     "width": 16,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 51,
-     "name": "",
-     "x": 304,
-     "y": 368,
-     "width": 8,
-     "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 52,
-     "name": "",
-     "x": 328,
-     "y": 368,
-     "width": 8,
-     "height": 8,
      "rotation": 0,
      "visible": true
     },
@@ -829,16 +699,6 @@
      "x": 304,
      "y": 112,
      "width": 24,
-     "height": 24,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 80,
-     "name": "Campfire",
-     "x": 304,
-     "y": 360,
-     "width": 32,
      "height": 24,
      "rotation": 0,
      "visible": true

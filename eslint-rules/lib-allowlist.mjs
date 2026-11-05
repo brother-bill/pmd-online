@@ -120,10 +120,6 @@ export const LIB_ALLOWLIST = {
             count: 6,
             reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
         },
-        'src/app/shared/components/overlays/rhythm/rhythm-overlay.component.ts': {
-            count: 1,
-            reason: 'Rhythm overlay controls with custom styling; migrate to libGameBtn.',
-        },
         'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts': {
             count: 5,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',

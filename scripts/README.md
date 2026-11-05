@@ -37,7 +37,7 @@ committed output is out of date instead of rewriting it.
 | [`generate-save-schema-fixture.ts`](generate-save-schema-fixture.ts) | `generate:save-schema-fixture` | The save-migration spec's fixture; run after any `database.schema.ts` change |
 | [`i18n-state.ts`](i18n-state.ts) | `i18n:state`; `--check` is in `validate:content`; `--report`, `--mark <locale> <key...>`, `--mark-all <locale>` | `i18n/translation-state.json`, the per-locale record of which English each es and ja string was written against (`translation-state` in `@singularity/pmd-contracts`); also rewrites a pack that does not round-trip through `serializePack`. Spec: [`i18n-state.spec.ts`](i18n-state.spec.ts) |
 | [`generate-zone-registry.ts`](generate-zone-registry.ts) | `generate:zone-registry <manifest>` (accepts `--check`) | The zone registry table and its frozen input manifest |
-| [`beatmap.py`](beatmap.py) | `generate:beatmap` | Rhythm-minigame charts from the song's audio ([`README-beatmap.md`](README-beatmap.md)) |
+| [`rhythm-chart/build_chart.py`](rhythm-chart/build_chart.py) | `rhythm:chart`, `rhythm:validate` | Stadium rhythm charts (format v2) from a song's audio, with librosa ([doc 72](../docs/design/72-rhythm-charts.md)) |
 | [`emit-map-obstacles.ts`](emit-map-obstacles.ts) | `emit:map-obstacles <map>` | An outdoor map's collision fixture, for `station-reach.ts` |
 | [`emit-sheet-manifest.ts`](emit-sheet-manifest.ts) | `emit:objects-manifest`, `emit:icon-manifest` | A frozen copy of a CDN sheet manifest, for offline specs |
 | [`emit-sprite-frames.ts`](emit-sprite-frames.ts) | `emit:sprite-frames` | Every roster sprite's frame size, for the walker body |

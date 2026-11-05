@@ -7,6 +7,7 @@ import { readDistrictMap } from '../district/district-map';
 import { squareV5Layout } from './square-layout';
 import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
+import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
 
 /**
  * Square v5 is every player's square (owner 2026-10-23), so its stations get
@@ -240,5 +241,67 @@ describe('square v5 (the live contract): straight walks along the drawn paths', 
         expect(REACH.standable(plaza.spawn)).toBe(true);
         const home = REACH.walkInto(plaza.spawn, CONTRACT.exits.plot, 'W');
         expect(home.arrived, `stopped at (${home.end.x},${home.end.y})`).toBe(true);
+    });
+});
+
+/**
+ * The Old Well (`square-old-well.ts`) stands in the plaza's bottom-right
+ * corner, off both roads (owner 2026-11-04: at (544,298) it sat on the
+ * crossroads' east rim, across the east-west road everybody walks). Its rim
+ * is a collider the scene adds at runtime (`oldWellFootprint`), so the
+ * contract's fixture never carries it: these walks add it and walk again.
+ */
+describe('square v5 (the live contract): the Old Well keeps every road and station open', () => {
+    /** `Well_Old.None` / `Well_Old_Gray.None`: one 42×52 frame. */
+    const ART = { w: 42, h: 52 } as const;
+    const rim = oldWellFootprint(ART.h);
+    const WITH_WELL: ObstacleFixture = { ...FIXTURE, colliders: [...FIXTURE.colliders, { kind: 'rect' as const, ...rim }] };
+    const WELL_REACH = mapReach(WITH_WELL, LAYOUT.descriptor.spawnDefault);
+    /** base.png's plaza square, sand only: x 437..568, its south edge on row 379 (east of the south road). */
+    const PLAZA = { x0: 437, x1: 568, y1: 379 } as const;
+
+    it('stands in the plaza square, below the east-west road and east of the south road', () => {
+        const art = { x0: OLD_WELL_POINT.x - ART.w / 2, x1: OLD_WELL_POINT.x + ART.w / 2, y1: OLD_WELL_POINT.y + ART.h / 2 };
+        expect(art.x0).toBeGreaterThan(Math.max(...NS_COLS) + DEFAULT_BODY.halfWidth);
+        expect(art.x1).toBeLessThanOrEqual(PLAZA.x1);
+        expect(art.y1).toBeLessThanOrEqual(PLAZA.y1);
+        // The rim, which is what a walker meets, is wholly south of the road.
+        expect(rim.y).toBeGreaterThan(Math.max(...EW_ROWS) + DEFAULT_BODY.dy + DEFAULT_BODY.halfHeight);
+        // On open ground: no painted collider under it.
+        const overlaps = (a: { x: number; y: number; w: number; h: number }) =>
+            a.x < rim.x + rim.w && rim.x < a.x + a.w && a.y < rim.y + rim.h && rim.y < a.y + a.h;
+        expect(GROUND.colliders.filter(overlaps)).toEqual([]);
+    });
+
+    it('takes no station ground: every station is further than a prompt radius from its rim', () => {
+        for (const station of ALL_STATIONS) {
+            const dx = Math.max(rim.x - station.x, 0, station.x - (rim.x + rim.w));
+            const dy = Math.max(rim.y - station.y, 0, station.y - (rim.y + rim.h));
+            expect(Math.hypot(dx, dy), station.key).toBeGreaterThan(STATION_RADIUS);
+        }
+    });
+
+    it.each(ALL_STATIONS.map(station => [station.key, station] as const))('%s can still be walked up to', (_key, station) => {
+        const { octants, closest } = WELL_REACH.approach(station);
+        expect(octants.length, station.key).toBeGreaterThan(0);
+        expect(closest, station.key).toBeLessThan(STATION_RADIUS);
+        expect(WELL_REACH.promptSpot(station.key, ALL_STATIONS), station.key).not.toBeNull();
+    });
+
+    it('every row of the east-west road and every column of the north-south road still walks edge to edge', () => {
+        for (const y of EW_ROWS) {
+            expect(WELL_REACH.walk({ x: 12, y }, { x: CONTRACT.size.width - 12, y }).arrived, `east along y ${y}`).toBe(true);
+            expect(WELL_REACH.walk({ x: CONTRACT.size.width - 12, y }, { x: 12, y }).arrived, `west along y ${y}`).toBe(true);
+        }
+        const bottom = CONTRACT.size.height - 20;
+        for (const x of NS_COLS) {
+            expect(WELL_REACH.walk({ x, y: 4 }, { x, y: bottom }).arrived, `south along x ${x}`).toBe(true);
+            expect(WELL_REACH.walk({ x, y: bottom }, { x, y: 4 }).arrived, `north along x ${x}`).toBe(true);
+        }
+    });
+
+    it('a walker can stand beside it, on the plaza, west and north of the rim', () => {
+        expect(WELL_REACH.standable({ x: rim.x - 12, y: rim.y + 2 })).toBe(true);
+        expect(WELL_REACH.standable({ x: OLD_WELL_POINT.x, y: rim.y - 24 })).toBe(true);
     });
 });

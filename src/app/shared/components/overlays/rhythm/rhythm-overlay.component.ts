@@ -32,7 +32,6 @@ import {
 } from '../../../../core/services/rhythm/rhythm.service';
 import { BALANCE } from '../../../config/balance.config';
 import {
-    LANE_GLYPH,
     RHYTHM,
     RHYTHM_LANES,
     gradeKey,
@@ -41,7 +40,8 @@ import {
 } from '../../../config/rhythm.config';
 import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 import { comboMultiplier } from '../../../lib/minigames/rhythm/rhythm-scoring';
-import { laneForKey } from '../../../lib/minigames/rhythm/rhythm-input';
+import { laneForKey, nudgeForKey, type RhythmPadNudge } from '../../../lib/minigames/rhythm/rhythm-input';
+import type { RhythmNudgeAct, RhythmNudgeReceived } from '../../../lib/minigames/rhythm/rhythm-nudge';
 import { lobbyAllReady } from '../../../lib/minigames/rhythm/rhythm-sync';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
@@ -57,7 +57,9 @@ import {
     type RhythmLobbyView,
 } from './rhythm-lobby-panel.component';
 import { RhythmPartyPanelComponent, type PartyRowView } from './rhythm-party-panel.component';
-import { RhythmPeerLanesComponent } from './rhythm-peer-lanes.component';
+import { RhythmArrowComponent } from './rhythm-arrow.component';
+import { RhythmHighwayComponent, type RhythmJudgementFlash } from './rhythm-highway.component';
+import { RhythmPeerLanesComponent, pickPeerLanes } from './rhythm-peer-lanes.component';
 import { RhythmResultTallyComponent } from './rhythm-result-tally.component';
 import {
     RhythmStandingsComponent,
@@ -67,16 +69,6 @@ import {
     standingState,
     type RhythmStandingView,
 } from './rhythm-standings.component';
-
-/** One judgement, frozen for the pop animation. A new `id` restarts it. */
-interface JudgementFlash {
-    id: number;
-    text: string;
-    kind: 'hit' | 'miss';
-    judgement: string;
-    /** `early` / `late` key, or '' when the hit was dead on (or a miss). */
-    timing: string;
-}
 
 /** `story.rhythm.party.status.<status>`, spelled out so each key is a literal. */
 const ROW_STATUS_KEY: Readonly<Record<RhythmRowStatus, string>> = {
@@ -234,9 +226,9 @@ function rowGone(status: RhythmRowStatus): boolean {
  * receptors rows and the whole results panel were simply not on screen.
  *
  * So every structural length is `min()`/`clamp()`ed against the box, and the
- * hit line is a FRACTION of the highway (0.206, the 132/640 the feel was
- * tuned at) rather than a constant, which keeps `notePercent`'s 79% landing
- * on it at any height. The two display numerals additionally cap at a
+ * hit line is a FRACTION of each lane (`RHYTHM_HIT_FRACTION` in the highway
+ * component) rather than a constant, so notes and receptors share one number
+ * at any height. The two display numerals additionally cap at a
  * fraction of the box height — body text never does, because it is already
  * at the legibility floor and shrinking it is the one thing the floor exists
  * to prevent.
@@ -401,6 +393,8 @@ function rowGone(status: RhythmRowStatus): boolean {
         AutoScrollOverflowDirective,
         RhythmLobbyPanelComponent,
         RhythmPartyPanelComponent,
+        RhythmArrowComponent,
+        RhythmHighwayComponent,
         RhythmPeerLanesComponent,
         RhythmResultTallyComponent,
         RhythmStandingsComponent,
@@ -415,6 +409,9 @@ function rowGone(status: RhythmRowStatus): boolean {
             >
                 <!-- Announced: phase changes and the result. Never per-note. -->
                 <p class="sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+                <!-- A friend's shake or cheer, said once each; its own region
+                     so it can never erase a phase line. -->
+                <p class="sr-only" role="status" aria-live="polite">{{ nudgeAnnouncement() }}</p>
 
                 @if (rhythm.phase() === 'loading') {
                     @if (rhythm.syncStatus().kind === 'off') {
@@ -524,7 +521,22 @@ function rowGone(status: RhythmRowStatus): boolean {
                         </div>
                     </header>
 
-                    <div class="stage">
+                    <!-- A friend's shake (doc 72 §6): the stage jolts, or under
+                         reduced motion only its frame glows. The two names
+                         alternate so a second shake restarts the animation. -->
+                    <div
+                        class="stage"
+                        [attr.data-shake]="shakeName()"
+                        [style.--rh-shake]="shakeAmplitude"
+                        [style.--rh-shake-ms]="shakeDuration"
+                    >
+                        @if (nudgeFx(); as fx) {
+                            @for (mark of [fx.id]; track mark) {
+                                <p class="nudge-banner" [attr.data-act]="fx.act" aria-hidden="true">
+                                    {{ fx.text }}
+                                </p>
+                            }
+                        }
                         @if (showPartyInRun()) {
                             <!-- The board and the others' preview lanes:
                                  side by side in one strip on a narrow box,
@@ -542,6 +554,12 @@ function rowGone(status: RhythmRowStatus): boolean {
                                     [songMs]="rhythm.songMs()"
                                     [reduced]="reducedMotion"
                                     [partyMate]="rhythm.isPartyMate"
+                                    [target]="nudgeTarget()"
+                                    [cooling]="nudgeCooling()"
+                                    [cheerCooling]="cheerCooling()"
+                                    [sent]="sentShake()"
+                                    (shake)="shakeFriend($event)"
+                                    (cheer)="cheerFloor()"
                                 />
                             </div>
                         }
@@ -558,104 +576,21 @@ function rowGone(status: RhythmRowStatus): boolean {
                                 </p>
                             </aside>
 
-                            <div class="highway">
-                                <!-- The receptors come FIRST so a note paints over
-                                     them: the ring is a frame the note lands in,
-                                     and a note washed out at the one moment it is
-                                     being judged is the opposite of the point.
-                                     They are also the touch path — see the class
-                                     doc — which is why they are real buttons with
-                                     real names rather than decoration. -->
-                                <!-- No role or label of its own: the four
-                                     buttons inside carry their own names, and a
-                                     second group named "The Stadium" inside the
-                                     one already named that says nothing. -->
-                                <div class="receptors">
-                                    @for (lane of lanes; track lane) {
-                                        <button
-                                            type="button"
-                                            class="receptor"
-                                            [attr.data-lane]="lane"
-                                            [class.lit]="isLit(lane)"
-                                            [attr.aria-label]="t(laneName(lane))"
-                                            (pointerdown)="tap($event, lane)"
-                                            (keydown.enter)="tap($event, lane)"
-                                            (keydown.space)="tap($event, lane)"
-                                        >
-                                            <span aria-hidden="true">{{ glyph(lane) }}</span>
-                                        </button>
-                                    }
-                                </div>
-                                <!-- One line across all four lanes: "now" is a
-                                     single horizontal, not four borders. -->
-                                <div class="hitline" aria-hidden="true"></div>
-
-                                @for (lane of lanes; track lane) {
-                                    <div class="lane" [attr.data-lane]="lane" aria-hidden="true">
-                                        @for (note of notesIn(lane); track note.index) {
-                                            <span
-                                                class="note"
-                                                [style.top.%]="notePercent(note.progress)"
-                                                [style.transform]="noteTransform(note.progress)"
-                                                [style.opacity]="0.6 + 0.4 * note.strength"
-                                                >{{ glyph(lane) }}</span
-                                            >
-                                        }
-                                    </div>
-                                }
-
-                                @for (flash of judgement(); track flash.id) {
-                                    <p
-                                        class="judgement"
-                                        [attr.data-judgement]="flash.judgement"
-                                        aria-hidden="true"
-                                    >
-                                        <span class="judgement-word">{{ flash.text }}</span>
-                                        @if (flash.timing) {
-                                            <span class="timing">{{ t(flash.timing) }}</span>
-                                        }
-                                    </p>
-                                }
-
-                                @if (rhythm.phase() === 'leadIn' && !musicTrouble()) {
-                                    <div class="countdown" aria-hidden="true">
-                                        <span class="countdown-num">{{ countdown() }}</span>
-                                        <span class="countdown-word">{{
-                                            t('story.rhythm.ui.getReady')
-                                        }}</span>
-                                    </div>
-                                }
-
-                                <!-- The shared music stopped (stalled) or was never
-                                     allowed to start (blocked). Judging is paused
-                                     either way, so covering the upper lanes costs
-                                     nothing; the receptors stay clear, and tapping
-                                     one is itself a gesture that retries. Not
-                                     focused when it appears: mid-song a keyboard
-                                     player's focus is theirs, and any key retries. -->
-                                @if (musicTrouble(); as trouble) {
-                                    <div class="sync-overlay" [attr.data-trouble]="trouble">
-                                        <p class="sync-text">
-                                            {{
-                                                t(
-                                                    trouble === 'blocked'
-                                                        ? 'story.rhythm.ui.tapToPlay'
-                                                        : 'story.rhythm.sync.stalled'
-                                                )
-                                            }}
-                                        </p>
-                                        @if (trouble === 'blocked') {
-                                            <button
-                                                type="button"
-                                                libGameBtn class="action"
-                                                (click)="rhythm.retryAudio()"
-                                            >
-                                                {{ t('story.rhythm.sync.startMusic') }}
-                                            </button>
-                                        }
-                                    </div>
-                                }
-                            </div>
+                            <app-rhythm-highway
+                                [notes]="rhythm.notes()"
+                                [lit]="litLanes()"
+                                [flashes]="judgement()"
+                                [combo]="snapshot()?.combo ?? 0"
+                                [leadIn]="rhythm.phase() === 'leadIn'"
+                                [countdown]="countdown()"
+                                [trouble]="musicTrouble()"
+                                [title]="songName()"
+                                [credit]="rhythm.chart()?.credit ?? ''"
+                                [beatPhase]="beatPhase()"
+                                [reduced]="reducedMotion"
+                                (tapLane)="tap($event.event, $event.lane)"
+                                (retry)="rhythm.retryAudio()"
+                            />
 
                             <aside class="side scorebox" aria-hidden="true">
                                 <p class="score-num">{{ snapshot()?.score ?? 0 }}</p>
@@ -670,7 +605,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                     <ul class="legend" aria-hidden="true">
                         @for (lane of lanes; track lane) {
                             <li [attr.data-lane]="lane">
-                                <span class="legend-glyph">{{ glyph(lane) }}</span>
+                                <app-rhythm-arrow class="legend-glyph" [lane]="lane" />
                                 {{ t(laneName(lane)) }}
                             </li>
                         }
@@ -692,6 +627,20 @@ function rowGone(status: RhythmRowStatus): boolean {
                             })
                         }}
                     </p>
+                    @if (nudgeTargets().length > 0) {
+                        <p class="hint" aria-hidden="true">
+                            {{
+                                t('story.rhythm.nudge.hint', {
+                                    shake: inputDevice.choose(
+                                        '1–' + nudgeTargets().length,
+                                        padGlyph(PAD.LB) + '/' + padGlyph(PAD.RB) + ' + ' + padGlyph(PAD.RT),
+                                        t('story.rhythm.nudge.tapFriend')
+                                    ),
+                                    cheer: inputDevice.choose('C', padGlyph(PAD.LT), t('story.rhythm.nudge.cheer'))
+                                })
+                            }}
+                        </p>
+                    }
                 }
 
                 @if (rhythm.phase() === 'results' && result(); as run) {
@@ -811,14 +760,8 @@ function rowGone(status: RhythmRowStatus): boolean {
                    box. Above ~890px of box the 640px authored height wins. */
                 --rh-highway-h: clamp(150px, calc(var(--rh-bh) - 250px), 640px);
                 --rh-side-w: clamp(104px, calc(var(--rh-bw) * 0.09), 172px);
-                /* The hit line as a FRACTION of the highway (132/640), so
-                   notePercent()'s 79% keeps landing on it at any height. A
-                   percentage rather than a fraction of --rh-highway-h since
-                   the dance party's strip (below) can take height from the
-                   highway: every use is an offset inside .highway, whose
-                   ACTUAL height this then follows. */
-                --rh-hit-from-bottom: 20.6%;
-                --rh-receptor-h: clamp(56px, calc(var(--rh-highway-h) * 0.104), 66px);
+                /* The hit line is RhythmHighwayComponent's (RHYTHM_HIT_FRACTION,
+                   a fraction of each lane, so it follows any height). */
                 /* The results ring, a var so the portrait strip can shrink it. */
                 --rh-ring: clamp(84px, calc(var(--rh-bh) * 0.126), 136px);
 
@@ -957,6 +900,101 @@ function rowGone(status: RhythmRowStatus): boolean {
                 height: var(--rh-highway-h);
                 max-width: 100%;
             }
+            .stage[data-shake='a'] {
+                animation: shake-a var(--rh-shake-ms) ease-out;
+            }
+            .stage[data-shake='b'] {
+                animation: shake-b var(--rh-shake-ms) ease-out;
+            }
+            @keyframes shake-a {
+                0%,
+                100% {
+                    transform: none;
+                }
+                15% {
+                    transform: translate(calc(var(--rh-shake) * -1), calc(var(--rh-shake) * 0.3));
+                }
+                35% {
+                    transform: translate(calc(var(--rh-shake) * 0.8), calc(var(--rh-shake) * -0.3));
+                }
+                55% {
+                    transform: translate(calc(var(--rh-shake) * -0.5), calc(var(--rh-shake) * 0.2));
+                }
+                75% {
+                    transform: translate(calc(var(--rh-shake) * 0.25), 0);
+                }
+            }
+            @keyframes shake-b {
+                0%,
+                100% {
+                    transform: none;
+                }
+                15% {
+                    transform: translate(var(--rh-shake), calc(var(--rh-shake) * -0.3));
+                }
+                35% {
+                    transform: translate(calc(var(--rh-shake) * -0.8), calc(var(--rh-shake) * 0.3));
+                }
+                55% {
+                    transform: translate(calc(var(--rh-shake) * 0.5), calc(var(--rh-shake) * -0.2));
+                }
+                75% {
+                    transform: translate(calc(var(--rh-shake) * -0.25), 0);
+                }
+            }
+            /* Reduced motion: nothing moves, the frame glows gold once. */
+            .rhythm.reduced .stage[data-shake] {
+                animation: none;
+            }
+            .rhythm.reduced .stage[data-shake]::after {
+                content: '';
+                position: absolute;
+                inset: -6px;
+                border: 4px solid var(--pmd-gold, #ffd76a);
+                border-radius: 6px;
+                pointer-events: none;
+                animation: glow-a 700ms ease-out forwards;
+            }
+            .rhythm.reduced .stage[data-shake='b']::after {
+                animation-name: glow-b;
+            }
+            @keyframes glow-a {
+                from {
+                    opacity: 1;
+                }
+                to {
+                    opacity: 0;
+                }
+            }
+            @keyframes glow-b {
+                from {
+                    opacity: 1;
+                }
+                to {
+                    opacity: 0;
+                }
+            }
+            .nudge-banner {
+                position: absolute;
+                z-index: 2;
+                top: 6px;
+                left: 50%;
+                transform: translateX(-50%);
+                margin: 0;
+                padding: 4px 12px;
+                white-space: nowrap;
+                background: var(--rh-panel-bg);
+                border: 2px solid var(--pmd-gold, #ffd76a);
+                border-radius: var(--rh-radius);
+                color: var(--pmd-gold, #ffd76a);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                pointer-events: none;
+            }
+            .nudge-banner[data-act='cheer'] {
+                border-color: #ff9de2;
+                color: #ff9de2;
+            }
             /* The party's strip on a narrow box: the board and the
                others' preview lanes side by side, so a party costs the
                highway ONE strip's height, capped here (the highway keeps
@@ -1079,112 +1117,8 @@ function rowGone(status: RhythmRowStatus): boolean {
                 }
             }
 
-            /* ------------------------------------------------- the highway */
-            .highway {
-                position: relative;
-                display: flex;
-                gap: 8px;
-                width: var(--rh-highway-w);
-                /* The row's height (stretched), which is --rh-highway-h less
-                   the party strip when there is one. */
-                padding: 8px;
-                box-sizing: border-box;
-                /* The one surface that takes a second coat over the shared
-                   token, and the one place where function beats matching: a
-                   HUD panel is a label you glance at, this is a thing you
-                   READ AT SPEED over six moving spotlights. The token is
-                   still underneath it — the extra layer only deepens it to
-                   ~0.9, it does not invent a different colour. */
-                background:
-                    linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, rgba(0, 0, 0, 0.62) 100%),
-                    var(--rh-panel-bg);
-                border: var(--rh-panel-border);
-                border-radius: var(--rh-radius);
-                overflow: hidden;
-            }
-            .lane {
-                position: relative;
-                flex: 1 1 0;
-                border-radius: 2px;
-                /* The wash is the one piece of decoration the highway keeps:
-                   it says which way the notes fall. */
-                background: linear-gradient(
-                    180deg,
-                    rgba(255, 255, 255, 0.02) 0%,
-                    rgba(255, 255, 255, 0.06) 70%,
-                    rgba(255, 255, 255, 0.12) 100%
-                );
-                box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-            }
-            .hitline {
-                position: absolute;
-                left: 8px;
-                right: 8px;
-                bottom: var(--rh-hit-from-bottom);
-                height: 4px;
-                background: #fff;
-                box-shadow: 0 0 14px rgba(255, 255, 255, 0.65);
-                pointer-events: none;
-            }
-            .receptors {
-                position: absolute;
-                left: 8px;
-                right: 8px;
-                bottom: calc(var(--rh-hit-from-bottom) - var(--rh-receptor-h) / 2);
-                display: flex;
-                gap: 8px;
-            }
-            .receptor {
-                flex: 1 1 0;
-                /* 56 design px is 24 real px at the magnification floor,
-                   which is 2.5.8's minimum on the device that needs it. */
-                min-width: 56px;
-                min-height: 56px;
-                height: var(--rh-receptor-h);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                padding: 0;
-                border: 3px solid currentColor;
-                border-radius: var(--rh-radius);
-                /* Transparent, not filled: the note paints over the ring and
-                   must stay readable at the moment it is judged. */
-                background: rgba(0, 0, 0, 0.45);
-                font: inherit;
-                font-size: calc(30px * var(--ui-font-scale, 1));
-                line-height: 0.7;
-                opacity: 0.55;
-                transition: opacity 90ms linear;
-                /* The touch path. Nothing else in the overlay takes a
-                   pointer while a song is running. */
-                pointer-events: auto;
-                touch-action: manipulation;
-                cursor: pointer;
-            }
-            .receptor.lit {
-                opacity: 1;
-                background: rgba(255, 255, 255, 0.16);
-                box-shadow: 0 0 18px currentColor;
-            }
-            .note {
-                position: absolute;
-                left: 50%;
-                width: 84%;
-                display: block;
-                padding: 4px 0;
-                border-radius: var(--rh-radius);
-                background: rgba(0, 0, 0, 0.86);
-                border: 3px solid currentColor;
-                text-align: center;
-                font-size: calc(30px * var(--ui-font-scale, 1));
-                line-height: 1.05;
-                will-change: top, transform;
-            }
-            /* Colour is the FOURTH channel — position, glyph and name come
-               first. Deleting these four declarations loses nothing a player
-               needs. One property per lane, set on whatever carries the
-               data-lane and read by the note, the receptor and the legend
-               glyph inside it. */
+            /* The highway's own styles are RhythmHighwayComponent's; the
+               legend's arrows read their lane colour from here. */
             [data-lane='left'] {
                 --rh-lane: #7fe0ff;
             }
@@ -1196,106 +1130,6 @@ function rowGone(status: RhythmRowStatus): boolean {
             }
             [data-lane='right'] {
                 --rh-lane: #9dffb0;
-            }
-            .note,
-            .receptor,
-            .legend-glyph {
-                color: var(--rh-lane, #fff);
-            }
-
-            /* --------------------------------------------- the judgement */
-            .judgement {
-                position: absolute;
-                left: 0;
-                right: 0;
-                bottom: calc(var(--rh-hit-from-bottom) + var(--rh-receptor-h));
-                margin: 0;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 2px;
-                color: #fff;
-                text-shadow:
-                    2px 2px 0 #000,
-                    0 0 18px rgba(0, 0, 0, 0.9);
-                pointer-events: none;
-                animation: judge-pop 480ms ease-out forwards;
-            }
-            .judgement-word {
-                font-size: calc(26px * var(--ui-font-scale, 1));
-                line-height: 0.9;
-            }
-            .timing {
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.1;
-                color: var(--rh-ink-dim);
-                letter-spacing: 0.08em;
-            }
-            /* Size and colour both track how good it was — and the WORD is
-               already the information, so neither is load-bearing. */
-            .judgement[data-judgement='perfect'] .judgement-word {
-                color: #ffe9a8;
-                font-size: calc(31px * var(--ui-font-scale, 1));
-            }
-            .judgement[data-judgement='great'] .judgement-word {
-                color: #9dffb0;
-            }
-            .judgement[data-judgement='good'] .judgement-word {
-                color: #7fe0ff;
-            }
-            .judgement[data-judgement='miss'] .judgement-word {
-                color: #ff8f8f;
-            }
-            @keyframes judge-pop {
-                0% {
-                    transform: translateY(10px) scale(0.82);
-                    opacity: 0;
-                }
-                22% {
-                    transform: translateY(0) scale(1.08);
-                    opacity: 1;
-                }
-                55% {
-                    transform: translateY(0) scale(1);
-                    opacity: 1;
-                }
-                100% {
-                    transform: translateY(-14px) scale(1);
-                    opacity: 0;
-                }
-            }
-
-            /* ---------------------------------------------- the count-in */
-            .countdown {
-                position: absolute;
-                inset: 0;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
-                gap: 8px;
-                background: rgba(0, 0, 0, 0.55);
-                pointer-events: none;
-            }
-            .countdown-num {
-                width: clamp(84px, calc(var(--rh-bh) * 0.14), 150px);
-                height: clamp(84px, calc(var(--rh-bh) * 0.14), 150px);
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                border: 5px solid var(--pmd-gold, #ffd76a);
-                border-radius: 50%;
-                color: var(--pmd-gold, #ffd76a);
-                font-size: min(
-                    calc(54px * var(--ui-font-scale, 1)),
-                    calc(var(--rh-bh) * 0.15)
-                );
-                line-height: 0.7;
-                font-variant-numeric: tabular-nums;
-            }
-            .countdown-word {
-                font-size: calc(16px * var(--ui-font-scale, 1));
-                line-height: 1;
             }
 
             /* ------------------------------------------------ the footer */
@@ -1314,8 +1148,14 @@ function rowGone(status: RhythmRowStatus): boolean {
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
             }
+            .legend li {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+            }
             .legend-glyph {
-                margin-right: 6px;
+                width: 1.4em;
+                height: 1.4em;
             }
             .hint {
                 margin: 0;
@@ -1341,35 +1181,6 @@ function rowGone(status: RhythmRowStatus): boolean {
             }
             .result-note {
                 color: var(--pmd-warn);
-            }
-
-            /* --------------------------------------------- music trouble */
-            /* Over the upper lanes, never the receptors: those stay tappable
-               (a tap is the gesture a blocked start waits for). */
-            .sync-overlay {
-                position: absolute;
-                left: 8px;
-                right: 8px;
-                top: 10%;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 10px;
-                padding: 10px 12px;
-                background: var(--rh-panel-bg);
-                border: var(--rh-panel-border);
-                border-radius: var(--rh-radius);
-                text-align: center;
-                pointer-events: none;
-            }
-            .sync-text {
-                margin: 0;
-                font-size: calc(13px * var(--ui-font-scale, 1));
-                line-height: 1.3;
-            }
-            .sync-overlay .action {
-                pointer-events: auto;
-                touch-action: manipulation;
             }
 
             /* The dance party's styles are RhythmPartyPanelComponent's, and
@@ -1547,6 +1358,15 @@ function rowGone(status: RhythmRowStatus): boolean {
                is a convenience that repeats all three. The hint is keyboard
                instructions on a device with no keyboard, and the lanes it
                would describe are directly tappable. */
+            /* A touch screen held sideways: the legend and the keyboard hint
+               sat on top of the touch deck's START; the lanes are tapped
+               directly, so neither is needed there either. */
+            @media (hover: none) and (pointer: coarse) {
+                .legend,
+                .hint {
+                    display: none;
+                }
+            }
             @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
                 .rhythm {
                     --rh-highway-h: clamp(150px, calc(var(--rh-bh) - 120px), 640px);
@@ -1597,32 +1417,14 @@ function rowGone(status: RhythmRowStatus): boolean {
             }
 
             /* -------------------------------------------- reduced motion */
-            /* Decorative motion only — the notes never stop, that IS the
-               game. Everything that pulses, pops or glows goes still. */
-            .rhythm.reduced .note,
-            .rhythm.reduced .receptor,
-            .rhythm.reduced .hitline,
+            /* Decorative motion only; the highway's are its own. */
             .rhythm.reduced .combo-num {
                 text-shadow: none;
-                box-shadow: none;
-            }
-            .rhythm.reduced .combo-num {
                 animation: none;
-            }
-            .rhythm.reduced .judgement {
-                animation: none;
-                opacity: 1;
-            }
-            .rhythm.reduced .receptor {
-                transition: none;
             }
             @media (prefers-reduced-motion: reduce) {
-                .combo-num,
-                .judgement {
+                .combo-num {
                     animation: none !important;
-                }
-                .receptor {
-                    transition: none;
                 }
             }
         `,
@@ -1658,7 +1460,7 @@ export class RhythmOverlayComponent {
     protected readonly result = this.rhythm.result;
 
     /** Lanes lit this frame, so the receptor answers a press. */
-    private readonly litLanes = signal<ReadonlySet<RhythmLane>>(new Set());
+    protected readonly litLanes = signal<ReadonlySet<RhythmLane>>(new Set());
     private readonly litTimers = new Map<RhythmLane, ReturnType<typeof setTimeout>>();
 
     /**
@@ -1669,7 +1471,7 @@ export class RhythmOverlayComponent {
      * in a row each get their own pop instead of the second one landing on an
      * element whose animation has already finished.
      */
-    private readonly _judgement = signal<JudgementFlash[]>([]);
+    private readonly _judgement = signal<RhythmJudgementFlash[]>([]);
     protected readonly judgement = this._judgement.asReadonly();
     private flashId = 0;
 
@@ -1883,6 +1685,83 @@ export class RhythmOverlayComponent {
         };
     });
 
+    // ─────────────────────────────── nudges (doc 72 §6)
+
+    /** Whose previews can be shaken, in the strip's order — slot 1 is the first. */
+    protected readonly nudgeTargets = computed(() =>
+        this.rhythm.running()
+            ? pickPeerLanes(this.boardRows(), this.rhythm.isPartyMate).map(row => row.peerId)
+            : [],
+    );
+    /** The pad's LB / RB pick, as an index into `nudgeTargets`. */
+    private readonly targetIndex = signal(0);
+    /** The picked friend, drawn only for a pad player (a mouse or a key names its own target). */
+    protected readonly nudgeTarget = computed(() => {
+        const targets = this.nudgeTargets();
+        if (targets.length === 0 || this.inputDevice.device() !== 'gamepad') return null;
+        return targets[this.targetIndex() % targets.length] ?? null;
+    });
+    /** Friends still on shake cooldown — read each frame, off the song clock. */
+    protected readonly nudgeCooling = computed<ReadonlySet<string>>(() => {
+        this.rhythm.songMs();
+        return new Set(this.nudgeTargets().filter(id => this.rhythm.nudgeWaitMs('shake', id) > 0));
+    });
+    protected readonly cheerCooling = computed(() => {
+        this.rhythm.songMs();
+        return this.rhythm.nudgeWaitMs('cheer') > 0;
+    });
+    /** The last shake we sent, for its "Sent!" mark on that preview. */
+    protected readonly sentShake = signal<{ peerId: string; id: number } | null>(null);
+    /** The nudge being played on OUR screen: a shake or a cheer from a friend. */
+    protected readonly nudgeFx = signal<{ id: number; act: RhythmNudgeAct; text: string } | null>(null);
+    protected readonly nudgeAnnouncement = signal('');
+    /** `a` / `b` alternating per shake, so a second shake restarts the animation. */
+    protected readonly shakeName = computed(() => {
+        const fx = this.nudgeFx();
+        return fx?.act === 'shake' ? (fx.id % 2 ? 'a' : 'b') : null;
+    });
+    protected readonly shakeAmplitude = `${BALANCE.stadiumNudge.shakeAmplitudePx}px`;
+    protected readonly shakeDuration = `${BALANCE.stadiumNudge.shakeMs}ms`;
+    private nudgeSeen = 0;
+    private padNudgeSeen = 0;
+    private nudgeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    /** Shake a friend's screen, if they are off cooldown; marks their preview "Sent!". */
+    protected shakeFriend(peerId: string): void {
+        if (this.rhythm.sendNudge('shake', peerId)) this.sentShake.set({ peerId, id: ++this.flashId });
+    }
+
+    protected cheerFloor(): void {
+        this.rhythm.sendNudge('cheer');
+    }
+
+    private onPadNudge(action: RhythmPadNudge): void {
+        const targets = this.nudgeTargets();
+        if (action === 'cheer') {
+            this.cheerFloor();
+            return;
+        }
+        if (targets.length === 0) return;
+        const index = this.targetIndex() % targets.length;
+        if (action === 'shake') this.shakeFriend(targets[index]!);
+        else this.targetIndex.set((index + (action === 'next' ? 1 : targets.length - 1)) % targets.length);
+    }
+
+    private playNudge(nudge: RhythmNudgeReceived): void {
+        const row = this.boardRows().find(r => r.peerId === nudge.from);
+        const name = this.memberName(row?.name ?? null);
+        const text = this.t(nudge.act === 'shake' ? 'story.rhythm.nudge.gotShake' : 'story.rhythm.nudge.gotCheer', {
+            name,
+        });
+        this.nudgeFx.set({ id: nudge.id, act: nudge.act, text });
+        this.nudgeAnnouncement.set(text);
+        if (this.nudgeTimer !== null) clearTimeout(this.nudgeTimer);
+        this.nudgeTimer = setTimeout(() => {
+            this.nudgeTimer = null;
+            this.nudgeFx.set(null);
+        }, BALANCE.stadiumNudge.emoteMs);
+    }
+
     /** The floor's polite line about a lobby somebody else opened — see the template. */
     private readonly _floorNotice = signal('');
     protected readonly floorNotice = this._floorNotice.asReadonly();
@@ -1973,6 +1852,25 @@ export class RhythmOverlayComponent {
             untracked(() => this.announcePeers(rows, runId, live));
         });
 
+        // A friend's shake or cheer, once each (the id only grows).
+        effect(() => {
+            const nudge = this.rhythm.nudge();
+            if (!nudge || nudge.id === this.nudgeSeen) return;
+            this.nudgeSeen = nudge.id;
+            untracked(() => this.playNudge(nudge));
+        });
+        // The pad's shoulders, polled in the service's frame loop.
+        this.padNudgeSeen = this.rhythm.padNudge()?.id ?? 0;
+        effect(() => {
+            const press = this.rhythm.padNudge();
+            if (!press || press.id === this.padNudgeSeen) return;
+            this.padNudgeSeen = press.id;
+            untracked(() => this.onPadNudge(press.action));
+        });
+        inject(DestroyRef).onDestroy(() => {
+            if (this.nudgeTimer !== null) clearTimeout(this.nudgeTimer);
+        });
+
         // One effect for BOTH answers to a judgement: the receptor flash (a
         // pad press never reaches this component — the service polls it
         // inside its own frame loop) and the judgement pop. The identity
@@ -1987,6 +1885,7 @@ export class RhythmOverlayComponent {
             this._judgement.set([
                 {
                     id: ++this.flashId,
+                    lane: last.lane,
                     text: this.rhythm.message(),
                     kind: last.kind,
                     judgement: last.judgement ?? 'miss',
@@ -2363,10 +2262,6 @@ export class RhythmOverlayComponent {
         return chart.titleKey ? this.t(chart.titleKey) : chart.title;
     }
 
-    protected glyph(lane: RhythmLane): string {
-        return LANE_GLYPH[lane];
-    }
-
     protected laneName(lane: RhythmLane): string {
         return laneNameKey(lane);
     }
@@ -2375,38 +2270,20 @@ export class RhythmOverlayComponent {
         return gradeKey(value);
     }
 
-    protected notesIn(lane: RhythmLane) {
-        return this.rhythm.notes().filter(note => note.lane === lane);
-    }
-
-    /**
-     * Note progress → position down the lane. The receptor's centre sits
-     * 20.6% of the highway above its floor (`--rh-hit-from-bottom`), so "1"
-     * is ~79% of the way down and a late note keeps falling into the strip
-     * below. Both numbers are the same ratio stated twice — one in CSS, one
-     * here — so a shorter highway on a phone keeps the notes on the line.
-     */
-    protected notePercent(progress: number): number {
-        return Math.min(98, progress * 79);
-    }
-
-    /**
-     * A note grows as it falls. The last 150ms is what decides the judgement,
-     * so it is the part that has to change fastest — a note that looks the
-     * same at the top of the lane and at the line gives a player nothing to
-     * time against but position.
-     */
-    protected noteTransform(progress: number): string {
-        const scale = 0.78 + 0.28 * Math.max(0, Math.min(1, progress));
-        return `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
-    }
-
-    protected isLit(lane: RhythmLane): boolean {
-        return this.litLanes().has(lane);
-    }
-
     protected pct(value: number): number {
         return Math.round(value * 1000) / 10;
+    }
+
+    /**
+     * 0..1 through the current beat, from the chart's grid (doc 72): the
+     * receptors breathe on it, so the highway visibly keeps the song's time.
+     */
+    protected beatPhase(): number {
+        const chart = this.rhythm.chart();
+        const beatMs = chart?.beatMs ?? (chart?.bpm ? 60_000 / chart.bpm : 0);
+        if (!beatMs) return 0;
+        const at = (this.rhythm.songMs() - (chart?.offsetMs ?? 0)) / beatMs;
+        return at - Math.floor(at);
     }
 
     /** Seconds left in the count-in, as a whole number the player can read. */
@@ -2437,7 +2314,8 @@ export class RhythmOverlayComponent {
         // path uses.
         if (event instanceof KeyboardEvent && event.repeat) return;
         event.preventDefault();
-        this.rhythm.press(lane);
+        // Judged at the moment of the touch, not on the next frame (doc 72 §4).
+        this.rhythm.press(lane, event.timeStamp);
         this.light(lane);
     }
 
@@ -2486,12 +2364,23 @@ export class RhythmOverlayComponent {
         // scrolls under it — the pad path gets the same guard from
         // `risingEdges`.
         if (event.repeat) return;
+        // 1–3 shake that friend's preview, C cheers (doc 72 §6).
+        const nudge = nudgeForKey(event.code);
+        if (nudge) {
+            event.preventDefault();
+            if (nudge.act === 'cheer') this.cheerFloor();
+            else {
+                const peerId = this.nudgeTargets()[nudge.slot];
+                if (peerId) this.shakeFriend(peerId);
+            }
+            return;
+        }
         const lane = laneForKey(event.code, event.key);
         if (!lane) return;
         // The arrows scroll the page and Phaser's own capture is scoped, so
         // this is the overlay's job while it is up.
         event.preventDefault();
-        this.rhythm.press(lane);
+        this.rhythm.press(lane, event.timeStamp);
         this.light(lane);
     }
 

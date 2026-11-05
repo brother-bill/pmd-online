@@ -545,6 +545,12 @@ export interface GardenRollOptions {
     from: string;
     /** Where it should end up: the daily service's resolved day. */
     to: string;
+    /**
+     * The `?debug` weather override (the F3 menu's Garden panel): true rains
+     * on every boundary rolled, false on none. Absent, the plot's own seeded
+     * weather (`rainedOn`), which is the only thing a live roll ever passes.
+     */
+    rain?: boolean;
 }
 
 /**
@@ -592,7 +598,7 @@ export function rollGarden(options: GardenRollOptions): GardenRollResult {
         const eventStart = events.length;
         const ending = cursor;
         const next = step === boundaries - 1 ? target : dayKeyAdd(cursor, 1);
-        const rain = rainedOn(plotSeed, ending);
+        const rain = options.rain ?? rainedOn(plotSeed, ending);
         if (rain) rainDays.push(ending);
 
         const drank = (state: FlowerState): boolean =>

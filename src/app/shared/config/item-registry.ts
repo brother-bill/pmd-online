@@ -232,7 +232,10 @@ export interface ItemDef {
     /**
      * Weight inside FLOOR_LOOT_POOL when it differs from `shopWeight`
      * (furniture, doc 22 §5.2: a common shop row but a rare drop). Absent =
-     * `shopWeight`, which is what every consumable has always used.
+     * `shopWeight`, which is what every consumable used until the Reviver
+     * Seed's 1.5 (owner 2026-11-04). May be fractional in steps of
+     * 1 / `BALANCE.reviverSeedSupply.floorLootPoolResolution`
+     * (`floorLootEntries`).
      */
     lootWeight?: number;
     /** Passive stat/immunity/recruit hooks while held (category 'held'). */
@@ -722,7 +725,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'leppa_berry', name: 'Leppa Berry', category: 'berry', texture: 'Berry_Leppa.None', buyPrice: 100, sellPrice: 30, effect: { kind: 'restore-pp', amount: 10 }, throwable: { applyEffectOnHit: true }, shopWeight: 5, floorLoot: true, stackable: true }),
 
         // ─── seeds (throwing a seed feeds it to the target — PMD-critical) ───
-        def({ id: 'reviver_seed', name: 'Reviver Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'revive' }, shopWeight: 3, floorLoot: true, stackable: true }),
+        def({ id: 'reviver_seed', name: 'Reviver Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 500, sellPrice: 150, effect: { kind: 'revive' }, shopWeight: 3, floorLoot: true, lootWeight: BALANCE.reviverSeedSupply.floorLootWeight, stackable: true }),
         def({ id: 'max_reviver_seed', name: 'Max Reviver Seed', category: 'seed', texture: 'Seed_White.None', buyPrice: 3000, sellPrice: 800, effect: { kind: 'revive', full: true }, shopWeight: 1, stackable: true }),
         def({ id: 'blast_seed', name: 'Blast Seed', category: 'seed', texture: 'Seed_Red.None', buyPrice: 90, sellPrice: 25, effect: { kind: 'damage', amount: 40 }, throwable: { damage: 40 }, shopWeight: 6, floorLoot: true, stackable: true }),
         def({ id: 'sleep_seed', name: 'Sleep Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 80, sellPrice: 25, effect: { kind: 'apply-status', status: 'sleep' }, throwable: { applyEffectOnHit: true }, shopWeight: 6, floorLoot: true, stackable: true }),
@@ -1050,11 +1053,21 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
  */
 export const POKE_MONEY_ITEM_ID = 'poke_money';
 
+/**
+ * How many entries an item takes in `FLOOR_LOOT_POOL`: its loot weight
+ * (`lootWeight`, else `shopWeight`, at least 1) times
+ * `BALANCE.reviverSeedSupply.floorLootPoolResolution`, so a half weight (the
+ * Reviver Seed's 1.5, owner 2026-11-04) is still a whole number of entries.
+ */
+export function floorLootEntries(item: Pick<ItemDef, 'lootWeight' | 'shopWeight'>): number {
+    return Math.round(
+        Math.max(1, item.lootWeight ?? item.shopWeight) * BALANCE.reviverSeedSupply.floorLootPoolResolution,
+    );
+}
+
 export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
     .filter(item => item.floorLoot)
-    .flatMap(item =>
-        Array<string>(Math.max(1, item.lootWeight ?? item.shopWeight)).fill(item.id),
-    );
+    .flatMap(item => Array<string>(floorLootEntries(item)).fill(item.id));
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];

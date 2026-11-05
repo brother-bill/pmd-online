@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 import type { PlotFacts, PlotSceneSource } from '../../core/services/home/camp-3d-walk.service';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { campSceneryFor } from '../../shared/config/camp-scenery.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
@@ -25,14 +26,16 @@ import type { ThreeQualityBench } from '../../shared/lib/three/three-quality.ser
 import type { Home3dArt, Home3dSheetLookup } from '../home-3d/home-3d-art';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
 import { camp3dActors, type Camp3dActor } from './camp-3d-actors';
-import { clearArm, insideAnyBound } from './camp-3d-camera-clear';
+import { clearArm, insideAnyBound, type FoliageBound } from './camp-3d-camera-clear';
 import { CampFoliage, FULL_FOLIAGE, type FoliageCounts, type FoliageDetail } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
 import { buildCampGround, type CampGround, type CampGroundOptions } from './camp-3d-ground';
 import { CampLook, type CampTimeOfDay } from './camp-3d-look';
+import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
+import { CampScenery, campSceneryPlacements, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampPond } from './camp-3d-water';
 import type { CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
@@ -107,6 +110,8 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly foliage: FoliageCounts;
     /** Grass tufts drawn now: none on Light. */
     readonly grass: number;
+    /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
+    readonly scenery: CampSceneryCounts;
 }
 
 /** The JS heap in use, where the browser tells (Chromium's `performance.memory`); null elsewhere. */
@@ -166,6 +171,8 @@ export class Camp3dScene {
     private readonly pivot = new THREE.Vector3();
     /** The arm's share in use (`clearArm`): eased back out, snapped in. */
     private arm = 1;
+    /** What the lens keeps clear of: the forest drawn now and the scenery standing (`refreshLensBounds`). */
+    private lensBounds: readonly FoliageBound[] = [];
     /** Scratch for `keepLensClear`. */
     private readonly lensAt = new THREE.Vector3();
     private readonly tint = new THREE.Color(0xffffff);
@@ -182,7 +189,10 @@ export class Camp3dScene {
     private readonly pond: CampPond;
     private readonly foliage: CampFoliage;
     private readonly grass: CampGrass;
-    private readonly props: Camp3dProps;
+    private props: Camp3dProps;
+    /** The garden's watch over the frame and its damp marks (`Camp3dGarden`): it says when to restage the props. */
+    private readonly garden: Camp3dGarden;
+    private readonly scenery: CampScenery;
     private readonly models: PmdModelLibrary;
     /** The stage set's camera: the view maps its keys, pad and wheel onto it. */
     readonly stageCamera: StageSetCamera;
@@ -261,19 +271,23 @@ export class Camp3dScene {
             built.push(this.grass);
             this.scene.add(this.grass.mesh);
 
-            this.props = new Camp3dProps(this.facts, this.field, { load: art => this.loadArt(art) }, {
-                sheets: options.sheets,
-                gardenDay: options.gardenDay,
-                defs: options.defs,
-                models: this.models,
-            });
+            this.props = this.buildProps(this.facts, options.gardenDay);
             built.push(this.props);
-            this.props.group.traverse(object => {
-                if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
-                object.castShadow = true;
-                object.receiveShadow = true;
-            });
-            this.scene.add(this.props.group);
+            this.garden = new Camp3dGarden(this.facts, this.field, options.gardenDay, options.defs);
+            built.push(this.garden);
+            this.scene.add(this.garden.group);
+
+            // The authored landscaping: nothing drawn, nothing asked for, until a slot ships.
+            this.scenery = new CampScenery(
+                campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world),
+                this.models,
+                () => {
+                    this.foliage.setKeepOut(this.scenery.keepOut());
+                    this.refreshLensBounds();
+                },
+            );
+            built.push(this.scenery);
+            this.scene.add(this.scenery.group);
 
             this.stageCamera = new StageSetCamera({ reducedMotion: this.reducedMotion, at: this.startPivot(), config: CAMP_3D.camera });
             this.applyTime(options.timeOfDay ?? CAMP_3D.look.defaultTime);
@@ -351,8 +365,8 @@ export class Camp3dScene {
         this.applyGraphics();
         if (tierChanged) {
             this.models.setTier(settings.modelTier);
-            void this.props.reloadModels().then(() => {
-                if (!this.disposed) this.models.releaseUnused(this.props.modelObjects());
+            void Promise.all([this.props.reloadModels(), this.scenery.reloadModels()]).then(() => {
+                if (!this.disposed) this.models.releaseUnused([...this.props.modelObjects(), ...this.scenery.modelObjects()]);
             });
         }
     }
@@ -409,6 +423,7 @@ export class Camp3dScene {
             actorsShown: this.actors.billboards().length,
             foliage: this.foliage.counts(),
             grass: this.grass.count,
+            scenery: this.scenery.counts(),
         };
     }
 
@@ -469,6 +484,8 @@ export class Camp3dScene {
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.actors.dispose();
         this.props.dispose();
+        this.garden.dispose();
+        this.scenery.dispose();
         this.models.dispose();
         this.foliage.dispose();
         this.grass.dispose();
@@ -499,6 +516,7 @@ export class Camp3dScene {
             this.grass.mesh,
             ...this.props.cardMeshes(),
             ...this.props.fireMeshes(),
+            ...this.garden.group.children,
             ...this.actors.billboards().map(entry => entry.billboard.mesh),
         ];
     }
@@ -531,11 +549,47 @@ export class Camp3dScene {
         this.props.setShadowsVisible(!shadows);
         this.look.setDrawDistance(settings.drawDistance);
         if (settings.groundStepScale !== this.groundStepScale) this.rebuildGround(settings.groundStepScale);
+        this.scenery.applyGraphics(settings);
         this.foliage.applyGraphics(settings);
+        // A piece the setting hides gives its ground back to the forest.
+        this.foliage.setKeepOut(this.scenery.keepOut());
+        this.refreshLensBounds();
         this.grass.applyGraphics(settings);
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
+    }
+
+    /** The camp's props from `facts`, every plain mesh casting and taking shadow, added to the scene. */
+    private buildProps(facts: PlotFacts, gardenDay: string | undefined): Camp3dProps {
+        const props = new Camp3dProps(facts, this.field, { load: art => this.loadArt(art) }, {
+            sheets: this.options.sheets,
+            gardenDay,
+            defs: this.options.defs,
+            models: this.models,
+        });
+        props.group.traverse(object => {
+            if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
+            object.castShadow = true;
+            object.receiveShadow = true;
+        });
+        this.scene.add(props.group);
+        return props;
+    }
+
+    /**
+     * The yard's garden moved under the open view (`Camp3dGarden.sync`: a bed
+     * planted, watered, grown or bred): its props again, from the new layout,
+     * brought to the live settings, time and viewport. The pickups come back
+     * on this same draw's `syncPickups`.
+     */
+    private restageYard(next: Camp3dGardenRestage): void {
+        const old = this.props;
+        this.scene.remove(old.group);
+        this.props = this.buildProps(next.facts, next.gardenDay);
+        old.dispose();
+        this.props.setFireTime(this.look.time);
+        this.applyGraphics();
     }
 
     /** The ground at a setting's spacing: the camp's grid is the heightfield's always; outside it `coarseStep × stepScale`. */
@@ -643,6 +697,8 @@ export class Camp3dScene {
         // The plot's frame, once: the camera follows its leader, and its
         // actors and pickups are drawn from it.
         const frame = this.options.source.frame();
+        const restage = this.garden.sync(frame?.garden);
+        if (restage) this.restageYard(restage);
         const actors = camp3dActors(this.field, frame);
         const leader = actors[0];
         const pose = this.stageCamera.step(dt, leader ? leader.anchor : null);
@@ -679,9 +735,14 @@ export class Camp3dScene {
      * fade at the leader. In at once, so no frame is drawn from inside a
      * plant; back out eased, unless motion is reduced.
      */
+    private refreshLensBounds(): void {
+        const scenery = this.scenery.bounds();
+        this.lensBounds = scenery.length ? [...this.foliage.solidBounds, ...scenery] : this.foliage.solidBounds;
+    }
+
     private keepLensClear(dt: number): void {
         const { arm } = CAMP_3D.cameraClear;
-        const bounds = this.foliage.solidBounds;
+        const bounds = this.lensBounds;
         const clear = clearArm(this.pivot, this.camera.position, bounds, arm);
         if (clear <= this.arm || this.reducedMotion) {
             this.arm = clear;

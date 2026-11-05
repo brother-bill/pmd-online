@@ -8,6 +8,8 @@ import { DebugToolsService } from '../../../../core/services/debug-tools/debug-t
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { GardenService } from '../../../../core/services/home/garden.service';
 import { HomeDeedsService } from '../../../../core/services/home/home-deeds.service';
+import { HomeEditorStore } from '../../../../core/services/home/home-editor.store';
+import { HomeVisitStore } from '../../../../core/services/home/home-visit.store';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
@@ -48,8 +50,12 @@ async function openMenu(admin: boolean) {
             { provide: AssetGalleryService, useValue: { open: galleryOpen, setOpen: (v: boolean) => galleryOpen.set(v) } },
             { provide: DebugToolsService, useValue: { canUseDebugTools: signal(admin) } },
             { provide: SceneService, useValue: { getCurrentScene: () => undefined } },
+            // The live Garden panel reads the layout and the garden's day as it mounts.
+            { provide: GardenService, useValue: { debugRain: signal('seeded'), today: async () => '2026-11-04' } },
+            { provide: HomeEditorStore, useValue: { rooms: signal([]) } },
+            { provide: HomeVisitStore, useValue: { snapshot: signal(null) } },
             ...[SaveService, ProgressService, ProgressionService, StoryStateService, DatabaseService,
-                HomeDeedsService, GardenService].map(provide => ({ provide, useValue: {} })),
+                HomeDeedsService].map(provide => ({ provide, useValue: {} })),
         ],
     });
     // The zone browser is a @defer dependency, which AOT leaves to resolve.
@@ -96,5 +102,30 @@ describe('debug menu: the zone browser gate', () => {
         fixture.detectChanges();
         expect(el.querySelector('app-debug-zone-browser')).toBeNull();
         expect(el.querySelector('app-debug-asset-map')).not.toBeNull();
+    });
+});
+
+describe('debug menu: keys inside it', () => {
+    it('keeps Tab and the walker keys in the menu, and lets F3 out to close it', async () => {
+        const { fixture, el } = await openMenu(false);
+        const heard: string[] = [];
+        const listen = (event: KeyboardEvent) => heard.push(event.key);
+        document.addEventListener('keydown', listen);
+        try {
+            const button = el.querySelector<HTMLButtonElement>('.debug-btn')!;
+            for (const key of ['Tab', ' ', 'ArrowDown', 'F3']) {
+                button.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+            }
+            fixture.detectChanges();
+            expect(heard).toEqual(['F3']);
+            expect(el.querySelector('.debug-panel')).toBeNull();
+        } finally {
+            document.removeEventListener('keydown', listen);
+        }
+    });
+
+    it('carries the live Garden panel', async () => {
+        const { el } = await openMenu(false);
+        expect(el.querySelector('app-debug-garden-panel [role="group"][aria-label="Garden controls"]')).not.toBeNull();
     });
 });

@@ -1473,7 +1473,7 @@ const ACT2: ScriptSection = {
             where: 'The square at night, the first entry after the three lakes (A2-5d, key scene, act finale; act2-well-cutscene.ts).',
             beatId: 'act2.old-well',
             entries: [
-                stage('Night. The camera on the crossroads stone; the well behind it is told, it has no art yet.'),
+                stage('Night. The camera pans to the Old Well, in the plaza\'s bottom-right corner.'),
                 ...table(L_WELL.open, {}),
                 when('if you asked whose bell it was, on the hill (bell-response = ask)', table(L_WELL.bell, {})),
                 choice(WELL_REPLY_CHOICE.id, WELL_REPLY_CHOICE.promptKey, { unwish: [], met: [], sit: table(L_WELL.sit, {}) }, 'partner'),

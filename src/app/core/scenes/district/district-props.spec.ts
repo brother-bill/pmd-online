@@ -203,11 +203,16 @@ describe('Guild Grounds set dressing (doc 32 §2)', () => {
         ).toEqual([npcs[1]]);
     });
 
-    it('reads PMDO facing indices in the driver s own order', () => {
+    it("reads PMDO's Dir8 facing indices, not SpriteCollab's row order", () => {
         expect(facingFor(0)).toBe('down');
-        expect(facingFor(2)).toBe('right');
+        expect(facingFor(1)).toBe('down-left');
+        expect(facingFor(2)).toBe('left');
+        expect(facingFor(3)).toBe('up-left');
         expect(facingFor(4)).toBe('up');
-        expect(facingFor(6)).toBe('left');
+        expect(facingFor(5)).toBe('up-right');
+        expect(facingFor(6)).toBe('right');
+        expect(facingFor(7)).toBe('down-right');
+        expect(facingFor(1.5)).toBe('down');
         // Anything the converter could not read faces the camera.
         expect(facingFor(undefined)).toBe('down');
         expect(facingFor(99)).toBe('down');

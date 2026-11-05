@@ -276,6 +276,41 @@ describe('PmdTabStripComponent', () => {
         expect(root().querySelector('[role="tablist"]')!.hasAttribute('aria-orientation')).toBe(false);
     });
 
+    /*
+     * Owner, 2026-11-04: the gate rail's icons were "all over the place
+     * depending on the text content" — the lib centres a button's content,
+     * so a full-width rail tab put its icon wherever the label's width left
+     * it, and centred it on the whole two-line block. jsdom has no layout,
+     * but it cascades the component's declared styles, which is the contract.
+     */
+    it('as a vertical rail: the icon sits in a fixed column on the first line, the text left-aligned after it', async () => {
+        fixture.componentInstance.vertical.set(true);
+        await settle();
+        const [buy, , trade] = tabs();
+        const tab = getComputedStyle(trade);
+        expect(trade.classList).toContain('has-glyph');
+        expect(tab.display).toBe('grid');
+        expect(tab.gridTemplateColumns).toContain('minmax(0, 1fr)');
+        expect(tab.gridTemplateColumns).toContain('--pmd-tab-glyph-column');
+        // Top, not centre: the icon follows the first line, not the block.
+        expect(tab.alignItems).toBe('start');
+        expect(tab.textAlign).toBe('left');
+        // The icon box is one label line tall (the tab's 1.1 line-height).
+        expect(getComputedStyle(trade.querySelector('.glyph')!).height).toBe('1.1em');
+        // A tab with no icon is not indented, and starts at the left edge too.
+        expect(buy.classList).not.toContain('has-glyph');
+        expect(getComputedStyle(buy).justifyContent).toBe('flex-start');
+    });
+
+    it('as a strip: an icon tab keeps the fixed icon column, centred in the tab', () => {
+        const trade = tabs()[2];
+        const tab = getComputedStyle(trade);
+        expect(tab.display).toBe('grid');
+        expect(tab.gridTemplateColumns).toContain('minmax(0, max-content)');
+        expect(tab.justifyContent).toBe('center');
+        expect(tab.alignItems).toBe('start');
+    });
+
     it('labels the cue for the device in hand, and flips it live', async () => {
         expect(cues()).toEqual(['Q', 'E']);
         const hint = root().querySelector('.sr-only')!.textContent!;
