@@ -107,6 +107,13 @@ interface PieceVisual {
 export interface Home3dPieceLook {
     /** Below 1: see-through, and never hiding what is behind it from the depth test. */
     readonly opacity?: number;
+    /**
+     * Lit by the scene's lights (Lambert) instead of drawn at its picture's
+     * own brightness: a card standing in a scene with a day and a night
+     * (the camp's road sign, owner 2026-11-05), never the room's, which is
+     * lit by its pictures.
+     */
+    readonly lit?: boolean;
 }
 
 /** Where a piece's picture is cut, in its texels' own alpha: the GPU compares it with alpha times opacity. */
@@ -140,7 +147,7 @@ export function home3dPieceMesh(
         }
     }
     const ghost = (look.opacity ?? 1) < 1;
-    const material = new THREE.MeshBasicMaterial({
+    const params = {
         color: art ? 0xffffff : piece.tint,
         alphaTest: PIECE_ALPHA_TEST * (look.opacity ?? 1),
         side: THREE.DoubleSide,
@@ -148,7 +155,8 @@ export function home3dPieceMesh(
         opacity: look.opacity ?? 1,
         depthWrite: !ghost,
         vertexColors: piece.kind === 'box',
-    });
+    };
+    const material = look.lit ? new THREE.MeshLambertMaterial(params) : new THREE.MeshBasicMaterial(params);
     const geometry = piece.kind === 'box' ? home3dBoxGeometry(piece) : new THREE.PlaneGeometry(piece.w, piece.h);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;

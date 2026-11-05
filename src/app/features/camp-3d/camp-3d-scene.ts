@@ -203,6 +203,14 @@ export class Camp3dScene {
     private readonly foliage: CampFoliage;
     private readonly grass: CampGrass;
     private props: Camp3dProps;
+    /**
+     * The props on screen: `props` itself, except while a restaged yard's
+     * models are being asked for (`restageYard`), when the old props stay
+     * up so the house is never missing, nor its 2D-art stand-in shown.
+     */
+    private shownProps: Camp3dProps | null = null;
+    /** The latest restage's swap onto the screen, once its models have answered. */
+    private swapping: Promise<void> = Promise.resolve();
     /** The garden's watch over the frame and its damp marks (`Camp3dGarden`): it says when to restage the props. */
     private readonly garden: Camp3dGarden;
     private readonly scenery: CampScenery;
@@ -523,6 +531,8 @@ export class Camp3dScene {
         this.benches.clear();
         this.canvas.removeEventListener('webglcontextlost', this.contextLost);
         this.actors.dispose();
+        if (this.shownProps && this.shownProps !== this.props) this.shownProps.dispose();
+        this.shownProps = null;
         this.props.dispose();
         this.garden.dispose();
         this.scenery.dispose();
@@ -617,7 +627,7 @@ export class Camp3dScene {
             defs: this.options.defs,
             models: this.models,
         });
-        props.group.traverse(object => {
+        props.traverseAll(object => {
             if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return;
             object.castShadow = true;
             object.receiveShadow = true;
@@ -633,12 +643,39 @@ export class Camp3dScene {
      * on this same draw's `syncPickups`.
      */
     private restageYard(next: Camp3dGardenRestage): void {
-        const old = this.props;
-        this.scene.remove(old.group);
-        this.props = this.buildProps(next.facts, next.gardenDay);
-        old.dispose();
+        const shown = this.shownProps ?? this.props;
+        // A restage still waiting on its models is overtaken: it never showed.
+        if (this.props !== shown) this.takeDownProps(this.props);
+        const fresh = this.buildProps(next.facts, next.gardenDay);
+        fresh.group.visible = false;
+        this.shownProps = shown;
+        this.props = fresh;
         this.props.setFireTime(this.look.time);
         this.applyGraphics();
+        // The new yard shows once its house and pieces have their models
+        // (or their placeholders back): the old one stands until then.
+        this.swapping = fresh.settled().then(() => {
+            if (this.disposed || this.props !== fresh) return;
+            const old = this.shownProps;
+            this.shownProps = null;
+            fresh.group.visible = true;
+            if (old && old !== fresh) this.takeDownProps(old);
+        });
+    }
+
+    private takeDownProps(props: Camp3dProps): void {
+        this.scene.remove(props.group);
+        props.dispose();
+    }
+
+    /**
+     * Resolves once the props built with the view have their models'
+     * answers (`Camp3dProps.settled`): what the first frame worth showing
+     * waits for. Never rejects.
+     */
+    async propsSettled(): Promise<void> {
+        await this.props.settled();
+        await this.swapping;
     }
 
     /**
@@ -782,6 +819,7 @@ export class Camp3dScene {
         this.props.stepFires(seconds, this.reducedMotion);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).
         this.props.faceView(pose.az);
+        this.shownProps?.faceView(pose.az);
         this.actors.sync(actors, this.mountActor, nowMs);
         // Reduced motion holds every actor on its first frame.
         this.actorClock = this.reducedMotion ? 0 : nowMs;

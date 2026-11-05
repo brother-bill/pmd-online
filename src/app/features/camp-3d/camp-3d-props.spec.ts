@@ -180,6 +180,25 @@ describe('the house and the sign on the camp', () => {
 });
 
 describe('Camp3dProps', () => {
+    it('lights the road sign and the pickup cards by the scene (owner 2026-11-05: the sign glowed at night)', async () => {
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        props.syncPickups(PICKUPS);
+        await settle();
+        const sign = props.group.getObjectByName('camp-3d-sign') as THREE.Mesh;
+        expect(sign.material).toBeInstanceOf(THREE.MeshLambertMaterial);
+        expect((sign.material as THREE.MeshLambertMaterial).toneMapped).toBe(true);
+        expect((sign.material as THREE.MeshLambertMaterial).emissive.getHex()).toBe(0x000000);
+        // Its normals lean up (lit by the sky as the ground is), still on its facing side.
+        const normal = new THREE.Vector3().fromBufferAttribute(sign.geometry.getAttribute('normal') as THREE.BufferAttribute, 0);
+        expect(normal.length()).toBeCloseTo(1, 6);
+        expect(normal.y).toBeGreaterThan(0.5);
+        expect(normal.z).toBeGreaterThan(0);
+        const pickups = props.cardMeshes().filter(mesh => mesh.userData['pickup']);
+        expect(pickups).toHaveLength(2);
+        for (const pickup of pickups) expect(pickup.material).toBeInstanceOf(THREE.MeshLambertMaterial);
+        props.dispose();
+    });
+
     it('draws one mesh a piece, the house, the sign, and every contact shadow as ONE instanced mesh', async () => {
         const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
         await settle();
@@ -242,7 +261,7 @@ describe('Camp3dProps', () => {
     it('draws no house without art, no sign without a point, and no shadows without a yard', () => {
         const props = new Camp3dProps(facts({ yard: null, sign: null, house: { structure: 'house', sheet: 'Missing', w: 96, h: 112, door: { x: 144, y: 136 } } }),
             campTestField(), textures(), { sheets, defs });
-        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
+        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, signLit: false, houseHeld: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
         props.dispose();
     });
 
@@ -408,6 +427,71 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
         expect([house.position.x, house.position.y, house.position.z]).toEqual(Object.values(field.toWorld(144, 136)));
         expect(house.rotation.y).toBe(0);
         expect(props.counts()).toMatchObject({ house: true, models: 1, modelMeshes: 2 });
+        props.dispose();
+    });
+
+    it('holds the house\'s 2D-art facade out of the scene while its model is asked for, and never shows it when the model comes', async () => {
+        let release!: (model: THREE.Object3D) => void;
+        const models: Camp3dModelSource = {
+            load: (id, placeholder) => (id === 'house_house' ? new Promise(resolve => (release = resolve)) : Promise.resolve(placeholder)),
+        };
+        const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, defs, models });
+        const settled = vi.fn();
+        void props.settled().then(settled);
+        await settle();
+        // The facade exists (its picture loads), but nothing of the house is in the group.
+        expect(props.group.getObjectByName('camp-3d-house')).toBeUndefined();
+        expect(props.houseHeld()).toBe(true);
+        expect(settled).not.toHaveBeenCalled();
+        const model = fakeModel(2);
+        release(model);
+        await settle();
+        expect(props.group.getObjectByName('camp-3d-house')).toBe(model);
+        expect(props.houseHeld()).toBe(false);
+        expect(settled).toHaveBeenCalledOnce();
+        props.dispose();
+    });
+
+    it('stands the placeholder after all when no model comes: a row not shipped, or a failed file', async () => {
+        const failing: Camp3dModelSource = {
+            load: (id, placeholder) => (id === 'house_house' ? Promise.reject(new Error('404')) : Promise.resolve(placeholder)),
+        };
+        for (const models of [modelSource(), failing]) {
+            const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+            await props.settled();
+            const house = props.group.getObjectByName('camp-3d-house') as THREE.Mesh;
+            expect(house.parent).toBe(props.group);
+            expect(props.houseHeld()).toBe(false);
+            expect(props.pieceMeshes().every(mesh => mesh.parent === props.group)).toBe(true);
+            props.dispose();
+        }
+    });
+
+    it('frees a placeholder still held out of the group when the props go', async () => {
+        const models: Camp3dModelSource = { load: () => new Promise(() => undefined) };
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        const placeholder = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === bench.instanceId)!;
+        const freed = vi.spyOn(placeholder.geometry, 'dispose');
+        await settle();
+        expect(placeholder.parent).toBeNull();
+        props.dispose();
+        expect(freed).toHaveBeenCalled();
+        await props.settled();
+    });
+
+    it('a yard piece\'s placeholder is never in the group while its model loads', async () => {
+        let release!: (model: THREE.Object3D) => void;
+        const models: Camp3dModelSource = {
+            load: (id, placeholder) => (id === 'bench' ? new Promise(resolve => (release = resolve)) : Promise.resolve(placeholder)),
+        };
+        const props = new Camp3dProps(facts({ yard: MODEL_YARD }), campTestField(), textures(), { sheets, gardenDay: DAY, defs, models });
+        const placeholder = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === bench.instanceId)!;
+        await settle();
+        expect(placeholder.parent).toBeNull();
+        release(fakeModel(1));
+        await props.settled();
+        expect(placeholder.parent).toBeNull();
+        expect(props.modelObjects().map(object => object.userData['model'])).toEqual(['bench']);
         props.dispose();
     });
 

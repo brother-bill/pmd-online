@@ -47,9 +47,12 @@ import type { CampHeightfield } from './camp-heightfield';
  *
  * Each of the house, a standing yard piece, a flower or crop bed at its
  * stage and a pickup has a model slot in `MODEL_REGISTRY` (steps 5 and 6).
- * Today's drawing is that slot's placeholder: it is built and shown as it
- * always was, and swapped for the model only if the model library hands
- * one back, which it does only for a shipped row whose file arrived.
+ * Today's drawing is that slot's placeholder: it is built as it always was,
+ * and swapped for the model only if the model library hands one back, which
+ * it does only for a shipped row whose file arrived. The placeholder waits
+ * OUT of the scene while that is being asked (owner 2026-11-05: the 2D-art
+ * house showed for a moment before the 3D one), and stands only if the
+ * answer is no: a row that is not shipped, a miss or a failed download.
  */
 
 /** Where a yard piece's model stands: its slot, its footprint's centre on the ground, its turn. */
@@ -201,6 +204,10 @@ export interface Camp3dPropsCounts {
     readonly shadows: number;
     readonly house: boolean;
     readonly sign: boolean;
+    /** The sign takes the scene's light (and so the night), as every other prop does. */
+    readonly signLit: boolean;
+    /** The house's placeholder is held out of the scene, waiting for its model. */
+    readonly houseHeld: boolean;
     /** Ground pickups standing now. */
     readonly pickups: number;
     /** Slots drawn as their model rather than their placeholder. */
@@ -221,13 +228,36 @@ interface Camp3dPickup {
 const PIECE_ALPHA_TEST = 0.5;
 
 /**
+ * How far a lit standing card's normal leans up from facing the camera: 0
+ * is upright, 1 straight up. A card is turned to the view plane every draw
+ * (`faceView`), so an upright normal would light it by where the camera
+ * stands against the sun; leaning it up lights it most by the sky, as the
+ * ground under its feet is, and only a little by the sun's side.
+ */
+export const CARD_NORMAL_LIFT = 0.6;
+
+/** Lean a standing card's normals up by `CARD_NORMAL_LIFT`, keeping them on its facing side. */
+export function liftCardNormals(geometry: THREE.BufferGeometry): void {
+    const normals = geometry.getAttribute('normal');
+    if (!normals) return;
+    const lean = new THREE.Vector3(0, CARD_NORMAL_LIFT, 1 - CARD_NORMAL_LIFT).normalize();
+    for (let i = 0; i < normals.count; i++) {
+        normals.setXYZ(i, lean.x, lean.y, Math.sign(normals.getZ(i) || 1) * lean.z);
+    }
+    normals.needsUpdate = true;
+}
+
+/**
  * The camp's props as three.js objects, with no renderer: the scene owns
  * the renderer and the loop, this owns what they draw, so a spec can build
  * the camp in jsdom and read it back.
  *
- * - Every slot draws its placeholder first, and a model the library hands
- *   back takes its place: on the placeholder's feet, turned by the
- *   placement, its placeholder freed. A model is the library's to free.
+ * - Every slot asks the library first, its placeholder held out of the
+ *   group meanwhile (`swapIn`'s `hold`). A model the library hands back
+ *   takes the placeholder's place: on its feet, turned by the placement,
+ *   the placeholder freed. A model is the library's to free. Without a
+ *   model the placeholder stands, as it always did. `settled()` says when
+ *   every first ask has been answered.
  * - Yard pieces are the room's cards, boxes and floor decals. A flower is
  *   tinted and sized by `flowerLook`.
  * - Ground pickups (`PlotFrame.pickups`, synced every draw) are their
@@ -257,6 +287,10 @@ export class Camp3dProps {
     private readonly slots = new Map<THREE.Object3D, ModelSlotRequest>();
     /** The camp's campfires (`CAMP_DRESSING`'s `fire`): a light, flames and embers on each. */
     private readonly fires: CampFire[] = [];
+    /** Every first ask still waiting on the library, its placeholder held out (`settled`). */
+    private readonly asking = new Set<Promise<void>>();
+    /** The placeholders held out of the group meanwhile. */
+    private readonly held = new Set<THREE.Object3D>();
     private disposed = false;
 
     constructor(
@@ -289,7 +323,7 @@ export class Camp3dProps {
                     standing.position.set(model.x, model.y, model.z);
                     standing.rotation.y = -model.rot * (Math.PI / 2);
                     if (flower) standing.userData['flower'] = flower.stage;
-                });
+                }, undefined, true);
             }
         }
 
@@ -322,11 +356,15 @@ export class Camp3dProps {
                 standing.name = 'camp-3d-house';
                 this.house = standing;
                 this.facade = null;
-            });
+            }, undefined, true);
         }
 
         if (facts.sign) {
-            this.signMesh = home3dPieceMesh(camp3dSignCard(facts.sign, field), home3dLotSignArt(), textures, alive);
+            // Lit, as the trees and the models round it are: drawn at its
+            // picture's own brightness it glowed at night (owner 2026-11-05,
+            // the Snow).
+            this.signMesh = home3dPieceMesh(camp3dSignCard(facts.sign, field), home3dLotSignArt(), textures, alive, { lit: true });
+            liftCardNormals(this.signMesh.geometry);
             this.signMesh.name = 'camp-3d-sign';
             this.cards.push(this.signMesh);
             this.group.add(this.signMesh);
@@ -362,7 +400,7 @@ export class Camp3dProps {
             this.swapIn(pickupModelId(pickup.itemId), card, standing => {
                 standing.position.copy(feet);
                 entry.object = standing;
-            }, () => this.pickups.get(pickup.id) === entry);
+            }, () => this.pickups.get(pickup.id) === entry, true);
         }
     }
 
@@ -431,6 +469,32 @@ export class Camp3dProps {
         return this.facade?.look() ?? null;
     }
 
+    /**
+     * Resolves once every slot asked so far (the house, the yard's pieces,
+     * the pickups stood) has its answer from the model library: its model
+     * standing, or its placeholder back in the group. Never rejects. The
+     * view holds the door's curtain on it, within its own time limit.
+     */
+    async settled(): Promise<void> {
+        while (!this.disposed && this.asking.size > 0) await Promise.all([...this.asking]);
+    }
+
+    /**
+     * Every object the props stand or may stand: the group's, and each
+     * placeholder held out of it while its model is asked for, so a rule
+     * the scene applies to its meshes (they cast and take shadow) reaches
+     * a placeholder that comes back.
+     */
+    traverseAll(visit: (object: THREE.Object3D) => void): void {
+        this.group.traverse(visit);
+        for (const placeholder of this.held) placeholder.traverse(visit);
+    }
+
+    /** Is the house's placeholder waiting out of the scene for its model? */
+    houseHeld(): boolean {
+        return this.house !== null && !this.models.has(this.house) && this.house.parent === null && !this.disposed;
+    }
+
     counts(): Camp3dPropsCounts {
         let modelMeshes = 0;
         for (const model of this.models) {
@@ -444,6 +508,8 @@ export class Camp3dProps {
             shadows: this.shadows?.count ?? 0,
             house: this.house !== null,
             sign: this.signMesh !== null,
+            signLit: !!this.signMesh && !(this.signMesh.material as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial,
+            houseHeld: this.houseHeld(),
             pickups: this.pickups.size,
             models: this.models.size,
             modelMeshes,
@@ -462,6 +528,9 @@ export class Camp3dProps {
         for (const model of this.models) model.removeFromParent();
         this.models.clear();
         this.slots.clear();
+        // A placeholder held out of the group is the props' own to free too.
+        for (const placeholder of this.held) disposeObject(placeholder);
+        this.held.clear();
         this.shadows?.dispose();
         for (const fire of this.fires) fire.dispose();
         this.fires.length = 0;
@@ -486,25 +555,47 @@ export class Camp3dProps {
     }
 
     /**
-     * Ask the library for a slot's model, `placeholder` standing meanwhile.
-     * A model that comes back takes the placeholder's place in the group,
-     * placed by `place`, and the placeholder is freed. `wanted` says the
-     * placeholder still stands (a pickup taken while its model loaded).
+     * Ask the library for a slot's model. A model that comes back takes the
+     * placeholder's place in the group, placed by `place`, and the
+     * placeholder is freed. `wanted` says the placeholder still stands (a
+     * pickup taken while its model loaded).
+     *
+     * `hold` (a slot's first ask): the placeholder waits out of the group
+     * until the answer, so the 2D-art stand-in is never seen before the
+     * model replaces it; it goes back only when no model comes. Without it
+     * (a reload) what stands keeps standing until its replacement lands.
      */
     private swapIn(
         id: string,
         placeholder: THREE.Object3D,
         place: (model: THREE.Object3D) => void,
         wanted: () => boolean = () => true,
+        hold = false,
     ): Promise<void> {
         const models = this.options.models;
         if (!models) return Promise.resolve();
-        return models.load(id, placeholder).then(
+        const parent = hold ? placeholder.parent : null;
+        if (parent) {
+            parent.remove(placeholder);
+            this.held.add(placeholder);
+        }
+        const standBack = () => {
+            this.held.delete(placeholder);
+            if (parent && !this.disposed && wanted() && !placeholder.parent) parent.add(placeholder);
+        };
+        const asked = models.load(id, placeholder).then(
             model => {
-                if (this.disposed || model === placeholder || !wanted()) return;
+                if (this.disposed || !wanted()) return;
+                if (model === placeholder) {
+                    standBack();
+                    return;
+                }
                 // A reload that resolved to the file already standing (an untiered row) changes nothing.
                 const file: unknown = model.userData[MODEL_FILE];
-                if (file !== undefined && file === placeholder.userData[MODEL_FILE]) return;
+                if (file !== undefined && file === placeholder.userData[MODEL_FILE]) {
+                    standBack();
+                    return;
+                }
                 const yardPiece = this.pieces.includes(placeholder as THREE.Mesh) || placeholder.userData['yardPiece'] === true;
                 model.name = `camp-3d-model:${id}`;
                 // The library's own key (the file it is a clone of) survives the placeholder's.
@@ -518,10 +609,14 @@ export class Camp3dProps {
                 this.group.add(model);
                 this.models.add(model);
                 this.slots.set(model, { id, place, wanted });
+                this.held.delete(placeholder);
                 this.takeDown(placeholder);
             },
-            () => undefined,
+            standBack,
         );
+        if (!hold) return asked;
+        this.asking.add(asked);
+        return asked.finally(() => this.asking.delete(asked));
     }
 
     /** Take a placeholder or a model out: a placeholder is freed, a model only taken out. */
@@ -547,9 +642,11 @@ export class Camp3dProps {
     private pickupCard(pickup: WalkPickupFrame): THREE.Mesh {
         const feet = this.field.toWorld(pickup.x, pickup.y);
         const standIn = CAMP_3D.view.pickupStandIn;
-        const material = new THREE.MeshBasicMaterial({ color: standIn.colour, alphaTest: PIECE_ALPHA_TEST, side: THREE.DoubleSide });
+        // Lit like the sign: a card on the ground at night is as dark as the ground round it.
+        const material = new THREE.MeshLambertMaterial({ color: standIn.colour, alphaTest: PIECE_ALPHA_TEST, side: THREE.DoubleSide });
         const geometry = new THREE.PlaneGeometry(1, 1);
         geometry.translate(0, 0.5, 0);
+        liftCardNormals(geometry);
         const mesh = new THREE.Mesh(geometry, material);
         mesh.name = `camp-3d-pickup:${pickup.id}`;
         mesh.userData['pickup'] = pickup.id;

@@ -559,6 +559,8 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         expect([fullest.w, fullest.h, fullest.placed.length]).toEqual([13, 13, 12]);
         const { scene, three } = build({ yard: fullest, frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world });
         await run(scene);
+        // Every slot's answer in: a placeholder waits out of the scene until then.
+        await scene.propsSettled();
         const counts = scene.counts();
         expect([counts.pieces, counts.pickups, counts.actorsShown, counts.models]).toEqual([12, 3, 16, 0]);
         const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
@@ -1049,8 +1051,15 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         };
         garden = { yard: grown, day: DAY };
         tick!(64);
+        // The old yard stays up, the new one hidden, until the new one's
+        // models have answered: never a frame without the house, nor with
+        // its 2D-art stand-in.
+        expect(first?.parent).not.toBeNull();
+        expect(first?.visible).toBe(true);
+        await scene.propsSettled();
         expect(three.getObjectByName('camp-3d-props')).not.toBe(first);
         expect(first?.parent).toBeNull();
+        expect(three.getObjectByName('camp-3d-props')?.visible).toBe(true);
         expect(stages(three)).toEqual(['bloom', 'sprout']);
         expect(scene.counts().pieces).toBe(2);
         expect((three.getObjectByName('camp-3d-damp') as THREE.InstancedMesh).count).toBe(2);
@@ -1061,6 +1070,7 @@ describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () =>
         expect(three.getObjectByName('camp-3d-props')).toBe(second);
         garden = { yard: grown, day: '2026-11-03' };
         tick!(96);
+        await scene.propsSettled();
         expect(three.getObjectByName('camp-3d-props')).not.toBe(second);
         expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
         scene.dispose();

@@ -33,6 +33,7 @@ import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.s
 import { keyName } from '../../shared/components/dialog/controls-dialog/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../shared/components/overlays/view-3d/view-3d-camera-tools.component';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
+import { HOME_3D_WALK } from '../../shared/config/home-3d-walk.config';
 import { INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
 import { getTerrain, type TerrainId } from '../../shared/config/terrain-registry';
 import { emojiInkSegments, type InkSegment } from '../../shared/lib/canvas-text/ink-bounds';
@@ -475,6 +476,9 @@ export class Camp3dViewComponent {
             return false;
         }
         this.controls = new Camp3dControls(this.scene.stageCamera, camp3dCameraRoutes(this.bindings));
+        // The first frame counts as drawn (the door's curtain lifts) once the
+        // house and the yard have their models, never on their 2D-art stand-ins.
+        this.walk.holdFirstFrame(this.scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);
         // Phaser steps headless (the walker, the ghosts and the prompt keep
         // living) behind a hidden canvas: two WebGL renderers drawing every
         // frame is what a phone cannot afford.
@@ -641,6 +645,14 @@ export class Camp3dViewComponent {
      * says which, and at what quality, so a pasted row stands on its own.
      * `e2e/probes/camp-3d-bench.spec.ts` takes it at the phone profile.
      */
+    private signOnCanvas(): { x: number; y: number } | null {
+        const sign = this.facts?.sign;
+        const canvas = this.canvas().nativeElement;
+        if (!sign || !canvas || !this.scene) return null;
+        const rect = canvas.getBoundingClientRect();
+        return this.scene.plotToCanvas(sign.x, sign.y, 0.5, rect.width, rect.height);
+    }
+
     private installProbe(): () => void {
         const api = (window as unknown as { __pmdTestApi?: Record<string, unknown> }).__pmdTestApi;
         if (!api) return () => undefined;
@@ -666,6 +678,8 @@ export class Camp3dViewComponent {
                 dist: this.scene?.stageCamera.goal.dist ?? null,
                 prompt: this.promptChip()?.text ?? null,
                 counts: this.scene?.counts() ?? null,
+                /** The road sign's foot, lifted half a cell, in CSS px on the canvas; null off screen or with no sign. */
+                signOnCanvas: this.signOnCanvas(),
             }),
             /** Compare headless stepping with a sleeping loop; always restore it after the sample. */
             bench: async (ms = 500, phaserParked = false) => {
