@@ -147,7 +147,7 @@ describe('CampPickupsService', () => {
 
     it('refuses a node the terrain does not have, and a terrain with none', async () => {
         await expect(pickups.take('no-such-node')).resolves.toEqual({ ok: false, reason: 'no-such-node' });
-        terrain.set('cliff');
+        terrain.set('sacred-field');
         await expect(pickups.take(twigs.id)).resolves.toEqual({ ok: false, reason: 'no-such-node' });
         await expect(pickups.refresh()).resolves.toEqual([]);
         expect(writes).toEqual([]);
@@ -155,12 +155,12 @@ describe('CampPickupsService', () => {
 
     it('keeps each terrain’s stamps apart, and drops a stale read when the base moves', async () => {
         await pickups.take(twigs.id);
-        terrain.set('cliff');
-        // The last read was Forest's; the base stands on Cliff now.
+        terrain.set('sacred-field');
+        // The last read was Forest's; the base stands on a home zone now.
         expect(pickups.available()).toEqual([]);
         terrain.set('forest');
         expect(pickups.available()).not.toContain(twigs);
-        records.home!['pickups'] = { ...(records.home!['pickups'] as object), cliff: { [twigs.id]: '2026-10-01' } };
+        records.home!['pickups'] = { ...(records.home!['pickups'] as object), 'sacred-field': { [twigs.id]: '2026-10-01' } };
         await pickups.refresh();
         expect((records.home!['pickups'] as Record<string, unknown>)['forest']).toEqual({ [twigs.id]: day });
         expect(pickups.available()).not.toContain(twigs);

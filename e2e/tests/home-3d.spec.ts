@@ -955,3 +955,50 @@ test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, 
     await expect(canvas).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
 });
+
+test('walks the Garden in 3D: the hedge wall stops the walker at its foot, a pickup, and back to 2D', async ({ game }) => {
+    // The fifth camp in the pilot (doc 67 §14.6): one path between two
+    // hedges. The hedge rows are the 2D map's own wall boxes drawn as bushes
+    // on every setting, so the real arrow keys walking west off the path
+    // stop at the hedge in both views, never on an invisible wall.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'garden', /Gracidea Garden in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Gracidea Garden in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Garden draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('garden');
+
+    // ── Real arrow keys west into the path's west hedge (garden.json's wall boxes end at x 160 there).
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(204, 320) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'on the Garden path');
+    const stopped = await holdUntilBlocked(page, 'ArrowLeft', 'walk west into the path\'s hedge');
+    expect(stopped.x).toBeLessThan(start.x);
+    // Stopped by the hedge's box, at its foot: not short of it, not through it.
+    expect(stopped.x).toBeGreaterThanOrEqual(160);
+    expect(stopped.x).toBeLessThan(184);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'tall-grass']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});

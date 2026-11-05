@@ -254,72 +254,12 @@
      "visible": true
     },
     {
-     "id": 23,
-     "name": "Berry_Basket_Red",
-     "x": 196,
-     "y": 188,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 24,
-     "name": "Berry_Basket_Blue_1",
-     "x": 176,
-     "y": 196,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 25,
-     "name": "Berry_Basket_Blue_2",
-     "x": 216,
-     "y": 196,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 26,
-     "name": "Berry_Basket_Blue_3",
-     "x": 212,
-     "y": 200,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 27,
-     "name": "Berry_Basket_Blue_4",
-     "x": 185,
-     "y": 234,
-     "width": 16,
-     "height": 16,
-     "rotation": 0,
-     "visible": true
-    },
-    {
      "id": 28,
      "name": "South_Exit",
      "x": 176,
      "y": 664,
      "width": 56,
      "height": 8,
-     "rotation": 0,
-     "visible": true
-    },
-    {
-     "id": 29,
-     "name": "Gracidea",
-     "x": 196,
-     "y": 216,
-     "width": 16,
-     "height": 16,
      "rotation": 0,
      "visible": true
     }
@@ -416,8 +356,8 @@
      "visible": true,
      "width": 0,
      "height": 0,
-     "x": 204,
-     "y": 420
+     "x": 220.0,
+     "y": 384.0
     },
     {
      "id": 38,

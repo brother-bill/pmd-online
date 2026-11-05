@@ -458,10 +458,10 @@ describe('the outdoor plot and the camp 3D view', () => {
         expect(typeof source.facts).toBe('function');
         expect(typeof source.frame).toBe('function');
 
-        const cliff = campFixture({ terrain: 'cliff' });
-        cliff.attach();
-        expect(cliff.camp3dWalk.pilots).toHaveBeenCalledWith('cliff');
-        expect(cliff.camp3dWalk.attachSource).not.toHaveBeenCalled();
+        const sacredField = campFixture({ terrain: 'sacred-field' });
+        sacredField.attach();
+        expect(sacredField.camp3dWalk.pilots).toHaveBeenCalledWith('sacred-field');
+        expect(sacredField.camp3dWalk.attachSource).not.toHaveBeenCalled();
 
         const room = campFixture({ roomScene: true });
         room.attach();
@@ -1064,7 +1064,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
     });
 
     it('nothing on a camp off the pilot, nor in the room', () => {
-        for (const f of [propFixture({ terrain: 'cliff', placed: [crate(0, 4)] }), propFixture({ roomScene: true, placed: [crate(0, 4)] })]) {
+        for (const f of [propFixture({ terrain: 'sacred-field', placed: [crate(0, 4)] }), propFixture({ roomScene: true, placed: [crate(0, 4)] })]) {
             f.refresh();
             expect(f.groups).toEqual([]);
             expect(f.physics.add.collider).not.toHaveBeenCalled();

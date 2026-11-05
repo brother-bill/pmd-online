@@ -263,6 +263,9 @@ describe('the route guard', () => {
     });
 });
 
+/** Camps whose whole yard is one path (doc 67 §14.6): the guard yields most of a full yard there. */
+const ONE_PATH_CAMPS: readonly TerrainId[] = ['garden'];
+
 describe.each(PLOT_PROP_COLLIDER_TERRAINS.map(id => [id] as const))(
     '%s: a full largest-tier yard never seals the camp',
     id => {
@@ -299,7 +302,11 @@ describe.each(PLOT_PROP_COLLIDER_TERRAINS.map(id => [id] as const))(
 
             const result = plotPropColliders(campInput(id, house, placed, tier));
             expect(result.house, 'the house keeps its box on the pilot camp').toEqual(houseColliderBoxes(door, house));
-            expect(result.pieces.length, 'most of a full yard still stands').toBeGreaterThan(placed.length / 2);
+            // A wide camp keeps most of a full yard solid. A one-path camp
+            // (the Garden: its yard IS the 72-88 px path) must yield most of it
+            // to the route, yet still stands at least a full tier's worth.
+            const floor = ONE_PATH_CAMPS.includes(id) ? BALANCE.homeExteriorSlotsByTier[tier] : placed.length / 2;
+            expect(result.pieces.length, 'most of a full yard still stands').toBeGreaterThan(floor);
             expect(result.skipped.length, 'a yard that full has to yield somewhere').toBeGreaterThan(0);
 
             // The independent 2px flood, with exactly the boxes the scene stands up.
@@ -356,17 +363,17 @@ describe('the camp\'s campfire (owner 2026-11-04)', () => {
         expect(result.pieces.map(piece => piece.instanceId)).toEqual([`crate-${fire.x}-${fire.y}`]);
     });
 
-    it('is the Forest\'s alone: a camp without solid props has none', () => {
-        const off = (Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain));
-        expect(off.length).toBeGreaterThan(0);
+    it('is the pilot\'s alone: a ground without solid props has none', () => {
+        // Every camp is on the pilot (2026-11-05); a home zone the plot scene still draws is not.
+        const off: TerrainId[] = ['sacred-field', ...(Object.keys(FRIEND_PLOT_SIGNS) as TerrainId[]).filter(terrain => !hasPlotPropColliders(terrain))];
         for (const terrain of off) expect(campDressingItems(terrain, exteriorSize(1))).toEqual([]);
     });
 });
 
 describe('the pilot list', () => {
-    it('is Forest, Cave Stop, Spring and Snow, and a camp off it has no prop colliders', () => {
-        expect(PLOT_PROP_COLLIDER_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow']);
-        expect(hasPlotPropColliders('cliff')).toBe(false);
-        expect(hasPlotPropColliders('cliff', ['cliff'])).toBe(true);
+    it('is Forest, Cave Stop, Spring, Snow and Garden, and a ground off it has no prop colliders', () => {
+        expect(PLOT_PROP_COLLIDER_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow', 'garden']);
+        expect(hasPlotPropColliders('sacred-field')).toBe(false);
+        expect(hasPlotPropColliders('canyon', ['canyon'])).toBe(true);
     });
 });

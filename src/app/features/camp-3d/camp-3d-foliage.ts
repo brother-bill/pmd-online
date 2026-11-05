@@ -2,10 +2,10 @@ import { mulberry32 } from '@singularity/pmd-contracts';
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import { campBiome, type CampBiome } from '../../shared/config/camp-biome.config';
+import { campBiome, type CampBiome, type CampBiomeHedge } from '../../shared/config/camp-biome.config';
 import type { GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
 import {
-    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, leafClusterTexture,
+    BUSH_PALETTES, bush, CONIFER_PALETTES, conifer, fern, flowerHead, flowerStem, leafClusterTexture, solidBush,
     OAK_PALETTES, oak, palette, rock, type Palette, type TreeGeometry,
 } from './camp-3d-foliage-geometry';
 import type { FoliageBound } from './camp-3d-camera-clear';
@@ -106,6 +106,31 @@ const GOLDEN = 0.6180339887498949;
 export function keptAtShare(i: number, share: number): boolean {
     if (share >= 1) return true;
     return (((i + 1) * GOLDEN) % 1) < share;
+}
+
+/**
+ * The hedge rows' bushes (`cover.hedges`): along each painting-px polyline,
+ * one every `spacing` world units from its first point to its last, at the
+ * row's `scale`; `[x, z, scale]` in world units.
+ */
+export function hedgeBushes(hedges: readonly CampBiomeHedge[], worldPerPx: number): [number, number, number][] {
+    const out: [number, number, number][] = [];
+    for (const hedge of hedges) {
+        const pts = hedge.points.map(([x, y]) => [x * worldPerPx, y * worldPerPx] as const);
+        let carry = 0;
+        for (let i = 1; i < pts.length; i++) {
+            const [ax, az] = pts[i - 1];
+            const [bx, bz] = pts[i];
+            const length = Math.hypot(bx - ax, bz - az);
+            let at = carry;
+            for (; at <= length; at += hedge.spacing) {
+                const t = length > 0 ? at / length : 0;
+                out.push([ax + (bx - ax) * t, az + (bz - az) * t, hedge.scale]);
+            }
+            carry = at - length;
+        }
+    }
+    return out;
 }
 
 /** A rock standing in for a solid scenery piece's model: its centre and the half of its box's narrow side, world units. */
@@ -242,6 +267,14 @@ export class CampFoliage {
     /** Each bush variant's shape and every placed bush's matrix, for the camera's bounds. */
     private readonly bushShapes: Shape[] = [];
     private readonly bushMatrices: THREE.Matrix4[][] = [];
+    /** The hedge rows' bushes per variant (`cover.hedges`): drawn on every setting, ahead of the scattered share. */
+    private readonly hedgeMatrices: THREE.Matrix4[][] = [];
+    /**
+     * The same rows for the software row (`impostorFrom` 0): every bush as an
+     * opaque mound (`solidBush`), one draw, so the walls still stand where
+     * the leaf cards' cut-out overdraw would cost most of the frame.
+     */
+    private hedgeSolid: THREE.InstancedMesh | null = null;
     private readonly treeShapes: Shape[][] = [];
     private solid: FoliageBound[] = [];
     private readonly rocks: THREE.InstancedMesh[] = [];
@@ -305,14 +338,36 @@ export class CampFoliage {
         const flowerColours = cover.flowerColours.map(hex => new THREE.Color(hex));
         const flowersAt: [number, number, number][] = [];
         const reachOf = (x: number, z: number) => Math.hypot(x - world.centre.x, z - world.centre.z);
-        for (const [cx, cz] of scatter(scaled(cover.flowerPatches), (x, z) => groundOk(x, z) && reachOf(x, z) < cover.flowerPatchWithin)) {
+        // A biome may keep its flowers to painted areas (the Garden's meadows, never its path).
+        const wpp = world.field.worldPerPx;
+        const inFlowerArea = (x: number, z: number) => !cover.flowerAreas
+            || cover.flowerAreas.some(r => x >= r.x * wpp && x <= (r.x + r.w) * wpp && z >= r.y * wpp && z <= (r.y + r.h) * wpp);
+        const flowerOk = (x: number, z: number) => groundOk(x, z) && inFlowerArea(x, z);
+        // A camp whose flowers keep to its areas (the Garden's meadows) seeds
+        // its patches in them, by area; any other scatters them round the camp.
+        const areas = cover.flowerAreas;
+        const seeds = areas
+            ? (() => {
+                const total = areas.reduce((sum, r) => sum + r.w * r.h, 0);
+                const out: [number, number][] = [];
+                for (let i = 0; i < scaled(cover.flowerPatches) * 6 && out.length < scaled(cover.flowerPatches); i++) {
+                    let pick = rng() * total;
+                    const r = areas.find(area => (pick -= area.w * area.h) <= 0) ?? areas[areas.length - 1];
+                    const x = (r.x + rng() * r.w) * wpp;
+                    const z = (r.y + rng() * r.h) * wpp;
+                    if (flowerOk(x, z)) out.push([x, z]);
+                }
+                return out;
+            })()
+            : scatter(scaled(cover.flowerPatches), (x, z) => flowerOk(x, z) && reachOf(x, z) < cover.flowerPatchWithin);
+        for (const [cx, cz] of seeds) {
             const k = Math.floor(rng() * flowerColours.length);
             const k2 = Math.floor(rng() * flowerColours.length);
             const n = 10 + Math.floor(rng() * 30);
             for (let i = 0; i < n; i++) {
                 const x = cx + (rng() - 0.5) * 2.2;
                 const z = cz + (rng() - 0.5) * 2.2;
-                if (groundOk(x, z)) flowersAt.push([x, z, rng() < 0.75 ? k : k2]);
+                if (flowerOk(x, z)) flowersAt.push([x, z, rng() < 0.75 ? k : k2]);
             }
         }
         this.flowerHeads = this.add('flower-heads', instanced(flowerHead(), this.materials.plants, flowersAt.length, false, true), true);
@@ -343,19 +398,34 @@ export class CampFoliage {
             return edge > 0 && edge < cover.viewClear && toward > view.toward;
         };
         const bushesAt = scatter(scaled(cover.bushes), (x, z) => groundOk(x, z) && wild(x, z) && !inView(x, z));
+        const hedgesAt = hedgeBushes(cover.hedges ?? [], wpp);
         (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES).forEach((pal, v) => {
             const geometry = bush(11 + v, pal);
-            this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.leaves, bushesAt.length, true, false), true));
+            this.bushes.push(this.add(`bush:${v}`, instanced(geometry, this.materials.leaves, bushesAt.length + hedgesAt.length, true, false), true));
             this.bushMax.push(0);
             this.bushShapes.push(shapeOf(geometry));
             this.bushMatrices.push([]);
+            this.hedgeMatrices.push([]);
         });
+        // The hedge rows first: each bush on its wall, a variant in turn, never thinned.
+        // Turned by the golden angle, not the scatter's draw, so the rows never shift the scatter.
+        hedgesAt.forEach(([x, z, s], i) => {
+            const v = i % this.bushes.length;
+            const matrix = compose(x, world.heightAt(x, z) - 0.05, z, (i * 2.399963) % (Math.PI * 2), s);
+            this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length, matrix);
+            this.hedgeMatrices[v].push(matrix);
+        });
+        if (hedgesAt.length > 0) {
+            const pal = (palettesOf(biome.forest.palettes?.bushes) ?? BUSH_PALETTES)[0];
+            this.hedgeSolid = this.add('hedge-solid', instanced(solidBush(7, pal), this.materials.rock, hedgesAt.length, false, true), false);
+            this.hedgeMatrices.flat().forEach((matrix, i) => this.hedgeSolid!.setMatrixAt(i, matrix));
+        }
         for (const [x, z] of bushesAt) {
             const v = Math.floor(rng() * this.bushes.length);
             const s = 0.9 + rng() * 0.9;
             if (!onBankAround(x, z, s * cover.bankFootprint)) continue;
             const matrix = compose(x, world.heightAt(x, z) - 0.05, z, rng() * Math.PI * 2, s);
-            this.bushes[v].setMatrixAt(this.bushMax[v]++, matrix);
+            this.bushes[v].setMatrixAt(this.hedgeMatrices[v].length + this.bushMax[v]++, matrix);
             this.bushMatrices[v].push(matrix);
         }
 
@@ -419,9 +489,16 @@ export class CampFoliage {
         this.showRocks(share);
         this.cardFade.value = settings.impostorFrom <= 0 ? 1 : 0;
         const solid: FoliageBound[] = [];
+        // A hedge marks a wall: drawn whatever the setting or the keep-out; on the software row as solid mounds.
+        const solidHedges = settings.impostorFrom <= 0 && this.hedgeSolid !== null;
+        if (this.hedgeSolid) show(this.hedgeSolid, solidHedges ? this.hedgeMatrices.flat().length : 0);
         this.bushes.forEach((mesh, v) => {
             const wanted = Math.floor(this.bushMax[v] * Math.max(cover.bushFloor, density) * share);
             let count = 0;
+            for (const matrix of this.hedgeMatrices[v]) {
+                if (!solidHedges) mesh.setMatrixAt(count++, matrix);
+                solid.push(boundAt(this.bushShapes[v], matrix));
+            }
             for (const matrix of this.bushMatrices[v].slice(0, wanted)) {
                 if (!this.clearOf(matrix)) continue;
                 mesh.setMatrixAt(count++, matrix);
@@ -538,7 +615,7 @@ export class CampFoliage {
             farTrees: this.farTrees,
             flowers: this.flowerHeads.count,
             ferns: this.ferns.count,
-            bushes: this.bushes.reduce((sum, mesh) => sum + mesh.count, 0),
+            bushes: this.bushes.reduce((sum, mesh) => sum + mesh.count, 0) + (this.hedgeSolid?.count ?? 0),
             rocks: this.rocks.reduce((sum, mesh) => sum + mesh.count, 0),
         };
     }

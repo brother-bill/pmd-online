@@ -74,6 +74,12 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
         { id: 'fallen-branch', x: 152, y: 404, itemId: 'wood', qty: 1 },
         { id: 'twig-pile', x: 444, y: 404, itemId: 'twigs', qty: 2 },
     ],
+    garden: [
+        // The path is the yard from the clearing down: the two nodes lie on
+        // its south stretch, below the yard, a radius apart.
+        { id: 'fallen-branch', x: 194, y: 560, itemId: 'wood', qty: 1 },
+        { id: 'tall-grass', x: 212, y: 620, itemId: 'plant_fiber', qty: 2 },
+    ],
 };
 
 /** A terrain's nodes, or none. */

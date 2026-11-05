@@ -216,8 +216,19 @@ export const CAMP_SCENERY: CampSceneryList = {
         { id: 'southwest-drift-rock', kind: 'snow_rock', x: 70, y: 600, yaw: 5, scale: 0.7, rank: 'detail' },
         { id: 'southeast-drift-rock', kind: 'snow_rock', x: 530, y: 610, yaw: -5, scale: 0.7, rank: 'detail' },
     ],
-    // TODO(doc 67 §14.3): the Garden's, the Cliff's and the Canyon's pieces
-    // come with their camps; their kinds and slots are ready.
+    // The Garden (doc 67 §14.6). The Gracidea stump on its plateau under the
+    // light; the painting's boulders where they stand clear of the yard
+    // square: the stacked pair on the plateau, the big one by the clearing,
+    // two in the meadows south.
+    garden: [
+        { id: 'stump', kind: 'gracidea_stump', x: 204, y: 98, yaw: 0, scale: 0.85, rank: 'hero' },
+        { id: 'plateau-boulders', kind: 'garden_boulder', x: 124, y: 92, yaw: 20, scale: 0.9, rank: 'hero' },
+        { id: 'clearing-boulder', kind: 'garden_boulder', x: 314, y: 244, yaw: -15, scale: 0.75, rank: 'hero' },
+        { id: 'west-meadow-boulder', kind: 'garden_boulder', x: 96, y: 530, yaw: 40, scale: 0.7, rank: 'dressing' },
+        { id: 'east-meadow-boulder', kind: 'garden_boulder', x: 272, y: 552, yaw: -30, scale: 0.6, rank: 'dressing' },
+    ],
+    // TODO(doc 67 §14.3): the Cliff's and the Canyon's pieces come with
+    // their camps; their kinds and slots are ready.
 };
 
 /** A terrain's authored scenery; none where nothing is authored. */

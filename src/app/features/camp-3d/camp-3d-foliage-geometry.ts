@@ -315,6 +315,42 @@ export function bush(seed: number, pal: Palette): THREE.BufferGeometry {
     return canopy(clumps, r, pal, { cards: 30, swayBase: 0.05, swayTop: 0.25, spherize: 0.6 });
 }
 
+/**
+ * A bush as one opaque lumpy mound in its palette, no leaf cards: the
+ * software row's hedge (`CampFoliage`), where the cards' cut-out overdraw
+ * was most of the Garden's frame. About the leaf bush's size (0.6 across,
+ * 0.9 tall at scale 1), shaded dark at its foot to light on top.
+ */
+export function solidBush(seed: number, pal: Palette): THREE.BufferGeometry {
+    const r = mulberry32(seed);
+    let geometry: THREE.BufferGeometry = new THREE.IcosahedronGeometry(0.6, 1);
+    geometry.deleteAttribute('uv');
+    geometry.deleteAttribute('normal');
+    const welded = mergeVertices(geometry);
+    geometry.dispose();
+    geometry = welded;
+    const position = geometry.getAttribute('position');
+    const o = r() * 100;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+        v.fromBufferAttribute(position, i);
+        // Lumps like the clumps of leaves, a flattened foot sunk in the ground.
+        v.multiplyScalar(1 + noise3(v.x * 3 + o, v.y * 3, v.z * 3) * 0.16);
+        position.setXYZ(i, v.x, Math.max(v.y * 0.78, -0.2) + 0.42, v.z);
+    }
+    geometry.computeVertexNormals();
+    const colour = new Float32Array(position.count * 3);
+    const c = new THREE.Color();
+    for (let i = 0; i < position.count; i++) {
+        const t = smoothstep(0.1, 0.95, position.getY(i));
+        c.copy(pal[0]).lerp(pal[1], smoothstep(0, 0.6, t)).lerp(pal[2], smoothstep(0.6, 1, t) * 0.7);
+        c.multiplyScalar(0.9 + 0.2 * valueNoise(position.getX(i) * 5 + o, position.getZ(i) * 5));
+        colour.set([c.r, c.g, c.b], i * 3);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+    return geometry;
+}
+
 export function grassTuft(seed: number): THREE.BufferGeometry {
     const r = mulberry32(seed);
     const soup = new Soup();

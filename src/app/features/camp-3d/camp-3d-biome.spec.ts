@@ -14,7 +14,7 @@ import { EXTERIOR_ID } from '../../shared/lib/home/placement';
 import { readGrayPng } from '../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../testing/station-reach';
-import { CampFoliage } from './camp-3d-foliage';
+import { CampFoliage, hedgeBushes } from './camp-3d-foliage';
 import { CampGrass } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
 import { campSceneryPlacements, sceneryStandIns } from './camp-3d-scenery';
@@ -52,7 +52,7 @@ describe('CAMP_BIOMES', () => {
 
     it('has a row for every camp in the 3D pilot, and draws the Forest\'s for any other', () => {
         for (const terrain of CAMP_3D_TERRAINS) expect(CAMP_BIOMES[terrain as keyof typeof CAMP_BIOMES], terrain).toBeDefined();
-        expect(campBiome('cliff')).toBe(campBiome('forest'));
+        expect(campBiome('sacred-field')).toBe(campBiome('forest'));
     });
 });
 
@@ -200,5 +200,58 @@ describe('the Snow\'s own world (doc 67 §14.5)', () => {
         const snow = at(mark.x, mark.y + mark.r + 40);
         expect(stone.equals(snow)).toBe(false);
         expect(stone.b).toBeGreaterThan(stone.r);
+    });
+});
+
+describe('the Garden\'s own world (doc 67 §14.6)', () => {
+    const biome = campBiome('garden');
+    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/garden.png')));
+    const door = readDistrictMap(terrainMapJson('garden')).anchors.get('house')!;
+    const yardSquare = campYardSquare(door);
+    const tiles = yardSquare.w / CELL_PX;
+    const world = campWorld(field, {
+        yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
+        yardOrigin: { x: yardSquare.x, y: yardSquare.y },
+    }, biome.world);
+    const detail = { cover: 1, reach: 40 };
+    const hedges = hedgeBushes(biome.cover.hedges ?? [], field.worldPerPx);
+
+    it('stands the hedges on every setting, whatever the keep-out: the hedges are the path\'s walls (solid mounds on the software row)', () => {
+        expect(hedges.length).toBeGreaterThan(60);
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
+        const bare = new CampFoliage(world, foliageUniforms(), detail, { ...biome, cover: { ...biome.cover, hedges: [] } });
+        for (const row of ['software', 'low', 'high', 'ultra'] as const) {
+            foliage.applyGraphics(graphicsPreset(row));
+            bare.applyGraphics(graphicsPreset(row));
+            // On the software row each is an opaque mound (`solidBush`), not leaf cards: the same walls, one draw.
+            expect(foliage.counts().bushes - bare.counts().bushes, row).toBe(hedges.length);
+            const solid = foliage.group.getObjectByName('camp-3d-hedge-solid') as THREE.InstancedMesh;
+            expect(solid.visible ? solid.count : 0, row).toBe(row === 'software' ? hedges.length : 0);
+        }
+        // A keep-out over the whole camp clears the scatter, never a wall.
+        foliage.applyGraphics(graphicsPreset('software'));
+        foliage.setKeepOut([{ x: world.centre.x, z: world.centre.z, r: 1_000 }]);
+        expect(foliage.counts().bushes).toBeGreaterThanOrEqual(hedges.length);
+        foliage.dispose();
+        bare.dispose();
+    });
+
+    it('grows its flowers only on the meadows and the raised lawn, never on the path', () => {
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
+        foliage.applyGraphics(graphicsPreset('ultra'));
+        const heads = foliage.group.children.find(child => child.name === 'camp-3d-flower-heads') as THREE.InstancedMesh;
+        expect(heads.count).toBeGreaterThan(0);
+        const m = new THREE.Matrix4();
+        const at = new THREE.Vector3();
+        const wpp = field.worldPerPx;
+        const off: string[] = [];
+        for (let i = 0; i < heads.count; i++) {
+            heads.getMatrixAt(i, m);
+            at.setFromMatrixPosition(m);
+            const [x, y] = [at.x / wpp, at.z / wpp];
+            if (!biome.cover.flowerAreas!.some(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)) off.push(`(${x.toFixed(0)},${y.toFixed(0)})`);
+        }
+        expect(off).toEqual([]);
+        foliage.dispose();
     });
 });

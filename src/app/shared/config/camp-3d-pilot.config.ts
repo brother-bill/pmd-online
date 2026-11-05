@@ -4,15 +4,16 @@ import type { TerrainId } from './terrain-registry';
  * The camps whose OUTDOOR plot offers the 3D view (ticket #3303, the camp
  * pilot). `PlotScene` attaches nothing to `Camp3dWalkService` on a camp not
  * listed here, so J / L3 outdoors does nothing there and no choice is
- * stored. Forest is on since B3D-10, the step that mounts the view: the
- * player still opts in (the camp's default stays 2D,
- * `CampRendererPreferenceService`), by J / L3 or the dock's
- * "3D view (preview)".
+ * stored. Forest is on since B3D-10, the step that mounts the view, and
+ * the other West-road camps one by one since 2026-11-04. The camp opens in 3D by
+ * default where the device can draw it (`HOME_3D_DEVICE`); elsewhere it
+ * stays 2D (`CampRendererPreferenceService`), and J / L3 or the dock's
+ * view toggle switches either way.
  *
  * A terrain is listed by its registry id, so a camp the registry drops
  * fails `tsc` here rather than silently leaving the pilot on nothing.
  */
-export const CAMP_3D_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow'];
+export const CAMP_3D_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow', 'garden'];
 
 /** Is this camp in the pilot? `terrains` is the shipped list unless a test says otherwise. */
 export function isCamp3dTerrain(id: TerrainId, terrains: readonly TerrainId[] = CAMP_3D_TERRAINS): boolean {
@@ -26,11 +27,11 @@ export function isCamp3dTerrain(id: TerrainId, terrains: readonly TerrainId[] = 
  * view draws the 2D walker, so the two are one simulation, and a box that
  * only one of them honoured would be a wall in one and air in the other.
  *
- * Forest, Cave Stop, Spring and Snow. Off this list a camp keeps `base-ground.ts`'s rule (the house
+ * Forest, Cave Stop, Spring, Snow and Garden. Off this list a camp keeps `base-ground.ts`'s rule (the house
  * is drawn, never solid), and a camp joins it only with its reach specs
  * flooded with the house's boxes in.
  */
-export const PLOT_PROP_COLLIDER_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow'];
+export const PLOT_PROP_COLLIDER_TERRAINS: readonly TerrainId[] = ['forest', 'cavestop', 'spring', 'snow', 'garden'];
 
 /** Are this camp's props solid? `terrains` is the shipped list unless a test says otherwise. */
 export function hasPlotPropColliders(

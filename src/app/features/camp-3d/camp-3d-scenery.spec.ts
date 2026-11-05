@@ -55,8 +55,8 @@ const DECAL_MAX_RISE = 0.13;
 
 const CAMPS_WITH_SCENERY = Object.keys(CAMP_SCENERY) as (keyof typeof CAMP_SCENERY & string)[];
 
-it('authors scenery for the Forest, the Cave Stop, the Spring and the Snow, each camp with a heightmap', () => {
-    expect(CAMPS_WITH_SCENERY.sort()).toEqual(['cavestop', 'forest', 'snow', 'spring']);
+it('authors scenery for the Forest, Cave Stop, Spring, Snow and Garden, each camp with a heightmap', () => {
+    expect(CAMPS_WITH_SCENERY.sort()).toEqual(['cavestop', 'forest', 'garden', 'snow', 'spring']);
     for (const camp of CAMPS_WITH_SCENERY) expect(existsSync(join(APP_ROOT, `public/maps/heightmaps/${camp}.png`)), camp).toBe(true);
 });
 
@@ -121,12 +121,14 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
         expect(bad).toEqual([]);
     });
 
-    it('stands a solid piece on its own map box: its footprint inside it, and the box one of the map\'s colliders', () => {
+    it('stands a solid piece on its own map box: its ground contact inside it, and the box one of the map\'s colliders', () => {
         const boxes = terrainObstacles(camp).colliders.flatMap(c => (c.kind === 'rect' ? [c] : []));
         for (const p of placements.filter(p => p.solid)) {
             const box = p.solid!;
             expect(boxes.some(c => c.x === box.x && c.y === box.y && c.w === box.w && c.h === box.h), p.id).toBe(true);
-            const out = footprintPx(p).filter(at => at.x < box.x - SOLID_OVERHANG_PX || at.x > box.x + box.w + SOLID_OVERHANG_PX
+            // Its ground contact (`base`): a rock's whole foot, a dead tree's trunk and roots under its branches.
+            const contact = footprintPoints(p, SCENERY_FOOTPRINT[p.kind].base, 6).map(at => ({ x: px(at.x), y: px(at.z) }));
+            const out = contact.filter(at => at.x < box.x - SOLID_OVERHANG_PX || at.x > box.x + box.w + SOLID_OVERHANG_PX
                 || at.y < box.y - SOLID_OVERHANG_PX || at.y > box.y + box.h + SOLID_OVERHANG_PX);
             expect(out, p.id).toEqual([]);
         }
@@ -147,9 +149,10 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
         const marks = [point('spawn'), door, point('sign'), ...FRIEND_PLOT_SIGNS[camp], ...campPickupsFor(camp)];
         for (const p of placements) {
             const foot = footprintPx(p);
-            expect(foot.some(inYard), p.id).toBe(false);
-            // A solid piece is the painting's own lump on the 2D map's own box: the 2D camp already has it there.
+            // A solid piece is the painting's own lump on the 2D map's own box: the 2D camp already has it
+            // there, and the yard refuses a cell on a map box (`blockedYardCells`), so no yard piece meets it.
             if (p.solid) continue;
+            expect(foot.some(inYard), p.id).toBe(false);
             for (const mark of marks) {
                 const nearest = Math.min(...foot.map(at => Math.hypot(at.x - mark.x, at.y - mark.y)));
                 expect(nearest, `${p.id} by (${mark.x},${mark.y})`).toBeGreaterThanOrEqual(BALANCE.walkUpPromptRadiusPx);

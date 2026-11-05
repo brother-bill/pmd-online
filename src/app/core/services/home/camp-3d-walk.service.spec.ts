@@ -48,15 +48,16 @@ function setup(opts: { block?: Home3dDeviceBlock | null; pilot?: readonly Terrai
 }
 
 describe('the camp pilot list (ticket #3303)', () => {
-    it('ships Forest (B3D-10), Cave Stop and Spring (2026-11-04) and Snow (2026-11-05) on, and no other camp', () => {
-        expect(CAMP_3D_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow']);
+    it('ships Forest (B3D-10), Cave Stop and Spring (2026-11-04), Snow and Garden (2026-11-05) on, and no other camp', () => {
+        expect(CAMP_3D_TERRAINS).toEqual(['forest', 'cavestop', 'spring', 'snow', 'garden']);
         expect(isCamp3dTerrain('forest')).toBe(true);
         expect(isCamp3dTerrain('cavestop')).toBe(true);
         expect(isCamp3dTerrain('spring')).toBe(true);
         expect(isCamp3dTerrain('snow')).toBe(true);
-        expect(isCamp3dTerrain('cliff')).toBe(false);
+        expect(isCamp3dTerrain('garden')).toBe(true);
+        expect(isCamp3dTerrain('sacred-field')).toBe(false);
         expect(isCamp3dTerrain('forest', [])).toBe(false);
-        expect(isCamp3dTerrain('cliff', ['forest'])).toBe(false);
+        expect(isCamp3dTerrain('canyon', ['forest'])).toBe(false);
     });
 
     it('is what the service reads by default: Forest is offered, and still opens nothing until chosen', () => {
@@ -67,7 +68,7 @@ describe('the camp pilot list (ticket #3303)', () => {
         ] });
         const walk = TestBed.inject(Camp3dWalkService);
         expect(walk.pilots('forest')).toBe(true);
-        expect(walk.pilots('cliff')).toBe(false);
+        expect(walk.pilots('sacred-field')).toBe(false);
         TestBed.inject(Home3dOverlayService).setForced(true);
         walk.attachSource(source('forest'));
         TestBed.tick();
@@ -132,7 +133,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     it('never shows on a camp outside the pilot, and its toggle stores nothing there', () => {
         localStorage.setItem(CAMP_RENDERER_STORAGE_KEY, '3d');
         const { walk, preference, flush } = setup({ pilot: ['forest'] });
-        walk.attachSource(source('cliff'));
+        walk.attachSource(source('canyon'));
         flush();
         expect(walk.isOpen()).toBe(false);
         preference.setRenderer('2d');
@@ -308,7 +309,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
     it('offers the camp in 3D exactly when the toggle would act: a pilot camp, a capable device, the switch on, the editor shut', () => {
         const { walk, overlay, editorOpen, flush } = setup();
         expect(walk.offered()).toBe(false);
-        walk.attachSource(source('cliff'));
+        walk.attachSource(source('sacred-field'));
         flush();
         expect(walk.offered()).toBe(false);
         walk.attachSource(source('forest'));
@@ -352,7 +353,7 @@ describe('Camp3dWalkService (ticket #3303)', () => {
 
     it('the dock\'s "3D view (preview)" does nothing off the pilot or with the editor open', () => {
         const { walk, preference, editorOpen, flush } = setup();
-        walk.attachSource(source('cliff'));
+        walk.attachSource(source('sacred-field'));
         flush();
         walk.to3d();
         flush();

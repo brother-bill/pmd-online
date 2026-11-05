@@ -99,6 +99,13 @@ export interface CampBiomeSnowfall {
     readonly colour: number;
 }
 
+/** One hedge row: a painting-px polyline, a bush every `spacing` world units at `scale`. */
+export interface CampBiomeHedge {
+    readonly points: readonly (readonly [number, number])[];
+    readonly spacing: number;
+    readonly scale: number;
+}
+
 export interface CampBiome {
     readonly world: Widen<typeof CAMP_3D.world> & {
         /** A pond off the camp's west edge (`world.pond` places it). */
@@ -156,6 +163,18 @@ export interface CampBiome {
          * Forest's scatter.
          */
         readonly viewClear: number;
+        /**
+         * Hedge rows (the Garden's): bushes along painting-px polylines, one
+         * every `spacing` world units at `scale`. They stand on a map wall
+         * (the hedge's own boxes), so, like the stand-in rocks, they draw on
+         * every setting, the software row included: a wall is never invisible.
+         */
+        readonly hedges?: readonly CampBiomeHedge[];
+        /**
+         * Painting-px rectangles where flower patches may grow (the Garden's
+         * meadows, never its path); absent, anywhere the ground allows.
+         */
+        readonly flowerAreas?: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[];
     };
     readonly grass: { readonly share: number };
     /** The water's colours (the west pond and any pool), as `CAMP_3D.water`'s. */
@@ -433,12 +452,100 @@ const SNOW: CampBiome = {
     },
 };
 
+/**
+ * Garden's End, the Garden: one grass path between two hedges, from the
+ * road south up to a clearing below a raised lawn, where the Gracidea stump
+ * stands under a shaft of green light. Flower meadows lie behind the hedges,
+ * grey boulders in them, and a dark wood round it all. The heightmap keeps
+ * the path, the meadows and the hedges one flat lawn and raises the stump's
+ * plateau to a bank; the world round it: big round oaks only (the wood and
+ * the plateau's two corners), dense flowers in the painting's pink, white,
+ * blue and yellow on the meadows (never the path), the hedge rows as bushes
+ * on their walls (on every setting: they are the path's walls, doc 67
+ * §14.6), the light over the stump, the Forest's warm light.
+ */
+const GARDEN: CampBiome = {
+    world: {
+        ...CAMP_3D.world,
+        hasPond: false,
+        rimCameraSide: 0.5,
+        pools: [],
+        rim: { ...CAMP_3D.world.rim, height: 9 },
+        // The painting: a bright lawn, the path a deeper green, tan-grey boulders.
+        colours: {
+            grassA: 0x86c04c, grassB: 0x9cd25a, grassDry: 0xa6c858,
+            dirtA: 0x88a648, dirtB: 0x7a9840, rock: 0x8c8474, mud: 0x4a5a30, sand: 0xb8b48a,
+        },
+        rockSlope: 0.3,
+        brightness: 0.06,
+    },
+    forest: {
+        ...CAMP_3D.forest,
+        variants: { oaks: 3, conifers: 0 },
+        // The path, the meadows and the clearing (no tree stands on them), and
+        // the stump with its light: the plateau keeps only its two corner oaks.
+        clear: [{ x: 40, y: 176, w: 328, h: 496 }, { x: 132, y: 0, w: 146, h: 176 }],
+        palettes: {
+            oaks: [
+                [0x2a5e24, 0x4a9230, 0x86c846],
+                [0x2e6628, 0x529a36, 0x92d04c],
+                [0x285a22, 0x46882e, 0x7ebe40],
+            ],
+            bushes: [[0x24521e, 0x3e7a28, 0x6aa83c], [0x285820, 0x44822c, 0x72b042], [0x22501c, 0x3a7426, 0x64a238]],
+        },
+    },
+    cover: {
+        ...CAMP_3D.cover,
+        flowerPatches: 90,
+        ferns: 40,
+        bushes: 60,
+        rocks: 70,
+        pondRocks: 0,
+        flowerColours: [0xf08cb0, 0xf6f2ea, 0x7aa6ee, 0xf4d64a],
+        rockScale: { min: 0.3, spread: 0.6 },
+        rockColour: 0x9a9284,
+        moss: true,
+        bankFootprint: 1.2,
+        viewClear: 6,
+        // The meadows either side and the lawn round the stump; never the path.
+        flowerAreas: [
+            { x: 40, y: 208, w: 104, h: 464 },
+            { x: 264, y: 208, w: 104, h: 464 },
+            { x: 56, y: 84, w: 296, h: 92 },
+        ],
+        // The hedges on the path's walls (the map's own boxes), stepping in
+        // as the path narrows, and the plateau's front either side of its steps.
+        // Each row stands on the meadow side of its wall boxes, every bush half a
+        // walker's sprite plus its own radius off the ground the walker reaches
+        // (doc 67 §14.6), so a walker hugging the wall never sinks into it.
+        hedges: [
+            { points: [[122, 212], [122, 264], [136, 284], [138, 410], [146, 426], [146, 552], [154, 568], [154, 672]], spacing: 0.26, scale: 0.52 },
+            { points: [[286, 212], [286, 264], [272, 284], [270, 410], [262, 426], [262, 552], [254, 568], [254, 672]], spacing: 0.26, scale: 0.52 },
+            { points: [[96, 194], [126, 194], [138, 182], [144, 174]], spacing: 0.26, scale: 0.52 },
+            { points: [[312, 194], [282, 194], [270, 182], [264, 174]], spacing: 0.26, scale: 0.52 },
+        ],
+    },
+    grass: { share: 1 },
+    water: CAMP_3D.water,
+    lightColumn: {
+        // The painting's green shaft into the Gracidea on the stump.
+        x: 204, y: 98, radius: 1.3, height: 26, colour: 0xc6ffa8,
+        strength: { day: 0.5, golden: 0.55, night: 0.85 },
+        glowRadius: 1.6,
+    },
+    look: {
+        times: CAMP_3D.look.times,
+        fog: CAMP_3D.look.fog,
+    },
+};
+
 /** The biome of every camp drawn in 3D; a camp not listed draws the Forest's. */
 export const CAMP_BIOMES: Readonly<Partial<Record<CampId, CampBiome>>> = {
     forest: FOREST,
     cavestop: CAVESTOP,
     spring: SPRING,
     snow: SNOW,
+    garden: GARDEN,
 };
 
 /** A terrain's biome; any terrain without a row draws the Forest's. */
