@@ -14,7 +14,7 @@ import {
 import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
 import { PARTNER_CANDIDATES } from './partner-registry';
 import { RT_FRIEND_AREA_BY_SPECIES, TYPE_FALLBACK_ZONE } from './friend-areas.config';
-import { HOME_ZONE_IDS } from './terrain-registry';
+import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from './terrain-registry';
 import { friendAreaFor } from '../lib/zone/friend-area';
 import { getPMDSpecies } from '../lib/pokemon-data/pmd-species-adapter';
 
@@ -63,102 +63,105 @@ describe('starter-home.config — one tent per starter line (#1583, part 4)', ()
     });
 });
 
-describe('starterTerrainFor — the ground follows the partner (owner 2026-10-13)', () => {
-    it('places every partner the pick can hand out on its own friend area', () => {
-        const table = Object.fromEntries(PARTNER_CANDIDATES.map(species => [species, starterTerrainFor(species)]));
+/** The partner's own friend area: its own RT row, then its own primary type. */
+function partnerZone(species: string): string | undefined {
+    const primary = getPMDSpecies(species)?.types[0];
+    return RT_FRIEND_AREA_BY_SPECIES[species] ?? (primary && TYPE_FALLBACK_ZONE[primary]);
+}
+
+describe('starterTerrainFor — the ground follows the partner, onto a camp (owner 2026-10-13, 2026-11-05)', () => {
+    it('places every partner the pick can hand out on the camp nearest its own friend area', () => {
+        const table = Object.fromEntries(PARTNER_CANDIDATES.map(species => [species, [partnerZone(species), starterTerrainFor(species)]]));
         expect(table).toEqual({
-            Bulbasaur: 'beau-plains',
-            Charmander: 'mt-cleft',
-            Squirtle: 'turtleshell-pond',
-            Pikachu: 'energetic-forest',
-            Vulpix: 'darkness-ridge',
-            Meowth: 'energetic-forest',
-            Psyduck: 'turtleshell-pond',
-            Machop: 'mt-discipline',
-            Cubone: 'mt-deepgreen',
-            Eevee: 'transform-forest',
-            Chikorita: 'beau-plains',
-            Cyndaquil: 'scorched-plains',
-            Totodile: 'rub-a-dub-river',
-            Treecko: 'overgrown-forest',
-            Torchic: 'scorched-plains',
-            Mudkip: 'peanut-swamp',
-            Skitty: 'energetic-forest',
-            Turtwig: 'beau-plains',
-            Chimchar: 'scorched-plains',
-            Piplup: 'turtleshell-pond',
-            Munchlax: 'energetic-forest',
-            Riolu: 'mt-discipline',
-            Shinx: 'energetic-forest',
-            Phanpy: 'safari',
-            Snivy: 'beau-plains',
-            Tepig: 'scorched-plains',
-            Oshawott: 'turtleshell-pond',
-            Axew: 'dragon-cave',
-            Fennekin: 'scorched-plains',
-            Froakie: 'turtleshell-pond',
+            Bulbasaur: ['beau-plains', 'forest'],
+            Charmander: ['mt-cleft', 'cliff'],
+            Squirtle: ['turtleshell-pond', 'spring'],
+            Pikachu: ['energetic-forest', 'forest'],
+            Vulpix: ['darkness-ridge', 'cliff'],
+            Meowth: ['energetic-forest', 'forest'],
+            Psyduck: ['turtleshell-pond', 'spring'],
+            Machop: ['mt-discipline', 'cliff'],
+            Cubone: ['mt-deepgreen', 'cliff'],
+            Eevee: ['transform-forest', 'forest'],
+            Chikorita: ['beau-plains', 'forest'],
+            Cyndaquil: ['scorched-plains', 'canyon'],
+            Totodile: ['rub-a-dub-river', 'spring'],
+            Treecko: ['overgrown-forest', 'forest'],
+            Torchic: ['scorched-plains', 'canyon'],
+            Mudkip: ['peanut-swamp', 'spring'],
+            Skitty: ['energetic-forest', 'forest'],
+            Turtwig: ['beau-plains', 'forest'],
+            Chimchar: ['scorched-plains', 'canyon'],
+            Piplup: ['turtleshell-pond', 'spring'],
+            Munchlax: ['energetic-forest', 'forest'],
+            Riolu: ['mt-discipline', 'cliff'],
+            Shinx: ['energetic-forest', 'forest'],
+            Phanpy: ['safari', 'forest'],
+            Snivy: ['beau-plains', 'forest'],
+            Tepig: ['scorched-plains', 'canyon'],
+            Oshawott: ['turtleshell-pond', 'spring'],
+            Axew: ['dragon-cave', 'cavestop'],
+            Fennekin: ['scorched-plains', 'canyon'],
+            Froakie: ['turtleshell-pond', 'spring'],
         });
     });
 
-    it('never grants a partner a ground with no home map, the spring or the old forest camp', () => {
+    it('only ever grants one of the seven camps, never a home zone', () => {
         for (const species of PARTNER_CANDIDATES) {
-            const zone = starterTerrainFor(species);
-            expect(HOME_ZONE_IDS as readonly string[], species).toContain(zone);
-            expect(zone, species).not.toBe('spring');
-            expect(zone, species).not.toBe('forest');
+            const ground = starterTerrainFor(species);
+            expect(CAMP_IDS, species).toContain(ground);
+            expect(HOME_ZONE_IDS as readonly string[], species).not.toContain(ground);
+            expect(ground, species).toBe(nearestCamp(partnerZone(species)!));
         }
     });
 
     it('reads the partner\'s OWN row and type, never an ancestor\'s', () => {
         // Leafeon has no RT row; its ancestor Eevee does (Transform Forest),
         // which is where `friendAreaFor()`'s walk takes it. The ground goes
-        // by Leafeon's own Grass type instead.
+        // by Leafeon's own Grass type instead: Beau Plains, so the forest.
         expect(RT_FRIEND_AREA_BY_SPECIES['Leafeon']).toBeUndefined();
         expect(RT_FRIEND_AREA_BY_SPECIES['Eevee']).toBe('transform-forest');
         expect(friendAreaFor('Leafeon')).toBe('transform-forest');
-        expect(starterTerrainFor('Leafeon')).toBe(TYPE_FALLBACK_ZONE.Grass);
-        expect(starterTerrainFor('Leafeon')).toBe('beau-plains');
+        expect(TYPE_FALLBACK_ZONE.Grass).toBe('beau-plains');
+        expect(starterTerrainFor('Leafeon')).toBe(nearestCamp('beau-plains'));
+        expect(starterTerrainFor('Leafeon')).toBe('forest');
     });
 
     it.each([
-        ['Cryogonal', 'Ice', 'frigid-cavern'],
-        ['Trubbish', 'Poison', 'poison-swamp'],
-        ['Rookidee', 'Flying', 'flyaway-forest'],
-        ['Munna', 'Psychic', 'sky-blue-plains'],
-        ['Roggenrola', 'Rock', 'boulder-cave'],
-        ['Klink', 'Steel', 'magnetic-quarry'],
-        ['Milcery', 'Fairy', 'sky-blue-plains'],
-    ] as const)('uses %s own primary %s type for its authored %s fallback', (species, primary, zone) => {
+        ['Cryogonal', 'Ice', 'frigid-cavern', 'snow'],
+        ['Trubbish', 'Poison', 'poison-swamp', 'spring'],
+        ['Rookidee', 'Flying', 'flyaway-forest', 'forest'],
+        ['Munna', 'Psychic', 'sky-blue-plains', 'forest'],
+        ['Roggenrola', 'Rock', 'boulder-cave', 'cavestop'],
+        ['Klink', 'Steel', 'magnetic-quarry', 'canyon'],
+        ['Milcery', 'Fairy', 'sky-blue-plains', 'forest'],
+    ] as const)('uses %s own primary %s type: %s, so the %s camp', (species, primary, zone, camp) => {
         expect(RT_FRIEND_AREA_BY_SPECIES[species], species).toBeUndefined();
         expect(getPMDSpecies(species)?.types[0], species).toBe(primary);
         expect(TYPE_FALLBACK_ZONE[primary]).toBe(zone);
-        expect(HOME_ZONE_IDS as readonly string[]).toContain(zone);
-        expect(starterTerrainFor(species)).toBe(zone);
+        expect(starterTerrainFor(species)).toBe(camp);
     });
 
-    it('supports Snorunt\'s exact RT row now that Frigid Cavern has a native home', () => {
+    it('puts Snorunt, from Frigid Cavern, on the snowfield', () => {
         expect(RT_FRIEND_AREA_BY_SPECIES['Snorunt']).toBe('frigid-cavern');
-        expect(starterTerrainFor('Snorunt')).toBe('frigid-cavern');
+        expect(starterTerrainFor('Snorunt')).toBe('snow');
     });
 
-    it('has an authored home for every normal primary-type fallback', () => {
-        // These dex sentinels are not normal species primary types. The
-        // finite six-map completion does not expand all 69 friend areas.
+    it('has a camp for every normal primary-type fallback', () => {
+        // These dex sentinels are not normal species primary types.
         for (const [type, zone] of Object.entries(TYPE_FALLBACK_ZONE)) {
             if (type === '???' || type === 'Stellar') continue;
-            expect(HOME_ZONE_IDS as readonly string[], type).toContain(zone);
+            expect(CAMP_IDS, type).toContain(nearestCamp(zone));
         }
     });
 
-    it('puts Articuno on its own RT row, Legendary Island, not the Ice type fallback', () => {
+    it('puts Articuno by its own RT row, Legendary Island, not the Ice type fallback', () => {
         // Articuno is not a quiz partner, so no shipped team moves. Its own
-        // row wins over the Ice fallback, and since the caves-and-islands
-        // batch (#2613) that row is an authored home.
+        // row (an island, so the spring) wins over the Ice fallback (snow).
         expect(PARTNER_CANDIDATES as readonly string[]).not.toContain('Articuno');
         expect(RT_FRIEND_AREA_BY_SPECIES['Articuno']).toBe('legendary-island');
         expect(TYPE_FALLBACK_ZONE.Ice).toBe('frigid-cavern');
-        expect(HOME_ZONE_IDS as readonly string[]).toContain('legendary-island');
-        expect(starterTerrainFor('Articuno')).toBe('legendary-island');
+        expect(starterTerrainFor('Articuno')).toBe('spring');
     });
 
     it('gives nothing for no partner or a name the dex does not know', () => {

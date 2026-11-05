@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getModelHome } from '../../../shared/config/model-homes';
 import { DEFAULT_TERRAIN, terrainFor } from '../../../shared/config/terrain-registry';
-import type { TerrainId } from '../../../shared/config/terrain-registry';
+import type { BaseTerrainId, TerrainId } from '../../../shared/config/terrain-registry';
 import type { HomeSnapshot } from '../../../shared/lib/home/home-snapshot';
 import { groundMove, visitGround } from './visit-ground';
 
@@ -37,8 +37,21 @@ describe('visitGround: whose camp is on screen', () => {
     });
 
     it("clamps a host's unknown camp to the default, like the rest of a snapshot", () => {
-        const odd = { terrain: 'moon' as TerrainId };
+        const odd = { terrain: 'moon' as BaseTerrainId };
         expect(visitGround(odd, terrainFor('snow')).id).toBe(DEFAULT_TERRAIN);
+    });
+
+    it.each([
+        ['beau-plains', 'forest'],
+        ['mt-cleft', 'cliff'],
+        ['frigid-cavern', 'snow'],
+        ['peanut-swamp', 'spring'],
+        ['boulder-cave', 'cavestop'],
+        ['scorched-plains', 'canyon'],
+    ] as const)("stands a host whose save still says %s on the %s camp, never on the zone", (zone, camp) => {
+        // An old save's ground, as a payload that skipped the sanitiser.
+        const stale = { terrain: zone as string as BaseTerrainId };
+        expect(visitGround(stale, terrainFor('garden')).id).toBe(camp);
     });
 
     it('gives each model home its own camp, so the e2e visit is a real move', () => {

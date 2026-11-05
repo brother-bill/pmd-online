@@ -57,8 +57,8 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     // box, and the memory room's scene: a minute on the operator's box, and
     // CI runs about twice as slow.
     test.slow();
-    // The plot below stands on the Pikachu partner's friend area.
-    await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
+    // The plot below stands on the camp nearest the Pikachu partner's friend area.
+    await game.skipWithoutAssets(['feature/district/forest.png']);
     const page = game.page;
     const journalRead = { value: false };
     // The reset has no Partner, so the plea stays due until we return with one.
@@ -177,9 +177,10 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
     expect(await page.evaluate(() => (window as any).__tutorialReturnScenes)).not.toContain('HubWorldScene');
     await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
     // The ground follows the PARTNER, the tent the hero (owner 2026-10-13):
-    // the Charmander hero's tent, pitched in the Pikachu partner's forest.
+    // the Charmander hero's tent, pitched on the forest camp, the one
+    // nearest the Pikachu partner's Energetic Forest (owner 2026-11-05).
     const base = await page.evaluate(() => (window as any).__pmdTestApi.plotBase());
-    expect(base.terrain).toBe('energetic-forest');
+    expect(base.terrain).toBe('forest');
     expect(base.house).toBe('tent_charmander');
     await expect(dialog).toBeVisible();
     expect(await page.evaluate(async () => (await (window as any).__pmdTestApi.getStoryFlags())?.['tutorial-child-found'])).toBe(true);
@@ -188,7 +189,7 @@ test('the solo plea rescues the child, and the floor hands the team straight hom
 });
 
 test('at home the family thanks the team and pays the reward, then the Partner welcomes them', async ({ game }) => {
-    await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
+    await game.skipWithoutAssets(['feature/district/forest.png']);
     const page = game.page;
     const dialog = page.locator('app-story-text-dialog');
     // The save the first test's handoff writes, arranged in the square: a

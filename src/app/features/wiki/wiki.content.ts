@@ -1800,6 +1800,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Buy furniture from Sudowoodo Wares, the counter in Pokémon Square by the east road, then place it with the home editor. A placed piece moves out of the bag: one piece occupies one place. Lift a placed piece to move or turn it where it stands, or Put it away to send it back to your storeroom. Placement checks room limits and blocked spaces.',
                 'A piece with a crafting recipe is made, not bought: learn its recipe and build it at a station (Crafting has the whole of it). The stations themselves are always on the Workshop shelf, and Sudowoodo still buys any piece you own back at its usual price.',
                 'Furniture, wallpaper, floor swatches, terrain and home upgrades provide different ways to customize the plot. Keep paths and entrances usable as you arrange a room.',
+                'Your base stands on one of seven camps: Forest Clearing, Cliff Camp, Cave Rest Stop, Snowfield, Canyon Camp, Luminous Spring and Gracidea Garden. The first is the camp most like your partner’s home, and Change of Ground at Sudowoodo’s Wares moves the base to another. Friend Areas are homes for your Pokémon, not ground for your base. A base that stood on a Friend Area before is moved to the camp most like it, and gets one free Change of Ground.',
                 'Live visits show the host’s home. Visitors cannot edit the owner’s layout or water their flowers; those changes belong to the owner.',
             ] },
             { title: 'Growing the house', paragraphs: [

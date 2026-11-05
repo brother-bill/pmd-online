@@ -122,12 +122,13 @@ export class HomeDeedsService {
      * no tier 0 behind it — which is exactly what `home-tier-skipped` is for,
      * and it would be wrong every single time.
      *
-     * The campsite also stands on the PARTNER's friend area (owner
-     * 2026-10-13; `starterTerrainFor`), written in the same patch, but only
-     * onto a save with no ground yet. A ground already chosen (a paid
-     * re-pick, a legacy camp) is never rewritten and still gets its tier;
-     * a partner whose zone has no home map writes none, and Persian's free
-     * deed pick asks as before.
+     * The campsite also stands on the camp nearest the PARTNER's friend
+     * area (owner 2026-10-13, 2026-11-05; `starterTerrainFor`), written in
+     * the same patch, but only onto a save with no ground yet. A ground
+     * already chosen (a paid re-pick, a legacy camp, an old home zone) is
+     * never rewritten and still gets its tier; a partner whose zone the
+     * registry does not know writes none, and Persian's free deed pick asks
+     * as before.
      */
     async grantPlot(isActive?: () => boolean): Promise<void> {
         const owned = isActive ?? (() => true);

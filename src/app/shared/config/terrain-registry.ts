@@ -60,7 +60,10 @@ import {
  * stays solid; neither the arrival nor the exit belongs inside it.
  */
 
-/** The camps a player may build on. `peak` is absent — the dump has no collision for it. */
+/**
+ * The camps a player may build on, and the only ground a base stands on
+ * (`BaseTerrainId`). `peak` is absent — the dump has no collision for it.
+ */
 export type CampId =
     | 'forest'
     | 'canyon'
@@ -232,14 +235,18 @@ export const HOME_ZONES: readonly TerrainDef[] = HOME_ZONE_ROWS.map(({ id, water
     }),
 }));
 
-/** Camps first, then the authored home zones. */
+/**
+ * Camps first, then the authored home zones: every ground the PLOT SCENE can
+ * draw. Not the base picker's list — that is `CAMPS` alone
+ * (`HomeTerrainService.options`); the home zones here are for the
+ * developer map preview.
+ */
 export const TERRAINS: readonly TerrainDef[] = [...CAMPS, ...HOME_ZONES];
 
 /**
- * The zone tags a home zone can be filed under in the Change of Ground
- * picker, in the order its habitat list shows them — the friend-area order
- * of the zone registry. Time-of-day tags, `camp`, `arena` and
- * `intro-candidate` describe a map, not where it is, so they are not here.
+ * The habitat tags a zone is filed under, in the friend-area order of the
+ * zone registry. Time-of-day tags, `camp`, `arena` and `intro-candidate`
+ * describe a map, not where it is, so they are not here.
  */
 export const HABITAT_TAGS = [
     'plains', 'badlands', 'pond', 'forest', 'volcano', 'ruins', 'desert', 'lake',
@@ -247,45 +254,101 @@ export const HABITAT_TAGS = [
 ] as const satisfies readonly ZoneTag[];
 export type HabitatTag = (typeof HABITAT_TAGS)[number];
 
-/** A picker habitat: the seven camps as one, then each home-zone habitat. */
-export type TerrainHabitat = 'camps' | HabitatTag;
-export const TERRAIN_HABITATS: readonly TerrainHabitat[] = ['camps', ...HABITAT_TAGS];
-
 function isHabitatTag(tag: ZoneTag): tag is HabitatTag {
     return HABITAT_TAGS.some(habitat => habitat === tag);
 }
 
 /**
- * Where the picker files a ground: a camp under Camps, a home zone under its
- * zone row's FIRST habitat tag. Every friend area's first tag is its habitat
- * today (`terrain-picker-dialog.component.spec.ts` holds each row to it), so
- * a later tag can only matter for a row that leads with a non-habitat one.
+ * A base stands on one of the seven camps, and only on one of them (owner
+ * 2026-11-05: "don't let us change our camps to something that doesn't
+ * support 3d"). The camps are the ground the 3D camp view is built for —
+ * flowers, crafting and the rest of the base's mechanics start there — so
+ * the base is typed to them. The home-zone maps stay in this registry for
+ * the developer map preview; as Friend Areas (doc 65) and story backgrounds
+ * they are drawn by the zone scene, not as a base.
  */
-export function terrainHabitat(id: TerrainId): TerrainHabitat {
-    if (!isHomeZone(id)) return 'camps';
-    const tags = ZONE_REGISTRY.find(zone => zone.slug === id)?.tags ?? [];
-    return tags.find(isHabitatTag) ?? 'camps';
+export type BaseTerrainId = CampId;
+
+/** The seven camps' ids, in picker order. */
+export const CAMP_IDS: readonly CampId[] = CAMPS.map(camp => camp.id as CampId);
+
+export function isCampId(value: unknown): value is CampId {
+    return typeof value === 'string' && CAMP_IDS.some(id => id === value);
+}
+
+/**
+ * The camp nearest in kind to each habitat. Plains go to the forest rather
+ * than the garden: the garden is the narrowest camp, and a base that lands
+ * somewhere it did not choose should land on room. Water of every kind goes
+ * to the spring, the camp whose pool is a pond.
+ */
+export const HABITAT_CAMP: Readonly<Record<HabitatTag, CampId>> = {
+    plains: 'forest',
+    forest: 'forest',
+    badlands: 'canyon',
+    desert: 'canyon',
+    volcano: 'canyon',
+    ruins: 'cavestop',
+    cave: 'cavestop',
+    mountain: 'cliff',
+    sky: 'cliff',
+    ice: 'snow',
+    pond: 'spring',
+    lake: 'spring',
+    river: 'spring',
+    swamp: 'spring',
+    beach: 'spring',
+    island: 'spring',
+    sea: 'spring',
+};
+
+/**
+ * The camp nearest a zone, by the zone row's first habitat tag. Undefined
+ * for a slug the zone registry does not hold, or one with no habitat tag.
+ */
+export function nearestCamp(slug: string): CampId | undefined {
+    const tags = ZONE_REGISTRY.find(zone => zone.slug === slug)?.tags ?? [];
+    const habitat = tags.find(isHabitatTag);
+    return habitat ? HABITAT_CAMP[habitat] : undefined;
 }
 
 /** What a save that has never picked stands on — and what a bad value clamps to. */
-export const DEFAULT_TERRAIN: TerrainId = 'forest';
+export const DEFAULT_TERRAIN: BaseTerrainId = 'forest';
+
+/**
+ * Anything at all → the camp a base actually stands on.
+ *
+ * The clamp the save, `HomeSnapshot` and a peer's payload all go through. A
+ * camp is itself. A zone slug — a home zone a save picked before 2026-11-05,
+ * or the partner's friend area the plot grant used to write — is the camp
+ * nearest it (`nearestCamp`), so an old base and a visit to it land on
+ * ground of the same kind. Anything else, `../../etc/passwd` included, is the
+ * forest: the id picks a descriptor out of this table and never builds a path.
+ */
+export function sanitizeBaseTerrain(value: unknown): BaseTerrainId {
+    if (isCampId(value)) return value;
+    return (typeof value === 'string' && nearestCamp(value)) || DEFAULT_TERRAIN;
+}
+
+/**
+ * Does the stored ground need moving onto a camp? True for any non-empty
+ * stored value that is not a camp: a home zone from before 2026-11-05, or a
+ * value no build can draw. That save is offered one free Change of Ground
+ * (`HomeTerrainService.stale`). Absent is not stale: it is a save that has
+ * never been asked.
+ */
+export function isStaleBaseTerrain(value: unknown): boolean {
+    return typeof value === 'string' && value !== '' && !isCampId(value);
+}
 
 export function getTerrain(id: string | undefined): TerrainDef | undefined {
     return TERRAINS.find(terrain => terrain.id === id);
 }
 
 /**
- * Anything at all → a terrain this build can actually draw.
- *
- * The clamp `HomeSnapshot` and the save both go through: a peer naming
- * `../../etc/passwd` as their ground gets the default forest, because the id
- * is used to pick a descriptor out of this table and never to build a path.
+ * The descriptor-carrying row for any terrain, resolved with the default.
+ * Takes a home zone too: the developer map preview stands the plot on one.
  */
-export function sanitizeTerrainId(value: unknown): TerrainId {
-    return typeof value === 'string' && getTerrain(value) ? (value as TerrainId) : DEFAULT_TERRAIN;
-}
-
-/** The terrain a base stands on, resolved with the default. */
 export function terrainFor(id: string | undefined): TerrainDef {
     return getTerrain(id) ?? getTerrain(DEFAULT_TERRAIN)!;
 }

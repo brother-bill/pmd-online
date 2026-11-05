@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HOME_LIMITS, HomeDirectoryPageSchema, PutHomeRequestSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
-import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
+import { CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
 import { sanitizeHomeSnapshot } from '../../../shared/lib/home/home-snapshot';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -147,10 +147,10 @@ describe('HomeService (doc 22 §6.2)', () => {
         expect(await service.buildMine()).toEqual(snapshot);
     });
 
-    it.each(HOME_ZONE_IDS)('publishes %s as its terrain and reads it back as a guest', async terrain => {
-        // A home zone has to survive the whole trip: the owner's snapshot,
-        // the PUT body, the wire schema and a visitor's sanitised copy. Any
-        // leg that clamped it would stand the visitor on the default forest.
+    it.each(CAMP_IDS)('publishes %s as its terrain and reads it back as a guest', async terrain => {
+        // A camp has to survive the whole trip: the owner's snapshot, the PUT
+        // body, the wire schema and a visitor's sanitised copy. Any leg that
+        // clamped it would stand the visitor on the default forest.
         save.home['terrain'] = terrain;
         auth.token = 'owner-token';
         fetchSpy.mockResolvedValue(jsonResponse({}));
@@ -164,6 +164,26 @@ describe('HomeService (doc 22 §6.2)', () => {
         auth.token = null;
         fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: sent, updatedAt: mine.updatedAt }));
         expect((await service.fetchHome('42'))?.terrain).toBe(terrain);
+    });
+
+    it.each(HOME_ZONE_IDS)('publishes an old save on %s as the camp nearest it, and a guest stands there too', async zone => {
+        // Saves from before 2026-11-05 may still name a home zone. The owner
+        // publishes the camp the base stands on, never the zone…
+        const camp = nearestCamp(zone)!;
+        save.home['terrain'] = zone;
+        auth.token = 'owner-token';
+        fetchSpy.mockResolvedValue(jsonResponse({}));
+        const mine = (await service.buildMine())!;
+        expect(mine.terrain).toBe(camp);
+        expect(await service.publishNow()).toBe(true);
+        const sent = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string) as { terrain: string };
+        expect(sent.terrain).toBe(camp);
+
+        // …and a layout already on the server that names the zone (published
+        // by an older build) reads back as that camp for the visitor.
+        auth.token = null;
+        fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: { ...sent, terrain: zone }, updatedAt: mine.updatedAt }));
+        expect((await service.fetchHome('42'))?.terrain).toBe(camp);
     });
 
     it.each(MODEL_HOMES)('round-trips the genuine authored $id home through publication and canonical visit', async model => {

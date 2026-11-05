@@ -4979,9 +4979,11 @@
             },
             "terrain": {
                 "title": "Which ground?",
+                "list": "Camps",
                 "intro": {
                     "free": "Persian: “Deed’s signed, meow. Now… where do you want it? First pick is on me.”",
-                    "paid": "Sudowoodo: “Moving the whole base? {{price}} Poké, and it will be standing there by morning. Roots and all.”"
+                    "paid": "Sudowoodo: “Moving the whole base? {{price}} Poké, and it will be standing there by morning. Roots and all.”",
+                    "moved": "Sudowoodo: “Bases go on the seven camps now, friend. I moved yours to {{camp}}. Pick any camp you like, free this once.”"
                 },
                 "here": "(you are here)",
                 "close": "Leave it where it is",
@@ -4991,34 +4993,10 @@
                 "unavailable": "This home’s ground could not be loaded safely. We’ll take you back to the square. Your chosen terrain is unchanged.",
                 "ware": {
                     "name": "Change of Ground",
-                    "info": "Move the whole base to another camp. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
+                    "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
                     "kept": "Sudowoodo: “Staying put, then. Sensible. I never move either.”",
                     "moved": "Sudowoodo: “Moved! Mind the step: it is {{ground}} now.”"
                 },
-                "groups": {
-                    "camps": "Camps"
-                },
-                "habitats": {
-                    "plains": "Plains",
-                    "badlands": "Badlands",
-                    "pond": "Ponds",
-                    "forest": "Forests",
-                    "volcano": "Volcanoes",
-                    "ruins": "Ruins",
-                    "desert": "Deserts",
-                    "lake": "Lakes",
-                    "river": "Rivers",
-                    "mountain": "Mountains",
-                    "swamp": "Swamps",
-                    "cave": "Caves",
-                    "beach": "Beaches",
-                    "ice": "Ice fields",
-                    "island": "Islands",
-                    "sea": "Sea",
-                    "sky": "Sky"
-                },
-                "habitat-list": "Habitats",
-                "habitat-count": "{{habitat}}, grounds: {{count}}",
                 "safari": {
                     "name": "Safari",
                     "blurb": "Open grass beneath spreading acacias, with pale rocks and a wide sky."

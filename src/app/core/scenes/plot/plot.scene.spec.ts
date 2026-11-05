@@ -236,6 +236,8 @@ function welcomeFixture(historic = false) {
         home3d: { isOpen: () => mode.overlay }, home3dWalk: { isOpen: () => mode.walk, toggle: vi.fn() },
         // The camp pilot ships empty: the real `onDistrictReady` asks and attaches nothing.
         terrain: terrainFor('forest'),
+        // A save already on a camp: no free re-pick is owed after the welcome.
+        terrains: { stale: () => false },
         camp3dWalk: { pilots: vi.fn(() => false), attachSource: vi.fn(), leavePlot: vi.fn(async () => {}), toggle: vi.fn(), isOpen: () => mode.camp },
         bindings: { actionFor: vi.fn(() => undefined), buttonsFor: () => [] },
         isUiCaptured: () => false,

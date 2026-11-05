@@ -1,8 +1,6 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    Injector,
-    afterNextRender,
     afterRenderEffect,
     computed,
     inject,
@@ -19,8 +17,7 @@ import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.compon
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { HomeTerrainService } from '../../../../core/services/home/home-terrain.service';
 import { SaveService } from '../../../../core/services/save/save.service';
-import { TERRAIN_HABITATS, terrainHabitat } from '../../../config/terrain-registry';
-import type { TerrainHabitat, TerrainId } from '../../../config/terrain-registry';
+import type { BaseTerrainId } from '../../../config/terrain-registry';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
@@ -41,24 +38,22 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * named in the choice (doc 19 §7), and "Whiscash keeps his pier on the
  * Landing" is a truthful answer rather than a loss.
  *
- * ## Two lists (#2613)
+ * ## The seven camps (owner 2026-11-05)
  *
- * With every friend area offered there are ~65 grounds, and one list put the
- * far end 64 presses away. So the dialog is two linked cursor lists in one
- * frame (`PmdDialogLists`: Left/Right switch between them): HABITATS on the
- * left — Camps, then each home zone's first zone tag (`terrainHabitat`) with
- * a count — and the GROUNDS of the habitat under the left cursor on the
- * right. The habitat is derived from that cursor, never stored beside it, so
- * every way the cursor moves (arrows, Home/End, the page keys, a tap) moves
- * the right list with it. Enter or a tap on a habitat carries focus across.
+ * One list, and only the camps (`HomeTerrainService.options`). It was two
+ * linked lists for a while (#2613: habitats on the left, their grounds on
+ * the right), because every friend area was offered too and one list put
+ * the far end 64 presses away. A base stands only on a camp now — the
+ * ground the 3D camp view is built for — so the friend areas are Friend
+ * Areas (doc 65) and not grounds, and seven rows need no second list.
  *
- * It opens on the current ground's habitat with the current ground focused.
- * That card is `aria-disabled` rather than `disabled` so it CAN hold focus —
- * a disabled button cannot, and the row would hand focus to the list box.
+ * It opens with the current ground focused. That card is `aria-disabled`
+ * rather than `disabled` so it CAN hold focus — a disabled button cannot,
+ * and the row would hand focus to the list box.
  *
- * Both lists are windowed (`pageSize="auto"`, `scroll="none"` on the frame —
- * doc 29 §7a/§7b), and every row is one button, so they are lists and not
- * grids.
+ * The list is windowed (`pageSize="auto"`, `scroll="none"` on the frame —
+ * doc 29 §7a/§7b), and every row is one button, so it is a list and not a
+ * grid.
  */
 
 /**
@@ -78,26 +73,22 @@ export interface TerrainPickerData {
      * terrain: not choosing keeps the default.
      */
     price?: number;
+    /**
+     * The one free re-pick owed to a save that stood on a ground that is no
+     * longer offered (a home zone, before 2026-11-05): the intro says why it
+     * is asking. Free, whatever `price` says.
+     */
+    moved?: boolean;
 }
 
 /** One ground, as a card. */
 interface TerrainRow {
-    id: TerrainId;
-    habitat: TerrainHabitat;
+    id: BaseTerrainId;
     name: string;
     blurb: string;
     /** The pond note; a non-breaking space on ground that has water. */
     water: string;
     current: boolean;
-}
-
-/** One habitat, as a row of the left list. */
-interface HabitatRow {
-    id: TerrainHabitat;
-    label: string;
-    count: number;
-    /** The row's accessible name: the label with its count spelled out. */
-    aria: string;
 }
 
 @Component({
@@ -118,73 +109,44 @@ interface HabitatRow {
             <h2 class="title" pmdDialogHeader>{{ t('story.home.terrain.title') }}</h2>
             <p class="intro" pmdDialogHeader role="note">{{ intro() }}</p>
 
-            <div class="lists">
-                <div class="pane habitats-pane">
-                    <ul
-                        class="habitats"
-                        [appPmdCursorList]="habitats()"
-                        pageSize="auto"
-                        #habitatList="appPmdCursorList"
-                        [ariaLabel]="t('story.home.terrain.habitat-list')">
-                        @for (slot of habitatList.window(); track slot.item.id) { @let row = slot.item;
-                        <li class="habitat-row" [appPmdCursorRow]="slot">
-                            <!-- No pointerenter: hovering on the way to the
-                                 right list must not change what it shows. -->
-                            <button
-                                type="button"
-                                libGameBtn variant="secondary" class="habitat"
-                                [attr.aria-label]="row.aria"
-                                [attr.tabindex]="slot.active ? 0 : -1"
-                                (focus)="habitatList.pointTo(slot.index)"
-                                (click)="openHabitat(slot.index)">
-                                <span class="habitat-name">{{ row.label }}</span>
-                                <span class="habitat-count">{{ row.count }}</span>
-                            </button>
-                        </li>
-                        }
-                    </ul>
-                    <app-pmd-cursor-rail [list]="habitatList" />
-                </div>
-
-                <div class="pane grounds-pane">
-                    <ul
-                        class="rows"
-                        [appPmdCursorList]="grounds()"
-                        pageSize="auto"
-                        #groundList="appPmdCursorList"
-                        cdkFocusInitial
-                        [ariaLabel]="groundsLabel()">
-                        @for (slot of groundList.window(); track slot.item.id) { @let row = slot.item;
-                        <li class="row" [appPmdCursorRow]="slot">
-                            <button
-                                type="button"
-                                libGameBtn variant="secondary" class="card"
-                                [class.current]="row.current"
-                                [disabled]="busy()"
-                                [attr.aria-disabled]="row.current ? 'true' : null"
-                                [attr.aria-current]="row.current ? 'true' : null"
-                                [attr.tabindex]="slot.active ? 0 : -1"
-                                (pointerenter)="groundList.pointTo(slot.index)"
-                                (focus)="groundList.pointTo(slot.index)"
-                                (click)="pick(row)">
-                                <span class="card-name">
-                                    {{ row.name }}
-                                    @if (row.current) {
-                                    <span class="here">{{ t('story.home.terrain.here') }}</span>
-                                    }
-                                </span>
-                                <span class="card-blurb">{{ row.blurb }}</span>
-                                <!-- Always rendered, a non-breaking space when
-                                     this ground HAS water: a window measures ONE
-                                     row stride, and a card a line shorter than
-                                     its neighbours breaks it (doc 29 §3.6). -->
-                                <span class="card-water">{{ row.water }}</span>
-                            </button>
-                        </li>
-                        }
-                    </ul>
-                    <app-pmd-cursor-rail [list]="groundList" />
-                </div>
+            <div class="pane">
+                <ul
+                    class="rows"
+                    [appPmdCursorList]="rows()"
+                    pageSize="auto"
+                    #groundList="appPmdCursorList"
+                    cdkFocusInitial
+                    [ariaLabel]="t('story.home.terrain.list')">
+                    @for (slot of groundList.window(); track slot.item.id) { @let row = slot.item;
+                    <li class="row" [appPmdCursorRow]="slot">
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="card"
+                            [class.current]="row.current"
+                            [disabled]="busy()"
+                            [attr.aria-disabled]="row.current ? 'true' : null"
+                            [attr.aria-current]="row.current ? 'true' : null"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            (pointerenter)="groundList.pointTo(slot.index)"
+                            (focus)="groundList.pointTo(slot.index)"
+                            (click)="pick(row)">
+                            <span class="card-name">
+                                {{ row.name }}
+                                @if (row.current) {
+                                <span class="here">{{ t('story.home.terrain.here') }}</span>
+                                }
+                            </span>
+                            <span class="card-blurb">{{ row.blurb }}</span>
+                            <!-- Always rendered, a non-breaking space when
+                                 this ground HAS water: a window measures ONE
+                                 row stride, and a card a line shorter than
+                                 its neighbours breaks it (doc 29 §3.6). -->
+                            <span class="card-water">{{ row.water }}</span>
+                        </button>
+                    </li>
+                    }
+                </ul>
+                <app-pmd-cursor-rail [list]="groundList" />
             </div>
 
             <div class="footer" pmdDialogFooter>
@@ -211,13 +173,6 @@ interface HabitatRow {
                 line-height: 1.35;
             }
 
-            /* Side by side on every screen, portrait too: Left/Right is what
-               moves between them, so that is where they stand. */
-            .lists {
-                display: flex;
-                gap: 8px;
-            }
-
             /* Definite, never derived from the rows it measures (doc 29 §3.6). */
             .pane {
                 display: flex;
@@ -227,15 +182,6 @@ interface HabitatRow {
                 max-height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
-            .habitats-pane {
-                flex: 0 0 34%;
-            }
-
-            .grounds-pane {
-                flex: 1 1 0;
-            }
-
-            .habitats,
             .rows {
                 list-style: none;
                 margin: 0;
@@ -245,44 +191,11 @@ interface HabitatRow {
                 overflow: hidden;
             }
 
-            .habitat-row,
             .row {
                 margin: 0 0 4px;
             }
 
             /* Overrides only — the chrome is the global .lib-game-btn's. */
-            .habitat {
-                display: flex;
-                align-items: baseline;
-                gap: 6px;
-                width: 100%;
-                text-align: left;
-                padding: 5px 8px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-                line-height: 1.3;
-            }
-
-            /* The habitat the right list is showing, while focus is over
-               there: a bar on its edge, not a border, so it never reads as
-               the focus ring two cards away. */
-            .habitat-row.pmd-cursor-active .habitat {
-                color: var(--pmd-gold-bright);
-                box-shadow: inset 4px 0 0 var(--pmd-gold);
-            }
-
-            .habitat-name {
-                flex: 1;
-                min-width: 0;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-
-            .habitat-count {
-                font-size: calc(10px * var(--ui-font-scale, 1));
-                opacity: 0.8;
-            }
-
             .card {
                 display: flex;
                 flex-direction: column;
@@ -334,31 +247,29 @@ interface HabitatRow {
     ],
 })
 export class TerrainPickerDialogComponent {
-    readonly dialogRef = inject<DialogRef<TerrainId | undefined>>(DialogRef);
+    readonly dialogRef = inject<DialogRef<BaseTerrainId | undefined>>(DialogRef);
     private readonly data = inject<TerrainPickerData | undefined>(DIALOG_DATA, {
         optional: true,
     });
     private readonly trans = inject(TranslationService);
     private readonly terrains = inject(HomeTerrainService);
     private readonly save = inject(SaveService);
-    private readonly injector = inject(Injector);
     private readonly document = inject(DOCUMENT);
 
-    private readonly habitatList = viewChild<PmdCursorListDirective<HabitatRow>>('habitatList');
     private readonly groundList = viewChild<PmdCursorListDirective<TerrainRow>>('groundList');
 
     private readonly picked = signal(this.terrains.terrain());
     readonly busy = signal(false);
     private readonly message = signal<string | null>(null);
 
-    readonly price = this.data?.price ?? 0;
+    private readonly moved = this.data?.moved === true;
+    readonly price = this.moved ? 0 : this.data?.price ?? 0;
 
-    /** Every ground on offer, in the registry's order, each with its habitat. */
+    /** Every camp on offer, in the registry's order. */
     readonly rows = computed<TerrainRow[]>(() => {
         const here = this.picked();
         return this.terrains.options().map(terrain => ({
-            id: terrain.id,
-            habitat: terrainHabitat(terrain.id),
+            id: terrain.id as BaseTerrainId,
             name: this.t(terrain.nameKey),
             blurb: this.t(terrain.blurbKey),
             water: terrain.water
@@ -368,89 +279,48 @@ export class TerrainPickerDialogComponent {
         }));
     });
 
-    /** The habitats that hold at least one ground, in `TERRAIN_HABITATS` order. */
-    readonly habitats = computed<HabitatRow[]>(() => {
-        const rows = this.rows();
-        return TERRAIN_HABITATS.flatMap(id => {
-            const count = rows.filter(row => row.habitat === id).length;
-            if (count === 0) return [];
-            const label = this.habitatLabel(id);
-            return [{
-                id,
-                label,
-                count,
-                aria: this.t('story.home.terrain.habitat-count', { habitat: label, count: String(count) }),
-            }];
-        });
-    });
-
-    /** Where the base stands now — what the left list opens on. */
-    private readonly homeHabitat = terrainHabitat(this.terrains.terrain());
-
-    /**
-     * The habitat under the left list's cursor. Before the list exists (and
-     * in a component built without a view) it is the current ground's.
-     */
-    readonly habitat = computed<TerrainHabitat>(() => {
-        const list = this.habitatList();
-        if (!list) return this.homeHabitat;
-        return this.habitats()[list.cursor()]?.id ?? this.homeHabitat;
-    });
-
-    /** The right list: the grounds of the habitat on the left. */
-    readonly grounds = computed(() => this.rows().filter(row => row.habitat === this.habitat()));
-
-    /**
-     * The right list's name, and so the footer pager's label while it is the
-     * active list: the habitat alone. "Grounds: Mountains" did not fit the
-     * pager on a portrait phone.
-     */
-    readonly groundsLabel = computed(() => this.habitatLabel(this.habitat()));
-
-    readonly intro = computed(() =>
-        this.price > 0
+    readonly intro = computed(() => {
+        if (this.moved) {
+            const here = this.terrains.options().find(terrain => terrain.id === this.picked());
+            return this.t('story.home.terrain.intro.moved', { camp: here ? this.t(here.nameKey) : '' });
+        }
+        return this.price > 0
             ? this.t('story.home.terrain.intro.paid', { price: String(this.price) })
-            : this.t('story.home.terrain.intro.free'),
-    );
+            : this.t('story.home.terrain.intro.free');
+    });
 
     readonly notice = computed(() => this.message() ?? this.intro());
 
+    /** Set once focus is parked on the list box, so the card effect runs again. */
+    private readonly parked = signal(false);
+
     constructor() {
-        // A new habitat on the left starts the right list at its top — or on
-        // the current ground, when this is the habitat it stands in. After
+        // The cursor on the current ground, and focus on its card. After
         // render, and reading the rows the list is BOUND to: a plain effect
-        // runs before the lists' inputs exist, and the computed rows run one
-        // render ahead of the list (a cursor clamped to the old habitat's
-        // length would land on the wrong card).
+        // runs before the list's inputs exist. Focus parked on the list box
+        // (the opening, below) goes on to the cursor row from here.
         afterRenderEffect(() => {
             const list = this.groundList();
             if (!list) return;
             const rows = list.items();
+            this.parked();
             untracked(() => {
                 list.moveTo(Math.max(0, rows.findIndex(row => row.current)));
-                // Focus parked on the list box (the opening, below) goes on to
-                // the cursor row once the rows on screen are this habitat's.
-                if (this.document.activeElement === list.element && rows === this.grounds()) {
-                    list.focusCursor();
-                }
+                if (this.document.activeElement === list.element) list.focusCursor();
             });
         });
-        // Open on the current ground's habitat, once both lists exist (in a
-        // CDK pane that is not the first render after construction). Focus is
-        // parked on the grounds list box until the effect above can hand it
-        // to the card: a button would be the WRONG card for a render, and the
-        // CDK's own autofocus is pointed at the same box (cdkFocusInitial),
-        // because its first-tabbable pick runs after this and would focus the
-        // stale Camps row — whose focus handler moves the cursor back.
+        // Park focus on the list box once the list exists (in a CDK pane that
+        // is not the first render after construction). A button would be the
+        // WRONG card for a render, and the CDK's own autofocus is pointed at
+        // the same box (cdkFocusInitial), so whichever runs last, the effect
+        // above moves focus from the box to the current ground's card.
         const opening = afterRenderEffect({
             write: () => {
-                const habitats = this.habitatList();
-                const grounds = this.groundList();
-                if (!habitats || !grounds) return;
+                const list = this.groundList();
+                if (!list) return;
                 untracked(() => {
-                    const index = this.habitats().findIndex(row => row.id === this.homeHabitat);
-                    habitats.moveTo(Math.max(0, index));
-                    grounds.element.focus();
+                    list.element.focus();
+                    this.parked.set(true);
                 });
                 opening.destroy();
             },
@@ -460,18 +330,6 @@ export class TerrainPickerDialogComponent {
     t(key: string, params?: Record<string, string>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
-    }
-
-    private habitatLabel(id: TerrainHabitat): string {
-        return id === 'camps'
-            ? this.t('story.home.terrain.groups.camps')
-            : this.t(`story.home.terrain.habitats.${id}`);
-    }
-
-    /** Enter, A or a tap on a habitat: show it, and take focus across to it. */
-    openHabitat(index: number): void {
-        this.habitatList()?.pointTo(index);
-        afterNextRender({ write: () => this.groundList()?.focusCursor() }, { injector: this.injector });
     }
 
     /**

@@ -60,7 +60,7 @@ test('Beach cancel preserves its story; phone confirmation earns no quest reward
         await waitInPage(page, 'waiting for PlotScene', () => (window as any).__pmdTestApi.currentScene() === 'PlotScene');
         await expect.poll(() => page.evaluate(() => (window as any).__pmdTestApi.plotBase()?.houseDrawn)).toBe(true);
         expect(await page.evaluate(() => (window as any).__pmdTestApi.plotBase())).toMatchObject({
-            terrain: 'energetic-forest', house: 'tent_charmander',
+            terrain: 'forest', house: 'tent_charmander',
         });
         await expect(story).toBeVisible();
         await readUntilBeat(page, 'home.arrival');
@@ -145,7 +145,7 @@ test.describe('from the plea-stage save', () => {
      * money, XP, found-child, home or payment receipt are injected.
      */
     test('solo tutorial skip retains its real picked-up haul and live progression without the quest reward', async ({ game }, testInfo) => {
-        await game.skipWithoutAssets(['feature/zone/energetic-forest.png']);
+        await game.skipWithoutAssets(['feature/district/forest.png']);
         const page = game.page;
         await page.evaluate(() => (window as any).__pmdTestApi.recruitPartner('Pikachu'));
         const before = await page.evaluate(async () => {

@@ -4,7 +4,7 @@ import { HomeService } from './home.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import { StoryStateService } from '../story/story-state.service';
-import { HOME_ZONE_IDS } from '../../../shared/config/terrain-registry';
+import { CAMPS, CAMP_IDS, HOME_ZONE_IDS, nearestCamp } from '../../../shared/config/terrain-registry';
 
 /**
  * The tier-0 tent follows the ORIGINAL hero's line (ticket #1583, part 4):
@@ -14,10 +14,12 @@ describe('HomeTerrainService — the starter tent', () => {
     let heroSpecies: string | null;
     let castFails: boolean;
     let terrain: string | undefined;
+    let patches: Record<string, unknown>[];
     let service: HomeTerrainService;
 
     beforeEach(() => {
         terrain = undefined;
+        patches = [];
         heroSpecies = 'Charizard';
         castFails = false;
         TestBed.configureTestingModule({
@@ -25,7 +27,7 @@ describe('HomeTerrainService — the starter tent', () => {
                 {
                     provide: SaveService,
                     useValue: { getHome: async () => ({ id: 'main', tier: 0, house: 'house', terrain }),
-                        updateHome: async (patch: { terrain: string }) => { terrain = patch.terrain; } },
+                        updateHome: async (patch: { terrain: string }) => { patches.push(patch); terrain = patch.terrain; } },
                 },
                 { provide: SyncService, useValue: { markDirty: () => {} } },
                 { provide: HomeService, useValue: { markDirty: () => {} } },
@@ -49,26 +51,75 @@ describe('HomeTerrainService — the starter tent', () => {
         service = TestBed.inject(HomeTerrainService);
     });
 
-    it('persists and reloads an authored home zone through the existing string field', async () => {
-        expect(await service.choose('safari')).toBe('safari');
-        expect(terrain).toBe('safari');
-        expect(await service.load()).toBe('safari');
-        expect(service.def().descriptor.zoom).toBe(4);
-        expect(service.chosen()).toBe(true);
-        // A zone that is no friend area at all (a boss arena) is not ground
-        // this build can draw, so a save naming it stands on the default.
-        terrain = 'magma-cavern';
-        expect(await service.load()).toBe('forest');
+    it('offers exactly the seven camps, for the first pick and Change of Ground alike', () => {
+        expect(service.options()).toBe(CAMPS);
+        expect(service.options().map(terrain => terrain.id)).toEqual([...CAMP_IDS]);
+        expect(service.options()).toHaveLength(7);
+        for (const id of HOME_ZONE_IDS) expect(service.options().some(terrain => terrain.id === id)).toBe(false);
     });
 
-    it.each(HOME_ZONE_IDS)('chooses, persists and reloads %s as itself', async id => {
+    it.each(CAMP_IDS)('chooses, persists and reloads %s as itself', async id => {
         expect(await service.choose(id)).toBe(id);
         expect(terrain).toBe(id);
         expect(await service.load()).toBe(id);
         expect(service.terrain()).toBe(id);
         expect(service.def().id).toBe(id);
-        expect(service.def().descriptor.zoom).toBe(4);
+        expect(service.def().descriptor.zoom).toBe(3);
         expect(service.chosen()).toBe(true);
+        expect(service.stale()).toBe(false);
+    });
+
+    it('a save that has never picked is not stale, and stands on the forest', async () => {
+        expect(await service.load()).toBe('forest');
+        expect(service.chosen()).toBe(false);
+        expect(service.stale()).toBe(false);
+    });
+
+    it.each(HOME_ZONE_IDS)('an old save on %s loads onto the nearest camp and owes one free re-pick', async id => {
+        terrain = id;
+        const camp = nearestCamp(id)!;
+        expect(CAMP_IDS).toContain(camp);
+        expect(await service.load()).toBe(camp);
+        expect(service.terrain()).toBe(camp);
+        expect(service.def().id).toBe(camp);
+        expect(service.chosen()).toBe(true);
+        expect(service.stale()).toBe(true);
+        // Reading it does not rewrite it: the zone in the save IS the owed offer.
+        expect(patches).toEqual([]);
+
+        // The offer left: the camp it stood on is written, and nothing else.
+        await service.settleStale();
+        expect(patches).toEqual([{ terrain: camp }]);
+        expect(service.stale()).toBe(false);
+        // …so the next visit offers nothing.
+        expect(await service.load()).toBe(camp);
+        expect(service.stale()).toBe(false);
+        await service.settleStale();
+        expect(patches).toHaveLength(1);
+    });
+
+    it('picking during the offer spends it on the pick', async () => {
+        terrain = 'mt-cleft';
+        await service.load();
+        expect(service.stale()).toBe(true);
+        expect(await service.choose('garden')).toBe('garden');
+        expect(service.stale()).toBe(false);
+        expect(patches).toEqual([{ terrain: 'garden' }]);
+        // A settle that races in after the pick leaves the pick alone.
+        await service.settleStale();
+        expect(patches).toEqual([{ terrain: 'garden' }]);
+        expect(await service.load()).toBe('garden');
+        expect(service.stale()).toBe(false);
+    });
+
+    it('a value no build draws stands on the forest and is offered a free pick too', async () => {
+        // A zone that is no friend area at all (a boss arena) has no habitat.
+        terrain = 'magma-cavern';
+        expect(await service.load()).toBe('forest');
+        expect(service.stale()).toBe(true);
+        terrain = '../../etc/passwd';
+        expect(await service.load()).toBe('forest');
+        expect(service.stale()).toBe(true);
     });
 
     it('stands the plain tent before anything has been read', () => {

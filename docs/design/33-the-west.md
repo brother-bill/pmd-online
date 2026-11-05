@@ -75,6 +75,20 @@ placeable structure sprite (a "house" the player chooses), and
   has no authored home yet (an Ice type's Frigid Cavern, for one), which is
   an unfinished map-authoring dependency. The paid re-pick at Wares is
   unchanged.)_
+
+  _(corrected 2026-11-05: a base stands only on the **seven camps** again:
+  forest, cliff, cavestop, snow, canyon, spring, garden. The owner's call:
+  "the 3d mechanics is supposed to be the default for growing
+  flowers/crafting", so the base must never move to a ground without a 3D
+  view. The friend-area zones stay as Friend Areas (doc 65), the map preview
+  and cutscene backgrounds. The plot grant now puts the base on the camp
+  nearest the partner's friend area (`starterTerrainFor()` →
+  `nearestCamp()`, by the zone's first habitat tag: a mountain is Cliff
+  Camp, a cave Cave Rest Stop, water Luminous Spring, and so on). A save
+  that still names a zone arrives on its nearest camp with its yard as it
+  was, and that arrival opens the picker once, free. Leaving it writes the
+  camp it stood on. The type is `BaseTerrainId` (= `CampId`) in
+  `terrain-registry.ts`.)_
 - **House** is a structure sprite placed on the terrain at an authored
   `house` Stations point per camp: the stone dome, the tree-hut, or the
   plain house, unlocked by tier; the door is the structure's bottom-centre

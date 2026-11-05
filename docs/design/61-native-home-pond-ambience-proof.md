@@ -115,15 +115,18 @@ The parser and baker cases for `opacity` live in `zone-ambience-contract.spec.ts
 and `water-frame.spec.ts`.
 
 The [browser cases](../../e2e/tests/native-home-pond-ambience.spec.ts) use the
-shared worker page, the home hooks and the real PlotScene entry, plus the
-generic `sceneSprites`, `phaserLoop`, `cameraEffects` and
-`zoneWaterTexturesLive` hooks. Each case requires:
+shared worker page and the real ZoneScene entry (`enterZone`, observed through
+`zoneAmbience`), plus the generic `sceneSprites`, `phaserLoop`, `cameraEffects`
+and `zoneWaterTexturesLive` hooks. Since 2026-11-05 a base stands only on the
+seven camps, so the ponds are proved on the Friend Areas, where the zones are
+still walked; until then these cases entered them as base grounds. Each case
+requires:
 
 - one visible, unscaled water sprite per region, on its native bounds over the painting;
 - live atlases before leaving;
 - frames advancing on the real loop;
 - canvas luminance repainting from noon to midnight (the method
-  `native-home-zones.spec.ts` uses), with the shimmer still moving at night;
+  `base-camp-grounds.spec.ts` uses), with the shimmer still moving at night;
 - frame zero held across later loop frames under reduced motion, then resumed;
 - no water sprite and no live atlas after walking the east road home.
 
@@ -134,8 +137,9 @@ zone's slug, sidecar URL and biome to the existing `DistrictScene` ambience
 mount. It preserves map/cache/lighting identity and leaves the seven legacy
 camps unchanged. The shared district still owns loading, lighting, reduced
 motion, abort and retirement; there is no second home renderer or test hook.
-The descriptor regression failed before this bridge existed, and the actual
-PlotScene browser cases now prove both sidecars mount.
+The descriptor regression failed before this bridge existed. The browser
+cases first proved both sidecars mount on PlotScene; with base grounds limited
+to the camps (2026-11-05) they prove it on ZoneScene.
 
 Local acceptance passed both pond cases with one worker and zero retries.
 All four final day/night PNGs were reviewed: Peanut's strong bands are reduced
