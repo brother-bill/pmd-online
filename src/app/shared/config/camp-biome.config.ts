@@ -82,6 +82,23 @@ export interface CampBiomeLightColumn {
     readonly glowRadius: number;
 }
 
+/**
+ * Falling snow (the Snow's, `CampSnowfall`): `count` flakes at full, a
+ * `lowShare` of them on Low and none on the software row; in a box `half`
+ * units each way round the camera's pivot and `height` tall; each flake
+ * `size` world units across, falling `speed` units a second; `colour` is
+ * sRGB hex, dimmed at night with the sprites.
+ */
+export interface CampBiomeSnowfall {
+    readonly count: number;
+    readonly lowShare: number;
+    readonly half: number;
+    readonly height: number;
+    readonly size: number;
+    readonly speed: number;
+    readonly colour: number;
+}
+
 export interface CampBiome {
     readonly world: Widen<typeof CAMP_3D.world> & {
         /** A pond off the camp's west edge (`world.pond` places it). */
@@ -97,6 +114,12 @@ export interface CampBiome {
          * (`camp-3d-water.spec.ts` floods the camp to hold it).
          */
         readonly pools: readonly CampBiomePool[];
+        /**
+         * Stone laid flat in the ground, coloured into it (the Snow's dais
+         * under its snowflake, until `scenery_snowflake_dais` ships over it):
+         * a disc in painting px and its colour, with a darker rim.
+         */
+        readonly marks?: readonly { readonly x: number; readonly y: number; readonly r: number; readonly colour: number; readonly rim: number }[];
     };
     readonly forest: Widen<typeof CAMP_3D.forest> & {
         /**
@@ -117,6 +140,8 @@ export interface CampBiome {
         /** The rocks' base colour and whether their tops are mossed (`rock()`). */
         readonly rockColour: number;
         readonly moss: boolean;
+        /** What caps a rock's top instead of moss (the Snow's snow), sRGB hex; absent, moss. */
+        readonly capColour?: number;
         /**
          * Inside the camp a rock or a bush stands only where the bank runs
          * this many of its scales out from its foot each way: neither ever
@@ -137,6 +162,8 @@ export interface CampBiome {
     readonly water: CampBiomeWater;
     /** A shaft of light standing on a point of the camp (the Spring's), or none. */
     readonly lightColumn: CampBiomeLightColumn | null;
+    /** Snow falling over the camp (the Snow's), or none. */
+    readonly snowfall?: CampBiomeSnowfall;
     readonly look: {
         readonly times: Readonly<Record<CampBiomeTimeOfDay, CampBiomeTime>>;
         readonly fog: Widen<typeof CAMP_3D.look.fog>;
@@ -307,11 +334,111 @@ const SPRING: CampBiome = {
     },
 };
 
+/**
+ * Final Stop, the Snow camp: a snowfield between two ice-cave fronts at the
+ * north corners, a carved snowflake dais in the middle, a trodden trail
+ * south, and seven snow lumps on the field (the map's own boxes, each with a
+ * rock standing on it, doc 67 §14.5). The heightmap raises the corners as
+ * ice walls and the sides as soft drifts. The world round it: white
+ * ground with icy blue rock on the steep, frosted conifers well off the
+ * field (the painting has none on it), snow-capped rocks on the drifts, no
+ * grass, ferns or flowers, a higher mountain rim kept low toward the lens,
+ * a cold bright light with a bluer moon at night, and falling snow.
+ */
+const SNOW: CampBiome = {
+    world: {
+        ...CAMP_3D.world,
+        hasPond: false,
+        rimCameraSide: 0.45,
+        pools: [],
+        hills: { ...CAMP_3D.world.hills, amplitude: 2.2 },
+        rim: { ...CAMP_3D.world.rim, height: 13, power: 1.2 },
+        // The painting: blue-white snow, a paler trodden trail, ice in the
+        // pale blue of the cave fronts; kept off pure white, which the
+        // slice's tone curve would burn out.
+        colours: {
+            grassA: 0xd6e2ee, grassB: 0xe6eef6, grassDry: 0xc4d4e6,
+            dirtA: 0xbac8da, dirtB: 0xaebcd0, rock: 0x7e9cc4, mud: 0x8a9ab0, sand: 0xd0dae6,
+        },
+        rockSlope: 0.3,
+        brightness: 0.04,
+        // The carved dais under its snowflake, in the painting's lilac stone.
+        marks: [{ x: 300, y: 226, r: 74, colour: 0xc6cce6, rim: 0x9aa4c8 }],
+    },
+    forest: {
+        ...CAMP_3D.forest,
+        variants: { oaks: 0, conifers: 4 },
+        // None on the painting at all (its drifts are bare snow to the
+        // edges, first review: a bank conifer filled the lens at the
+        // arrival point), few just off it, a frosted wood on the
+        // mountainsides past that.
+        density: { nearWithin: 6, near: 0.06, midWithin: 22, mid: 0.5, far: 0.5 },
+        clear: [{ x: 0, y: 0, w: 600, h: 648 }],
+        palettes: {
+            // Dark needles under the snow, frosted grey-green, and white tips.
+            conifers: [
+                [0x1e3a40, 0x4f7078, 0xe8f0f6],
+                [0x223e3a, 0x587a72, 0xf0f4f8],
+                [0x1a3440, 0x48687a, 0xdce8f2],
+                [0x26423e, 0x5e7e76, 0xeef2f6],
+            ],
+            bushes: [[0x2a4448, 0x6a8a90, 0xe4ecf2], [0x2e4640, 0x708e86, 0xeaf0f4], [0x283e46, 0x627e8c, 0xdde8f0]],
+        },
+    },
+    cover: {
+        ...CAMP_3D.cover,
+        flowerPatches: 0,
+        ferns: 0,
+        bushes: 60,
+        rocks: 160,
+        pondRocks: 0,
+        flowerColours: [0xffffff],
+        rockScale: { min: 0.3, spread: 0.7 },
+        // The painting's lumps: pale blue ice-rock under a white cap.
+        rockColour: 0x8aa2c4,
+        moss: true,
+        capColour: 0xf2f6fc,
+        bankFootprint: 2.2,
+        viewClear: 8,
+    },
+    grass: { share: 0 },
+    water: CAMP_3D.water,
+    lightColumn: null,
+    snowfall: { count: 1400, lowShare: 0.4, half: 14, height: 10, size: 0.07, speed: 0.9, colour: 0xf4f8ff },
+    look: {
+        // Cold and bright: a white sun, a strong blue bounce off the snow,
+        // the exposure held down so the field keeps its shading; at night a
+        // brighter, bluer moon on the snow.
+        times: {
+            day: {
+                ...CAMP_3D.look.times.day,
+                sun: 0xf6f8ff, sunIntensity: 2.6, elevationDeg: 42,
+                hemiSky: 0xd4e4fa, hemiGround: 0xa8b8cc, horizon: 0xdce6f0, zenith: 0x6f9edc, sunGlow: 0x5a6070,
+                exposure: 0.82, rim: 0xe6f0ff, rimStrength: 0.3,
+            },
+            golden: {
+                ...CAMP_3D.look.times.golden,
+                sun: 0xffc896, sunIntensity: 2.9,
+                hemiSky: 0xc4cce6, hemiGround: 0x9e98a8, horizon: 0xe0d0d0, zenith: 0x7f9ed0, exposure: 0.92,
+            },
+            night: {
+                ...CAMP_3D.look.times.night,
+                sun: 0x9cb6ff, sunIntensity: 1.0,
+                hemiSky: 0x34508a, hemiGround: 0x283446, hemiIntensity: 0.65,
+                horizon: 0x1c2a4c, zenith: 0x0a1634, sunGlow: 0x3a4c80, exposure: 1.2,
+                rim: 0x88a4ff, actorTint: 0x9aaad8,
+            },
+        },
+        fog: { nearCap: 20, nearOfDraw: 0.35, farOfDraw: 1.0 },
+    },
+};
+
 /** The biome of every camp drawn in 3D; a camp not listed draws the Forest's. */
 export const CAMP_BIOMES: Readonly<Partial<Record<CampId, CampBiome>>> = {
     forest: FOREST,
     cavestop: CAVESTOP,
     spring: SPRING,
+    snow: SNOW,
 };
 
 /** A terrain's biome; any terrain without a row draws the Forest's. */

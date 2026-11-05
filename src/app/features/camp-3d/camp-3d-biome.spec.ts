@@ -7,6 +7,7 @@ import { readDistrictMap } from '../../core/scenes/district/district-map';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { CAMP_3D_TERRAINS } from '../../shared/config/camp-3d-pilot.config';
 import { CAMP_BIOMES, campBiome } from '../../shared/config/camp-biome.config';
+import { campSceneryFor } from '../../shared/config/camp-scenery.config';
 import { graphicsPreset } from '../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { EXTERIOR_ID } from '../../shared/lib/home/placement';
@@ -14,7 +15,9 @@ import { readGrayPng } from '../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../testing/home-zone-maps';
 import { campSolidBoxes, reachGrid } from '../../../testing/station-reach';
 import { CampFoliage } from './camp-3d-foliage';
+import { CampGrass } from './camp-3d-grass';
 import { foliageUniforms } from './camp-3d-materials';
+import { campSceneryPlacements, sceneryStandIns } from './camp-3d-scenery';
 import { CampPond } from './camp-3d-water';
 import { campYardSquare, decodeCampHeightfield } from './camp-heightfield';
 import { campWorld } from './camp-world';
@@ -140,5 +143,62 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
         // Every pilot camp has rocks on its bank; a bush there is the biome's choice.
         if (kind === 'rock') expect(inside).toBeGreaterThan(0);
         expect([...new Set(bad)]).toEqual([]);
+    });
+});
+
+describe('the Snow\'s own world (doc 67 §14.5)', () => {
+    const biome = campBiome('snow');
+    const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/snow.png')));
+    const door = readDistrictMap(terrainMapJson('snow')).anchors.get('house')!;
+    const yardSquare = campYardSquare(door);
+    const tiles = yardSquare.w / CELL_PX;
+    const world = campWorld(field, {
+        yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
+        yardOrigin: { x: yardSquare.x, y: yardSquare.y },
+    }, biome.world);
+    const placements = campSceneryPlacements(campSceneryFor('snow'), world);
+    const standIns = sceneryStandIns(placements, field.worldPerPx);
+    const detail = { cover: 1, reach: 40 };
+
+    it('grows no grass, flowers or ferns on the snow, and falls snow, as no other pilot camp does', () => {
+        const foliage = new CampFoliage(world, foliageUniforms(), detail, biome);
+        foliage.applyGraphics(graphicsPreset('ultra'));
+        expect(foliage.counts().flowers).toBe(0);
+        expect(foliage.counts().ferns).toBe(0);
+        foliage.dispose();
+        const grass = new CampGrass(world, foliageUniforms(), { seed: 'snow', share: biome.grass.share });
+        grass.applyGraphics(graphicsPreset('ultra'));
+        expect(grass.scattered).toBe(0);
+        grass.dispose();
+        expect(CAMP_3D_TERRAINS.filter(terrain => campBiome(terrain).snowfall !== undefined)).toEqual(['snow']);
+    });
+
+    it('stands a rock on each painted snow lump on every setting, and gives the ground to a standing model', () => {
+        expect(standIns).toHaveLength(7);
+        const plain = new CampFoliage(world, foliageUniforms(), detail, biome);
+        const lumps = new CampFoliage(world, foliageUniforms(), detail, biome, standIns);
+        for (const row of ['software', 'low', 'high'] as const) {
+            plain.applyGraphics(graphicsPreset(row));
+            lumps.applyGraphics(graphicsPreset(row));
+            expect(lumps.counts().rocks - plain.counts().rocks, row).toBe(7);
+        }
+        // Each lump's model standing takes its rock away (its keep-out circle, as `CampScenery.keepOut` gives it).
+        lumps.setKeepOut(standIns.map(s => ({ x: s.x, z: s.z, r: s.r + 0.05 })));
+        plain.setKeepOut(standIns.map(s => ({ x: s.x, z: s.z, r: s.r + 0.05 })));
+        expect(lumps.counts().rocks).toBe(plain.counts().rocks);
+        plain.dispose();
+        lumps.dispose();
+    });
+
+    it('lays the dais\'s stone into the snow under its model\'s spot', () => {
+        const [mark] = biome.world.marks ?? [];
+        const dais = placements.find(p => p.kind === 'snowflake_dais')!;
+        expect(dais.x / field.worldPerPx).toBeCloseTo(mark.x, 6);
+        expect(dais.z / field.worldPerPx).toBeCloseTo(mark.y, 6);
+        const at = (px: number, py: number) => world.groundColour(px * field.worldPerPx, py * field.worldPerPx, 0, new THREE.Color());
+        const stone = at(mark.x, mark.y);
+        const snow = at(mark.x, mark.y + mark.r + 40);
+        expect(stone.equals(snow)).toBe(false);
+        expect(stone.b).toBeGreaterThan(stone.r);
     });
 });

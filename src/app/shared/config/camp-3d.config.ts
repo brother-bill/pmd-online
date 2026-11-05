@@ -120,10 +120,13 @@ export const CAMP_3D = {
      * shows daylight under it. `keepOutPad`: how far past its footprint's
      * corner the forest yields to a standing piece. `detailFromDensity`:
      * the `detail` pieces show from this much cover up, where the grass
-     * grows (`grass.fromDensity`: Medium and higher).
+     * grows (`grass.fromDensity`: Medium and higher). `decalLift`: a
+     * walk-over decal's walked face (the Snow's dais) stands this far over
+     * the ground, clear of it in the depth buffer and under the walker's feet.
      */
     scenery: {
         sink: { share: 0.06, max: 0.08 },
+        decalLift: 0.012,
         keepOutPad: 0.2,
         detailFromDensity: 0.5,
     },
@@ -424,8 +427,10 @@ export const CAMP_3D = {
      * The chunk's budget (`camp-3d-chunk.spec.ts`): three, the shared lib,
      * the home pieces the camp builds on and the camp view, gzip; the post
      * chain is its own lazy chunk, and so are the model loaders (GLTF and
-     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 133,279 B
-     * (2026-11-04: the campfire, the camera's clear arm and the foliage
+     * Draco, `PmdModelLibrary`'s dynamic imports). Measured 139,172 B
+     * (2026-11-05: the Spring's pool and light column, the Snow's snowfall,
+     * ground marks and stand-in rocks, the per-camp scenery; 133,279 B on
+     * 2026-11-04: the campfire, the camera's clear arm and the foliage
      * fade; 129,226 B on 2026-11-02, #3303 step 7, the grass as its own
      * module and the bench's memory; 128,664 B before, with B3D-12's
      * cutscenes, and 126,136 B before the model library), rounded up to
@@ -433,5 +438,5 @@ export const CAMP_3D = {
      * never above 175 KB. The spec holds it to that rounding both ways,
      * so a chunk that shrinks a whole step re-records it too.
      */
-    maxGzipBytes: 135 * 1024,
+    maxGzipBytes: 140 * 1024,
 } as const;

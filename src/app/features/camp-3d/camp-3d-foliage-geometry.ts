@@ -434,8 +434,10 @@ export function fern(seed: number): THREE.BufferGeometry {
  * A noise-bumped boulder: lilac grey (or the biome's `tint`), a crisp moss
  * cap where it faces up, darker underneath.
  */
-export function rock(seed: number, moss = true, tint?: number): THREE.BufferGeometry {
+export function rock(seed: number, moss = true, tint?: number, cap?: number): THREE.BufferGeometry {
     const base = tint === undefined ? ROCK : new THREE.Color(tint);
+    // What lies on its top: moss, or the biome's own (the Snow's snow).
+    const top = cap === undefined ? MOSS : new THREE.Color(cap);
     const r = mulberry32(seed);
     let geometry: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 3);
     geometry.deleteAttribute('uv');
@@ -463,7 +465,7 @@ export function rock(seed: number, moss = true, tint?: number): THREE.BufferGeom
         const y = position.getY(i);
         const z = position.getZ(i);
         c.copy(base).multiplyScalar(0.85 + 0.25 * valueNoise(x * 3 + o, z * 3));
-        if (moss) c.lerp(MOSS, smoothstep(0.84, 0.88, normal.getY(i) + noise3(x * 2, y * 2, z * 2) * 0.18) * 0.92);
+        if (moss) c.lerp(top, smoothstep(0.84, 0.88, normal.getY(i) + noise3(x * 2, y * 2, z * 2) * 0.18) * 0.92);
         c.multiplyScalar(lerp(0.55, 1, smoothstep(-0.12, 0.25, y)));
         colour.set([c.r, c.g, c.b], i * 3);
     }

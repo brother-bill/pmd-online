@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import { SCENERY_FOOTPRINT, type CampSceneryPiece, type SceneryRank } from '../../shared/config/camp-scenery.config';
+import { SCENERY_FOOTPRINT, type CampSceneryPiece, type SceneryBox, type SceneryRank } from '../../shared/config/camp-scenery.config';
 import { MODEL_REGISTRY, sceneryModelId, type ModelId, type SceneryKind } from '../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
 import { MODEL_FILE } from '../../shared/lib/three/pmd-model-library';
 import type { FoliageBound } from './camp-3d-camera-clear';
-import type { FoliageKeepOut } from './camp-3d-foliage';
+import type { FoliageKeepOut, FoliageStandIn } from './camp-3d-foliage';
 import type { Camp3dModelSource } from './camp-3d-props';
 import type { CampWorld } from './camp-world';
 
@@ -52,6 +52,10 @@ export interface SceneryPlacement {
     readonly hz: number;
     /** Its height, world units. */
     readonly height: number;
+    /** The 2D map's collider it stands on, painting px (a painted solid prop); absent, off the walk. */
+    readonly solid?: SceneryBox;
+    /** A ground decal the walker crosses: its walked face's height over the ground, world units. */
+    readonly walkOver?: number;
 }
 
 
@@ -101,10 +105,28 @@ export function campSceneryPlacements(pieces: readonly CampSceneryPiece[], world
             // A unit-cube file stands its base `yOffset` under its centre: twice it is its height.
             height: 2 * row.yOffset * scale,
         };
-        const ground = Math.min(...footprintPoints(placed, foot.base).map(point => world.heightAt(point.x, point.z)));
-        const { sink } = CAMP_3D.scenery;
-        return { ...placed, y: ground - Math.min(sink.max, placed.height * sink.share) };
+        const under = footprintPoints(placed, foot.base).map(point => world.heightAt(point.x, point.z));
+        const { sink, decalLift } = CAMP_3D.scenery;
+        const extra = piece.solid ? { solid: piece.solid } : {};
+        if (foot.walkOver) {
+            // A decal: its walked face on the highest ground under it, a hair over, so the walker's feet stand on it.
+            const face = Math.max(...under) + decalLift;
+            return { ...placed, ...extra, y: face - placed.height * foot.walkOver.surface, walkOver: decalLift };
+        }
+        const ground = Math.min(...under);
+        return { ...placed, ...extra, y: ground - Math.min(sink.max, placed.height * sink.share) };
     });
+}
+
+/**
+ * A rock for the forest to stand on each solid piece's box (`CampFoliage`'s
+ * stand-ins) while its model is a placeholder: centred on the box, as wide
+ * as its narrow side. World units.
+ */
+export function sceneryStandIns(placements: readonly SceneryPlacement[], worldPerPx: number): FoliageStandIn[] {
+    return placements.flatMap(p => p.solid
+        ? [{ x: (p.solid.x + p.solid.w / 2) * worldPerPx, z: (p.solid.y + p.solid.h / 2) * worldPerPx, r: (Math.min(p.solid.w, p.solid.h) / 2) * worldPerPx }]
+        : []);
 }
 
 /**

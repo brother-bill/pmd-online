@@ -908,3 +908,50 @@ test('walks the Spring in 3D: its pool drawn past the north wall, the walker sto
     await expect(canvas).toBeHidden();
     expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
 });
+
+test('walks the Snow in 3D: a snow lump stops the walker on its rock, a pickup, and back to 2D', async ({ game }) => {
+    // The fourth camp in the pilot (doc 67 §14.5): a snowfield whose seven
+    // painted snow lumps are the 2D map's own boxes, each with a rock drawn
+    // on it in 3D, so the real arrow keys walking north into one stop at
+    // its foot in both views, never on an invisible wall.
+    const { page } = game;
+    await game.skipWithoutAssets();
+    await openCamp3d(page, 'snow', /Snowfield in three dimensions/);
+    const canvas = page.locator('app-camp-3d-walk-host').getByRole('img', { name: /Snowfield in three dimensions/ });
+    await expect.poll(async () => distinctColours(page, await canvasShot(page, canvas)), {
+        message: 'the Snow draws a non-blank WebGL canvas',
+        // A software rasteriser draws the camp in seconds a frame (the Forest journey's reason).
+        timeout: 30_000,
+    }).toBeGreaterThan(32);
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().terrain)).toBe('snow');
+
+    // ── Real arrow keys north into the west lump (snow.json's box at 168..184 × 240..256).
+    const { placed, at } = await page.evaluate(() => {
+        const api = (window as any).__pmdTestApi;
+        const placed = api.placeWalker(176, 300) as boolean;
+        return { placed, at: api.playerPos() as { x: number; y: number } | null };
+    });
+    expect(placed).toBe(true);
+    const start = at ?? await requirePlayerPos(page, 'below the west snow lump');
+    const stopped = await holdUntilBlocked(page, 'ArrowUp', 'walk north into the west snow lump');
+    expect(stopped.y).toBeLessThan(start.y);
+    // Stopped by the lump's box, at its foot: not short of it, not through it.
+    expect(stopped.y).toBeGreaterThanOrEqual(256);
+    expect(stopped.y).toBeLessThan(280);
+
+    // ── One of its own ground pickups, through the scene's real press.
+    const { pickups, taken } = await page.evaluate(async () => {
+        const api = (window as any).__pmdTestApi;
+        const pickups = api.campPickups();
+        return { pickups, taken: pickups.length > 0 ? await api.takeCampPickup(pickups[0].id) : null };
+    });
+    expect(pickups.map((p: any) => p.id)).toEqual(['fallen-branch', 'twig-pile']);
+    expect(taken).toMatchObject({ ok: true });
+    await advanceReadyLine(page);
+
+    // ── J again: the painted camp, Phaser awake.
+    const viewKey = await page.evaluate(() => (window as any).__pmdTestApi.inputBindings()['home.view-3d'].keys[0]);
+    await page.keyboard.press(viewKey);
+    await expect(canvas).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.campRendererPreference.state())).toMatchObject({ renderer: '2d', open: false });
+});

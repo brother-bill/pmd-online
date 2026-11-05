@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { campSolidBoxes, reachGrid, type ObstacleFixture } from '../../../../testing/station-reach';
 import { terrainMapJson, terrainObstacles } from '../../../../testing/home-zone-maps';
 import { PLOT_PROP_COLLIDER_TERRAINS } from '../../../shared/config/camp-3d-pilot.config';
+import { campSceneryFor } from '../../../shared/config/camp-scenery.config';
+import type { TerrainId } from '../../../shared/config/terrain-registry';
 import { readDistrictMap } from '../district/district-map';
 
 /**
@@ -47,9 +49,35 @@ function freeStanding(fixture: ObstacleFixture): Rect[] {
     return rects.filter(r => !joined.has(r));
 }
 
+/** The free boxes a camp's scenery stands a painted solid prop on (`CampSceneryPiece.solid`): the Snow's snow lumps. */
+function paintedSolids(terrain: TerrainId): Rect[] {
+    return campSceneryFor(terrain).flatMap(piece => (piece.solid ? [{ ...piece.solid }] : []));
+}
+
 describe('a solid-prop camp\'s map has no wall inside its clearing', () => {
-    it.each(PLOT_PROP_COLLIDER_TERRAINS)('%s: every collider is part of the tree wall', terrain => {
-        expect(freeStanding(terrainObstacles(terrain))).toEqual([]);
+    it.each(PLOT_PROP_COLLIDER_TERRAINS)('%s: every collider is part of the tree wall, or a painted solid prop with a piece on it', terrain => {
+        const named = paintedSolids(terrain);
+        const same = (a: Rect, b: Rect) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+        expect(freeStanding(terrainObstacles(terrain)).filter(box => !named.some(solid => same(solid, box)))).toEqual([]);
+    });
+
+    it('snow: its seven painted snow lumps are the only free boxes, each with a rock on it', () => {
+        const order = (boxes: Rect[]) => [...boxes].sort((a, b) => a.y - b.y || a.x - b.x);
+        expect(order(freeStanding(terrainObstacles('snow')))).toEqual(order(paintedSolids('snow')));
+        expect(paintedSolids('snow')).toHaveLength(7);
+        expect(paintedSolids('forest')).toEqual([]);
+    });
+
+    it('snow: the field where PMDO\'s Assembly and Storage boxes stood is walked on, the house in', () => {
+        // Two 24 px boxes on open snow under the north-east ice front, each
+        // touching the wall, so the rule above did not see them: removed from
+        // snow.json by hand (2026-11-05, checked against the painting) and held here.
+        const map = readDistrictMap(terrainMapJson('snow'));
+        const door = map.anchors.get('house')!;
+        const grid = reachGrid(terrainObstacles('snow'), map.anchors.get('spawn')!, undefined, campSolidBoxes('snow', door));
+        for (const spot of [{ x: 436, y: 136 }, { x: 492, y: 152 }]) {
+            expect(grid.open[grid.cellAt(spot)], `(${spot.x},${spot.y})`).toBe(1);
+        }
     });
 
     it('finds a free-standing box (the check is not vacuous)', () => {

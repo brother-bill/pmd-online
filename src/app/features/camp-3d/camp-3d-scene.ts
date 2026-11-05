@@ -36,8 +36,9 @@ import { Camp3dGarden, type Camp3dGardenRestage } from './camp-3d-garden';
 import { foliageUniforms } from './camp-3d-materials';
 import type { CampPost } from './camp-3d-post';
 import { Camp3dProps, type Camp3dPropsCounts } from './camp-3d-props';
-import { CampScenery, campSceneryPlacements, type CampSceneryCounts } from './camp-3d-scenery';
+import { CampScenery, campSceneryPlacements, sceneryStandIns, type CampSceneryCounts } from './camp-3d-scenery';
 import { CampLightColumn } from './camp-3d-light-column';
+import { CampSnowfall } from './camp-3d-snowfall';
 import { CampPond } from './camp-3d-water';
 import type { CampHeightfield } from './camp-heightfield';
 import { campWorld, type CampWorld } from './camp-world';
@@ -114,6 +115,8 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly grass: number;
     /** The authored landscaping (#3519): placed, shown at this setting, standing as models. */
     readonly scenery: CampSceneryCounts;
+    /** Snowflakes falling now (the Snow's): none on the software row, a share on Low. */
+    readonly snowflakes: number;
 }
 
 /** The JS heap in use, where the browser tells (Chromium's `performance.memory`); null elsewhere. */
@@ -192,6 +195,8 @@ export class Camp3dScene {
     private readonly waters: readonly CampPond[];
     /** The biome's shaft of light (the Spring's), or none. */
     private readonly lightColumn: CampLightColumn | null;
+    /** The biome's falling snow (the Snow's), or none. */
+    private readonly snowfall: CampSnowfall | null;
     private readonly foliage: CampFoliage;
     private readonly grass: CampGrass;
     private props: Camp3dProps;
@@ -275,7 +280,15 @@ export class Camp3dScene {
                 built.push(this.lightColumn);
                 this.scene.add(this.lightColumn.mesh);
             }
-            this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome);
+            this.snowfall = biome.snowfall ? new CampSnowfall(biome.snowfall) : null;
+            if (this.snowfall) {
+                built.push(this.snowfall);
+                this.scene.add(this.snowfall.points);
+            }
+            // The authored landscaping, worked out first: a piece on a painted
+            // solid prop has the forest stand a rock on its box until it ships.
+            const sceneryPlacements = campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world);
+            this.foliage = new CampFoliage(this.world, this.uniforms, options.foliage ?? FULL_FOLIAGE, biome, sceneryStandIns(sceneryPlacements, this.field.worldPerPx));
             built.push(this.foliage);
             this.scene.add(this.foliage.group);
             this.grass = new CampGrass(this.world, this.uniforms, {
@@ -293,7 +306,7 @@ export class Camp3dScene {
 
             // The authored landscaping: nothing drawn, nothing asked for, until a slot ships.
             this.scenery = new CampScenery(
-                campSceneryPlacements(campSceneryFor(this.facts.terrainId), this.world),
+                sceneryPlacements,
                 this.models,
                 () => {
                     this.foliage.setKeepOut(this.scenery.keepOut());
@@ -365,6 +378,7 @@ export class Camp3dScene {
         this.camera.updateProjectionMatrix();
         this.renderer.getDrawingBufferSize(this.viewport);
         this.props.setFireViewport(this.viewport.y, this.camera.fov);
+        this.snowfall?.setViewport(this.viewport.y, this.camera.fov);
     }
 
     /**
@@ -438,6 +452,7 @@ export class Camp3dScene {
             foliage: this.foliage.counts(),
             grass: this.grass.count,
             scenery: this.scenery.counts(),
+            snowflakes: this.snowfall?.count ?? 0,
         };
     }
 
@@ -505,6 +520,7 @@ export class Camp3dScene {
         this.grass.dispose();
         for (const water of this.waters) water.dispose();
         this.lightColumn?.dispose();
+        this.snowfall?.dispose();
         this.ground.dispose();
         this.look.dispose();
         this.post?.dispose();
@@ -528,6 +544,7 @@ export class Camp3dScene {
             this.look.sky,
             ...this.waters.map(water => water.mesh),
             ...(this.lightColumn ? [this.lightColumn.mesh] : []),
+            ...(this.snowfall ? [this.snowfall.points] : []),
             ...this.foliage.hiddenFromAo,
             this.grass.mesh,
             ...this.props.cardMeshes(),
@@ -541,6 +558,7 @@ export class Camp3dScene {
         this.look.setTime(time);
         this.renderer.toneMappingExposure = this.look.exposure;
         this.tint.set(this.look.row.actorTint);
+        this.snowfall?.setTint(this.tint);
         for (const water of this.waters) water.setLook(this.look);
         this.lightColumn?.setTime(time);
         this.props.setFireTime(time);
@@ -572,6 +590,7 @@ export class Camp3dScene {
         this.foliage.setKeepOut(this.scenery.keepOut());
         this.refreshLensBounds();
         this.grass.applyGraphics(settings);
+        this.snowfall?.applyGraphics(settings);
         if (settings.ambientOcclusion || settings.bloom) this.ensurePost();
         this.post?.setEffects(settings);
         if (this.lastSize) this.resize(...this.lastSize);
@@ -743,6 +762,7 @@ export class Camp3dScene {
         placeOrbitCamera(this.camera, this.pivot, pose);
         this.keepLensClear(dt);
         this.look.follow(this.pivot, this.camera);
+        this.snowfall?.step(this.pivot, seconds);
         this.props.syncPickups(frame?.pickups ?? []);
         this.props.stepHouse(nowMs, this.reducedMotion);
         this.props.stepFires(seconds, this.reducedMotion);

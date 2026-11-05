@@ -82,7 +82,9 @@ export class CampGrass {
     private readonly max: number;
 
     constructor(world: CampWorld, uniforms: FoliageUniforms, options: CampGrassOptions) {
-        const tufts = scatterCampGrass(world, options.seed, Math.max(1, Math.round(CAMP_3D.grass.tufts * (options.share ?? 1))));
+        // A camp with no grass (the Snow's share 0) scatters none, not one.
+        const share = options.share ?? 1;
+        const tufts = scatterCampGrass(world, options.seed, share > 0 ? Math.max(1, Math.round(CAMP_3D.grass.tufts * share)) : 0);
         this.material = grassMaterial(uniforms);
         this.mesh = instanced(grassTuft(9), this.material, tufts.length, false, true);
         this.mesh.name = 'camp-3d-grass';

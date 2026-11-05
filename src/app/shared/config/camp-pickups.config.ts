@@ -67,6 +67,13 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
         { id: 'fallen-branch', x: 270, y: 578, itemId: 'wood', qty: 1 },
         { id: 'tall-grass', x: 330, y: 578, itemId: 'plant_fiber', qty: 2 },
     ],
+    snow: [
+        // A snowfield grows no grass: a branch and a pile of twigs blown
+        // down off the drifts' woods, one each side of the field, beside
+        // the yard and below the snow lumps.
+        { id: 'fallen-branch', x: 152, y: 404, itemId: 'wood', qty: 1 },
+        { id: 'twig-pile', x: 444, y: 404, itemId: 'twigs', qty: 2 },
+    ],
 };
 
 /** A terrain's nodes, or none. */

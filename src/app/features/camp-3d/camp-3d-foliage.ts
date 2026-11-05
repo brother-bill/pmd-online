@@ -108,7 +108,17 @@ export function keptAtShare(i: number, share: number): boolean {
     return (((i + 1) * GOLDEN) % 1) < share;
 }
 
-/** A placed rock: the pond's ring always stays; the scattered ones thin with `coverShare`. */
+/** A rock standing in for a solid scenery piece's model: its centre and the half of its box's narrow side, world units. */
+export interface FoliageStandIn {
+    readonly x: number;
+    readonly z: number;
+    readonly r: number;
+}
+
+/** A rock's reach from its centre across its narrow way, in its scales (its long way reaches ~1.85). */
+const STAND_IN_REACH = 1.3;
+
+/** A placed rock: the pond's ring and the stand-ins always stay; the scattered ones thin with `coverShare`. */
 interface PlacedRock {
     readonly matrix: THREE.Matrix4;
     readonly pond: boolean;
@@ -251,12 +261,20 @@ export class CampFoliage {
     private nearTrees = 0;
     private farTrees = 0;
 
-    /** `biome`: the camp's trees, cover and rocks (`camp-biome.config.ts`); absent, the Forest's. */
+    /**
+     * `biome`: the camp's trees, cover and rocks (`camp-biome.config.ts`);
+     * absent, the Forest's. `standIns`: a rock on each painted solid prop
+     * the 2D map has a box for (the Snow's snow lumps, `CampSceneryPiece.solid`),
+     * drawn on every setting, until that piece's model stands and its keep-out
+     * takes the ground (doc 67 §5.1): a box with nothing drawn on it would
+     * be an invisible wall (§5.2).
+     */
     constructor(
         private readonly world: CampWorld,
         private readonly uniforms: FoliageUniforms,
         detail: FoliageDetail = FULL_FOLIAGE,
         private readonly biome: CampBiome = campBiome('forest'),
+        standIns: readonly FoliageStandIn[] = [],
     ) {
         this.group.name = 'camp-3d-foliage';
         this.leafTexture = leafClusterTexture(CAMP_3D.forest.leafTexels);
@@ -278,7 +296,8 @@ export class CampFoliage {
             }
             return out;
         };
-        const scaled = (n: number) => Math.max(1, Math.round(n * detail.cover));
+        // A kind the biome grows none of (the Snow's flowers and ferns) stays at none.
+        const scaled = (n: number) => (n > 0 ? Math.max(1, Math.round(n * detail.cover)) : 0);
         const groundOk = (x: number, z: number) => world.dirtWeight(x, z) < 0.25 && world.pondField(x, z) > 1.12;
         const wild = (x: number, z: number) => world.campDistance(x, z) > 0 || world.onBank(x, z);
 
@@ -340,9 +359,9 @@ export class CampFoliage {
             this.bushMatrices[v].push(matrix);
         }
 
-        const rockMax = scaled(cover.rocks) + cover.pondRocks;
+        const rockMax = scaled(cover.rocks) + cover.pondRocks + standIns.length;
         for (const [seed, moss] of [[1, true], [2, true], [3, true], [4, false]] as const) {
-            const geometry = rock(seed, moss && cover.moss, cover.rockColour);
+            const geometry = rock(seed, moss && cover.moss, cover.rockColour, cover.capColour);
             this.rocks.push(this.add(`rock:${seed - 1}`, instanced(geometry, this.materials.rock, rockMax, true, true), false));
             this.rockPlaced.push([]);
         }
@@ -360,6 +379,9 @@ export class CampFoliage {
             const a = (i / cover.pondRocks) * Math.PI * 2;
             putRock(pond.x + Math.cos(a) * pond.rx * 1.02, pond.z + Math.sin(a) * pond.rz * 1.02, 0.2 + rng() * 0.3, 3, 0.25, true);
         }
+        // A capped variant (moss, or the biome's snow), sized so its widest
+        // reach (~1.4 of its scale across the narrow way) stays on its box.
+        standIns.forEach((standIn, i) => putRock(standIn.x, standIn.z, standIn.r / STAND_IN_REACH, i % 3, 0.12, true));
         this.showRocks(1);
         this.writeCover();
     }

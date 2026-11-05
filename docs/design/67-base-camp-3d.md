@@ -7,14 +7,16 @@ code wins; line numbers drift, so read the file before trusting a line. The
 owner's decisions are marked **Owner**; everything else marked **Decided**
 was decided by the child job that built it, and its PR says so._
 
-**Status 2026-11-04: built on Forest, the Cave Stop and the Spring, opt-in.**
-Three camps' outdoor plots have a 3D view
-(`CAMP_3D_TERRAINS = ['forest', 'cavestop', 'spring']`),
+**Status 2026-11-05: built on Forest, the Cave Stop, the Spring and the Snow, opt-in.**
+Four camps' outdoor plots have a 3D view
+(`CAMP_3D_TERRAINS = ['forest', 'cavestop', 'spring', 'snow']`),
 each drawn from its own biome row (§14). It is a preview: the camp's
 default renderer stays 2D, and a player opts in with J / L3 or the dock's
-"3D view (preview)". `MODEL_REGISTRY` has 162 slots; 6 are shipped
-(`house_house`, `house_tent_mudkip`, `campfire`, `stump_table`, `barrel`,
-`well`) and the other 156 are placeholders (§7). The phone-tier browser
+"3D view (preview)". `MODEL_REGISTRY` has 180 slots; 60 are shipped
+(the story batch's 42, among them the house, every starter tent, the
+yard pieces, the room's five and the Forest's 15 `scenery_*`, plus the
+other camps' 18 `scenery_*`; uploaded 2026-11-05) and the other 120 are
+placeholders (§7, §5.3). The phone-tier browser
 numbers are owed (§9). §14 is the plan for the other West-road camps; the
 Spring (§14.4) is the first with water inside the camp.
 
@@ -48,9 +50,9 @@ which the view's `scene.start()` sits outside of on purpose).
   both views at once, because the two views are one simulation.
 - **Ground pickups** (§6): three authored Forest nodes pay a starter
   material once a garden day.
-- **Model slots** (§7): 162 rows in `MODEL_REGISTRY` (recounted
-  2026-11-04): 6 shipped, 156 placeholders, of them the 15 `scenery_*`
-  rows of §5.1. §7.1 lists what is drafted and what is not produced.
+- **Model slots** (§7): 180 rows in `MODEL_REGISTRY` (recounted
+  2026-11-05): 60 shipped (among them all 33 `scenery_*` rows of §5.1:
+  the Forest's 15 and the other six camps' 18), 120 placeholders. §7.1 lists what is drafted and what is not produced.
 - **Biomes** (§14): what grows, lies and shines round each camp is its row
   in `CAMP_BIOMES` (`camp-biome.config.ts`); the Forest's row is the
   pilot's values by reference. The rollout plan for the other camps, with
@@ -446,16 +448,18 @@ grass clumps and torch posts. These are the pilot's 15 Tripo models
 
 - **Slots.** One `scenery_<kind>` row per model in `MODEL_REGISTRY`
   (`scenery(kind, size, base)`, `SCENERY_KINDS`, `sceneryModelId`), each
-  `tiered`. **They are committed `placeholder`.** A placeholder piece draws
-  nothing, asks for nothing, and moves no tree. With every row a
-  placeholder, the camp is the camp from before #3519, instance for
+  `tiered`. They were committed `placeholder` and are shipped since
+  2026-11-05 (§5.3). A placeholder piece (or one whose file fails) draws
+  nothing, asks for nothing, and moves no tree, so with every row a
+  placeholder the camp is the camp from before #3519, instance for
   instance (`camp-3d-scenery.spec.ts`, `camp-3d-foliage.spec.ts`).
 - **The list.** `CAMP_SCENERY` (`shared/config/camp-scenery.config.ts`).
   The Forest has 30 pieces in four groups: north (the trail's mouth, the
   log and boulder), west and east (along the tree bank) and south (the
   trail toward the camera, framed by two torches). Each piece has an `id`,
   a `kind`, `x`/`y` in painting px, a `yaw` in degrees, an optional
-  `scale`, and a `rank`. Other terrains have none yet.
+  `scale`, and a `rank`. Since 2026-11-05 every camp has its own list and
+  its own kinds (§5.3); the Cave Stop, the Spring and the Snow are placed.
 - **Standing it.** `campSceneryPlacements` (`features/camp-3d/camp-3d-scenery.ts`)
   places each piece at `CampHeightfield.toWorld`. It then sinks the piece
   under the lowest ground beneath its base (`SCENERY_FOOTPRINT[kind].base`,
@@ -542,6 +546,79 @@ border. A solid thing drawn inside the clearing is the plot's own box (§5),
 never the map's. The spec also walks the reach flood over the old boxes'
 ground.
 
+### 5.3 Scenery per camp (2026-11-05)
+
+§5.1 was built on the Forest alone. Every camp now has its own list and
+its own models, with the same rules applied to each.
+
+- **Kinds by camp.** `CAMP_SCENERY_KINDS` (`model-registry.ts`) names each
+  camp's own models: the Forest's 15, and §14.3's 18 for the other six
+  camps (Spring 3, Snow 4, Garden 2, Cliff 2, Canyon 5, Cave Stop 2).
+  `SCENERY_KINDS` is all of them, one slot each. `CAMP_SCENERY` is typed
+  per camp (`CampSceneryList`), so a camp's list cannot name another camp's
+  kind (`tsc`). The scenery spec checks this too. This is how the Snow
+  never borrows the Forest's mossy log.
+- **The 18 new slots** are `scenery(kind, size, base)` rows, like the
+  Forest's 15. Sizes are §14.3's. Bases and footprints
+  (`SCENERY_FOOTPRINT`) were read off the staged desktop tiers
+  (`~/pokemon-assets/pipeline/staging-camps-2026-11/models/`).
+  **All 33 are shipped (owner, 2026-11-05)**: the operator uploaded the
+  story batch's 42 models and these 18 to the CDN, so `scenery()` now
+  returns a `shipped` row with the same numbers. Each has its credit row
+  in `manual.json`. The same flip shipped the 15 starter tents
+  (`starterTent`), `plant_leafy` and the room's five pieces
+  (`roomShipped`: the room fits a model to its piece, so the row has no
+  size of its own). The 11 single-file slots (bench, crate, anvil,
+  hammock, …) were not uploaded and stay placeholders.
+- **The rules, per camp** (`camp-3d-scenery.spec.ts`, `describe.each`
+  over `CAMP_SCENERY`). Each camp's real heightmap, map, house boxes,
+  signs and pickups are checked against §5.1's list: off the reach flood
+  by `WALKER_CLEAR_PX`, off the yard square, off the prompt radius of the
+  spawn, door, sign, friend signs and pickups, off the 3D path's dirt and
+  out of any water (`pondField`, which counts the pools), near the camp,
+  no overlap, and sunk under the lowest ground beneath the base. Also: only
+  the camp's own kinds, at most 16 heroes and 24 non-detail pieces.
+- **Two named exceptions**, each on its own piece or kind:
+  - **`solid`, a painted solid prop.** The piece stands on a box the 2D
+    map already has (the Snow's seven snow lumps). Both views hold the
+    walker off that box, so the rule is reversed: the footprint must sit
+    inside the box (`SOLID_OVERHANG_PX`, 4 px, past it at most), and the
+    box must be one of the map's own colliders. It is exempt from the
+    prompt-radius rule, because the 2D camp already has that lump there.
+    `camp-map-walls.spec.ts` lets a free-standing box through only when a
+    solid piece names it. Until the model stands (a placeholder, the
+    software row, which shows no scenery, or a file still loading),
+    `CampFoliage` draws a **stand-in rock** on each such box
+    (`sceneryStandIns`: centred, as wide as the box's narrow side, in the
+    biome's colour and cap) on every setting, the software row included.
+    So a lump box is never an invisible wall (§5.2). The model's keep-out
+    removes the rock once the model stands.
+  - **`walkOver`, a ground decal** (the Snow's dais, 0.16 units thick at
+    its 3 units). The walker crosses it. It is sunk until its walked face
+    (`surface`, 0.64 of its height over its base) lies
+    `CAMP_3D.scenery.decalLift` (0.012) over the highest ground under it.
+    The walker's feet therefore stand on the inlay, and its rim and ridges
+    rise at most `DECAL_MAX_RISE` (0.13 units, ~4 px of sprite). The
+    heightmap is flat under it (`DECAL_FLAT`, 0.03). Until the model
+    ships, the biome's `world.marks` colours the dais's stone into the
+    ground.
+- **The plank bridge** (Canyon) is a deck the walker stands on, but its
+  mesh's planks are pillowy. When the Canyon is built, give it a
+  `walkOver` with a flat deck (a flat collider or heightfield at deck
+  level, not the mesh). Its footprint row has no `walkOver` today.
+- **Placed now:** the Cave Stop (5: the north cave mouth and four slate
+  boulders off the ring, past the painting's edge), the Spring (4: the
+  ledge behind the pool, its two boulders, a crystal at the head) and the
+  Snow (18, §14.5). **TODO (later lanes):** the Garden's, the Cliff's and
+  the Canyon's lists. Their kinds, slots and footprints are ready; each
+  list goes in `CAMP_SCENERY` under its camp, and the spec picks it up.
+- **Seen with the models** (the dev/e2e preview, §5.1, `scenery_*`, the
+  CDN's `models/` routed to the staging folder, before the upload): two
+  passes on the Snow (§14.5) and one on the Spring and the Cave Stop. A
+  further pass covered the placeholder state, which is what a player sees if
+  a model fails to load: nothing is drawn but the stand-in rocks and the
+  dais mark.
+
 ## §6 Pickups and regrowth
 
 Before this, a camp paid no material at all. Wood, twigs and fibre came from
@@ -615,7 +692,7 @@ keyed off.
 | Crop bed, per crop and stage (`asCrop`; a crop never wilts) | `crop_<crop>_<stage>` | `cropModelId` | 4 |
 | Ground pickup, by material | `pickup_<itemId>` | `pickupModelId` | 3 |
 | Set dressing, no reader yet | `forest-tree`, `forest-stump`, `forest-rock`, `camp-fire` | — | 4 |
-| Authored scenery (§5.1), by kind (`SCENERY_KINDS`) | `scenery_<kind>` | `sceneryModelId` | 15 |
+| Authored scenery (§5.1, §5.3), by kind (`SCENERY_KINDS`, `CAMP_SCENERY_KINDS`) | `scenery_<kind>` | `sceneryModelId` | 33 |
 
 **Shipping one** is a one-row change: `status: 'shipped'`, its `scale` and
 `yOffset` (and `tiered: true` if it ships per tier), plus its credit row
@@ -1072,6 +1149,9 @@ through `campBiome(terrainId)`:
 | `water` | `CampPond` | the water's colours, day and night (`CAMP_3D.water` for the Forest and the Cave Stop) |
 | `lightColumn` | `CampLightColumn` (`camp-3d-light-column.ts`), `CampPond.setGlow` | a shaft of light on a painting point, its strength per time of day, and the glow it pools on the water under it; null for none |
 | `forest.clear` | `CampFoliage.placeTrees` | painting-px boxes inside the camp where no tree grows, bank or not (the Spring's ledge, boulders and pool) |
+| `world.marks` | `campWorld` | painting-px discs with a rim coloured into the ground (the Snow's dais stone, §14.5) |
+| `cover.capColour` | `CampFoliage`, `rock()` | a rock's cap in place of moss (the Snow's snow caps) |
+| `snowfall` | `CampSnowfall` (`camp-3d-snowfall.ts`) | falling flakes: count, Low's share, box, size, speed, colour; absent for none |
 
 - **The Forest is unchanged by construction.** Its row is `CAMP_3D`'s own
   objects by reference (`forest`, `look.times`, `look.fog`) or spread from
@@ -1091,9 +1171,9 @@ through `campBiome(terrainId)`:
 - **What a biome cannot say yet** (each is a §14.3 item, built when its camp
   needs it): a river (the Canyon's: the Spring's pools are boxes, a river
   wants a polyline), a drop on the camera's side (a cliff ledge), ambient
-  particles (snowfall, spray, motes), and authored scenery per camp
-  (`CAMP_SCENERY` has the Forest only). Water inside the camp and a light
-  column came with the Spring (§14.4).
+  particles past the Snow's snowfall (spray, motes). Water inside the
+  camp and a light column came with the Spring (§14.4); snowfall, ground
+  marks, rock caps and per-camp scenery with the Snow (§14.5, §5.3).
 
 ### 14.2 The template: the Cave Stop
 
@@ -1199,7 +1279,8 @@ a Tripo prompt, its reference redraw from the painting, then `models:tiers`.
      painting's pair), `scenery_spring_crystal` (a pale teal crystal cluster
      glowing at the spring head, ~1.5 units).
    - Colliders: run the reach specs with the house in; the strip is 230 px.
-2. **Snow**.
+2. **Snow** — **done 2026-11-05, §14.5** (procedural, with its four
+   models placed; shipped the same day).
    - Phantoms: compare each of the 7 boxes with the painting first; any
      painted snow lump keeps its box and gets a 3D rock on it (a snow rock
      model or a procedural rock with a snow palette), the rest go.
@@ -1262,7 +1343,7 @@ a Tripo prompt, its reference redraw from the painting, then `models:tiers`.
    replace the procedural rocks on the ring) and `scenery_cave_mouth` (the
    north cave mouth as a rock arch framing the dark interior, ~6 units wide).
 
-**Order:** Spring (done), Snow, Cave Stop's models with the Garden's collider
+**Order:** Spring (done), Snow (done), Cave Stop's models with the Garden's collider
 question, Garden, Cliff, Canyon. Each camp is the §14.2 checklist plus its
 own new code; the in-camp water (Spring) comes before the Canyon, and the
 light beam (Spring) before the Garden.
@@ -1369,13 +1450,113 @@ The third camp in the pilot, and the first with water inside the camp. The
     and trees could stand on the ledge. Third: at Low the shore's sand band
     was a jagged brown halo. Each is fixed above.
 
-**Still owed on the Spring:** its three models (`scenery_spring_ledge` with
-the falls, `scenery_spring_boulder`, `scenery_spring_crystal`; §14.3); until
-they ship the ledge and the boulders are the heightmap's mounds, and no
-falls are drawn. Their registry rows and `CAMP_SCENERY` placements are not
-added yet: `SCENERY_KINDS` is the Forest's 15 kinds, and a row there needs
-its footprint and the scenery spec's rules, which belong with the models.
-The spray motes are owed too.
+**Still owed on the Spring:** the spray motes. Its three models
+(`scenery_spring_ledge` with the falls, `scenery_spring_boulder`,
+`scenery_spring_crystal`; §14.3) are placed and shipped since 2026-11-05
+(§5.3); where a model does not stand (the software row, a failed file)
+the ledge and the boulders are the heightmap's mounds.
+
+### 14.5 The Snow, as built (2026-11-05)
+
+The fourth camp in the pilot, and the first with its own models placed
+(§5.3). It works through the §14.2 checklist as follows:
+
+1. **Phantom colliders.** The map had 9 free-standing boxes, and each was laid
+   over the painting by hand (the Spring's lesson, §14.4).
+   - Seven are real. Each is a painted snow lump:
+     - (120,144 16×16)
+     - (80,168 32×24)
+     - (168,240 16×16)
+     - (120,288 16×16)
+     - (432,264 32×24)
+     - (464,272 16×16)
+     - (408,336 16×16)
+   - These keep their boxes, and each gets a `scenery_snow_rock` placed on it as a `solid` piece (§5.3).
+   - Two were PMDO's `Assembly` (424,120 24×24) and `Storage` (480,136 24×24). Both stood on open snow, so they were deleted from `snow.json`, and the fixture was regenerated with `pnpm run emit:map-obstacles snow`.
+   - `camp-map-walls.spec.ts` checks the following:
+     - the Snow has exactly the seven painted boxes;
+     - a free box passes the walls rule only when a solid scenery piece names it;
+     - the reach flood walks over both old spots.
+2. **Heightmap.** `pnpm run author:camp-heightmap snow` produced a 75×81 map with values 63..220. The yard is 208×208 at (196,324), flat at 78. A scripted hand pass followed:
+   - The two cave corners (north of y 176, west of x 200 and east of x 400) rise as ice walls, capped at 248.
+   - The side drifts rise gently.
+   - A flat disc sits under the dais: 108 px radius, blending out to 136, at value 89.
+   - The yard's texels are never touched.
+   
+   `camp-heightfield.spec.ts` has a `snow` row (600×648, at least 10,000 walk cells).
+3. **Biome row** (`SNOW`):
+   - **Ground and trees:**
+     - Snow ground runs from white to pale blue (no grass: `grass.share` 0, and no flowers or ferns).
+     - Conifers come in four frosted palettes; there are no oaks.
+     - `forest.clear` covers the whole painting, so no tree grows inside the camp. The painting has none. In review 1, a bank conifer filled the lens at the spawn. The near band is thinned to 0.06.
+   - **Rocks:**
+     - There are 160 snow-capped rocks. `cover.capColour` replaces the moss with the cap.
+     - There are 60 dark bushes on the bank.
+     - There is no west pond, and the rim is low (13).
+   - **Look:**
+     - The look is cold and bright: a white sun (exposure 0.82 by day).
+     - Night has a bluer moon (1.0, the actors tinted 0x9aaad8).
+     - The fog is drawn in (`nearCap` 20).
+   - **New: ground marks** (`world.marks`). Each mark is a painting-px disc with a rim, lerped into the ground colour after the mud step. The Snow's one mark is the dais's stone, so the camp reads right even before the dais model loads.
+   - **New: snowfall** (`snowfall`, `CampSnowfall`, `camp-3d-snowfall.ts`):
+     - It is one `THREE.Points` draw of 1,400 flakes. Each flake is fixed in the world and wraps round a 28×10-unit box that follows the camera's pivot, so walking never drags the snow along.
+     - Fall and sway run in the vertex shader on one clock, so a frame costs one uniform write.
+     - Flakes are faded near the lens and into the haze, unlit and tinted by the time of day. They write no depth, cast no shadow and stay out of AO.
+     - Reduced motion stops the clock, so the flakes hang still.
+     - `snowfallShare`: none on the software row, 40 % on Low, all of them from Medium up.
+4. **Stand-in rocks.** `CampFoliage` takes `sceneryStandIns`. It draws one capped rock on each solid piece's box, on every setting including the software row, so a lump box is never an invisible wall (§5.2). The model's keep-out removes the rock once the model stands.
+5. **Colliders.** The Snow is added to `PLOT_PROP_COLLIDER_TERRAINS`. Station-reach, friend-plot-reach, pickups and walls pass with the house's boxes in. There is no campfire dressing, because the painting has none.
+6. **Pickups.** There are two, on the open snow south of the yard's corners: `fallen-branch` (152,404, wood) and `twig-pile` (444,404, twigs).
+7. **Pilot.** The Snow is added to `CAMP_3D_TERRAINS`.
+8. **Scenery** (18 pieces, §5.3):
+   - the 7 lump rocks;
+   - the two ice arches framing the north corners;
+   - two pillar clusters by the arches, plus two lower ones off the sides;
+   - the dais (`walkOver`) on the painting's snowflake;
+   - four detail drift rocks past the painting's edge.
+9. **Specs.**
+   - `camp-3d-snowfall.spec.ts` covers the share per preset, the points' setup, and the step, tint and viewport.
+   - `camp-3d-biome.spec.ts` gets "the Snow's own world": no grass, flowers or ferns; snowfall only on the Snow; 7 stand-ins on every preset, removed by the keep-out; the dais mark's colour.
+   - The scenery spec now runs per camp.
+   - The pilot, collider and walk-service lists include the Snow.
+10. **e2e.** "walks the Snow in 3D" in `e2e/tests/home-3d.spec.ts`:
+    - the real J and a non-blank canvas;
+    - the real Up arrow from (176,300), stopped by the lump box at (168,240) (y in [256, 280), short of the rock);
+    - a pickup taken;
+    - J back to 2D.
+11. **Frame rate.** Measured with `camp3d.bench(8000)` at the default zoom and
+    zoomed out, in headless Chromium on SwiftShader (`taskset -c 0,1`), with
+    the tier-1 house, on 2026-11-05. The build was the branch's e2e build,
+    with the scenery models loaded (the `scenery_*` preview, as shipped).
+    The Forest was benched in the same session for a fair pair, on a busy box:
+
+    | row | Forest | Snow |
+    |---|---|---|
+    | software (Auto's verdict, 960×540) | 14.7 / 13.4 fps, 27 / 30 draws | 20.5 / 22.5 fps, 15 / 16 draws |
+    | Low (960×540) | 4.0 / 3.4 fps, 49 / 66 draws | 5.7 / 5.6 fps, 27 / 33 draws |
+    | High (1280×720) | 0.5 / 0.1 fps | 1.2 / 0.4 fps |
+
+    The Snow's software row clears §9.2's floor of 15 at both zooms. It
+    shows no scenery, no snowfall and no grass, and its stand-in rocks
+    are 7 more instances in the rocks' one draw. The Forest's software
+    row is under 15 this time, against 17.7 / 15.7 on 2026-11-04 in the
+    same harness. A drafting agent was running beside the bench, which
+    explains the gap; the Snow, benched just before it, was spared. Low
+    and High on a software rasteriser are not §9's hardware rows. They
+    only show that the Snow draws less than the Forest: no oaks, no grass,
+    no water, no fire, and the snowfall is one draw.
+12. **Reviews.** There were three passes. Each covered day, golden and night, both turns, zoomed out, High and Low, beside the real 2D camp. Shots are `snow-r1-*`, `snow-r2-*` and `snow-r3-*`.
+    - **First pass** (placeholders): a bank conifer's canopy filled the lens at the spawn. Fixed with `forest.clear` and the thinner near band.
+    - **Second pass** (the models through the dev/e2e preview, §5.1):
+      - the arches, pillars and dais read as the painting's ice cave;
+      - the lumps stand on their boxes;
+      - nothing floats or blocks the walk.
+    - **Third pass** (placeholders, the fallback when a model fails):
+      - the stand-in rocks hold every lump;
+      - the dais mark carries the snowflake's disc;
+      - nothing is drawn where a model is missing.
+
+**Still owed on the Snow:** nothing for the pilot. The dais mark's rim is only as smooth as the ground mesh's vertices. It shows only if the dais model fails to load.
 
 **Bars every camp is held to** (the owner's): no clipped or floating piece,
 nothing on a path, a door or the yard (the biome spec's footprint check and

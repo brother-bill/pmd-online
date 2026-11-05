@@ -261,6 +261,11 @@ export function campWorld(
         return out;
     };
 
+    // Stone laid in the ground (the Snow's dais), in world units: a disc and its darker rim.
+    const marks = (config.marks ?? []).map(m => ({
+        x: m.x * worldPerPx, z: m.y * worldPerPx, r: m.r * worldPerPx, colour: new THREE.Color(m.colour), rim: new THREE.Color(m.rim),
+    }));
+
     const groundColour = (x: number, z: number, slope: number, out: THREE.Color): THREE.Color => {
         const [lx, lz] = local(x, z);
         grassColour(x, z, out);
@@ -273,6 +278,11 @@ export function campWorld(
         const wpf = westPondField(x, z);
         out.lerp(colours.sand, (1 - smoothstep(1.0, 1.25, wpf)) * smoothstep(0.75, 0.95, wpf));
         out.lerp(colours.mud, 1 - smoothstep(0.6, 0.95, pools.length > 0 ? pondField(x, z) : wpf));
+        for (const mark of marks) {
+            const d = Math.hypot(x - mark.x, z - mark.z);
+            out.lerp(mark.rim, 1 - smoothstep(mark.r - 0.05, mark.r + 0.2, d));
+            out.lerp(mark.colour, 1 - smoothstep(mark.r - 0.45, mark.r - 0.2, d));
+        }
         return out.multiplyScalar(1 - config.brightness + 2 * config.brightness * (valueNoise(lx * 0.7, lz * 0.7) * 0.5 + 0.5));
     };
 

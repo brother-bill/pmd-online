@@ -1,5 +1,5 @@
-import type { SceneryKind } from './model-registry';
-import type { TerrainId } from './terrain-registry';
+import type { CampSceneryKind, SceneryKind } from './model-registry';
+import type { CampId, TerrainId } from './terrain-registry';
 
 /**
  * A camp's authored landscaping in 3D (#3519, owner 2026-11-02: "the camp
@@ -29,19 +29,57 @@ import type { TerrainId } from './terrain-registry';
  * - `yaw` is degrees about up (a model faces +Z, the camera, at 0);
  *   `scale` multiplies the slot's own size, so two rocks of one kind can
  *   differ.
+ * - **Per camp** (doc 67 §14): each camp's list stands only that camp's
+ *   own kinds (`CAMP_SCENERY_KINDS`), so a camp's dressing is its own.
+ * - **Two exceptions to "never where a walker is"**, each named on its
+ *   piece or its kind and held by the spec in its own words:
+ *   - `solid`: the piece stands ON a painted solid prop, a box the 2D
+ *     map already has (the Snow's snow lumps). The walker is held off it
+ *     by that box in both views, so the piece's footprint keeps inside it
+ *     (`SOLID_OVERHANG_PX` past it at most) instead of off the walk.
+ *     `camp-map-walls.spec.ts` lets a free box through only when a solid
+ *     piece names it, and until the model ships the forest draws a
+ *     procedural rock on it (`CampFoliage`'s stand-ins), so the box is
+ *     never an invisible wall (§5.2).
+ *   - a kind whose footprint is `walkOver` (the Snow's dais): a flat
+ *     ground decal the walker crosses. It is sunk until its walked face
+ *     (`surface`, a share of its height over its base) lies on the
+ *     ground, so his feet stand on it; the ground under it is flat.
  */
 export type SceneryRank = 'hero' | 'dressing' | 'detail';
 
-export interface CampSceneryPiece {
+/** A painting-px box: a 2D map collider. */
+export interface SceneryBox {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
+}
+
+export interface CampSceneryPiece<K extends SceneryKind = SceneryKind> {
     /** Unique on its terrain. */
     readonly id: string;
-    readonly kind: SceneryKind;
+    readonly kind: K;
     /** Painting px (the 2D plot's), the model's centre on the ground. */
     readonly x: number;
     readonly y: number;
     readonly yaw: number;
     readonly scale?: number;
     readonly rank: SceneryRank;
+    /** The 2D map's collider this piece stands on (a painted solid prop); absent, it stands where no walker goes. */
+    readonly solid?: SceneryBox;
+}
+
+/** How far past its box a solid piece's footprint may reach, painting px: a rock's rim over a box's edge. */
+export const SOLID_OVERHANG_PX = 4;
+
+/** A footprint (below): half its width and depth in the file's unit cube, its base's share, and for a decal its walked face. */
+export interface SceneryFootprint {
+    readonly hx: number;
+    readonly hz: number;
+    readonly base: number;
+    /** A ground decal the walker crosses: its walked face's height over its base, as a share of its height. */
+    readonly walkOver?: { readonly surface: number };
 }
 
 /**
@@ -52,7 +90,7 @@ export interface CampSceneryPiece {
  * footprint is what the checks keep clear; the base is where the ground
  * is sampled to stand it, never floating on a slope.
  */
-export const SCENERY_FOOTPRINT: Readonly<Record<SceneryKind, { readonly hx: number; readonly hz: number; readonly base: number }>> = {
+export const SCENERY_FOOTPRINT: Readonly<Record<SceneryKind, SceneryFootprint>> = {
     conifer_a: { hx: 0.319, hz: 0.323, base: 0.35 },
     conifer_c: { hx: 0.459, hz: 0.5, base: 0.3 },
     pine_small: { hx: 0.201, hz: 0.182, base: 0.4 },
@@ -68,9 +106,34 @@ export const SCENERY_FOOTPRINT: Readonly<Record<SceneryKind, { readonly hx: numb
     log_fallen: { hx: 0.5, hz: 0.3, base: 1 },
     stump_small: { hx: 0.488, hz: 0.5, base: 0.8 },
     torch_post: { hx: 0.135, hz: 0.129, base: 1 },
+    // The other camps' (doc 67 §14.3), read off the desktop tiers the same
+    // way. A tree's base is its trunk's flare, a crystal's its rock.
+    spring_ledge: { hx: 0.5, hz: 0.402, base: 1 },
+    spring_boulder: { hx: 0.496, hz: 0.5, base: 0.9 },
+    spring_crystal: { hx: 0.498, hz: 0.5, base: 0.9 },
+    ice_pillar: { hx: 0.365, hz: 0.372, base: 1 },
+    ice_arch: { hx: 0.499, hz: 0.24, base: 1 },
+    // A disc 0.055 of its width thick; its inlaid face is 0.64 of that up
+    // from its base, its rim and the snowflake's ridges a little above.
+    snowflake_dais: { hx: 0.499, hz: 0.499, base: 1, walkOver: { surface: 0.64 } },
+    snow_rock: { hx: 0.499, hz: 0.5, base: 1 },
+    gracidea_stump: { hx: 0.499, hz: 0.499, base: 0.9 },
+    garden_boulder: { hx: 0.498, hz: 0.491, base: 1 },
+    rail_fence: { hx: 0.5, hz: 0.118, base: 1 },
+    cliff_rocks: { hx: 0.5, hz: 0.388, base: 1 },
+    plank_bridge: { hx: 0.499, hz: 0.235, base: 1 },
+    dead_tree: { hx: 0.484, hz: 0.211, base: 0.55 },
+    red_rocks: { hx: 0.5, hz: 0.359, base: 1 },
+    mesa_wall: { hx: 0.5, hz: 0.445, base: 1 },
+    canyon_shrub: { hx: 0.485, hz: 0.5, base: 0.8 },
+    cave_boulder: { hx: 0.5, hz: 0.496, base: 1 },
+    cave_mouth: { hx: 0.5, hz: 0.452, base: 1 },
 };
 
-export const CAMP_SCENERY: Partial<Record<TerrainId, readonly CampSceneryPiece[]>> = {
+/** Each camp's pieces, each of that camp's own kinds. */
+export type CampSceneryList = { readonly [C in CampId]?: readonly CampSceneryPiece<CampSceneryKind<C>>[] };
+
+export const CAMP_SCENERY: CampSceneryList = {
     forest: [
         // The north bank, facing the camera across the clearing: the
         // backdrop. Two hero conifers frame it, the log lies along the lip
@@ -112,9 +175,52 @@ export const CAMP_SCENERY: Partial<Record<TerrainId, readonly CampSceneryPiece[]
         { id: 'south-grass-west', kind: 'grass_clump', x: 198, y: 512, yaw: 0, rank: 'detail' },
         { id: 'south-grass-east', kind: 'grass_clump', x: 306, y: 512, yaw: 40, rank: 'detail' },
     ],
+    // The Cave Stop (doc 67 §14.2): the north cave mouth framing the dark
+    // past the north exit, and slate boulders on the ring round the hollow.
+    cavestop: [
+        { id: 'north-mouth', kind: 'cave_mouth', x: 228, y: 28, yaw: 0, scale: 0.8, rank: 'hero' },
+        { id: 'west-boulder', kind: 'cave_boulder', x: -4, y: 196, yaw: 20, rank: 'hero' },
+        { id: 'west-boulder-south', kind: 'cave_boulder', x: -4, y: 372, yaw: -15, scale: 0.85, rank: 'dressing' },
+        { id: 'east-boulder', kind: 'cave_boulder', x: 460, y: 168, yaw: -25, rank: 'hero' },
+        { id: 'east-boulder-south', kind: 'cave_boulder', x: 460, y: 440, yaw: 10, scale: 0.8, rank: 'dressing' },
+    ],
+    // The Spring (doc 67 §14.4): the stone ledge with its falls behind the
+    // pool, its two mossy boulders either side, and a crystal at the head.
+    spring: [
+        { id: 'ledge', kind: 'spring_ledge', x: 300, y: 36, yaw: 0, scale: 0.9, rank: 'hero' },
+        { id: 'west-boulder', kind: 'spring_boulder', x: 178, y: 140, yaw: 15, scale: 0.65, rank: 'hero' },
+        { id: 'east-boulder', kind: 'spring_boulder', x: 422, y: 140, yaw: -15, scale: 0.65, rank: 'hero' },
+        { id: 'head-crystal', kind: 'spring_crystal', x: 136, y: 84, yaw: 20, scale: 0.8, rank: 'dressing' },
+    ],
+    // The Snow (doc 67 §14.5). The seven snow lumps the painting has on the
+    // field, each on its map box (`solid`); the ice cave fronts at the north
+    // corners, an arch and a cluster of pillars each; the carved dais the
+    // walker crosses; rocks half buried in the drifts either side.
+    snow: [
+        { id: 'lump-nw', kind: 'snow_rock', x: 128, y: 152, yaw: 10, scale: 0.42, rank: 'dressing', solid: { x: 120, y: 144, w: 16, h: 16 } },
+        { id: 'lump-west-big', kind: 'snow_rock', x: 96, y: 180, yaw: -8, scale: 0.62, rank: 'dressing', solid: { x: 80, y: 168, w: 32, h: 24 } },
+        { id: 'lump-west', kind: 'snow_rock', x: 176, y: 248, yaw: 20, scale: 0.42, rank: 'dressing', solid: { x: 168, y: 240, w: 16, h: 16 } },
+        { id: 'lump-southwest', kind: 'snow_rock', x: 128, y: 296, yaw: -12, scale: 0.42, rank: 'dressing', solid: { x: 120, y: 288, w: 16, h: 16 } },
+        { id: 'lump-east-big', kind: 'snow_rock', x: 448, y: 276, yaw: 6, scale: 0.62, rank: 'dressing', solid: { x: 432, y: 264, w: 32, h: 24 } },
+        { id: 'lump-east', kind: 'snow_rock', x: 472, y: 280, yaw: -20, scale: 0.42, rank: 'dressing', solid: { x: 464, y: 272, w: 16, h: 16 } },
+        { id: 'lump-southeast', kind: 'snow_rock', x: 416, y: 344, yaw: 14, scale: 0.42, rank: 'dressing', solid: { x: 408, y: 336, w: 16, h: 16 } },
+        { id: 'nw-arch', kind: 'ice_arch', x: 68, y: 44, yaw: 10, rank: 'hero' },
+        { id: 'ne-arch', kind: 'ice_arch', x: 532, y: 44, yaw: -10, rank: 'hero' },
+        { id: 'nw-pillars', kind: 'ice_pillar', x: 162, y: 30, yaw: 0, scale: 0.7, rank: 'hero' },
+        { id: 'ne-pillars', kind: 'ice_pillar', x: 438, y: 30, yaw: 0, scale: 0.7, rank: 'hero' },
+        { id: 'nw-pillars-low', kind: 'ice_pillar', x: -24, y: 110, yaw: 45, scale: 0.5, rank: 'dressing' },
+        { id: 'ne-pillars-low', kind: 'ice_pillar', x: 624, y: 110, yaw: -30, scale: 0.5, rank: 'dressing' },
+        { id: 'dais', kind: 'snowflake_dais', x: 300, y: 226, yaw: 0, scale: 1.55, rank: 'hero' },
+        { id: 'west-drift-rock', kind: 'snow_rock', x: 36, y: 440, yaw: 10, scale: 0.8, rank: 'detail' },
+        { id: 'east-drift-rock', kind: 'snow_rock', x: 560, y: 470, yaw: -10, scale: 0.8, rank: 'detail' },
+        { id: 'southwest-drift-rock', kind: 'snow_rock', x: 70, y: 600, yaw: 5, scale: 0.7, rank: 'detail' },
+        { id: 'southeast-drift-rock', kind: 'snow_rock', x: 530, y: 610, yaw: -5, scale: 0.7, rank: 'detail' },
+    ],
+    // TODO(doc 67 §14.3): the Garden's, the Cliff's and the Canyon's pieces
+    // come with their camps; their kinds and slots are ready.
 };
 
 /** A terrain's authored scenery; none where nothing is authored. */
 export function campSceneryFor(terrain: TerrainId): readonly CampSceneryPiece[] {
-    return CAMP_SCENERY[terrain] ?? [];
+    return CAMP_SCENERY[terrain as CampId] ?? [];
 }
