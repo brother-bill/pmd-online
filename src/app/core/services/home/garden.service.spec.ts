@@ -389,4 +389,49 @@ describe('GardenService daily watering and save recovery', () => {
             expect(rooms[0].placed[0].state?.stage).toBe('bloom');
         });
     });
+
+    describe('the F3 Garden panel (owner request 2026-11-04)', () => {
+        const seed = (id: string, x: number): RoomLayout['placed'][number] => ({
+            instanceId: id, furnitureId: 'flowers_town_3', x, y: 2, rot: 0, layer: 'floor',
+            state: { genes: '111', stage: 'seed', birthDay: day },
+        });
+
+        it('waters every bed through water(), counting each refusal by its reason', async () => {
+            rooms[0].placed.push(seed('b', 4));
+            expect(await garden.water('yard', 'a')).toMatchObject({ ok: true });
+            expect(await garden.debugWaterAll()).toEqual({ watered: 1, refused: { 'already-watered': 1 } });
+            expect(rooms[0].placed.map(item => item.state?.wateredDay)).toEqual([day, day]);
+        });
+
+        it('refuses every bed without a can, and every bed on a visit', async () => {
+            rooms[0].placed.push(seed('b', 4));
+            hasCan = false;
+            expect(await garden.debugWaterAll()).toEqual({ watered: 0, refused: { 'no-can': 2 } });
+            hasCan = true;
+            visiting = true;
+            expect(await garden.debugWaterAll()).toEqual({ watered: 0, refused: { visiting: 2 } });
+        });
+
+        it('resets every bed to an unwatered seed of today, genes kept, and refuses on a visit', async () => {
+            rooms[0].placed[0].state = { genes: '121', stage: 'bloom', wateredDay: day, birthDay: '2026-09-01' };
+            visiting = true;
+            expect(await garden.debugResetGarden()).toBe(0);
+            visiting = false;
+            expect(await garden.debugResetGarden()).toBe(1);
+            expect(rooms[0].placed[0].state).toEqual({ genes: '121', stage: 'seed', birthDay: day });
+            expect(await garden.debugResetGarden()).toBe(0);
+        });
+
+        it('grows an unwatered seed when the debug rain is on, and leaves it when rain is off', async () => {
+            rooms[0].placed[0].state = { genes: '111', stage: 'seed', birthDay: day };
+            garden.debugRain.set('dry');
+            let report = await garden.debugAdvanceDay();
+            expect(report.rained).toBe(false);
+            expect(rooms[0].placed[0].state?.stage).toBe('seed');
+            garden.debugRain.set('rain');
+            report = await garden.debugAdvanceDay();
+            expect(report.rained).toBe(true);
+            expect(rooms[0].placed[0].state?.stage).toBe('sprout');
+        });
+    });
 });

@@ -3,8 +3,8 @@
  *
  * A chart is DATA, fetched from `public/beatmaps/<id>.json`, never a literal
  * in a scene. That split is the point of this file: the timings for Stadium
- * Rave come out of `scripts/beatmap.py` (spectral flux + autocorrelation over
- * the real mp3), and regenerating them must be a file swap and nothing else —
+ * Rave come out of `scripts/rhythm-chart/build_chart.py` (librosa onsets and a
+ * measured beat grid over the real mp3, doc 72), and regenerating them must be a file swap and nothing else —
  * no TS edit, no rebuild of the game's logic, no spec churn.
  *
  * ## The wire shape
@@ -61,6 +61,15 @@
  * It throws only when there is no playable chart at all (no track, no notes).
  */
 import { RHYTHM_LANES, type RhythmLane } from '../../../config/rhythm.config';
+import {
+    RHYTHM_CHART_FORMAT,
+    beatTimeMs,
+    pickDifficulty,
+    validateRhythmChart,
+    type RhythmChartSection,
+    type RhythmChartV2,
+    type RhythmDifficulty,
+} from './rhythm-chart';
 
 /** One arrow, normalized: integer ms from the start of the audio file. */
 export interface BeatmapNote {
@@ -93,6 +102,23 @@ export interface Beatmap {
     /** Informational, for the results panel and for debugging a chart. */
     bpm?: number;
     generator?: string;
+    /** v2: who made the song, shown on the title card. */
+    credit?: string;
+    /** v2: where beat 0 is, and how long one beat lasts (ms) — the room's pulse and the beat ticks. */
+    offsetMs?: number;
+    beatMs?: number;
+    /** v2: the song's sections, for the title card and the highway's mood. */
+    sections?: readonly RhythmChartSection[];
+    /** v2: which difficulty these notes are. */
+    difficulty?: RhythmDifficulty;
+    /** v2: the tempo map, kept so the beat ticks follow a tempo change. */
+    timing?: RhythmChartV2['timing'];
+    /**
+     * Hold notes (v2), keyed by note index: how long the lane is held. This
+     * build plays a hold as a tap on its head (see `beatmapFromChart`); the
+     * generator writes none yet.
+     */
+    holds?: ReadonlyMap<number, number>;
 }
 
 /** Where a chart lives. One place, so the fetch and the script agree. */
@@ -117,9 +143,14 @@ function finite(value: unknown): number | null {
  * `fallbackId` names the chart when the file does not name itself — the id is
  * the file name, so the caller always has one.
  */
-export function parseBeatmap(raw: unknown, fallbackId: string): Beatmap {
+export function parseBeatmap(raw: unknown, fallbackId: string, difficulty: RhythmDifficulty = 'normal'): Beatmap {
     if (!raw || typeof raw !== 'object') throw new Error('beatmap: not an object');
     const doc = raw as Record<string, unknown>;
+    if (doc['format'] === RHYTHM_CHART_FORMAT) {
+        const verdict = validateRhythmChart(raw);
+        if (!verdict.ok) throw new Error(`beatmap ${fallbackId}: ${verdict.errors.slice(0, 5).join('; ')}`);
+        return beatmapFromChart(verdict.chart, difficulty);
+    }
 
     const track = typeof doc['track'] === 'string' ? doc['track'].trim() : '';
     if (!track) throw new Error('beatmap: missing track');
@@ -181,6 +212,50 @@ export function parseBeatmap(raw: unknown, fallbackId: string): Beatmap {
         bpm,
         generator,
     };
+}
+
+/**
+ * A validated v2 chart as the game plays it: one difficulty's notes, sorted
+ * the way `parseBeatmap` sorts v1 (time, then lane order), so two peers hold
+ * the same array. A hold is played as a tap on its head in this build; its
+ * length is kept in `holds` for the highway to draw a tail later.
+ */
+export function beatmapFromChart(chart: RhythmChartV2, wanted: RhythmDifficulty = 'normal'): Beatmap {
+    const difficulty = pickDifficulty(chart, wanted);
+    const rows = [...(chart.difficulties[difficulty]?.notes ?? [])].sort(
+        (a, b) => a[0] - b[0] || RHYTHM_LANES.indexOf(a[1]) - RHYTHM_LANES.indexOf(b[1]),
+    );
+    const notes: BeatmapNote[] = rows.map(row => ({ timeMs: Math.round(row[0]), lane: row[1], strength: 1 }));
+    const holds = new Map<number, number>();
+    rows.forEach((row, index) => {
+        if (row[2] === 'hold') holds.set(index, row[3]);
+    });
+    if (notes.length === 0) throw new Error(`beatmap ${chart.id}: no playable notes`);
+    const lastNoteMs = notes[notes.length - 1]!.timeMs;
+    return {
+        id: chart.id,
+        track: chart.audio.track,
+        title: chart.title,
+        titleKey: chart.titleKey,
+        durationMs: Math.max(Math.round(chart.audio.durationMs), lastNoteMs),
+        notes,
+        playableMs: chart.playableMs,
+        bpm: chart.timing.bpm,
+        credit: chart.credit,
+        offsetMs: chart.timing.offsetMs,
+        beatMs: 60_000 / chart.timing.bpm,
+        sections: chart.sections,
+        difficulty,
+        timing: chart.timing,
+        ...(holds.size > 0 && { holds }),
+    };
+}
+
+/** Beat `n`'s time on a parsed chart's grid, or null for a v1 chart with no grid. */
+export function chartBeatMs(chart: Beatmap, beat: number): number | null {
+    if (chart.timing) return beatTimeMs(chart.timing, beat);
+    if (chart.offsetMs === undefined || chart.beatMs === undefined) return null;
+    return chart.offsetMs + beat * chart.beatMs;
 }
 
 /**

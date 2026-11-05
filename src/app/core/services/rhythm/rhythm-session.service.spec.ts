@@ -549,4 +549,81 @@ describe('RhythmSessionService (multi-client)', () => {
         expect(b.client.sent.length).toBe(sent);
         expect(b.session.songPositionMs()).toBeNull();
     });
+    describe('nudges (doc 72 section 6)', () => {
+        const NUDGE = BALANCE.stadiumNudge;
+
+        async function trio(): Promise<{ a: Player; b: Player; c: Player; runId: string }> {
+            const a = player('peer-a');
+            const b = player('peer-b', 1_000);
+            const c = player('peer-c', -2_000);
+            for (const p of [a, b, c]) void p.session.enter(IDENTITY);
+            await time.advance(8_000);
+            await time.advance(CFG.scoreIntervalMs);
+            return { a, b, c, runId: a.session.activeRun()!.runId };
+        }
+
+        it('a shake reaches only the dancer it was aimed at; a cheer reaches everyone', async () => {
+            const { a, b, c } = await trio();
+            expect(a.session.sendNudge('shake', 'peer-b')).toBe(true);
+            await time.advance(100);
+            expect(b.session.nudge()).toMatchObject({ from: 'peer-a', act: 'shake' });
+            expect(c.session.nudge()).toBeNull();
+            const shake = a.client.sent.find(s => s.message.kind === 'nudge')!;
+            expect(shake.target).toBe('peer-b');
+
+            await time.advance(NUDGE.anyCooldownMs);
+            expect(c.session.sendNudge('cheer')).toBe(true);
+            await time.advance(100);
+            expect(a.session.nudge()).toMatchObject({ from: 'peer-c', act: 'cheer' });
+            expect(b.session.nudge()).toMatchObject({ from: 'peer-c', act: 'cheer' });
+        });
+
+        it('holds our own sends to their cooldowns, and never aims at a stranger', async () => {
+            const { a } = await trio();
+            expect(a.session.sendNudge('shake', 'peer-b')).toBe(true);
+            // The same friend again, and anything at all, too soon.
+            expect(a.session.sendNudge('shake', 'peer-b')).toBe(false);
+            expect(a.session.sendNudge('shake', 'peer-c')).toBe(false);
+            await time.advance(NUDGE.anyCooldownMs);
+            expect(a.session.sendNudge('shake', 'peer-b')).toBe(false);
+            expect(a.session.sendNudge('shake', 'peer-c')).toBe(true);
+            await time.advance(NUDGE.shakeCooldownMs);
+            expect(a.session.sendNudge('shake', 'peer-b')).toBe(true);
+            expect(a.session.sendNudge('shake', 'peer-nobody')).toBe(false);
+            expect(a.session.nudgeReadyAt('shake', 'peer-b')).toBeGreaterThan(a.session.nudgeNow());
+        });
+
+        it('plays at most inboundPerSender a window from one sender, whatever it sends', async () => {
+            const { b, runId } = await trio();
+            const raw = { version: RHYTHM_VERSION, kind: 'nudge', runId, act: 'shake' };
+            for (let i = 0; i < 10; i++) room.inject('peer-a', 'peer-b', raw, i);
+            await time.advance(50);
+            expect(b.session.nudge()!.id).toBe(NUDGE.inboundPerSender);
+            // Another sender has a window of its own.
+            room.inject('peer-c', 'peer-b', { ...raw, act: 'cheer' });
+            await time.advance(5);
+            expect(b.session.nudge()).toMatchObject({ from: 'peer-c', act: 'cheer' });
+            // The window slides: later, the first sender is heard again.
+            await time.advance(NUDGE.inboundWindowMs);
+            room.inject('peer-a', 'peer-b', raw);
+            await time.advance(5);
+            expect(b.session.nudge()).toMatchObject({ from: 'peer-a' });
+        });
+
+        it('drops a nudge for another run, a malformed one, and one from outside the run', async () => {
+            const { b, runId } = await trio();
+            room.inject('peer-a', 'peer-b', { version: RHYTHM_VERSION, kind: 'nudge', runId: 'other', act: 'shake' });
+            room.inject('peer-a', 'peer-b', { version: RHYTHM_VERSION, kind: 'nudge', runId, act: 'explode' });
+            room.inject('peer-z', 'peer-b', { version: RHYTHM_VERSION, kind: 'nudge', runId, act: 'shake' });
+            await time.advance(20);
+            expect(b.session.nudge()).toBeNull();
+        });
+
+        it('sends nothing outside a run', () => {
+            const a = player('peer-a');
+            player('peer-b');
+            expect(a.session.sendNudge('cheer')).toBe(false);
+            expect(a.client.sent.some(s => s.message.kind === 'nudge')).toBe(false);
+        });
+    });
 });

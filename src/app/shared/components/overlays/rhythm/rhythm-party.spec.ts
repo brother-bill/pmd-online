@@ -108,6 +108,10 @@ function fakeRhythm() {
         participants: signal<readonly RhythmParticipantRow[]>([]),
         peerHits: signal<ReadonlyMap<string, readonly RhythmHit[]>>(new Map()),
         isPartyMate: (_peerId: string) => true,
+        nudge: () => null,
+        padNudge: () => null,
+        sendNudge: () => false,
+        nudgeWaitMs: () => 0,
         lobby: signal(null),
         roomRun: signal(null),
         chartId: signal('stadium-rave'),
@@ -554,7 +558,8 @@ describe('the Stadium overlay in a party', () => {
             expect(rhythm.retryAudio).toHaveBeenCalledTimes(1);
             // A receptor tap is the service's gesture path (`press` retries).
             receptor.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-            expect(rhythm.press).toHaveBeenCalledWith('up');
+            // Judged at the event's own stamp (doc 72 section 4).
+            expect(rhythm.press).toHaveBeenCalledWith('up', expect.any(Number));
         });
 
         it('a refused count-in hides the count, not the reason', () => {
@@ -661,7 +666,8 @@ describe('the Stadium overlay in a party', () => {
             const top = $('.stage > .stage-top')!;
             expect(top.querySelector('section.party')).not.toBeNull();
             const lanes = top.querySelector('section.peers')!;
-            expect(lanes.getAttribute('aria-hidden')).toBe('true');
+            // Each preview is a named shake button now (doc 72 section 6).
+            expect(lanes.querySelector('button.peer')!.getAttribute('aria-label')).toMatch(/nudge\.shake/);
             expect($$('.peer').map(el => el.dataset['peer'])).toEqual(['peer-a', 'peer-b']);
             expect($('.peer .peer-name')!.textContent).toBe('Azurill');
 

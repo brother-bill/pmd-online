@@ -143,9 +143,11 @@ describe('the Key is a floor drop, never a purchase', () => {
         expect(key.floorLoot).toBe(true);
         expect(key.shopWeight, 'a Key you could buy is not a find').toBe(0);
         expect(FLOOR_LOOT_POOL).toContain(SEALED_KEY_ITEM_ID);
-        // The rarest weight the pool allows, alongside the tier-1 boxes.
+        // The rarest weight the pool allows, alongside the tier-1 boxes:
+        // weight 1, which is `floorLootPoolResolution` entries (2 since the
+        // Reviver Seed's half weight, owner 2026-11-04 — same share).
         const appearances = FLOOR_LOOT_POOL.filter(id => id === SEALED_KEY_ITEM_ID).length;
-        expect(appearances).toBe(1);
+        expect(appearances).toBe(BALANCE.reviverSeedSupply.floorLootPoolResolution);
         expect(appearances / FLOOR_LOOT_POOL.length).toBeLessThan(0.006);
     });
 

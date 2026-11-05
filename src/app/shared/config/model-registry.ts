@@ -83,6 +83,18 @@ function starterTent(id: `house_tent_${string}`, base: number): ModelRow {
 }
 
 /**
+ * A landscape model's slot (#3519): `scenery_<kind>`, tiered, its size and
+ * base already measured off the pilot's file (`models:tiers` output, desktop
+ * tier), but `placeholder` until the operator uploads its tiers. Shipping
+ * one is swapping `scenery(...)` for `shipped(...)` with the same numbers,
+ * plus its credit row. A placeholder slot draws nothing: the camp's scenery
+ * (`camp-scenery.config.ts`) has no drawing of its own to stand in.
+ */
+function scenery(kind: string, size: number, base: number): ModelRow {
+    return { ...shipped(`scenery_${kind}`, size, base), status: 'placeholder' };
+}
+
+/**
  * The forest camp's set dressing and its props (#3303, steps 5 and 6).
  * Every row is a placeholder until the operator uploads its model (Tripo3D)
  * and adds its credit row; shipping one is this one row's `status` and
@@ -246,6 +258,23 @@ export const MODEL_REGISTRY = {
     'chair_wood': tieredPlaceholder('chair_wood'),
     'lamp': tieredPlaceholder('lamp'),
     'bookshelf': tieredPlaceholder('bookshelf'),
+    // The landscape (#3519), one a kind (`SCENERY_KINDS`): the pilot's Tripo
+    // models, sized by their longest side in world units (a yard cell is 0.5).
+    'scenery_conifer_a': scenery('conifer_a', 3.6, 0.5),
+    'scenery_conifer_c': scenery('conifer_c', 3.0, 0.486),
+    'scenery_pine_small': scenery('pine_small', 2.0, 0.5),
+    'scenery_bush_round': scenery('bush_round', 1.1, 0.436),
+    'scenery_bush_leafy': scenery('bush_leafy', 1.2, 0.425),
+    'scenery_flower_bush': scenery('flower_bush', 1.0, 0.351),
+    'scenery_fern': scenery('fern', 0.8, 0.365),
+    'scenery_grass_clump': scenery('grass_clump', 0.55, 0.5),
+    'scenery_mushroom_cluster': scenery('mushroom_cluster', 0.5, 0.5),
+    'scenery_rock_mossy_a': scenery('rock_mossy_a', 0.9, 0.416),
+    'scenery_rock_mossy_b': scenery('rock_mossy_b', 1.3, 0.083),
+    'scenery_boulder': scenery('boulder', 1.7, 0.334),
+    'scenery_log_fallen': scenery('log_fallen', 2.2, 0.302),
+    'scenery_stump_small': scenery('stump_small', 0.75, 0.27),
+    'scenery_torch_post': scenery('torch_post', 1.5, 0.5),
 } as const satisfies Readonly<Record<string, ModelRow>>;
 
 export type ModelId = keyof typeof MODEL_REGISTRY;
@@ -285,6 +314,19 @@ export function flowerModelId(species: FlowerSpecies, stage: FlowerStage): strin
 /** A crop bed's slot at one stage (`asCrop().state.stage`): `crop_<crop>_<stage>`. */
 export function cropModelId(crop: CropId, stage: FlowerStage): string {
     return `crop_${crop}_${stage}`;
+}
+
+/** The landscape models the pilot made (#3519), each a `scenery_<kind>` slot. */
+export const SCENERY_KINDS = [
+    'conifer_a', 'conifer_c', 'pine_small', 'bush_round', 'bush_leafy', 'flower_bush', 'fern', 'grass_clump',
+    'mushroom_cluster', 'rock_mossy_a', 'rock_mossy_b', 'boulder', 'log_fallen', 'stump_small', 'torch_post',
+] as const;
+
+export type SceneryKind = typeof SCENERY_KINDS[number];
+
+/** A landscape model's slot: `scenery_<kind>`. */
+export function sceneryModelId(kind: SceneryKind): `scenery_${SceneryKind}` {
+    return `scenery_${kind}`;
 }
 
 /** A ground pickup's slot, by its material's item id: `pickup_<itemId>`. */

@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 5;
+const PINNED_GENERATOR_VERSION = 6;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -57,9 +57,13 @@ const PINNED: Record<string, number> = {
     // weight 2, so the pool grew by two entries and the item draws remapped
     // again — and back to the v2 picture, where only Sky Tower's draws crossed
     // a run boundary.
-    'tiny-woods@3#123456789': 3802828758,
+    // v6 (owner 2026-11-04): the Reviver Seed's loot weight halved, spelled
+    // by doubling every other row (pool 240 → 477), so the item draws
+    // remapped once more. Only `items` moved in the fingerprints: Tiny Woods
+    // and Sky Tower; Surrounded Sea's draws stayed inside their runs.
+    'tiny-woods@3#123456789': 3312070379,
     'surrounded-sea@1#-42': 2979869243,
-    'sky-tower@5#1592594996': 3889894900,
+    'sky-tower@5#1592594996': 2387860825,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

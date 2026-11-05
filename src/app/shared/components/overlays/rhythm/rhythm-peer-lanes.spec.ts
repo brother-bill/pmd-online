@@ -209,23 +209,57 @@ describe('RhythmPeerLanesComponent', () => {
         expect($('section')).toBeNull();
     });
 
-    it('draws a strip per dancer, bounded and in order, hidden from the accessibility tree', () => {
+    it('draws a strip per dancer, bounded and in order, each a named shake button', () => {
         render([SELF, row('a', { score: 300, combo: 7 }), row('b', { name: null }), row('c'), row('d')]);
 
-        const section = $('section.peers')!;
-        expect(section.getAttribute('aria-hidden')).toBe('true');
         // Not a live region, and nothing inside it is either.
         expect($$('[aria-live], [role]')).toEqual([]);
         expect($$('.peer').map(el => el.dataset['peer'])).toEqual(['a', 'b', 'c']);
+        // Each preview is a real button with a name (doc 72 section 6); what it
+        // draws is decoration, hidden from the accessibility tree.
+        for (const peer of $$('.peer')) {
+            expect(peer.tagName).toBe('BUTTON');
+            expect(peer.getAttribute('aria-label')).toMatch(/^story\.rhythm\.nudge\.shake/);
+            expect(peer.querySelector('.peer-line')!.getAttribute('aria-hidden')).toBe('true');
+            expect(peer.querySelector('.track')!.getAttribute('aria-hidden')).toBe('true');
+        }
+        expect($('button.cheer')!.getAttribute('aria-label')).toBe('story.rhythm.nudge.cheerLabel');
 
         const [a, b] = $$('.peer');
         expect(a!.querySelector('.peer-name')!.textContent).toBe('Name-a');
         expect(a!.querySelector('.peer-stats')!.textContent).toBe('story.rhythm.party.stats{"score":300,"combo":7}');
         expect(b!.querySelector('.peer-name')!.textContent).toBe('story.rhythm.party.unnamed');
-        // Four lanes each, named by position and glyph.
-        expect(Array.from(a!.querySelectorAll('.lane')).map(el => el.textContent!.trim())).toEqual(
-            RHYTHM_LANES.map(lane => LANE_GLYPH[lane]),
-        );
+        // Four lanes each, in lane order, each with its arrow.
+        expect(Array.from(a!.querySelectorAll<HTMLElement>('.lane')).map(el => el.dataset['lane'])).toEqual([
+            ...RHYTHM_LANES,
+        ]);
+        expect(a!.querySelectorAll('.lane app-rhythm-arrow').length).toBe(4);
+    });
+
+    it('turns a click into a shake of that dancer, and the cheer into a cheer', () => {
+        const shakes: string[] = [];
+        let cheers = 0;
+        fixture.componentInstance.shake.subscribe(id => shakes.push(id));
+        fixture.componentInstance.cheer.subscribe(() => cheers++);
+        render([SELF, row('a'), row('b')]);
+        $$('.peer')[1]!.click();
+        $('button.cheer')!.click();
+        expect(shakes).toEqual(['b']);
+        expect(cheers).toBe(1);
+    });
+
+    it('marks the pad target, a cooling preview, and the latest judgement live', () => {
+        fixture.componentRef.setInput('target', 'b');
+        fixture.componentRef.setInput('cooling', new Set(['a']));
+        // Note 8 is at 9 s; at 9.4 s that hit is fresh.
+        render([SELF, row('a'), row('b')], new Map([['a', [{ note: 8, judgement: 'great' as const }]]]), 9_400);
+        const [a, b] = $$('.peer');
+        expect(b!.dataset['target']).toBe('true');
+        expect(a!.dataset['target']).toBeUndefined();
+        expect(a!.getAttribute('aria-disabled')).toBe('true');
+        expect(b!.getAttribute('aria-disabled')).toBeNull();
+        expect(a!.querySelector('.peer-judge')!.textContent!.trim()).toBe('story.rhythm.ui.judge.great');
+        expect(b!.querySelector('.peer-judge')).toBeNull();
     });
 
     it('asks the party who is still in it', () => {

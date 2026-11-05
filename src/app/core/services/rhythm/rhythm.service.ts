@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, isDevMode, signal, untracked } from '@angular/core';
 import { canonicalHash } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -7,20 +7,37 @@ import {
     DEFAULT_CHART_ID,
     RHYTHM,
     RHYTHM_RULES_VERSION,
+    rhythmSong,
     type RhythmLane,
 } from '../../../shared/config/rhythm.config';
+import type { RhythmNudgeAct, RhythmNudgeReceived } from '../../../shared/lib/minigames/rhythm/rhythm-nudge';
 import { activeGamepad } from '../../../shared/lib/input/gamepad-poll';
 import {
     beatmapUrl,
+    chartBeatMs,
     clipBeatmap,
     parseBeatmap,
     type Beatmap,
 } from '../../../shared/lib/minigames/rhythm/beatmap';
 import {
+    AudioClockFilter,
+    heardMs,
+    summarizeDrift,
+    type DriftSample,
+} from '../../../shared/lib/minigames/rhythm/rhythm-clock';
+import { AudioGraphService } from '../audio-graph/audio-graph.service';
+import { RhythmCalibrationService } from './rhythm-calibration.service';
+import { environment } from '../../../../environments/environment';
+import {
     NO_LANES_HELD,
     laneStateFromPad,
     quitHeldOnPad,
     risingEdges,
+    NO_NUDGES_HELD,
+    nudgeEdges,
+    nudgeStateFromPad,
+    type NudgeHeld,
+    type RhythmPadNudge,
     type LaneHeld,
 } from '../../../shared/lib/minigames/rhythm/rhythm-input';
 import {
@@ -152,7 +169,39 @@ export class RhythmService {
     private readonly trans = inject(TranslationService);
     private readonly session = inject(RhythmSessionService);
     private readonly clock = inject(RHYTHM_CLOCK);
+    private readonly graph = inject(AudioGraphService);
+    private readonly calibration = inject(RhythmCalibrationService);
     private readonly sync = BALANCE.stadiumSync;
+    /**
+     * The smoothed song clock through the element's readings (doc 72 §4):
+     * notes are drawn and presses judged on it, never on a raw `currentTime`.
+     */
+    private readonly audioClock = new AudioClockFilter();
+    /** The playback rate last asked of the synced element (drift nudges), for the clock's slope. */
+    private audioRate = 1;
+    /** Solo: when the count-in ended and the music was asked to start; null before. */
+    private musicAskedAt: number | null = null;
+    /** Solo: the start to 0 has landed, so the element's position is this run's. */
+    private musicPlaying = false;
+    /** Solo: the start was refused or failed — the run plays on the wall clock. */
+    private musicFallback = false;
+    /**
+     * Solo, on fallback: the wall clock continues from this song position at
+     * this `performance.now()`, so falling back never jumps the notes.
+     */
+    private wallFrom: { perfMs: number; songMs: number } | null = null;
+    /** Solo: the last raw element reading, and when it last moved — a stall detector. */
+    private lastRaw = Number.NaN;
+    private lastAdvanceAt = 0;
+    /** Solo: the clock's last answer, where a fallback continues from. */
+    private lastClockMs = 0;
+    /** Solo: a seek to bring recovered music back to the run is in flight. */
+    private reseeking = false;
+    /** The drift log (doc 72 §4): one sample per beat crossed while the audio clock runs. */
+    private drift: DriftSample[] = [];
+    private lastBeat = Number.NEGATIVE_INFINITY;
+    /** The context clock and the raw element reading at the first audio sample, for the witness column. */
+    private contextAnchor: { contextMs: number; elementMs: number } | null = null;
 
     private machine: RhythmMachine | null = null;
     private frame: number | null = null;
@@ -230,6 +279,22 @@ export class RhythmService {
     readonly peerHits: () => ReadonlyMap<string, readonly RhythmHit[]> = this.session.peerHits;
     /** Is this dancer in our party room right now (`RhythmSessionService.isPartyMate`)? */
     readonly isPartyMate = (peerId: string): boolean => this.session.isPartyMate(peerId);
+    /** The last shake or cheer a dancer sent us (doc 72 §6). Cosmetic. */
+    readonly nudge: () => RhythmNudgeReceived | null = this.session.nudge;
+    private readonly _padNudge = signal<{ id: number; action: RhythmPadNudge } | null>(null);
+    /** The last shoulder-button nudge pressed on the pad, for the overlay to act on. */
+    readonly padNudge = this._padNudge.asReadonly();
+    private padNudgeId = 0;
+    private padNudgeState: NudgeHeld = NO_NUDGES_HELD;
+    /** Shake one dancer's screen, or cheer the floor; false when nothing was sent (cooldown, no run). */
+    sendNudge(act: RhythmNudgeAct, peerId?: string): boolean {
+        if (!this.running()) return false;
+        return this.session.sendNudge(act, peerId);
+    }
+    /** Ms until `act` (at `peerId`) is off cooldown, 0 when it is ready. */
+    nudgeWaitMs(act: RhythmNudgeAct, peerId?: string): number {
+        return Math.max(0, this.session.nudgeReadyAt(act, peerId) - this.session.nudgeNow());
+    }
     /**
      * A synchronized run holds the music: the club must not restart its
      * ambience over a synced start or a recovery seek.
@@ -478,6 +543,16 @@ export class RhythmService {
         // on frame one: the edge is re-armed here, not carried over.
         this.padQuitDown = quitHeldOnPad(activeGamepad());
         this.musicStarted = false;
+        this.musicAskedAt = null;
+        this.musicPlaying = false;
+        this.musicFallback = false;
+        this.wallFrom = null;
+        this.lastRaw = Number.NaN;
+        this.lastClockMs = 0;
+        this.reseeking = false;
+        this.resetClock();
+        // Warm the track during the count-in, so the start costs a seek, not a fetch.
+        void this.music.prepareSynced(chart.track);
         this.settling = false;
         this.runStartedAt = this.now();
         this._songMs.set(-RHYTHM.leadInMs);
@@ -492,7 +567,7 @@ export class RhythmService {
      * A lane press from the keyboard. The pad's presses come from the loop's
      * own polling — see `rhythm-input.ts` for why the two differ.
      */
-    press(lane: RhythmLane): void {
+    press(lane: RhythmLane, atPerfMs?: number): void {
         // A refused start is waiting for exactly this: a local gesture.
         if (this.synced?.blocked) {
             this.retryAudio();
@@ -501,7 +576,38 @@ export class RhythmService {
         if (!this.machine || !this.running()) return;
         // Judging is paused while the shared audio is stalled or re-seeking.
         if (this.synced && !this.judgingLive()) return;
-        this.judge(this.machine.press(lane, this._songMs()));
+        this.judge(this.machine.press(lane, this.songAt(atPerfMs)));
+    }
+
+    /**
+     * The song position at an input's own timestamp (`Event.timeStamp`, the
+     * `performance.now()` clock), so a key is judged when it was pressed and
+     * not on the next frame. Falls back to the frame's reading when the audio
+     * clock is not running (the count-in, a wall-clock fallback) or the stamp
+     * is not on this clock (a spec's fake clock).
+     */
+    private songAt(atPerfMs: number | undefined): number {
+        const frame = this._songMs();
+        if (atPerfMs === undefined || !this.audioClock.ready || this.musicFallback) return frame;
+        const now = this.clock.now();
+        // A stamp from another clock, or from long ago, is not a time to judge at.
+        if (!(atPerfMs <= now + 1 && atPerfMs >= now - 250)) return frame;
+        const at = this.heard(this.audioClock.at(atPerfMs));
+        return Number.isFinite(at) ? at : frame;
+    }
+
+    /** Element position → what the player hears: output latency and calibration taken off. */
+    private heard(elementMs: number): number {
+        return heardMs(elementMs, this.graph.outputLatencyMs(), this.calibration.offsetMs());
+    }
+
+    /**
+     * The drift log for the last run: per beat, the clock against the chart's
+     * beat grid, plus its summary. Read by `__pmdTestApi.rhythmDrift()` and
+     * printed every few beats in dev builds.
+     */
+    driftReport(): { samples: readonly DriftSample[]; summary: ReturnType<typeof summarizeDrift> } {
+        return { samples: this.drift, summary: summarizeDrift(this.drift) };
     }
 
     /**
@@ -593,9 +699,12 @@ export class RhythmService {
     async loadChart(chartId: string): Promise<Beatmap> {
         const cached = this.charts.get(chartId);
         if (cached) return cached;
+        // The registry row says which difficulty a run plays (doc 72); a chart
+        // with no row yet plays its normal one.
+        const difficulty = rhythmSong(chartId)?.difficulty ?? 'normal';
         const response = await fetch(beatmapUrl(chartId));
         if (!response.ok) throw new Error(`beatmap ${chartId}: HTTP ${response.status}`);
-        const chart = parseBeatmap(await response.json(), chartId);
+        const chart = parseBeatmap(await response.json(), chartId, difficulty);
         this.charts.set(chartId, chart);
         return chart;
     }
@@ -657,6 +766,14 @@ export class RhythmService {
         }
         this.padState = pad;
 
+        // The shoulders are the nudges (doc 72 §6). Handed to the overlay,
+        // which knows whose preview is targeted; never judged, never scored.
+        const nudges = nudgeStateFromPad(gamepad);
+        for (const action of nudgeEdges(this.padNudgeState, nudges)) {
+            this._padNudge.set({ id: ++this.padNudgeId, action });
+        }
+        this.padNudgeState = nudges;
+
         this._notes.set(machine.activeNotes(songMs));
         const snapshot = machine.snapshot();
         this._snapshot.set(snapshot);
@@ -674,20 +791,147 @@ export class RhythmService {
      * frame, and a browser that reports nothing at all.
      */
     private readClock(chart: Beatmap): number {
-        const wall = this.now() - this.runStartedAt - RHYTHM.leadInMs;
+        const now = this.now();
+        const wall = now - this.runStartedAt - RHYTHM.leadInMs;
         if (wall < 0) return wall;
 
         if (!this.musicStarted) {
             this.musicStarted = true;
-            // stop() first: MusicService no-ops a play() of the track already
-            // looping as club ambience, and the run needs it from the top.
-            void this.music.stop();
-            this.music.play(chart.track, { loop: false });
-            return 0;
+            this.musicAskedAt = now;
+            // The stall detector's grace runs from the ask: an element that
+            // never moves after it is a stall from the start.
+            this.lastAdvanceAt = now;
+            // From the top, on the element the club's ambience is already
+            // using when it is this track (a seek, not a new fetch), and with
+            // the result in hand: a refusal is a wall-clock run, not a guess.
+            const token = this.runToken;
+            void this.music.startSynced(chart.track, () => 0).then(result => {
+                if (token !== this.runToken) return;
+                if (result === 'playing') this.musicPlaying = true;
+                else if (result !== 'superseded') this.musicFallback = true;
+            });
         }
-        if (this.music.current() !== chart.track) return wall;
-        const position = this.music.positionMs();
-        return position === null ? wall : position;
+        if (this.wallFrom) return this.followWall(chart, now);
+        const grace = BALANCE.stadiumClock.audioStartGraceMs;
+        // Only once the seek to 0 has landed: until then the element may still
+        // be the club's ambience, minutes into its loop.
+        const position =
+            this.musicPlaying && this.music.current() === chart.track ? this.music.positionMs() : null;
+        if (position !== null && !this.musicFallback) {
+            if (position !== this.lastRaw) {
+                if (!Number.isNaN(this.lastRaw)) this.lastAdvanceAt = now;
+                this.lastRaw = position;
+            }
+            // An element that says it is playing but does not move (no
+            // device, a fetch that never arrives, a stall mid-song) holds the
+            // notes for the grace, then hands the run to the wall clock from
+            // where it stands — never a frozen song.
+            if (now - this.lastAdvanceAt <= grace) {
+                const smoothed = this.audioClock.sample(position, now, 1);
+                this.logDrift(chart, smoothed, position);
+                this.lastClockMs = this.heard(smoothed);
+                return this.lastClockMs;
+            }
+            return this.fallBackToWall(now, this.lastClockMs);
+        }
+        // Asked, not yet playing: hold the clock where the audio will begin,
+        // rather than letting the wall clock run notes past a silent song. A
+        // start that never comes (refused, muted tab) falls back to the wall
+        // clock, continuing from where the hold left off.
+        const waited = now - (this.musicAskedAt ?? now);
+        const hold = Math.min(this.heard(0), wall);
+        if (!this.musicFallback && waited < grace) {
+            this.lastClockMs = hold;
+            return hold;
+        }
+        return this.fallBackToWall(now, hold);
+    }
+
+    /**
+     * Solo, on the wall clock. If the music starts moving again (a stall
+     * that recovered, a late fetch), it is seeked to where the run now is and
+     * the audio clock takes over again; until then the wall clock runs.
+     */
+    private followWall(chart: Beatmap, now: number): number {
+        const from = this.wallFrom!;
+        const songMs = from.songMs + (now - from.perfMs);
+        const raw = this.musicPlaying && this.music.current() === chart.track ? this.music.positionMs() : null;
+        if (raw !== null && raw !== this.lastRaw && !this.reseeking) {
+            this.reseeking = true;
+            const token = this.runToken;
+            const elementAt = () => {
+                const at = from.songMs + (this.now() - from.perfMs);
+                return at + (at - this.heard(at));
+            };
+            void this.music.seekSynced(elementAt).then(result => {
+                if (token !== this.runToken) return;
+                this.reseeking = false;
+                if (result !== 'playing') {
+                    this.lastRaw = this.music.positionMs() ?? this.lastRaw;
+                    return;
+                }
+                this.wallFrom = null;
+                this.musicFallback = false;
+                this.lastRaw = Number.NaN;
+                this.lastAdvanceAt = this.now();
+            });
+        }
+        return songMs;
+    }
+
+    /** Solo: from here on the run is timed by the wall clock, continuing from `songMs`. */
+    private fallBackToWall(now: number, songMs: number): number {
+        this.musicFallback = true;
+        this.wallFrom = { perfMs: now, songMs };
+        if (isDevMode() || environment.debugHooks) {
+            console.info(`[rhythm-drift] the music is not advancing; wall clock from ${Math.round(songMs)} ms`);
+        }
+        return songMs;
+    }
+
+    private resetClock(): void {
+        this.audioClock.reset();
+        this.audioRate = 1;
+        this.drift = [];
+        this.lastBeat = Number.NEGATIVE_INFINITY;
+        this.contextAnchor = null;
+    }
+
+    /**
+     * One drift-log sample per beat the clock crosses (doc 72 §4): the beat's
+     * chart time, the smoothed clock and the raw element on the frame it was
+     * crossed, and the AudioContext's own clock projected from the first
+     * sample — an independent witness that the element is not drifting.
+     */
+    private logDrift(chart: Beatmap, smoothedMs: number, rawMs: number): void {
+        if (chart.offsetMs === undefined || !chart.beatMs) return;
+        const contextNow = this.graph.contextTimeMs();
+        if (!this.contextAnchor && contextNow !== null) this.contextAnchor = { contextMs: contextNow, elementMs: rawMs };
+        const beat = Math.floor((smoothedMs - chart.offsetMs) / chart.beatMs);
+        if (beat <= this.lastBeat || beat < 0) return;
+        const first = this.lastBeat === Number.NEGATIVE_INFINITY;
+        this.lastBeat = beat;
+        if (first) return;
+        const expectedMs = chartBeatMs(chart, beat);
+        if (expectedMs === null) return;
+        const anchor = this.contextAnchor;
+        const sample: DriftSample = {
+            beat,
+            expectedMs,
+            clockMs: smoothedMs,
+            rawMs,
+            contextMs: anchor && contextNow !== null ? anchor.elementMs + (contextNow - anchor.contextMs) : null,
+        };
+        this.drift.push(sample);
+        const every = BALANCE.stadiumClock.driftLogEveryBeats;
+        if ((isDevMode() || environment.debugHooks) && beat % every === 0) {
+            const sum = summarizeDrift(this.drift);
+            console.info(
+                `[rhythm-drift] beat ${beat} expected ${expectedMs.toFixed(1)} clock ${smoothedMs.toFixed(1)} ` +
+                    `raw ${rawMs.toFixed(1)} ctx ${sample.contextMs?.toFixed(1) ?? '-'} | ` +
+                    `median ${sum.medianMs.toFixed(1)} max ${sum.maxAbsMs.toFixed(1)} trend ${sum.trendMsPerMin.toFixed(2)} ms/min`,
+            );
+        }
     }
 
     private now(): number {
@@ -747,6 +991,8 @@ export class RhythmService {
                 break;
         }
 
+        this.resetClock();
+        this.musicFallback = false;
         this.synced = {
             runId: entry.run.runId,
             audioStarted: false,
@@ -935,12 +1181,17 @@ export class RhythmService {
                 void this.beginAudio(this.runToken);
                 return null;
             }
-            this.music.setSyncedRate(1);
+            this.audioRate = 1;
         } else {
-            this.music.setSyncedRate(correction.rate);
+            this.audioRate = correction.rate;
         }
+        this.music.setSyncedRate(this.audioRate);
         this.syncedStatus(drift);
-        return position;
+        // Drift is steered on the raw element; notes and presses run on the
+        // smoothed, heard clock (doc 72 §4).
+        const smoothed = this.audioClock.sample(position, now, this.audioRate);
+        this.logDrift(chart, smoothed, position);
+        return this.heard(smoothed);
     }
 
     /**

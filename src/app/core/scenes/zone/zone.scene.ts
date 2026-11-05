@@ -95,6 +95,9 @@ export class ZoneScene extends DistrictScene {
     }
 
     protected override async onDistrictCreate(): Promise<void> {
+        // E / Space / pad X reach the sign and the residents; a map only
+        // hears them once it installs them (owner 2026-11-04).
+        this.installStationInput();
         // Camera bounds centre a narrow painting; the uncovered side bands are a dim matte.
         this.cameras.main.setBackgroundColor('#0a0c14');
         const row = this.row;

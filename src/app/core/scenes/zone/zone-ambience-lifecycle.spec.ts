@@ -33,6 +33,8 @@ function harness() {
         worldArt: { below: { setVisible: visible } },
         effectiveReducedMotion: prefersReducedMotion,
         registerLightingArt: register, mountDistrictAmbience: ambience, createStations: stations,
+        // The interact keys are the base's, proved in zone-interact-input.spec.ts.
+        installStationInput: vi.fn(),
         // The base's shutdown belongs to its own specs; invoke this hook with inert visit resources.
         lightingVisit: { cancel: vi.fn() }, stationNpcs: new Map(), stationSitters: new Map(),
         swappableKeepers: new Set(), districtLabels: new Set(), clearInteractables: vi.fn(),

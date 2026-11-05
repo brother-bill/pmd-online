@@ -75,7 +75,8 @@ import {
 import { RegistryService } from '../../services/registry/registry.service';
 import { resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
-import { startPartyRun } from './party-run-start';
+import { startPartyRun, type PartyRunResume } from './party-run-start';
+import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../services/party/mission-plan-answer';
 import { HUB_BGM, STORY_BGM } from '../../../shared/config/music-registry';
 import {
@@ -213,6 +214,7 @@ import { SQUARE_SLEEPER_KEY, SquareSleeper } from './square-sleeper';
 import {
     CRACKED_BELL_BEAT,
     OLD_WELL_LISTED_BEAT,
+    OLD_WELL_POINT,
     OLD_WELL_REMEMBERED_BEAT,
     crackedBellHangs,
     mountCrackedBell,
@@ -477,7 +479,7 @@ export class HubWorldScene extends DistrictScene {
      * (doc 68 §2.6), this visit's. Absent before day 1 and after day 7.
      */
     private jirachiSleeper?: SquareSleeper;
-    /** The Old Well on the crossroads stone (`square-old-well.ts`), and the look it was drawn for. */
+    /** The Old Well in the plaza's corner (`square-old-well.ts`), and the look it was drawn for. */
     private oldWell?: Phaser.GameObjects.Image;
     private oldWellLook?: OldWellLook;
     /** Ho-Oh's cracked bell on the well's post (`square-old-well.ts`), once hung. */
@@ -1108,7 +1110,8 @@ export class HubWorldScene extends DistrictScene {
             title: this.storyText(`${def.keyBase}.name`),
             body: this.storyText(`${def.keyBase}.soon`),
             confirmLabel: this.storyText('story.square.soon.ok'),
-            cancelLabel: this.storyText('story.square.soon.close'),
+            // A notice: OK, the frame's X and Escape close it; no footer Close.
+            notice: true,
         };
         this.openSimpleDialog(ConfirmDialogComponent, data);
     }
@@ -2756,7 +2759,7 @@ export class HubWorldScene extends DistrictScene {
         // Jirachi sleeps on the crossroads stone while the Week runs, which
         // includes the entry whose day-scene just put it there.
         if (alive()) void this.refreshJirachiSleeper();
-        // The Old Well on the stone: gray from Team Alakazam's map, its colour back on day 7.
+        // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
         // Movement 3's two weathers, rain or sun by game day, until the Clash.
         if (alive()) void this.refreshSquareWeather();
@@ -3028,9 +3031,10 @@ export class HubWorldScene extends DistrictScene {
                 case 'act2.old-well': {
                     // A2-5d (doc 68 §2.7): the act finale, then the act card (§3.6).
                     const keptBellPromise = (await this.storyState.getChoice(BELL_CHOICE_ID)) === 'ask';
+                    // The scene pans to the well: draw it first (the entry's own refresh runs after the beat).
+                    await this.refreshOldWell();
                     if (!alive()) return null;
-                    const stone = this.crossroadsStone();
-                    const reply = await this.playAct2Square(null, ctx => playOldWell(ctx, { stone, keptBellPromise }), script);
+                    const reply = await this.playAct2Square(null, ctx => playOldWell(ctx, { well: OLD_WELL_POINT, keptBellPromise }), script);
                     if (!alive()) return null;
                     if (reply) await this.storyState.setChoice(WELL_REPLY_CHOICE.id, reply);
                     // The well's first visit: the Charter row's own beat.
@@ -3278,8 +3282,10 @@ export class HubWorldScene extends DistrictScene {
                     // A4-7d: Ho-Oh's cracked bell at the Old Well, only for a
                     // save that took the ember; recorded either way.
                     const tookEmber = (await this.storyState.getChoice('faraway-ember')) === 'take';
+                    // The scene pans to the well and its bell: draw them first.
+                    if (tookEmber) await this.refreshOldWell();
                     if (!alive()) return null;
-                    if (tookEmber) await this.playAct2Square(null, ctx => playWell(ctx), script, ACT4_SQUARE_DEX_NOS);
+                    if (tookEmber) await this.playAct2Square(null, ctx => playWell(ctx, { well: OLD_WELL_POINT }), script, ACT4_SQUARE_DEX_NOS);
                     await this.recordStoryBeat(due, beat);
                     return tookEmber ? beat : null;
                 }
@@ -3956,8 +3962,12 @@ export class HubWorldScene extends DistrictScene {
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
     private async launchFrozenRun(def: DungeonDef, state: PmdRunState): Promise<void> {
         this.run.startRun(def, state.runSeed);
-        // A story descent resumes as one (doc 68 §3.9): capped again by the beat still due.
-        this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
+        // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
+        // was parked as, never whatever beat the director has due now — a
+        // full-depth run parked at B77F stays full depth when the Keeper's
+        // beat falls due meanwhile (`parkedDescentBeat`, owner 2026-11-04).
+        const descentBeat = parkedDescentBeat(state, await this.storyDirector.bossBeatAt(def.id));
+        this.run.applyStoryDescent(descentBeat);
         const resumeFloor = Math.min(state.floorNumber, this.run.totalFloors());
         this.run.setResume({
             floor: resumeFloor,
@@ -3972,8 +3982,10 @@ export class HubWorldScene extends DistrictScene {
             restedBellyBonus: state.restedBellyBonus,
         });
         // The same negotiation as a fresh start: the cap is asked again of
-        // whoever is here now, never read back from the parked run.
-        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor });
+        // whoever is here now, never read back from the parked run. The
+        // descent is not: it is the parked run's, and the starter's word
+        // carries it so every member walks the same floors (doc 71 §16.1).
+        if (this.session.isActive()) await this.startPartyRun(def.id, { floor: resumeFloor, descentBeat });
         void this.changeScene();
     }
 
@@ -4287,7 +4299,7 @@ export class HubWorldScene extends DistrictScene {
      * the starter gets an inline, keyboard/gamepad/screen-reader operable
      * choice and only that story enters the plan.
      */
-    private startPartyRun(dungeonId: string, resume?: { floor: number }): Promise<void> {
+    private startPartyRun(dungeonId: string, resume?: PartyRunResume): Promise<void> {
         return startPartyRun(
             {
                 session: this.session,

@@ -10,6 +10,8 @@ import { SaveSlotsDevRowComponent } from './save-slots-dev-row.component';
 import { UnstuckRowComponent } from '../../overlays/dungeon-hud-overlay/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
+import { RhythmCalibrationService } from '../../../../core/services/rhythm/rhythm-calibration.service';
+import { BALANCE } from '../../../config/balance.config';
 import { UiSettingsService, type ReadLogAloud } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
@@ -120,6 +122,26 @@ import {
                     (input)="onSfx($event)" />
                 <span class="pct" aria-hidden="true">{{ pct(settings.sfx()) }}%</span>
             </div>
+
+            <!-- The Stadium's audio delay (doc 72 §4), per device: a headset
+                 or a TV that plays the music late makes every arrow look
+                 early, and this holds the arrows back to match. -->
+            <div class="row">
+                <label for="rhythm-timing">{{ t('story.settings.audio.rhythmTiming') }}</label>
+                <input
+                    id="rhythm-timing"
+                    type="range"
+                    libGameRange
+                    [min]="rhythmTimingMin"
+                    [max]="rhythmTimingMax"
+                    [step]="rhythmTimingStep"
+                    [value]="rhythmCalibration.offsetMs()"
+                    [attr.aria-valuetext]="rhythmTimingText()"
+                    aria-describedby="rhythm-timing-hint"
+                    (input)="onRhythmTiming($event)" />
+                <span class="pct" aria-hidden="true">{{ rhythmTimingText() }}</span>
+            </div>
+            <p id="rhythm-timing-hint" class="chat-hint">{{ t('story.settings.audio.rhythmTimingHint') }}</p>
 
             <h2 class="title controls-title">{{ t('story.settings.interface.title') }}</h2>
 
@@ -663,6 +685,10 @@ export class AudioSettingsDialogComponent {
     protected readonly inputDevice = inject(InputDeviceService);
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly settings = inject(AudioSettingsService);
+    protected readonly rhythmCalibration = inject(RhythmCalibrationService);
+    protected readonly rhythmTimingMin = BALANCE.stadiumClock.calibrationMinMs;
+    protected readonly rhythmTimingMax = BALANCE.stadiumClock.calibrationMaxMs;
+    protected readonly rhythmTimingStep = BALANCE.stadiumClock.calibrationStepMs;
     protected readonly uiSettings = inject(UiSettingsService);
     protected readonly devSettings = inject(DebugToolsService);
     protected readonly chat = inject(ChatService);
@@ -982,6 +1008,17 @@ export class AudioSettingsDialogComponent {
 
     protected onMusic(event: Event): void {
         this.settings.setMusic(this.read(event));
+    }
+
+    /** "+20 ms" / "0 ms": a method, like `scaleValueText`, so a language switch re-reads it. */
+    protected rhythmTimingText(): string {
+        const ms = this.rhythmCalibration.offsetMs();
+        return this.trans.instant('story.settings.audio.rhythmTimingValue', { ms: ms > 0 ? `+${ms}` : String(ms) }) as string;
+    }
+
+    protected onRhythmTiming(event: Event): void {
+        const value = Number((event.target as HTMLInputElement).value);
+        this.rhythmCalibration.set(value);
     }
 
     protected onSfx(event: Event): void {

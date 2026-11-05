@@ -804,7 +804,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 12,
+    version: 13,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -927,6 +927,11 @@ export const pmdRunStateSchema = {
             }, required: ['id', 'money', 'goods', 'members'],
         },
         collapseSettlementId: { type: 'string', maxLength: 64 },
+        /** The story descent a parked run is (v13, doc 68 §3.9): its boss
+         *  beat, or null for full depth. Absent = parked before it. */
+        storyDescentBeat: {
+            type: ['string', 'null'],
+        },
         updatedAt: {
             type: 'string',
         },

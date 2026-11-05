@@ -19,8 +19,8 @@
  * tier below one that is not there.
  *
  * Run (from apps/pmd-online):
- *   pnpm run models:tiers -- derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only <tier>] [--out <dir>]
- *   pnpm run models:tiers -- upload [--live]
+ *   pnpm run models:tiers derive <master.glb> <id> [--small] [--textures ktx2|webp] [--only <tier>] [--out <dir>]
+ *   pnpm run models:tiers upload [--live]
  *
  * - `<id>` is the model's `MODEL_REGISTRY` id; the row needs `tiered: true`
  *   and, to be fetched at all, `status: 'shipped'` and its credit row.

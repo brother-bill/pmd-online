@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import type { RhythmParticipantRow } from '../../../../core/services/rhythm/rhythm-session.service';
@@ -7,6 +8,7 @@ import { LANE_GLYPH, RHYTHM_LANES, type RhythmLane } from '../../../config/rhyth
 import type { BeatmapNote } from '../../../lib/minigames/rhythm/beatmap';
 import type { RhythmJudgement } from '../../../lib/minigames/rhythm/rhythm-scoring';
 import type { RhythmHit } from '../../../lib/minigames/rhythm/rhythm-sync';
+import { RhythmArrowComponent } from './rhythm-arrow.component';
 
 /** One judged note of somebody else's, placed on their preview lane. */
 export interface PeerPip {
@@ -30,6 +32,30 @@ export interface PeerLaneView {
     /** Their running score and combo, the board's compact line. */
     stats: string;
     lanes: readonly PeerLaneColumn[];
+    /** Their latest judgement still inside the preview window, shown live as a word. */
+    last: RhythmJudgement | null;
+}
+
+const JUDGE_KEY: Readonly<Record<RhythmJudgement, string>> = {
+    perfect: 'story.rhythm.ui.judge.perfect',
+    great: 'story.rhythm.ui.judge.great',
+    good: 'story.rhythm.ui.judge.good',
+    miss: 'story.rhythm.ui.judge.miss',
+};
+
+/** The judgement of the latest note a dancer was judged on, while it is under a second old. */
+export function latestJudgement(
+    hits: readonly RhythmHit[],
+    notes: readonly BeatmapNote[],
+    songMs: number,
+    freshMs = 1_000,
+): RhythmJudgement | null {
+    let best: RhythmHit | null = null;
+    for (const hit of hits) if (!best || hit.note > best.note) best = hit;
+    if (!best) return null;
+    const note = notes[best.note];
+    if (!note || songMs - note.timeMs > freshMs) return null;
+    return best.judgement;
 }
 
 /**
@@ -112,10 +138,12 @@ export function peerLanePips(
  * (angular.json `anyComponentStyle`). The board (`RhythmPartyPanelComponent`)
  * still lists everybody.
  *
- * `aria-hidden`, and announces nothing: the board's rows already carry a
- * sentence per dancer for a screen reader, and these lanes are never the
- * only cue for anything — the player's own judgement and the live region do
- * not change. Not colour-only either (1.4.1): a judgement is a SHAPE (a
+ * Each preview is also a control (doc 72 §6): a `libGameBtn` named "Shake
+ * <name>'s screen", beside one Cheer button, and the overlay turns them into
+ * a nudge. Their drawn contents stay `aria-hidden` and announce nothing: the
+ * board's rows already carry a sentence per dancer for a screen reader, and
+ * these lanes are never the only cue for anything — the player's own
+ * judgement and the live region do not change. Not colour-only either (1.4.1): a judgement is a SHAPE (a
  * diamond for perfect, a dot for great, a ring for good, a cross for a miss)
  * before it is a colour, and a lane is its position and its `LANE_GLYPH`.
  *
@@ -131,20 +159,37 @@ export function peerLanePips(
     selector: 'app-rhythm-peer-lanes',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective, RhythmArrowComponent],
     template: `
         @if (views().length > 0) {
-            <section class="peers" aria-hidden="true">
-                @for (peer of views(); track peer.peerId) {
-                    <div class="peer" [attr.data-peer]="peer.peerId">
-                        <p class="peer-line">
+            <section class="peers">
+                @for (peer of views(); track peer.peerId; let slot = $index) {
+                    <!-- A friend's preview IS the shake button (doc 72 §6):
+                         click or tap it, press its number, or pick it with
+                         LB/RB and press RT. A click, not a pointerdown: this
+                         is not judged on a frame. -->
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="ghost"
+                        class="peer"
+                        [attr.data-peer]="peer.peerId"
+                        [attr.data-target]="target() === peer.peerId ? 'true' : null"
+                        [attr.data-cooling]="cooling().has(peer.peerId) ? 'true' : null"
+                        [attr.aria-disabled]="cooling().has(peer.peerId) ? 'true' : null"
+                        [attr.aria-label]="t('story.rhythm.nudge.shake', { name: peer.name })"
+                        (click)="shake.emit(peer.peerId)"
+                    >
+                        <span class="peer-line" aria-hidden="true">
+                            <span class="slot">{{ slot + 1 }}</span>
                             <span class="peer-name">{{ peer.name }}</span>
                             <span class="peer-stats">{{ peer.stats }}</span>
-                        </p>
-                        <div class="track">
+                        </span>
+                        <span class="track" aria-hidden="true">
                             @for (column of peer.lanes; track column.lane) {
-                                <div class="lane" [attr.data-lane]="column.lane">
-                                    <span class="lane-glyph">{{ column.glyph }}</span>
-                                    <div class="rail">
+                                <span class="lane" [attr.data-lane]="column.lane">
+                                    <app-rhythm-arrow class="lane-glyph" [lane]="column.lane" />
+                                    <span class="rail">
                                         @for (pip of column.pips; track pip.note) {
                                             <span
                                                 class="pip"
@@ -152,12 +197,34 @@ export function peerLanePips(
                                                 [style.top.%]="pip.at"
                                             ></span>
                                         }
-                                    </div>
-                                </div>
+                                    </span>
+                                </span>
                             }
-                        </div>
-                    </div>
+                            @if (peer.last) {
+                                <span class="peer-judge" [attr.data-judgement]="peer.last">{{
+                                    t(judgeKey(peer.last))
+                                }}</span>
+                            }
+                            @if (sent()?.peerId === peer.peerId) {
+                                @for (mark of [sent()!.id]; track mark) {
+                                    <span class="sent">{{ t('story.rhythm.nudge.sent') }}</span>
+                                }
+                            }
+                        </span>
+                    </button>
                 }
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="cheer"
+                    [attr.data-cooling]="cheerCooling() ? 'true' : null"
+                    [attr.aria-disabled]="cheerCooling() ? 'true' : null"
+                    [attr.aria-label]="t('story.rhythm.nudge.cheerLabel')"
+                    (click)="cheer.emit()"
+                >
+                    <span aria-hidden="true">{{ t('story.rhythm.nudge.cheer') }}</span>
+                </button>
             </section>
         }
     `,
@@ -187,11 +254,85 @@ export function peerLanePips(
                 overflow: hidden;
             }
             .peer {
+                --lib-game-btn-display: flex;
+                --lib-game-btn-padding: 3px 4px;
+                --lib-game-btn-min-height: 44px;
+                --lib-game-btn-border-width: 2px;
+                --lib-game-btn-border-color: transparent;
+                --lib-game-btn-radius: 3px;
                 flex: 1 1 0;
-                display: flex;
                 flex-direction: column;
+                align-items: stretch;
                 gap: 2px;
                 min-width: 0;
+                color: inherit;
+                text-align: left;
+                pointer-events: auto;
+                touch-action: manipulation;
+            }
+            /* The pad's pick (LB / RB): gold, the app's own "this one". */
+            .peer[data-target='true'] {
+                --lib-game-btn-border-color: var(--pmd-gold, #ffd76a);
+            }
+            .peer[data-cooling='true'],
+            .cheer[data-cooling='true'] {
+                opacity: 0.55;
+            }
+            .slot {
+                flex: 0 0 auto;
+                min-width: 1.4em;
+                border: 1px solid currentColor;
+                border-radius: 2px;
+                color: var(--rh-ink-dim);
+                text-align: center;
+            }
+            .peer-judge,
+            .sent {
+                position: absolute;
+                left: 0;
+                right: 0;
+                top: 50%;
+                text-align: center;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1;
+                text-shadow: 2px 2px 0 #000;
+                pointer-events: none;
+            }
+            .peer-judge[data-judgement='perfect'] {
+                color: #ffe9a8;
+            }
+            .peer-judge[data-judgement='great'] {
+                color: #9dffb0;
+            }
+            .peer-judge[data-judgement='good'] {
+                color: #7fe0ff;
+            }
+            .peer-judge[data-judgement='miss'] {
+                color: #ff8f8f;
+            }
+            .sent {
+                top: 8%;
+                color: var(--pmd-gold, #ffd76a);
+                animation: sent 900ms ease-out forwards;
+            }
+            @keyframes sent {
+                0%,
+                70% {
+                    opacity: 1;
+                }
+                100% {
+                    opacity: 0;
+                }
+            }
+            .cheer {
+                flex: 0 0 auto;
+                align-self: center;
+                min-width: 56px;
+                min-height: 44px;
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+                pointer-events: auto;
+                touch-action: manipulation;
             }
             .peer-line {
                 display: flex;
@@ -215,6 +356,7 @@ export function peerLanePips(
                 font-variant-numeric: tabular-nums;
             }
             .track {
+                position: relative;
                 display: flex;
                 gap: 3px;
                 height: 38px;
@@ -232,12 +374,22 @@ export function peerLanePips(
             /* The now edge, like a receptor: the pips fall out of it. */
             .lane-glyph {
                 flex: 0 0 auto;
-                width: 100%;
+                width: 14px;
+                height: 14px;
+                padding-bottom: 2px;
                 border-bottom: 2px solid rgba(255, 255, 255, 0.5);
-                color: var(--rh-ink-dim);
-                font-size: calc(9px * var(--ui-font-scale, 1));
-                line-height: 1.2;
-                text-align: center;
+            }
+            [data-lane='left'] {
+                --rh-lane: #7fe0ff;
+            }
+            [data-lane='down'] {
+                --rh-lane: var(--pmd-gold, #ffd76a);
+            }
+            [data-lane='up'] {
+                --rh-lane: #ff9de2;
+            }
+            [data-lane='right'] {
+                --rh-lane: #9dffb0;
             }
             /* Inset by half a pip at each end, so a pip at 0% or 100% is
                whole rather than clipped. */
@@ -313,6 +465,13 @@ export function peerLanePips(
                     height: 104px;
                     gap: 6px;
                 }
+                .lane-glyph {
+                    width: 22px;
+                    height: 22px;
+                }
+                .peer-judge {
+                    font-size: calc(13px * var(--ui-font-scale, 1));
+                }
             }
         `,
     ],
@@ -332,6 +491,26 @@ export class RhythmPeerLanesComponent {
     readonly reduced = input(false);
     /** `RhythmService.isPartyMate`. */
     readonly partyMate = input<(peerId: string) => boolean>(() => true);
+    /** The friend the pad's LB / RB has picked, if any. */
+    readonly target = input<string | null>(null);
+    /** Friends we shook recently: their preview waits out its cooldown. */
+    readonly cooling = input<ReadonlySet<string>>(new Set());
+    readonly cheerCooling = input(false);
+    /** The last shake we sent, for its "Sent!" mark. */
+    readonly sent = input<{ peerId: string; id: number } | null>(null);
+
+    /** A friend's preview pressed: shake their screen. */
+    readonly shake = output<string>();
+    /** The cheer button pressed. */
+    readonly cheer = output<void>();
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        return this.trans.instant(key, params);
+    }
+
+    protected judgeKey(judgement: RhythmJudgement): string {
+        return JUDGE_KEY[judgement];
+    }
 
     private readonly picked = computed(() => pickPeerLanes(this.rows(), this.partyMate()));
 
@@ -345,6 +524,7 @@ export class RhythmPeerLanesComponent {
             name: row.name?.trim() || this.trans.instant('story.rhythm.party.unnamed'),
             stats: this.trans.instant('story.rhythm.party.stats', { score: row.score, combo: row.combo }),
             lanes: peerLanePips(hits.get(row.peerId) ?? [], notes, songMs, reduced),
+            last: latestJudgement(hits.get(row.peerId) ?? [], notes, songMs),
         }));
     });
 }

@@ -207,6 +207,32 @@ describe('CampFoliage', () => {
         }
     });
 
+    it('yields the ground a standing scenery model takes (#3519), and takes it back when the model goes', () => {
+        foliage.applyGraphics(graphicsPreset('ultra'));
+        const before = foliage.counts();
+        const draws = all.map(instances);
+        // A circle round the first tree, the first bush and the first fern: each kind loses what stands in it.
+        const at = (mesh: THREE.InstancedMesh) => instances(mesh)[0];
+        const circles = [at(named('tree-bark')[0]), at(named('bush')[0]), at(named('ferns')[0]), at(named('flower-heads')[0])]
+            .map(p => ({ x: p.x, z: p.z, r: 1.2 }));
+        const inside = (p: THREE.Vector3) => circles.some(c => Math.hypot(p.x - c.x, p.z - c.z) < c.r);
+        foliage.setKeepOut(circles);
+        const after = foliage.counts();
+        expect(after.nearTrees + after.farTrees).toBeLessThan(before.nearTrees + before.farTrees);
+        expect(after.bushes).toBeLessThan(before.bushes);
+        expect(after.ferns).toBeLessThan(before.ferns);
+        expect(after.flowers).toBeLessThan(before.flowers);
+        for (const mesh of all) for (const p of instances(mesh)) expect(inside(p), mesh.name).toBe(false);
+        // The camera's bounds lose what was hidden too.
+        for (const bound of foliage.solidBounds) expect(inside(new THREE.Vector3(bound.x, 0, bound.z))).toBe(false);
+        // The same list again changes nothing; an empty one is the forest exactly as placed.
+        foliage.setKeepOut(circles.map(c => ({ ...c })));
+        expect(foliage.counts()).toEqual(after);
+        foliage.setKeepOut([]);
+        expect(foliage.counts()).toEqual(before);
+        all.forEach((mesh, i) => expect(instances(mesh)).toEqual(draws[i]));
+    });
+
     it('grows the same camp every time', () => {
         const again = new CampFoliage(world, foliageUniforms(), DETAIL);
         again.applyGraphics(graphicsPreset('ultra'));

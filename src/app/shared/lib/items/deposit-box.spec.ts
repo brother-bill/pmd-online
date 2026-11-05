@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../config/balance.config';
 import {
     DEPOSIT_BOXES,
     DEPOSIT_BOX_IDS,
@@ -69,7 +70,7 @@ describe('the eight boxes are real items (doc 30 §1.3.4)', () => {
             expect(
                 FLOOR_LOOT_POOL.filter(id => id === box.id),
                 box.id,
-            ).toHaveLength(box.tier === 1 ? 1 : 0);
+            ).toHaveLength(box.tier === 1 ? BALANCE.reviverSeedSupply.floorLootPoolResolution : 0);
             // One box, one appraisal: a stacked "×3 Nifty Box" would have to
             // be opened three times anyway.
             expect(item.stackable ?? false, box.id).toBe(false);
@@ -77,7 +78,10 @@ describe('the eight boxes are real items (doc 30 §1.3.4)', () => {
         }
         // What IS in the pool is still a rare tile.
         const boxTiles = FLOOR_LOOT_POOL.filter(id => isDepositBox(id)).length;
-        expect(boxTiles).toBe(DEPOSIT_BOXES.filter(b => b.tier === 1).length);
+        // Weight 1 each, at `floorLootPoolResolution` entries per unit.
+        expect(boxTiles).toBe(
+            DEPOSIT_BOXES.filter(b => b.tier === 1).length * BALANCE.reviverSeedSupply.floorLootPoolResolution,
+        );
         expect(boxTiles / FLOOR_LOOT_POOL.length).toBeLessThan(0.02);
     });
 

@@ -12,7 +12,7 @@ import type {
 } from '../../../../core/services/story-dev/story-dev.service';
 import type { ArrivalExpectation } from '../../../lib/story-dev/story-dev-arrival';
 import type { StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
-import { StoryDevBannerComponent } from './story-dev-banner.component';
+import { STORY_DEV_BANNER_COLLAPSED_KEY, StoryDevBannerComponent } from './story-dev-banner.component';
 
 /**
  * The dev-slot banner (owner 2026-11-01): fast switching along the line
@@ -76,7 +76,11 @@ function mount(opts: { point?: number | null; quest?: string | null; sceneKey?: 
     return { dev, dialogs, root, byId, text, click, refresh };
 }
 
-afterEach(() => TestBed.resetTestingModule());
+afterEach(() => {
+    TestBed.resetTestingModule();
+    localStorage.removeItem(STORY_DEV_BANNER_COLLAPSED_KEY);
+    vi.restoreAllMocks();
+});
 
 describe('StoryDevBannerComponent — switching along the line', () => {
     it('at a middle point: Back and Next name their points, Replay names this one; the label says where the slot is', () => {
@@ -206,5 +210,69 @@ describe('StoryDevBannerComponent — the strip', () => {
             expect(button.hasAttribute('libgamebtn'), button.textContent ?? '').toBe(true);
             expect(button.disabled, button.textContent ?? '').toBe(false);
         }
+    });
+});
+
+describe('StoryDevBannerComponent — collapse / expand (owner 2026-11-04)', () => {
+    it('starts expanded: Hide names what it folds and points at the body it controls', () => {
+        const { byId } = mount({ point: 1 });
+        const toggle = byId('story-dev-banner-toggle')!;
+        expect(toggle.hasAttribute('libgamebtn')).toBe(true);
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(toggle.getAttribute('aria-label')).toBe('Hide dev panel');
+        expect(toggle.getAttribute('aria-controls')).toBe('story-dev-banner-body');
+        expect(byId('story-dev-banner-body')!.id).toBe('story-dev-banner-body');
+        expect(byId('story-dev-banner-body')!.hidden).toBe(false);
+        expect(byId('story-dev-banner-next')).not.toBeNull();
+    });
+
+    it('Hide folds it to one chip in the same corner; Show brings every control back', () => {
+        const { byId, text, click } = mount({ point: 1 });
+        click('story-dev-banner-toggle');
+        const toggle = byId('story-dev-banner-toggle')!;
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(toggle.hasAttribute('aria-label')).toBe(false);
+        expect(text('story-dev-banner-toggle')).toBe('Show dev panel');
+        expect(byId('story-dev-banner-body')!.hidden).toBe(true);
+        expect(byId('story-dev-banner')!.classList.contains('collapsed')).toBe(true);
+        expect(byId('story-dev-banner')!.querySelector('.head .text')).toBeNull();
+
+        click('story-dev-banner-toggle');
+        expect(byId('story-dev-banner-toggle')!.getAttribute('aria-expanded')).toBe('true');
+        expect(byId('story-dev-banner-body')!.hidden).toBe(false);
+        expect(text('story-dev-banner')).toContain('Dev save slot');
+    });
+
+    it('the folded chip still says a travel is under way', () => {
+        const { dev, text, click, refresh } = mount({ point: 1 });
+        click('story-dev-banner-toggle');
+        dev.progress.set({ label: 'Traveling to A1-6', phase: 'travelling', startedAt: 0 });
+        refresh();
+        expect(text('story-dev-banner-toggle')).toBe('Show dev panel · working');
+    });
+
+    it('remembers the choice per viewer across reloads', () => {
+        const first = mount({ point: 1 });
+        first.click('story-dev-banner-toggle');
+        expect(localStorage.getItem(STORY_DEV_BANNER_COLLAPSED_KEY)).toBe('1');
+        TestBed.resetTestingModule();
+
+        const second = mount({ point: 1 });
+        expect(second.byId('story-dev-banner-toggle')!.getAttribute('aria-expanded')).toBe('false');
+        second.click('story-dev-banner-toggle');
+        expect(localStorage.getItem(STORY_DEV_BANNER_COLLAPSED_KEY)).toBeNull();
+    });
+
+    it('storage that throws reads as expanded and the toggle still works for the page', () => {
+        vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new Error('blocked');
+        });
+        const { byId, click } = mount({ point: 1 });
+        expect(byId('story-dev-banner-toggle')!.getAttribute('aria-expanded')).toBe('true');
+        click('story-dev-banner-toggle');
+        expect(byId('story-dev-banner-toggle')!.getAttribute('aria-expanded')).toBe('false');
     });
 });

@@ -5,6 +5,7 @@ import {
     ElementRef,
     Injector,
     afterNextRender,
+    afterRenderEffect,
     computed,
     effect,
     inject,
@@ -24,6 +25,7 @@ import { locationLabelFor } from '../../../lib/multiplayer/location-label';
 import { DungeonHudToolbarComponent, type HudToolbarButton } from './dungeon-hud-toolbar.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { hudBarCover } from '../../../lib/rendering/hud-bar-framing';
+import { HUD_BAR_INLINE_START_VAR, hudBarInlineStart } from '../hud-dock/hud-dock.service';
 import { EMPTY_HUD_WATCH, hudAnnouncements, type HudWatch, type HudWatchMember } from './hud-announcements';
 import {
     HUD_FOCUS_GROUPS,
@@ -44,6 +46,7 @@ import { DungeonDamageTraceComponent } from './dungeon-damage-trace.component';
 import { PartySidebarComponent } from './party-sidebar.component';
 import { DungeonMissionTrackerComponent } from './dungeon-mission-tracker.component';
 import { DungeonFloorCardComponent } from './dungeon-floor-card.component';
+import { CutsceneLoadingCueComponent } from './cutscene-loading-cue.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
@@ -112,6 +115,7 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         PartySidebarComponent,
         DungeonMissionTrackerComponent,
         DungeonFloorCardComponent,
+        CutsceneLoadingCueComponent,
         DungeonFloorBannerComponent,
         DungeonFloorPillComponent,
         DungeonMoveCardsComponent,
@@ -230,6 +234,10 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         <!-- Loading title: mounted before dungeonActive; its retained state
              also covers preload before this HUD exists. -->
         <app-dungeon-floor-card />
+        <!-- "Loading scene…" over a boss cutscene waiting on its assets;
+             mounted outside dungeonActive, like the card, so no HUD state
+             can hide it while a scene is stuck. -->
+        <app-cutscene-loading-cue />
         <!-- The HUD's one voice (doc 69 §6.1): rate-limited and coalesced
              by HudAnnouncerService. Always mounted, so the first message
              after a floor comes up is a change a screen reader hears. -->
@@ -633,6 +641,21 @@ export class DungeonHudOverlayComponent {
      * offset (doc 69 §12 risk 1, `hud-bar-framing.ts`): measured whenever
      * the bar or the frame changes size, 0 while the bar is folded.
      */
+    /**
+     * Where the bar starts, for the floor's log in the dock's start corner
+     * (HUD_BAR_INLINE_START_VAR): it grows up to the bar. Written on the
+     * canvas box the dock publishes its own reaches on, and removed while
+     * the bar is not on screen.
+     */
+    private publishBarStart(bar: HTMLElement | null): void {
+        const box = this.host.closest<HTMLElement>('#game-container');
+        if (!box) return;
+        const panel = bar?.querySelector<HTMLElement>('.bottom-bar') ?? null;
+        const start = panel ? hudBarInlineStart(panel.getBoundingClientRect(), box.getBoundingClientRect()) : null;
+        if (start === null) box.style.removeProperty(HUD_BAR_INLINE_START_VAR);
+        else box.style.setProperty(HUD_BAR_INLINE_START_VAR, `${start}px`);
+    }
+
     private measureBarCover(): void {
         const destroyRef = inject(DestroyRef);
         const injector = inject(Injector);
@@ -646,13 +669,18 @@ export class DungeonHudOverlayComponent {
             if (Math.abs(cover - was) > 0.002 || (cover === 0 && was !== 0)) {
                 this.store.setHudBarCover(cover);
             }
+            this.publishBarStart(cover > 0 ? bar : null);
         };
         afterNextRender(() => {
             if (typeof ResizeObserver === 'undefined') return;
             let observed: Element | null = null;
             const observer = new ResizeObserver(publish);
             observer.observe(this.host);
-            const track = effect(() => {
+            // After render, not a plain effect: the bar is created by the
+            // render that follows dungeonActive turning on, so an effect
+            // queried for it a beat early, found none and observed nothing,
+            // and the cover (and the bar start) stayed 0 on every floor.
+            const track = afterRenderEffect(() => {
                 this.store.dungeonActive();
                 this.barFolded();
                 untracked(() => {
@@ -669,6 +697,7 @@ export class DungeonHudOverlayComponent {
                 observer.disconnect();
                 track.destroy();
                 this.store.setHudBarCover(0);
+                this.publishBarStart(null);
             });
         });
     }

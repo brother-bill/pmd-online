@@ -21,6 +21,7 @@ import { BossArenaBackdrop } from '../../../shared/lib/dungeon/boss/boss-arena-b
 import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import { arenaSlotsAround, buildBossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
+import { bossAlwaysShiny } from '../../../shared/lib/dungeon/boss/boss-variant';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
@@ -54,6 +55,9 @@ import type { DungeonStateManager } from '../../../shared/lib/dungeon/dungeon-st
 import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../../../shared/lib/dungeon/progression';
 import { floorSeedFrom } from '../../../shared/lib/dungeon/rng';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import type { CutsceneLoadingCueService } from '../../services/scene/cutscene-loading-cue.service';
+import { keeperCastOf } from './cutscene-assets';
+import { bounded } from '../base/camera-fade';
 import type { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import {
     EnemyEntity,
@@ -205,7 +209,12 @@ export interface BossFloorHost {
     seedFloorSyncEnemies(): void;
     refreshLeaderSwitchLock(): void;
     resyncPlayerGrid(from: GridPosition): void;
+    /** Warm the speakers' portraits, waiting at most `BALANCE.cutsceneAssets.portraitWaitMs`. */
     preloadCutscenePortraits(dexNos: number[]): Promise<void>;
+    /** Start a coming cutscene's sprite and portrait downloads; waits for none. */
+    prewarmCutscene?(assets: { species?: readonly string[]; dexNos?: readonly number[] }): void;
+    /** "Loading scene…" while a cutscene waits on assets (`CutsceneLoadingCueService`). */
+    readonly cutsceneCue?: Pick<CutsceneLoadingCueService, 'track' | 'clear'>;
     spawnCutsceneActor(species: string, pos: GridPosition, variant?: SpriteVariant): Promise<CutsceneActor | null>;
     buildDungeonStoryScript(): Promise<StoryScript>;
     raiseDungeonMoment(kind: StoryMomentKind): Promise<DueStoryBeat | null>;
@@ -508,10 +517,10 @@ export class BossFloor {
             // bosses roll BALANCE.shinyBossChance from the run seed — a pure
             // hash, not the shared rng stream, so every party member sees
             // the same coat no matter when their boss floor builds.
+            // `bossAlwaysShiny` is also what the Set Out gate states.
             const bossShiny =
-                this.host.run.isPit() ||
                 // The weekly raid legendary IS the shiny — never a roll.
-                isRaid ||
+                bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
                 (this.host.run.isActive() &&
                     (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
                         0x1000000 <
@@ -742,6 +751,41 @@ export class BossFloor {
 
     // ─── Cinematic boss interaction (doc 03 §1, full variant) ───
 
+    /**
+     * Start the boss intro's downloads while the floor is still staging
+     * (owner playtest 2026-11-04): the guardian's sprite and its Keeper
+     * cast's, then every speaker's portraits once the story cast is read.
+     * The intro's own spawns and its bounded portrait wait then join these
+     * loads instead of starting them one after another. Waits for nothing;
+     * never throws.
+     */
+    prewarmBossIntro(): void {
+        const def = this.host.run.dungeon();
+        if (!def || !this.host.prewarmCutscene) return;
+        const cast = keeperCastOf(def.id);
+        this.host.prewarmCutscene({
+            species: [def.boss.species, ...cast.species.filter(species => getPMDSpriteInfo(species).hasSprite)],
+        });
+        const leaderDexNo = this.host.leaderEntry?.dexNo ?? (parseInt(this.host.currentPokemonId, 10) || 1);
+        void this.host.buildDungeonStoryScript().then(
+            script => this.host.prewarmCutscene?.({
+                dexNos: [leaderDexNo, def.boss.dexNo, script.cast.partner.dexNo, ...cast.dexNos],
+            }),
+            () => this.host.prewarmCutscene?.({ dexNos: [leaderDexNo, def.boss.dexNo, ...cast.dexNos] }),
+        );
+    }
+
+    /**
+     * `work`, counted as a cutscene's wait on its assets (the "Loading
+     * scene…" cue) for as long as a scene waits on it: `bounded`, as the
+     * scenes' own waits are, so a sprite still loading after the scene has
+     * moved on without it does not keep the cue up.
+     */
+    private trackAssets<T>(work: Promise<T>): Promise<T> {
+        void this.host.cutsceneCue?.track(bounded(work)).catch(() => undefined);
+        return work;
+    }
+
     /** Shared context handed to the boss cutscene script. */
     private async buildBossCutsceneCtx(): Promise<BossEncounterContext | null> {
         const def = this.host.run.dungeon();
@@ -785,7 +829,7 @@ export class BossFloor {
                 // stand there as the CDN's 0000 debug marker: it speaks
                 // from its portrait instead, with no body on the floor.
                 if (!getPMDSpriteInfo(species).hasSprite) return null;
-                const actor = await this.host.spawnCutsceneActor(species, pos);
+                const actor = await this.trackAssets(this.host.spawnCutsceneActor(species, pos));
                 if (!isActive()) { actor?.destroy(); return null; }
                 if (actor) {
                     this.bossCameos.push(actor);
@@ -800,6 +844,9 @@ export class BossFloor {
             // speaker's portrait never blink out between two sentences.
             say: async lines => {
                 if (!isActive()) throw new PartyVoteCancelledError();
+                // The scene is talking: whatever it still waits on, it is
+                // not "loading" any more.
+                this.host.cutsceneCue?.clear();
                 // The boss scene frames around the box: measure it once it
                 // has settled, in case it is taller than assumed.
                 this.measureBossSceneBoxSoon();
@@ -809,7 +856,7 @@ export class BossFloor {
             },
             spawnLoneBoss: async pos => {
                 if (!isActive()) return null;
-                const lone = await this.host.spawnCutsceneActor(def.boss.species, pos);
+                const lone = await this.trackAssets(this.host.spawnCutsceneActor(def.boss.species, pos));
                 if (!isActive()) { lone?.destroy(); return null; }
                 this.bossSceneStaged(lone);
                 return lone;
@@ -1191,6 +1238,7 @@ export class BossFloor {
                     await GUARDIAN_TEMPLATE_SHORT.intro(ctx);
                 }
             } finally {
+                this.host.cutsceneCue?.clear();
                 // Own the whole presentation cast, including a stand-in whose
                 // asset load finished late and an actor left by a failed beat.
                 if (active()) {
@@ -1399,6 +1447,7 @@ export class BossFloor {
         } catch (error) {
             this.host.logger.error('Boss outro cutscene failed', error);
         } finally {
+            this.host.cutsceneCue?.clear();
             this.host.cutsceneStage?.destroyAll();
             await this.closeBossScene();
             this.host.session.updateLocalStatus({ inCutscene: 0 });

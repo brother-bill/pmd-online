@@ -80,7 +80,7 @@ The owner's answers the same day:
 | 2 | Growth | **+1 Pokémon after every bout**, one body per species: no squads, no reinforcements, no copies. After a **win**, 1 of the species just beaten or 1 of 3 offers; after a **loss**, 1 of 3 offers ("still pick one"), and the heart as before | recruit squads, the muster | §1.3 |
 | 3 | Cap | **6v6**: the team caps at 6 and an opponent never fields more than 6. Bouts are N v N-ish, scaled by level and species, not head count. The pits are re-cut for 6 a side | the army cap to 30, the 30v30 Final | §1.1, §3.2, §11.4 |
 | 4 | Length | **6 bouts, the Final included**; team size 1, 2, 3, 4, 5, 6 (the same with a loss pick) | 8 bouts (d) | §1.1, §3, §10, §13 |
-| 5 | Fee | **An entry fee** to start a run, 500 Poké as a placeholder in BALANCE, final value in #3137 (**300**, §9.4). Prizes per win and the daily cap stay | "no entry fee" (c) | §5 |
+| 5 | Fee | **An entry fee** to start a run, 500 Poké as a placeholder in BALANCE, final value in #3137 (300, §9.4), then **100** (owner, 2026-11-04: "300 feels like a lot"). Prizes per win and the daily cap stay | "no entry fee" (c) | §5 |
 | 6 | Betting | **None during the run; one optional big bet on the Final only.** No odds or multiplier shown anywhere. The Final bet stays a flat stake, double or nothing: **the one fixed payout, not an odds multiplier** | — (narrows (a)) | §6 |
 | 7 | The rest | hearts 3 (2 since 2026-10-30, §1.4), levels per bout band, Spoils, the stall, consumables, hop-in, formation and cash out all stay | — | — |
 
@@ -102,9 +102,10 @@ flow must not put one there next bout (§7 V2).
   (`pits`), never larger than the ladder row's.
 - **The pick is mandatory.** There is no Skip: the army grows by exactly one
   a bout. If no offer exists (a pool exhausted), the run goes on without one.
-- **Prizes** (kept by #3137, §9.4): 100, 200, 350, 550, 800, and 1,500 for
-  the Final. Flawless pays 3,500, or 5,500 with the bet; less the 300 fee
-  (#3137; it was a 500 placeholder), that is 3,200 or 5,200 net.
+- **Prizes** (kept by #3137, §9.4; bout 1 lowered to 50 by the owner,
+  2026-11-04): 50, 200, 350, 550, 800, and 1,500 for the Final. Flawless
+  pays 3,450, or 5,400 with the bet; less the 100 fee (owner, 2026-11-04;
+  #3137 set 300, from a 500 placeholder), that is 3,350 or 5,300 net.
 - **The daily cap counts net winnings**: the fee leaves `colosseum.day.v1`'s
   `net` at the start, and the payout goes in at the end.
 - **A card called off** (R12) returns the purse **and the fee**: it is not
@@ -206,7 +207,7 @@ What follows from them, decided by this run (each is in its section):
 ## §0 In one screen
 
 - **The pitch.** *"One Pokémon in. Six bouts. Build the team that beats the
-  Final."* Entry costs a **fee** (300 Poké, §9.4). ~~Marowak hands you
+  Final."* Entry costs a **fee** (100 Poké; owner, 2026-11-04, was 300 from §9.4). ~~Marowak hands you
   **one random Pokémon**~~ Marowak offers you **three Pokémon and you pick
   one** (owner, 2026-10-30), and you fight a card of **6 bouts**, from a 1v1 in
   a 12 × 8 pit to a **6v6 Final** in a 16 × 10 one. Your army is the Red
@@ -798,23 +799,26 @@ screen opens.
 
 | | Value | Knob |
 |---|---|---|
-| **Entry fee** | **300**, from carried Poké, at the start (#3137, §9.4; it was a 500 placeholder) | `entryFee` |
-| **Prize per bout won** | 100, 200, 350, 550, 800 for bouts 1–5 (2,000 in all) | `prizes` |
+| **Entry fee** | **100**, from carried Poké, at the start (owner, 2026-11-04; #3137 set 300, §9.4, from a 500 placeholder) | `entryFee` |
+| **Prize per bout won** | 50, 200, 350, 550, 800 for bouts 1–5 (1,950 in all; bout 1 was 100 until the owner lowered it, 2026-11-04) | `prizes` |
 | **The Final** | 1,500: the bonus, paid on a win | `finalPrize` |
-| **Flawless run, no bet** | 3,500 paid; **3,200 net** of the fee | derived |
-| **Flawless run, Final bet** | 2 × 2,000 + 1,500 = **5,500**: the ceiling for any played run; 5,200 net | derived |
+| **Flawless run, no bet** | 3,450 paid; **3,350 net** of the fee | derived |
+| **Flawless run, Final bet** | 2 × 1,950 + 1,500 = **5,400**: the ceiling for any played run; 5,300 net | derived |
 | **Out of hearts** | keep half the purse (R9a) | `bustKeepShare` 0.5 |
 | **Called off** | the purse and the fee back (R12) | — |
 | **Daily win cap** | **30,000 net** (payouts less fees): once today's reaches it, the gate closes until the next UTC day; a run in progress finishes | `dailyNetWinCap` (kept) |
 
 #3137 measured the prizes and the fee against the army bots and kept the
-prizes; the fee went from 500 to 300 (§9.4).
+prizes; the fee went from 500 to 300 (§9.4). The owner lowered it to 100
+on 2026-11-04 ("300 feels like a lot"); the bot tables in §9 were measured
+at 300 and have not been re-run.
 
-**E1 — Prize curve.** *Decided:* **back-loaded**, and with the fee the
-cheapest loop now loses. "Win bout 1, cash out, start again" nets
-100 − 300 = −200; cashing out after bout *k* nets the prizes to *k* less
-the fee, which is 0 at bout 2 (300 − 300), turns positive at bout 3
-(650 − 300) and rises with every bout won after. The harness checks the
+**E1 — Prize curve.** *Decided:* **back-loaded**. With the 100 fee and
+bout 1 at 50 (owner, 2026-11-04) the cheapest loop still loses: "win bout 1,
+cash out, start again" nets 50 − 100 = −50; cashing out after bout *k* nets
+the prizes to *k* less the fee, which turns positive at bout 2 (250 − 100)
+and rises with every bout won after. (At 300 it was −200 at bout 1, 0 at
+bout 2 and positive from bout 3.) The harness checks the
 per-minute ordering (§13.2, measured in §9.4).
 *Alternative:* a flat curve (a fee-sized prize for bout 1), which makes the
 short loop break even.
@@ -848,7 +852,7 @@ is held by a spec:
 1. **A run ends.** It has at most 6 bouts, and the reducer refuses any step
    once `over` is set. The Final always ends it.
 2. **Each run has a fixed ceiling.** The payout is at most
-   `2 × Σ prizes + finalPrize` = 5,500 (a called-off card adds back only its
+   `2 × Σ prizes + finalPrize` = 5,400 (a called-off card adds back only its
    own fee), and the stall can only lower it. A spec plays the flawless path,
    with and without the bet, and asserts both numbers exactly.
 3. **The daily cap** bounds a day: 30,000 net plus one run's best case.
@@ -917,7 +921,7 @@ the owner asked for, and §5.3 bounds the result at 5,500.
 purse is above 0:
 
 - The opponent has been scouted by then (R2).
-- The menu row reads *"Double or nothing: stake your 2,000 Poké on the
+- The menu row reads *"Double or nothing: stake your 1,950 Poké on the
   Final"*, with a confirm (`DialogService.confirm()`) that says, in Poké,
   what a win pays and what a loss takes. Keyboard, pad and pointer, as every placement row.
 - The bet is **sealed with the bout's seed** when Start is pressed
@@ -2437,8 +2441,8 @@ are the 2026-10-28 draft's):
 ```ts
 bouts: 6,                              // was 8
 cardRows: [0, 2, 3, 5, 6, 8],          // run core only; deleted when the ladder is 6 rows
-entryFee: 300,                         // #3137 (§9.4); the v2.1 placeholder was 500 (was: no fee)
-prizes: [100, 200, 350, 550, 800],     // kept by #3137 (was 50–850 over 7)
+entryFee: 100,                         // owner 2026-11-04 (was 300 from #3137, §9.4; the v2.1 placeholder was 500; was: no fee)
+prizes: [50, 200, 350, 550, 800],      // owner 2026-11-04: bout 1 100 → 50 (kept by #3137; was 50–850 over 7)
 finalPrize: 1_500,
 finalBetMultiple: 2,                   // double or nothing: the one fixed payout, never shown as a multiplier
 bustKeepShare: 0.5,
@@ -2534,9 +2538,9 @@ again for 2 hearts on 2026-10-30 where struck (§9.4 and §9.5 say why):
 | `steady`'s win share bout to bout | never rises by more than 2pp (new, 2026-10-30: difficulty ramps) |
 | `steady` mean net per run (payout − fee) | above 0, so a reference player's run is worth its fee |
 | `random` mean net per run | below `steady`'s |
-| `oracle` mean payout per run | **any value is acceptable** up to the 5,500 ceiling (owner: profit is fine) |
+| `oracle` mean payout per run | **any value is acceptable** up to the 5,400 ceiling (owner: profit is fine) |
 | **Poké per minute** (E1) | `restart1`–`3` each earn less per minute than `steady` playing on, and `restart1`, `restart2` lose Poké |
-| a run's payout | ≤ 5,500, every run |
+| a run's payout | ≤ 5,400, every run |
 | P(one run reaches the daily cap) | **0** by construction (5,500 < 30,000) |
 | draw rate | < 3% |
 | ~~median run length~~ | ~~8–12 minutes at 3×~~ reported, not checked: the bouts' own time is measured, the menus' is an assumption (30 s a bout) |
@@ -2591,7 +2595,7 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
    300 against `steady`'s net, so 58% of reference runs turn a profit
    (§9.4); with 2 hearts it is 45%, at a mean net of 747 (§9.5), and on the
    post-AOE bank 39.8% at 606 (§9.6). The
-   30,000 daily net cap and the 5,500 ceiling stay.
+   30,000 daily net cap and the ceiling (5,500 then, 5,400 since bout 1's prize fell to 50 on 2026-11-04) stay.
 9. **Small fights swing harder.** A 1v1 opener and N v N bouts make a single
    type matchup decisive (the owner wants "pokemon variance"). *Mitigation:*
    ~~three hearts~~ two hearts (2026-10-30), the offers after a loss, an

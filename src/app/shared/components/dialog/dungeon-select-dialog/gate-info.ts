@@ -14,6 +14,7 @@ import {
 } from './dungeon-entry-info';
 import { RAID_LEVELS, type DungeonRow, type GateTranslate } from './gate-rows';
 import { revealedStoryDepth, revealsFloorCount } from '../../../lib/dungeon/floor-reveal';
+import { bossAlwaysShiny, bossForme } from '../../../lib/dungeon/boss/boss-variant';
 
 /**
  * The gate's INFO builders: what a chosen entry says before anything is
@@ -145,6 +146,25 @@ function matchupFacts(fact: FactOf, species: string): EntryFact[] {
 }
 
 /**
+ * The boss's variant, when it is not the plain default (owner 2026-11-04):
+ * its named forme ("Normal type" for Arceus, "Altered Forme" for Giratina)
+ * and its coat when the coat is certain before the run ("✨ Shiny" for the
+ * raid). Read from `boss-variant.ts`, the same lookup the boss floor spawns
+ * from, so the gate cannot name a variant the arena does not field. A story
+ * boss's shiny is a roll at the floor, so its coat is never stated here.
+ */
+function variantFacts(t: GateTranslate, fact: FactOf, species: string, shiny: boolean): EntryFact[] {
+    const forme = bossForme(species);
+    const parts: string[] = [];
+    if (forme?.kind === 'type') parts.push(t('dungeon_select.info.value.boss_variant_type', { type: forme.type }));
+    if (forme?.kind === 'forme') parts.push(t('dungeon_select.info.value.boss_variant_forme', { forme: forme.forme }));
+    if (shiny) parts.push(t('dungeon_select.info.value.boss_variant_shiny'));
+    if (parts.length === 0) return [];
+    const value = parts.reduce((a, b) => t('dungeon_select.info.value.boss_variant_join', { a, b }));
+    return [fact('boss_variant', value)];
+}
+
+/**
  * What the first-clear cap does here: to your party, or online to every
  * entrant (partners stay home, and any entrant's first clear caps everyone,
  * you included: `partyFirstClearCapPreview`).
@@ -238,7 +258,9 @@ export function dungeonEntryInfo(ctx: GateInfoContext, row: DungeonRow): EntryIn
             fact('floors', floorsValue(ctx, row)),
             fact('boss', bossValue),
             // The boss is a silhouette until the first clear (doc 08 §1),
-            // and its types would name it, so they wait too.
+            // and its types and forme would name it, so they wait too. A
+            // swarm is common Pokémon, never a forme worth a tile.
+            ...(row.cleared && (boss.count ?? 1) <= 1 ? variantFacts(t, fact, boss.species, false) : []),
             ...(row.cleared ? matchupFacts(fact, boss.species) : []),
         ],
         rules: cap ? firstClearRules(t, cap) : [],
@@ -291,8 +313,9 @@ export function raidEntryInfo(ctx: GateInfoContext): EntryInfo {
             fact('recommended', t('dungeon_select.info.value.recommended', { level: recommended })),
             fact('enemies', t('dungeon_select.info.value.enemies', { min: RAID_LEVELS.min, max: RAID_LEVELS.max })),
             fact('floors', t('dungeon_select.info.value.floors', { floors: RAID_FLOORS })),
-            fact('boss', t('dungeon_select.info.value.boss_shiny', { species: boss, level: RAID_LEVELS.boss })),
-            // A raid names its legendary up front: it is the headline.
+            fact('boss', t('dungeon_select.info.value.boss', { species: boss, level: RAID_LEVELS.boss })),
+            // A raid names its legendary up front, forme and coat: it is the headline.
+            ...variantFacts(t, fact, boss, bossAlwaysShiny({ isPit: false, isRaid: true })),
             ...matchupFacts(fact, boss),
         ],
         rules: [

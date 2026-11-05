@@ -2845,6 +2845,8 @@ export class TestApiService {
             }),
             /** A keyboard lane press (`RhythmService.press`), judged against the song clock. */
             rhythmPress: (lane: RhythmLane) => this.rhythm.press(lane),
+            /** The song clock's drift log (doc 72 section 4): per-beat samples and their summary. */
+            rhythmDrift: () => this.rhythm.driftReport(),
             /** Lobby actions use the overlay's service path, without canvas clicks. */
             rhythmOpenLobby: () => this.rhythm.openLobby(),
             rhythmSetReady: (ready: boolean) => this.rhythm.setReady(ready),

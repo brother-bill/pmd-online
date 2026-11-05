@@ -13,7 +13,8 @@ import { HomeTerrainService } from '../../../../core/services/home/home-terrain.
 import { TerrainPickerDialogComponent } from '../terrain-picker-dialog/terrain-picker-dialog.component';
 import type { TerrainId } from '../../../config/terrain-registry';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
+import { DOCUMENT } from '@angular/common';
 
 /**
  * Persian Bank (doc 08): deposit carried Poké so it survives a team
@@ -24,7 +25,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     selector: 'app-persian-bank-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibGameButtonDirective, LibInfoTipComponent, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Persian Bank">
             <h2 class="title">Persian Bank</h2>
@@ -79,34 +80,54 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             <!-- The west-road deeds (doc 22 §1.1). A purchase, not debt:
                  no schedule, no interest, no nagging — and paid from the
-                 vault, so a collapse can never cost you a house. -->
+                 vault, so a collapse can never cost you a house.
+
+                 One row per deed: the name, its price, its action, each in
+                 its own column of ONE grid (the rows are subgrids), so the
+                 prices and the Buy buttons line up whatever a name or a
+                 status says (owner, 2026-11-04). What a deed builds and
+                 Persian's line about it sit behind the "i", which a screen
+                 reader hears as that button's description anyway. -->
             @if (deeds().length > 0) {
-            <section class="deeds">
-                <h3 class="deeds-title">{{ t('story.home.deed.title') }}</h3>
-                @for (offer of deeds(); track offer.def.tier) {
-                <div class="deed" [class.locked]="!offer.unlocked">
-                    <span class="deed-name">{{ t(offer.def.nameKey) }}</span>
-                    <span class="price">{{ offer.price }}P</span>
-                    @if (offer.unlocked) {
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="action"
-                        [disabled]="buying() || !offer.affordable"
-                        [attr.aria-label]="buyLabel(offer)"
-                        (click)="buyDeed(offer)">
-                        {{ t('story.home.deed.buy') }}
-                    </button>
-                    } @else {
-                    <!-- Locked rungs are SENTENCES, never dimmed rows
-                         (doc 22 §10) -->
-                    <span class="deed-locked">{{ t('story.home.deed.locked') }}</span>
+            <section class="deeds" aria-labelledby="deeds-title">
+                <h3 class="deeds-title" id="deeds-title">{{ t('story.home.deed.title') }}</h3>
+                <ul class="deed-list">
+                    @for (offer of deeds(); track offer.def.tier) {
+                    <li class="deed">
+                        <span class="deed-name">
+                            <span class="deed-label">{{ t(offer.def.nameKey) }}</span>
+                            <lib-info-tip [label]="infoLabel(offer)">
+                                @if (!offer.unlocked) {
+                                <p class="tip-locked">{{ t('story.home.deed.locked') }}</p>
+                                }
+                                <p>{{ benefit(offer) }}</p>
+                                @if (offer.def.hintKey) {
+                                <p class="tip-flavor">{{ t(offer.def.hintKey) }}</p>
+                                }
+                            </lib-info-tip>
+                        </span>
+                        <span class="price">{{ priceText(offer) }}</span>
+                        @if (offer.unlocked) {
+                        <!-- Live even when the vault is short: Persian says
+                             why in the notice, rather than a dead button
+                             that states no reason. -->
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="buy"
+                            [disabled]="buying()"
+                            [attr.aria-label]="buyLabel(offer)"
+                            (click)="buyDeed(offer)">
+                            {{ t('story.home.deed.buy') }}
+                        </button>
+                        } @else {
+                        <!-- Locked rungs say so in words, never as a dimmed
+                             row (doc 22 §10); the whole sentence is the
+                             first line behind the "i". -->
+                        <span class="deed-locked">{{ t('story.home.deed.locked-short') }}</span>
+                        }
+                    </li>
                     }
-                </div>
-                <p class="deed-hint">{{ benefit(offer) }}</p>
-                @if (offer.def.hintKey) {
-                <p class="deed-hint">{{ t(offer.def.hintKey) }}</p>
-                }
-                }
+                </ul>
             </section>
             }
 
@@ -144,7 +165,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .hint {
                 margin: 0 0 10px;
                 font-size: calc(11px * var(--ui-font-scale, 1));
-                color: rgba(255, 255, 255, 0.75);
+                line-height: 1.3;
+                color: rgba(255, 255, 255, 0.85);
             }
 
             .amount-row {
@@ -189,34 +211,93 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .deeds {
                 margin-top: 10px;
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
-                padding-top: 6px;
+                padding-top: 8px;
             }
 
             .deeds-title {
-                margin: 0 0 4px;
+                margin: 0 0 6px;
                 font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            /* ONE grid for every row: name | price | action. Each row is a
+               subgrid, so a long name, a locked status or a wider price
+               moves the column for every row at once instead of shifting
+               only its own row. */
+            .deed-list {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) max-content max-content;
+                column-gap: var(--ui-space-5, 12px);
+                row-gap: var(--ui-space-2, 4px);
             }
 
             .deed {
-                display: flex;
+                grid-column: 1 / -1;
+                display: grid;
+                grid-template-columns: subgrid;
                 align-items: center;
-                gap: 8px;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                min-height: var(--ui-target-min, 24px);
+                padding: var(--ui-space-1, 2px) var(--ui-space-3, 6px);
+                border-radius: var(--ui-radius-sm, 4px);
+                background: rgba(255, 255, 255, 0.05);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
             }
 
             .deed-name {
-                flex: 1;
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-2, 4px);
+                min-width: 0;
             }
 
-            .deed-locked,
-            .deed-hint {
-                color: rgba(255, 255, 255, 0.75);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+            .deed-label {
+                overflow-wrap: anywhere;
             }
 
-            .deed-hint {
-                margin: 0 0 6px;
-                line-height: 1.3;
+            /* Gold, a point bigger than the row, digits of one width so the
+               column reads down cleanly (owner, 2026-11-04). */
+            .price {
+                justify-self: end;
+                color: var(--pmd-gold);
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+
+            .buy,
+            .deed-locked {
+                justify-self: stretch;
+                min-width: 5.5em;
+                box-sizing: border-box;
+                text-align: center;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            .buy {
+                padding: var(--ui-space-3, 6px) var(--ui-space-5, 12px);
+            }
+
+            .deed-locked {
+                padding: var(--ui-space-3, 6px) var(--ui-space-2, 4px);
+                border: 1px dashed rgba(255, 255, 255, 0.45);
+                border-radius: var(--ui-radius-sm, 4px);
+                color: rgba(255, 255, 255, 0.9);
+            }
+
+            /* Inside the "i" bubble, which is portaled out of the pane:
+               the sizes there are styles.scss's lib-info-tip-overlay ones. */
+            .tip-locked {
+                color: var(--pmd-info);
+            }
+
+            .tip-flavor {
+                font-style: italic;
+                opacity: 0.9;
             }
         `,
     ],
@@ -231,6 +312,7 @@ export class PersianBankDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly crashReports = inject(CrashReportService);
     private readonly trans = inject(TranslationService);
+    private readonly document = inject(DOCUMENT);
 
     protected readonly deeds = signal<DeedOffer[]>([]);
     protected readonly money = signal(0);
@@ -333,6 +415,17 @@ export class PersianBankDialogComponent {
             item: this.t(offer.def.nameKey),
             price: String(offer.price),
         });
+    }
+
+    /** The "i" button's name: which deed it explains. */
+    protected infoLabel(offer: DeedOffer): string {
+        return this.t('story.home.deed.info-label', { item: this.t(offer.def.nameKey) });
+    }
+
+    /** "3,500 P", grouped the way the active pack's language writes numbers. */
+    protected priceText(offer: DeedOffer): string {
+        const lang = this.document.documentElement.lang || 'en';
+        return `${offer.price.toLocaleString(lang)} P`;
     }
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */

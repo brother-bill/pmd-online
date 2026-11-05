@@ -24,6 +24,16 @@ export interface ConfirmData {
      * order, so Tab/arrow order and what a screen reader reads are unchanged.
      */
     defaultTo?: 'confirm' | 'cancel';
+    /**
+     * A notice to acknowledge, not a question: the footer holds only the
+     * confirm button (OK), and `cancelLabel`/`defaultTo` are ignored. Use
+     * it only where the dialog is opened closable (no `disableClose`), so
+     * the frame's X and Escape remain the way out without picking OK (owner
+     * 2026-11-04, the square's plot sign: "a close X button which is
+     * intended, but then a close button in the footer and an Ok button
+     * that also closes").
+     */
+    notice?: boolean;
 }
 
 /** Small PMD-styled yes/no dialog; closes with true/false. */
@@ -43,6 +53,7 @@ export interface ConfirmData {
                 <button type="button" libGameBtn variant="secondary" (click)="dialogRef.close(true)">
                     {{ data.confirmLabel ?? 'Yes' }}
                 </button>
+                @if (!data.notice) {
                 <button
                     type="button"
                     libGameBtn variant="secondary"
@@ -51,6 +62,7 @@ export interface ConfirmData {
                 >
                     {{ data.cancelLabel ?? 'No' }}
                 </button>
+                }
             </div>
         </app-pmd-dialog-frame>
     `,

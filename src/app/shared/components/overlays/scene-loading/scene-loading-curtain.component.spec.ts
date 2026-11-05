@@ -7,6 +7,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { SceneLoadingCurtainComponent } from './scene-loading-curtain.component';
 import { SceneLoadingService } from '../../../../core/services/scene/scene-loading.service';
 import { CONNECTION_HEALTH } from '../../../../core/services/scene/connection-health';
+import { BALANCE } from '../../../config/balance.config';
 
 /**
  * The curtain is never in the way (the revert of #1172: build-sites run
@@ -70,6 +71,39 @@ describe('SceneLoadingCurtainComponent', () => {
         await vi.advanceTimersByTimeAsync(1_000);
         await arrived;
         expect(render().querySelector('.curtain')).toBeNull();
+    });
+
+    it('shows a town place once, on the card, and announces it once with the status (playtest 2026-11-04)', async () => {
+        loading.begin('PlotScene', { title: { place: { text: 'West Camp' } } });
+        const fixture = TestBed.createComponent(SceneLoadingCurtainComponent);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.indicatorAfterMs + 1);
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        const card = host.querySelector<HTMLElement>('.card')!;
+        const status = host.querySelector<HTMLElement>('[role="status"]')!;
+        const line = status.querySelector<HTMLElement>('.line')!;
+        // On screen: the name on the card, and a status line without it.
+        const shown = [...line.childNodes]
+            .filter(node => node.nodeType === Node.TEXT_NODE)
+            .map(node => node.textContent ?? '').join('').trim();
+        expect(card.textContent?.trim()).toBe('West Camp');
+        expect(shown).toBe('story.loading.status.loading');
+        // To a screen reader: the card is hidden and the live region says it all, once.
+        expect(card.getAttribute('aria-hidden')).toBe('true');
+        expect(status.textContent?.replace(/\s+/g, ' ').trim()).toBe('West Camp. story.loading.status.loading');
+        expect(status.querySelector('.sr-only')?.textContent?.trim()).toBe('West Camp.');
+    });
+
+    it("leaves a dungeon floor's name out of the status line: the log announces its card", async () => {
+        loading.begin('DungeonScene', { title: { place: { text: 'Tiny Woods' }, detail: { text: 'B2F' } } });
+        const fixture = TestBed.createComponent(SceneLoadingCurtainComponent);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(BALANCE.sceneLoading.indicatorAfterMs + 1);
+        fixture.detectChanges();
+        const status = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="status"]')!;
+        expect(status.textContent?.trim()).toBe('story.loading.status.loading');
+        expect(status.querySelector('.sr-only')).toBeNull();
     });
 
     it("puts a region's icon over the card, decorative, only when the title names a region (doc 69 R4)", () => {

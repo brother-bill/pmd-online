@@ -34,6 +34,7 @@ export class PortraitLoaderService {
     private assets = inject(AssetService);
 
     private manifestCache = new Map<string, PortraitManifest>();
+    private manifestLoads = new Map<string, Promise<PortraitManifest | null>>();
     private imageCache = new Map<string, CachedImage>(); // Key: full relative path
     private loadingPromises = new Map<string, Promise<void>>(); // Prevent duplicate loads
     private traitsMemo = new Map<string, { variantId: string; variant: PortraitVariant | null }>();
@@ -71,17 +72,28 @@ export class PortraitLoaderService {
         const id = this.pad4(pokemonId);
         const cached = this.manifestCache.get(id);
         if (cached) return cached;
+        // One request per manifest in flight: a cutscene's prewarm, its
+        // bounded wait and the story box all ask for the same speakers at
+        // once, and on a slow link each copy cost a round trip.
+        const loading = this.manifestLoads.get(id);
+        if (loading) return loading;
 
         const url = this.assets.getAssetUrl(`portraits/${id}/manifest.json`);
-        try {
-            const res = await fetch(url);
-            if (!res.ok) return null;
-            const data = (await res.json()) as PortraitManifest;
-            this.manifestCache.set(id, data);
-            return data;
-        } catch {
-            return null;
-        }
+        const load = (async () => {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                const data = (await res.json()) as PortraitManifest;
+                this.manifestCache.set(id, data);
+                return data;
+            } catch {
+                return null;
+            } finally {
+                this.manifestLoads.delete(id);
+            }
+        })();
+        this.manifestLoads.set(id, load);
+        return load;
     }
 
     private resolveVariantKey(m: PortraitManifest, want?: string): string | null {
@@ -282,35 +294,10 @@ export class PortraitLoaderService {
     }
 
     /**
-     * Enumerate every portrait file (all emotions, default variant) for a
-     * set of Pokemon — lets a Phaser scene queue them through its own
-     * LoaderPlugin. Missing manifests are skipped; this never throws.
-     */
-    async listPortraitFiles(dexNos: number[]): Promise<{ rel: string; url: string }[]> {
-        const out: { rel: string; url: string }[] = [];
-        await Promise.all(
-            [...new Set(dexNos)].map(async dexNo => {
-                try {
-                    const id = String(dexNo).padStart(4, '0');
-                    const { variant } = await this.getTraitsForVariant(id);
-                    if (!variant) return;
-                    for (const trait of variant.traits ?? []) {
-                        const rel = this.rel(id, variant, trait);
-                        out.push({ rel, url: this.assets.getAssetUrl(rel) });
-                    }
-                } catch {
-                    // Missing manifest/portraits — dialog falls back gracefully
-                }
-            }),
-        );
-        return out;
-    }
-
-    /**
      * Warm every portrait emotion for a set of Pokemon — call before a
      * cutscene so speaker/emotion swaps never hit the network mid-dialogue.
-     * When the files were already fetched by a Phaser loader, this only
-     * re-reads the browser HTTP cache to build decoded <img>-ready URLs.
+     * Each file is fetched once however many callers ask for it at once
+     * (a cutscene's prewarm, its bounded wait, the story box's own load).
      * Individual failures are swallowed; this never throws.
      */
     async preloadPortraitsFor(dexNos: number[]): Promise<void> {

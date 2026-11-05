@@ -112,7 +112,8 @@ describe('player wiki reference integrity', () => {
         expect(gaps.title).toBe('Remaining gaps & differences');
         const prose = gaps.topics.flatMap(topic => topic.bullets ?? []).join(' ');
         // Revisits use the same repeatable boss-drop function, not first-clear rewards.
-        for (const level of [5, 40, 90]) expect(bossDropItem(level, 0).qty).toBeGreaterThan(0);
+        for (const level of [5, 40, 90]) expect(bossDropItem(level, 0, false).qty).toBeGreaterThan(0);
+        expect(prose).toContain('a boss can drop one only the first time it is beaten');
         expect(prose).toContain('Boss revisits award their normal consumable drops');
         expect(prose).not.toContain('Revisits pay nothing');
         expect(prose).toContain('gang-token progression system is not built');

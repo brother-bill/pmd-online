@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
 import { ItemGrantService } from '../grant/item-grant.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ServerClock } from '../clock/server-clock.service';
@@ -25,6 +25,7 @@ import {
 } from '../../../shared/lib/home/garden';
 import type { GardenEvent, PmdGardenRecord } from '../../../shared/lib/home/garden';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
+import { resetGardenRoom } from '../../../shared/lib/home/garden-debug';
 import { freshSeed } from '../../../shared/lib/dungeon/rng';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
@@ -101,6 +102,15 @@ export type WaterResult =
     | { ok: true; dayKey: string; stage: string }
     | { ok: false; reason: WaterRefusal };
 
+/** The `?debug` weather override (`GardenService.debugRain`): the plot's own, always, or never. */
+export type GardenDebugRain = 'seeded' | 'rain' | 'dry';
+
+/** What `debugWaterAll` did: how many drank, and each refusal counted by its reason. */
+export interface GardenWaterAllResult {
+    watered: number;
+    refused: Partial<Record<WaterRefusal, number>>;
+}
+
 export type HarvestResult =
     | { ok: true; dayKey: string; qty: number }
     | { ok: false; reason: 'visiting' | 'not-ripe' | 'daily-cap' };
@@ -122,6 +132,13 @@ export class GardenService {
     private readonly records = inject(TownRecordsService);
     private readonly editor = inject(HomeEditorStore);
     private readonly visits = inject(HomeVisitStore);
+
+    /**
+     * The F3 Garden panel's weather (owner request 2026-11-04). Session only,
+     * never saved: `seeded` is the plot's own rain (`rainedOn`), and every
+     * live roll sees exactly that unless a tester picked otherwise here.
+     */
+    readonly debugRain = signal<GardenDebugRain>('seeded');
 
     /** The Ledger as stored, for the Team Log and the Wares shelf. */
     async record(): Promise<PmdGardenRecord> {
@@ -176,6 +193,47 @@ export class GardenService {
 
     water(roomId: string, instanceId: string): Promise<WaterResult> {
         return this.serial(() => this.waterOnce(roomId, instanceId));
+    }
+
+    /**
+     * Water every flower and crop bed on the plot (the F3 Garden panel),
+     * one `water` call each, so every refusal is the real one: no can,
+     * visiting, already watered today. The beds are listed first and
+     * watered after, so the first call's catch-up roll cannot change the list.
+     */
+    async debugWaterAll(): Promise<GardenWaterAllResult> {
+        const beds = this.editor.rooms().flatMap(room =>
+            room.placed.filter(item => asFlower(item) ?? asCrop(item)).map(item => [room.id, item.instanceId] as const),
+        );
+        const result: GardenWaterAllResult = { watered: 0, refused: {} };
+        for (const [roomId, instanceId] of beds) {
+            const answer = await this.water(roomId, instanceId);
+            if (answer.ok) result.watered++;
+            else result.refused[answer.reason] = (result.refused[answer.reason] ?? 0) + 1;
+        }
+        return result;
+    }
+
+    /**
+     * Every flower and crop bed back to an unwatered seed planted today
+     * (`resetGardenRoom`: genes kept, weeds and the Ledger untouched), for
+     * replaying growth from the start. Returns how many beds were reset;
+     * refuses (0) while visiting.
+     */
+    debugResetGarden(): Promise<number> {
+        return this.serial(async () => {
+            if (this.visits.readOnly()) return 0;
+            const day = await this.today();
+            const changed = this.editor.rooms()
+                .map(room => ({ before: room, after: resetGardenRoom(room, day) }))
+                .filter(pair => pair.after !== pair.before);
+            if (changed.length === 0) return 0;
+            await this.editor.applyRooms(changed.map(pair => pair.after));
+            return changed.reduce(
+                (sum, pair) => sum + pair.after.placed.filter((item, i) => item !== pair.before.placed[i]).length,
+                0,
+            );
+        });
     }
 
     harvest(roomId: string, instanceId: string): Promise<HarvestResult> {
@@ -273,6 +331,7 @@ export class GardenService {
             const result = rollGarden({
                 room, tier, plotSeed, from, to,
                 blockedGround: room.id === 'yard' ? this.editor.blockedGround() : undefined,
+                rain: debugRainOverride(this.debugRain()),
             });
             rolled.push(result.room);
             events.push(...result.events);
@@ -430,6 +489,11 @@ export class GardenService {
  */
 function mintPlotSeed(): number {
     return freshSeed({ nonZero: 'one' });
+}
+
+/** The roll's `rain` option for a debug weather choice: undefined keeps the plot's own. */
+function debugRainOverride(choice: GardenDebugRain): boolean | undefined {
+    return choice === 'seeded' ? undefined : choice === 'rain';
 }
 
 /** Flowers only: a convenience the scene uses before it offers the verb. */

@@ -274,16 +274,16 @@ function withoutComments(source: string): string {
     return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
-/** The overlay's own source, read from disk (see the note above). */
+/**
+ * The overlay's source and its highway's (the receptors moved there with
+ * doc 72's redraw), read from disk (see the note above), as one text.
+ */
 function readOverlaySource(): string {
     // `process` reached through globalThis — a bare `process` fails the
     // bundle step in this builder (see ui-scale.config.spec.ts).
     const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
-    return readFileSync(
-        join(
-            nodeProcess?.cwd() ?? '',
-            'src/app/shared/components/overlays/rhythm/rhythm-overlay.component.ts',
-        ),
-        'utf8',
-    );
+    const dir = join(nodeProcess?.cwd() ?? '', 'src/app/shared/components/overlays/rhythm');
+    return ['rhythm-overlay.component.ts', 'rhythm-highway.component.ts']
+        .map(file => readFileSync(join(dir, file), 'utf8'))
+        .join('\n');
 }

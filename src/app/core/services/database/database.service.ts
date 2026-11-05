@@ -519,6 +519,14 @@ export interface PmdRunState {
      * so a resume keeps the bigger belly. Absent on older saves = 0.
      */
     restedBellyBonus?: number;
+    /**
+     * The story descent this run is (v13, doc 68 §3.9): the boss beat that
+     * capped it, or null for the dungeon's full depth. A resume replays it
+     * rather than asking the director again, so a run parked at full depth
+     * stays full depth when the Keeper's beat falls due meanwhile
+     * (`parkedDescentBeat`). Absent on older rows, which infer it.
+     */
+    storyDescentBeat?: string | null;
     updatedAt: string;
 }
 
@@ -862,6 +870,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // exactly what those saves are);
             // v10 added optional restedBellyBonus (Well rested, doc 58 §4.2 —
             // absent means the run was not rested, which those saves were not)
+            // v13 added optional storyDescentBeat (the descent a parked run
+            // resumes as — absent means a row parked before it, which
+            // `parkedDescentBeat` infers from the floor)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -875,6 +886,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 10: (d: unknown) => d,
                 11: (d: unknown) => d,
                 12: (d: unknown) => d,
+                13: (d: unknown) => d,
             },
         },
     };

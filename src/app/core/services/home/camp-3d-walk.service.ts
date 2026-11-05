@@ -62,6 +62,21 @@ export interface PlotFacts {
 }
 
 /**
+ * The yard's garden as the 2D camp has it this frame (F3 Garden panel,
+ * owner request 2026-11-04). `PlotFacts.yard` is read once per staging, so
+ * a bed planted, watered or grown under an open 3D view needs this to show:
+ *
+ *  - `yard`: the yard room as the scene holds it. Compared by IDENTITY — the
+ *    editor store replaces the room object on every write and keeps it
+ *    otherwise — so a new object is a changed yard, and nothing is copied.
+ *  - `day`: the garden's day (a flower watered on it wears the damp look).
+ */
+export interface PlotGardenFrame {
+    readonly yard: RoomLayout | null;
+    readonly day: string | null;
+}
+
+/**
  * What the outdoor plot is showing RIGHT NOW (ticket #3303, step 2), read by
  * the camp's 3D view once per animation frame — `Home3dRoomFrame`'s twin
  * for the camp. Plot-world px throughout, the painting's own pixels.
@@ -79,6 +94,8 @@ export interface PlotFacts {
  *    with no story playing (B3D-12).
  *  - `camera`: Phaser's main camera — its centre, and whether it follows
  *    the walker or a cutscene has panned it away (B3D-12).
+ *  - `garden`: the yard room and the garden's day, so the view can restage
+ *    the yard when either changes (`PlotGardenFrame`).
  */
 export interface PlotFrame {
     readonly terrainId: TerrainId;
@@ -90,6 +107,8 @@ export interface PlotFrame {
     readonly pickups: readonly WalkPickupFrame[];
     readonly stageActors: readonly WalkStageActorFrame[];
     readonly camera: PlotPoint & { readonly following: boolean };
+    /** The yard's garden this frame (`PlotGardenFrame`); absent from a source that has none. */
+    readonly garden?: PlotGardenFrame;
 }
 
 /**

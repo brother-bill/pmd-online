@@ -30,6 +30,16 @@ export interface PartyRunStartDeps {
 }
 
 /**
+ * A resume's half of the run start: the parked floor, and the descent the
+ * parked run was (`parkedDescentBeat`: its boss beat, or null for full
+ * depth). Absent `descentBeat` is the director's beat due now, as before.
+ */
+export interface PartyRunResume {
+    floor: number;
+    descentBeat?: string | null;
+}
+
+/**
  * Start — or resume — an expedition for the whole party, from the member who
  * pressed Enter or Resume (doc 10 §2, doc 55 §4.7).
  *
@@ -51,7 +61,7 @@ export interface PartyRunStartDeps {
 export async function startPartyRun(
     deps: PartyRunStartDeps,
     dungeonId: string,
-    resume?: { floor: number },
+    resume?: PartyRunResume,
 ): Promise<void> {
     const mine = await deps.answer.acceptedMissions(dungeonId);
     const { offers, membersCleared } = await deps.session.collectMissionOffers(dungeonId, mine);
@@ -70,7 +80,10 @@ export async function startPartyRun(
     // "Everyone has cleared it" is the field's absence — never `false`.
     if (firstClear) extras.hostFirstClear = true;
     if (deps.story) {
-        const beat = await deps.story.bossBeatAt(dungeonId);
+        // A resumed run keeps the descent it was parked as: the word is what
+        // every follower caps by (doc 71 §16.1), so it must say the parked
+        // run's beat, not the one due now.
+        const beat = resume?.descentBeat !== undefined ? resume.descentBeat : await deps.story.bossBeatAt(dungeonId);
         // The mid-run encounters (doc 70 §8.1) ride with the boss beat, so
         // every member stages the same mini-boss on the same floor.
         const floors = (await deps.story.floorBeatsAt?.(dungeonId)) ?? [];

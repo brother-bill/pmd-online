@@ -1,6 +1,7 @@
 import { rankTierForRp } from '@singularity/pmd-contracts';
 import type { RankTier } from '../../../config/rank.config';
 import { RANK_TIERS, RP_AWARDS } from '../../../config/rank.config';
+import { BALANCE } from '../../../config/balance.config';
 
 /**
  * The tier reached with `rp` cumulative rank points — the server's own
@@ -45,9 +46,15 @@ export function firstClearRp(dungeonLevel: number): number {
     return RP_AWARDS.firstClearBase + Math.floor(dungeonLevel / RP_AWARDS.firstClearDlDivisor);
 }
 
-/** First-clear reward item, scaled by dungeon level (doc 03 §1 victory rewards). */
-export function firstClearItem(dungeonLevel: number): { itemId: string; qty: number } {
-    if (dungeonLevel < 15) return { itemId: 'reviver_seed', qty: 1 };
+/**
+ * First-clear reward item (doc 03 §1 victory rewards): a Reviver Seed for
+ * the first `BALANCE.firstClearReviverSeedDungeons` dungeons of the unlock
+ * chain (owner 2026-11-04), then scaled by dungeon level. `dungeonIndex` is
+ * the registry index of the dungeon cleared; 0 (the tutorial's own def) is
+ * the start of the chain.
+ */
+export function firstClearItem(dungeonLevel: number, dungeonIndex: number): { itemId: string; qty: number } {
+    if (dungeonIndex <= BALANCE.firstClearReviverSeedDungeons) return { itemId: 'reviver_seed', qty: 1 };
     if (dungeonLevel < 35) return { itemId: 'max_elixir', qty: 1 };
     if (dungeonLevel < 55) return { itemId: 'protein', qty: 1 };
     if (dungeonLevel < 75) return { itemId: 'joy_seed', qty: 1 };
@@ -91,11 +98,24 @@ const BOSS_DROP_POOLS: { maxDl: number; pool: { itemId: string; qty: number }[] 
  * — bosses always pay out something, unlike the one-time first-clear item.
  * `roll` is a [0,1) random; callers pass gameplayRng() (or any source —
  * drops are per-player local, no MP determinism requirement).
+ *
+ * `firstDefeat` is whether this is the first defeat of the dungeon's boss
+ * (its first clear). On a revisit the Reviver Seed entry is out of the pool
+ * (`BALANCE.reviverSeedSupply.bossDropSeedFirstDefeatOnly`, owner
+ * 2026-11-04) and the same roll picks among the tier's other entries.
  */
-export function bossDropItem(dungeonLevel: number, roll: number): { itemId: string; qty: number } {
+export function bossDropItem(
+    dungeonLevel: number,
+    roll: number,
+    firstDefeat: boolean,
+): { itemId: string; qty: number } {
     const tier = BOSS_DROP_POOLS.find(t => dungeonLevel < t.maxDl) ?? BOSS_DROP_POOLS[0];
-    const index = Math.min(tier.pool.length - 1, Math.max(0, Math.floor(roll * tier.pool.length)));
-    return { ...tier.pool[index] };
+    const pool =
+        !firstDefeat && BALANCE.reviverSeedSupply.bossDropSeedFirstDefeatOnly
+            ? tier.pool.filter(entry => entry.itemId !== 'reviver_seed')
+            : tier.pool;
+    const index = Math.min(pool.length - 1, Math.max(0, Math.floor(roll * pool.length)));
+    return { ...pool[index] };
 }
 
 /** Tiers crossed when RP moves oldRp → newRp (rank-ups happen in the hub). */

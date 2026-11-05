@@ -387,8 +387,8 @@ function keeperSpeaker(ctx: BossEncounterContext, spec: KeeperSceneSpec): StoryS
     return { ...ctx.boss, name: spec.keeperName ?? ctx.boss.species };
 }
 
-/** The scene's cast on stage, by id: who is standing there right now. */
-class KeeperStage {
+/** The scene's cast on stage, by id: who is standing there right now. Exported for its spec (`cutscene-assets.spec.ts`). */
+export class KeeperStage {
     private readonly actors = new Map<string, CutsceneActor>();
 
     constructor(
@@ -401,11 +401,15 @@ class KeeperStage {
         if (actor) this.actors.set(id, actor);
     }
 
-    /** Stage every `present` member at once (the gang arrives together). */
+    /**
+     * Stage every `present` member at once (the gang arrives together): the
+     * spawns run side by side, so a slow link waits for the slowest sprite,
+     * not for each in turn (up to `cutsceneBeatDeadlineMs` apiece, before).
+     */
     async stagePresent(): Promise<void> {
-        for (const member of this.spec.cast ?? []) {
-            if (member.present) await this.enter(member.id, false);
-        }
+        await Promise.all((this.spec.cast ?? [])
+            .filter(member => member.present)
+            .map(member => this.enter(member.id, false)));
     }
 
     /** A cast member arrives: a dash in from the side, unless `quiet`. */

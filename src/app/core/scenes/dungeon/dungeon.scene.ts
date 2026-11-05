@@ -29,6 +29,8 @@ import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import { AppearanceService } from '../../services/appearance/appearance.service';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
+import { CutsceneLoadingCueService } from '../../services/scene/cutscene-loading-cue.service';
+import { warmPortraitsBounded } from './cutscene-assets';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
 import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
@@ -594,6 +596,8 @@ export class DungeonScene extends BaseScene {
         void this.battleSfx.play(sound.key, { volume: sound.volume }),
     );
     private readonly portraitLoader = inject(PortraitLoaderService);
+    /** "Loading scene…" while a boss cutscene waits on its assets. */
+    private readonly cutsceneCue = inject(CutsceneLoadingCueService);
     private readonly storyState = inject(StoryStateService);
     private readonly storyDirector = inject(StoryDirectorService);
     private readonly guildRegistry = inject(RegistryService);
@@ -994,6 +998,7 @@ export class DungeonScene extends BaseScene {
             get phoneLayout() { return scene.phoneLayout; },
             get assetService() { return scene.assetService; },
             get pokemonLoader() { return scene.pokemonLoader; },
+            get cutsceneCue() { return scene.cutsceneCue; },
             get dungeonLoader() { return scene.dungeonLoader; },
             get sheetLoader() { return scene.sheetLoader; },
             get testApi() { return scene.testApi; },
@@ -1058,6 +1063,7 @@ export class DungeonScene extends BaseScene {
             refreshLeaderSwitchLock: () => scene.refreshLeaderSwitchLock(),
             resyncPlayerGrid: from => scene.resyncPlayerGrid(from),
             preloadCutscenePortraits: dexNos => scene.preloadCutscenePortraits(dexNos),
+            prewarmCutscene: assets => scene.prewarmCutscene(assets),
             spawnCutsceneActor: (species, pos, variant) => scene.spawnCutsceneActor(species, pos, variant),
             buildDungeonStoryScript: () => scene.buildDungeonStoryScript(),
             raiseDungeonMoment: kind => scene.raiseDungeonMoment(kind),
@@ -3408,6 +3414,8 @@ export class DungeonScene extends BaseScene {
             if (cinematicBoss && !this.bossIntroDone) {
                 // The swarm spawns at the END of the intro cutscene instead
                 this.enemies = [];
+                // Its cast and portraits start loading now, beside the floor.
+                this.bossFloor.prewarmBossIntro();
             } else {
                 // Fresh spawn, or a mid-fight rebuild (leader-faint cascade)
                 // restoring the surviving bosses' HP and positions
@@ -5747,7 +5755,10 @@ export class DungeonScene extends BaseScene {
             // before the scene changes under it.
             if (!this.run.isPit()) {
                 if (!this.bossFloor.bossPassedWithoutFight) {
-                    const bossDrop = bossDropItem(this.run.dl(), gameplayRng());
+                    // A seed only on the boss's first defeat (owner
+                    // 2026-11-04). A raid or story run (`isRaid` above)
+                    // pays no first-clear rewards, so it is never one.
+                    const bossDrop = bossDropItem(this.run.dl(), gameplayRng(), !revisit && !isRaid);
                     results.bossDrop = bossDrop;
                     // Repeatable, so the run seed is what makes it once-per-run
                     // rather than once-ever (the boss stands on the last floor).
@@ -5788,7 +5799,7 @@ export class DungeonScene extends BaseScene {
                 results.rpEarned = firstClearRp(this.run.dl());
                 void this.saveService.awardRp(results.rpEarned);
                 // …plus the first-clear item (doc 03 §1 victory rewards)
-                const clearReward = firstClearItem(this.run.dl());
+                const clearReward = firstClearItem(this.run.dl(), def.index);
                 results.clearItem = clearReward;
                 await this.grants.grant({
                     id: `clear:${def.id}`,
@@ -9869,6 +9880,9 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            // The descent this run is (doc 68 §3.9), so a resume replays it
+            // rather than asking the director again (`parkedDescentBeat`).
+            storyDescentBeat: this.run.descent?.()?.beat ?? null,
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -9975,6 +9989,9 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            // The descent this run is (doc 68 §3.9), so a resume replays it
+            // rather than asking the director again (`parkedDescentBeat`).
+            storyDescentBeat: this.run.descent?.()?.beat ?? null,
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: null,
@@ -10046,6 +10063,9 @@ export class DungeonScene extends BaseScene {
             shopHostile: this.dungeonTurnStore.shopHostile(),
             shopTheftValue: this.dungeonTurnStore.shopTheftValue(),
             restedBellyBonus: this.run.restedBellyBonus(),
+            // The descent this run is (doc 68 §3.9), so a resume replays it
+            // rather than asking the director again (`parkedDescentBeat`).
+            storyDescentBeat: this.run.descent?.()?.beat ?? null,
             status: 'awaiting-rescue',
             rescueJobId: null,
             rescueRewardItem: null,
@@ -11749,30 +11769,34 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * Preload every dialogue portrait (all emotions) for the given speakers
-     * through Phaser's LoaderPlugin — the loader manages queueing, dedup via
-     * the TextureManager, and CDN parallelism. A final pass hands the (now
-     * HTTP-cached) files to the portrait service, which builds the decoded
-     * object URLs the Angular <img> dialog consumes.
+     * Warm every dialogue portrait (all emotions) of the given speakers and
+     * wait for them at most `BALANCE.cutsceneAssets.portraitWaitMs`
+     * (`warmPortraitsBounded`). Through the portrait service's own parallel
+     * fetches, never this scene's Phaser loader: its COMPLETE waits for the
+     * whole queue, the floor's enemy sprites included, and on a slow link
+     * that held the boss intro for well over a minute (playtest 2026-11-04).
+     * A wait past the cue's threshold shows "Loading scene…".
      */
     private async preloadCutscenePortraits(dexNos: number[]): Promise<void> {
-        try {
-            const files = await this.portraitLoader.listPortraitFiles(dexNos);
-            const pending = files.filter(f => !this.textures.exists(`portrait/${f.rel}`));
-            if (pending.length > 0) {
-                await new Promise<void>(resolve => {
-                    for (const f of pending) {
-                        this.load.image(`portrait/${f.rel}`, f.url);
-                    }
-                    this.load.once(Phaser.Loader.Events.COMPLETE, () => resolve());
-                    this.load.start();
-                });
-            }
-            // <img> handoff: decoded blob URLs, served from the warm cache
-            await this.portraitLoader.preloadPortraitsFor(dexNos);
-        } catch (error) {
-            this.logger.warn('Cutscene portrait preload failed', error);
+        const outcome = await this.cutsceneCue.track(warmPortraitsBounded(this.portraitLoader, dexNos));
+        if (outcome === 'timeout') this.logger.debug('Cutscene portraits still loading; the scene plays on', { dexNos });
+    }
+
+    /**
+     * Start a coming cutscene's downloads now and wait for none of them
+     * (`BossFloor.prewarmBossIntro`, while the floor stages): the cast's
+     * sprites, declared for the walk set `spawnCutsceneActor` asks for, so
+     * its later calls join these loads, and the speakers' portraits. Never
+     * throws.
+     */
+    private prewarmCutscene(assets: { species?: readonly string[]; dexNos?: readonly number[] }): void {
+        if (assets.species?.length) {
+            this.cutsceneStage ??= new CutsceneStage(this, this.pokemonLoader);
+            void this.cutsceneStage
+                .ensureLoaded(assets.species.map(species => ({ species, animations: CUTSCENE_WALK_ANIMATIONS })))
+                .catch(error => this.logger.warn('Cutscene sprite prewarm failed', error));
         }
+        if (assets.dexNos?.length) void this.portraitLoader.preloadPortraitsFor([...assets.dexNos]);
     }
 
     /**
@@ -11998,6 +12022,7 @@ export class DungeonScene extends BaseScene {
         this.unregisterUnstuck?.();
         this.unregisterUnstuck = undefined;
         this.floorEntry.clear();
+        this.cutsceneCue.clear();
         this.cutsceneStage?.destroyAll();
         this.cutsceneStage = undefined;
         this.bossFloor.shutdown();

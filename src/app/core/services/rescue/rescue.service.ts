@@ -1,8 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { RescueJobSchema, RescueJobsListResponseSchema } from '@singularity/pmd-contracts';
+import { RescueJobSchema, RescueJobsListResponseSchema, hashString } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
 export type PostRescueInput = Omit<PostRescueRequest, 'rewardItemId'>;
@@ -69,10 +70,26 @@ export const RESCUE_REWARD_ITEMS = [
     'joy_seed',
 ] as const;
 
+/**
+ * The rescuer's reward item for a mission (doc 05 §4), by difficulty off
+ * `RESCUE_REWARD_ITEMS`. The difficulty-1 rung's Reviver Seed is paid on one
+ * mission in `BALANCE.reviverSeedSupply.rescueSeedOneIn`, picked by a hash of
+ * the mission id, and `rescueStandInItem` otherwise (owner 2026-11-04). The
+ * id is the job's or the code's own, so the board, a party peer and a
+ * re-claim name the same item and nothing can be re-rolled.
+ */
+export function rescueRewardItem(difficulty: number, missionId: string): string {
+    const item = RESCUE_REWARD_ITEMS[Math.min(RESCUE_REWARD_ITEMS.length, Math.max(1, difficulty)) - 1];
+    if (item !== 'reviver_seed') return item;
+    const supply = BALANCE.reviverSeedSupply;
+    return hashString(missionId) % supply.rescueSeedOneIn === 0 ? item : supply.rescueStandInItem;
+}
+
 export function rescueJobToMission(job: RescueJob): Mission {
     const difficulty = Math.min(5, Math.max(1, Math.ceil(job.dungeonIndex / 21)));
+    const id = rescueMissionId(job.id);
     return {
-        id: rescueMissionId(job.id),
+        id,
         kind: 'player-rescue',
         type: 'rescue',
         dungeonId: job.dungeonId,
@@ -85,7 +102,7 @@ export function rescueJobToMission(job: RescueJob): Mission {
         reward: {
             money: 0,
             rp: RESCUE_REWARD_RP,
-            item: RESCUE_REWARD_ITEMS[difficulty - 1],
+            item: rescueRewardItem(difficulty, id),
             // Poster's thank-you rides inside the Mission so it replicates
             // P2P and pays out through the normal claim path
             bonusItem: job.rewardItemId ?? undefined,

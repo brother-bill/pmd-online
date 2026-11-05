@@ -1017,3 +1017,52 @@ describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
         scene.dispose();
     });
 });
+
+describe('Camp3dScene — the garden, live (F3 Garden panel, 2026-11-04)', () => {
+    /** The flower stages the props stand now, by the mesh tag `dressFlower` writes. */
+    function stages(three: THREE.Scene): string[] {
+        const out: string[] = [];
+        three.getObjectByName('camp-3d-props')?.traverse(object => {
+            const stage = object.userData['flower'];
+            if (typeof stage === 'string') out.push(stage);
+        });
+        return out.sort();
+    }
+
+    it('restages the props when the frame reports a new yard or day, without reopening', async () => {
+        const seedling: PlacedItem = { ...item('flowers_town_1', 0, 0), state: { genes: '111', stage: 'seed', birthDay: DAY } };
+        const start: RoomLayout = { id: EXTERIOR_ID, w: 6, h: 6, placed: [seedling] };
+        let garden = { yard: start, day: DAY };
+        const { scene, three } = build({ yard: start, frame: () => ({ ...plotFrame(), garden }) });
+        await run(scene, 2);
+        const first = three.getObjectByName('camp-3d-props');
+        expect(stages(three)).toEqual(['seed']);
+        expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
+
+        // Watered and grown (a new room object, as the editor store writes it), and a second bed planted.
+        const grown: RoomLayout = {
+            ...start,
+            placed: [
+                { ...seedling, state: { genes: '111', stage: 'sprout', wateredDay: DAY, birthDay: DAY } },
+                plantedFlower(item('flowers_town_1', 2, 0), DAY),
+            ],
+        };
+        garden = { yard: grown, day: DAY };
+        tick!(64);
+        expect(three.getObjectByName('camp-3d-props')).not.toBe(first);
+        expect(first?.parent).toBeNull();
+        expect(stages(three)).toEqual(['bloom', 'sprout']);
+        expect(scene.counts().pieces).toBe(2);
+        expect((three.getObjectByName('camp-3d-damp') as THREE.InstancedMesh).count).toBe(2);
+
+        // The same yard again asks for nothing; the next day clears the damp marks.
+        const second = three.getObjectByName('camp-3d-props');
+        tick!(80);
+        expect(three.getObjectByName('camp-3d-props')).toBe(second);
+        garden = { yard: grown, day: '2026-11-03' };
+        tick!(96);
+        expect(three.getObjectByName('camp-3d-props')).not.toBe(second);
+        expect(three.getObjectByName('camp-3d-damp')).toBeUndefined();
+        scene.dispose();
+    });
+});

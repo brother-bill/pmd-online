@@ -15,6 +15,8 @@ import {
     pickupModelId,
     ROOM_MODEL_FURNITURE,
     roomModelId,
+    SCENERY_KINDS,
+    sceneryModelId,
     yardModelId,
     type ModelRow,
 } from './model-registry';
@@ -103,6 +105,7 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         garden: gardenModelIds(),
         pickup: CAMP_PICKUP_ITEMS.map(pickupModelId),
         room: ROOM_MODEL_FURNITURE,
+        scenery: SCENERY_KINDS.map(sceneryModelId),
     };
 
     it.each(Object.keys(families))('every %s slot has its row', family => {
@@ -151,6 +154,19 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
         expect(hasYardModel(def('flowers_town_1'))).toBe(false);
         expect(hasYardModel(def('crop_bed_reviver'))).toBe(false);
         expect(hasYardModel({ id: 'indoor', layer: 'object' })).toBe(false);
+    });
+
+    it('has a tiered landscape slot per pilot model (#3519), sized and based, a placeholder until its upload', () => {
+        for (const kind of SCENERY_KINDS) {
+            const row: ModelRow = MODEL_REGISTRY[sceneryModelId(kind)];
+            expect(row.path).toBe(`models/scenery_${kind}.glb`);
+            expect(row.tiered).toBe(true);
+            expect(row.scale).toBeGreaterThan(0);
+            // A unit-cube master's base is at most half its side.
+            expect(row.yOffset).toBeGreaterThan(0);
+            expect(row.yOffset).toBeLessThanOrEqual(row.scale / 2);
+        }
+        expect(SCENERY_KINDS).toHaveLength(15);
     });
 });
 

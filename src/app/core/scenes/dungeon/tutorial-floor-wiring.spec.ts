@@ -91,6 +91,7 @@ function fixture() {
         db: Object.assign(database.service, { saveRunState: vi.fn() }),
         cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), transitionTo: vi.fn(async () => undefined),
         floorEntry: { begin: vi.fn(), clear: vi.fn(), card: () => null },
+        cutsceneCue: { clear: vi.fn() },
         storyDirector: { moment: vi.fn() },
     }) as DungeonScene;
     return { scene, state, handlers, nextTurn: () => turn++, setPhase: (value: string) => phase = value, setActive: (value: boolean) => active = value, setSeed: (value: number) => seed = value, setDevice: (value: InputDevice) => device = value };

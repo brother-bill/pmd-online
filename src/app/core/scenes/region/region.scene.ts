@@ -35,6 +35,21 @@ export abstract class RegionScene extends DistrictScene {
         return this.region.pois;
     }
 
+    /**
+     * E / Space / pad X talk to the townsfolk and inspect the props. A map
+     * only hears them when it installs them (`installStationInput`), and the
+     * region maps shipped without it: the `[E]` prompt showed and every press
+     * fell on the floor (owner 2026-11-04). Installed here, before the region's
+     * own staging, so no region can override it away.
+     */
+    protected override async onDistrictCreate(): Promise<void> {
+        this.installStationInput();
+        await this.onRegionCreate();
+    }
+
+    /** This region's own staging (a lamp, a glow); none by default. */
+    protected async onRegionCreate(): Promise<void> {}
+
     protected override presenceExtras(): Record<string, string | number> {
         return { zoneId: regionZoneId(this.region.regionId) };
     }
@@ -59,7 +74,7 @@ export class SaltlightScene extends RegionScene {
         super(SALTLIGHT_MAP);
     }
 
-    protected override async onDistrictCreate(): Promise<void> {
+    protected override async onRegionCreate(): Promise<void> {
         const visit = ++this.visit;
         const lit = await this.storyState.hasBeat(SALTLIGHT_EPILOGUE_BEAT).catch(() => false);
         if (!this.scene.isActive() || visit !== this.visit) return;
@@ -137,7 +152,7 @@ export class LastlightScene extends RegionScene {
         super(LASTLIGHT_MAP);
     }
 
-    protected override async onDistrictCreate(): Promise<void> {
+    protected override async onRegionCreate(): Promise<void> {
         const visit = ++this.visit;
         const lit = await this.storyState.hasBeat(ACT4_BEATS.lastlight).catch(() => false);
         if (!lit || !this.scene.isActive() || visit !== this.visit) return;

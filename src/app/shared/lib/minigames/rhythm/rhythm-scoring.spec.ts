@@ -138,9 +138,13 @@ describe('payout', () => {
         // 125 BPM grid (it had charted a 3:2 alias at 83 BPM), so the minute
         // holds 135 notes and pays 135*3 + 150 = 555. Same rate again.
         //
-        // 135 is the shipped chart's own number, and `beatmap.spec.ts` is
+        // CHANGED 2026-11-04: format v2 (doc 72), re-measured with librosa.
+        // The normal chart's intro is every other beat now, so the minute
+        // holds 117 notes and pays 117*3 + 150 = 501. Same rate again.
+        //
+        // 117 is the shipped chart's own number, and `beatmap.spec.ts` is
         // where it is checked against the file. This is the arithmetic.
-        expect(payout(tally({ perfect: 135 }))).toBe(555);
+        expect(payout(tally({ perfect: 117 }))).toBe(501);
     });
 });
 

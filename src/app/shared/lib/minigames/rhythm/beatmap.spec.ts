@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import STADIUM_RAVE from '../../../../../../public/beatmaps/stadium-rave.json';
 import { RHYTHM } from '../../../config/rhythm.config';
-import { beatmapUrl, clipBeatmap, parseBeatmap } from './beatmap';
+import { beatmapUrl, chartBeatMs, clipBeatmap, parseBeatmap } from './beatmap';
+import { RHYTHM_DIFFICULTIES, validateRhythmChart } from './rhythm-chart';
 import { emptyTally, payout } from './rhythm-scoring';
 
 const MINIMAL = {
@@ -183,21 +184,26 @@ describe('clipBeatmap', () => {
 });
 
 /**
- * The shipped chart, checked as DATA (doc 26 §10.2).
+ * The shipped chart, checked as DATA (doc 72).
  *
- * The chart is generated (`scripts/beatmap.py`), so nobody reads it — which
- * makes it exactly the kind of file that can be replaced with something
- * unplayable and ship. These are the properties a regenerated Stadium Rave
- * has to keep, stated as bounds rather than as a golden so a re-run with a
- * different threshold does not go red for being different.
+ * The chart is generated (`scripts/rhythm-chart/build_chart.py`), so nobody
+ * reads it, which makes it exactly the kind of file that can be replaced with
+ * something unplayable and ship. These are the properties a regenerated
+ * Stadium Rave has to keep, stated as bounds rather than as a golden so a
+ * re-run with a different threshold does not go red for being different.
  */
 describe('public/beatmaps/stadium-rave.json', () => {
     const chart = parseBeatmap(STADIUM_RAVE, 'stadium-rave');
+    const timing = STADIUM_RAVE.timing;
 
-    it('parses with every note intact — no row is dropped', () => {
-        expect(chart.notes).toHaveLength(STADIUM_RAVE.notes.length);
+    it('is a valid v2 chart, and plays its normal difficulty', () => {
+        expect(validateRhythmChart(STADIUM_RAVE).ok).toBe(true);
+        expect(chart.difficulty).toBe('normal');
+        expect(chart.notes).toHaveLength(STADIUM_RAVE.difficulties.normal.notes.length);
         expect(chart.track).toBe('custom/stadium-rave');
+        expect(chart.title).toBe('Stadium Rave');
         expect(chart.titleKey).toBe('story.rhythm.chart.stadiumRave');
+        expect(chart.credit).toContain('Mark Governor');
     });
 
     it('covers the track without running past it', () => {
@@ -206,46 +212,61 @@ describe('public/beatmaps/stadium-rave.json', () => {
         expect(chart.notes[chart.notes.length - 1]!.timeMs).toBeLessThan(chart.durationMs);
     });
 
-    it('uses every lane — a chart on one arrow is not a rhythm game', () => {
-        const used = new Set(chart.notes.map(note => note.lane));
-        expect([...used].sort()).toEqual(['down', 'left', 'right', 'up']);
+    it('uses every lane, and no lane hogs the chart', () => {
+        const counts = new Map<string, number>();
+        for (const note of chart.notes) counts.set(note.lane, (counts.get(note.lane) ?? 0) + 1);
+        expect([...counts.keys()].sort()).toEqual(['down', 'left', 'right', 'up']);
+        for (const count of counts.values()) expect(count / chart.notes.length).toBeLessThan(0.4);
     });
 
     it('is physically playable: no two notes closer than the perfect window', () => {
-        let minGap = Number.POSITIVE_INFINITY;
-        for (let i = 1; i < chart.notes.length; i++) {
-            minGap = Math.min(minGap, chart.notes[i]!.timeMs - chart.notes[i - 1]!.timeMs);
-        }
-        // Two notes inside one perfect window cannot both be hit cleanly.
-        expect(minGap).toBeGreaterThan(RHYTHM.windows.perfect);
-    });
-
-    it('never asks one hand for the same arrow twice inside its own window', () => {
-        const lastByLane = new Map<string, number>();
-        for (const note of chart.notes) {
-            const previous = lastByLane.get(note.lane);
-            if (previous !== undefined) {
-                expect(note.timeMs - previous).toBeGreaterThan(RHYTHM.windows.good);
+        for (const difficulty of RHYTHM_DIFFICULTIES) {
+            const notes = parseBeatmap(STADIUM_RAVE, 'stadium-rave', difficulty).notes;
+            for (let i = 1; i < notes.length; i++) {
+                expect(notes[i]!.timeMs - notes[i - 1]!.timeMs).toBeGreaterThan(RHYTHM.windows.perfect);
             }
-            lastByLane.set(note.lane, note.timeMs);
         }
     });
 
-    it("sits on its own measured grid: every note a beat or a half-beat", () => {
-        // The generator emits `offsetSec + n * beatSec` (or that plus half a
-        // beat for an accent), never an onset's frame time — which is what
-        // keeps the last note as tight to the kick as the first.
-        const beatMs = STADIUM_RAVE.beatSec * 1000;
-        const offsetMs = STADIUM_RAVE.offsetSec * 1000;
+    it('never asks for the same arrow twice inside its own window, or three times running', () => {
+        for (const difficulty of RHYTHM_DIFFICULTIES) {
+            const notes = parseBeatmap(STADIUM_RAVE, 'stadium-rave', difficulty).notes;
+            const lastByLane = new Map<string, number>();
+            notes.forEach((note, i) => {
+                const previous = lastByLane.get(note.lane);
+                if (previous !== undefined) expect(note.timeMs - previous).toBeGreaterThan(RHYTHM.windows.good);
+                lastByLane.set(note.lane, note.timeMs);
+                if (i >= 2) {
+                    expect(note.lane === notes[i - 1]!.lane && note.lane === notes[i - 2]!.lane).toBe(false);
+                }
+            });
+        }
+    });
+
+    it('sits on its own measured grid: every note a beat or a half-beat', () => {
+        const beatMs = 60_000 / timing.bpm;
         let onBeat = 0;
         for (const note of chart.notes) {
-            const halves = ((note.timeMs - offsetMs) / beatMs) * 2;
-            // Within the parser's own 1 ms rounding of the 0.1 ms written.
+            const halves = ((note.timeMs - timing.offsetMs) / beatMs) * 2;
+            // Within the generator's own 1 ms rounding.
             expect(Math.abs(halves - Math.round(halves)) * (beatMs / 2)).toBeLessThanOrEqual(1);
             if (Math.round(halves) % 2 === 0) onBeat++;
         }
-        // Mostly beats: the half-beat notes are accents, not a second grid.
         expect(onBeat / chart.notes.length).toBeGreaterThan(0.85);
+        expect(chart.beatMs).toBeCloseTo(beatMs, 6);
+        expect(chartBeatMs(chart, 100)).toBeCloseTo(timing.offsetMs + 100 * beatMs, 6);
+    });
+
+    it('gets harder from easy to hard', () => {
+        const counts = RHYTHM_DIFFICULTIES.map(d => parseBeatmap(STADIUM_RAVE, 'stadium-rave', d).notes.length);
+        expect(counts[0]).toBeLessThan(counts[1]!);
+        expect(counts[1]).toBeLessThan(counts[2]!);
+    });
+
+    it('names its sections, tiling the song', () => {
+        expect(STADIUM_RAVE.sections[0]!.name).toBe('intro');
+        expect(STADIUM_RAVE.sections.some(s => s.name === 'drop')).toBe(true);
+        expect(STADIUM_RAVE.sections.at(-1)!.endMs).toBe(STADIUM_RAVE.audio.durationMs);
     });
 
     it('is dense enough to be a song and sparse enough to be a game', () => {
@@ -254,10 +275,6 @@ describe('public/beatmaps/stadium-rave.json', () => {
         expect(perSecond).toBeLessThan(6);
     });
 
-    /**
-     * The RUN, as opposed to the file. The owner asked for a one-minute
-     * game; these are the properties that survive the cut.
-     */
     describe('clipped to a run', () => {
         const run = clipBeatmap(chart, RHYTHM.runCapMs);
 
@@ -268,27 +285,22 @@ describe('public/beatmaps/stadium-rave.json', () => {
         it('ends inside the cap — with the tail, under 65 seconds of play', () => {
             const last = run.notes[run.notes.length - 1]!.timeMs;
             expect(last).toBeLessThanOrEqual(RHYTHM.runCapMs);
-            const endsAt = last + RHYTHM.windows.miss + RHYTHM.tailMs;
-            expect(endsAt).toBeLessThan(65_000);
+            expect(last + RHYTHM.windows.miss + RHYTHM.tailMs).toBeLessThan(65_000);
         });
 
         it('is still a real chart after the cut, not a stub', () => {
             expect(run.notes.length).toBeGreaterThan(50);
             expect(new Set(run.notes.map(n => n.lane)).size).toBe(4);
-            const perSecond = run.notes.length / (run.durationMs / 1000);
-            expect(perSecond).toBeGreaterThan(0.8);
-            expect(perSecond).toBeLessThan(6);
         });
 
         it('pays a flawless minute between a pearl and a big pearl', () => {
-            // 135 notes in the minute since the 2026-10-04 regeneration on
-            // the measured 125 BPM grid (98 on the old 83 BPM alias).
-            expect(run.notes).toHaveLength(135);
+            // 117 notes in the minute since the 2026-11-04 v2 chart (doc 72).
+            expect(run.notes).toHaveLength(117);
             const money = payout({ ...emptyTally(), perfect: run.notes.length });
             expect(money).toBeGreaterThan(140);
             expect(money).toBeLessThan(700);
             // The number `rhythm-scoring.spec.ts` asserts the arithmetic for.
-            expect(money).toBe(555);
+            expect(money).toBe(501);
         });
     });
 });

@@ -6,7 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import { HudDockComponent, hudDockReach } from './hud-dock.component';
 import { HudDockItemDirective } from './hud-dock-item.directive';
-import { HUD_DOCK_BLOCK_SIZE_VAR, HudDockService } from './hud-dock.service';
+import { HUD_DOCK_BLOCK_SIZE_VAR, HudDockService, hudBarInlineStart } from './hud-dock.service';
 
 /**
  * #3112: three things lived in the bottom-right corner, each placed on its
@@ -220,5 +220,23 @@ describe('HudDockComponent — its sizing and its mount point', () => {
         // The walk mode's item is its host's, not the lazy view's: there from
         // the first frame of walk mode, while three.js is still loading.
         expect(read('src/app/features/home-3d/home-3d-view.component.ts')).not.toContain('appHudDockItem');
+    });
+});
+
+describe('hudBarInlineStart — where the dungeon bar starts, for the floor log (owner 2026-11-04)', () => {
+    const box = { left: 100, right: 2020 };
+
+    it('is the bar left edge from the box left edge, floored', () => {
+        expect(hudBarInlineStart({ left: 809.6, right: 2004, width: 1194.4 }, box)).toBe(709);
+    });
+
+    it('is null for a bar with no box or outside the canvas box', () => {
+        expect(hudBarInlineStart({ left: 0, right: 0, width: 0 }, box)).toBeNull();
+        expect(hudBarInlineStart({ left: 2100, right: 2300, width: 200 }, box)).toBeNull();
+        expect(hudBarInlineStart({ left: -300, right: 50, width: 350 }, box)).toBeNull();
+    });
+
+    it('never goes negative for a bar that starts left of the box', () => {
+        expect(hudBarInlineStart({ left: 60, right: 900, width: 840 }, box)).toBe(0);
     });
 });

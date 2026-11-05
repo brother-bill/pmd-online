@@ -91,5 +91,16 @@
  *     inside their runs, which is what a loot-pool shift looks like (a layout
  *     change moves all three). A v4 code still promised the old bag of loot on
  *     those squares, so it is refused by name.
+ *
+ * 6 — the Reviver Seed half as common on the floor (owner, 2026-11-04):
+ *     its loot weight went 3 → 1.5, spelled as 3 entries in a pool where
+ *     every other row now takes two entries per unit of weight
+ *     (`BALANCE.reviverSeedSupply`, `floorLootEntries`). The pool went from
+ *     240 entries to 477 and every `FLOOR_LOOT_POOL[floor(rng * length)]`
+ *     draw remapped; each other item's share is unchanged. The v2/v4/v5
+ *     mechanism again: comparing the fixed floors' fingerprints field by
+ *     field, only `items` moved (Tiny Woods and Sky Tower); terrain, stairs,
+ *     traps, spawn tiles, the shop, the monster house and the rng stream are
+ *     identical, and Surrounded Sea's draws stayed inside their runs.
  */
-export const GENERATOR_VERSION = 5;
+export const GENERATOR_VERSION = 6;

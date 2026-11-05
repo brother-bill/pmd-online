@@ -36,9 +36,12 @@ const PAD = {
  * Design space, mounted last in the overlay wrapper so it covers every HUD
  * the incoming scene has already mounted. State is `SceneLoadingService`'s.
  *
- * The title is `aria-hidden` on a dungeon floor, whose card the message log
- * already announces (FLOOR_CARD); a town place is read from the status
- * region, which is the one live region here.
+ * The title card is always `aria-hidden`: a dungeon floor's card is
+ * announced by the message log (FLOOR_CARD), and a town place is read from
+ * the status region, the one live region here, which names it in a
+ * screen-reader-only prefix. On screen the place shows once, on the card;
+ * the status line under it says only "Loading…" (owner playtest
+ * 2026-11-04: "West Camp" over "West Camp. Loading…" read twice).
  */
 @Component({
     selector: 'app-scene-loading-curtain',
@@ -54,7 +57,7 @@ const PAD = {
                 [style.--curtain-cover-ms]="curtain.coverMs + 'ms'"
                 [style.--curtain-fade-ms]="curtain.fadeMs + 'ms'">
                 @if (title(); as text) {
-                    <div class="card" [attr.aria-hidden]="text.detail ? 'true' : null">
+                    <div class="card" aria-hidden="true">
                         @if (text.regionId) {
                             <!-- Decorative: the place's name is under it (doc 69 R4) -->
                             <app-region-icon class="region" [region]="text.regionId" [size]="48" />
@@ -67,7 +70,12 @@ const PAD = {
                 }
                 <div class="status" role="status">
                     @if (statusText(); as line) {
-                        <p class="line">{{ line }}</p>
+                        <p class="line">
+                            @if (spokenPlace(); as place) {
+                                <span class="sr-only">{{ place }}. </span>
+                            }
+                            {{ line }}
+                        </p>
                     }
                     @if (showBar()) {
                         <lib-progress-bar class="bar" mode="determinate"
@@ -221,13 +229,21 @@ export class SceneLoadingCurtainComponent {
         };
     });
 
+    /** The status line as it shows: the status alone, never the place again. */
     protected readonly statusText = computed(() => {
         const status = this.loading.status();
-        if (!status) return null;
-        const line = this.t(`story.loading.status.${status}`);
-        // A town place has no log to announce it: the status line names it.
+        return status ? this.t(`story.loading.status.${status}`) : null;
+    });
+
+    /**
+     * A town place has no log to announce it, so the status region names it
+     * for a screen reader (one announcement: "West Camp. Loading…"); on
+     * screen the card above already says it. A dungeon floor's card is the
+     * log's to announce.
+     */
+    protected readonly spokenPlace = computed(() => {
         const title = this.title();
-        return title && !title.detail ? `${title.place}. ${line}` : line;
+        return title && !title.detail ? title.place : null;
     });
 
     protected readonly percent = computed(() =>

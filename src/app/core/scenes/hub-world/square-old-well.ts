@@ -4,11 +4,20 @@ import { objectSheetFor } from '../district/district-props';
 import { districtPropDepth } from '../district/district-plumbing';
 
 /**
- * The Old Well in the square (doc 68 §2.2, §2.6, §3.2 item 7): drawn on the
- * crossroads stone's east half, beside the road, with a small footprint for
- * its rim (`oldWellFootprint`), taking no ground from a station (the visitor
- * keeps the north rim, Ampharos the south-west one, Jirachi sleeps at the
- * centre).
+ * The Old Well in the square (doc 68 §2.2, §2.6, §3.2 item 7): drawn in the
+ * plaza's bottom-right corner, south of the east-west road and east of the
+ * south road, with a small footprint for its rim (`oldWellFootprint`),
+ * taking no ground from a station (the visitor keeps the crossroads' north
+ * rim, the guild its south-west one, Jirachi sleeps at the centre).
+ *
+ * Owner 2026-11-04: it first stood at (544,298), on the crossroads' east
+ * rim, and its rim sat across the east-west road "which has a lot of foot
+ * traffic", so it moved down and a little right, into the corner. The art
+ * (42×52) ends on the plaza's south edge (row 379) and its east one (x 568);
+ * `square-v5-reach.spec.ts` walks every road row and column and every
+ * station with the rim standing. Every scene that frames the well reads this
+ * point (`act2-well-cutscene.ts`, `act4-square-cutscenes.ts` `playWell`, the
+ * cracked bell below), never a copy of it.
  *
  * Its look follows the Charter row (`town-features.ts` 'oldwell'):
  *
@@ -20,7 +29,7 @@ import { districtPropDepth } from '../district/district-plumbing';
  * Art is the 2026-11-03 PixelLab well (`objects/Well_Old`). A sheet that is
  * not on the CDN draws nothing, and the stone's own narration still plays.
  */
-export const OLD_WELL_POINT = { x: 544, y: 298 } as const;
+export const OLD_WELL_POINT = { x: 547, y: 352 } as const;
 
 export type OldWellLook = 'hidden' | 'gray' | 'remembered';
 

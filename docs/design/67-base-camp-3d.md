@@ -421,6 +421,112 @@ narrow camps are exactly the ones base-ground's reason protects. Putting a
 camp in the 3D pilot without its colliders would bring back the walk-through
 house. Putting it in the collider list without the reach specs could seal it.
 
+### 5.1 Scenery dressing: authored, and never solid (#3519)
+
+The procedural forest (§3.4) is the mass of the woods. The **scenery** is the
+hand-placed landscaping round the clearing: hero conifers, a fallen log,
+mossy rocks and a boulder, stumps, mushroom clusters, flower bushes, ferns,
+grass clumps and torch posts. These are the pilot's 15 Tripo models
+(`docs/art/camp-3d-tripo-pilot/README.md` on the pilot branch).
+
+- **Slots.** One `scenery_<kind>` row per model in `MODEL_REGISTRY`
+  (`scenery(kind, size, base)`, `SCENERY_KINDS`, `sceneryModelId`), each
+  `tiered`. **They are committed `placeholder`.** A placeholder piece draws
+  nothing, asks for nothing, and moves no tree. With every row a
+  placeholder, the camp is the camp from before #3519, instance for
+  instance (`camp-3d-scenery.spec.ts`, `camp-3d-foliage.spec.ts`).
+- **The list.** `CAMP_SCENERY` (`shared/config/camp-scenery.config.ts`).
+  The Forest has 30 pieces in four groups: north (the trail's mouth, the
+  log and boulder), west and east (along the tree bank) and south (the
+  trail toward the camera, framed by two torches). Each piece has an `id`,
+  a `kind`, `x`/`y` in painting px, a `yaw` in degrees, an optional
+  `scale`, and a `rank`. Other terrains have none yet.
+- **Standing it.** `campSceneryPlacements` (`features/camp-3d/camp-3d-scenery.ts`)
+  places each piece at `CampHeightfield.toWorld`. It then sinks the piece
+  under the lowest ground beneath its base (`SCENERY_FOOTPRINT[kind].base`,
+  rotated as three.js rotates it) by `CAMP_3D.scenery.sink`, so a slope
+  shows no daylight under it. `CampScenery` holds one group per piece and
+  asks `PmdModelLibrary` for its slot.
+- **Ranks follow the preset** (`sceneryShown`):
+
+  | Rank | Shown on | Forest count |
+  |---|---|---|
+  | `hero` | Low and up: the frame of the set (torches, log, boulder, hero conifers) | 13 |
+  | `dressing` | Low and up | 9 |
+  | `detail` | rows whose cover density reaches `CAMP_3D.scenery.detailFromDensity` (0.5): Medium and up | 8 |
+
+  So Low draws 22 pieces and Medium and up draw all 30. **The software row
+  draws none, and fetches none.** A piece is asked for only the first time
+  a setting shows it. Measured, the 13 heroes alone took SwiftShader from
+  17.4 to 8.5 fps at the default zoom, below §9.2's floor of 15. `hero`
+  marks the pieces to bring back first if a cheaper path (impostors, say)
+  ever lets a lighter row draw some.
+- **No double planting.** Only a piece that is shown AND whose model
+  stands keeps the forest out (`CampScenery.keepOut()`: a circle of its
+  footprint's corner plus `keepOutPad`). `CampFoliage.setKeepOut` hides
+  every tree, bush, fern, flower and rock instance inside one. Their seeded
+  placement is untouched: the random draws run in the same order, so the
+  forest stays the same, and an empty list puts back every instance. The
+  camera's clear arm reads the scenery's bounds beside the trees'. To later
+  replace a procedural kind with a model, list its spots here and drop that
+  kind's count in `CAMP_3D`; nothing else changes.
+- **Never solid, and why.** A piece adds no collider. Instead, every piece
+  stands where the 2D walker can never be: on the tree bank under the
+  painting's edge trees, or off the painting. A collider would change the
+  2D camp's mechanics (§5's reach specs and the yard's rules) for a picture
+  only 3D players see, and a model wall the 2D view does not draw is the
+  invisible wall of §5.2. `camp-3d-scenery.spec.ts` enforces it. It keeps
+  every footprint:
+  - `WALKER_CLEAR_PX` (16 px) off every cell the walker reaches (the
+    `station-reach` flood with the house's boxes);
+  - off the yard square;
+  - `walkUpPromptRadiusPx` off the spawn, door, sign, friend signs and
+    pickups;
+  - off the trail's dirt (`PATH_DIRT_PAD`) and the pond ring;
+  - off every other piece.
+- **Draws.** A standing model costs one draw per mesh (all 15 are one
+  mesh), plus a shadow draw on rows with a shadow map. Each piece is its own
+  draw, not instanced: 30 is too few to be worth an instancing path, and
+  the GLBs differ.
+- **Previewing staged models (dev and e2e builds only).** In a dev build, or
+  the e2e build (`environment.debugHooks`), run
+  `localStorage.setItem('pmd:model-preview', 'scenery_*')` and reopen the
+  3D view. The library then treats those placeholder rows as shipped
+  (`shared/lib/three/model-preview.ts`; a comma list of exact ids or
+  `prefix*`). It still fetches `models/<id>.<tier>.glb` from the CDN, so
+  point that at a staging folder: a Playwright `context.route`, or the
+  local overlay server. The production build never reads the key.
+- **Measured** (2026-11-04). SwiftShader, 960×540, `taskset -c 0,1`, the
+  e2e build, on a loaded box (load average 10 to 16). Each pair is the
+  default zoom / zoomed out. "Placeholders" is the committed state, and
+  "Shipped" previews the staged `scenery_*` files:
+
+  | Row | Placeholders | Shipped, every rank on every row (first cut) | Shipped, as committed |
+  |---|---|---|---|
+  | software | 17.4 / 15.6 fps | 8.5 / 10 fps | 17.5 / 14.9 fps (nothing drawn or fetched; same draws, so the difference is the box) |
+  | Low | 3.7 / 3.0 fps | 3.7 / 3.2 fps | 3.7 / 3.1–3.4 fps (22 pieces, +13 / +20 draws) |
+  | High | 0.2 / 0.1 fps | 1.1 / 0.4 fps | 0.9 / 0.2 fps |
+
+  High is meaningless on SwiftShader, and it is not this change's
+  question. Low did not regress.
+
+### 5.2 No invisible walls on the map (owner playtest, 2026-11-04)
+
+`forest.json` came from PMDO's ForestCamp ground. Its collision layer also
+carried that game's tents (136..200 × 288..336 and 304..384 × 208..256) and
+its campfire (304..336 × 360..384). Our camp draws none of them, so in both
+views they were walls on open grass and flowers. The owner hit the
+bottom-left one, under the starter tent. They are deleted from the map, and
+`src/testing/fixtures/forest-obstacles.json` is regenerated
+(`pnpm run emit:map-obstacles forest`).
+
+**The rule** (`core/scenes/plot/camp-map-walls.spec.ts`, for every
+`PLOT_PROP_COLLIDER_TERRAINS` camp): every collider on the map is part of the
+tree wall. It must touch or overlap, through other colliders, the map's
+border. A solid thing drawn inside the clearing is the plot's own box (§5),
+never the map's. The spec also walks the reach flood over the old boxes'
+ground.
+
 ## §6 Pickups and regrowth
 
 Before this, a camp paid no material at all. Wood, twigs and fibre came from
@@ -490,6 +596,7 @@ keyed off.
 | Crop bed, per crop and stage (`asCrop`; a crop never wilts) | `crop_<crop>_<stage>` | `cropModelId` | 4 |
 | Ground pickup, by material | `pickup_<itemId>` | `pickupModelId` | 3 |
 | Set dressing, no reader yet | `forest-tree`, `forest-stump`, `forest-rock`, `camp-fire` | — | 4 |
+| Authored scenery (§5.1), by kind (`SCENERY_KINDS`) | `scenery_<kind>` | `sceneryModelId` | 15 |
 
 **Shipping one** is a one-row change: `status: 'shipped'`, its `scale` and
 `yOffset` (and `tiered: true` if it ships per tier), plus its credit row
@@ -555,9 +662,9 @@ row and its registry row flipped. The pilot also has phone and desktop tiers
 - Crop beds (4): `crop_reviver_seed`, `crop_reviver_sprout`,
   `crop_reviver_bud`, `crop_reviver_bloom`
 - Set dressing (4): `forest-tree`, `forest-stump`, `forest-rock`,
-  `camp-fire`. Nothing reads these yet. The forest is procedural (§3.4), and
-  the pilot's scenery models (`scenery_*`) belong to #3519's foliage and
-  landscape slots, which are not rows here.
+  `camp-fire`. Nothing reads these yet. The forest is procedural (§3.4).
+  The pilot's 15 scenery models are the `scenery_*` family below (§5.1),
+  rows since #3519, staged and not yet uploaded.
 
 The order is the operator's call. The yard pieces a new Forest camp starts
 with, and the ones the crafting loop makes (`crafting_table`, `plank_table`,
@@ -663,12 +770,12 @@ the row existed.
   files the manifest lists and at most `GRAPHICS.prefetchMaxBytes` (12 MB)
   held. The view's library takes them. With no shipped tiered model, not even
   the manifest is asked for.
-- **Tiers from masters:** `pnpm run models:tiers -- derive <master.glb> <id>`
+- **Tiers from masters:** `pnpm run models:tiers derive <master.glb> <id>`
   (`scripts/derive-model-tiers.ts`) cuts each tier to `GRAPHICS.tiers`
   (the slice's "Prop tiers": 45k/15k/4k triangles, ×0.3 with `--small`;
   2048/1024/512 textures with its unsharp mask) and encodes the textures as
   KTX2 (or `--textures webp` at the slice's qualities), then writes
-  `manifest.json` beside them. `upload [--live]` hands the staging folder to
+  `manifest.json` beside them. (No `--` after the script name: pnpm passes it on, and the script reads it as the command and prints its usage.) `upload [--live]` hands the staging folder to
   the asset pipeline's `upload.sh models`; it is a dry run without `--live`.
   The tools live in their own prefix (the script's header), not in the
   workspace.
@@ -892,6 +999,7 @@ The B3D ids are #3303's children. The PR numbers are pmd-online's.
 | B3D-13 | #3342 | #1256 (open) | Phone tiers: the grass draw, measured budgets, bench memory, the phone probe |
 | — | — | this PR | This doc, its index row, doc 58 §5, the app CLAUDE.md helpers |
 | — | #3531 | this job | Settings → Video (presets, Auto, Advanced, caps), the tier manifest and fallback, live tier swap, prefetch, `models:tiers` (§9.1) |
+| — | #3519 | — | Authored scenery: 15 `scenery_*` slots (placeholder), `CAMP_SCENERY` for the Forest, `CampScenery`, the forest's keep-out, the dev/e2e model preview, and the map's PMDO phantom walls removed with their guard (§5.1, §5.2) |
 
 Handoffs: `docs/handoffs/pmd-camp-3d-view-mount.md` (B3D-10, this repo), and
 the superproject's `docs/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).

@@ -167,10 +167,33 @@ export function gradeKey(grade: RhythmGrade): string {
 }
 
 /**
- * The chart the Stadium ships with. `public/beatmaps/<id>.json` — the id is
- * the file name, so adding a second song is a file plus a row here.
+ * THE SONG REGISTRY (doc 72). Every song the Stadium can play is one row here
+ * plus one file, `public/beatmaps/<id>.json`, written by
+ * `scripts/rhythm-chart/build_chart.py`. The id is the file name.
+ *
+ * - `titleKey`: the song's name as players read it (title card and HUD), in
+ *   en/es/ja. A song title is a proper noun and usually stays as it is in
+ *   every pack, but it is still a key so a pack CAN say it its own way.
+ * - `difficulty`: which of the chart's difficulties a run plays. Every chart
+ *   carries `normal`; `easy` and `hard` are there for a picker later.
  */
-export const DEFAULT_CHART_ID = 'stadium-rave';
+export interface RhythmSong {
+    id: string;
+    titleKey: string;
+    difficulty: 'easy' | 'normal' | 'hard';
+}
+
+export const RHYTHM_SONGS: readonly RhythmSong[] = [
+    { id: 'stadium-rave', titleKey: 'story.rhythm.chart.stadiumRave', difficulty: 'normal' },
+];
+
+/** The registry row for a chart id, or null for one this build does not know. */
+export function rhythmSong(id: string): RhythmSong | null {
+    return RHYTHM_SONGS.find(song => song.id === id) ?? null;
+}
+
+/** The chart the Stadium plays when nobody picked one: the registry's first row. */
+export const DEFAULT_CHART_ID = RHYTHM_SONGS[0]!.id;
 
 /** One body on the club's floor. No species appears twice — see `CLUB_CAST`. */
 export interface ClubCastMember {
@@ -396,9 +419,9 @@ export const CLUB_FLOOR: ClubFloorDef = {
 /**
  * The beat the room moves to.
  *
- * Stadium Rave's own grid: the chart's `beatSec`/`offsetSec` in ms, as
- * `scripts/beatmap.py` measured them (125.027 BPM, first beat 0.337 s — see
- * `scripts/README-beatmap.md`). `club-stage.spec.ts` fails when the chart is
+ * Stadium Rave's own grid: the chart's `timing.bpm`/`timing.offsetMs`, as
+ * `scripts/rhythm-chart/build_chart.py` measured them with librosa (125.0267
+ * BPM, first beat 338.4 ms — doc 72). `club-stage.spec.ts` fails when the chart is
  * regenerated and these are not. The room pulses on it whenever the track is
  * playing — and the club's ambience IS that track, so the pulse is on the
  * beat on the floor as well as in a run. When the audio has no clock to give
@@ -412,8 +435,8 @@ export const CLUB_FLOOR: ClubFloorDef = {
  * the pulse is an alpha swell of a few percent, not a flash.
  */
 export const CLUB_PULSE = {
-    beatMs: 479.897,
-    offsetMs: 337,
+    beatMs: 479.8975,
+    offsetMs: 338.4,
     /** Peak extra alpha added to the rig and the floor on the beat. */
     amplitude: 0.09,
 };

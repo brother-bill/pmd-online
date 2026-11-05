@@ -345,6 +345,9 @@ export class DialogService {
                         claim.cancel();
                         break;
                     }
+                    // An open ngx-ui info tip on the focused "i" answers B
+                    // the way it answers Escape: it closes, the dialog stays.
+                    if (this.dismissFocusedInfoTip()) break;
                     const top = this.openRefs[this.openRefs.length - 1];
                     if (top && !top.config.disableClose) top.close();
                     break;
@@ -556,6 +559,20 @@ export class DialogService {
      */
     private driving(): boolean {
         return this.openRefs.length > 0 || this.inputClaims.length > 0;
+    }
+
+    /**
+     * B on a focused `lib-info-tip` whose bubble is up: close the bubble
+     * through its own Escape path (the topmost overlay's keyboard stream),
+     * so a pad player dismisses it the way a keyboard player does (WCAG
+     * 1.4.13) instead of losing the whole dialog. Returns whether it did.
+     */
+    private dismissFocusedInfoTip(): boolean {
+        const active = this.documentRef.activeElement;
+        if (!(active instanceof HTMLElement)) return false;
+        if (!active.closest('lib-info-tip') || active.getAttribute('aria-expanded') !== 'true') return false;
+        active.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        return true;
     }
 
     /**

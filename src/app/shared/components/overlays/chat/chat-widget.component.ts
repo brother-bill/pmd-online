@@ -1540,7 +1540,27 @@ const LOG_STICK_EPSILON_PX = 24;
                    panels 16 design px. The difference lines this panel up
                    with the party panel above it and the bar beside it. */
                 margin: 0 0 calc(#{design-em(16px)} - 12px) calc(#{design-em(16px)} - 12px);
-                width: calc(100% - (#{design-em(16px)} - 12px));
+                /* As wide as the bar leaves (owner 2026-11-04: "take up
+                   more available width"). The lane stays at its floor
+                   measure (hud-dock's 13em / 34%, which the bar keeps clear
+                   of); the panel grows past it up to where the bar starts,
+                   less the HUD's 16 design px gutter, which the dungeon HUD
+                   publishes in screen px from the canvas box's left edge
+                   (HUD_BAR_INLINE_START_VAR). The panel's own left edge is
+                   16 design px in, hence the 32. Two move cards leave more
+                   room than four; a big UI size, whose bar already fills the
+                   row, leaves none and the floor holds. Capped at a reading
+                   measure, in em so it moves with the UI size. Unset (the
+                   bar folded or off screen): the fallback 0px makes the
+                   middle term negative, and the floor wins. */
+                flex: none;
+                width: max(
+                    calc(100% - (#{design-em(16px)} - 12px)),
+                    min(calc(var(--hud-bar-inline-start, 0px) - #{design-em(32px)}), 24em)
+                );
+                /* '.chat-panel.in-dock' caps the panel at its lane; this
+                   one is meant to outgrow the lane (the bar bounds it). */
+                max-width: none;
                 height: design-em(chrome.$bar-height);
                 display: flex;
                 flex-direction: column;
@@ -1579,10 +1599,20 @@ const LOG_STICK_EPSILON_PX = 24;
                 line-height: 1.3;
             }
 
+            /* The fold arrow rides the top edge like the "Log" tab, in the
+               opposite corner (owner 2026-11-04: the arrow and the log's
+               scrollbar were "overflowing ontop of each other"). Up there
+               it is out of the transcript's box entirely, so the scrollbar
+               keeps its whole track and the text its whole measure. The
+               head ignores the pointer; the arrow takes it back. */
             .chat-panel.in-dungeon.dock-start .log-fold {
                 position: absolute;
-                top: design-em(4px);
-                right: design-em(4px);
+                /* Half its own height up (its min-height, below), by 'top'
+                   rather than a transform: the button's press offset is a
+                   transform, which would replace this one mid-click. */
+                top: calc(max(24px, 1.1em) / -2);
+                right: design-em(14px);
+                pointer-events: auto;
                 font-size: max(12px, 0.72em);
             }
 
@@ -1591,7 +1621,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 min-height: 0;
                 max-height: none;
                 font-size: max(12px, 0.72em);
-                padding-inline-end: max(24px, 1.3em);
+                /* The scrollbar's lane is reserved whether or not the log
+                   overflows yet, so the lines do not reflow when it appears,
+                   and a short gap keeps the text off it. The arrow no longer
+                   needs room here (it rides the top edge, above). */
+                scrollbar-gutter: stable;
+                padding-inline-end: design-em(6px);
                 @include chrome.game-scrollbar-thin;
             }
 

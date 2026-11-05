@@ -30,6 +30,7 @@ import { poolUsage } from '../../../lib/items/storage-pools';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { DebugZoneBrowserComponent } from './debug-zone-browser.component';
+import { DebugGardenPanelComponent } from './debug-garden-panel.component';
 import { zoneDevToolsOpen } from '../../../../core/scenes/zone/enter-zone';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
@@ -65,10 +66,11 @@ const GARDEN_KIT_CANS = 3;
 @Component({
     selector: 'app-debug-menu',
     standalone: true,
-    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent, DebugZoneBrowserComponent],
+    imports: [DebugAssetMapComponent, DebugAssetGalleryComponent, DebugZoneBrowserComponent, DebugGardenPanelComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '(document:keydown.F3)': 'onToggle($event)',
+        '(keydown)': 'keepKeys($event)',
     },
     template: `
         @if (open()) {
@@ -158,6 +160,10 @@ const GARDEN_KIT_CANS = 3;
                 <button type="button" class="debug-btn" (click)="run('Night slept', sleepNight)">
                     Sleep a night (once per real day)
                 </button>
+                <!-- Live controls + readout (owner 2026-11-04): applies at once,
+                     in the 2D plot and the 3D camp alike. -->
+                <div class="debug-section">Garden (live)</div>
+                <app-debug-garden-panel />
 
                 <div class="debug-section">Assets</div>
                 <button type="button" class="debug-btn" (click)="toggleAssetMap()">
@@ -452,6 +458,19 @@ export class DebugMenuComponent {
         this.open.update(v => !v);
         this.wipeArmed.set(false);
         this.status.set(null);
+    }
+
+    /**
+     * Keys pressed INSIDE the menu are the menu's (owner 2026-11-04, testing
+     * the garden over the 3D camp): Tab moves between its buttons instead of
+     * opening the town menu (a document listener), and SPACE / ENTER / the
+     * arrows do not also reach the walker (Phaser listens on the window).
+     * F3 and Escape go on, so the menu still closes. The 3D camera's own
+     * keys are heard in the capture phase and are not affected.
+     */
+    protected keepKeys(event: KeyboardEvent): void {
+        if (event.key === 'F3' || event.key === 'Escape') return;
+        event.stopPropagation();
     }
 
     /** Run one action; report success/failure inline (actions may override the label). */

@@ -3,6 +3,7 @@ import type { StoryLine } from '../../../shared/components/dialog/story-text-dia
 import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
 import { castLines, lightScene, overBlack, sceneLine, type HeldBlack, type SceneCastMember, type SceneLine } from '../base/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../base/story-backdrops';
+import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../dungeon/keeper-scenes.act4';
@@ -547,12 +548,17 @@ export async function playEvensong(ctx: Act4SquareContext, opts: { lantern: Blan
     }
 }
 
-/** A4-7d: Ho-Oh at the Old Well, once, at dusk. Only called when the cracked bell hangs there. */
-export async function playWell(ctx: Act2SquareContext): Promise<void> {
+/**
+ * A4-7d: Ho-Oh at the Old Well, once, at dusk. Only called when the cracked
+ * bell hangs there. The camera pans to the well (`opts.well`: the scene
+ * passes `OLD_WELL_POINT`), where the bell hangs on its post.
+ */
+export async function playWell(ctx: Act2SquareContext, opts: { well: StagePoint }): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.well;
     const light = lightScene(ctx.scene, 'dusk', { reducedMotion: ctx.reducedMotion() });
     try {
+        await ctx.director.panTo(opts.well, ctx.reducedMotion() ? 0 : 700);
         await ctx.say(say(L.open));
         await ctx.say(say(L.hooh));
         await ctx.say(say(L.close));

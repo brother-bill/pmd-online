@@ -8,6 +8,7 @@ import {
     computed,
     effect,
     inject,
+    isDevMode,
     output,
     signal,
     untracked,
@@ -16,6 +17,7 @@ import {
 import { ConnectionHealthService, LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { environment } from '../../../environments/environment';
 import { AssetService } from '../../core/services/asset.service';
 import { CrashReportService } from '../../core/services/crash-report/crash-report.service';
 import { GraphicsAutoRun } from '../../core/services/graphics/graphics-auto-run';
@@ -39,6 +41,7 @@ import { activeGamepad } from '../../shared/lib/input/gamepad-poll';
 import { lightingPhaseAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { qualityOfPreset, type GraphicsQuality } from '../../shared/lib/graphics/graphics-settings';
+import { previewModelRegistry, storedModelPreview } from '../../shared/lib/three/model-preview';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { home3dTriggersFree } from '../home-3d/home-3d-input';
 import { camp3dCinematic } from './camp-3d-actors';
@@ -462,6 +465,8 @@ export class Camp3dViewComponent {
                     // The tier manifest, and whatever the 2D camp fetched ahead.
                     manifest: () => this.prefetch.manifest(),
                     prefetched: this.prefetch,
+                    // A staged model previewed as shipped (`model-preview.ts`): dev and the e2e build only.
+                    registry: isDevMode() || environment.debugHooks ? previewModelRegistry(storedModelPreview()) : undefined,
                 },
             });
         } catch (error) {

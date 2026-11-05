@@ -49,6 +49,20 @@ describe('item registry (doc 06)', () => {
         expect(Object.keys(SHOP_PRICING).sort()).toEqual(Object.keys(ITEM_REGISTRY).sort());
     });
 
+    it('the Reviver Seed is half as common on the floor as its shop weight made it (owner 2026-11-04)', () => {
+        const seed = ITEM_REGISTRY['reviver_seed'];
+        expect(seed.shopWeight).toBe(3);
+        expect(seed.lootWeight).toBe(1.5);
+        const share = (pool: readonly string[]) => pool.filter(id => id === 'reviver_seed').length / pool.length;
+        // The share it had at weight 3, every row at one entry per unit.
+        const others = FLOOR_LOOT_POOL.filter(id => id !== 'reviver_seed').length / BALANCE.reviverSeedSupply.floorLootPoolResolution;
+        const before = 3 / (others + 3);
+        expect(share(FLOOR_LOOT_POOL) / before).toBeCloseTo(0.5, 2);
+        // Every other row keeps its weight relative to the rest.
+        const oran = FLOOR_LOOT_POOL.filter(id => id === 'oran_berry').length;
+        expect(oran).toBe(ITEM_REGISTRY['oran_berry'].shopWeight * BALANCE.reviverSeedSupply.floorLootPoolResolution);
+    });
+
     it('floor loot only contains registry items', () => {
         expect(FLOOR_LOOT_POOL.length).toBeGreaterThanOrEqual(15);
         for (const id of FLOOR_LOOT_POOL) {
@@ -88,7 +102,9 @@ describe('item registry (doc 06)', () => {
         for (const [id, count] of counts) {
             const item = ITEM_REGISTRY[id];
             expect(item.floorLoot, `${id} is in the pool without floorLoot`).toBe(true);
-            expect(count, `${id} weight`).toBe(Math.max(1, item.lootWeight ?? item.shopWeight));
+            const entries = Math.max(1, item.lootWeight ?? item.shopWeight) * BALANCE.reviverSeedSupply.floorLootPoolResolution;
+            expect(Number.isInteger(entries), `${id}: weight × resolution must be whole`).toBe(true);
+            expect(count, `${id} weight`).toBe(entries);
             expect(item.category, `${id}: a TM on the floor is a move 30 levels early`).not.toBe('tm');
         }
         // The catalogue pass is genuinely findable, not shop-gated.
@@ -139,7 +155,7 @@ describe('item registry (doc 06)', () => {
         expect(box.floorLoot).toBe(true);
         expect(
             FLOOR_LOOT_POOL.filter(id => id === LINK_BOX_ITEM_ID).length,
-        ).toBe(box.shopWeight);
+        ).toBe(box.shopWeight * BALANCE.reviverSeedSupply.floorLootPoolResolution);
         // The info pane says what it is for, and that it is gone afterwards.
         expect(describeItem(LINK_BOX_ITEM_ID)).toContain('Moves menu');
     });

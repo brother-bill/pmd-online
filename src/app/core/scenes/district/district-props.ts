@@ -14,7 +14,7 @@ import { animatedObject } from '../../../shared/config/animated-objects.config';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
-import { chebyshev, PMD_DIRECTIONS } from '../../../shared/lib/dungeon/grid-util';
+import { chebyshev } from '../../../shared/lib/dungeon/grid-util';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HUB_STATION_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
@@ -44,10 +44,33 @@ import type { DistrictInteractable } from './district-interactables';
  * and the scene registers it next to its body.
  */
 
-/** A `dir` property off the map, as a driver facing. Unknown reads as 'down'. */
+/**
+ * PMDO's `Dir8` (RogueElements), the order a converted map's `dir` property
+ * is written in: down, then CLOCKWISE on screen — down-left, left, up-left.
+ *
+ * NOT `PMD_DIRECTIONS`, which is SpriteCollab's row order and runs the other
+ * way round (down, down-right, right…). Read through that table every map
+ * facing came out mirrored left↔right (owner, 2026-11-04: "a lot of them are
+ * looking at the grass/walls"): the Landing's catch pair stood back to back,
+ * Meowth stared into the east palms and Noctowl off the west edge. The map's
+ * own markers say which order it is — `entrance_east` is `dir: 2` and
+ * `entrance_west` is `dir: 6`, each facing INTO the map.
+ */
+export const PMDO_DIR8 = [
+    'down',
+    'down-left',
+    'left',
+    'up-left',
+    'up',
+    'up-right',
+    'right',
+    'down-right',
+] as const satisfies readonly Direction8[];
+
+/** A `dir` property off the map (PMDO `Dir8`), as a driver facing. Unknown reads as 'down'. */
 export function facingFor(dir: unknown): Direction8 {
-    return typeof dir === 'number' && dir >= 0 && dir < PMD_DIRECTIONS.length
-        ? PMD_DIRECTIONS[dir]
+    return typeof dir === 'number' && Number.isInteger(dir) && dir >= 0 && dir < PMDO_DIR8.length
+        ? PMDO_DIR8[dir]
         : 'down';
 }
 
