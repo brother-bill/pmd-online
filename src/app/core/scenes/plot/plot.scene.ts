@@ -72,7 +72,13 @@ import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual'
 import { HouseVisualController } from './house-visual-controller';
 import { HOME_STYLES, ambientAtHour, homeStyleAmbient, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
-import { blockedYardCells, dressingYardCells, seedYardPlacements, yardOrigin } from './base-ground';
+import {
+    blockedYardCells,
+    footprintYardCells,
+    seedYardPlacements,
+    starterGardenPlacements,
+    yardOrigin,
+} from './base-ground';
 import { campDressingItems } from '../../../shared/config/camp-dressing.config';
 import { drawPlacedItem } from './placed-props';
 import { plotPropColliders } from './plot-prop-colliders';
@@ -145,9 +151,7 @@ import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
     TENT_ROOM_ID,
-    cellKey,
     exteriorSize,
-    footprintCells,
     itemAt,
     roomDoor,
     slotCap,
@@ -1766,7 +1770,7 @@ export class PlotScene extends DistrictScene {
             mapHeightPx: this.map.heightPx,
         });
         // The camp's own campfire's cells are never the owner's to build on.
-        for (const cell of dressingYardCells(this.campDressing())) blocked.add(cell);
+        for (const cell of footprintYardCells(this.campDressing())) blocked.add(cell);
         this.editor.setBlockedGround(blocked);
     }
 
@@ -1789,7 +1793,7 @@ export class PlotScene extends DistrictScene {
             if (await this.terrains.seeded(this.terrain.id)) return;
             if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
             const blocked = this.editor.blockedGround();
-            const taken = new Set(room.placed.map(item => `${item.x},${item.y}`));
+            const taken = footprintYardCells(room.placed);
             const seeds: PlacedItem[] = seedYardPlacements({
                 decorations: this.map.decorations,
                 size: { w: room.w, h: room.h },
@@ -2676,8 +2680,9 @@ export class PlotScene extends DistrictScene {
      * deeds, buy beds at Wares, open the editor and place them, buy a can.
      * That is a long way to go to find out whether watering draws anything,
      * and the debug menu's Base-building block stopped one step short of it.
-     * This puts `BALANCE.debugStarterGarden` into the first free yard cells
-     * in reading order, which — because `flowersTouch` is the 8-neighbourhood
+     * This puts `BALANCE.debugStarterGarden` into the first yard cells, in
+     * reading order, that `validatePlacement` takes (`starterGardenPlacements`),
+     * which — because `flowersTouch` is the 8-neighbourhood
      * — leaves each species' beds touching and therefore able to CROSS, not
      * merely clone.
      *
@@ -2691,68 +2696,25 @@ export class PlotScene extends DistrictScene {
         rows: readonly { furnitureId: string; count: number }[] = BALANCE.debugStarterGarden,
     ): Promise<{ planted: number; reason?: string }> {
         if (this.visits.readOnly()) return { planted: 0, reason: 'visiting' };
-        const room = this.yardRoom();
-        if (!room) return { planted: 0, reason: 'no-yard' };
-        const free = this.freeYardCells(room);
+        if (!this.yardRoom()) return { planted: 0, reason: 'no-yard' };
         const day = this.gardenDay ?? (await this.garden.today());
         if (!this.scene.isActive()) return { planted: 0, reason: 'left-the-plot' };
-
-        let slots = slotCap(this.editor.tier(), true) - room.placed.length;
-        const planted: PlacedItem[] = [];
-        let cursor = 0;
-        for (const row of rows) {
-            for (let n = 0; n < row.count; n++) {
-                if (slots <= 0 || cursor >= free.length) break;
-                const def = getFurnitureDef(row.furnitureId);
-                if (!def) break;
-                const cell = free[cursor++];
-                planted.push(plantedFlower({
-                    // Derived from the CELL, like the camp's own seeding: a
-                    // second click must not mint a second bed on top of the
-                    // first (`validatePlacement` would take it, and then the
-                    // editor could never pick either of them up).
-                    instanceId: `${def.id}-debug-${cell.x}-${cell.y}`,
-                    furnitureId: def.id,
-                    x: cell.x,
-                    y: cell.y,
-                    rot: 0,
-                    layer: def.layer,
-                }, day));
-                slots--;
-            }
-        }
+        // The yard as it stands after the await, not as it stood before it.
+        const room = this.yardRoom();
+        if (!room) return { planted: 0, reason: 'no-yard' };
+        // Through `validatePlacement`, like any placement: a bed the write
+        // took and the validator refuses is one the next load evicts.
+        const planted = starterGardenPlacements({
+            room,
+            tier: this.editor.tier(),
+            blocked: this.editor.blockedGround(),
+            rows,
+        }).map(bed => plantedFlower(bed, day));
         if (planted.length === 0) return { planted: 0, reason: 'no-room' };
         await this.editor.applyRooms([{ ...room, placed: [...room.placed, ...planted] }]);
         if (!this.scene.isActive()) return { planted: planted.length };
         await this.refreshYard();
         return { planted: planted.length };
-    }
-
-    /**
-     * Yard cells nothing stands on and the terrain allows, in reading order.
-     *
-     * Reading order is what makes the beds above land in a touching run, and
-     * it is the same order `breedingCells` sorts its candidates into — so a
-     * spec that predicts where a seedling lands is reading one convention,
-     * not two.
-     */
-    private freeYardCells(room: RoomLayout): { x: number; y: number }[] {
-        const blocked = this.editor.blockedGround();
-        const taken = new Set<string>();
-        for (const item of room.placed) {
-            const def = getFurnitureDef(item.furnitureId);
-            if (!def) continue;
-            for (const cell of footprintCells(def, item)) taken.add(cellKey(cell.x, cell.y));
-        }
-        const out: { x: number; y: number }[] = [];
-        for (let y = 0; y < room.h; y++) {
-            for (let x = 0; x < room.w; x++) {
-                const key = cellKey(x, y);
-                if (blocked.has(key) || taken.has(key)) continue;
-                out.push({ x, y });
-            }
-        }
-        return out;
     }
 
     /**

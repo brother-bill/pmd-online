@@ -2,8 +2,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
-import { cellKey, exteriorSize, yardDoorCell } from '../../../shared/lib/home/placement';
-import type { PlacedItem } from '../../../shared/lib/home/placement';
+import { cellKey, exteriorSize, validatePlacement, yardDoorCell } from '../../../shared/lib/home/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import type { ColliderSpec, DistrictObject, MapPoint } from '../district/district-map';
 
 /**
@@ -169,12 +169,16 @@ export function blockedYardCells(options: YardGroundOptions): Set<string> {
 }
 
 /**
- * The yard cells the camp's own pieces stand on (`campDressingItems`),
- * `"x,y"` keys like `blockedYardCells`'s: refused to the owner's pieces, so
- * a yard and its camp's campfire never share a cell. Cells off the grid are
- * kept too; nothing is placed there anyway.
+ * Every yard cell these pieces' footprints cover, `"x,y"` keys like
+ * `blockedYardCells`'s. Cells off the grid are kept too; nothing is placed
+ * there anyway.
+ *
+ * Two callers. The camp's own pieces (`campDressingItems`): refused to the
+ * owner's, so a yard and its camp's campfire never share a cell. And the
+ * yard's own placements, as `seedYardPlacements`' `taken`: a bed is 2×2, so
+ * the cell a piece is anchored on is a quarter of the ground it stands on.
  */
-export function dressingYardCells(items: readonly PlacedItem[]): Set<string> {
+export function footprintYardCells(items: readonly PlacedItem[]): Set<string> {
     const cells = new Set<string>();
     for (const item of items) {
         const def = getFurnitureDef(item.furnitureId);
@@ -191,10 +195,11 @@ export function dressingYardCells(items: readonly PlacedItem[]): Set<string> {
  * PMDO names each `Decorations` entity after its sheet (`Flowers_Town_3`),
  * and the furniture registry's rows are the same names lower-cased — so the
  * translation is exact and a decoration with no matching row is simply left
- * as scenery. Only the ones inside the grid, only onto ground the yard
- * allows, only onto free cells, and never more than `terrainSeedFlowerCap`
- * of them: they count against the tier's slot cap, and a camp that fills the
- * yard is a camp you have to clear before you can decorate.
+ * as scenery. Only the ones whose whole footprint is inside the grid, only
+ * onto ground the yard allows, only onto free cells, and never more than
+ * `terrainSeedFlowerCap` of them: they count against the tier's slot cap,
+ * and a camp that fills the yard is a camp you have to clear before you can
+ * decorate.
  *
  * Deterministic — map order, no draw — so the owner and a visitor see the
  * same beds and a re-seed would produce the same yard.
@@ -203,8 +208,9 @@ export function seedYardPlacements(options: {
     decorations: readonly DistrictObject[];
     size: { w: number; h: number };
     origin: MapPoint;
-    /** Cells the terrain refuses, and cells already occupied. */
+    /** Cells the terrain refuses. */
     blocked: ReadonlySet<string>;
+    /** Cells the yard's pieces already cover (`footprintYardCells`). */
     taken: ReadonlySet<string>;
     /** Free slots left in the yard's bucket this tier. */
     freeSlots: number;
@@ -224,11 +230,7 @@ export function seedYardPlacements(options: {
         if (!def || !def.outdoors) continue;
         const cx = Math.floor((decoration.x - origin.x) / CELL_PX);
         const cy = Math.floor((decoration.y - origin.y) / CELL_PX);
-        if (cx < 0 || cy < 0 || cx >= size.w || cy >= size.h) continue;
-        const key = cellKey(cx, cy);
-        if (blocked.has(key) || used.has(key)) continue;
-        used.add(key);
-        out.push({
+        const seed: PlacedItem = {
             // Stable and derived, never a counter: seeding twice would
             // otherwise mint two ids for one flower bed.
             instanceId: `${def.id}-camp-${cx}-${cy}`,
@@ -237,7 +239,84 @@ export function seedYardPlacements(options: {
             y: cy,
             rot: 0,
             layer: def.layer,
-        });
+        };
+        // The WHOLE footprint, not the anchor cell: a 2×2 bed anchored on
+        // the grid's last column, or one cell from another bed, is a piece
+        // `validatePlacement` refuses — and the next load's reconcile
+        // (`reconcileRooms`) would put it in storage behind the owner's back.
+        const { w, h } = rotatedFootprint(def, seed.rot);
+        if (cx < 0 || cy < 0 || cx + w > size.w || cy + h > size.h) continue;
+        const cells = footprintYardCells([seed]);
+        if ([...cells].some(key => blocked.has(key) || used.has(key))) continue;
+        for (const key of cells) used.add(key);
+        out.push(seed);
     }
     return out;
+}
+
+/**
+ * The `?debug` starter garden's beds (`BALANCE.debugStarterGarden`), as
+ * yard placements: each row's beds on the first cells, in reading order,
+ * where `validatePlacement` takes them — the same validator the editor
+ * places with and a load reconciles with (`reconcileRooms`).
+ *
+ * That last part is the point. Picking "the next free cell" for a 2×2 bed
+ * laid the beds one cell apart, overlapping; the write took them, and the
+ * next load evicted every other one into storage.
+ *
+ * Reading order keeps each species' beds in a touching run (`flowersTouch`
+ * is the 8-neighbourhood of the footprints), so they can cross, not merely
+ * clone. Unstamped: the scene stamps them (`plantedFlower`) with its day.
+ */
+export function starterGardenPlacements(options: {
+    room: RoomLayout;
+    tier: number;
+    /** Cells the terrain refuses (`HomeEditorStore.blockedGround`). */
+    blocked: ReadonlySet<string>;
+    rows: readonly { furnitureId: string; count: number }[];
+}): PlacedItem[] {
+    const { room, tier, blocked, rows } = options;
+    const planted: PlacedItem[] = [];
+    for (const row of rows) {
+        const def = getFurnitureDef(row.furnitureId);
+        if (!def) continue;
+        for (let n = 0; n < row.count; n++) {
+            const bed = firstFit(room, planted, tier, blocked, cell => ({
+                // Derived from the CELL, like the camp's own seeding: a
+                // second planting must not mint a second id for one bed.
+                instanceId: `${def.id}-debug-${cell.x}-${cell.y}`,
+                furnitureId: def.id,
+                x: cell.x,
+                y: cell.y,
+                rot: 0,
+                layer: def.layer,
+            }));
+            if (!bed) return planted;
+            planted.push(bed);
+        }
+    }
+    return planted;
+}
+
+/** The first cell, in reading order, where `validatePlacement` takes the piece. */
+function firstFit(
+    room: RoomLayout,
+    planted: readonly PlacedItem[],
+    tier: number,
+    blocked: ReadonlySet<string>,
+    piece: (cell: { x: number; y: number }) => PlacedItem,
+): PlacedItem | null {
+    const ctx = {
+        room: { ...room, placed: [...room.placed, ...planted] },
+        tier,
+        placedInBucket: room.placed.length + planted.length,
+        blockedGround: blocked,
+    };
+    for (let y = 0; y < room.h; y++) {
+        for (let x = 0; x < room.w; x++) {
+            const candidate = piece({ x, y });
+            if (validatePlacement(ctx, candidate).ok) return candidate;
+        }
+    }
+    return null;
 }
