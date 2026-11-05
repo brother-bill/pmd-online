@@ -179,8 +179,12 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
  */
 const STAGED_MODELS = join(process.env['HOME'] ?? '', 'pokemon-assets/pipeline/staging-story-2026-11/models');
 
-describe.skipIf(!existsSync(join(STAGED_MODELS, 'manifest.json')))('MODEL_REGISTRY — shipped rows are staged', () => {
-    const staged = JSON.parse(readFileSync(join(STAGED_MODELS, 'manifest.json'), 'utf8')) as {
+const STAGED_MANIFEST = join(STAGED_MODELS, 'manifest.json');
+const IS_STAGED = existsSync(STAGED_MANIFEST);
+
+// Vitest still runs a skipped suite's body to collect it, so the read waits on the same check.
+describe.skipIf(!IS_STAGED)('MODEL_REGISTRY — shipped rows are staged', () => {
+    const staged = (IS_STAGED ? JSON.parse(readFileSync(STAGED_MANIFEST, 'utf8')) : { models: {} }) as {
         readonly models: Readonly<Record<string, Readonly<Record<string, number>>>>;
     };
     // Rows another batch staged elsewhere are theirs to check; these are this folder's.
