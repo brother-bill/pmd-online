@@ -7,12 +7,14 @@ code wins; line numbers drift, so read the file before trusting a line. The
 owner's decisions are marked **Owner**; everything else marked **Decided**
 was decided by the child job that built it, and its PR says so._
 
-**Status 2026-11-02: built on Forest, opt-in.** The Forest camp's outdoor plot
-has a 3D view (`CAMP_3D_TERRAINS = ['forest']`). It is a preview: the camp's
+**Status 2026-11-04: built on Forest and the Cave Stop, opt-in.** Two camps'
+outdoor plots have a 3D view (`CAMP_3D_TERRAINS = ['forest', 'cavestop']`),
+each drawn from its own biome row (§14). It is a preview: the camp's
 default renderer stays 2D, and a player opts in with J / L3 or the dock's
-"3D view (preview)". Every model slot is still a placeholder (§7). No one
-has seen it on a real GPU yet, and the phone-tier browser numbers are owed
-(§9). One child is still open: B3D-13, the phone tiers (#1256).
+"3D view (preview)". `MODEL_REGISTRY` has 162 slots; 6 are shipped
+(`house_house`, `house_tent_mudkip`, `campfire`, `stump_table`, `barrel`,
+`well`) and the other 156 are placeholders (§7). The phone-tier browser
+numbers are owed (§9). §14 is the plan for the other five West-road camps.
 
 Related: doc 58 (the home in 3D: the room walk view this copies, §1, and its
 parked "yard in 3D", §5), doc 56 §4 (the 3D view and its lost-context rule),
@@ -44,8 +46,13 @@ which the view's `scene.start()` sits outside of on purpose).
   both views at once, because the two views are one simulation.
 - **Ground pickups** (§6): three authored Forest nodes pay a starter
   material once a garden day.
-- **Model slots** (§7): 142 rows in `MODEL_REGISTRY`, all `placeholder`.
-  27 of them have a Tripo model drafted on the pilot branch; 115 have none.
+- **Model slots** (§7): 162 rows in `MODEL_REGISTRY` (recounted
+  2026-11-04): 6 shipped, 156 placeholders, of them the 15 `scenery_*`
+  rows of §5.1. §7.1 lists what is drafted and what is not produced.
+- **Biomes** (§14): what grows, lies and shines round each camp is its row
+  in `CAMP_BIOMES` (`camp-biome.config.ts`); the Forest's row is the
+  pilot's values by reference. The rollout plan for the other camps, with
+  the models each needs, is §14.3.
 - **Stories play in 3D** (§8). The director's camera drives
   `StageSetCamera.cinematic`, and the cast is drawn from the frame.
 
@@ -142,8 +149,9 @@ context has been lost on this visit.
   (preview)" (`to3d`) and "2D view" (`to2d`) do. A lost context does not.
   The view stays 2D until the player leaves the plot or presses the toggle.
 - **Adding a camp to the pilot** is one row in `CAMP_3D_TERRAINS`, plus that
-  camp's heightmap (§4). Read §5 before also adding it to
-  `PLOT_PROP_COLLIDER_TERRAINS`.
+  camp's heightmap (§4) and its biome row (§14). Read §5 before also adding
+  it to `PLOT_PROP_COLLIDER_TERRAINS`; §14.2 is the whole checklist, as the
+  Cave Stop went in.
 
 ## §3 The renderer
 
@@ -370,7 +378,7 @@ which the service worker's `local-assets` group already caches.
   `CAMP_3D.world.bankMinHeight` (0.64) is the texel height above which the
   forest may grow inside the camp.
 
-## §5 Prop colliders, and why they are Forest-only
+## §5 Prop colliders, and why only some camps have them
 
 **Off the pilot, a camp's props have no body, on purpose**
 (`core/scenes/plot/base-ground.ts`'s header). A collider big enough to read as
@@ -380,7 +388,8 @@ drawn, feet-anchored and y-sorted, and only the yard's placement rule treats it
 as solid.
 
 In 3D a walker passing through a house reads as broken. So on the terrains in
-`PLOT_PROP_COLLIDER_TERRAINS` (`camp-3d-pilot.config.ts`, Forest only),
+`PLOT_PROP_COLLIDER_TERRAINS` (`camp-3d-pilot.config.ts`: the Forest, and
+the Cave Stop since 2026-11-04),
 `plotPropColliders()` (`core/scenes/plot/plot-prop-colliders.ts`, pure, B3D-7,
 #1247) builds three families of box:
 
@@ -395,8 +404,8 @@ In 3D a walker passing through a house reads as broken. So on the terrains in
   means `layer: 'object'` and not walkable. A floor tile, a rug, a flower bed
   or a crop bed is walked over;
 - **the camp's own pieces** (`camp-dressing.config.ts`, owner 2026-11-04):
-  today the Forest's campfire, two cells right and three down from the door
-  cell at every tier. It is a yard furniture row with an instance id
+  today the Forest's and the Cave Stop's campfire, two cells right and
+  three down from the door cell at every tier. It is a yard furniture row with an instance id
   `dressing:<id>`, never saved: `PlotScene` draws it with `drawPlacedItem`,
   refuses its cells to new pieces, and hands the kept ones to the 3D view
   as `PlotFacts.dressing`, which stands them on their model slot with a
@@ -414,7 +423,8 @@ crate on the porch. `plotPropColliders` floods the camp from the arrival spawn
 camp has: the door, the sign, a friend plot's sign, or the road home. The
 skipped piece is still drawn and still the owner's. It just is not solid.
 
-**Why Forest only**: Forest is wide enough for the house's boxes. A camp joins
+**Why only some camps**: the Forest and the Cave Stop are wide enough for
+the house's boxes. A camp joins
 `PLOT_PROP_COLLIDER_TERRAINS` only after its reach specs pass with those boxes
 in (`terrain-station-reach.spec.ts`, `friend-plot-reach.spec.ts`), and the
 narrow camps are exactly the ones base-ground's reason protects. Putting a
@@ -535,8 +545,9 @@ trickle of the starter crafting inputs, never a farm (B3D-6, #1246; the scene
 half B3D-8, #1248).
 
 - **The nodes** are `CAMP_PICKUPS` (`shared/config/camp-pickups.config.ts`),
-  keyed by terrain, with only Forest authored: `fallen-branch` (1 wood),
-  `twig-pile` (2 twigs) and `tall-grass` (2 plant fibre). Each is held by
+  keyed by terrain, authored on the Forest and the Cave Stop, the same three
+  on each: `fallen-branch` (1 wood), `twig-pile` (2 twigs) and `tall-grass`
+  (2 plant fibre). Each is held by
   `camp-pickups.config.spec.ts` to these rules: standable and walk-up-able from
   spawn (for the default, largest and smallest walker, with every structure
   standing on the door), outside the largest yard square, and at least
@@ -1017,10 +1028,233 @@ the superproject's `docs/handoffs/pmd-camp-3d-slice-renderer.md` (B3D-9).
 2. **A stale name in a comment.** `Camp3dWalkService.offered`'s doc comment
    names `Camp3dWalkOfferComponent`, which does not exist. The dock's offer
    is a `HudDockItemDirective` template inside `Camp3dWalkHostComponent`.
-3. **Pickups have no node on any other camp.** `CAMP_PICKUPS` has only
-   Forest, so a second camp in the pilot would draw none until it is
-   authored against its own collision.
+3. **Pickups have no node on the five camps still to come.** `CAMP_PICKUPS`
+   has the Forest and the Cave Stop; each next camp authors its own against
+   its own collision (§14.2).
 4. **Under the post chain (Medium and up) sprites go through ACES** with the
    rest of the frame. `PmdBillboard.setLinearOutput` only undoes the double
    sRGB encode, so sprite colours are close to the 2D ones but not exact
    (#1250's known gap).
+
+## §14 Every West-road camp in 3D: biomes, the Cave Stop, and the rollout
+
+_Added 2026-11-04 (branch `feat/camp-3d-all-camps`). The owner's request:
+"all the base building/environment/terrain outside the tent/houses" for the
+West-road camps, as the Forest has it. The camps are `CAMPS` in
+`terrain-registry.ts`; home zones, the hub, regions and dungeons are out of
+scope._
+
+### 14.1 The biome table
+
+The pilot built one biome into `CAMP_3D`: oaks and conifers, a meadow, a
+pond off the west edge, a valley rim, the slice's warm light. Snow, a canyon,
+a cave or a spring drawn with it would be wrong. So what a camp's world is
+made of is now one typed row per camp, `CAMP_BIOMES`
+(`shared/config/camp-biome.config.ts`, free of three.js), read by the scene
+through `campBiome(terrainId)`:
+
+| Field | Read by | What it says |
+|---|---|---|
+| `world` | `campWorld` (`camp-world.ts`) | `CAMP_3D.world`'s shape: ground colours (grass, dirt, rock, sand, mud), hills, the valley rim, the trail toward the camera, the yard's dirt margin, the bank height; plus `hasPond` (no pond: `pondField` is far outside everywhere, no bowl, the water mesh hidden) and `rimCameraSide` (the rim's share on the camera's side, so a walled camp keeps its walls off the lens) |
+| `forest` | `CampFoliage.placeTrees` | `CAMP_3D.forest`'s shape: variants per kind (0 grows none), densities, the view gap; plus optional `palettes` per kind (oaks, conifers, bushes: dark, mid, light hex) |
+| `cover` | `CampFoliage` | `CAMP_3D.cover`'s counts and flower colours; plus the scattered rocks' `rockScale`, `rockColour`, `moss`, `bankFootprint` (a rock or a bush inside the camp stands only where the bank runs that many of its scales out each way, so neither overhangs walked ground) and `viewClear` (no rock or bush within that many units off the camp's edge on the camera's side) |
+| `grass` | `CampGrass` | `share` of `CAMP_3D.grass.tufts` |
+| `look` | `CampLook`, `CampPond.setLook`, the actors' tint | per time of day, `CAMP_3D.look.times`' rows; and the fog's `nearCap` / `nearOfDraw` / `farOfDraw` |
+
+- **The Forest is unchanged by construction.** Its row is `CAMP_3D`'s own
+  objects by reference (`forest`, `look.times`, `look.fog`) or spread from
+  them (`world`, `cover`), with the flags at their no-op values
+  (`hasPond: true`, `rimCameraSide: 1`, `bankFootprint: 0`,
+  `viewClear: 0`, grass share 1).
+  The seeded scatter draws the same numbers in the same order (a kind with
+  no variants is the only branch that skips a draw, and the Forest has
+  both). `camp-3d-biome.spec.ts` holds the references, and every existing
+  camp-3d spec passed unchanged. Before/after screenshots of the Forest at
+  High (golden, day, night, both turns, zoomed out) and Low, from a build of
+  the base commit and of the branch, are identical in composition (the
+  report lists them).
+- **Draw calls do not grow.** A biome only fills, thins or hides the same
+  instanced draws; a kind with no variants, or no pond, is fewer. The budget
+  in `CAMP_3D.drawBudget` is the Forest's and stays exact.
+- **What a biome cannot say yet** (each is a §14.3 item, built when its camp
+  needs it): water inside the camp (a river or a pool on the painting's own
+  water), a drop on the camera's side (a cliff ledge), ambient particles
+  (snowfall, spray, motes), light beams, and authored scenery per camp
+  (`CAMP_SCENERY` has the Forest only).
+
+### 14.2 The template: the Cave Stop
+
+Chosen because it was closest to working: only 2 phantom boxes, a wide round
+clearing (the house's boxes pass the reach specs), no water to model, the
+smallest map (456×456, 57×57 texels), and a look the procedural kit already
+covers with new colours (rock, grass, ferns, a few conifers).
+
+What it took, in order. **This is the checklist for every next camp.**
+
+1. **Phantom colliders.** `camp-map-walls.spec.ts`'s rule over the map: two
+   free-standing boxes, PMDO's `Assembly` (288,144 24×24) and `Storage`
+   (312,168 24×24), named objects on open grass in the painting. Deleted from
+   `cavestop.json`, and `pnpm run emit:map-obstacles cavestop` regenerated
+   `src/testing/fixtures/cavestop-obstacles.json`. The walls spec now runs
+   for it (it reads `PLOT_PROP_COLLIDER_TERRAINS`).
+2. **Heightmap.** `pnpm run author:camp-heightmap cavestop` (57×57, values
+   62..220, bank 1,568 texels, the yard 208×208 at (124,136) flat at 87),
+   then a hand pass: every bank texel past the first raised by 14 a texel
+   of distance into the ring, capped at 245, so the ring reads as cave
+   walls behind the painted rocks while the walked edge is untouched.
+   `camp-heightfield.spec.ts` now runs every pilot camp's map (one row in
+   `PILOT_MAPS`): yard flat at the door, points on finite ground, no walked
+   cell steeper than 0.5.
+3. **Biome row** (`CAVESTOP` in `camp-biome.config.ts`): no pond; a steep,
+   high rim (13 units, from the camp's edge) on three sides and an eighth of
+   it toward the camera, where the south path leaves; dark slate on slopes
+   from 0.12; the painting's bright green hollow, worn earth for the yard
+   and trail; no oaks, and no trees on the ring or within 6 units of it (two
+   teal conifer variants thinly on the rim's top); 420 boulders (0.35–1.2
+   scale, slate, mossed) within 24 units, kept to the ring by `bankFootprint`
+   2.2 (bushes too; a rock's mesh reaches ~1.85 of its scale) and, with the bushes, out of the lens by `viewClear` 9; 520 ferns, 140 bushes, 6
+   flower patches; 70 % of the grass; a cooler sky and a darker bounce off
+   the rock.
+   - **Review notes** (first screenshot pass, fixed in the row above): the
+     Forest's tree density put full-size conifers on the north ring, a
+     boulder stood in front of the lens by the south trail, and the
+     painting's pale stone, as dirt and as rock, read as fog in the slice's
+     light. The second pass found big bushes just off the south edge in
+     front of the lens, so `viewClear` covers bushes as well as rocks.
+4. **Colliders.** Added to `PLOT_PROP_COLLIDER_TERRAINS`: the station-reach,
+   friend-plot-reach, pickups and walls specs pass with the house's boxes in.
+   Its campfire dressing is the Forest's, at the same offset
+   (`camp-dressing.config.ts`), solid and lit in 3D.
+5. **Pickups.** Three nodes (`fallen-branch` 96,240; `twig-pile` 112,400;
+   `tall-grass` 200,424), held by `camp-pickups.config.spec.ts`'s rules.
+6. **Pilot.** Added to `CAMP_3D_TERRAINS`.
+7. **e2e** (§11's seam): one more test in `e2e/tests/home-3d.spec.ts`, the
+   Cave Stop opened by the real J, a non-blank canvas, the real arrow keys
+   stopped by the house's foot, one of its pickups taken, and J back to 2D.
+8. **Frame rate** (§9's bench, `camp3d.bench(8000)` per row, headless
+   Chromium on SwiftShader, `taskset -c 0,1`, tier-1 house, 2026-11-04;
+   the base commit's build against the branch's):
+
+   | row | Forest before | Forest after | Cave Stop |
+   |---|---|---|---|
+   | software (Auto's verdict, 960×540) | 17.0 fps, 27 draws | 16.5 fps, 27 draws | 20.9 fps, 20 draws |
+   | Low (960×540) | 5.1 fps, 43 draws | 5.4 fps, 43 draws | 7.4 fps, 24 draws |
+   | High (1280×720) | 1.9 fps | 1.7 fps | 2.0 fps |
+
+   The software row keeps §9's bar and its draws are unchanged for the
+   Forest; Low and High on a software rasteriser are not §9's hardware
+   rows (no GPU on this box), so they show only that nothing grew. The
+   Cave Stop draws fewer (no oaks, no pond, fewer kinds).
+   - **Third review pass**: both turns, day, and the zoomed-out view at High and Low:
+     the boulders sit on the ring, nothing stands before the lens, and the
+     walker, the sign and the pickups stand clear.
+
+### 14.3 The other five camps
+
+Audited 2026-11-04 from each map, its painting and its collision fixture.
+"Phantoms" counts boxes the walls rule finds (not joined to the border);
+some are duplicates of each other, so the unique count is given too.
+
+| Camp | Painting | What it is | Phantoms (unique) | Water | Width at the house |
+|---|---|---|---|---|---|
+| Spring (`spring`) | 600×600 | Luminous Spring: deep teal forest both sides, a glowing pool at the north under a light column, a stone ledge with three waterfalls above it, two big boulders, a grass strip south | 0 | the pool, inside the map (pond station at 380,344) | ~230 px |
+| Snow (`snow`) | 600×648 | Final Stop: a snowfield, an ice-crystal cave front (an above-player layer of ice pillars) at the north corners, a carved snowflake dais in the middle, a snow trail south with footprints | 7 (7) small boxes on the field: check each against the painting's snow lumps before deleting | none | wide |
+| Garden (`garden`) | 408×672 | Garden's End: a 72 px grass path through flower meadows and hedges, big round oaks and grey boulders, a giant stump with Gracidea under a green light beam at the top | 6 (6): PMDO objects on the red rug by the stump | none | 72 px (the narrow camp `base-ground.ts` protects) |
+| Cliff (`cliff`) | 792×528 | Cliff Camp: a grass ledge, a pale sand trail and rail fences along the north slope, round pines, and the south edge a rock face dropping into open sky | 16 (8): PMDO's two tents, assembly/storage, stumps (some on the cliff face) | none | wide |
+| Canyon (`canyon`) | 1152×624, 8 px grid | Canyon Camp: terraced purple sandstone mesas north, a river west to east under a plank bridge, sand trails, leafless trees, a broadleaf forest band south | 51 (~29): PMDO campfires, tents, pots, logs, fences; and painted props with real boxes (the leafless trees, two red rock clusters) | the river (pond station at 860,440) | wide |
+
+**Per camp, what its 3D needs**, procedural first, models where the kit
+cannot draw it. Model ids follow §5.1's `scenery_<kind>` family; each needs
+a Tripo prompt, its reference redraw from the painting, then `models:tiers`.
+
+1. **Spring** (next: no phantoms, a forest-like kit).
+   - Heightmap: the script, then by hand: dig the pool's bowl under the
+     painted pool (north of the strip, already outside the walk), raise the
+     waterfall ledge behind it.
+   - Biome: deep teal conifer palettes only (no oaks), dark teal bushes,
+     ferns, the Forest's grass in a bluer green; no pond off the west edge
+     (`hasPond: false`); a cool, misty look with a lower fog cap.
+   - New code: **water inside the camp**, the pond's shader on an authored
+     outline (`CampPond` from a polygon in the biome row instead of the
+     west ellipse). The Canyon's river reuses it.
+   - New code: a **light column** (an additive, unlit cylinder, kept out of
+     the AO pass like the fire), and spray motes.
+   - Models: `scenery_spring_ledge` (a mossy grey stone ledge, ~6 units
+     wide, three thin waterfalls pouring from notches in its lip),
+     `scenery_spring_boulder` (a big rounded mossy boulder, ~2 units, the
+     painting's pair), `scenery_spring_crystal` (a pale teal crystal cluster
+     glowing at the spring head, ~1.5 units).
+   - Colliders: run the reach specs with the house in; the strip is 230 px.
+2. **Snow**.
+   - Phantoms: compare each of the 7 boxes with the painting first; any
+     painted snow lump keeps its box and gets a 3D rock on it (a snow rock
+     model or a procedural rock with a snow palette), the rest go.
+   - Biome: snow ground (white to pale blue, no grass, no flowers), snowy
+     conifers (the conifer builder with a white light tone), snow-capped
+     rocks; a cold, bright look; night with a bluer moon.
+   - New code: **snowfall** (one instanced draw of flakes round the camera,
+     Medium and up, stilled by reduced motion).
+   - Models: `scenery_ice_pillar` (a cluster of tall translucent-looking,
+     opaque pale-blue ice crystals, 2–3 units), `scenery_ice_arch` (a
+     snow-capped ice cave arch with icicles, the north corners' frame),
+     `scenery_snowflake_dais` (a round carved stone dais, flat, ~3 units
+     across, a snowflake inlaid; a ground decal, never a step: the walker
+     crosses it), `scenery_snow_rock` (a rock half buried in snow).
+3. **Garden**.
+   - Phantoms: the 6 boxes on the rug go (`emit:map-obstacles garden`).
+   - Colliders: the path is 72 px, so the house's boxes will likely seal it:
+     run the reach specs; if they fail, the Garden stays off
+     `PLOT_PROP_COLLIDER_TERRAINS` and so off the 3D pilot until a narrower
+     house box is designed (doc 67 §5's reason). Decide this first.
+   - Biome: oaks only (big, round), hedges as dense bushes along the path,
+     the meadow's flowers at high density in the painting's pink, white,
+     blue and yellow, grey boulders.
+   - New code: the light beam (shared with the Spring).
+   - Models: `scenery_gracidea_stump` (a giant old tree stump, roots
+     spreading, pink-and-white Gracidea growing on its flat top, ~3 units),
+     `scenery_garden_boulder` (two stacked grey boulders, ~1.5 units).
+4. **Cliff**.
+   - Phantoms: the 8 unique boxes go.
+   - New code: **a drop on the camera's side.** The south edge is a cliff
+     falling into sky, and the camera looks from the south, so the world
+     there must fall away (a negative rim on the camera side, a rock face
+     the ground mesh already colours as rock on its slope) with a cloud sea
+     far below (one plane with the water shader's sky, or a cloud texture).
+   - Biome: bright grass, the pale sand trail as dirt, round pines (the
+     conifer builder, rounder), a high open sky, little fog.
+   - Models: `scenery_rail_fence` (a log post-and-rail fence segment, two
+     posts and two rails, ~2 units long), `scenery_cliff_rocks` (a few grey
+     rocks at the cliff lip).
+5. **Canyon** (last: the most new code and the most judgement).
+   - Phantoms: of ~29 unique boxes, the PMDO set pieces go; the leafless
+     trees and the two red rock clusters are painted, so they keep their
+     boxes and get a model each, standing exactly on the box. The walls
+     rule then needs an allow-list of painted solid props, each naming its
+     model slot, so it still catches every other box.
+   - Heightmap: terraces (the mesas north as two or three flat banks), the
+     river carved under the painted river, the bridge's span level.
+   - New code: the river, the Spring's in-camp water on a polyline.
+   - Biome: dry yellow-green grass, sand dirt, purple-grey sandstone rock,
+     broadleaf oaks south only, dry shrubs.
+   - Models: `scenery_plank_bridge` (a wooden plank footbridge, rope rails,
+     ~3.5 units long; walkable, so a deck the walker stands on, flat),
+     `scenery_dead_tree` (a leafless, twisted grey-brown tree, ~2 units),
+     `scenery_red_rocks` (a cluster of red-brown boulders, ~1.2 units),
+     `scenery_mesa_wall` (a terraced purple-grey sandstone cliff segment
+     that tiles side by side, ~4 units wide, ~2 tall),
+     `scenery_canyon_shrub` (a round dry green shrub on a rock).
+6. **The Cave Stop's own models** (procedural today, models later):
+   `scenery_cave_boulder` (a pale blue-grey slate boulder, ~1.5 units, to
+   replace the procedural rocks on the ring) and `scenery_cave_mouth` (the
+   north cave mouth as a rock arch framing the dark interior, ~6 units wide).
+
+**Order:** Spring, Snow, Cave Stop's models with the Garden's collider
+question, Garden, Cliff, Canyon. Each camp is the §14.2 checklist plus its
+own new code; the in-camp water (Spring) comes before the Canyon, and the
+light beam (Spring) before the Garden.
+
+**Bars every camp is held to** (the owner's): no clipped or floating piece,
+nothing on a path, a door or the yard (the biome spec's footprint check and
+§5.1's scenery rules), no invisible wall (§5.2), the §9 fps bar at Low,
+Medium, High and the software row, accessibility parity (§10), and three
+reviews of the screenshots before anyone is shown them.
