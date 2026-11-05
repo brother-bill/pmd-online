@@ -29,7 +29,7 @@ import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointe
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/lib/home/garden';
 import type { PmdPickupsRecord } from '../../../shared/lib/home/camp-pickups';
-import type { PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
+import type { ArrivedAs, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/economy/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/economy/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/lib/fishing/fishing-records';
@@ -172,6 +172,15 @@ export interface PmdRosterEntry {
      * register only redeems the grant named by its own keys.
      */
     acquisitionKey?: string;
+    /**
+     * The exact form it arrived as from another game, where PMD shows it as
+     * its species (schema v10; `ArrivedAs` in pmd-contracts): a Minecraft
+     * Unown B is an Unown with `{ id: 'unownb', name: 'Unown-B' }`. It
+     * drives art (`arrivedFormVariant`) and the "Shown as …, arrived as …"
+     * line, nothing else. Copied from the register row on a Bring; cleared
+     * when it evolves, since the form named belongs to the species it was.
+     */
+    arrivedAs?: ArrivedAs;
     /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
@@ -756,7 +765,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         },
         pmdRoster: {
             schema: pmdRosterSchema,
-            // v1 pp … v9 acquisitionKey — every step optional and every
+            // v1 pp … v10 arrivedAs — every step optional and every
             // strategy the identity; see `pmdRosterMigrations` for
             // which version added what and why none of them reshape
             // a stored Pokémon.

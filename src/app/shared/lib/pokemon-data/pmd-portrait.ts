@@ -14,10 +14,82 @@ export interface PortraitVariants {
 }
 
 /**
- * The portrait variants a species is drawn with, best first: its forme's
- * (`PORTRAIT_FORMS`, generated from SpriteCollab's tracker), then the base
- * form's — a forme SpriteCollab has no portrait for is drawn as its species.
- * A shiny asks for each one's recolour before its plain coat, so a shiny
+ * The exact form a Pokémon arrived as from another game, where PMD shows it
+ * as its species (`ArrivedAs` in pmd-contracts: Minecraft's Unown B is
+ * `{ id: 'unownb', name: 'Unown-B' }` on an Unown). Only its `name` is read.
+ */
+export interface ArrivedFormName {
+    name: string;
+}
+
+/** What a Pokémon is drawn as beyond its species. */
+export interface PortraitVariantOptions {
+    shiny?: boolean;
+    /** The form it arrived as (`arrivedFormVariant`); absent or null = its species' own. */
+    arrivedAs?: ArrivedFormName | null;
+}
+
+/** Cobblemon spellings of a forme SpriteCollab names in words. */
+const ARRIVED_FORME_ALIASES: Readonly<Record<string, string>> = {
+    '!': 'Exclamation',
+    '?': 'Question',
+};
+
+/** Case, accents and punctuation ignored: 'La-Reine' is 'La Reine'. */
+const formeKey = (forme: string): string =>
+    forme
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+
+/**
+ * The SpriteCollab form ('0001') a Pokémon that arrived as another form of
+ * its species is drawn with, for its portrait AND its sprite: the form
+ * number is SpriteCollab's, the same under portraits/ and sprites/
+ * (`PORTRAIT_FORMS`). An Unown that arrived as Unown-B is form 0001, a
+ * Flabébé-Blue 0003, an Unown-! 0026 (SpriteCollab's Exclamation).
+ *
+ * Null, so the caller draws the species' own art, when:
+ *  - nothing is set, or the species is unknown;
+ *  - `arrivedAs` names another species (a Flabébé-Blue that has since
+ *    evolved into Floette): never another species' art;
+ *  - the form is a battle state (a Mega Showdown Mega, a Gigantamax, Zen
+ *    Mode): PMD plays it as its species, and a battle state is shown only
+ *    in battle (`MegaRule`, sprite-variant.ts);
+ *  - SpriteCollab has no such form (Pikachu-Alola-Bias, a Furfrou trim it
+ *    lacks): the species' own art is the nearest it has.
+ */
+export function arrivedFormVariant(
+    speciesName: string,
+    arrivedAs: ArrivedFormName | null | undefined,
+    genNum = 9,
+): string | null {
+    if (!arrivedAs) return null;
+    const dex = gens.get(genNum).species;
+    const species = dex.get(speciesName);
+    if (!species || species.num <= 0) return null;
+    // NFC both: @pkmn spells Flabébé with combining accents, a wire may not.
+    const prefix = `${species.name.normalize('NFC')}-`;
+    const arrived = arrivedAs.name.normalize('NFC');
+    if (!arrived.startsWith(prefix)) return null;
+    const forme = arrived.slice(prefix.length);
+    const exact = dex.get(arrivedAs.name);
+    if (exact?.num === species.num && (exact.battleOnly || exact.forme.endsWith('Gmax'))) return null;
+    const wanted = formeKey(ARRIVED_FORME_ALIASES[forme] ?? forme);
+    const match = Object.entries(PORTRAIT_FORMS[species.num] ?? {}).find(
+        // A female forme's entry is a gender variant ('0000/0000/0002'), never a form.
+        ([name, variant]) => formeKey(name) === wanted && !variant.includes('/'),
+    );
+    return match?.[1] ?? null;
+}
+
+/**
+ * The portrait variants a species is drawn with, best first: the form it
+ * arrived as (`arrivedFormVariant`), else its forme's (`PORTRAIT_FORMS`,
+ * generated from SpriteCollab's tracker), then the base form's — a forme
+ * SpriteCollab has no portrait for is drawn as its species. A shiny asks
+ * for each one's recolour before its plain coat, so a shiny
  * Squawkabilly-Blue with no blue recolour is still blue.
  *
  * By dex number, whatever the sprites: portrait coverage is not sprite
@@ -26,12 +98,15 @@ export interface PortraitVariants {
  */
 export function portraitVariantsFor(
     speciesName: string,
-    options: { shiny?: boolean } = {},
+    options: PortraitVariantOptions = {},
     genNum = 9,
 ): PortraitVariants | null {
     const species = gens.get(genNum).species.get(speciesName);
     if (!species || species.num <= 0) return null;
-    const forme = PORTRAIT_FORMS[species.num]?.[species.forme] ?? BASE_VARIANT;
+    const forme =
+        arrivedFormVariant(speciesName, options.arrivedAs, genNum) ??
+        PORTRAIT_FORMS[species.num]?.[species.forme] ??
+        BASE_VARIANT;
     const plains = forme === BASE_VARIANT ? [forme] : [forme, BASE_VARIANT];
     const variants = plains.flatMap(plain => (options.shiny ? [portraitShinyOf(plain), plain] : [plain]));
     return { dexId: String(species.num).padStart(4, '0'), variants };

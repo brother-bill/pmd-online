@@ -124,17 +124,23 @@ export class PmdSpriteSheets {
     /**
      * The sheet for `dexId` with the animations `set` names (a role set —
      * never a full variant). `shiny` takes the shiny coat when the species
-     * has one, the normal coat otherwise (the pit rule). Rejects when the
+     * has one, the normal coat otherwise (the pit rule). `form` is the
+     * SpriteCollab form a Pokémon arrived as (`SpriteVariant.form`), drawn
+     * when the manifest has it (`pickSpriteVariant`). Rejects when the
      * manifest, or the set's FIRST role (the one the view stands in), cannot
      * be loaded; a later role that fails is left out and logged.
      */
-    load(dexId: string, set: readonly string[], opts: { shiny?: boolean } = {}): Promise<PmdSpriteSheet> {
+    load(
+        dexId: string,
+        set: readonly string[],
+        opts: { shiny?: boolean; form?: string } = {},
+    ): Promise<PmdSpriteSheet> {
         if (this.disposed) return Promise.reject(new Error('PmdSpriteSheets: disposed'));
         const id = dexId.padStart(4, '0');
-        const key = `${id}|${opts.shiny ? 's' : 'n'}|${set.join(',')}`;
+        const key = `${id}|${opts.shiny ? 's' : 'n'}${opts.form ? `|f${opts.form}` : ''}|${set.join(',')}`;
         let pending = this.cache.get(key);
         if (!pending) {
-            pending = this.fetchSheet(id, set, !!opts.shiny);
+            pending = this.fetchSheet(id, set, !!opts.shiny, opts.form);
             this.cache.set(key, pending);
             // A failed load is not cached: the next ask tries again.
             pending.catch(() => this.cache.delete(key));
@@ -155,12 +161,17 @@ export class PmdSpriteSheets {
         return this.disposed;
     }
 
-    private async fetchSheet(id: string, set: readonly string[], shiny: boolean): Promise<PmdSpriteSheet> {
+    private async fetchSheet(
+        id: string,
+        set: readonly string[],
+        shiny: boolean,
+        form: string | undefined,
+    ): Promise<PmdSpriteSheet> {
         const base = `sprites/${id}/`;
         const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
         const coats = Object.entries(manifest.variants).map(([id, v]) => ({ ...v.metadata, id }));
         const variantId =
-            pickSpriteVariant(coats, { shiny })?.id ??
+            pickSpriteVariant(coats, { shiny, ...(form ? { form } : {}) })?.id ??
             (manifest.variants[manifest.default_variant] ? manifest.default_variant : Object.keys(manifest.variants)[0]);
         const variant = manifest.variants[variantId];
         if (!variant) throw new Error(`sprite manifest for ${id} has no variants`);

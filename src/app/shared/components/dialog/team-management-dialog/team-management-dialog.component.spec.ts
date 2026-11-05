@@ -54,7 +54,7 @@ const transStub = {
 };
 
 const SPECIES = [
-    'Bulbasaur', 'Squirtle', 'Pikachu', 'Eevee', 'Machop', 'Geodude',
+    'Bulbasaur', 'Squirtle', 'Pikachu', 'Eevee', 'Machop', 'Unown',
     'Zubat', 'Gastly', 'Cubone', 'Magnemite', 'Psyduck', 'Poliwag',
 ];
 
@@ -63,7 +63,8 @@ const COLS = BALANCE.iconGridColumns;
 /**
  * Twelve Pokémon: mon-0001 leads, mon-0002 is the party's second slot, the
  * other ten rest in the box. Pikachu (mon-0003) is the doc's example cell —
- * registered, shiny, holding an Oran Berry.
+ * registered, shiny, holding an Oran Berry. Unown (mon-0006) came from
+ * Minecraft as Unown-B (`arrivedAs`), so PMD shows it as an Unown.
  */
 function roster(): PmdRosterEntry[] {
     return SPECIES.map((species, i) => ({
@@ -79,6 +80,7 @@ function roster(): PmdRosterEntry[] {
         partySlot: i === 0 ? 0 : i === 1 ? 1 : -1,
         isBossRecruit: false,
         recruitedAt: `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00.000Z`,
+        ...(species === 'Unown' ? { arrivedAs: { id: 'unownb', name: 'Unown-B' } } : {}),
     }));
 }
 
@@ -685,6 +687,31 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0003').querySelector('app-pokemon-icon')!.getAttribute('aria-hidden')).toBe(
             'true',
         );
+    });
+
+    /**
+     * A Minecraft arrival PMD shows as its species says what it came as, in
+     * words, in the cell's accessible name (what a screen reader reads as the
+     * grid's focus lands on it) and in the detail pane — never by its
+     * portrait alone.
+     */
+    it('names what a Minecraft arrival came as, on the cell and in the detail pane', () => {
+        const unown = cell('mon-0006');
+        expect(unown.getAttribute('aria-label')).toBe(
+            'Unown, level 15, Shown as Unown, arrived as Unown-B, not registered',
+        );
+        unown.focus();
+        tick();
+        expect(document.activeElement).toBe(unown);
+        const line = pane().querySelector<HTMLElement>('.detail [data-testid="arrived-as"]')!;
+        expect(line.textContent!.trim()).toBe('Shown as Unown, arrived as Unown-B');
+        expect(line.closest('[aria-hidden="true"]')).toBeNull();
+
+        // Nobody else carries the line.
+        cell('mon-0003').focus();
+        tick();
+        expect(pane().querySelector('.detail [data-testid="arrived-as"]')).toBeNull();
+        expect(cell('mon-0003').getAttribute('aria-label')).not.toContain('arrived as');
     });
 
     it('describes ONLY the cursor’s Pokémon, the leader until anyone is pointed at', () => {

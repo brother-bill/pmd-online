@@ -42,6 +42,7 @@ import type { PmdRosterEntry } from '../../../../core/services/database/database
 import type { PendingPrize } from '../../../lib/registry/registry-types';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { SpeciesArtCache } from '../../species-art-note/species-art-cache';
+import { arrivedAsLine } from '../../species-art-note/arrived-as-line';
 import { SpeciesArtNoteComponent } from '../../species-art-note/species-art-note.component';
 import { rankProgress, xpForLevel } from '../../../lib/dungeon/progression';
 import { rankBadgeView } from '../../../config/rank.config';
@@ -315,7 +316,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 <h3 class="panel-title">{{ panelTitle() }}</h3>
                 @if (panelMember(); as pm) {
                 <p class="detail-line">
-                    <app-species-art-note [status]="art.status(pm.species, pm.shiny === true)" />
+                    <app-species-art-note [status]="art.status(pm.species, pm.shiny === true, pm.arrivedAs)" />
                 </p>
                 }
                 @if (panelDetails(); as d) {
@@ -534,7 +535,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                                     (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
                                     <app-pokemon-icon
-                                        [portraitUrl]="art.url(member.species, member.shiny === true) ?? undefined"
+                                        [portraitUrl]="art.url(member.species, member.shiny === true, member.arrivedAs) ?? undefined"
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
@@ -590,7 +591,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                     @if (cursorMember(); as m) {
                     <div class="detail-head">
                         <span class="detail-portrait" aria-hidden="true">
-                            @if (art.url(m.species, m.shiny === true); as url) {
+                            @if (art.url(m.species, m.shiny === true, m.arrivedAs); as url) {
                             <img [src]="url" alt="" />
                             } @else { ? }
                         </span>
@@ -603,6 +604,9 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                             </p>
                         </div>
                     </div>
+                    @if (arrivedLine(m); as line) {
+                    <p class="detail-row" appAutoScrollLine data-testid="arrived-as">{{ line }}</p>
+                    }
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.types') }}</span>{{ typesOf(m) }}
                     </p>
@@ -627,7 +631,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                          Type and Ability, its value drawn as the note's chip. -->
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.art') }}</span>
-                        <app-species-art-note [status]="art.status(m.species, m.shiny === true)" />
+                        <app-species-art-note [status]="art.status(m.species, m.shiny === true, m.arrivedAs)" />
                     </p>
                     <p class="detail-row stats" appAutoScrollLine>{{ statLine(m) }}</p>
                     @if (homeNeeded(m); as camp) {
@@ -1472,7 +1476,7 @@ export class TeamManagementDialogComponent {
                 types: this.typesOf(member),
                 seal: this.sealWord(member),
             }),
-            iconUrl: this.art.url(member.species, member.shiny === true) ?? undefined,
+            iconUrl: this.art.url(member.species, member.shiny === true, member.arrivedAs) ?? undefined,
         };
     });
 
@@ -2165,10 +2169,17 @@ export class TeamManagementDialogComponent {
         return this.t('story.camp.needs_home', { camp: this.t(campNameKey(camp)), price: campPrice(camp) });
     }
 
+    /** "Shown as Unown, arrived as Unown-B" for a Minecraft arrival PMD shows as its species, else ''. */
+    protected arrivedLine(member: PmdRosterEntry): string {
+        return arrivedAsLine(this.t.bind(this), member.species, member.arrivedAs);
+    }
+
     protected cellAria(member: PmdRosterEntry): string {
         const parts = [
             this.t('story.register.cell.name', { species: member.species, level: member.level }),
         ];
+        const arrived = this.arrivedLine(member);
+        if (arrived) parts.push(arrived);
         const homeless = this.homeNeeded(member);
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(campNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));

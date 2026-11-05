@@ -303,6 +303,32 @@ describe('MinecraftTransferService', () => {
             expect(sync.markDirty).toHaveBeenCalled();
         });
 
+        it("copies the form it arrived as from the response's register row onto the entry", async () => {
+            const arrivedAs = { id: 'unownb', name: 'Unown-B' };
+            answers.push(() =>
+                json(
+                    200,
+                    response('bring', {
+                        pokemon: registered({ species: 'Unown', dexNo: 201, shiny: false, gender: null, arrivedAs }),
+                    }),
+                ),
+            );
+            // The traveller's own copy is not where it comes from: the answer is.
+            const outcome = await service.bring(traveller({ species: 'Unown', dexNo: 201, arrivedAs: null }));
+
+            expect(outcome.ok).toBe(true);
+            const [entry] = await save.getRoster();
+            expect(entry).toMatchObject({ species: 'Unown', arrivedAs });
+            expect(outcome.ok && outcome.entry?.arrivedAs).toEqual(arrivedAs);
+        });
+
+        it('stores no arrivedAs for a Pokémon shown as itself (null or absent in the answer)', async () => {
+            answers.push(() => json(200, response('bring', { pokemon: registered({ arrivedAs: null }) })));
+            await service.bring(traveller({ arrivedAs: { id: 'pikachualolabias', name: 'Pikachu-Alola-Bias' } }));
+            const [entry] = await save.getRoster();
+            expect(entry).not.toHaveProperty('arrivedAs');
+        });
+
         it('refuses a full roster before asking anyone, but lets a replay through', async () => {
             vi.spyOn(save, 'canAddToRoster').mockResolvedValue(false);
             expect(await service.bring(traveller())).toEqual({ ok: false, reason: 'roster-full' });

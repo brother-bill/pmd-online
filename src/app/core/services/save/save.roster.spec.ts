@@ -233,6 +233,39 @@ describe('SaveService — a shiny stays shiny when it evolves (owner 2026-11-04)
     });
 });
 
+describe('SaveService — the form a Minecraft arrival came as (arrivedAs)', () => {
+    const arrivedAs = { id: 'flabebeblue', name: 'Flabébé-Blue' };
+
+    it('stores it on a new entry, and nothing for one shown as itself', async () => {
+        const { save } = setup([]);
+        const blue = await save.addToRoster('Flabébé', 10, { id: 'blue', arrivedAs, toStorage: true });
+        const plain = await save.addToRoster('Flabébé', 10, { id: 'plain', arrivedAs: null, toStorage: true });
+
+        expect(blue.arrivedAs).toEqual(arrivedAs);
+        expect(plain).not.toHaveProperty('arrivedAs');
+        const stored = await save.getRoster();
+        expect(stored.find(row => row.id === 'blue')?.arrivedAs).toEqual(arrivedAs);
+        expect(stored.find(row => row.id === 'plain')).not.toHaveProperty('arrivedAs');
+    });
+
+    it('drops it on evolution: the form belonged to the species it was', async () => {
+        const member = entry({ id: 'blue', species: 'Flabébé', dexNo: 669, level: 19, arrivedAs });
+        const { save } = setup([member]);
+        const identity = TestBed.inject(RosterIdentityService);
+        const changes: Parameters<RosterIdentityService['publish']>[0][] = [];
+        identity.changes.subscribe(change => changes.push(change));
+
+        const evolved = await save.applyEvolution('blue', 'Floette', 670);
+
+        const { arrivedAs: _gone, ...rest } = member;
+        expect(evolved).toEqual({ ...rest, species: 'Floette', dexNo: 670 });
+        expect((await save.getRoster())[0]).not.toHaveProperty('arrivedAs');
+        expect((await save.getRoster())[0]).toMatchObject({ species: 'Floette', dexNo: 670, level: 19 });
+        expect(changes[0].before.arrivedAs).toEqual(arrivedAs);
+        expect(changes[0].after).not.toHaveProperty('arrivedAs');
+    });
+});
+
 describe('SaveService — evolving a registered Pokémon (doc 12 × doc 28)', () => {
     it('keeps everything the register matches on, and lands on an identity it accepts', async () => {
         // Prod, 2026-09-28: a registered Pokémon evolved here, the register

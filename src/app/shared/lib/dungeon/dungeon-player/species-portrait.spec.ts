@@ -38,6 +38,26 @@ const PIKACHU: PortraitManifest = {
     variants: { '0000': variant('0000') },
 };
 
+/** portraits/0201/manifest.json, trimmed to A, B and !. */
+const UNOWN: PortraitManifest = {
+    id: '0201',
+    default_variant: '0000',
+    variants: {
+        '0000': variant('0000'),
+        '0000/0001': variant('0000_0001'),
+        '0001': variant('0001'),
+        '0001/0001': variant('0001_0001'),
+        '0026': variant('0026'),
+    },
+};
+
+/** portraits/0669/manifest.json as the CDN serves it (2026-11-05): no colour has a portrait. */
+const FLABEBE: PortraitManifest = {
+    id: '0669',
+    default_variant: '0000',
+    variants: { '0000': variant('0000'), '0000/0001': variant('0000_0001') },
+};
+
 describe('a species portrait', () => {
     let loader: PortraitLoaderService;
     let manifests: Record<string, PortraitManifest>;
@@ -45,7 +65,7 @@ describe('a species portrait', () => {
 
     beforeEach(() => {
         requested = [];
-        manifests = { '0931': SQUAWKABILLY, '0025': PIKACHU };
+        manifests = { '0931': SQUAWKABILLY, '0025': PIKACHU, '0201': UNOWN, '0669': FLABEBE };
         vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL) => {
             const url = String(input);
             requested.push(url);
@@ -119,6 +139,41 @@ describe('a species portrait', () => {
     it('is null for a species the dex does not know, without asking the CDN', async () => {
         expect(await loadSpeciesPortraitUrl(loader, 'Missingno')).toBeNull();
         expect(requested).toEqual([]);
+    });
+
+    describe('a Pokémon that arrived as another form (arrivedAs)', () => {
+        it('draws an Unown that arrived as Unown-B with B, and a shiny with its recolour', async () => {
+            expect(await loadSpeciesPortraitUrl(loader, 'Unown', { arrivedAs: { name: 'Unown-B' } })).toBe(
+                'https://cdn.test/portraits/0201/0001/Normal.png',
+            );
+            expect(
+                await loadSpeciesPortraitUrl(loader, 'Unown', { shiny: true, arrivedAs: { name: 'Unown-B' } }),
+            ).toBe('https://cdn.test/portraits/0201/0001_0001/Normal.png');
+            expect(await loadSpeciesPortraitUrl(loader, 'Unown', { arrivedAs: { name: 'Unown-!' } })).toBe(
+                'https://cdn.test/portraits/0201/0026/Normal.png',
+            );
+        });
+
+        it("draws a form with no portrait as its species — the nearest art, from its own dex", async () => {
+            expect(await loadSpeciesPortraitUrl(loader, 'Flabébé', { arrivedAs: { name: 'Flabébé-Blue' } })).toBe(
+                'https://cdn.test/portraits/0669/0000/Normal.png',
+            );
+            expect(
+                await loadSpeciesPortraitUrl(loader, 'Flabébé', { shiny: true, arrivedAs: { name: 'Flabébé-Blue' } }),
+            ).toBe('https://cdn.test/portraits/0669/0000_0001/Normal.png');
+        });
+
+        it("never asks another species' directory, nor the Substitute's placeholder", async () => {
+            // An arrivedAs left over from before it evolved names another species.
+            expect(await loadSpeciesPortraitUrl(loader, 'Pikachu', { arrivedAs: { name: 'Unown-B' } })).toBe(
+                'https://cdn.test/portraits/0025/0000/Normal.png',
+            );
+            delete manifests['0201'];
+            expect(await loadSpeciesPortraitUrl(loader, 'Unown', { arrivedAs: { name: 'Unown-B' } })).toBeNull();
+            const dirs = requested.map(url => /portraits\/(\d{4})\//.exec(url)?.[1]);
+            expect(dirs).not.toContain('0000');
+            expect(new Set(dirs)).toEqual(new Set(['0201', '0025']));
+        });
     });
 
     describe('its art status', () => {
