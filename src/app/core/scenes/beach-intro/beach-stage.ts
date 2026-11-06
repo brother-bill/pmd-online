@@ -1,5 +1,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
-import type { StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { StageActor, StagePoint } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import type { OffViewMark } from '../../../shared/lib/dungeon/cutscene/off-view';
+import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../components/phaser-game/game-aspect';
 import type { PixelBuffer, WaterMaskSpec } from '../district/district-water-mask';
 
 /**
@@ -8,7 +10,13 @@ import type { PixelBuffer, WaterMaskSpec } from '../district/district-water-mask
  * One screen, no walker, no colliders: the cold open is staged, never
  * played in. The stage is 640×360 world px, which is exactly the 1920×1080
  * canvas at the zoom every outdoor map uses (3), so the camera never moves
- * and nothing is cropped on any screen (the canvas is FIT, always 16:9).
+ * and nothing is cropped on any screen. The game is 1080 tall everywhere but
+ * as wide as the window allows (16:9 up to 22:9, `gameWidthForViewport`), so
+ * on a wider screen the camera shows black past both ends of the art, up to
+ * 120 world px a side. That is why the ways on and off the stage are
+ * `OffViewMark`s, read off the camera's view when they are used, and never
+ * points past the art's edge: one at x 680 stood in that black, in plain
+ * sight (owner report 2026-11-06).
  *
  * Everything that acts stands in the upper two thirds: the story box
  * covers the bottom quarter of the canvas (world y ≳ 270) for most of the
@@ -34,17 +42,41 @@ export interface BeachStage {
     water: { mask: WaterMaskSpec; surface: readonly [number, number, number] };
     /** Where the hero lies on the sand. */
     hero: StagePoint;
-    /** Off the east edge, on the wet sand: where the Partner walks in from. */
-    partnerEntry: StagePoint;
+    /** Off the view's east edge, on the wet sand: where the Partner walks in from. */
+    partnerEntry: OffViewMark;
     /** Beside the hero, a step toward the sea. */
     partnerStop: StagePoint;
     /**
-     * Off the west edge, up the beach: the way into town. Smeargle runs in
-     * from here with the plea, and the team runs out the same way.
+     * Off the view's west edge, up the beach: the way into town. Smeargle
+     * runs in from here with the plea, and the team runs out the same way.
      */
-    exit: StagePoint;
+    exit: OffViewMark;
     /** On the town side of the hero, where Smeargle stops to ask. */
     parentStop: StagePoint;
+}
+
+/**
+ * Where `mark` is on the camera right now, out of sight for every one of
+ * `actors` (their drawn widths; none given, the floor's): `offViewPoint`
+ * over the scene's live `worldView`. Read at the moment of use, so a
+ * window resized mid-scene is read as it is then.
+ */
+export type BeachOffView = (mark: OffViewMark, actors?: readonly (StageActor | null | undefined)[]) => StagePoint;
+
+/**
+ * The black the scene opens and closes on, world px: the art plus 16 px, and
+ * sideways out to the edges of the WIDEST view the game can have (22:9), so
+ * anything standing in the black past the art is under it too.
+ */
+export function beachCoverRect(stage: Pick<BeachStage, 'width' | 'height' | 'zoom'>): {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+} {
+    const widestView = (GAME_HEIGHT * MAX_GAME_ASPECT) / stage.zoom;
+    const reach = Math.ceil(Math.max(0, widestView - stage.width) / 2) + 16;
+    return { x: -reach, y: -16, width: stage.width + reach * 2, height: stage.height + 32 };
 }
 
 /** Texture key of whichever backdrop the stage is showing. */
@@ -105,9 +137,9 @@ export const BEACH_STAGE: BeachStage = {
         surface: PALETTE.sea,
     },
     hero: { x: 300, y: 228 },
-    partnerEntry: { x: 680, y: 190 },
+    partnerEntry: { side: 'east', y: 190 },
     partnerStop: { x: 332, y: 220 },
-    exit: { x: -40, y: 236 },
+    exit: { side: 'west', y: 236 },
     parentStop: { x: 262, y: 232 },
 };
 

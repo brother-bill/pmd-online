@@ -7,6 +7,8 @@ import { DungeonConfig } from '../../../shared/config/dungeon.config';
 import { tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
 import { BEACH_STAGE } from './beach-stage';
+import { centredWorldView, offViewPoint } from '../../../shared/lib/dungeon/cutscene/off-view';
+import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../components/phaser-game/game-aspect';
 import {
     PLEA_CHOICE_ID,
     beachPleaAnimations,
@@ -36,8 +38,20 @@ const cast = {
 const script = new StoryScript({ instant: (key: string) => key }, cast);
 const parentSpecies = tutorialCast().parent.species;
 
+/** The widest game there is (22:9), where the black past the art is widest. */
+const WIDE_VIEW = centredWorldView(GAME_HEIGHT * MAX_GAME_ASPECT, GAME_HEIGHT, BEACH_STAGE.zoom, {
+    x: BEACH_STAGE.width / 2,
+    y: BEACH_STAGE.height / 2,
+});
+/** Every double's drawn width: under the off-view floor, so the floor decides. */
+const SPRITE_PX = 40;
+/** The way into town on that view, as `leaveBeach` reads it. */
+const EXIT = offViewPoint(WIDE_VIEW, BEACH_STAGE.exit, [SPRITE_PX]);
+/** Out of sight past the view's west edge, the whole sprite and then some. */
+const OUT_WEST = WIDE_VIEW.x - BALANCE.cutsceneOffView.spriteWidthFloorPx;
+
 function actor(species: string, at: { x: number; y: number }) {
-    const sprite = { x: at.x, y: at.y };
+    const sprite = { x: at.x, y: at.y, displayWidth: SPRITE_PX };
     const made = {
         species,
         spawnedAt: { ...at },
@@ -48,6 +62,10 @@ function actor(species: string, at: { x: number; y: number }) {
         },
         face: vi.fn(),
         faceToward: vi.fn(),
+        placeAt: vi.fn((to: { x: number; y: number }) => {
+            sprite.x = to.x;
+            sprite.y = to.y;
+        }),
         walkTo: vi.fn(async (to: { x: number; y: number }, _speed?: number) => {
             sprite.x = to.x;
             sprite.y = to.y;
@@ -81,6 +99,7 @@ function harness(opts: { choice?: string | null | (string | null)[]; spawn?: Bea
         director: { wait: vi.fn(async () => undefined) },
         script,
         points: BEACH_STAGE,
+        offView: (mark, cast = []) => offViewPoint(WIDE_VIEW, mark, cast.map(a => a?.sprite.displayWidth ?? 0)),
         speciesName: species => species,
         say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
             said.push(lines as StoryLine[]);
@@ -124,7 +143,10 @@ describe('playBeachPlea', () => {
 
         const [parent] = actors;
         expect(parent.species).toBe(parentSpecies);
-        expect(parent.spawnedAt).toEqual(BEACH_STAGE.exit);
+        // From out of the camera's sight, not just off the art: the 22:9
+        // view shows black past the art's west end (owner report 2026-11-06).
+        expect(parent.spawnedAt).toEqual(EXIT);
+        expect(parent.spawnedAt.x).toBeLessThanOrEqual(OUT_WEST);
         expect(parent.walkTo).toHaveBeenCalledWith(
             BEACH_STAGE.parentStop,
             BALANCE.dungeonWalkSpeedPxPerSec * BALANCE.dungeonRunSpeedMultiplier,
@@ -209,7 +231,7 @@ describe('playBeachPlea', () => {
         await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs + 1);
         await expect(work).resolves.toMatchObject({ choice: 'go', parent: null });
         expect(said).toHaveLength(2);
-        const late = actor(parentSpecies, BEACH_STAGE.exit);
+        const late = actor(parentSpecies, EXIT);
         release(late);
         await Promise.resolve();
         expect(ctx.stage.remove).toHaveBeenCalledExactlyOnceWith(late);
@@ -230,7 +252,7 @@ describe('leaveBeach', () => {
 
         const plan = planBeachExit(
             { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop, parent: BEACH_STAGE.parentStop },
-            BEACH_STAGE.exit,
+            EXIT,
             'go',
         );
         const run = BALANCE.dungeonWalkSpeedPxPerSec * BALANCE.dungeonRunSpeedMultiplier;
@@ -238,8 +260,8 @@ describe('leaveBeach', () => {
         for (const planned of plan) {
             const who = actors[planned.role];
             expect(who.walkPath).toHaveBeenCalledExactlyOnceWith(planned.path, run);
-            // Off the stage, not merely toward its edge.
-            expect(who.position.x).toBeLessThan(0);
+            // Out of the camera's sight, not merely off the art.
+            expect(who.position.x).toBeLessThanOrEqual(OUT_WEST);
         }
         // Smeargle at once, then the hero, then the Partner.
         expect(vi.mocked(ctx.director.wait).mock.calls).toEqual([
@@ -255,8 +277,8 @@ describe('leaveBeach', () => {
         await leaveBeach(ctx, { pair, parent: null }, 'go');
         expect(hero.walkPath).toHaveBeenCalledOnce();
         expect(partner.walkPath).toHaveBeenCalledOnce();
-        expect(hero.position.x).toBeLessThan(0);
-        expect(partner.position.x).toBeLessThan(0);
+        expect(hero.position.x).toBeLessThanOrEqual(OUT_WEST);
+        expect(partner.position.x).toBeLessThanOrEqual(OUT_WEST);
     });
 
     it('unanswered, the Partner says town is this way and the pair walk off toward it', async () => {
@@ -268,7 +290,7 @@ describe('leaveBeach', () => {
         expect(events).toEqual(['say:story.act1.intro.leave.1', 'fadeOut']);
         const plan = planBeachExit(
             { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop },
-            BEACH_STAGE.exit,
+            EXIT,
             'unanswered',
         );
         const stroll = BALANCE.beachIntro.exitWalkSpeedPxPerSec;
@@ -303,9 +325,9 @@ describe('planBeachExit — every actor off the beach in its own lane', () => {
     const FRAME_MS = 1000 / 60;
     const at = { hero: BEACH_STAGE.hero, partner: BEACH_STAGE.partnerStop, parent: BEACH_STAGE.parentStop };
     const exits = {
-        'go, with Smeargle': planBeachExit(at, BEACH_STAGE.exit, 'go'),
-        'go, without Smeargle': planBeachExit({ ...at, parent: null }, BEACH_STAGE.exit, 'go'),
-        unanswered: planBeachExit({ hero: at.hero, partner: at.partner }, BEACH_STAGE.exit, 'unanswered'),
+        'go, with Smeargle': planBeachExit(at, EXIT, 'go'),
+        'go, without Smeargle': planBeachExit({ ...at, parent: null }, EXIT, 'go'),
+        unanswered: planBeachExit({ hero: at.hero, partner: at.partner }, EXIT, 'unanswered'),
     };
 
     const line = (run: ExitRun): StagePoint[] => [run.from, ...run.path];
@@ -356,8 +378,8 @@ describe('planBeachExit — every actor off the beach in its own lane', () => {
     it('the crossing check catches the paths the playtest saw', () => {
         // The old "go": the Partner ran from above the hero's line to below it.
         expect(crosses(
-            [BEACH_STAGE.hero, { x: BEACH_STAGE.exit.x, y: BEACH_STAGE.exit.y - 6 }],
-            [BEACH_STAGE.partnerStop, { x: BEACH_STAGE.exit.x + 12, y: BEACH_STAGE.exit.y + 8 }],
+            [BEACH_STAGE.hero, { x: EXIT.x, y: EXIT.y - 6 }],
+            [BEACH_STAGE.partnerStop, { x: EXIT.x + 12, y: EXIT.y + 8 }],
         )).toBe(true);
         expect(crosses([{ x: 0, y: 0 }, { x: 10, y: 0 }], [{ x: 0, y: 5 }, { x: 10, y: 5 }])).toBe(false);
     });
@@ -397,7 +419,7 @@ describe('planBeachExit — every actor off the beach in its own lane', () => {
                 for (let i = 1; i < plan.length; i++) {
                     expect(plan[i].startMs).toBeGreaterThan(plan[i - 1].startMs);
                 }
-                for (const run of plan) expect(run.path.at(-1)!.x).toBeLessThan(0);
+                for (const run of plan) expect(run.path.at(-1)!.x).toBeLessThanOrEqual(OUT_WEST);
             });
 
             it('runs the hero straight along their own row, the Partner a tile to its own side, Smeargle a tile to the other', () => {
