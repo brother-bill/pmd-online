@@ -9,6 +9,8 @@ import { DialogService } from '../../core/services/dialog/dialog.service';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
+import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
+import { View3dTouchService } from '../../core/services/touch-device/view-3d-touch.service';
 import { FISHING_3D } from '../../shared/config/fishing-3d.config';
 import { setVirtualButton, setVirtualPadEnabled } from '../../shared/lib/input/virtual-pad';
 import {
@@ -72,7 +74,7 @@ function fakeClock(iso: string) {
 }
 let clock = fakeClock('2026-09-25T16:00:00.000Z');
 
-function render() {
+function render(opts: { touch?: boolean } = {}) {
     const loop = { sleep: vi.fn(), wake: vi.fn() };
     fishing = fakeFishing();
     // Noon in New York (EDT): day.
@@ -87,6 +89,7 @@ function render() {
             { provide: FishingService, useValue: fishing as unknown as FishingService },
             { provide: LibSoundFxService, useValue: soundFx },
             { provide: ServerClock, useValue: clock },
+            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(opts.touch ?? false) } },
         ],
     });
     // jsdom has no WebGL. The renderer failure path still mounts accessible
@@ -420,6 +423,29 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         canvas.dispatchEvent(pointer('pointermove', { id: 2, x: 50, y: 0 }));
         canvas.dispatchEvent(pointer('pointerup', { id: 2, x: 50, y: 0 }));
         expect(camera.goal.az).not.toBe(FISHING_3D.orbit.startAzimuth);
+    });
+
+    it('a desktop keeps Recenter and shows no pinch hint', () => {
+        const { el } = render();
+        expect(el.querySelector('.stage-tools button.recentre')?.textContent?.trim()).toBe('story.fishing.ui.lake.recentre');
+        expect(el.querySelector('app-view-3d-pinch-hint')).toBeNull();
+    });
+
+    it('a touch device drops Recenter for the pinch hint, which goes once a pinch zooms (owner 2026-11-06)', () => {
+        const { el, fixture } = render({ touch: true });
+        expect(el.querySelector('.stage-tools button.recentre')).toBeNull();
+        expect(el.querySelector('.stage-tools button')?.textContent?.trim()).toBe('story.fishing.ui.lake.controls.button');
+        expect(el.querySelector('app-view-3d-pinch-hint .hint')?.getAttribute('aria-label')).toBe('story.home.view3d.camera.pinch-hint');
+        const camera = fixture.componentInstance.camera;
+        const canvas = el.querySelector('canvas')!;
+        canvas.dispatchEvent(pointer('pointerdown', { id: 1, x: 100, y: 100 }));
+        canvas.dispatchEvent(pointer('pointerdown', { id: 2, x: 200, y: 100 }));
+        canvas.dispatchEvent(pointer('pointermove', { id: 2, x: 300, y: 100 }));
+        expect(camera.goal.dist).toBeLessThan(FISHING_3D.orbit.startDistance);
+        expect(TestBed.inject(View3dTouchService).pinchLearned()).toBe(true);
+        TestBed.tick();
+        fixture.detectChanges();
+        expect(el.querySelector('app-view-3d-pinch-hint .hint')?.classList.contains('fading')).toBe(true);
     });
 
     it('preserves quality settings as presentation controls only, inside the Controls panel', () => {

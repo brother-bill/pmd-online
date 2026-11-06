@@ -1,5 +1,5 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FISHING_3D } from '../../config/fishing-3d.config';
 import { PmdOrbitCamera, type OrbitConfig } from './pmd-orbit-camera';
@@ -154,5 +154,22 @@ describe('PmdOrbitCamera — an injected orbit config', () => {
         // The right stick still orbits.
         const right = held.step(1, { axes: [0, 0, 1, 0], buttons } as unknown as Gamepad);
         expect(right.az).not.toBe(CUSTOM.startAzimuth);
+    });
+});
+
+describe('PmdOrbitCamera — onPinch', () => {
+    it('is told each time two fingers zoom, and never for a one-finger orbit or the wheel', () => {
+        const onPinch = vi.fn();
+        const cam = new PmdOrbitCamera({ reducedMotion: true, orbit: CUSTOM, onPinch });
+        cam.wheel(100);
+        cam.pointerDown(1, 100, 100);
+        cam.pointerMove(1, 150, 100);
+        expect(onPinch).not.toHaveBeenCalled();
+        cam.pointerDown(2, 300, 100);
+        const before = cam.step(0).dist;
+        cam.pointerMove(2, 400, 100);
+        expect(onPinch).toHaveBeenCalledOnce();
+        // Spreading the fingers brings the camera in.
+        expect(cam.step(0).dist).toBeLessThan(before);
     });
 });
