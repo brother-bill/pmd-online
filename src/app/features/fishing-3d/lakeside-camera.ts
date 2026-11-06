@@ -8,8 +8,8 @@ import { PmdOrbitCamera } from '../../shared/lib/three/pmd-orbit-camera';
  * cannot drift.
  */
 export class LakesideCamera extends PmdOrbitCamera {
-    constructor(options: { reducedMotion: boolean }) {
-        super({ reducedMotion: options.reducedMotion, orbit: FISHING_3D.orbit });
+    constructor(options: { reducedMotion: boolean; onPinch?: () => void }) {
+        super({ reducedMotion: options.reducedMotion, orbit: FISHING_3D.orbit, onPinch: options.onPinch });
     }
 }
 

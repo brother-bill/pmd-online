@@ -13,6 +13,7 @@ import { InputBindingsService } from '../app/core/services/input/input-bindings.
 import { SceneService } from '../app/core/services/scene/scene.service';
 import { TownLightingService } from '../app/core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../app/core/services/ui-settings/ui-settings.service';
+import { TouchDeviceService } from '../app/core/services/touch-device/touch-device.service';
 import type { Camp3dBench, Camp3dScene, Camp3dSceneOptions } from '../app/features/camp-3d/camp-3d-scene';
 import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from '../app/features/camp-3d/camp-3d-view.component';
 import type { CampHeightfield } from '../app/features/camp-3d/camp-heightfield';
@@ -144,6 +145,8 @@ export interface Camp3dViewOptions {
     readonly graphicsMode?: GraphicsChoicePreset | 'auto';
     /** The GPU string the fake context tells; absent, a hardware GPU. */
     readonly gpu?: string;
+    /** A phone or tablet (`TouchDeviceService`); absent, a desktop. */
+    readonly touch?: boolean;
 }
 
 /** Configure TestBed and create the view (not yet rendered: call `settle`). */
@@ -183,6 +186,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: SheetLoaderService, useValue: { get: () => undefined } },
             { provide: TranslationService, useValue: options.translation },
             { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
+            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(options.touch ?? false) } },
             { provide: TownLightingService, useValue: { now: () => at, profile: () => ({}) } },
             { provide: CAMP_3D_SCENE_FACTORY, useValue: createScene },
             { provide: CAMP_3D_HEIGHTFIELD, useValue: loadField },

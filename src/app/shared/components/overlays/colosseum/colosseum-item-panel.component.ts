@@ -145,18 +145,17 @@ import { colosseumT } from './colosseum-hud.model';
                 line-height: 1;
                 color: var(--pmd-gold, #f8d030);
             }
+            /* The heading and its lede wrap under each other when the panel
+               is narrow (a phone) rather than cutting the lede to an
+               ellipsis: it is a sentence the player needs (owner 2026-11-06). */
             .head {
                 grid-area: head;
                 align-self: center;
                 display: flex;
+                flex-wrap: wrap;
                 align-items: baseline;
-                gap: 18px;
+                gap: 4px 18px;
                 min-width: 0;
-                white-space: nowrap;
-            }
-            .head .lede {
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
             .lede,
             .keys {

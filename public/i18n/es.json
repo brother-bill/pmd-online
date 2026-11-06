@@ -3661,7 +3661,9 @@
                 "camera": {
                     "label": "Cámara",
                     "zoom-in": "Acercar",
-                    "zoom-out": "Alejar"
+                    "zoom-out": "Alejar",
+                    "pinch-hint": "Pellizca para el zoom",
+                    "toggle": "Botones de cámara"
                 },
                 "lot-description": "Parcela {{slot}} en tres dimensiones, {{w}} por {{h}} casillas. Su cartel dice «{{sign}}». Muebles: {{pieces}}.",
                 "lot-sold": "Vendida",
@@ -3852,7 +3854,7 @@
                     "controls": {
                         "keyboard": "Pulsa {{strike}} para lanzar y vuelve a pulsarlo en cuanto se hunda el flotador para engancharlo. Después MANTÉN {{strike}} para subir la franja verde y suéltalo para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: las flechas o WASD la giran, Q y E hacen zoom y R la centra. También puedes arrastrar con el ratón y usar la rueda.",
                         "gamepad": "Pulsa {{strike}} para lanzar y vuelve a pulsarlo en cuanto se hunda el flotador para engancharlo. Después MANTÉN {{strike}} para subir la franja verde y suéltalo para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: cualquier stick la gira, LT y RT hacen zoom y R3 la centra.",
-                        "touch": "Toca Lanzar para echar el sedal y vuelve a tocar el botón en cuanto se hunda el flotador para engancharlo. Después MANTÉN pulsado el botón (o el lago) para subir la franja verde y suelta para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio.",
+                        "touch": "Toca Lanzar para echar el sedal y vuelve a tocar el botón en cuanto se hunda el flotador para engancharlo. Después MANTÉN pulsado el botón (o el lago) para subir la franja verde y suelta para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: arrastra el lago para girarla y pellizca para el zoom.",
                         "button": "Controles",
                         "title": "Controles",
                         "close": "Cerrar"
@@ -6060,6 +6062,20 @@
                     "stormed": "La mesa {{table}} se fue enfadada.",
                     "stormedQueue": "Un cliente de la cola se cansó y se fue.",
                     "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
+                }
+            },
+            "ambience": {
+                "remark": {
+                    "smell": "¡Qué bien huele!",
+                    "hungry": "Qué hambre...",
+                    "dots": "...",
+                    "yum": "¡Ñam!",
+                    "mmm": "¡Mmm!",
+                    "tasty": "¡Delicioso!",
+                    "cozy": "Qué acogedor.",
+                    "again": "¡Hay que volver!",
+                    "happy": "¡Jeje!",
+                    "wow": "¡Guau!"
                 }
             },
             "station": {
@@ -8990,6 +9006,10 @@
         "next_page": "Next page",
         "hint": "Pulsa {{prev}} para la página anterior y {{next}} para la siguiente.",
         "description_hint": "Página {{page}} de {{pages}}, {{total}} entradas. {{hint}}"
+    },
+    "scroll_strip": {
+        "back": "Ver los anteriores",
+        "on": "Ver más"
     },
     "dungeon": {
         "log": {

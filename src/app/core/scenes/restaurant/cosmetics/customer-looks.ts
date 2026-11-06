@@ -21,7 +21,8 @@ export const CUSTOMER_PIECE_POOL: readonly string[] = ['monocle', 'sunglasses', 
 export const CRITIC_LOOK: readonly string[] = ['critic-beret', 'monocle'];
 
 export function customerLooks(
-    group: Pick<CustomerState, 'id' | 'members' | 'critic'>,
+    // Structural, so the idle café's guests (`ambience/cafe-crowd.ts`) dress by the same rule.
+    group: Pick<CustomerState, 'id' | 'critic'> & { members: readonly { species: string }[] },
     member: number,
     state: Pick<KitchenState, 'run'>,
 ): string[] {

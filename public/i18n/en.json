@@ -5347,7 +5347,9 @@
                 "camera": {
                     "label": "Camera",
                     "zoom-in": "Zoom in",
-                    "zoom-out": "Zoom out"
+                    "zoom-out": "Zoom out",
+                    "pinch-hint": "Pinch to zoom",
+                    "toggle": "Camera buttons"
                 },
                 "lot-description": "Plot {{slot}} in three dimensions, {{w}} by {{h}} squares. Its sign reads “{{sign}}”. Furniture: {{pieces}}.",
                 "lot-sold": "Sold",
@@ -5538,7 +5540,7 @@
                     "controls": {
                         "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: arrows or WASD turn it, Q and E zoom, and R recenters. You can also drag with the mouse and scroll to zoom.",
                         "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: either stick turns it, LT and RT zoom, and R3 recenters.",
-                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it, pinch to zoom, and Recenter puts it back.",
+                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it and pinch to zoom.",
                         "button": "Controls",
                         "title": "Controls",
                         "close": "Close"
@@ -7874,6 +7876,20 @@
                     "stormed": "Table {{table}} stormed off.",
                     "stormedQueue": "A customer in the queue gave up and left.",
                     "turnedAway": "The queue is full: {{count}} turned away at the door."
+                }
+            },
+            "ambience": {
+                "remark": {
+                    "smell": "Smells good!",
+                    "hungry": "So hungry...",
+                    "dots": "...",
+                    "yum": "Yum!",
+                    "mmm": "Mmm!",
+                    "tasty": "Delicious!",
+                    "cozy": "So cozy.",
+                    "again": "Let's come back!",
+                    "happy": "Hehe!",
+                    "wow": "Wow!"
                 }
             },
             "station": {
@@ -13858,6 +13874,10 @@
         "next_page": "Next page",
         "hint": "Press {{prev}} for the previous page and {{next}} for the next page.",
         "description_hint": "Page {{page}} of {{pages}}, {{total}} entries. {{hint}}"
+    },
+    "scroll_strip": {
+        "back": "Show earlier items",
+        "on": "Show more items"
     },
     "dungeon": {
         "log": {

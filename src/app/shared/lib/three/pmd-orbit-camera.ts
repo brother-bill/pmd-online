@@ -75,6 +75,8 @@ export interface OrbitConfig {
 export interface PmdOrbitCameraOptions {
     readonly reducedMotion: boolean;
     readonly orbit: OrbitConfig;
+    /** Told each time a two-finger pinch zooms (a view's pinch hint fades on the first). */
+    readonly onPinch?: () => void;
 }
 
 const TAU = Math.PI * 2;
@@ -146,6 +148,7 @@ export class PmdOrbitCamera {
     private readonly orbit: OrbitConfig;
 
     private reducedMotion: boolean;
+    private readonly onPinch: () => void;
 
     private readonly held = new Set<LakeKey>();
     private readonly pointers = new Map<number, { x: number; y: number }>();
@@ -155,6 +158,7 @@ export class PmdOrbitCamera {
     constructor(options: PmdOrbitCameraOptions) {
         this.reducedMotion = options.reducedMotion;
         this.orbit = options.orbit;
+        this.onPinch = options.onPinch ?? (() => undefined);
         const O = this.orbit;
         this.goal = { az: O.startAzimuth, polar: O.startPolar, dist: O.startDistance };
         this.pose = { ...this.goal };
@@ -228,7 +232,10 @@ export class PmdOrbitCamera {
         // Two fingers: a pinch zooms and does not orbit. Spreading them
         // (a bigger span) brings the camera in, as on every map app.
         const span = this.span();
-        if (this.pinchSpan > 0 && span > 0) this.zoomBy(this.goal.dist * (this.pinchSpan / span - 1));
+        if (this.pinchSpan > 0 && span > 0 && span !== this.pinchSpan) {
+            this.zoomBy(this.goal.dist * (this.pinchSpan / span - 1));
+            this.onPinch();
+        }
         this.pinchSpan = span;
     }
 

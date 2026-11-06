@@ -420,7 +420,7 @@ export function initKitchen(setup: KitchenSetup): KitchenState {
 
     const special = setup.special && menu.includes(setup.special) ? setup.special : '';
     const schedule = buildSchedule(
-        scheduleTools(rng, menu, special, speciesFor(rng, setup.species ?? [])),
+        scheduleTools(rng, menu, special, customerSpecies(rng, setup.species ?? [])),
         { chefs: Math.max(1, chefs.length), start, lastOrders, arrivalScale: 1 },
     );
 
@@ -676,7 +676,7 @@ function openDay(s: KitchenState, roster: readonly KitchenChefSeat[], countdownS
 
     const rng = kitchenRng(s);
     const chefs = Math.max(1, s.chefs.length);
-    const species = speciesFor(rng, run.species);
+    const species = customerSpecies(rng, run.species);
     // The critic is a town regular, and on its day always one of the six (§14 day 4).
     if (modOf(def, 'critic') && !species.includes('Chatot')) species[Math.max(0, species.length - 1)] = 'Chatot';
     // An early day orders from the menu's simplest dishes only (`DayDef.orders`).
@@ -852,8 +852,12 @@ function changeMenu(s: KitchenState, add?: string, drop?: string): void {
     refurnish(s);
 }
 
-/** At most `maxSpeciesPerService` distinct species: the pool first, then the regulars. */
-function speciesFor(rng: () => number, pool: readonly string[]): string[] {
+/**
+ * At most `maxSpeciesPerService` distinct species: the pool first, then the
+ * regulars. Exported for the café's idle crowd (`ambience/cafe-crowd.ts`),
+ * which draws its cast exactly as a service does.
+ */
+export function customerSpecies(rng: () => number, pool: readonly string[]): string[] {
     const candidates: string[] = [];
     for (const species of [...pool, ...R.townRegulars]) {
         if (!candidates.includes(species)) candidates.push(species);
@@ -1961,7 +1965,7 @@ function advanceCustomers(s: KitchenState, grid: KitchenGrid): void {
 
     const relaxed = (R.assist.patience[s.assists.patience] ?? 1) === 0;
     for (const group of s.customers) {
-        for (const member of group.members) walk(grid, member);
+        for (const member of group.members) walkCustomer(grid, member);
         const arrived = group.members.every(member => member.path.length === 0);
         switch (group.phase) {
             case 'walking':
@@ -2174,8 +2178,12 @@ function requeue(s: KitchenState, grid: KitchenGrid): void {
     }
 }
 
-/** Walk one member toward its next cell centre, one axis at a time; exact landing. */
-function walk(grid: KitchenGrid, member: CustomerMember): void {
+/**
+ * Walk one member toward its next cell centre, one axis at a time; exact
+ * landing. Exported for the café's idle crowd, so a guest outside a service
+ * walks exactly as a customer in one does.
+ */
+export function walkCustomer(grid: Pick<KitchenGrid, 'w'>, member: Pick<CustomerMember, 'x' | 'y' | 'path'>): void {
     let budget = R.customerSpeed;
     while (budget > 0 && member.path.length > 0) {
         const to = centreOf(grid, member.path[0]);

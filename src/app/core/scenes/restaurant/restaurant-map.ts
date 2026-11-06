@@ -9,6 +9,7 @@ import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry'
 import type { SwatchRef } from '../../../shared/config/swatch-registry';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { WALKER_BODY_DY } from '../../../shared/class/walker-body';
+import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
@@ -380,7 +381,9 @@ export function restaurantDescriptor(layout: RestaurantLayout): DistrictDescript
 /**
  * The lobby's walk-up stations. Spinda is `swappable` for the Bellossom
  * reason — she stands on open floor, and a walk-up must never walk through
- * her — and the chef's table is a table with no keeper.
+ * her — and the chef's table is a table with no keeper. Her row is where she
+ * STARTS: between shifts she walks a round and her walk-up goes with her
+ * (`ambience/spinda-rounds.ts`).
  */
 export function restaurantStations(layout: RestaurantLayout): DistrictStationDef<RestaurantStationKey>[] {
     return [
@@ -398,6 +401,8 @@ export function restaurantStations(layout: RestaurantLayout): DistrictStationDef
             npcId: '0327',
             npcName: 'Spinda',
             swappable: true,
+            // She walks her rounds between shifts (`ambience/spinda-rounds.ts`).
+            keeperAnimations: HUB_NPC_ANIMATIONS,
         },
         {
             key: 'records',
