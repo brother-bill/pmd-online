@@ -4,7 +4,8 @@ _Provenance: written 2026-11-06 by fleet job 5192, from the 2026-11-01
 consolidation audit (owner-approved program). The owner's decision: positioning
 moves from integer tiles to floats, because furniture placement felt limited and
 3D movement is continuous. **A plan with its first step built.** Phase A (§5)
-ships with this doc; phases P, H1, H2 and H3 are separate tickets. Where this
+ships with this doc; phases P, H1, H2 and H3 are separate tickets. The owner
+chose §6's editor model on 2026-11-06. Where this
 doc and the code disagree, the code wins. Owner decisions are marked **Owner**,
 and everything this doc decided is marked **Decided**._
 
@@ -168,26 +169,36 @@ dedups a peer that is standing still:
 | **A** | Widen `HomePlacementSchema` / `FriendPlotPlacementSchema`: float `x`/`y`, optional `z` and `heading`, `rot` kept. `HOME_COORD_MAX`, `HOME_ELEVATION_MAX`. Specs. | `libs/pmd-contracts/src/home.ts`, `test/home-snapshot-wire.spec.ts`, `test/friend-plots.spec.ts` | none. **Built with this doc.** |
 | **P** | Presence: `hd` and `z` in `WORLD_PRESENCE_KEYS`, `WORLD_PROTOCOL_VERSION` 2, the relay spec and README, doc 50 §13's wire table. Client: the heading helper (§2.2); district, plot, hub and club senders send 1/4-px floats plus `hd` plus the derived `dir`; `parsePresence` reads `hd` and `z`; ghosts (`peer-ghosts.ts`, the hub snapshot buffer, `room-frame.ts`) face by `hd` when present; `world-contract.spec.ts` and `protocol-surface.spec.ts` rows. | singularity: `libs/pmd-contracts/src/world.ts`, `apps/pmd-world/**`. pmd-online: `shared/lib/multiplayer/**`, `core/services/party/**`, the four scenes' presence senders, `shared/lib/dungeon/heading.ts` | none (parallel with H1) |
 | **H1** | Home rules on geometry. The cell-keyed structures (`layerOccupancy`, `blockedCells`, `reachableFrom`, `roomColliders`, residents' cells, `verbItemAt`, `seatCell`) derive their cells by **rasterizing** each float footprint: a piece covers every cell its rotated AABB overlaps with positive area. Piece-against-piece checks use AABB intersection, where touching edges is allowed. `sanitizePlaced` **quantizes** (§3) instead of `Math.trunc`, normalises `heading` and writes `rot` from it. `layout-reconcile` keeps `heading`/`rot` consistent. **The garden stays on cells**: breeding and seeding are cell-neighbour rules that must agree on every client, so garden-layer pieces always snap. Every integer layout must behave exactly as today, and its specs prove it. | pmd-online `shared/lib/home/**`, `core/scenes/plot/room-map.ts`, `base-ground.ts`, `plot.scene.ts` residents | A |
-| **H2** | The 2D editor places freely: the interaction model in §6, art picked by the nearest quarter-turn (`turnedFrame(rot)` from `heading`), keyboard and pointer parity, i18n strings, WCAG 2.2 AA. **The first writer of floats, so api-time must have deployed A first.** | pmd-online `core/services/home/home-editor.store.ts`, `core/scenes/plot/**` cursor and draw, `shared/lib/home/furniture-draw.ts`, the editor's HUD, `public/i18n/*.json` | H1, the §6 answer |
+| **H2** | The 2D editor places freely: the interaction model in §6, art picked by the nearest quarter-turn (`turnedFrame(rot)` from `heading`), keyboard and pointer parity, i18n strings, WCAG 2.2 AA. **The first writer of floats, so api-time must have deployed A first.** | pmd-online `core/services/home/home-editor.store.ts`, `core/scenes/plot/**` cursor and draw, `shared/lib/home/furniture-draw.ts`, the editor's HUD, `public/i18n/*.json` | H1 |
 | **H3** | 3D draws the truth: the home (`features/home-3d/**`) and camp (`features/camp-3d/**`) place pieces at float anchors and turn them by `-heading` (not `-rot·π/2`). The quarter-turn corner loops become a rotation by heading. 3D pick and cursor return float cells under the same §6 model. | pmd-online `features/home-3d/**`, `features/camp-3d/camp-3d-props.ts`, `camp-3d-garden.ts`, `shared/lib/three/grid-world.ts` | H1 (parallel with H2) |
 
 P and H1 can run at once: they share no file. H2 and H3 can run at once after
 H1. api-time needs no ticket, only phase A in its next deploy.
 
-## §6 The editor's interaction model
+## §6 The editor's interaction model (Owner, 2026-11-06)
 
-The owner's answer to the job-5192 checkpoint goes here. Until then, H2 is not
-dispatched.
+The owner chose option A at the job-5192 checkpoint: **snap by default, free
+on request.** The rejected alternative was free by default, with grid snap as
+the option.
 
-The recommendation put to the owner:
+- **Snap (the default) is today's editor, unchanged.** Arrows move one tile,
+  Q/E turn 90°, and the pointer and touch snap to cells.
+- **A Free toggle** switches to fine steps: arrows nudge 1 px (1/16 tile),
+  Q/E turn 15°, and the pointer and touch drag freely. It is reachable three
+  ways, with parity (PROJECT.md's Definition of Done):
+  - a **key** and a **pad button**, each not already bound in the editor.
+    H2 picks them from the editor's bindings, and custom bindings cover them;
+  - a **HUD control**, a `libGameBtn` with `aria-pressed`, which carries the
+    game focus ring like every other control. **Owner: it has a visible focus
+    state**, so no local focus styles;
+  - a **pad prompt** on the editor's HUD that names the button (and the key),
+    like the editor's other prompts.
 
-- **Snap by default.** Arrows move one tile and Q/E turn 90°, exactly as
-  today. A **Free** toggle (a key, a pad button and a HUD control, announced
-  to screen readers) switches to fine steps: arrows nudge 1 px (1/16 tile),
-  and Q/E turn 15°. The pointer and touch follow the toggle: they snap to cells
-  when it is off and drag freely when it is on.
+  Turning it on or off is announced to screen readers ("Free placement on" /
+  "off"). The mode lasts until the editor closes and is not saved.
 - **2D shows the nearest quarter-turn** of a free heading, because the art has
-  at most four turnaround views. Only 3D shows the true angle, and the HUD
-  reads the heading in degrees, so the difference is never invisible.
-
-The alternative was free by default, with grid snap as the option.
+  at most four turnaround views. Only 3D shows the true angle. While a piece
+  is held, the HUD shows its heading in degrees, so the difference is never
+  invisible.
+- **The garden layer ignores the toggle.** Flowers and crops always snap
+  (§5 H1).
