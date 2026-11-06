@@ -2,6 +2,7 @@ import { isCampSlug } from '../../config/camps.config';
 import type { CampSlug } from '../../config/camps.config';
 import { friendAreaFor } from '../zone/friend-area';
 import { pmdGenerations } from '../pokemon-data/pmd-generations';
+import { newestRecruitFirst } from '../roster/recruit-order';
 
 /**
  * Who has a home (doc 65). Pure: no storage, no Angular, no Phaser — the save
@@ -227,5 +228,5 @@ export function unaskedHomeless<T extends HousingEntry & { recruitedAt?: string 
     const flags = profile.storyFlags ?? {};
     return roster
         .filter(entry => !!entry.origin && !housingFor(entry, context).housed && !flags[campAskedFlag(entry.id)])
-        .sort((a, b) => (b.recruitedAt ?? '').localeCompare(a.recruitedAt ?? ''));
+        .sort(newestRecruitFirst);
 }

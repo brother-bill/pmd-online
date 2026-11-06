@@ -4,6 +4,7 @@ import { SyncService } from '../sync/sync.service';
 import { HomeResidentsService } from './home-residents.service';
 import { CAMP_SLUGS, campPrice, type CampSlug } from '../../../shared/config/camps.config';
 import { housingContext, housingFor, unaskedHomeless } from '../../../shared/lib/camps/camp-housing';
+import { newestRecruitFirst } from '../../../shared/lib/roster/recruit-order';
 import type { PmdRosterEntry } from '../database/database.service';
 
 /** One camp as the Friend Areas list shows it. */
@@ -89,7 +90,7 @@ export class CampsService {
 }
 
 function newestFirst(roster: readonly PmdRosterEntry[]): PmdRosterEntry[] {
-    return [...roster].sort((a, b) => (b.recruitedAt ?? '').localeCompare(a.recruitedAt ?? ''));
+    return [...roster].sort(newestRecruitFirst);
 }
 
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {

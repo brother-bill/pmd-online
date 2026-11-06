@@ -34,6 +34,7 @@ import {
 } from '../../../shared/lib/roster/roster-query';
 import type { RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
 import { resolveSpeciesFilter } from '../../../shared/lib/roster/species-filter';
+import { nextRecruitedAt } from '../../../shared/lib/roster/recruit-order';
 import type { YardAward, YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
 import {
     emptyYardRecords,
@@ -990,7 +991,9 @@ export class SaveService {
             ...(opts.acquisitionKey ? { acquisitionKey: opts.acquisitionKey } : {}),
             ...(opts.arrivedAs ? { arrivedAs: { id: opts.arrivedAs.id, name: opts.arrivedAs.name } } : {}),
             ...(opts.registeredAt ? { registered: true, registeredAt: opts.registeredAt } : {}),
-            recruitedAt: new Date().toISOString(),
+            // Strictly after the newest recruit, so newest-first is the order
+            // they joined in even within one millisecond (`recruit-order.ts`).
+            recruitedAt: nextRecruitedAt(roster),
         };
         await collections.pmdRoster.insert(entry);
         // Prizes only. An ordinary recruit — wild, or a story boss moved to
