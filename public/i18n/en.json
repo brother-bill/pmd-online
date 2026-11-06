@@ -10340,19 +10340,19 @@
             "latias": {
                 "first": {
                     "intro": {
-                        "1": "Pitfall Valley. Wind in the drop. Something unseen is sitting on the ledge, and the dust where it sits is not moving.",
-                        "2": "You came! You actually came! I've been waiting since the tea.",
-                        "3": "You're the voice from the café.",
-                        "4": "My brother is Latios. He went into the cold room on the Northern Range, and he hasn't come out.",
+                        "1": "Pitfall Valley. The wind whistles up out of the drop. Latias is waiting on the ledge, right where she said she'd be.",
+                        "2": "You came! You actually came! I've been watching the path since I left the café.",
+                        "3": "Of course we came. You said your brother needs help.",
+                        "4": "He does. He's still up on that gray, silent mountaintop. Whatever is up there was strong enough to keep him.",
                         "5": "So we go and get him.",
-                        "6": "Not unless you're strong enough. I won't take anyone where he went unless they can come back."
+                        "6": "Not unless you're strong enough to come back down. I won't take anyone up there who can't."
                     },
                     "challenge": {
                         "1": "So. A test. Don't hold back. He wouldn't.",
                         "2": "Okay. A test we can do."
                     },
                     "outro": {
-                        "1": "…You can come back. I can tell.",
+                        "1": "…You're strong. You'd make it back down. I can tell.",
                         "2": "He told me to stay home. He said it was because he loves me."
                     },
                     "ask": "Should I stay?",
@@ -10363,19 +10363,19 @@
                     "reply": {
                         "stay": {
                             "1": "…Okay. Okay. I'll stay.",
-                            "2": "I'll keep a cup poured for him at the café. Bring him back to drink it."
+                            "2": "I'll wait at Spinda's café and keep a cup of tea poured for him. Bring him back to drink it."
                         },
                         "come": {
                             "1": "Really? Yes. YES.",
                             "2": "He doesn't get to decide that on his own.",
-                            "3": "I'll be right behind you. You won't see me, but I'll be there."
+                            "3": "I'll be right behind you, all the way to the top."
                         }
                     },
-                    "reward": "Latias drops a little purse where you can't see her… (1,000 Poké)"
+                    "reward": "Latias leaves you a little purse for the climb… (1,000 Poké)"
                 },
                 "revisit": {
                     "intro": {
-                        "1": "Hi! It's me. You can't see me. It's still me."
+                        "1": "Hi! You came back! I was hoping you would."
                     },
                     "challenge": {
                         "1": "Practice? I could use practice."
@@ -10387,24 +10387,24 @@
                 "wild": {
                     "first": {
                         "intro": {
-                            "1": "Something unseen is sitting on the ledge over the drop. The dust where it sits is not moving.",
-                            "2": "(a happy trill) Oh! Can you see me? Wait, can you hear me? You can hear me!",
+                            "1": "A Latias is sitting on the ledge over the drop, swinging her tail and watching the path.",
+                            "2": "(a happy trill) Oh! Visitors! Are you lost? Wait, are you explorers? You look like explorers!",
                             "3": "…Hello?",
                             "4": "My brother says don't talk to strangers. Are you strangers? Are you the nice kind?",
                             "5": "(to herself) He also says don't show off. He's not here, though. So that's two rules for the price of one."
                         },
                         "challenge": {
-                            "1": "Okay, showing off! Can you hit what you can't see? Can I hit what I can? Let's find out!"
+                            "1": "Okay, showing off! Can you keep up? Can I? Let's find out!"
                         },
                         "outro": {
                             "1": "Ow. Okay. You're nice AND strong. Is that allowed? I think that's allowed.",
                             "2": "Don't tell my brother. Actually, tell him. No, don't. Would he be cross? He'd be cross."
                         },
-                        "reward": "A little purse lands at your feet, dropped by somebody you can't see… (1,000 Poké)"
+                        "reward": "Latias drops a little purse at your feet… (1,000 Poké)"
                     },
                     "revisit": {
                         "intro": {
-                            "1": "(a happy trill) You again! Did you miss me? Could you tell I was here?"
+                            "1": "(a happy trill) You again! Did you miss me? I missed you."
                         },
                         "challenge": {
                             "1": "Showing off again? Can I go first?"

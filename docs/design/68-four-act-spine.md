@@ -599,7 +599,11 @@ the first draft's invisible voice and self-emptying cup only confused.)
 
 **A2-2b, Pitfall Valley: Latias** (H). Latias is not a boss who wants to
 fight; she wants a team to take her to her brother, and she has been
-waiting for one strong enough. The fight is the test she sets.
+waiting for one strong enough. She is on the ledge in plain sight when the
+team walks in, as she said at the café (the `calm` arrival, not the old
+invisible shimmer; owner, 2026-11-06). The fight is the test she sets: she
+will not take anyone up to the gray, silent summit unless they are strong
+enough to come back down.
 
 **The choice that defines the movement** (`latias-home`, ripple):
 
@@ -744,8 +748,8 @@ item 16).
 again the same day on the owner's notes: Latias visible at the table from
 the start, no invisibility gag, "my brother" with no names spelled out, the
 gray summit described rather than named, the stakes and next step said
-plainly, and a little warmth from Spinda; awaiting the owner's review
-before the other scenes follow)
+plainly, and a little warmth from Spinda; approved by the owner the same
+day, #1321, and A2-2b below rewritten to match)
 
 - `act2.cafe.open.1`: Morning at Spinda's Café. There's a customer at the outside table, and Spinda can't stop staring at her.
 - `act2.cafe.spinda.1`: Psst! Over here! Do you see who that is? A legendary Pokémon, at MY café!
@@ -766,37 +770,42 @@ point nearest the door), turns to the door with a ♪ after her first line,
 and flies off over the trees behind the café before Spinda's last line.
 With no sprite the lines play as dialogue alone.
 
-Not yet matched (A2-2b, left for its own rewrite): Pitfall Valley still
-stages Latias unseen and says so ("Something unseen is sitting on the
-ledge", "You're the voice from the café", "You won't see me", the purse
-"where you can't see her", the revisit's "You can't see me"), and still
-calls the place "the cold room". Those lines contradict this scene until
-A2-2b is rewritten.
+**A2-2b, Latias** (rewritten 2026-11-06 to match the café, on the
+owner's rules for it: Latias visible, plain speech, "my brother" with no
+name, the summit described as gray and silent rather than named, spoken to
+the hero and partner, short, and the test and her question kept; awaiting
+the owner's review)
 
-**A2-2b, Latias**
-
-- `keeper.latias.first.intro.1`: Pitfall Valley. Wind in the drop. Something unseen is sitting on the ledge, and the dust where it sits is not moving.
-- `keeper.latias.first.intro.2`: You came! You actually came! I've been waiting since the tea.
-- `keeper.latias.first.intro.3`: You're the voice from the café.
-- `keeper.latias.first.intro.4`: My brother is Latios. He went into the cold room on the Northern Range, and he hasn't come out.
+- `keeper.latias.first.intro.1`: Pitfall Valley. The wind whistles up out of the drop. Latias is waiting on the ledge, right where she said she'd be.
+- `keeper.latias.first.intro.2`: You came! You actually came! I've been watching the path since I left the café.
+- `keeper.latias.first.intro.3`: Of course we came. You said your brother needs help.
+- `keeper.latias.first.intro.4`: He does. He's still up on that gray, silent mountaintop. Whatever is up there was strong enough to keep him.
 - `keeper.latias.first.intro.5`: So we go and get him.
-- `keeper.latias.first.intro.6`: Not unless you're strong enough. I won't take anyone where he went unless they can come back.
+- `keeper.latias.first.intro.6`: Not unless you're strong enough to come back down. I won't take anyone up there who can't.
 - `keeper.latias.first.challenge.1`: So. A test. Don't hold back. He wouldn't.
 - `keeper.latias.first.challenge.2`: Okay. A test we can do.
-- `keeper.latias.first.outro.1`: …You can come back. I can tell.
+- `keeper.latias.first.outro.1`: …You're strong. You'd make it back down. I can tell.
 - `keeper.latias.first.outro.2`: He told me to stay home. He said it was because he loves me.
 - `keeper.latias.first.ask`: Should I stay?
 - `keeper.latias.first.ask-opt.stay`: Stay. He's right to want you safe.
 - `keeper.latias.first.ask-opt.come`: Come with us.
 - `keeper.latias.first.reply.stay.1`: …Okay. Okay. I'll stay.
-- `keeper.latias.first.reply.stay.2`: I'll keep a cup poured for him at the café. Bring him back to drink it.
+- `keeper.latias.first.reply.stay.2`: I'll wait at Spinda's café and keep a cup of tea poured for him. Bring him back to drink it.
 - `keeper.latias.first.reply.come.1`: Really? Yes. YES.
 - `keeper.latias.first.reply.come.2`: He doesn't get to decide that on his own.
-- `keeper.latias.first.reply.come.3`: I'll be right behind you. You won't see me, but I'll be there.
-- `keeper.latias.first.reward`: Latias drops a little purse where you can't see her… (1,000 Poké)
-- `keeper.latias.revisit.intro.1`: Hi! It's me. You can't see me. It's still me.
+- `keeper.latias.first.reply.come.3`: I'll be right behind you, all the way to the top.
+- `keeper.latias.first.reward`: Latias leaves you a little purse for the climb… (1,000 Poké)
+- `keeper.latias.revisit.intro.1`: Hi! You came back! I was hoping you would.
 - `keeper.latias.revisit.challenge.1`: Practice? I could use practice.
 - `keeper.latias.revisit.outro.1`: Thanks. Say hi to my brother if you see him. He'll pretend he isn't pleased.
+
+Staging: she is standing on the boss tile when the team walks in (`calm`,
+`keeper-scenes.act2.ts`), as are her revisit and her off-story pair. The
+off-story pair (`keeper.latias.wild.*`, a save that reaches Pitfall Valley
+outside Act 2) lost the same invisible lines the same day: "Something
+unseen is sitting on the ledge", "Can you see me?", "Can you hit what you
+can't see?", the purse "dropped by somebody you can't see" and "Could you
+tell I was here?". `keeper-scenes.latias.spec.ts` holds all of it.
 
 **A2-2c, the heist and the chase offer**
 
@@ -1676,9 +1685,9 @@ screen with a flare). What is still missing, as TODOs:
 - **Done: the Charter's Old Well row** (item 7, see below).
 - **Done (item 5a): Sky Tower** is Chime's second guest run (see below).
 - **Art gaps** (no new art was made): Team Rascal and Chime use their
-  species' standard sprites; Latias is invisible by staging at Pitfall Valley
-  (alpha 0 and a sparkle). The café (A2-2a) shows her own sprite since
-  2026-11-06.
+  species' standard sprites; Latias shows her own sprite at the café
+  (A2-2a) and at Pitfall Valley (A2-2b) since 2026-11-06, when the owner
+  retired her invisible staging (alpha 0 and a sparkle).
 
 **Built 2026-11-03 (Movements 3 to 5; Act 2 released):** every beat of
 Act 2 plays, and `released: false` is gone from `act2.campaign.ts`, after

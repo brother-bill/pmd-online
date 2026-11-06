@@ -38,7 +38,8 @@ export type KeeperMood =
     | 'playful'
     /**
      * Was there all along, invisible: it shimmers into view with no flash
-     * and no change of music. Latias (doc 68 §2.4).
+     * and no change of music. Ogerpon (doc 71). Latias was the first, until
+     * the owner made her visible (2026-11-06, doc 68 §2.4).
      */
     | 'unseen';
 
