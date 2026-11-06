@@ -173,6 +173,16 @@ describe('TouchControlsComponent floating stick', () => {
         }
     });
 
+    it('puts Select (!) left of Start, as on a real controller, in reading and Tab order', () => {
+        const row = [...root.querySelectorAll<HTMLButtonElement>('.top-row button')];
+        expect(row.map(button => button.textContent?.trim())).toEqual(['L', '!', 'START', 'R']);
+        const start = root.querySelector<HTMLButtonElement>('button.start')!;
+        start.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 4 }));
+        expect(virtualGamepad()!.buttons[LibGamepadButton.START].pressed).toBe(true);
+        start.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 4 }));
+        expect(virtualGamepad()!.buttons[LibGamepadButton.START].pressed).toBe(false);
+    });
+
     it('rescales past the dead zone so the output still spans 0..1', () => {
         expect(applyStickDeadZone(0.1, 0)).toEqual([0, 0]);
         expect(applyStickDeadZone(1, 0)[0]).toBeCloseTo(1);

@@ -170,9 +170,9 @@ export function hudDockReach(dock: Box, box: Box): number {
                 :host {
                     /* 100% is the canvas strip's height (#game-container is
                        the containing block); --pmd-touch-shoulder-h is the
-                       deck's L / START / R band, which the dock must not
+                       deck's L / ! / START / R band, which the dock must not
                        cover. */
-                    top: calc(100% + var(--pmd-touch-shoulder-h, 62px) + 8px);
+                    top: calc(100% + var(--pmd-touch-shoulder-h, 64px) + 8px);
                     right: 8px;
                     bottom: auto;
                     left: 8px;
