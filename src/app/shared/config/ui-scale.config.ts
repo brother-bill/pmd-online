@@ -276,6 +276,39 @@ export const MAX_UI_MAGNIFICATION = UI_DESIGN_FONT_SCALE * 1.5;
 export const UI_CHROME_MAX_MAGNIFICATION = 2;
 
 /**
+ * An icon-grid cell's floor, from the art it holds (`--ui-icon-grid-min` in
+ * styles.scss, the minimum `appPmdIconGrid` counts its columns off).
+ *
+ * A SpriteCollab portrait is 40x40, and 1.5x is the smallest upscale at which
+ * pixel art still reads as drawn rather than as noise, so the art gets 60
+ * REAL px however the pane is zoomed. The cell adds the focus ring's band on
+ * each side (`--lib-game-ring-clearance`, chrome), since the art is drawn
+ * inside it. Where the chrome-sized cell (`--ui-icon-cell`, 44 authored px)
+ * is already bigger, it stands. This is not chrome: a portrait is the thing
+ * the player reads, and the owner's report of 2026-11-06 (the register at
+ * sixteen portraits a row on a 1440p monitor) is what a cell that shrank
+ * with the chrome cap looked like.
+ */
+export const ICON_GRID_PORTRAIT_PX = 40;
+export const ICON_GRID_PORTRAIT_UPSCALE = 1.5;
+
+/** styles.scss's `--ui-icon-cell` and `--lib-game-ring-clearance`, authored px of chrome. */
+const ICON_CELL_CHROME_PX = 44;
+const RING_CLEARANCE_CHROME_PX = 6;
+
+/**
+ * `--ui-icon-grid-min` inside a CDK pane, in the pane's AUTHORED px (what
+ * the grid's `clientWidth` and the cell's computed `min-width` read), for
+ * the vars `computeUiScaleVars` published.
+ */
+export function iconGridMinCell(vars: Record<UiScaleVarName, string>): number {
+    const magnification = Number(vars['--ui-magnification']);
+    const chrome = Number(vars['--ui-pane-chrome']);
+    const art = (ICON_GRID_PORTRAIT_PX * ICON_GRID_PORTRAIT_UPSCALE) / magnification;
+    return Math.max(ICON_CELL_CHROME_PX * chrome, art + 2 * RING_CLEARANCE_CHROME_PX * chrome);
+}
+
+/**
  * WCAG 2.2 SC 1.4.10 (Reflow): content must be usable at 320 CSS px of
  * width. Inside a `zoom`ed CDK pane the app's authored px are exactly those
  * CSS px, so this is a width in AUTHORED px — the layout budget every dialog
