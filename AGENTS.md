@@ -1008,19 +1008,34 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   The helper started here and was moved there on 2026-09-27 so every vitest
   config in the workspace uses it (see the superproject's
   `guidelines/workflow/self-hosted-runner.md`). Every run prints one line:
-  `[vitest.config] 3 worker(s): 24 cores visible, cgroup CPU quota 4, 7.2 GiB memory (4.8 GiB free + 2.4 GiB this run's) (cgroup limit 8 GiB) → limited by cpu`
+  `[vitest.config] 1 worker(s): 24 cores visible, cgroup CPU quota 4, 7.2 GiB memory (4.8 GiB free + 2.4 GiB this run's) (cgroup limit 8 GiB) → limited by memory`
+  (on that box the quota would allow 3; the memory bullet below caps it).
   - **…and to the memory left on the box** (2026-10-05). Fleet jobs #2098
     and #2102 died with exit 134 (V8 out of memory) in this suite, on a box
     with no CPU quota: 23 workers. `vitest.config.ts` passes the suite's
-    measured cost (`SUITE_MEMORY`: 4 GiB for `ng test` + esbuild, 512 MiB a
-    worker, how it was measured beside it), and the helper caps the workers
+    measured cost (`SUITE_MEMORY`: 6.75 GiB main, which covers `ng test`'s
+    build peak with one worker beside it, and 1 GiB a worker; re-measured
+    2026-11-03 as PSS with `node scripts/measure-suite-memory.mjs 1 2 3 4`,
+    the table and both rules beside it), and the helper caps the workers
     to what fits in the tighter of the host's free memory and the cgroup's
     (`memory.max` / `memory.limit_in_bytes`) plus what `ng test` already
     holds when it reads the config, keeping 1 GiB spare. An 8 GiB container
-    gets 4–5; an idle 32 GB box still gets its 23. **Exit 134 or a "Fatal process out of
+    gets 1, brobot-mc1's 12 GiB slice 2 (beside its runner's own ~1.4 GiB),
+    an idle 32 GB box ~22. **Exit 134 or a "Fatal process out of
     memory" → read the line's memory figure first**, and re-measure
-    `SUITE_MEMORY` if the suite has grown. `VITEST_MAX_WORKERS=N` overrides
-    the lot (vitest 4 honours it itself; the line says so).
+    `SUITE_MEMORY` (that script) after an Angular or esbuild bump or if the
+    suite has grown. `VITEST_MAX_WORKERS=N` overrides
+    the count (vitest 4 honours it itself; the line says so).
+  - **Exit 10 and `[vitest.config] refusing to start: …` is a box too small
+    for the suite, not a failing test** (2026-11-03). When the cgroup's memory
+    LIMIT is below `SUITE_MEMORY`'s main plus one worker (~7.75 GiB), no
+    worker count fits, so `vitestWorkers` exits `MEMORY_LIMIT_EXIT` (10)
+    before vitest starts rather than swap for a quarter of an hour and die as
+    a "test failure". hub-eu-1's 5 GiB runner unit is that case; run the
+    suite where the limit is larger. `VITEST_IGNORE_MEMORY_LIMIT=1` starts it
+    anyway; `VITEST_MAX_WORKERS` does not lift it (one worker is already the
+    smallest run). The superproject's bump gate refuses the same box up front,
+    with the same status, through `scripts/unit-memory-fit.mjs`.
   - **Specs "fast alone, slow in the full run" → read that line first.**
     Workers above the quota is the regression (look for test durations in
     whole multiples of the 100ms CFS period); NO line at all means the config
@@ -1195,7 +1210,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   species, and portrait 0000 is SpriteCollab's placeholder Bulbasaur
   (Squawkabilly-Blue, 2026-10-20). A Pokémon's art status ("Full art" /
   "Portrait only" / "No art yet") is `SpeciesArtNoteComponent`, fed by the
-  same lookup (`SpeciesArtCache` for a list).
+  same lookup (`SpeciesArtCache` for a list). A Minecraft arrival PMD shows
+  as its species carries `arrivedAs` (an Unown that came as Unown-B): its
+  portrait AND sprite form is `arrivedFormVariant` (`pmd-portrait.ts`, the
+  same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
+  lookups and the cache and picked up by `spriteVariantFor`; its words are
+  `arrivedAsLine`, in the row's accessible name, never art alone.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
@@ -1257,7 +1277,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is THE store a 3D view reads (`settings`, `limits`), applied live; its
     presets are `GRAPHICS` (`shared/config/graphics.config.ts`, the camp
     slice's table, never new numbers), Auto is `GraphicsAutoRun` fed the
-    view's drawn frames, and a model's tier file comes from
+    view's drawn frames (on a software rasteriser its verdict is the
+    `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
     `pnpm run models:tiers` (doc 67 §9.1). Only the camp reads it yet; the
