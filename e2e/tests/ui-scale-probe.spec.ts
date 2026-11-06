@@ -23,6 +23,7 @@ import {
     holdFarsightSpecs,
     readWithLeaderDamageNumber,
 } from '../helpers/readable-text';
+import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
@@ -582,32 +583,6 @@ function expectRealDpr(report: GridReport, viewport: { width: number; height: nu
 }
 
 /**
- * The square on screen: its camera at full alpha with no fade running.
- *
- * `waitForChatLayer` is not that moment. A district mounts its chat layer
- * in `create`, then awaits `onDistrictReady` and its lighting before it
- * lifts the camera from alpha 0 (`DistrictScene`'s anti-pop-in), and
- * Phaser does not render a camera at alpha 0 at all. A cold boot, which is
- * every DPR case but 1, can send its line inside that window, and then no
- * frame draws any text.
- */
-async function waitForSceneRevealed(page: Page): Promise<void> {
-    try {
-        await page.waitForFunction(
-            () => {
-                const effects = (window as any).__pmdTestApi.cameraEffects();
-                return effects?.alpha === 1 && !effects.fading;
-            },
-            undefined,
-            // The square's arrival bound, as `waitForChatLayer` gives it.
-            { timeout: 60_000 },
-        );
-    } catch (cause) {
-        throw new Error('the square never lifted its camera from alpha 0', { cause });
-    }
-}
-
-/**
  * Send a chat line, wait for its bubble to come to rest, and hold the frame
  * to R22 — the one measurement every DPR case makes.
  */
@@ -618,7 +593,10 @@ async function measureWorldText(
     line: string,
 ): Promise<void> {
     expectRealDpr(await settledGrid(page, dpr), viewport, dpr);
-    await waitForSceneRevealed(page);
+    // `waitForChatLayer` is earlier than the reveal: a cold boot (every DPR
+    // case but 1) could send its line while the camera was still at alpha
+    // 0, and then no frame drew any text before the bubble expired.
+    await waitForSceneRevealed(page, `dpr ${dpr}, the square`);
     // Capture in the page on rendered frames. A round trip through CDP can
     // miss the entire resting lifetime of a bubble on a busy software renderer.
     //

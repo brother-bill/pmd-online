@@ -954,7 +954,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `nextFrame`, `waitForFloor`, `waitForPlayerControl`,
     `__pmdTestApi.chatReady()`, `openHubMenu` (`helpers/hub-menu.ts`: Tab
     TOGGLES the menu, so it presses once on `__pmdTestApi.hubMenu().canOpen`
-    and never again because the menu had not painted yet), and for a story
+    and never again because the menu had not painted yet),
+    `waitForSceneRevealed` (`helpers/scene-reveal.ts`: a district's camera
+    lifted from alpha 0 and done fading in, before anything reads a frame
+    for pixels or text; its 400ms fade is 24 frames of a held game clock),
+    and for a story
     box `advanceReadyLine` (`opens: <selector>` when the talk ends in a
     dialog rather than a beat) (`helpers/tutorial-story.ts`), which waits in the page
     (`waitForFunction`) rather than with an `expect.poll` a line, whose
@@ -1195,7 +1199,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   species, and portrait 0000 is SpriteCollab's placeholder Bulbasaur
   (Squawkabilly-Blue, 2026-10-20). A Pokémon's art status ("Full art" /
   "Portrait only" / "No art yet") is `SpeciesArtNoteComponent`, fed by the
-  same lookup (`SpeciesArtCache` for a list).
+  same lookup (`SpeciesArtCache` for a list). A Minecraft arrival PMD shows
+  as its species carries `arrivedAs` (an Unown that came as Unown-B): its
+  portrait AND sprite form is `arrivedFormVariant` (`pmd-portrait.ts`, the
+  same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
+  lookups and the cache and picked up by `spriteVariantFor`; its words are
+  `arrivedAsLine`, in the row's accessible name, never art alone.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
@@ -1257,7 +1266,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is THE store a 3D view reads (`settings`, `limits`), applied live; its
     presets are `GRAPHICS` (`shared/config/graphics.config.ts`, the camp
     slice's table, never new numbers), Auto is `GraphicsAutoRun` fed the
-    view's drawn frames, and a model's tier file comes from
+    view's drawn frames (on a software rasteriser its verdict is the
+    `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
     `pnpm run models:tiers` (doc 67 §9.1). Only the camp reads it yet; the

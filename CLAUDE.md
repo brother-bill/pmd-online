@@ -487,7 +487,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `nextFrame`, `waitForFloor`, `waitForPlayerControl`,
     `__pmdTestApi.chatReady()`, `openHubMenu` (`helpers/hub-menu.ts`: Tab
     TOGGLES the menu, so it presses once on `__pmdTestApi.hubMenu().canOpen`
-    and never again because the menu had not painted yet), and for a story
+    and never again because the menu had not painted yet),
+    `waitForSceneRevealed` (`helpers/scene-reveal.ts`: a district's camera
+    lifted from alpha 0 and done fading in, before anything reads a frame
+    for pixels or text; its 400ms fade is 24 frames of a held game clock),
+    and for a story
     box `advanceReadyLine` (`opens: <selector>` when the talk ends in a
     dialog rather than a beat) (`helpers/tutorial-story.ts`), which waits in the page
     (`waitForFunction`) rather than with an `expect.poll` a line, whose
