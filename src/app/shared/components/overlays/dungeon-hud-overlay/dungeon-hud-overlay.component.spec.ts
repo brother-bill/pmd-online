@@ -156,14 +156,16 @@ describe('DungeonHudOverlayComponent', () => {
         expect(frame).toMatch(/grid-template-areas:\s*"party pill map"\s*"party banner map"\s*"party \. requests"\s*"bar bar bar"/);
         for (const region of [/\.party-region\[[^\]]+\]/, /\.map-slot\[[^\]]+\]/, /\.requests-slot\[[^\]]+\]/]) {
             const body = rule(region);
-            // The party column also gives way to the bottom-left log's
-            // height (doc 69 §3 [F], H8): 100% less what of the log rises
-            // above the bar row.
+            // The party column runs the frame's whole height and gives way
+            // to the bottom-left log (doc 69 §3 [F], H8), and to the bar row
+            // only where the bar's published start reaches under it
+            // (integration pass 2026-11-06).
             expect(body, region.source).toMatch(
                 region.source.includes('party')
-                    ? /max-height:\s*calc\(100% - max\(0px,[^;]*--hud-dock-start-block-size/
+                    ? /max-height:\s*calc\(100% - max\(0px,[^;]*--hud-dock-start-block-size[^;]*--hud-bar-inline-start/
                     : /max-height:\s*100%/,
             );
+            if (region.source.includes('party')) expect(body).toMatch(/grid-row:\s*1\s*\/\s*-1/);
             expect(body, region.source).toMatch(/overflow:\s*hidden/);
         }
         // Held sideways on a touch screen the dock is top-right: the map starts under it.
@@ -361,6 +363,36 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         overlay.onFocusPad(HUD_FOCUS_PAD.BACK);
         expect(store.hudFocusActive()).toBe(false);
         expect(document.activeElement).toBe(game);
+    });
+
+    it('the d-pad steps through the party panel’s buttons as Tab would, and leaves an answered arrow alone', () => {
+        // Integration pass 2026-11-06: the panel is plain buttons, not a
+        // roving widget, so an arrow nobody answered left the pad on its
+        // first control (Status) with Co-op, the mutes and the tab out of reach.
+        const { host, overlay } = setup();
+        const party = host.querySelector('[data-hud-group="party"]')!;
+        const status = document.createElement('button');
+        const coop = document.createElement('button');
+        party.prepend(status, coop);
+        const tab = host.querySelector<HTMLButtonElement>('.side-collapse')!;
+        overlay.onFocusPad(HUD_FOCUS_PAD.TOGGLE);
+        overlay.onFocusPad(HUD_FOCUS_PAD.TOGGLE);
+        overlay.onFocusPad(HUD_FOCUS_PAD.TOGGLE);
+        expect(overlay.activeFocusGroup()).toBe('party');
+        expect(document.activeElement).toBe(status);
+        overlay.onFocusPad(HUD_FOCUS_PAD.DOWN);
+        expect(document.activeElement).toBe(coop);
+        overlay.onFocusPad(HUD_FOCUS_PAD.RIGHT);
+        expect(document.activeElement).toBe(tab);
+        // The last control: nowhere further, focus stays
+        overlay.onFocusPad(HUD_FOCUS_PAD.DOWN);
+        expect(document.activeElement).toBe(tab);
+        overlay.onFocusPad(HUD_FOCUS_PAD.UP);
+        expect(document.activeElement).toBe(coop);
+        // A control that answers its own arrow (a roving item) keeps it
+        coop.addEventListener('keydown', e => e.preventDefault());
+        overlay.onFocusPad(HUD_FOCUS_PAD.UP);
+        expect(document.activeElement).toBe(coop);
     });
 
     it('focus leaving every group ends the mode; a floor going down ends it too', () => {

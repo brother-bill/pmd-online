@@ -533,8 +533,345 @@ async function captureMinimapNotices(browser) {
     await page.context().close();
 }
 
-async function newPage(browser, viewport, extra = {}) {
+// ─── `final`: the integration pass over the whole revamped HUD ───
+
+/**
+ * The three teams of the final matrix, each with its own statuses beside
+ * Poison (two, three, four) so the conditions row is seen at every count.
+ */
+const TEAMS = {
+    solo: { ally: false, peers: false, statuses: ['poison', 'confusion'] },
+    ally: { ally: true, peers: false, statuses: ['poison', 'confusion', 'reflect'] },
+    party: { ally: true, peers: true, statuses: ['poison', 'confusion', 'reflect', 'lightScreen'] },
+};
+
+/** The statuses, a weather if the floor rolled none, and (for a party) the two teammates. */
+async function stageTeam(page, team) {
+    await page.evaluate(
+        ({ statuses, peers }) => {
+            const api = window.__pmdTestApi;
+            for (const status of statuses) api.applyStatusToPlayer(status);
+            if (!api.dungeonState().weather || api.dungeonState().weather === 'clear') api.setWeather('hail');
+            const p = api.dungeonState().player;
+            (peers ?? []).forEach((peer, i) =>
+                api.stagePeer({ ...peer, location: 'dungeon', x: (p.position.x + 2 + i) * 24, y: p.position.y * 24 }),
+            );
+        },
+        { statuses: team.statuses, peers: team.peers ? PEERS : null },
+    );
+    await page.waitForTimeout(1500); // COMMAND: bars' width transition and the chips' icons.
+}
+
+/**
+ * The boxes of every HUD piece and of the chat button, and which pairs
+ * meet. Logged beside each shot, so a review can read an overlap rather
+ * than eyeball one; `[overlap]` lines are what the review chases.
+ */
+async function hudGeometry(page, name) {
+    const geometry = await page.evaluate(() => {
+        const pieces = {
+            party: '#dhud-side-panel',
+            tab: '.side-collapse',
+            pill: 'app-dungeon-floor-pill',
+            banner: 'app-dungeon-floor-banner [role="status"]',
+            map: 'app-dungeon-minimap',
+            requests: 'app-dungeon-mission-tracker',
+            toolbar: 'app-dungeon-hud-toolbar',
+            bar: '.bottom-bar',
+            log: '.chat-panel',
+            chat: '.dungeon-chat-open',
+        };
+        const out = {};
+        for (const [key, sel] of Object.entries(pieces)) {
+            const el = document.querySelector(sel);
+            if (!el) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            const hidden = el.closest('.folded') || getComputedStyle(el).visibility === 'hidden';
+            out[key] = { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), hidden: !!hidden };
+        }
+        return out;
+    });
+    const meet = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    const keys = Object.keys(geometry).filter(k => !geometry[k].hidden);
+    for (let i = 0; i < keys.length; i++) {
+        for (let j = i + 1; j < keys.length; j++) {
+            const [a, b] = [keys[i], keys[j]];
+            // The tab sits flush on the panel's edge by design.
+            if ((a === 'party' && b === 'tab') || (a === 'tab' && b === 'party')) continue;
+            if (meet(geometry[a], geometry[b])) console.warn(`[overlap] ${name}: ${a} meets ${b}`);
+        }
+    }
+    const viewport = page.viewportSize();
+    for (const key of keys) {
+        const g = geometry[key];
+        if (g.l < 0 || g.t < 0 || g.r > viewport.width || g.b > viewport.height) {
+            console.warn(`[clipped] ${name}: ${key} leaves the viewport ${JSON.stringify(g)}`);
+        }
+    }
+    console.log('geometry', name, JSON.stringify(geometry));
+}
+
+/** One shot of the matrix: the warning raised, the page, its geometry. */
+async function shootFinal(page, name, { warning = true } = {}) {
+    if (warning) await raiseWindWarning(page).catch(e => console.warn(`[${name}] no wind warning: ${e.message}`));
+    await settle(page);
+    const file = path.join(OUT, `${PREFIX}-${name}.png`);
+    await page.screenshot({ path: file, type: 'png' });
+    console.log('wrote', file);
+    await hudGeometry(page, name);
+}
+
+/** One team over both floors, at the sizes `views` lists (the first is the page's own). */
+async function captureFinalTeam(browser, teamName, views) {
+    const team = TEAMS[teamName];
+    const [first, ...rest] = views;
+    const open = async () => {
+        const fresh = await newPage(browser, first.size, first.extra);
+        if (team.ally) await fresh.evaluate(() => window.__pmdTestApi.recruitPartner('Snorunt'));
+        // Both floors' jobs up front (a parked expedition refuses a new job).
+        for (const floor of Object.values(FLOORS)) await acceptJobs(fresh, floor.dungeon);
+        return fresh;
+    };
+    let page = await open();
+    for (const [floorName, floor] of Object.entries(FLOORS)) {
+        // Staged teammates outlive the floor, and the next floor would sync
+        // with them and wait on their turn clocks: a party gets a page a floor.
+        if (team.peers && floorName !== 'bright') {
+            await page.context().close();
+            page = await open();
+        }
+        await enterFloor(page, floor, { poison: false, spare: true });
+        await stageTeam(page, team);
+        const order = floorName === 'bright' ? [first, ...rest] : [...rest].reverse().concat(first);
+        for (const view of order) {
+            if (view.extra) {
+                if (view !== order[0]) continue; // a phone is its own context
+            } else {
+                await page.setViewportSize(view.size);
+            }
+            await shootFinal(page, `${view.label}-${floorName}-${teamName}`);
+        }
+        await backToSquare(page);
+    }
+    await page.context().close();
+}
+
+/**
+ * A pad, for the focus walk: `navigator.getGamepads` answers one standard
+ * pad whose buttons `window.__capturePad.tap(i)` presses for a few frames.
+ */
+const FAKE_PAD = () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+    let stamp = 0;
+    const pad = () => ({
+        id: 'Capture pad (STANDARD GAMEPAD Vendor: 045e Product: 02ea)',
+        index: 0,
+        connected: true,
+        mapping: 'standard',
+        timestamp: ++stamp,
+        axes: [0, 0, 0, 0],
+        buttons: buttons.map(b => ({ ...b })),
+        vibrationActuator: null,
+        hapticActuators: [],
+    });
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad(), null, null, null], configurable: true });
+    window.__capturePad = {
+        connect() {
+            const event = new Event('gamepadconnected');
+            Object.defineProperty(event, 'gamepad', { value: pad() });
+            window.dispatchEvent(event);
+        },
+        async tap(i) {
+            const frame = () => new Promise(r => requestAnimationFrame(() => r(null)));
+            buttons[i] = { pressed: true, touched: true, value: 1 };
+            for (let n = 0; n < 4; n++) await frame();
+            buttons[i] = { pressed: false, touched: false, value: 0 };
+            for (let n = 0; n < 4; n++) await frame();
+        },
+    };
+};
+
+/** What has focus, and whether the game ring is painted on it. */
+async function focusReport(page) {
+    return page.evaluate(() => {
+        const el = document.activeElement;
+        if (!el || el === document.body) return null;
+        const style = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        const name = el.getAttribute('aria-label') || el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
+        return {
+            name,
+            cls: el.className && typeof el.className === 'string' ? el.className.split(' ').slice(0, 3).join(' ') : '',
+            group: el.closest('[data-hud-group]')?.getAttribute('data-hud-group') ?? null,
+            ring: style.boxShadow !== 'none' || (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0),
+            boxShadow: style.boxShadow.slice(0, 80),
+            outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
+            box: { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) },
+        };
+    });
+}
+
+/** The party panel and its tab, with 24px round it, at the page's scale. */
+async function shootPanel(page, name) {
+    const box = await page.locator('.side-wrap').boundingBox();
+    if (!box) return console.warn(`[focus] no party panel for ${name}`);
+    const clip = { x: Math.max(0, box.x - 24), y: Math.max(0, box.y - 24), width: box.width + 48, height: box.height + 48 };
+    const file = path.join(OUT, `${PREFIX}-${name}.png`);
+    await page.screenshot({ path: file, type: 'png', clip });
+    console.log('wrote', file);
+}
+
+/**
+ * The focus walk over the party panel's buttons: F6 to the party group,
+ * then Tab through it (keyboard), then the same by pad (R3 steps the
+ * groups, the d-pad moves within one). Each step logs the focused control
+ * and whether a ring is painted, with a crop of the panel.
+ */
+async function walkPartyFocus(page, label) {
+    await page.evaluate(() => window.__capturePad.connect());
+    const toParty = async step => {
+        for (let i = 0; i < 8; i++) {
+            const at = await focusReport(page);
+            if (at?.group === 'party') return at;
+            await step();
+        }
+        return focusReport(page);
+    };
+    // Keyboard.
+    const seen = [];
+    let at = await toParty(() => page.keyboard.press('F6'));
+    for (let i = 0; at && at.group === 'party' && i < 8; i++) {
+        if (seen.includes(at.name + at.box.t)) break;
+        seen.push(at.name + at.box.t);
+        console.log(`focus ${label} key#${i}`, JSON.stringify(at));
+        if (!at.ring) console.warn(`[ring] ${label}: no ring on "${at.name}" by keyboard`);
+        await shootPanel(page, `${label}-focus-key-${i}`);
+        await page.keyboard.press('Tab');
+        await settle(page);
+        at = await focusReport(page);
+    }
+    console.log(`focus ${label} keyboard left the party group on`, JSON.stringify(at));
+    await page.keyboard.press('Escape');
+    await settle(page);
+    // Pad.
+    const R3 = 11, DOWN = 13, RIGHT = 15, B = 1;
+    at = await toParty(() => page.evaluate(i => window.__capturePad.tap(i), R3));
+    const padSeen = [];
+    for (let i = 0; at && at.group === 'party' && i < 8; i++) {
+        if (padSeen.includes(at.name + at.box.t)) break;
+        padSeen.push(at.name + at.box.t);
+        console.log(`focus ${label} pad#${i}`, JSON.stringify(at));
+        if (!at.ring) console.warn(`[ring] ${label}: no ring on "${at.name}" by pad`);
+        await shootPanel(page, `${label}-focus-pad-${i}`);
+        await page.evaluate(i => window.__capturePad.tap(i), DOWN);
+        await settle(page);
+        let next = await focusReport(page);
+        if (next && next.name + next.box.t === at.name + at.box.t) {
+            await page.evaluate(i => window.__capturePad.tap(i), RIGHT);
+            await settle(page);
+            next = await focusReport(page);
+        }
+        at = next;
+    }
+    console.log(`focus ${label} pad reached ${padSeen.length} control(s) of the party group; keyboard ${seen.length}`);
+    if (padSeen.length < seen.length) {
+        console.warn(`[pad] ${label}: the pad reached ${padSeen.length} of the ${seen.length} party controls the keyboard did`);
+    }
+    await page.evaluate(i => window.__capturePad.tap(i), B);
+    await settle(page);
+}
+
+/** Solo and the party, by keyboard and pad, at 1920x1080 on the bright floor. */
+async function captureFinalFocus(browser) {
+    for (const teamName of ['solo', 'party']) {
+        const page = await newPage(browser, DESKTOP, {}, { pad: true });
+        const team = TEAMS[teamName];
+        if (team.ally) await page.evaluate(() => window.__pmdTestApi.recruitPartner('Snorunt'));
+        await acceptJobs(page, FLOORS.bright.dungeon);
+        await enterFloor(page, FLOORS.bright, { poison: false, spare: true });
+        await stageTeam(page, team);
+        await walkPartyFocus(page, `1920-${teamName}`);
+        // The tab folds the panel: the collapsed column's own ring.
+        await page.locator('.side-collapse').click();
+        await settle(page);
+        await page.waitForTimeout(400); // COMMAND: the panel's width transition.
+        await walkPartyFocus(page, `1920-${teamName}-collapsed`);
+        await page.locator('.side-collapse').click();
+        await page.context().close();
+    }
+}
+
+/**
+ * A boss floor (Frosty Forest's Articuno, the e2e's seed): its greeting is
+ * a scene, so the boss camera frames around the HUD's covers on a desktop,
+ * and on a phone the HUD folds (`hudFolded`) for it.
+ */
+async function enterBossGreeting(page) {
+    await page.evaluate(async () => {
+        const api = window.__pmdTestApi;
+        await api.arrange(async () => {
+            await api.setStoryFlag('team-alakazam-intro');
+            await api.markCleared('tiny-woods');
+        });
+        api.pinNextRunSeed(2960);
+    });
+    await enterDungeon(page, 'frosty-forest');
+    const jumped = await page.evaluate(() => window.__pmdTestApi.jumpToFloor(99));
+    if (!jumped) throw new Error('could not enter the boss floor');
+    await page.waitForFunction(() => window.__pmdTestApi.bossEncounter()?.dungeonId === 'frosty-forest', undefined, {
+        timeout: 60_000,
+    });
+    await page.locator('app-story-text-dialog').waitFor({ state: 'visible', timeout: 60_000 });
+    await page.waitForTimeout(2500); // COMMAND: the camera's ease onto the speaker.
+}
+
+async function captureFinalBoss(browser) {
+    const page = await newPage(browser, DESKTOP);
+    await enterBossGreeting(page);
+    await shootFinal(page, '1920-boss', { warning: false });
+    const frame = await page.evaluate(() => window.__pmdTestApi.cameraFrame());
+    console.log('boss camera 1920', JSON.stringify(frame));
+    await page.setViewportSize(WIDE);
+    await page.waitForTimeout(1500); // COMMAND: the camera re-frames for the new canvas.
+    await shootFinal(page, '2560-boss', { warning: false });
+    console.log('boss camera 2560', JSON.stringify(await page.evaluate(() => window.__pmdTestApi.cameraFrame())));
+    await page.context().close();
+
+    const phone = await newPage(browser, PHONE, { isMobile: true, hasTouch: true });
+    await enterBossGreeting(phone);
+    const folded = await phone.evaluate(() =>
+        ['.party-region', '.map-slot', '.requests-slot', '.bar-slot'].map(sel => {
+            const el = document.querySelector(sel);
+            return el ? `${sel}:${el.classList.contains('folded') ? 'folded' : 'OPEN'}:${getComputedStyle(el).opacity}` : `${sel}:none`;
+        }),
+    );
+    console.log('phone boss fold', folded.join(' '));
+    if (folded.some(f => f.includes('OPEN'))) console.warn('[fold] the phone HUD is not folded for the boss greeting');
+    await shootFinal(phone, 'phone-boss-folded', { warning: false });
+    await phone.context().close();
+}
+
+async function captureFinal(browser) {
+    const only = process.env.PMD_CAPTURE_ONLY;
+    const desk = [
+        { label: '1920', size: DESKTOP },
+        { label: '2560', size: WIDE },
+    ];
+    const phone = [{ label: 'phone', size: PHONE, extra: { isMobile: true, hasTouch: true } }];
+    if (!only || only === 'desktop') {
+        for (const team of Object.keys(TEAMS)) await captureFinalTeam(browser, team, desk);
+    }
+    if (!only || only === 'phone') {
+        for (const team of Object.keys(TEAMS)) await captureFinalTeam(browser, team, phone);
+    }
+    if (!only || only === 'focus') await captureFinalFocus(browser);
+    if (!only || only === 'boss') await captureFinalBoss(browser);
+}
+
+async function newPage(browser, viewport, extra = {}, { pad = false } = {}) {
     const context = await browser.newContext({ baseURL: BASE, viewport, ...extra });
+    if (pad) await context.addInitScript(FAKE_PAD);
     const page = await context.newPage();
     page.on('pageerror', error => console.warn('[pageerror]', error.message));
     page.on('crash', () => console.warn('[crash] the renderer died'));
@@ -546,6 +883,11 @@ async function newPage(browser, viewport, extra = {}) {
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage'] });
+    if (PREFIX === 'final') {
+        await captureFinal(browser);
+        await browser.close();
+        return;
+    }
     if (PREFIX === 'banner') {
         await captureBanner(browser);
         await browser.close();
