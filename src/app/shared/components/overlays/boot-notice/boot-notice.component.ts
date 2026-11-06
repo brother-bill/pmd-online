@@ -40,7 +40,7 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
  * length, real px only for the bottom margin (with its safe-area inset) and
  * the 24px tap floor. It is up while the HUD overlay is not, so what it reads
  * then is `AppComponent`'s viewport estimate of the same model. An explicit
- * unitless line-height. z-index 1000 puts it over the pre-boot
+ * unitless line-height. --pmd-z-boot-notice (1000) puts it over the pre-boot
  * splash (999) and under a CDK dialog raised during boot (the overlay
  * container, also 1000, comes later in the document).
  */
@@ -89,7 +89,7 @@ export const BOOT_NOTICE_PAD_BUTTONS = { retry: LibGamepadButton.A, reload: LibG
                 left: 50%;
                 bottom: max(16px, env(safe-area-inset-bottom));
                 transform: translateX(-50%);
-                z-index: 1000;
+                z-index: var(--pmd-z-boot-notice);
                 box-sizing: border-box;
                 width: min(43em, 92vw);
                 padding: 0.85em 1.15em;

@@ -312,7 +312,7 @@ import {
                     position: fixed;
                     inset: 0;
                     pointer-events: none;
-                    z-index: 50;
+                    z-index: var(--pmd-z-touch-deck);
                 }
 
                 /* rows only exist for portrait flow — flatten them here so

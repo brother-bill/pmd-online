@@ -1,0 +1,49 @@
+// The hub clock's box, as custom properties on whichever element includes
+// `vars` (hub-clock.component.ts draws it; hub-online-badge.component.ts
+// sits under it and adds it up, so the two can never disagree).
+//
+// Design space (.overlay-wrapper): raw 1920x1080 px, font sizes times
+// --ui-font-scale. On a phone (UI_PHONE_LAYOUT_QUERY, ui-scale.config.ts) the
+// panel is compact: smaller type and tighter padding (owner 2026-11-06: on an
+// iPhone the clock took a quarter of the canvas's width and covered a
+// character's line). Everywhere else the numbers are the ones it shipped with.
+
+@use '../dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
+
+// UI_PHONE_LAYOUT_QUERY, spelled out; ui-scale.config.spec.ts holds it equal.
+$phone-query: '(max-height: 500px), (max-width: 500px)';
+
+@mixin vars {
+    --hub-clock-edge: 16px;
+    --hub-clock-label-px: 11px;
+    --hub-clock-time-px: 20px;
+    --hub-clock-phase-px: 16px;
+    --hub-clock-pad-x: 12px;
+    --hub-clock-label-pad-top: 3px;
+    --hub-clock-label-pad-bottom: 2px;
+    --hub-clock-reading-pad-top: 4px;
+    --hub-clock-reading-pad-bottom: 5px;
+    --hub-clock-gap: 8px;
+    --hub-clock-divider-px: 18px;
+    // Top to bottom: the header line and the time line at the family's
+    // line-height, their padding and the 1px frame on each side.
+    --hub-clock-height: calc(
+        (var(--hub-clock-label-px) + var(--hub-clock-time-px)) * #{chrome.$line-height} * var(--ui-font-scale, 1) +
+            var(--hub-clock-label-pad-top) + var(--hub-clock-label-pad-bottom) + var(--hub-clock-reading-pad-top) +
+            var(--hub-clock-reading-pad-bottom) + #{2 * chrome.$frame-width}
+    );
+
+    @media #{$phone-query} {
+        --hub-clock-edge: 10px;
+        --hub-clock-label-px: 9px;
+        --hub-clock-time-px: 16px;
+        --hub-clock-phase-px: 13px;
+        --hub-clock-pad-x: 8px;
+        --hub-clock-label-pad-top: 2px;
+        --hub-clock-label-pad-bottom: 1px;
+        --hub-clock-reading-pad-top: 2px;
+        --hub-clock-reading-pad-bottom: 3px;
+        --hub-clock-gap: 6px;
+        --hub-clock-divider-px: 14px;
+    }
+}

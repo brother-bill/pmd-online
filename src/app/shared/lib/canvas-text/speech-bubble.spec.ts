@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { createSpeechBubble } from './speech-bubble';
+import { clearanceBoxes, hudClearanceCount } from './hud-clearance';
 import { snapToScreenPixel } from '../rendering/camera-pixel-grid';
 import { addWorldText, worldTextRasterOf } from './canvas-text';
 import { PMD_INFO } from '../../config/ui-colours.config';
@@ -83,6 +84,12 @@ function stubScene(
             return container;
         },
         destroy: vi.fn(() => void (container.destroyed = true)),
+        /** What the bubble asked to hear when its container is destroyed. */
+        destroyListeners: [] as (() => void)[],
+        once: vi.fn((event: string, fn: () => void) => {
+            if (event === 'destroy') container.destroyListeners.push(fn);
+            return container;
+        }),
     };
     const nineSlices: Record<string, number>[] = [];
 
@@ -1199,5 +1206,44 @@ describe('createSpeechBubble — a portrait icon sized for the live camera', () 
             icon: { key: KEY, sizeWorldPx: 16 },
         });
         expect(images[0].displayWidth).toBe(16);
+    });
+});
+
+describe('createSpeechBubble — the DOM HUD steps off it (owner 2026-11-06)', () => {
+    /** 1920 game px drawn 480 CSS px wide: 4 game px a CSS px, canvas at the origin. */
+    const game = () => ({
+        scale: { displayScale: { x: 4, y: 4 } },
+        canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+    });
+    const camera = { zoom: 4, roundPixels: true, worldView: { x: 0, y: 0, width: 480 } } as {
+        zoom: number;
+        roundPixels: boolean;
+        worldView: { x: number; width: number };
+    };
+
+    it('claims its box on screen while it lives, the frame above the tail tip, and gives it back on destroy', () => {
+        const g = game();
+        const { scene } = stubScene({ game: g, camera });
+        const bubble = createSpeechBubble(scene, 'hello', { zoom: 4, textSizeWorldPx: 8, reducedMotion: true });
+        bubble.setPosition(200, 100);
+        expect(hudClearanceCount(g)).toBe(1);
+        const { width, height } = bubble.extent();
+        const [box] = clearanceBoxes(g);
+        // World px x zoom 4 / 4 game px a CSS px: one CSS px a world px here.
+        expect(box.bottom).toBeCloseTo(100, 6);
+        expect(box.top).toBeCloseTo(100 - height, 6);
+        expect(box.right - box.left).toBeCloseTo(width, 6);
+        expect((box.left + box.right) / 2).toBeCloseTo(200, 6);
+        bubble.destroy();
+        expect(hudClearanceCount(g)).toBe(0);
+    });
+
+    it('gives it back when its scene destroys the container without asking the bubble', () => {
+        const g = game();
+        const { scene, container } = stubScene({ game: g, camera });
+        createSpeechBubble(scene, 'hello', { zoom: 4, textSizeWorldPx: 8, reducedMotion: true });
+        expect(hudClearanceCount(g)).toBe(1);
+        for (const listener of container.destroyListeners) listener();
+        expect(hudClearanceCount(g)).toBe(0);
     });
 });

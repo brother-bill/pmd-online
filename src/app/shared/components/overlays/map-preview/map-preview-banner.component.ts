@@ -50,7 +50,7 @@ const PAD = { BROWSE: 'mapPreviewBrowse', BACK: 'mapPreviewReturn' } as const;
                 top: 9em;
                 left: 50%;
                 transform: translateX(-50%);
-                z-index: 70;
+                z-index: var(--pmd-z-banner);
                 display: flex;
                 align-items: center;
                 gap: 0.85em;
