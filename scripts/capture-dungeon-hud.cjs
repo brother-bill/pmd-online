@@ -8,9 +8,11 @@
  * shot.
  *
  *   pnpm run e2e:build                       # debugHooks: __pmdTestApi
- *   npx http-server ../../dist/apps/pmd-online-e2e/browser -p 4374 --silent \
- *       --proxy 'http://localhost:4374?' &
- *   node scripts/capture-dungeon-hud.cjs http://localhost:4374 docs/review/3114-dungeon-hud a
+ *   pnpm run e2e:serve &                     # GET and HEAD only, on 4201
+ *   node scripts/capture-dungeon-hud.cjs http://localhost:4201 docs/review/3114-dungeon-hud a
+ *
+ * (Not a bare `http-server --proxy`: it proxies the game's POSTs to itself
+ * in a loop, see `scripts/e2e-serve.mjs`.)
  *
  * The third argument is the file prefix and picks the matrix:
  *   - `current`: the shipped HUD on the bright floor at 1920x1080 and
@@ -41,6 +43,17 @@
  *     sizes and on the portrait phone, each with a `-top` crop of the HUD's
  *     upper band (leader strip, banner, rail and tracker), and each banner's
  *     box against the strip, map and rail logged (a warning if they meet);
+ *   - `final`: the integration pass over the whole revamped HUD (doc 69).
+ *     Solo, solo with an AI ally, and the ally with two staged peers, each
+ *     with two to four statuses, the weather, two jobs and the last wind
+ *     warning, over both floors at 1920x1080 and 2560x1440 and on the
+ *     portrait phone; each shot's HUD boxes logged, with `[overlap]` /
+ *     `[clipped]` lines. Then the party panel's focus walk by keyboard (F6,
+ *     Tab) and by an emulated pad (R3, d-pad), a crop per focused control
+ *     and a `[ring]` / `[pad]` line for a missing ring or a control the pad
+ *     cannot reach; then Frosty Forest's boss greeting on a desktop (the
+ *     boss camera) and on the phone (`hudFolded`). `PMD_CAPTURE_ONLY` =
+ *     desktop | phone | focus | boss re-takes one part;
  *   - anything else (`a`, `b`): both sizes over the bright AND the dark floor,
  *     then the party shot and the portrait phone.
  *
