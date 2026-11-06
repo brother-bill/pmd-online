@@ -1,6 +1,7 @@
 import { gameDayKey, hashString, healGameDayStamp } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { RECIPES } from '../../config/recipes.config';
+import { BLUEPRINTS } from '../../config/restaurant/blueprints';
 import type { RestaurantCheckpoint } from '../kitchen/kitchen-run';
 import { budgetedShare, keepCheckpoints, survivalMult } from '../kitchen/kitchen-run';
 import { sanitizeRewardFields } from './restaurant-rewards';
@@ -206,6 +207,23 @@ export function cafeLevel(xp: number): number {
 export function starsToNextLevel(xp: number): number | null {
     const next = R.levelStars[cafeLevel(xp) + 1];
     return next === undefined ? null : next - xp;
+}
+
+/**
+ * What reaching café `level` opens, by name key (§1.5, §15.1): the dishes of
+ * that tier, the layouts that unlock there, and the upgrades the shop starts
+ * selling. The results card names them on a level-up, so a level is a thing
+ * you can see rather than a number.
+ */
+export function levelUnlocks(level: number): string[] {
+    const upgrades = BALANCE.restaurant.upgrades as Record<string, { level: number }>;
+    return [
+        ...RECIPES.filter(dish => dish.tier === level).map(dish => dish.nameKey),
+        ...BLUEPRINTS.filter(blueprint => blueprint.unlockLevel === level).map(blueprint => blueprint.nameKey),
+        ...Object.keys(upgrades)
+            .filter(id => upgrades[id].level === level)
+            .map(id => `story.restaurant.upgrade.${id}.name`),
+    ];
 }
 
 /** Dish ids the café cooks: every dish at or under its level's tier, plus prizes. */

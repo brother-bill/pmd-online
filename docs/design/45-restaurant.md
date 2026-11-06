@@ -1637,6 +1637,18 @@ and the machine's **RNG state** at that moment.
 
 ## §14 Ten days, each harder in kind
 
+> **Status 2026-11-06 (owner report: "way too difficult, especially on day
+> one").** The table below is the design; `days.config.ts` is the
+> authority and now carries an early-days ramp. Day 1 orders only the
+> menu's two simplest tier-0 dishes (`orders`), for 3:30 at arrivals ×0.65,
+> with customers 1.75× as patient (`patienceMult`) and a lower takings
+> ladder (`payScale`). The grace comes off over days 2–4. Arrivals climb
+> 0.65 → 0.7 → 0.8 → 0.95 → 1.03 … 1.27. Day 6's rush is 8 groups in 60 s
+> at ×2 queue patience, not 12 in 40 s at ×1.5: the solo crew bot survived
+> the original in 1–9 of the 26–36 runs per layout that reached it. Each
+> mechanic gets a coach mark the first time it happens in a run
+> (`core/scenes/restaurant/modifiers/day-coach.ts`).
+
 **Rules for the table.** Each day adds **one** mechanic (day 10 adds all of
 them lightly), announced by the day card and the HUD badge. Customer count
 and length rise **mildly** alongside (`arrivalScale` 1.00 → 1.27, 4:00 except

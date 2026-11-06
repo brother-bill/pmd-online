@@ -26,7 +26,7 @@ import type { HudStage, HudText } from './restaurant-hud.model';
  *   café's name and, in a run, the day number and the lost count against its
  *   limit; m:ss and the 3-2-1; then the day's badge, which carries its name.
  * - **Notices** (bottom-centre, over the front wall): "Last orders!" at 0:30,
- *   the spectator's banner, and Spinda's coach on the tutorial shift.
+ *   the spectator's banner, and Spinda's coach (the tutorial shift's steps, a run's coach marks).
  * - **Score** (top-right): takings, tips, the combo multiplier.
  * - **Chips** (bottom): visible run upgrades, then one chip per chef — name,
  *   what they hold, host / parked.
@@ -167,9 +167,8 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
                     @if (watching(); as w) {
                         <div class="banner watching" role="status">{{ t(w) }}</div>
                     }
-                    @if (f.tutorial) {
-                        <app-restaurant-tutorial-coach />
-                    }
+                    <!-- The tutorial's coach, and in a run each new mechanic's coach mark. -->
+                    <app-restaurant-tutorial-coach />
                 </div>
 
                 <dl class="score" [attr.aria-label]="t({ key: 'story.restaurant.hud.score' })">

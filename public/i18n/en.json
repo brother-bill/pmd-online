@@ -7742,7 +7742,7 @@
             "day": {
                 "1": {
                     "title": "Opening Day",
-                    "rule": "A plain service: cook, serve, wash, repeat."
+                    "rule": "A gentle first shift: customers order only the simplest dishes, and they wait patiently."
                 },
                 "2": {
                     "title": "Picky Eaters",
@@ -8121,7 +8121,8 @@
                 "waitHost": "Close",
                 "plan": "Plan day {{day}}",
                 "saveLeave": "Save & leave",
-                "leave": "Leave the café"
+                "leave": "Leave the café",
+                "unlocked": "New at this level: {{list}}."
             },
             "tutorial": {
                 "resultsTitle": "Your first shift",
@@ -8278,7 +8279,10 @@
                 "badge": "Today's rule: {{title}}",
                 "powerOut": "Power cut!",
                 "rushSoon": "A crowd is gathering…",
-                "rush": "Rush!"
+                "rush": "Rush!",
+                "orders1": "On order today: {{dish}}.",
+                "orders2": "On order today: {{dish}} and {{dish2}}.",
+                "orders3": "On order today: {{dish}}, {{dish2}} and {{dish3}}."
             },
             "pause": {
                 "title": "Paused",
@@ -8517,6 +8521,16 @@
                     "control": "The sign can't show some of those characters.",
                     "filtered": "Spinda won't paint that on her sign. Try another name."
                 }
+            },
+            "coach": {
+                "picky": "A picky eater! When their ticket changes, cook the new dish. The old one can still serve another table that ordered it.",
+                "outage": "The lights are flickering: the stoves are about to go out. Pots and pans pause until the power is back; the board and the press still work.",
+                "critic": "The critic is here! Five times the pay, but losing them counts as two lost customers. Serve them first.",
+                "courses": "This table wants a second course: they will wave again after eating. That is one more plate to wash.",
+                "rush": "A crowd is at the door! Cook ahead while you can. A quiet spell follows the rush.",
+                "spills": "A puddle! Chefs on it move at half speed. Mop it up, or wait for it to dry.",
+                "shortage": "{{item}} is rationed today: its crate shows how many are left. Pelipper brings more mid-service.",
+                "offMenu": "Someone wants a dish that is not on the menu: double pay if you cook it. Leave it and they will order from the menu."
             }
         },
         "rescue_code": {

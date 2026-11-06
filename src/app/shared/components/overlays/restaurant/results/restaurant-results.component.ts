@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
 import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
+import { levelUnlocks } from '../../../../lib/economy/restaurant-records';
 import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { getItemDef } from '../../../../config/item-registry';
 import type { RestaurantResultsChoice, RestaurantResultsData } from './restaurant-results.model';
@@ -232,6 +233,11 @@ export class RestaurantResultsComponent {
         }
         if (pay.levelAfter > pay.levelBefore) {
             lines.push(this.t('story.restaurant.results.levelUp', { level: pay.levelAfter }));
+            const opened: string[] = [];
+            for (let level = pay.levelBefore + 1; level <= pay.levelAfter; level++) opened.push(...levelUnlocks(level));
+            if (opened.length > 0) {
+                lines.push(this.t('story.restaurant.results.unlocked', { list: opened.map(key => this.t(key)).join(', ') }));
+            }
         }
         if (pay.newBest && pay.fresh) lines.push(this.t('story.restaurant.results.newBest'));
         if (pay.run?.newBestRun) lines.push(this.t('story.restaurant.results.newBestRun'));

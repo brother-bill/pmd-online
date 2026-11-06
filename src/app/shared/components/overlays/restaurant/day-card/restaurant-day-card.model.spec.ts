@@ -24,6 +24,18 @@ describe('dayCardOf (doc 45 §13.2)', () => {
         expect(card.tip).toBeNull();
     });
 
+    it('says which dishes day 1 orders when that is only part of the menu', () => {
+        const notes = dayCardOf(dayOne())!.notes;
+        expect(notes).toContainEqual({
+            key: 'story.restaurant.daycard.orders2',
+            params: { dish: 'story.restaurant.dish.apple_slices', dish2: 'story.restaurant.dish.sitrus_sizzle' },
+        });
+        // Day 5 orders the whole menu: no note.
+        const s = dayOne();
+        s.run!.day = 5;
+        expect(dayCardOf(s)!.notes.some(note => note.key.startsWith('story.restaurant.daycard.orders'))).toBe(false);
+    });
+
     it('tips the upgrade that answers the day until the team owns one', () => {
         const s = dayOne();
         s.run!.day = 7;

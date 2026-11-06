@@ -50,7 +50,7 @@ import { FURNITURE_LAYERS, FURNITURE_REGISTRY } from './shared/config/furniture-
 import { HOME_TIERS } from './shared/config/home.config';
 import { HUB_CAST, HUB_CHATTER, chatterLineKeys } from './shared/config/hub-chatter';
 import { QUICK_CHAT_GROUPS } from './shared/config/quick-chat.config';
-import { DAYS } from './shared/config/restaurant/days.config';
+import { DAY_MODIFIER_KINDS, DAYS } from './shared/config/restaurant/days.config';
 import {
     CAFE_COSMETICS,
     CAFE_COSMETIC_SLOTS,
@@ -517,6 +517,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.upgrade.*.desc': one(UPGRADE_IDS),
     'story.restaurant.day.*.title': one(DAYS.map(day => day.day)),
     'story.restaurant.day.*.rule': one(DAYS.map(day => day.day)),
+    'story.restaurant.daycard.orders*': one([1, 2, 3]),
+    'story.restaurant.coach.*': one(DAY_MODIFIER_KINDS),
     'story.restaurant.quest.*': one(QUEST_POOL.map(quest => quest.id)),
     'story.restaurant.reward.*': one(MILESTONES.map(milestone => milestone.id)),
     'story.restaurant.reward.accessory.*': one(MILESTONES.flatMap(milestone => milestone.accessories)),

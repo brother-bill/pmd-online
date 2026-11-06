@@ -123,7 +123,7 @@ import { createRadioLayer } from './radio';
 import { createCosmeticsLayer } from './cosmetics';
 import { createFxLayer } from './fx';
 import { runPlaylist } from './radio/radio-track';
-import { createModifiersLayer } from './modifiers';
+import { createDayCoachLayer, createModifiersLayer } from './modifiers';
 import {
     DEFAULT_PALETTE_DUNGEON,
     ROOM_CELL_PX,
@@ -1274,8 +1274,11 @@ export class RestaurantScene extends DistrictScene {
                 chefWears: index => this.chefWears(kitchen, index),
                 ownership: this.wardrobeOwnership,
             }),
-            // Spinda's coach (R20): the tutorial shift's one step at a time.
-            ...(this.tutorialShift ? [createTutorialLayer(context, this.tutorialCoach)] : []),
+            // Spinda's coach (R20): the tutorial shift's one step at a time; in
+            // a run, one card for each new mechanic as it first happens.
+            this.tutorialShift
+                ? createTutorialLayer(context, this.tutorialCoach)
+                : createDayCoachLayer(context, this.tutorialCoach),
         ];
     }
 
