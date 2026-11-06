@@ -36,6 +36,9 @@ export const ACT2_CAFE_CAST = {
     latias: { species: 'Latias', dexNo: 380 },
 } as const satisfies Record<string, SceneCastMember>;
 
+/** How far east of the café table's point Latias sits: just clear of its footprint. */
+export const CAFE_SEAT_DX = 36;
+
 export const ACT2_CAFE_DEX_NOS = Object.values(ACT2_CAFE_CAST).map(member => member.dexNo);
 
 const spinda = sceneLine('spinda');
@@ -97,7 +100,10 @@ export async function playCafeVisitor(ctx: CafeVisitorContext): Promise<void> {
     const door = ctx.cafeAt();
     const table = ctx.cafeTableAt();
     // Beside the table, facing it: a customer, not a statue in the doorway.
-    const seat = table ? { x: table.x + 18, y: table.y - 2 } : null;
+    // East of the table's solid footprint (the 48x40 collider north.json
+    // puts round it), so the stage seats her where asked rather than
+    // snapping her out of the wall (`district-cutscene-ground.spec.ts`).
+    const seat = table ? { x: table.x + CAFE_SEAT_DX, y: table.y - 2 } : null;
     try {
         // Depth 40 = the town NPC layer, above the map's "Above Player" tiles.
         const guest = seat

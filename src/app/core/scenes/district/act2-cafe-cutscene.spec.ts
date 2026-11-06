@@ -46,7 +46,7 @@ describe('A2-2a, a legendary customer (doc 68 §2.4)', () => {
     it('seats Latias, visible, beside the café table and says every line in order', async () => {
         const { ctx, said, stage, guest, restoreCamera } = harness({ spawns: true, table: { x: 768, y: 204 } });
         await playCafeVisitor(ctx);
-        expect(stage.spawn).toHaveBeenCalledWith('Latias', { x: 786, y: 202 }, expect.objectContaining({ facing: 'left' }));
+        expect(stage.spawn).toHaveBeenCalledWith('Latias', { x: 804, y: 202 }, expect.objectContaining({ facing: 'left' }));
         expect(said.map(line => line.text)).toEqual(everyKey());
         // She is a speaker with a face, never a narrator's voice from nowhere.
         expect(said.filter(line => line.text.includes('.latias.')).every(line => line.speaker?.name === 'Latias')).toBe(true);
