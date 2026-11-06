@@ -4070,8 +4070,17 @@ export const BALANCE = {
      * bubble, the particle's centre sits this far out from the bubble's edge.
      */
     emoteParticleReachPx: 32,
-    /** Portrait size in world px inside the bubble. The source art is 40×40. */
-    emotePortraitWorldPx: 40,
+    /**
+     * How big a portrait reaction draws against its source's 1:1 on the
+     * screen (owner 2026-11-06: "a bit smaller … roughly 15–25% smaller,
+     * not drastically, and still crisp at pixel scale"). A target, not the
+     * drawn ratio: `emotePortraitWorldPx` snaps it to a whole or half
+     * device pixel per source pixel under the live camera: where the 1:1
+     * draws a source pixel as 3 device px (the square's zoom 3 at render
+     * scale 1) it draws 2.5 (17% off), where it draws 2 it draws 1.5 (25%
+     * off), and where it draws 4 it draws 3 (25% off).
+     */
+    emotePortraitScale: 0.8,
     // ─── Ambient hub chatter (doc 20 §5) ───
     /**
      * How close the player must be to EVERY speaker of an entry before it can

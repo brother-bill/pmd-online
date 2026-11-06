@@ -61,7 +61,7 @@ export class ChatBubbleManager {
      * Show (or replace) the bubble for a speaker key ('self' or a peer id).
      *
      * `iconKey` is the portrait-reaction seam (doc 23 §11.1): hand it a
-     * loaded texture and the frame holds a 40x40 portrait instead of text.
+     * loaded texture and the frame holds the portrait (`emotePortraitWorldPx`) instead of text.
      * The text is still passed, and is still what the bubble falls back to
      * when the texture is not in the scene.
      *

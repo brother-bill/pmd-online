@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { BALANCE } from '../../config/balance.config';
+import { emotePortraitIcon } from '../emote/emote-portrait';
 import { getEmoteDef } from '../../config/emote-registry';
 import { createSpeechBubble } from '../canvas-text/speech-bubble';
 import { createSceneEmoteStage } from '../emote/scene-emote-stage';
@@ -82,7 +82,7 @@ export class SceneChatLayer {
                     // Portrait reactions (doc 23 §11.1). A key the scene has
                     // not loaded simply falls back to the text.
                     ...(iconKey
-                        ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
+                        ? { icon: emotePortraitIcon(iconKey) }
                         : {}),
                 }));
         this.bubbles = new ChatBubbleManager(scene, create, key => {

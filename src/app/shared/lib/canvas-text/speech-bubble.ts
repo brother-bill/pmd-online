@@ -200,12 +200,14 @@ export interface SpeechBubbleOptions {
      * an emote is its name — so a portrait that 404s is a named bubble
      * rather than an empty frame.
      *
-     * `sizeWorldPx` is a whole world pixel by the same argument as every
-     * other length in this file, and the image is placed at an integer
-     * scale of its source: SpriteCollab portraits are 40×40, so at 40 world
-     * px it is 1:1 and never resampled.
+     * `sizeWorldPx` is the image's side in world px: a number, or a rule
+     * given the live camera's device px per world px (zoom x render scale),
+     * re-asked whenever that moves. A rule is how an image keeps a crisp
+     * scale of its SOURCE on the screen rather than in the world: the emote
+     * portrait (`emotePortraitWorldPx`) asks for a whole or half device
+     * pixel per source pixel, a little under its 1:1.
      */
-    icon?: { key: string; sizeWorldPx: number };
+    icon?: { key: string; sizeWorldPx: number | ((devicePxPerWorldPx: number) => number) };
 }
 
 /**
@@ -368,6 +370,8 @@ interface BubbleSizing {
     unit: number;
     wrapWidthPx: number;
     textScale: number;
+    /** The icon's side in world px, when the bubble draws one. */
+    iconWorldPx: number;
 }
 
 export function createSpeechBubble(
@@ -385,11 +389,13 @@ export function createSpeechBubble(
      */
     const sizingFor = (camera: LiveCamera): BubbleSizing => {
         if (hasIcon) {
+            const side = options.icon!.sizeWorldPx;
             return {
                 sizeWorldPx: options.textSizeWorldPx,
                 unit: 1,
                 wrapWidthPx: maxWidthPx,
                 textScale: camera.textScale,
+                iconWorldPx: typeof side === 'function' ? side(camera.zoom * camera.renderScale.x) : side,
             };
         }
         const size = screenTextSize({
@@ -409,6 +415,7 @@ export function createSpeechBubble(
                 PADDING_X * 2 * size.unit,
             ),
             textScale: camera.textScale,
+            iconWorldPx: 0,
         };
     };
 
@@ -433,7 +440,7 @@ export function createSpeechBubble(
               wordWrap: { width: sizing.wrapWidthPx / raster.scale },
               align: 'center',
           }).setOrigin(0.5, 1);
-    if (icon) icon.setDisplaySize(options.icon!.sizeWorldPx, options.icon!.sizeWorldPx);
+    if (icon) icon.setDisplaySize(sizing.iconWorldPx, sizing.iconWorldPx);
 
     // Origin (0,0) of the container = the tail tip; the box floats above it
     const graphics = scene.add.graphics();
@@ -450,12 +457,12 @@ export function createSpeechBubble(
     /** Measure the content and draw the frame around it, all in whole world px. */
     const layout = (): void => {
         const unit = sizing.unit;
-        const contentW = icon ? options.icon!.sizeWorldPx : label!.width * raster.scale;
+        const contentW = icon ? sizing.iconWorldPx : label!.width * raster.scale;
         // (10): the text's INK, not its font box — an emoji's box carries
         // its colour font's transparent margin, unevenly.
         const ink = label ? textInkRows(label) : null;
         const contentH = icon
-            ? options.icon!.sizeWorldPx
+            ? sizing.iconWorldPx
             : (ink ? ink.bottom - ink.top : label!.height) * raster.scaleY;
         boxWUnits = evenCeil(contentW / unit + PADDING_X * 2);
         boxHUnits = Math.ceil(contentH / unit + PADDING_Y * 2);
@@ -520,6 +527,8 @@ export function createSpeechBubble(
             label.setScale(raster.scale, raster.scaleY);
             noteWorldTextRaster(label, zoom, sizing.sizeWorldPx, raster);
         }
+        // An icon sized by a rule follows the new density too.
+        icon?.setDisplaySize(sizing.iconWorldPx, sizing.iconWorldPx);
         layout();
     };
 
@@ -574,7 +583,8 @@ export function createSpeechBubble(
                 camera.renderScale.y !== renderScale.y ||
                 nextSizing.sizeWorldPx !== sizing.sizeWorldPx ||
                 nextSizing.unit !== sizing.unit ||
-                nextSizing.wrapWidthPx !== sizing.wrapWidthPx
+                nextSizing.wrapWidthPx !== sizing.wrapWidthPx ||
+                nextSizing.iconWorldPx !== sizing.iconWorldPx
             ) {
                 reraster(camera, nextSizing);
             } else {
