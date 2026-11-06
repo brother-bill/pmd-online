@@ -7876,6 +7876,20 @@
                     "turnedAway": "The queue is full: {{count}} turned away at the door."
                 }
             },
+            "ambience": {
+                "remark": {
+                    "smell": "Smells good!",
+                    "hungry": "So hungry...",
+                    "dots": "...",
+                    "yum": "Yum!",
+                    "mmm": "Mmm!",
+                    "tasty": "Delicious!",
+                    "cozy": "So cozy.",
+                    "again": "Let's come back!",
+                    "happy": "Hehe!",
+                    "wow": "Wow!"
+                }
+            },
             "station": {
                 "crate": "Crate",
                 "crateOf": "Crate: {{item}}",

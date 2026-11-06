@@ -1509,7 +1509,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 // one to draw a second coat raced the brother at the next
                 // counter — one of the two Kecleons came up wrong or blank
                 // whenever their loads overlapped (owner report 2026-10-04).
-                { animations: HUB_STATION_ANIMATIONS, shiny: station.shiny, variantId: station.npcVariant },
+                { animations: station.keeperAnimations ?? HUB_STATION_ANIMATIONS, shiny: station.shiny, variantId: station.npcVariant },
             );
             if (!manager || !currentVisit() || !this.scene.isActive()) return;
             const driver = new PMDAnimationDriver(this, manager);

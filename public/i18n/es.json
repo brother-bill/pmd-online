@@ -6062,6 +6062,20 @@
                     "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
                 }
             },
+            "ambience": {
+                "remark": {
+                    "smell": "¡Qué bien huele!",
+                    "hungry": "Qué hambre...",
+                    "dots": "...",
+                    "yum": "¡Ñam!",
+                    "mmm": "¡Mmm!",
+                    "tasty": "¡Delicioso!",
+                    "cozy": "Qué acogedor.",
+                    "again": "¡Hay que volver!",
+                    "happy": "¡Jeje!",
+                    "wow": "¡Guau!"
+                }
+            },
             "station": {
                 "crate": "Caja",
                 "crateOf": "Caja: {{item}}",

@@ -4856,6 +4856,50 @@ export const BALANCE = {
         threeStarDaysForPartyHat: 3,
         /** "Survive day 5" — the bow tie's milestone (§16.4). */
         surviveDayForBowTie: 5,
+
+        // ── the idle café (owner 2026-11-06) — ambience outside a shift, never scored ──
+        ambience: {
+            /** Distinct species in one visit's crowd (the shift's own pick, `customerSpecies`, cut down): a phone loads four sheets, not six. */
+            castSize: 4,
+            /** Guests in the room at once, by the hub clock's phase (`LightingPhase`): a few by day, one at night. */
+            maxGuests: { dawn: 2, morning: 3, day: 4, evening: 4, dusk: 3, night: 1 },
+            /** Seconds between one party walking in and the next, before the phase's stretch. */
+            arrivalGapSeconds: [5, 14],
+            /** The gap's stretch by phase: the night is slow as well as thin. */
+            arrivalGapMult: { dawn: 1.5, morning: 1, day: 1, evening: 1, dusk: 1.5, night: 2.5 },
+            /** The first party after walking in (or after a shift), when the room is not already prefilled to its cap. */
+            firstArrivalSeconds: [1, 4],
+            /** Parties already sat down when you walk in, at most — and never past half the phase's cap. */
+            prefillParties: 2,
+            /** A seated party's beats: the order bubble, the wait for the plate, the meal, a moment after. */
+            orderSeconds: [2.5, 4],
+            waitSeconds: [2, 5],
+            eatSeconds: [8, 14],
+            lingerSeconds: [2, 6],
+            /** Chance a seated guest says or emotes something, per second, while nothing else is over their head. */
+            remarkPerSecond: 0.08,
+            /** How long a remark's bubble stays up. */
+            remarkSeconds: 2.5,
+            /** Spinda's rounds behind the counter while nobody is cooking. */
+            spinda: {
+                strollPxPerSecond: 40,
+                /** At a station in the kitchen. */
+                restSeconds: [3, 7],
+                /** At her post in the dining room, where the café's walk-up has always stood. */
+                postSeconds: [6, 12],
+                /** After a stop in the kitchen, the chance her next stop is her post. */
+                homeChance: 0.4,
+                /** She holds still while the walker is this close (world px), so she is never a moving target. */
+                playerNearPx: 72,
+            },
+            /** Guests stepping in and out of the café's front door on the Guild Grounds. */
+            street: {
+                gapSeconds: [7, 18],
+                walkPxPerSecond: 40,
+                /** The fade in at the lane's far end, and out through the door. */
+                fadeMs: 450,
+            },
+        },
     },
     /**
      * Stadium synchronization over the party room (doc 26 §10.6). Every
