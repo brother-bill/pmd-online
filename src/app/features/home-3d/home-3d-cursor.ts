@@ -4,7 +4,7 @@ import { HOME_3D } from '../../shared/config/home-3d.config';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
 import type { Home3dImageArt } from './home-3d-art';
 import { home3dShell, type Home3dCells, type Home3dCursorRect, type Home3dPiece, type Home3dRoomShape } from './home-3d-layout';
-import { home3dPieceMesh, type Home3dTextureSource } from './home-3d-room';
+import { home3dPieceMesh, home3dTurnKey, type Home3dTextureSource } from './home-3d-room';
 
 /** What the cursor shows: the editor's cursor, footprint and verdict, and the piece in hand. */
 export interface Home3dCursorState {
@@ -143,7 +143,7 @@ export class Home3dCursor {
         const ghost = state?.ghost ?? null;
         // A box turns its vertices; a turnaround selects a different strip
         // frame. Both need a new ghost even with a square footprint.
-        const turn = ghost && (ghost.piece.kind === 'box' || ghost.piece.kind === 'turnaround') ? `:r${ghost.piece.rot}` : '';
+        const turn = ghost ? home3dTurnKey(ghost.piece) : '';
         const key = ghost ? `${ghost.piece.furnitureId}:${ghost.piece.kind}:${ghost.piece.w}x${ghost.piece.h}:${ghost.piece.flipX}${turn}` : '';
         if (key !== this.ghostKey) {
             if (this.ghost) disposeObject(this.ghost);
@@ -166,6 +166,7 @@ export class Home3dCursor {
         if (contact) {
             this.shadow.position.set(contact.x, HOME_3D.floorLift.shadow, contact.z);
             this.shadow.scale.set(contact.w, 1, contact.d);
+            this.shadow.rotation.y = contact.yaw ?? 0;
         }
         this.fill.visible = state !== null && this.ghostPiece !== null;
         this.fill.material = state?.valid === false ? this.blockedMaterial : this.fitsMaterial;

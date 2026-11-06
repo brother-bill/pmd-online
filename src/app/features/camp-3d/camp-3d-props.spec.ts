@@ -346,7 +346,29 @@ describe('the camp\'s model slots (#3303, steps 5 and 6)', () => {
             y: flatHeight,
             z: (FLAT_YARD_ORIGIN.y + (bench.y + 1) * CELL_PX) * field.worldPerPx,
             rot: 1,
+            heading: 90,
         });
+    });
+
+    it('stands a slot off the grid on the middle of its turned box, and turns its model by the heading (doc 73 H3)', async () => {
+        const field = campTestField();
+        // 30° turns the 2×1 bench's box out to 2.25 × 1.875 tiles (`footprintSize`), so its middle is (4.625, 5.1875).
+        const free: PlacedItem = { ...item('bench', 3.5, 4.25), instanceId: 'bench-free', rot: 0, heading: 30 };
+        const yard: RoomLayout = { ...YARD, placed: [...YARD.placed, free] };
+        const entry = camp3dYardPieces(yard, FLAT_YARD_ORIGIN, field, { defs }).find(each => each.piece.instanceId === free.instanceId)!;
+        expect(entry.model).toEqual({
+            id: 'bench',
+            x: (FLAT_YARD_ORIGIN.x + 4.625 * CELL_PX) * field.worldPerPx,
+            y: flatHeight,
+            z: (FLAT_YARD_ORIGIN.y + 5.1875 * CELL_PX) * field.worldPerPx,
+            rot: 0,
+            heading: 30,
+        });
+        const props = new Camp3dProps(facts({ yard }), field, textures(), { sheets, gardenDay: DAY, defs, models: modelSource({ bench: () => fakeModel(3) }) });
+        await settle();
+        const model = props.modelObjects().find(object => object.userData['instanceId'] === free.instanceId)!;
+        expect(model.rotation.y).toBeCloseTo(-Math.PI / 6, 12);
+        props.dispose();
     });
 
     it('asks for every slot and keeps today\'s drawing while each is a placeholder', async () => {

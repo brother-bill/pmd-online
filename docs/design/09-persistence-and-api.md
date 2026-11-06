@@ -36,6 +36,13 @@ Extend `database.schema.ts` (today: `quizAnswers` only):
 | `pmdFurnitureTransfers` | in-flight furniture moves between bag/storage and the home (doc 22 §5.4) — local-only |
 | `pmdTrades` | the player-trade ledger (doc 54 §4.1) — local-only |
 | `quizAnswers` | (exists) raw quiz answers |
+| `pmdInstall` (singleton doc) | this install's random id, posted to api-time once (#3524) — local-only |
+
+(2026-11-06: fifteen with `pmdInstall`. [Doc 74](74-save-collection-merge.md)
+proposes folding the six local-only rows above, the four ledgers,
+`pmdInstall` and `quizAnswers`, into one `pmdLocal` collection, so the save
+opens within rxdb 17's free-tier cap of 13. Draft until the operator
+approves it; this table is today's until it lands.)
 
 The database is opened ONLY through `openSaveDatabase`
 (`core/services/database/open-save-database.ts:252`, called from

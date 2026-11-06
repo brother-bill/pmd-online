@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 
 import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
-import { HOME_3D_MODEL_GRADE, home3dModelSpots, home3dStandModel } from './home-3d-models';
-import { home3dPieces, home3dShell } from './home-3d-layout';
-import { Home3dRoom, type Home3dModelSource } from './home-3d-room';
+import { HOME_3D_MODEL_GRADE, home3dModelKey, home3dModelSpots, home3dStandModel } from './home-3d-models';
+import { home3dPiece, home3dPieces, home3dShell, type Home3dBox } from './home-3d-layout';
+import { Home3dRoom, home3dTurnKey, type Home3dModelSource } from './home-3d-room';
 
 const bed: PlacedItem = { instanceId: 'bed-1', furnitureId: 'bed', x: 1, y: 1, rot: 0, layer: 'object' };
 const ROOM: RoomLayout = { id: 'main', w: 8, h: 6, placed: [bed] };
@@ -76,7 +76,7 @@ describe('room furniture as 3D models', () => {
     it('grades the chair to the table it stands with, setting (not compounding) its shared material', () => {
         const material = new THREE.MeshStandardMaterial();
         const chair = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material);
-        const spot = { instanceId: 'c', modelId: 'chair_wood', x: 0, z: 0, w: 1, d: 1, rot: 0, maxH: 1 };
+        const spot = { instanceId: 'c', modelId: 'chair_wood', x: 0, z: 0, w: 1, d: 1, rot: 0, heading: 0, maxH: 1 };
         home3dStandModel(chair, spot);
         home3dStandModel(chair, { ...spot, instanceId: 'c2' });
         expect(material.color.toArray()).toEqual([...HOME_3D_MODEL_GRADE['chair_wood']!]);
@@ -91,6 +91,55 @@ describe('room furniture as 3D models', () => {
         await settle();
         expect(room.modelled()).toEqual([]);
         expect((room.standingPieces().get('bed-1')!.material as THREE.Material).visible).toBe(true);
+        room.dispose();
+    });
+});
+
+describe('3D pieces off the grid (doc 73 H3)', () => {
+    it('stands a model at its float anchor on the middle of its turned box, turned by the heading, keyed by it', () => {
+        // 30° turns the 2×3 bed's box out to 3.25 × 3.625 tiles.
+        const free: PlacedItem = { ...bed, x: 1.5, y: 1.25, rot: 0, heading: 30 };
+        const room: RoomLayout = { ...ROOM, placed: [free] };
+        const [spot] = home3dModelSpots(room);
+        const grid = home3dShell(room).grid;
+        expect(spot.x).toBeCloseTo((1.5 + 3.25 / 2 - grid.w / 2) * grid.cellWorld, 12);
+        expect(spot.z).toBeCloseTo((1.25 + 3.625 / 2 - grid.h / 2) * grid.cellWorld, 12);
+        expect(spot.w).toBeCloseTo(3.25 * grid.cellWorld, 12);
+        expect([spot.rot, spot.heading]).toEqual([0, 30]);
+        expect(home3dModelKey(spot)).toBe(`bed-1@${spot.x},${spot.z}:r0h30`);
+        const holder = home3dStandModel(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()), spot);
+        expect(holder.children[0].rotation.y).toBeCloseTo(-Math.PI / 6, 12);
+    });
+
+    it('keys a quarter-turn as it always was, with a heading or without', () => {
+        const [plain] = home3dModelSpots({ ...ROOM, placed: [{ ...bed, rot: 1 }] });
+        const [headed] = home3dModelSpots({ ...ROOM, placed: [{ ...bed, rot: 1, heading: 90 }] });
+        expect(home3dModelKey(plain)).toBe(`bed-1@${plain.x},${plain.z}:r1`);
+        expect(home3dModelKey(headed)).toBe(home3dModelKey(plain));
+        expect(home3dStandModel(new THREE.Group(), plain).children[0].rotation.y).toBe(-Math.PI / 2);
+    });
+
+    it('turns a box\'s shadow with it, and draws it anew when only its heading changes', () => {
+        const shelf: PlacedItem = { instanceId: 'shelf-1', furnitureId: 'bookcase_wide', x: 2, y: 2, rot: 0, layer: 'object' };
+        const at = (heading?: number): RoomLayout => ({ ...ROOM, placed: [{ ...shelf, ...(heading === undefined ? {} : { heading }) }] });
+        const square = home3dPiece(at(), shelf) as Home3dBox;
+        expect(square.kind).toBe('box');
+        expect(home3dTurnKey(square)).toBe(':r0');
+        expect(home3dTurnKey(home3dPiece(at(0), shelf)!)).toBe(':r0');
+        const room = new Home3dRoom(home3dShell(at(20)), home3dPieces(at(20)), {
+            floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null,
+        }, { load: () => Promise.reject(new Error('no art in this spec')) });
+        const shadows = () => room.group.getObjectByName('home-3d-shadows')!.children;
+        expect(shadows()).toHaveLength(1);
+        expect(shadows()[0].rotation.z).toBeCloseTo(-Math.PI / 9, 12);
+        const before = room.standingPieces().get('shelf-1');
+        room.sync(home3dPieces(at(25)));
+        expect(room.standingPieces().get('shelf-1')).not.toBe(before);
+        expect(shadows()).toHaveLength(1);
+        expect(shadows()[0].rotation.z).toBeCloseTo(-(25 * Math.PI) / 180, 12);
+        // Square to the grid again: no yaw at all, as before doc 73.
+        room.sync(home3dPieces(at()));
+        expect(shadows()[0].rotation.z).toBe(0);
         room.dispose();
     });
 });

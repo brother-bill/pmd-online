@@ -1,7 +1,7 @@
 import { FURNITURE_REGISTRY, getFurnitureDef } from '../../config/furniture-registry';
 import { WEEDS_FURNITURE_ID, isFlowerRow } from '../../config/flower-genetics';
 import { CROPS } from '../../config/crops.config';
-import { headingPose, isGardenPiece, placementCoord, quantizeTile } from './placement-pose';
+import { headingPose, isGardenPiece, placementCoord, quantizeTile, snapPlacementCoord } from './placement-pose';
 
 describe('placement pose (doc 73 §3, §5 H1)', () => {
     it('puts a coordinate on the 1/16-tile quantum, whole tiles untouched', () => {
@@ -58,5 +58,17 @@ describe('placement pose (doc 73 §3, §5 H1)', () => {
         const bed = { ...getFurnitureDef('flowers_town_1')!, rotations: 4 as const };
         expect(headingPose(bed, 100)).toEqual({ rot: 1, heading: 90 });
         expect(headingPose(getFurnitureDef('flowers_town_1')!, 30)).toEqual({ rot: 0, heading: 0 });
+    });
+});
+
+describe('a pointed coordinate under the editor\'s mode (doc 73 §6, H3)', () => {
+    it('snaps to the cell it is in, or to the 1/16 step it is in under Free, and the two agree on the cell', () => {
+        expect(snapPlacementCoord(3.3, 'snap')).toBe(3);
+        expect(snapPlacementCoord(3.3, 'free')).toBe(3.25);
+        expect(snapPlacementCoord(4.6, 'free')).toBe(4.5625);
+        expect(snapPlacementCoord(-0.2, 'snap')).toBe(-1);
+        expect(Object.is(snapPlacementCoord(-0, 'free'), 0)).toBe(true);
+        for (let v = -2; v < 6; v += 0.37) expect(Math.floor(snapPlacementCoord(v, 'free'))).toBe(snapPlacementCoord(v, 'snap'));
+        for (let n = 0; n < 16; n++) expect(snapPlacementCoord(n, 'free')).toBe(n);
     });
 });
