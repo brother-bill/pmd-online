@@ -15,6 +15,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import type { UnstuckReport } from '../../../lib/dungeon/turn-system/unstuck';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * The ground (Tab) menu's half of the 2026-10-06 co-op ticket:
@@ -51,10 +52,7 @@ function render(opts: { canRest?: boolean } = {}) {
                 instant: (key: string, params?: Record<string, unknown>) =>
                     params ? `${key} ${JSON.stringify(params)}` : key,
             } },
-            { provide: LibGamepadService, useValue: {
-                registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
-                analog: () => new Subject(),
-            } },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
     const actions = TestBed.inject(DungeonActionService);

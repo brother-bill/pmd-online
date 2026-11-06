@@ -13,6 +13,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * Friendly-fire warnings in the ground menu (doc 07 §3.5; was
@@ -70,10 +71,7 @@ function render(inBlast: number, answer: boolean) {
             { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
-            { provide: LibGamepadService, useValue: {
-                registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
-                analog: () => new Subject(),
-            } },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);

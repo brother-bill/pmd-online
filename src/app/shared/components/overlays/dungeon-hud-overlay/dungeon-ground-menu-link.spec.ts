@@ -16,6 +16,7 @@ import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon
 import { LINK_BOX_ITEM_ID } from '../../../config/item-registry';
 import { BALANCE } from '../../../config/balance.config';
 import { AppEvents, EventBus } from '../../../events';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * The Link Moves page, and what a link COSTS (owner, 2026-09-22): "shouldn't
@@ -81,10 +82,7 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
             // Keys come back as themselves, so an assertion names the key the
             // UI asked for rather than a sentence en.json could reword.
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
-            { provide: LibGamepadService, useValue: {
-                registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
-                analog: () => new Subject(),
-            } },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);

@@ -23,6 +23,7 @@ import { INPUT_ACTIONS } from '../../../config/input-bindings.config';
 import { BALANCE } from '../../../config/balance.config';
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * Paging the dungeon bag, and Right never confirming (owner playtest
@@ -103,15 +104,7 @@ function render(items: readonly string[] = ITEMS) {
                         ),
                 },
             },
-            {
-                provide: LibGamepadService,
-                useValue: {
-                    registerAction: vi.fn(),
-                    unregisterAction: vi.fn(),
-                    buttonEvents: () => pad,
-                    analog: () => analog,
-                },
-            },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad, analog }) },
         ],
     });
     const store = TestBed.inject(DungeonTurnStore);

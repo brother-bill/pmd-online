@@ -1,3 +1,5 @@
+import { vi, type Mock } from 'vitest';
+import { Subject, type Observable } from 'rxjs';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import type { DialogPageInputService } from '../app/core/services/input/dialog-page-input.service';
 
@@ -39,4 +41,38 @@ export function pullPageTrigger(pages: DialogPageInputService, direction: 1 | -1
     const trigger = direction === 1 ? LibGamepadButton.RT : LibGamepadButton.LT;
     pages.sample(fakeGamepad({ [trigger]: 1 }), 0);
     pages.sample(fakeGamepad(), 0);
+}
+
+/** What {@link fakeGamepadService} hands a spec's `useValue`. */
+export interface FakeGamepadService {
+    registerAction: Mock;
+    unregisterAction: Mock;
+    armConfirmGrace: Mock;
+    buttonEvents(): Observable<unknown>;
+    analog(): Observable<unknown>;
+}
+
+/**
+ * `LibGamepadService` as a spec provides it (`useValue`) when the subject
+ * renders a `lib-game-menu` — the ground menu does — and drives it through
+ * named actions: push `{ type: 'down', action }` into `buttonEvents`, and
+ * `LibAnalogState`s into `analog` for a stick. Both default to a silent
+ * stream.
+ *
+ * It carries every member the menu calls, `armConfirmGrace` included (the
+ * menu arms it on mount and on every options swap), so a spec never meets
+ * `this.gamepad.armConfirmGrace is not a function` after the lib grows one.
+ * A member the menu starts calling goes HERE, not into each spec.
+ */
+export function fakeGamepadService({
+    buttonEvents = new Subject<never>(),
+    analog = new Subject<never>(),
+}: { buttonEvents?: Observable<unknown>; analog?: Observable<unknown> } = {}): FakeGamepadService {
+    return {
+        registerAction: vi.fn(),
+        unregisterAction: vi.fn(),
+        armConfirmGrace: vi.fn(),
+        buttonEvents: () => buttonEvents,
+        analog: () => analog,
+    };
 }

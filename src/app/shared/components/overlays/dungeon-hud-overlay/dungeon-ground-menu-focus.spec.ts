@@ -16,6 +16,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { enNode } from '../../../../../testing/en-pack';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * The ground menu's cursor IS DOM focus (2026-11-01 consolidation audit).
@@ -76,15 +77,7 @@ async function render() {
             // Solo: the Party page lists no online teammates.
             { provide: PartySessionService, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
-            {
-                provide: LibGamepadService,
-                useValue: {
-                    registerAction: vi.fn(),
-                    unregisterAction: vi.fn(),
-                    buttonEvents: () => pad,
-                    analog: () => new Subject(),
-                },
-            },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
     const store = TestBed.inject(DungeonTurnStore);

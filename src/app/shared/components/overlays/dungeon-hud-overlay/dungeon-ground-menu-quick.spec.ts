@@ -3,7 +3,6 @@ vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
@@ -14,6 +13,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * The bottom bar's doors into the ground menu (doc 69 §3 [I] [J], ticket
@@ -46,15 +46,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void, di
                         ),
                 },
             },
-            {
-                provide: LibGamepadService,
-                useValue: {
-                    registerAction: vi.fn(),
-                    unregisterAction: vi.fn(),
-                    buttonEvents: () => new Subject(),
-                    analog: () => new Subject(),
-                },
-            },
+            { provide: LibGamepadService, useValue: fakeGamepadService() },
         ],
     });
     const store = TestBed.inject(DungeonTurnStore);
