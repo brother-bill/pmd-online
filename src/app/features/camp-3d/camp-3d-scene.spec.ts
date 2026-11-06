@@ -12,7 +12,7 @@ import { plantedFlower } from '../../shared/lib/home/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
-import { MODEL_REGISTRY, type ModelRow } from '../../shared/config/model-registry';
+import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, sceneryModelId, type ModelRow } from '../../shared/config/model-registry';
 import type { ModelParser } from '../../shared/lib/three/pmd-model-library';
 import { ObjectFrameType } from '../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
@@ -568,6 +568,32 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
             scene.setGraphics(graphicsForQuality(quality));
             expect(passes(three, hidden, graphicsForQuality(quality)), quality).toEqual(CAMP_3D.drawBudget[quality]);
         }
+        scene.dispose();
+    });
+
+    it('keeps the scenery to one draw a kind: every Forest piece shipped adds one call a kind, not one a piece', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const sceneryKinds = CAMP_SCENERY_KINDS.forest.map(kind => sceneryModelId(kind));
+        const fullest = fullestYard();
+        const { scene, three } = build({
+            yard: fullest, frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world,
+            models: { registry: registryWith(...sceneryKinds), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await scene.propsSettled();
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        const shown = { full: 30, light: 22 };
+        for (const quality of ['full', 'light'] as const) {
+            scene.setGraphics(graphicsForQuality(quality));
+            await vi.waitFor(() => expect(scene.counts().scenery).toEqual({ placed: 30, shown: shown[quality], models: 30, kinds: 15 }));
+            const budget = CAMP_3D.drawBudget[quality];
+            const scenery = CAMP_3D.sceneryDrawBudget[quality];
+            expect(passes(three, hidden, graphicsForQuality(quality)), quality).toEqual({
+                main: budget.main + scenery.main, shadow: budget.shadow + scenery.shadow, ao: budget.ao + scenery.ao,
+            });
+        }
+        // One call a kind, never one a piece.
+        expect(CAMP_3D.sceneryDrawBudget.full.main).toBe(CAMP_SCENERY_KINDS.forest.length);
         scene.dispose();
     });
 
