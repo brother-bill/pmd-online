@@ -143,7 +143,7 @@ export class FakeHomeSave {
  * actions fires both of them here exactly as it does in the browser.
  */
 export class FakeEditorPad {
-    readonly events = new Subject<{ type: string; action: string }>();
+    readonly events = new Subject<{ type: string; action: string; button: number }>();
     readonly registered = new Map<string, number[]>();
 
     registerAction(action: string, mapping: { gamepad?: { buttons?: number[] } }): void {
@@ -167,13 +167,13 @@ export class FakeEditorPad {
     /** Down only — and again, for the service's auto-repeat of a held button. */
     hold(button: number): void {
         for (const [action, buttons] of [...this.registered]) {
-            if (buttons.includes(button)) this.events.next({ type: 'down', action });
+            if (buttons.includes(button)) this.events.next({ type: 'down', action, button });
         }
     }
 
     release(button: number): void {
         for (const [action, buttons] of [...this.registered]) {
-            if (buttons.includes(button)) this.events.next({ type: 'up', action });
+            if (buttons.includes(button)) this.events.next({ type: 'up', action, button });
         }
     }
 }

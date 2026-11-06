@@ -576,6 +576,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
         expect(seen['cursor']).toEqual([
             '↑↓←→ Move',
             'Enter Lift',
+            'G Free placement',
             'Del Put away',
             'Backspace Undo',
             'H Next room',
@@ -590,6 +591,7 @@ describe('HomeEditorComponent — "how to decorate?" (playtest 2026-09-12)', () 
             '↑↓←→ Move',
             'Enter Place',
             'R Rotate',
+            'G Free placement',
             'Del Put away',
             'Backspace Undo',
             'H Next room',
@@ -2244,5 +2246,91 @@ describe('HomeEditorComponent — my friend plot by keyboard alone (doc 22 §6.4
         await vi.waitFor(() => expect(ui.store.room()!.placed).toHaveLength(1));
         // Nothing left the storeroom: placing on a deed transfers nothing.
         expect(await ui.save.getStorage()).toEqual([{ itemId: 'crate', qty: 1, lockedQty: 0 }]);
+    });
+});
+
+describe('HomeEditorComponent — Free placement (doc 73 §6, H2)', () => {
+    const freeButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('.actions .action.free')!;
+
+    it('G, R3 and the HUD toggle all switch it, each said out loud', async () => {
+        const ui = await setup([{ itemId: 'crate', qty: 1 }]);
+        const root: HTMLElement = ui.fixture.nativeElement;
+        expect(ui.store.freePlacement()).toBe(false);
+        expect(freeButton(root).getAttribute('aria-pressed')).toBe('false');
+
+        const key = ui.press('g');
+        expect(key.defaultPrevented).toBe(true);
+        expect(ui.store.freePlacement()).toBe(true);
+        expect(ui.store.announcement()?.key).toBe('story.home.editor.free-on');
+        expect(freeButton(root).getAttribute('aria-pressed')).toBe('true');
+
+        ui.pad.press(LibGamepadButton.R3);
+        ui.fixture.detectChanges();
+        expect(ui.store.freePlacement()).toBe(false);
+        expect(ui.store.announcement()?.key).toBe('story.home.editor.free-off');
+
+        freeButton(root).click();
+        ui.fixture.detectChanges();
+        expect(ui.store.freePlacement()).toBe(true);
+        expect(freeButton(root).getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('is a libGameBtn that names its key, for the pointer and for assistive tech', async () => {
+        const ui = await setup();
+        const button = freeButton(ui.fixture.nativeElement);
+        expect(button.classList).toContain('lib-game-btn');
+        expect(button.getAttribute('aria-keyshortcuts')).toBe('G');
+        expect(button.querySelector('.glyph')?.textContent?.trim()).toBe('G');
+        expect(button.textContent).toContain('story.home.editor.action.free');
+    });
+
+    it('a remap reaches all three routes', async () => {
+        const ui = await setup([], {
+            remap: bindings => {
+                bindings.setBinding(INPUT_ACTIONS.HOME_FREE, { keys: ['n'], buttons: [LibGamepadButton.L3] });
+            },
+        });
+        ui.press('g');
+        expect(ui.store.freePlacement()).toBe(false);
+        ui.press('n');
+        expect(ui.store.freePlacement()).toBe(true);
+        ui.pad.press(LibGamepadButton.R3);
+        expect(ui.store.freePlacement()).toBe(true);
+        expect(ui.pad.registered.get(INPUT_ACTIONS.HOME_FREE)).toEqual([LibGamepadButton.L3]);
+        expect(freeButton(ui.fixture.nativeElement).getAttribute('aria-keyshortcuts')).toBe('N');
+    });
+
+    it('nudges with the arrows while a piece is in hand, and shows its heading', async () => {
+        const ui = await setup([{ itemId: 'crate', qty: 1 }]);
+        const root: HTMLElement = ui.fixture.nativeElement;
+        ui.press('g');
+        ui.store.select('crate');
+        ui.store.setCursor({ x: 2, y: 2 });
+        ui.fixture.componentInstance['showPane']('cursor');
+        ui.fixture.detectChanges();
+        expect(root.querySelector('.cursor-pane .heading')?.textContent).toContain('story.home.editor.heading');
+        ui.press('ArrowRight');
+        expect(ui.store.cursor()).toEqual({ x: 2 + BALANCE.homeFreeNudgeTiles, y: 2 });
+        ui.press('r');
+        expect(ui.store.heldHeading()).toBe(BALANCE.homeFreeTurnDegrees);
+        expect(legendOf(root)).toContain('G story.home.editor.action.free');
+        ui.store.cancelHeld();
+        ui.fixture.detectChanges();
+        expect(root.querySelector('.cursor-pane .heading')).toBeNull();
+    });
+
+    it('docked in 3D, R3 stays the camera recentre and the toggle names only its key there', async () => {
+        const ui = await setup();
+        ui.fixture.componentRef.setInput('docked', true);
+        ui.fixture.detectChanges();
+        const component = ui.fixture.componentInstance;
+        expect(component['dispatch'](INPUT_ACTIONS.HOME_FREE, 'pad', LibGamepadButton.R3)).toBe(false);
+        expect(ui.store.freePlacement()).toBe(false);
+        expect(component['dispatch'](INPUT_ACTIONS.HOME_FREE, 'key')).toBe(true);
+        expect(ui.store.freePlacement()).toBe(true);
+        TestBed.inject(InputDeviceService).use('gamepad');
+        ui.fixture.detectChanges();
+        expect(component['freeGlyph']()).toBe('');
+        expect(component['dispatch'](INPUT_ACTIONS.HOME_FREE, 'pad', LibGamepadButton.L3)).toBe(true);
     });
 });
