@@ -737,20 +737,22 @@ item 16).
 - `keeper.celebi.revisit.challenge.1`: Tag again! Still it!
 - `keeper.celebi.revisit.outro.1`: See you at the festival. I already did!
 
-**A2-2a, the café**
+**A2-2a, the café** (rewritten 2026-11-06 as the plain-speech pilot: short lines,
+Latias names herself and Pitfall Valley outright, no riddle; awaiting the
+owner's review before the other scenes follow)
 
-- `act2.cafe.cup.1`: Spinda's Café, morning. On the counter, a cup slides a little to the left, all by itself.
-- `act2.cafe.spinda.1`: There it goes again. I've poured that cup four times.
-- `act2.cafe.spinda.2`: Four times! Nobody drinks it. It just… goes empty. Politely.
-- `act2.cafe.voice.1`: A voice, from right beside the cup, from nobody: "Sorry. It's very good tea."
-- `act2.cafe.partner.1`: Who said that?
-- `act2.cafe.voice.2`: "Have you been into the cold room? The grey place, where things forget? Has anyone here?"
-- `act2.cafe.hero.1`: …We have.
-- `act2.cafe.voice.3`: "My brother went into one. On the Northern Range. He told me to stay home, where it's safe."
-- `act2.cafe.voice.4`: "I stayed home. I'm very bad at it."
-- `act2.cafe.voice.5`: "If you're strong enough to go where he went, find me where the ground falls away. I'll be waiting."
-- `act2.cafe.spinda.3`: Well! That's the politest ghost I've ever served.
-- `act2.cafe.partner.2`: Where the ground falls away… Pitfall Valley. Let's go.
+- `act2.cafe.cup.1`: Morning at Spinda's Café. A cup on the counter slides a little to the left. Nobody is touching it.
+- `act2.cafe.spinda.1`: There it goes again! I've filled that cup four times this morning.
+- `act2.cafe.spinda.2`: Every time I turn around, it's empty. I don't mind sharing. I'd just like to know who I'm sharing with!
+- `act2.cafe.voice.1`: A voice right next to the cup, from nobody at all: "Sorry! That was me. It's really good tea."
+- `act2.cafe.partner.1`: Who said that? Where are you?
+- `act2.cafe.voice.2`: "Me! I'm Latias. You can't see me, sorry. Have you ever been in a cold room? You know, a gray place, where it goes quiet and people forget things?"
+- `act2.cafe.hero.1`: Yeah. We've been in one.
+- `act2.cafe.voice.3`: A happy trill from nowhere. "You have? And you came back out? My brother Latios went into one on the Northern Range. He told me to stay home, where it's safe."
+- `act2.cafe.voice.4`: "He still hasn't come back. And I'm really bad at staying home."
+- `act2.cafe.voice.5`: "I want to go and get him, but I can't do it alone. If you're strong enough to help, meet me at Pitfall Valley. I'll be waiting!"
+- `act2.cafe.spinda.3`: Well! Nicest customer I've had all week, and I never even saw her.
+- `act2.cafe.partner.2`: Her brother's stuck in one of those gray places. We can't leave him there. Let's go to Pitfall Valley.
 
 **A2-2b, Latias**
 
