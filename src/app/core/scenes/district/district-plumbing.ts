@@ -269,6 +269,40 @@ export function buildColliders(
     return group;
 }
 
+/** What `obstacleShapes` reads off one obstacle: Arcade's static body, as the walker meets it. */
+export interface ObstacleBodyLike {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly isCircle: boolean;
+    readonly halfWidth: number;
+    readonly center: { readonly x: number; readonly y: number };
+}
+
+/**
+ * Every shape in an obstacle group, read back off the bodies: the map's own
+ * colliders (`buildColliders`) AND every solid stood up since (`addSolidRect`:
+ * a point of interest, the old well, the Colosseum). This is what a story's
+ * cast walks round (`StageGround`), so it is read from the group the walker
+ * collides with rather than from the map, which knows only the first half.
+ */
+export function obstacleShapes(
+    children: readonly { body?: unknown; active?: boolean }[],
+): ColliderSpec[] {
+    const shapes: ColliderSpec[] = [];
+    for (const child of children) {
+        const body = child.body as ObstacleBodyLike | null | undefined;
+        if (!body || child.active === false) continue;
+        shapes.push(
+            body.isCircle
+                ? { kind: 'circle', cx: body.center.x, cy: body.center.y, r: body.halfWidth }
+                : { kind: 'rect', x: body.x, y: body.y, w: body.width, h: body.height },
+        );
+    }
+    return shapes;
+}
+
 /**
  * The outdoor camera: bounded to the map, fixed integer zoom, lerp-following
  * the player, `roundPixels`, and — the non-obvious half — a VARIABLE physics

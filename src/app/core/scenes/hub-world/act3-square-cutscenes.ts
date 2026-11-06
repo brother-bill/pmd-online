@@ -539,11 +539,14 @@ export async function playEmptyPost(ctx: Act3SquareContext, opts: { rascalReport
         ctx.setStationNpcVisible(CHIME_POST_STATION, false);
         if (post) await director.panTo(post, ctx.reducedMotion() ? 0 : 600);
         await ctx.say(say(L.open));
-        const keeper = post ? await stage.spawn(ACT3_SQUARE_CAST.zangoose.species, post, { facing: 'down', depth: 40 }) : null;
+        const keeper = post
+            ? await stage.spawn(ACT3_SQUARE_CAST.zangoose.species, post, { facing: 'down', depth: 40, footing: 'post' })
+            : null;
         actors.push(keeper);
         await ctx.say(say(L.crowd));
         const small = post
-            ? await stage.spawn(ACT3_SQUARE_CAST.nib.species, { x: post.x + 24, y: post.y - 40 }, { facing: 'down', depth: 41 })
+            ? // A Shuppet off the roof: through it, not round (`StageFooting`).
+              await stage.spawn(ACT3_SQUARE_CAST.nib.species, { x: post.x + 24, y: post.y - 40 }, { facing: 'down', depth: 41, footing: 'air' })
             : null;
         actors.push(small);
         await ctx.say(say(L.nib));
