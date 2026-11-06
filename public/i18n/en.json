@@ -13774,6 +13774,14 @@
                     "2": "We'd like a holiday. Forty of us would like a holiday. The rest are being difficult."
                 }
             }
+        },
+        "evolution": {
+            "label": "Evolution",
+            "start": "What? {{from}} is evolving!",
+            "done": "Congratulations! {{from}} evolved into {{to}}!",
+            "skip": "Skip",
+            "tapToSkip": "Tap to skip",
+            "continue": "Continue"
         }
     },
     "species": {

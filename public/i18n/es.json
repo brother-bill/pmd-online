@@ -8027,6 +8027,14 @@
             "retry": "Reintentar",
             "exit": "Menú principal",
             "progress": "Progreso de carga"
+        },
+        "evolution": {
+            "label": "Evolución",
+            "start": "¿Qué? ¡{{from}} está evolucionando!",
+            "done": "¡Enhorabuena! ¡{{from}} ha evolucionado a {{to}}!",
+            "skip": "Saltar",
+            "tapToSkip": "Toca para saltar",
+            "continue": "Continuar"
         }
     },
     "species": {
