@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BALANCE } from '../balance.config';
-import { getDish } from '../recipes.config';
+import { getDish, isTimedDish } from '../recipes.config';
 import { BLUEPRINTS } from './blueprints';
-import { DAY_MODIFIER_KINDS, DAYS, RUN_DAYS, dayDefFor, dayDishes, dayOrder } from './days.config';
+import { DAY_MODIFIER_KINDS, DAYS, RUN_DAYS, dayCookMenu, dayDefFor, dayDishes, dayOrder } from './days.config';
 
 /**
  * The ten days (doc 45 §14): one new mechanic a day and all of them on the
@@ -110,15 +110,12 @@ describe('days.config — day 1, a first shift (owner 2026-11-06)', () => {
         expect(one.answers ?? []).toEqual([]);
     });
 
-    it('orders at most two dishes, all tier 0', () => {
-        expect(one.orders).toBeDefined();
-        expect(one.orders!.dishes).toBeLessThanOrEqual(2);
-        expect(one.orders!.maxTier).toBe(0);
+    it('orders steak and nothing else, whatever the menu (owner 2026-11-06: "a steak is easy")', () => {
+        expect(one.dishes).toEqual(['steak']);
+        expect(isTimedDish(getDish('steak'))).toBe(true);
         for (const blueprint of BLUEPRINTS) {
-            const ordered = dayDishes(one, blueprint.defaultMenu);
-            expect(ordered.length, blueprint.id).toBeGreaterThanOrEqual(1);
-            expect(ordered.length, blueprint.id).toBeLessThanOrEqual(2);
-            for (const id of ordered) expect(getDish(id)!.tier, `${blueprint.id} ${id}`).toBe(0);
+            expect(dayDishes(one, blueprint.defaultMenu), blueprint.id).toEqual(['steak']);
+            expect(dayCookMenu(one, blueprint.defaultMenu), blueprint.id).toEqual(['steak']);
         }
     });
 
@@ -130,6 +127,36 @@ describe('days.config — day 1, a first shift (owner 2026-11-06)', () => {
 
     it('keeps its limits when a Remix shuffles the days after it', () => {
         for (let seed = 0; seed < 20; seed++) expect(dayDefFor(1, seed, true)).toEqual(dayDefFor(1));
+    });
+});
+
+describe('the timed dishes lead the ramp (owner 2026-11-06)', () => {
+    it('day 1 steak; day 2 adds hotcakes; days 3–4 add the menu\'s simplest beside them; the menu alone from day 5', () => {
+        const menu = ['apple_slices', 'oran_stew', 'sitrus_sizzle'];
+        expect(dayDishes(DAYS[0], menu)).toEqual(['steak']);
+        expect(dayDishes(DAYS[1], menu)).toEqual(['steak', 'hotcakes']);
+        expect(dayDishes(DAYS[2], menu)).toEqual(['steak', 'hotcakes', 'apple_slices']);
+        expect(dayDishes(DAYS[3], menu)).toEqual(['steak', 'hotcakes', 'apple_slices', 'sitrus_sizzle']);
+        for (const def of DAYS.slice(4)) {
+            expect(def.dishes, `day ${def.day}`).toBeUndefined();
+            expect(dayCookMenu(def, menu), `day ${def.day}`).toBeNull();
+        }
+    });
+
+    it('lists only timed dishes as a day\'s own, and multi-step dishes never before day 3', () => {
+        for (const def of DAYS) for (const id of def.dishes ?? []) expect(isTimedDish(getDish(id)), `day ${def.day} ${id}`).toBe(true);
+        for (const def of DAYS.slice(0, 2)) expect(def.orders?.dishes, `day ${def.day}`).toBe(0);
+    });
+
+    it('does not order a timed dish twice when the menu carries it too', () => {
+        expect(dayDishes(DAYS[1], ['steak', 'apple_slices'])).toEqual(['steak', 'hotcakes']);
+        expect(dayDishes(DAYS[2], ['steak', 'apple_slices'])).toEqual(['steak', 'hotcakes', 'apple_slices']);
+    });
+
+    it('keeps a day\'s own dishes with its POSITION through a Remix', () => {
+        for (let seed = 0; seed < 20; seed++) {
+            for (let n = 1; n <= 4; n++) expect(dayDefFor(n, seed, true).dishes, `seed ${seed} day ${n}`).toEqual(DAYS[n - 1].dishes);
+        }
     });
 });
 

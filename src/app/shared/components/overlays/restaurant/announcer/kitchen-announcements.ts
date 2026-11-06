@@ -1,9 +1,10 @@
 import { BALANCE } from '../../../../config/balance.config';
-import { getItemDef } from '../../../../config/item-registry';
+import { ingredientName } from '../../../../config/recipes.config';
 import { customerEvents } from '../../../../../core/scenes/restaurant/customers/customer-cues';
 import type { CustomerLine } from '../../../../../core/scenes/restaurant/customers/customer-cues';
-import { VESSEL_SIGNALS, kitchenFxCues } from '../../../../../core/scenes/restaurant/fx/fx-cues';
-import { dayOf, gridOf, outageAt } from '../../../../lib/kitchen/kitchen-machine';
+import { VESSEL_SIGNALS, kitchenFxCues, stoveNumbers } from '../../../../../core/scenes/restaurant/fx/fx-cues';
+import { dayOf, gridOf, outageAt, vesselBand, vesselTimer } from '../../../../lib/kitchen/kitchen-machine';
+import { getDish } from '../../../../config/recipes.config';
 import type { KitchenState } from '../../../../lib/kitchen/kitchen-machine';
 import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
 
@@ -20,7 +21,8 @@ import { CAFE_NAME_DEFAULT_KEY } from '../../../../lib/kitchen/cafe-sign';
  *   served, impatient / about to walk out, stormed off, turned away;
  * - **stoves** — the FX layer's own cues (`kitchenFxCues`), so the sound and
  *   the sentence can never disagree about which stove: ready, about to
- *   burn (urgent), burnt (urgent);
+ *   burn (urgent), burnt (urgent); and a timed dish's band as it crosses
+ *   into each ("Stove 2: the Steak is medium now"), which is its "ready";
  * - **the clock** — the day's rule as the countdown starts, doors open,
  *   one minute left, last orders, doors closed;
  * - **the day's events** (§14): a power cut coming / on / over, the rush,
@@ -77,10 +79,13 @@ export function kitchenAnnouncements(prev: KitchenState | undefined, state: Kitc
         lines.push({ key: 'story.restaurant.a11y.closed', params: {} });
     }
 
+    const bands = bandLines(grid, prev, state);
     for (const cue of kitchenFxCues(grid, prev, state)) {
         if (cue.kind !== 'stove') continue;
         const signal = VESSEL_SIGNALS[cue.stage];
         if (!signal.line) continue;
+        // A timed dish's first band says it more precisely than "ready".
+        if (cue.stage === 'done' && bands.stoves.has(cue.station)) continue;
         lines.push({
             key: signal.line,
             params: { stove: cue.stove, vessel: { key: `story.restaurant.a11y.vessel.${cue.vessel}` } },
@@ -88,9 +93,38 @@ export function kitchenAnnouncements(prev: KitchenState | undefined, state: Kitc
         });
     }
 
+    lines.push(...bands.lines);
     lines.push(...dayEvents(grid, prev, state));
     lines.push(...customerEvents(grid, prev, state).lines);
     return lines;
+}
+
+/** A timed dish crossing into a band on its stove: rare, medium, well done (burnt is the stove's own line). */
+function bandLines(
+    grid: ReturnType<typeof gridOf>,
+    prev: KitchenState,
+    state: KitchenState,
+): { lines: AnnouncerLine[]; stoves: Set<number> } {
+    const lines: AnnouncerLine[] = [];
+    const stoves = new Set<number>();
+    for (const [station, stove] of stoveNumbers(grid)) {
+        const item = state.items[state.cells[station]?.holds[0] ?? -1];
+        const was = item ? prev.items[item.id] : undefined;
+        if (!item || !was || prev.cells[station]?.holds[0] !== item.id) continue;
+        const band = vesselBand(state, item);
+        const before = vesselBand(prev, was);
+        if (band === null || before === null || band <= before || band < 0 || band > 2) continue;
+        const timer = vesselTimer(state, item)!;
+        const dish = getDish(timer.dish);
+        const word = (dish?.doneness as readonly string[] | undefined)?.[band];
+        if (!dish || !word) continue;
+        stoves.add(station);
+        lines.push({
+            key: 'story.restaurant.a11y.doneness',
+            params: { stove, dish: { key: dish.nameKey }, done: { key: `story.restaurant.doneness.${word}` } },
+        });
+    }
+    return { lines, stoves };
 }
 
 /** "Day 3 — Power Cut: the stoves go out twice…" — a run's rule, as its countdown starts. */
@@ -142,7 +176,7 @@ function dayEvents(grid: ReturnType<typeof gridOf>, prev: KitchenState, state: K
             const was = prev.cells[index]?.count ?? 0;
             const now = state.cells[index]?.count ?? 0;
             if (was > 0 && now === 0) {
-                const item = getItemDef(station.crate)?.name ?? station.crate;
+                const item = ingredientName(station.crate);
                 lines.push({ key: 'story.restaurant.a11y.soldOut', params: { item } });
             }
             if (now > was) restocked = true;

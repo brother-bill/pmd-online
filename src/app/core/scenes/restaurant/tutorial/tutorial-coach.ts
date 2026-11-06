@@ -1,5 +1,5 @@
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { chopFits, dishFor, ingredientKey, plateFits, vesselFits, vesselKey } from '../../../../shared/lib/kitchen/kitchen-recipes';
 
@@ -19,7 +19,10 @@ import { chopFits, dishFor, ingredientKey, plateFits, vesselFits, vesselKey } fr
  * done — the state stops asking for it — and on A / E / a tap
  * (`TutorialCoach.dismiss`). Each step is shown ONCE a shift: the second
  * order does not re-explain the first, and the fry steps (`pan`, `frying`,
- * `panDone`) are the one walk through the pan the shift gives.
+ * `panDone`) are the one walk through the pan the shift gives. A TIMED
+ * dish on the pan (the shift's steak, 2026-11-06) gets `band` instead of
+ * `frying`: the ring's three bands, and taking it off in the one the
+ * ticket asks for.
  */
 
 export type CoachStep =
@@ -29,6 +32,7 @@ export type CoachStep =
     | 'chop'
     | 'plate'
     | 'pan'
+    | 'band'
     | 'frying'
     | 'panDone'
     | 'serve'
@@ -43,6 +47,7 @@ export const COACH_STEPS: readonly CoachStep[] = [
     'chop',
     'plate',
     'pan',
+    'band',
     'frying',
     'panDone',
     'serve',
@@ -92,7 +97,10 @@ export function coachStep(state: KitchenState, grid: KitchenGrid, self: number):
         }
     }
 
-    // Hands free: what is waiting in the kitchen, most urgent first.
+    // Hands free: what is waiting in the kitchen, most urgent first. A timed
+    // dish is plated in the band the ticket wants, not the moment it is done.
+    const timed = vessels.find(v => vesselTimer(state, v) !== null && vesselStage(state, v) !== 'burnt');
+    if (timed) return 'band';
     if (readyVessel) return 'panDone';
     if (vessels.some(v => vesselStage(state, v) === 'cooking')) return 'frying';
     const onBoard = boardFood(state, grid, menu);

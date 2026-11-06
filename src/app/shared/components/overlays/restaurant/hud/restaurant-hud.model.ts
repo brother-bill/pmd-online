@@ -1,11 +1,11 @@
 import { BALANCE } from '../../../../config/balance.config';
-import { getItemDef } from '../../../../config/item-registry';
-import { dishIngredients, getDish, isCookedStep } from '../../../../config/recipes.config';
+import { dishIngredients, getDish, ingredientName, isCookedStep } from '../../../../config/recipes.config';
 import type { DishDef, IngredientStep } from '../../../../config/recipes.config';
 import { dayOf, isCooked, patienceStage } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
 import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../../../lib/kitchen/kitchen-recipes';
 import { lostLimit, upgradeRow } from '../../../../lib/kitchen/kitchen-run';
+import { DONENESS_ICONS, donenessCss } from '../../../../config/restaurant/doneness-look';
 
 /**
  * What the café's HUD reads (doc 45 §4.5), derived from the machine's state
@@ -87,10 +87,24 @@ export interface HudChainStep {
     state: 'done' | 'next' | 'todo';
 }
 
+/** A timed dish's ticket: the band the customer asked for, as a word AND an icon (owner 2026-11-06). */
+export interface HudDoneness {
+    /** "Rare", "Medium", "Well done" — `story.restaurant.doneness.<band>`. */
+    word: HudText;
+    /** 0–2: which band, for the icon's shape (`DONENESS_ICONS`). */
+    band: number;
+    /** The band's colour on the pan and the ring (`DONENESS_LOOKS`), as CSS. */
+    colour: string;
+    /** The icon's 16×16 path: a different shape per band, so it reads without its colour. */
+    icon: string;
+}
+
 export interface HudTicket {
     id: number;
     table: number;
     dish: HudText;
+    /** A timed dish: the doneness ordered. Absent for any other dish. */
+    done?: HudDoneness;
     /** What goes in it. */
     steps: HudTicketStep[];
     /** Where it goes, with the next undone station marked (R23). */
@@ -192,7 +206,7 @@ function ingredientSteps(state: KitchenState, dish: DishDef): HudTicketStep[] {
         else groups.push({ step, count: 1 });
     }
     return groups.map(({ step, count }) => {
-        const name = getItemDef(step.item)?.name ?? step.item;
+        const name = ingredientName(step.item);
         const item = count > 1 ? `${count}× ${name}` : name;
         return {
             label: { key: `story.restaurant.hud.step.${step.via.includes('chop') ? 'chopped' : 'raw'}`, params: { item } },
@@ -245,7 +259,7 @@ function stageReached(state: KitchenState, dish: DishDef, stage: HudStage): bool
             if (!component || !isCookedStep(component)) return false;
             const keys = component.of.map(step => ingredientKey(step.item, step.via));
             return items.some(item => {
-                const done = (item.kind === stage && isCooked(item)) || ((item.kind === 'mix' || item.kind === 'bottle') && item.vessel === stage);
+                const done = (item.kind === stage && isCooked(item, state)) || ((item.kind === 'mix' || item.kind === 'bottle') && item.vessel === stage);
                 return done && sameMultiset(contentKeys(state, item), keys);
             });
         }
@@ -302,11 +316,23 @@ export function hudTickets(state: KitchenState, tables: readonly number[]): HudT
             const dish = getDish(order.dish);
             const left = group.patienceMax > 0 ? group.patience / group.patienceMax : 1;
             const chain = dish ? ticketChain(state, dish) : [];
+            const words = dish?.doneness;
+            const band = order.done;
+            const done: HudDoneness | undefined =
+                words && band !== undefined && words[band]
+                    ? {
+                          word: { key: `story.restaurant.doneness.${words[band]}` },
+                          band,
+                          colour: donenessCss(order.dish, band),
+                          icon: DONENESS_ICONS[band],
+                      }
+                    : undefined;
             return [
                 {
                     id: order.id,
                     table: tables.indexOf(order.table) + 1,
                     dish: { key: dish?.nameKey ?? order.dish },
+                    ...(done ? { done } : {}),
                     steps: dish ? ingredientSteps(state, dish) : [],
                     chain,
                     next: chain.find(step => step.state === 'next')?.label ?? { key: 'story.restaurant.station.tag.table' },
@@ -325,7 +351,7 @@ function heldText(state: KitchenState, id: number): HudText | null {
     if (!item) return null;
     switch (item.kind) {
         case 'ing': {
-            const name = getItemDef(item.itemId ?? '')?.name ?? item.itemId ?? '';
+            const name = ingredientName(item.itemId ?? '');
             return item.via?.includes('chop')
                 ? { key: 'story.restaurant.hud.step.chopped', params: { item: name } }
                 : { key: 'story.restaurant.hud.step.raw', params: { item: name } };

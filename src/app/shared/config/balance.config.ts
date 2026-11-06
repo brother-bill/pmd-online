@@ -4633,11 +4633,15 @@ export const BALANCE = {
         townRegulars: ['Bidoof', 'Chatot', 'Marill', 'Azurill', 'Sunflora', 'Loudred'],
         /** Order weight of the daily special against 1 for every other menu dish. */
         specialOrderWeight: 2,
-        /** Patience, seconds, before assists. */
+        /**
+         * Patience, seconds, before assists. Raised 2026-11-06 (owner: "you
+         * should have more time to cook for them") from 30 / 20 / 60: a steak
+         * done well is 18 s on the pan before anyone has walked anywhere.
+         */
         patience: {
-            queue: 30,
-            order: 20,
-            food: 60,
+            queue: 40,
+            order: 30,
+            food: 90,
             /** Added to `food` per dish tier (the highest tier the group ordered). */
             foodPerTier: 15,
         },
@@ -4691,6 +4695,30 @@ export const BALANCE = {
          * than being refused, so a slow fetch costs time, never the dish.
          */
         cookAfterAddSeconds: 2,
+        /**
+         * TIMED dishes (owner 2026-11-06: "you put it on the pan, and wait a
+         * set amount of time, then its done"): one ingredient in a pan, and
+         * what it is depends only on how long it has been on the heat. Seconds
+         * on the stove at which each of the dish's three doneness bands
+         * starts (a steak's rare, medium and well done; before the first it is
+         * still raw and cannot be plated), and when it burns. Keyed by dish
+         * id: a `DishDef` with `doneness` must have a row here
+         * (`recipes.config.spec.ts`). `plate_warmer` and the burn assist
+         * stretch the last band, as they stretch any done window.
+         */
+        doneness: {
+            steak: { bandSeconds: [6, 12, 18], burnSeconds: 26 },
+            hotcakes: { bandSeconds: [4, 8, 12], burnSeconds: 18 },
+        } as Record<string, { bandSeconds: readonly [number, number, number]; burnSeconds: number }>,
+        /**
+         * A timed dish served this many bands off the ticket (index: 0 exact,
+         * 1 a band off, 2 rare for well done) pays this share of its pay AND
+         * tip. Exact keeps the combo climbing, a band off holds it, and two
+         * off breaks it. The customer eats it either way.
+         */
+        donenessPayByMiss: [1, 0.5, 0] as readonly number[],
+        /** How often each band is ordered, against the others (rare, medium, well done). */
+        donenessOrderWeights: [1, 1, 1] as readonly number[],
         /** Ingredients a pot, a pan or the juice press holds. */
         vesselCapacity: 3,
         washSecondsPerPlate: 2,
@@ -4808,8 +4836,12 @@ export const BALANCE = {
         // ── Spinda's tutorial shift (§5.3) — the unlock scene that writes the café's beat ──
         tutorial: {
             blueprintId: 'diner',
-            /** Two dishes: a board-only one and one that fries — crate → board → plate → serve → bus → wash. */
-            menu: ['apple_slices', 'sitrus_sizzle'],
+            /**
+             * One dish, the steak (2026-11-06, as day 1 of a run): crate → pan →
+             * a plate in its band → serve → bus → wash. It was Apple Slices and
+             * a Sitrus Sizzle, which taught a knife day 1 no longer needs.
+             */
+            menu: ['steak'],
             /** One minute of service after the 3-2-1. */
             seconds: 60,
             /** `assist.patience` index: relaxed — nobody walks out on a first shift. */

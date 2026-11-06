@@ -1,13 +1,13 @@
 import type { KitchenSfx } from '../../../../shared/config/kitchen-sfx.config';
 import type { KitchenGrid } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { patienceStage, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { patienceStage, vesselBand, vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { CustomerState, KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 
 /** A group whose patience is running (`customer-cues.ts`' set). */
 const PATIENT_PHASES: ReadonlySet<CustomerState['phase']> = new Set(['queue', 'waiting', 'ordered']);
 
 /**
- * Which of the kitchen's nine sounds (`KITCHEN_SFX`, doc 45 §5.4) the room
+ * Which of the kitchen's ten sounds (`KITCHEN_SFX`, doc 45 §5.4) the room
  * made between two states — pure and Phaser-free, like `kitchenFxCues`, and
  * for the same reason a DIFF: the machine keeps no event list, and `prev`
  * may be several ticks back, so everything compares ids, counts and stages.
@@ -77,9 +77,17 @@ function stationCues(
                 return;
             case 'stove': {
                 const vessel = state.items[now.holds[0]];
-                if (!isPotOrPan(vessel) || vesselStage(state, vessel) !== 'cooking') return;
-                // It started cooking HERE: just set on the stove, or its first ingredient just went in.
+                if (!isPotOrPan(vessel)) return;
+                // A timed dish ticks as it crosses into each band, so a cook
+                // across the room hears "rare… medium… well done".
+                const band = vesselBand(state, vessel);
                 const before = prev.items[vessel.id];
+                if (band !== null && band >= 0 && before && prev.cells[at].holds[0] === vessel.id) {
+                    const was = vesselBand(prev, before);
+                    if (was !== null && band > was) cues.add('doneness');
+                }
+                if (vesselStage(state, vessel) !== 'cooking') return;
+                // It started cooking HERE: just set on the stove, or its first ingredient just went in.
                 const wasHere = prev.cells[at].holds[0] === vessel.id;
                 if (wasHere && before && vesselStage(prev, before) !== 'empty') return;
                 cues.add(vessel.kind === 'pan' ? 'sizzle' : 'boilBubble');

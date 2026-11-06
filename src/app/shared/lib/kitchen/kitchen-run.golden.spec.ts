@@ -96,15 +96,23 @@ const MOVED = [
  * customers come, so the bot serves 7/4/7 dishes where it served 12/14/10.
  * The star ladder follows the arrival scale; the days score 2★/1★/2★
  * where they scored 2★/3★/2★. The plate-rack buy is unchanged: 420 − 150 + 161 + 395 = 826.
+ *
+ * Re-pinned by the timed dishes (owner 2026-11-06, "a steak is easy"): day 1
+ * cooks steak and nothing else, day 2 steak and hotcakes, day 3 those two
+ * beside the menu's simplest dish (so day 3's Oran Stew, added in planning,
+ * waits for day 5), every stove carries a pan on those days, and patience is
+ * longer. The bot puts a steak on, takes the next order while it cooks, and
+ * plates it in the ticket's band: 7/7/8 dishes where it served 7/4/7, every
+ * day 2★. The plate-rack buy is unchanged: 521 − 150 + 498 + 507 = 1,376.
  */
 const GOLDEN = {
-    // 420 − 150 (the plate rack) + 161 + 395.
-    till: 826,
-    hash: 468052281,
+    // 521 − 150 (the plate rack) + 498 + 507.
+    till: 1376,
+    hash: 507963805,
     ledger: [
-        { day: 1, takings: 420, served: 7, lost: 0, limit: 4, stars: 2, mods: [] },
-        { day: 2, takings: 161, served: 4, lost: 0, limit: 4, stars: 1, mods: ['picky'] },
-        { day: 3, takings: 395, served: 7, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
+        { day: 1, takings: 521, served: 7, lost: 0, limit: 4, stars: 2, mods: [] },
+        { day: 2, takings: 498, served: 7, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
+        { day: 3, takings: 507, served: 8, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
     ],
 };
 
@@ -116,7 +124,7 @@ interface Played {
      *
      * Hashes, not states. The run is 14,601 frames and every tick is a fresh
      * deep copy of the room, so keeping every state kept ~186 MB live for the
-     * whole file. The two-reducer replay's 14,601 allocating ticks then ran
+     * whole file. The two-reducer replay's 13,401 allocating ticks then ran
      * on top of that heap. Measured in full-suite runs, that test used about
      * twice the CPU it needs (915–988ms vs 434–719ms). Its scavenges took up
      * to 2s of wall time, and it timed out at 5s.

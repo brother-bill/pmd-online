@@ -50,7 +50,7 @@ const SFX_GAP_MS = 250;
  *   table that earned it. Off under reduced motion.
  * - **A burn** gives the camera a small shake. Off under reduced motion.
  * - **Sound**: a stove's done, warning and burn each play the blip
- *   `VESSEL_SIGNALS` names, and the room's work plays the kitchen's nine
+ *   `VESSEL_SIGNALS` names, and the room's work plays the kitchen's ten
  *   sounds (`KITCHEN_SFX`, stand-ins from the PMDO rip): chop, sizzle, boil,
  *   pour, plate clink, wash, the order bell, a customer happy or cross —
  *   diffed out of the state by `kitchenSoundCues`, except this client's own

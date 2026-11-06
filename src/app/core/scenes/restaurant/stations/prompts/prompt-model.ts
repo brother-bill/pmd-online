@@ -1,8 +1,9 @@
 import type { KitchenGrid } from '../../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../../../shared/lib/kitchen/kitchen-machine';
-import { burnOffsets, cookMenu, vesselDoneAt, vesselStage } from '../../../../../shared/lib/kitchen/kitchen-machine';
+import { burnOffsets, cookMenu, platedBand, vesselBand, vesselDoneAt, vesselStage, vesselTimer } from '../../../../../shared/lib/kitchen/kitchen-machine';
+import { getDish } from '../../../../../shared/config/recipes.config';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { chopFits, cookTicks, ingredientKey, vesselFits, vesselsTaking } from '../../../../../shared/lib/kitchen/kitchen-recipes';
+import { chopFits, cookTicks, ingredientKey, timedDishIn, vesselFits, vesselsTaking } from '../../../../../shared/lib/kitchen/kitchen-recipes';
 import { chopNotches, chopStrokes } from '../../../../../shared/lib/kitchen/kitchen-work';
 import type { IngredientProcess } from '../../../../../shared/config/recipes.config';
 import type { WorkMode } from '../../input/work/work-mode';
@@ -29,6 +30,8 @@ import type { WorkMode } from '../../input/work/work-mode';
  * | stove | an ingredient no vessel takes | **!** and "no cooking needed" |
  * | stove | cooking | "cooking…" — wait for the ring's green done window |
  * | stove | done / warning | **✓** / **!**, the *interact* glyph and "take off" (hands free) or "plate up" (a plate in hand) |
+ * | stove | a timed dish, raw | "cooking…" — the ring's three band arcs are ahead of the fill |
+ * | stove | a timed dish in a band | **✓** (**!** in the last of well done), *interact* with a plate in hand, and the BAND's word: "rare", "medium", "well done" |
  * | press | a bottle ready | **✓** and *interact* |
  * | sink | dirty plates | the *work* glyph and "hold" (or "toggle") |
  * | table | a group waving to order | **!** and *interact* |
@@ -47,6 +50,8 @@ export interface StationPrompt {
     mark: '↑↓' | '✓' | '!' | null;
     /** A one-word qualifier (`story.restaurant.prompt.*`), e.g. "hold". */
     word: string | null;
+    /** A timed dish's band, said as its own word (`story.restaurant.doneness.<band>`) after `word`. */
+    band?: string;
     /** A board's strokes: done of need. */
     notches?: { done: number; need: number };
 }
@@ -61,10 +66,41 @@ export interface StoveArcs {
     at: number;
 }
 
+/**
+ * A timed dish's ring (owner 2026-11-06): one turn split at each band's start
+ * — raw, then the dish's three bands — and, when it can burn, the last band
+ * runs to the turn's end, where it burns. `bands` are fractions of the turn;
+ * `at` is how far it has got, and `band` the band it is in (-1 raw).
+ */
+export interface StoveBands {
+    dish: string;
+    bands: readonly [number, number, number];
+    /** The turn's end burns it; false with the burn assist off (the ring then ends a band-width past well done). */
+    burns: boolean;
+    at: number;
+    band: number;
+}
+
+/** A pot or pan holding a timed dish: its band ring. Null for any other vessel, an empty one, or a burnt one. */
+export function stoveBands(state: Pick<KitchenState, 'items' | 'appliances' | 'assists'>, vessel: KitchenItem): StoveBands | null {
+    if (vessel.burnt) return null;
+    const timer = vesselTimer(state, vessel);
+    if (!timer) return null;
+    const { bands, burn } = timer.ticks;
+    const total = burn ?? bands[2] + (bands[2] - bands[1]);
+    return {
+        dish: timer.dish,
+        bands: [bands[0] / total, bands[1] / total, bands[2] / total],
+        burns: burn !== null,
+        at: Math.min(1, vessel.progress / total),
+        band: vesselBand(state, vessel) ?? -1,
+    };
+}
+
 /** A pot or pan's arcs; null when it is empty or burnt (smoke is the stations view's). */
-export function stoveArcs(state: Pick<KitchenState, 'appliances' | 'assists'>, vessel: KitchenItem): StoveArcs | null {
+export function stoveArcs(state: Pick<KitchenState, 'items' | 'appliances' | 'assists'>, vessel: KitchenItem): StoveArcs | null {
     if (vessel.burnt || (vessel.contents ?? []).length === 0) return null;
-    const cook = vesselDoneAt(vessel);
+    const cook = vesselDoneAt(vessel, state);
     const window = burnOffsets(state, vessel.kind === 'pan' ? 'pan' : 'pot');
     if (!window) return { done: 1, warn: 1, at: Math.min(1, vessel.progress / Math.max(1, cook)) };
     const total = cook + window.burn;
@@ -157,8 +193,11 @@ function stovePrompt(
     if (stage === 'burnt') return null;
     if (stage === 'done' || stage === 'warning') {
         const mark = stage === 'done' ? '✓' : '!';
-        if (!held) return { verb: 'interact', mark, word: 'take' };
-        return held.kind === 'plate' ? { verb: 'interact', mark, word: 'plate' } : null;
+        // A timed dish says which band it is in: that is what the ticket asks for.
+        const timed = timedBand(state, vessel);
+        const band = timed ? { band: timed } : {};
+        if (!held) return { verb: 'interact', mark, word: 'take', ...band };
+        return held.kind === 'plate' ? { verb: 'interact', mark, word: 'plate', ...band } : null;
     }
     if (held?.kind === 'ing') {
         const itemId = held.itemId ?? '';
@@ -220,6 +259,28 @@ function boardPrompt(
     return chopFits(cookMenu(state), held.itemId ?? '', held.via ?? [])
         ? { verb: 'interact', mark: null, word: 'chopHere' }
         : { verb: null, mark: '!', word: 'noChop' };
+}
+
+/** The doneness word key of the band a vessel's timed dish is in now, if it is in one. */
+function timedBand(state: KitchenState, vessel: KitchenItem): string | undefined {
+    const timer = vesselTimer(state, vessel);
+    const band = vesselBand(state, vessel);
+    const words = timer ? getDish(timer.dish)?.doneness : undefined;
+    return words && band !== null && band >= 0 && band <= 2 ? (words as readonly string[])[band] : undefined;
+}
+
+/** A plate holding a timed dish: its band's word key, for a held plate's label. */
+export function platedBandWord(state: KitchenState, plate: KitchenItem): string | undefined {
+    const band = platedBand(state, plate);
+    if (band === undefined) return undefined;
+    for (const id of plate.contents ?? []) {
+        const mix = state.items[id];
+        if (mix?.kind !== 'mix') continue;
+        const keys = (mix.contents ?? []).map(inner => contentKey(state, inner));
+        const words = timedDishIn(mix.vessel ?? 'pan', keys)?.doneness;
+        if (words) return words[band];
+    }
+    return undefined;
 }
 
 /** An ingredient already in a vessel, as the recipe graph names it. */

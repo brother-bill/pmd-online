@@ -473,7 +473,7 @@ export class RestaurantScene extends DistrictScene {
     protected override onDistrictPreload(): void {
         // The stove's animated strip is an `objects/` atlas (404-tolerant).
         this.sheetLoader.preloadManifests(this, ['objects']);
-        // The kitchen's nine sounds (doc 45 §5.4), into the game-wide audio cache.
+        // The kitchen's ten sounds (doc 45 §5.4), into the game-wide audio cache.
         queueKitchenSfx(
             this.load,
             path => this.assetService.getAssetUrl(path),

@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
+import { ingredientName } from '../../../../shared/config/recipes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getItemDef } from '../../../../shared/config/item-registry';
 import type { StationDef, StationKind } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { vesselBand, vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
-import { cookTicks } from '../../../../shared/lib/kitchen/kitchen-recipes';
+import { cookTicks, ingredientKey, timedDishIn } from '../../../../shared/lib/kitchen/kitchen-recipes';
+import { DONENESS_BURNT, DONENESS_LOOKS } from '../../../../shared/config/restaurant/doneness-look';
 import {
     DISTRICT_DEPTHS,
     WALKER_FEET_DY,
@@ -55,7 +56,10 @@ import { CAFE_VESSEL_ART } from '../../../../shared/config/restaurant/cafe-furni
  * Tokens are item textures where the registry has one (an apple is the bag's
  * apple, a finished juice is the Dream Juice bottle); published café sheets
  * cover the pan and plate vessels, while pots and a stew with no matching
- * dish remain primitives. The station-specific prompt glyphs (↑↓, the
+ * dish remain primitives. A TIMED dish (a steak, hotcakes) is drawn here
+ * too, raw, on the pan and on its plate, in its band's colour
+ * (`doneness-look.ts`): the food on the pan turns as it cooks, beside the
+ * ring's band arcs (`prompts/`). The station-specific prompt glyphs (↑↓, the
  * player's own interact glyph, the stove's three arcs, the board's notches)
  * are R13's `stations/prompts/`.
  *
@@ -455,7 +459,7 @@ export class StationsView {
 
     private stationName(state: KitchenState, station: StationDef, at: number): string {
         if (station.kind === 'crate' && station.crate !== '') {
-            const item = getItemDef(station.crate)?.name ?? station.crate;
+            const item = ingredientName(station.crate);
             return this.ctx.storyText('story.restaurant.station.crateOf', { item });
         }
         // The front's "Pan" is behind the chef standing at it; the name over the block says it too.
@@ -498,6 +502,11 @@ export class StationsView {
         if (!item) return;
         switch (item.kind) {
             case 'ing': {
+                const timed = timedDishIn('pan', [ingredientKey(item.itemId ?? '', item.via ?? [])]);
+                if (timed && DONENESS_LOOKS[timed.id]) {
+                    this.drawFood(g, timed.id, -1, x, y, size);
+                    return;
+                }
                 const chopped = (item.via ?? []).includes('chop');
                 // Chopped: slices on a cream underlay, a little smaller — the
                 // raw fruit and its slices must never look alike (§6.3).
@@ -519,6 +528,14 @@ export class StationsView {
             }
             case 'mix':
             case 'bottle': {
+                if (item.kind === 'mix' && item.done !== undefined) {
+                    const keys = (item.contents ?? []).map(id => ingredientKey(state.items[id]?.itemId ?? '', state.items[id]?.via ?? []));
+                    const timed = timedDishIn(item.vessel ?? 'pan', keys);
+                    if (timed && DONENESS_LOOKS[timed.id]) {
+                        this.drawFood(g, timed.id, item.done, x, y, size);
+                        return;
+                    }
+                }
                 const texture = tokenTexture(state, item);
                 if (texture && this.ctx.scene.textures.exists(texture)) {
                     this.images.take(texture, x, y, size, depth + 0.0001);
@@ -551,6 +568,12 @@ export class StationsView {
                     g.fillStyle(burnt ? COLOURS.char : COLOURS.pan, 1).fillCircle(x, y, 4.25);
                     if (filled && !burnt) g.fillStyle(COLOURS.fried, 1).fillCircle(x, y, 2.5);
                 }
+                // A timed dish: the food itself, in the colour of its band now.
+                const timer = filled ? vesselTimer(state, item) : null;
+                if (timer && DONENESS_LOOKS[timer.dish]) {
+                    this.drawFood(g, timer.dish, vesselBand(state, item) ?? -1, x, y - 0.5, size * 0.8);
+                    return;
+                }
                 // What is in it, as tiny pips above the rim — so a pot with two
                 // of its three berries reads differently from a full one.
                 (item.contents ?? []).forEach((id, i) => {
@@ -563,6 +586,32 @@ export class StationsView {
                 this.drawDirty(g, x, y, item.count ?? 1, depth);
                 return;
         }
+    }
+
+    /**
+     * A timed dish, drawn: a steak is an oval with its fat edge (sear marks
+     * once it is past raw), hotcakes a round stack. `band` -1 is raw, 0–2
+     * the dish's bands, 3 burnt — the colour is `DONENESS_LOOKS`'.
+     */
+    private drawFood(g: Phaser.GameObjects.Graphics, dishId: string, band: number, x: number, y: number, size: number): void {
+        const look = DONENESS_LOOKS[dishId];
+        const fill = band >= 3 ? DONENESS_BURNT : band >= 0 ? look.bands[band] : look.raw;
+        const edge = band >= 3 ? DONENESS_BURNT : look.edge;
+        if (dishId === 'steak') {
+            const w = size * 0.7;
+            const h = size * 0.48;
+            g.fillStyle(edge, 1).fillEllipse(x, y, w, h);
+            g.fillStyle(fill, 1).fillEllipse(x - size * 0.04, y + size * 0.02, w * 0.82, h * 0.74);
+            if (band >= 0 && band < 3) {
+                g.lineStyle(0.75, 0x2a1810, 0.7);
+                g.lineBetween(x - w * 0.25, y - h * 0.1, x - w * 0.05, y + h * 0.22);
+                g.lineBetween(x + w * 0.02, y - h * 0.18, x + w * 0.22, y + h * 0.14);
+            }
+            return;
+        }
+        const r = size * 0.32;
+        g.fillStyle(edge, 1).fillCircle(x, y + 0.75, r);
+        g.fillStyle(fill, 1).fillCircle(x, y, r * 0.86);
     }
 
     /** An ingredient's texture, or a coloured dot until it lands. */

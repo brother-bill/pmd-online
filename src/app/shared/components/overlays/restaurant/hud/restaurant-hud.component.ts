@@ -17,8 +17,9 @@ import type { HudStage, HudText } from './restaurant-hud.model';
  * raw 1920×1080 px, `--ui-font-scale` on font sizes only, the `--hud-*`
  * panel language.
  *
- * - **Order rail** (top-left): a ticket per open order — dish, table, the
- *   ingredients, ticked as each exists somewhere in the kitchen (§16.3),
+ * - **Order rail** (top-left): a ticket per open order — dish, table, for a
+ *   timed dish the doneness asked for (a word and a band icon whose shape,
+ *   not only its colour, tells the band), the ingredients, ticked as each exists somewhere in the kitchen (§16.3),
  *   the stations the dish goes through with the next one boxed (R23:
  *   crate → board → pan → plate → table), and patience as a bar AND seconds
  *   AND a face with its word.
@@ -72,7 +73,9 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
                                     key: 'story.restaurant.hud.ticketLabel',
                                     params: {
                                         table: ticket.table,
-                                        dish: t(ticket.dish),
+                                        dish: ticket.done
+                                            ? t({ key: 'story.restaurant.hud.dishDone', params: { dish: t(ticket.dish), done: t(ticket.done.word) } })
+                                            : t(ticket.dish),
                                         next: t(ticket.next),
                                         seconds: ticket.seconds,
                                         mood: t({ key: patience[ticket.stage].word }),
@@ -83,6 +86,16 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
                             <div class="ticket-head">
                                 <span class="table">{{ t({ key: 'story.restaurant.hud.table', params: { table: ticket.table } }) }}</span>
                                 <span class="dish">{{ t(ticket.dish) }}</span>
+                                @if (ticket.done; as done) {
+                                    <!-- What the customer asked for: the word, and the band as a shape in its colour (doc 45 section 6.3). -->
+                                    <span class="doneness">
+                                        <svg class="done-icon" viewBox="0 0 16 16" aria-hidden="true">
+                                            <circle class="done-disc" cx="8" cy="8" r="6" />
+                                            <path [attr.d]="done.icon" [style.fill]="done.colour" />
+                                        </svg>
+                                        {{ t(done.word) }}
+                                    </span>
+                                }
                                 @if (ticket.critic) {
                                     <span class="critic">{{ t({ key: 'story.restaurant.hud.critic' }) }}</span>
                                 }
@@ -299,6 +312,27 @@ const STAGE_ICONS: Readonly<Record<HudStage, string>> = {
             }
             .table {
                 color: var(--pmd-gold, #f8d030);
+            }
+            .doneness {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 0 6px 0 3px;
+                border: 1px solid rgba(255, 255, 255, 0.6);
+                border-radius: 3px;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                line-height: 1.15;
+                white-space: nowrap;
+            }
+            .done-icon {
+                width: calc(16px * var(--ui-font-scale, 1));
+                height: calc(16px * var(--ui-font-scale, 1));
+                flex: none;
+            }
+            .done-disc {
+                fill: #1d1f2e;
+                stroke: #fff;
+                stroke-width: 1.5;
             }
             .critic {
                 font-size: calc(14px * var(--ui-font-scale, 1));

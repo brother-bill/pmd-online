@@ -30,14 +30,14 @@ export function tableNumber(grid: Pick<KitchenGrid, 'tables'>, station: number):
 export type BubbleCue =
     /** Seated and waving: come and take the order (§1.3 step 3). */
     | { kind: 'wave' }
-    /** The order is taken and not yet on the table. */
-    | { kind: 'order'; dish: string }
+    /** The order is taken and not yet on the table — a timed dish with its band's word key (`done`). */
+    | { kind: 'order'; dish: string; done?: string }
     /** Stormed off (§1.3 step 6), shown all the way to the door. */
     | { kind: 'cross' };
 
 /** A stable identity for a bubble: a new signature is a new bubble (and a new pop). */
 export function bubbleSignature(cue: BubbleCue): string {
-    return cue.kind === 'order' ? `order:${cue.dish}` : cue.kind;
+    return cue.kind === 'order' ? `order:${cue.dish}${cue.done ? `:${cue.done}` : ''}` : cue.kind;
 }
 
 /**
@@ -58,12 +58,13 @@ export function bubblesFor(group: CustomerState, orders: readonly Order[]): (Bub
             none[0] = { kind: 'wave' };
             return none;
         case 'ordered': {
-            const open = orders.filter(o => o.group === group.id && !o.served).map(o => o.dish);
+            const open = orders.filter(o => o.group === group.id && !o.served);
             return group.members.map(member => {
-                const at = open.indexOf(member.dish);
+                const at = open.findIndex(o => o.dish === member.dish);
                 if (at < 0) return null;
-                open.splice(at, 1);
-                return { kind: 'order', dish: member.dish };
+                const [order] = open.splice(at, 1);
+                const done = donenessKey(order);
+                return done ? { kind: 'order', dish: member.dish, done } : { kind: 'order', dish: member.dish };
             });
         }
         case 'leaving':
@@ -115,6 +116,12 @@ export interface CustomerEvents {
 
 const dishKey = (dish: string): { key: string } => ({ key: getDish(dish)?.nameKey ?? dish });
 
+/** A timed dish's ordered band as its word key (`story.restaurant.doneness.<band>`); undefined for any other order. */
+export function donenessKey(order: Pick<Order, 'dish' | 'done'>): string | undefined {
+    const words = getDish(order.dish)?.doneness;
+    return words && order.done !== undefined && words[order.done] ? `story.restaurant.doneness.${words[order.done]}` : undefined;
+}
+
 /**
  * Diff two states into the events the view reacts to.
  *
@@ -162,25 +169,31 @@ export function customerEvents(
     const ordersBefore = new Map(prev.orders.map(order => [order.id, order]));
     for (const order of state.orders) {
         const was = ordersBefore.get(order.id);
+        const done = donenessKey(order);
         if (!was) {
-            lines.push({
-                key: 'story.restaurant.customer.line.order',
-                params: { table: table(order.table), dish: dishKey(order.dish) },
-            });
+            lines.push(
+                done
+                    ? { key: 'story.restaurant.customer.line.orderDone', params: { table: table(order.table), dish: dishKey(order.dish), done: { key: done } } }
+                    : { key: 'story.restaurant.customer.line.order', params: { table: table(order.table), dish: dishKey(order.dish) } },
+            );
             continue;
         }
         if (was.dish !== order.dish) {
-            lines.push({
-                key: 'story.restaurant.customer.line.changed',
-                params: { table: table(order.table), dish: dishKey(order.dish) },
-            });
+            lines.push(
+                done
+                    ? { key: 'story.restaurant.customer.line.changedDone', params: { table: table(order.table), dish: dishKey(order.dish), done: { key: done } } }
+                    : { key: 'story.restaurant.customer.line.changed', params: { table: table(order.table), dish: dishKey(order.dish) } },
+            );
         }
         if (order.served && !was.served) {
             served.push({ table: order.table, order });
-            lines.push({
-                key: 'story.restaurant.customer.line.served',
-                params: { table: table(order.table), dish: dishKey(order.dish), amount: order.pay + order.tip },
-            });
+            const amount = order.pay + order.tip;
+            // A timed dish in the wrong band still feeds them — for less, and they say so.
+            lines.push(
+                done && (order.miss ?? 0) > 0
+                    ? { key: 'story.restaurant.customer.line.servedMiss', params: { table: table(order.table), dish: dishKey(order.dish), done: { key: done }, amount } }
+                    : { key: 'story.restaurant.customer.line.served', params: { table: table(order.table), dish: dishKey(order.dish), amount } },
+            );
         }
     }
 

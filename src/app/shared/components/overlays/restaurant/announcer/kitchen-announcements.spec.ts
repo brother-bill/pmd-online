@@ -142,6 +142,44 @@ describe('kitchenAnnouncements', () => {
         ]);
     });
 
+    it('hears a steak cross its bands on stove 2 — rare, medium, well done — in place of "ready"', () => {
+        const s = initKitchen(setup({ countdownSeconds: 0, menu: ['steak'] }));
+        s.schedule = [];
+        s.chefs[0].x = 8 * U + U / 2;
+        s.chefs[0].y = 2 * U + U / 2;
+        const id = s.nextId++;
+        s.items[id] = { id, kind: 'ing', itemId: 'steak', via: [], progress: 0 } as KitchenItem;
+        s.chefs[0].held = id;
+        const pressed = stepKitchen(s, [{ c: 0, q: 1, i: { kind: 'ia', c: at(8, 1) } }]);
+        const { lines } = listen(pressed, R.doneness['steak'].burnSeconds * R.tickHz + 10);
+        const stove = lines.filter(line => line.key.startsWith('story.restaurant.a11y.') && line.params['stove']);
+        expect(stove.map(line => [resolveCustomerLine(line, en), !!line.urgent])).toEqual([
+            ['Stove 2: the Steak is now Rare.', false],
+            ['Stove 2: the Steak is now Medium.', false],
+            ['Stove 2: the Steak is now Well done.', false],
+            ['The pan on stove 2 is about to burn!', true],
+            ['Stove 2 is burning!', true],
+        ]);
+    });
+
+    it('hears every steak order with its doneness on day 1, and says when a serve missed it', () => {
+        const day1 = initKitchen({ ...setup({ countdownSeconds: 1, serviceSeconds: undefined }), run: {} });
+        const { lines, placed } = listen(day1, 6_000, new KitchenBot());
+        const orders = lines.filter(line => line.key.startsWith('story.restaurant.customer.line.order'));
+        expect(orders.length).toBe(placed.size);
+        expect(orders.every(line => line.key === 'story.restaurant.customer.line.orderDone')).toBe(true);
+        expect(resolveCustomerLine(orders[0], en)).toMatch(/^Table \d+ orders Steak, (Rare|Medium|Well done)\.$/);
+        for (const line of lines) expect(resolveCustomerLine(line, en)).not.toMatch(/\{\{/);
+        // A plate a band off: the served line says what they asked for.
+        const s = initKitchen(setup({ countdownSeconds: 0, menu: ['steak'] }));
+        const before = structuredClone(s);
+        before.orders = [{ id: 90, group: 91, table: gridOf(s).tables[0], dish: 'steak', placed: 0, served: false, pay: 0, tip: 0, done: 2 }];
+        const after = structuredClone(before);
+        Object.assign(after.orders[0], { served: true, pay: 20, tip: 3, miss: 1 });
+        const served = kitchenAnnouncements(before, after).find(line => line.key.includes('served'))!;
+        expect(resolveCustomerLine(served, en)).toBe('Table 1 is served Steak, but not Well done as they asked, and pays 23 Poké.');
+    });
+
     it("reads a run's rule as its countdown starts", () => {
         const s = initKitchen(setup({ run: {} }));
         const lines = kitchenAnnouncements(undefined, s);

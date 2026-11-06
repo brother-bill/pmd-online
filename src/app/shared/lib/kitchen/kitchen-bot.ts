@@ -1,10 +1,10 @@
 import { BALANCE } from '../../config/balance.config';
 import type { DishDef, IngredientStep } from '../../config/recipes.config';
-import { getDish, isCookedStep } from '../../config/recipes.config';
+import { getDish, isCookedStep, isTimedDish } from '../../config/recipes.config';
 import type { KitchenGrid } from './kitchen-grid';
 import { cellChebyshev, isChefWay } from './kitchen-grid';
 import type { KitchenSetup, KitchenState } from './kitchen-machine';
-import { chefCell, chefMoveSpeed, gridOf, initKitchen, isCooked, stepKitchen } from './kitchen-machine';
+import { chefCell, chefMoveSpeed, gridOf, initKitchen, isCooked, stepKitchen, vesselBand, vesselTimer } from './kitchen-machine';
 import type { KitchenDir, KitchenIntent, TickInput } from './kitchen-protocol';
 import { cookTicks } from './kitchen-recipes';
 import type { CheckpointMeta, RestaurantCheckpoint } from './kitchen-run';
@@ -27,6 +27,12 @@ import { checkpointOf } from './kitchen-run';
  * never reach for the same pot, and breadth-first walking cell to cell. It
  * cooks well enough to serve most of a service and lose a few customers —
  * which is what a golden wants: every branch of the machine exercised.
+ *
+ * A TIMED dish (a steak) is the one exception to "start to finish": it is
+ * two jobs, as a person cooks it — put it on a pan, go and do something else,
+ * and come back with a plate when the pan nears the band the ticket asks for
+ * (`TIMED_LEAD`). Which ticket each pan is for is the crew's memory
+ * (`onPan`), not the state's.
  */
 
 type Cmd =
@@ -104,6 +110,12 @@ const U = BALANCE.restaurant.cellUnits;
 const ACK_TICKS = 40;
 /** A lagged walk never seen to land within this many ticks of its stop was lost on the wire. */
 const WALK_GIVE_UP = 40;
+/**
+ * A chef sets off to plate a timed dish this many ticks before its pan
+ * reaches the ticket's band (4 s: a plate from the rack and the walk back),
+ * and waits at the pan with the plate for the rest.
+ */
+const TIMED_LEAD = 80;
 
 /** The machine's current straight-line step, including run movement upgrades. */
 function straightSpeed(state: Pick<KitchenState, 'appliances'>): number {
@@ -116,6 +128,8 @@ export class KitchenBot {
     private readonly reserved = new Map<number, number>();
     /** Customer group / order id → chef handling it. */
     private readonly claimed = new Map<number, number>();
+    /** Stove cell → the order (and its dish) whose timed dish is cooking on it — put on by one job, plated by another. */
+    private readonly onPan = new Map<number, { order: number; dish: string }>();
 
     private readonly lagged: boolean;
 
@@ -188,6 +202,7 @@ export class KitchenBot {
         }
         this.reserved.clear();
         this.claimed.clear();
+        this.onPan.clear();
     }
 
     private memory(c: number): ChefMemory {
@@ -472,6 +487,10 @@ export class KitchenBot {
     private assign(s: KitchenState, grid: KitchenGrid, c: number): Job | null {
         if (s.chefs[c].held >= 0) return this.tidy(c);
 
+        // ½. A timed dish nearing its band: go and plate it before it overcooks.
+        const due = this.panDue(s, grid);
+        if (due) return this.finishTimed(c, due.stove, due.order, due.dish);
+
         // 1. A waving table: take the order.
         for (const group of s.customers) {
             if (group.phase === 'waiting' && group.table >= 0 && !this.claimed.has(group.id)) {
@@ -498,11 +517,17 @@ export class KitchenBot {
             if (sink >= 0) return this.wash(c, grid.stations[sink].c);
             if (dirty !== undefined) return this.bus(c, grid, grid.stations[dirty].c);
         }
-        // 3. Cook the oldest ticket nobody has.
+        // 3. Cook the oldest ticket nobody has — a timed one only while a pan is free for it.
+        const cooking = new Set([...this.onPan.values()].map(pan => pan.order));
         for (const order of s.orders) {
-            if (order.served || this.claimed.has(order.id)) continue;
+            if (order.served || this.claimed.has(order.id) || cooking.has(order.id)) continue;
             const dish = getDish(order.dish);
-            if (dish) return this.cook(c, order.id, dish);
+            if (!dish) continue;
+            if (isTimedDish(dish)) {
+                if (this.freePan(s, grid) >= 0) return this.startTimed(c, order.id, dish);
+                continue;
+            }
+            return this.cook(c, order.id, dish);
         }
         // 4. Nothing to cook: tidy the dining room.
         if (dirty !== undefined) return this.bus(c, grid, grid.stations[dirty].c);
@@ -537,6 +562,138 @@ export class KitchenBot {
             if (st.kind === 'press' && cell.progress >= cookTicks('press', cell.holds.length)) return this.clear(c, st.c);
         }
         return null;
+    }
+
+    // ─── timed dishes ───
+
+    /** A stove whose pan is empty (or burnt) and nobody's: where the next steak goes. -1 for none. */
+    private freePan(s: KitchenState, grid: KitchenGrid): number {
+        for (let at = 0; at < grid.stations.length; at++) {
+            const st = grid.stations[at];
+            if (st.kind !== 'stove' || this.reserved.has(st.c) || this.onPan.has(st.c)) continue;
+            const pan = s.items[s.cells[at].holds[0]];
+            if (pan?.kind === 'pan' && (pan.burnt || (pan.contents ?? []).length === 0)) return st.c;
+        }
+        return -1;
+    }
+
+    /**
+     * The pan to go and plate now: the one whose dish reaches its ticket's
+     * band soonest, once that is inside `TIMED_LEAD` (or it is already there).
+     * A pan whose ticket has gone (they walked out) is aimed at well done and
+     * goes to whoever wants it then.
+     */
+    private panDue(s: KitchenState, grid: KitchenGrid): { stove: number; order: number; dish: string } | null {
+        let best: { stove: number; order: number; dish: string; left: number } | null = null;
+        for (const [stove, { order: orderId, dish }] of this.onPan) {
+            if (this.reserved.has(stove)) continue;
+            const pan = s.items[s.cells[grid.stationAt[stove]]?.holds[0]];
+            const timer = pan ? vesselTimer(s, pan) : null;
+            if (!pan || !timer) {
+                this.onPan.delete(stove);
+                continue;
+            }
+            const order = s.orders.find(o => o.id === orderId && !o.served);
+            const left = timer.ticks.bands[order?.done ?? 2] - pan.progress;
+            if (left <= TIMED_LEAD && (!best || left < best.left)) best = { stove, order: orderId, dish, left };
+        }
+        return best && { stove: best.stove, order: best.order, dish: best.dish };
+    }
+
+    /** Put one timed dish on a free pan — emptying a burnt one in the bin first — and leave it cooking. */
+    private *startTimed(c: number, orderId: number, dish: DishDef): Job {
+        this.claimed.set(orderId, c);
+        try {
+            const component = dish.components[0];
+            if (!isCookedStep(component)) return;
+            let stove = -1;
+            yield {
+                why: 'pan',
+                wait: s => {
+                    stove = this.freePan(s, gridOf(s));
+                    if (stove >= 0) this.reserve(stove, c);
+                    return stove >= 0;
+                },
+            };
+            const before = yield { wait: () => true };
+            const grid = gridOf(before);
+            if (before.items[before.cells[grid.stationAt[stove]].holds[0]]?.burnt) {
+                const bin = grid.stations.find(st => st.kind === 'bin');
+                if (!bin) return;
+                yield { go: stove };
+                yield { ia: stove, expect: s => s.items[s.chefs[c].held]?.kind === 'pan' };
+                yield { go: bin.c };
+                yield { ia: bin.c, expect: s => !s.items[s.chefs[c].held]?.burnt };
+                yield { go: stove };
+                yield { ia: stove, expect: s => s.chefs[c].held < 0 };
+            }
+            yield* this.fetch(c, component.of[0]);
+            yield { go: stove };
+            yield { ia: stove, expect: s => s.chefs[c].held < 0 };
+            this.onPan.set(stove, { order: orderId, dish: dish.id });
+        } finally {
+            this.releaseAll(c);
+        }
+    }
+
+    /** A plate from the rack, to the pan, and off the heat in the ticket's band — then to its table. */
+    private *finishTimed(c: number, stove: number, orderId: number, dishId: string): Job {
+        this.reserve(stove, c);
+        this.claimed.set(orderId, c);
+        try {
+            const rack = yield* this.claimStation(c, 'rack', (s, i) => s.cells[i].count > 0);
+            yield { go: rack };
+            yield { ia: rack, expect: s => s.items[s.chefs[c].held]?.kind === 'plate' };
+            this.reserved.delete(rack);
+            yield { go: stove };
+            let burnt = false;
+            yield {
+                why: 'band',
+                wait: s => {
+                    const pan = s.items[s.cells[gridOf(s).stationAt[stove]].holds[0]];
+                    if (!pan || pan.burnt) {
+                        burnt = true;
+                        return true;
+                    }
+                    const order = s.orders.find(o => o.id === orderId && !o.served);
+                    const band = vesselBand(s, pan) ?? -1;
+                    return band >= (order?.done ?? 2);
+                },
+            };
+            this.onPan.delete(stove);
+            if (burnt) {
+                yield* this.tidy(c);
+                return;
+            }
+            yield { ia: stove, expect: s => (s.items[s.chefs[c].held]?.contents ?? []).length > 0 };
+            this.reserved.delete(stove);
+            let table = -1;
+            yield {
+                why: 'serve',
+                wait: s => {
+                    const plate = s.items[s.chefs[c].held];
+                    const band = plate ? s.items[(plate.contents ?? [])[0]]?.done : undefined;
+                    const open = s.orders.filter(o => !o.served && (o.id === orderId || (o.dish === dishId && !this.claimed.has(o.id))));
+                    const order =
+                        open.find(o => o.id === orderId && o.done === band) ??
+                        open.find(o => o.done === band) ??
+                        open.find(o => o.id === orderId);
+                    if (order) {
+                        this.claimed.set(order.id, c);
+                        table = gridOf(s).stations[order.table].c;
+                    }
+                    return true;
+                },
+            };
+            if (table < 0) {
+                yield* this.tidy(c);
+                return;
+            }
+            yield { go: table };
+            yield { ia: table, expect: s => s.chefs[c].held < 0 };
+        } finally {
+            this.releaseAll(c);
+        }
     }
 
     /** Take what sits on `cell` into hand, then tidy it away. */

@@ -4,6 +4,7 @@ import { dishTexture, getDish, isCookedStep } from '../../../../shared/config/re
 import type { DishDef } from '../../../../shared/config/recipes.config';
 import { menuIngredients } from '../../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { cookMenu } from '../../../../shared/lib/kitchen/kitchen-machine';
 
 /**
  * What a kitchen token LOOKS like (doc 45 §2.3, §4.5): which item texture
@@ -24,7 +25,11 @@ export function itemTexture(itemId: string | undefined): string | null {
     return itemId ? (getItemDef(itemId)?.texture ?? null) : null;
 }
 
-/** Every texture a service on this menu can show: its ingredients and each dish's icon. */
+/**
+ * Every texture a service on this menu can show: its ingredients and each
+ * dish's icon. A kitchen-only ingredient and a drawn dish (the steak) have
+ * none, so nothing is asked for.
+ */
 export function kitchenTextures(menu: readonly string[]): string[] {
     const textures = menuIngredients(menu).map(itemTexture);
     for (const id of menu) {
@@ -63,7 +68,7 @@ function sameItems(a: readonly string[], b: readonly string[]): boolean {
 export function dishOfVessel(state: KitchenState, item: KitchenItem): DishDef | null {
     if (item.kind !== 'bottle' && item.kind !== 'mix') return null;
     const inside = ingredientsOf(state, item);
-    for (const id of state.menu) {
+    for (const id of cookMenu(state)) {
         const dish = getDish(id);
         if (!dish) continue;
         for (const component of dish.components) {

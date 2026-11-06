@@ -5904,7 +5904,9 @@
                 "aspear_sorbet": "Sorbete de Perasi",
                 "leppa_smoothie": "Batido de Zanama",
                 "lum_soup": "Sopa curalotodo Ziuela",
-                "wonder_parfait": "Parfait maravilla"
+                "wonder_parfait": "Parfait maravilla",
+                "steak": "Filete",
+                "hotcakes": "Tortitas"
             },
             "blueprint": {
                 "open": "Cocina abierta",
@@ -5925,7 +5927,7 @@
             "day": {
                 "1": {
                     "title": "Día de apertura",
-                    "rule": "Un primer turno tranquilo: los clientes solo piden los platos más sencillos y esperan con paciencia."
+                    "rule": "Un primer turno tranquilo: solo filete, poco hecho, al punto o muy hecho, para clientes que esperan con paciencia."
                 },
                 "2": {
                     "title": "Comensales exigentes",
@@ -6059,7 +6061,10 @@
                     "cross": "¡La mesa {{table}} está a punto de irse!",
                     "stormed": "La mesa {{table}} se fue enfadada.",
                     "stormedQueue": "Un cliente de la cola se cansó y se fue.",
-                    "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
+                    "turnedAway": "La cola está llena: {{count}} se quedan en la puerta.",
+                    "orderDone": "La mesa {{table}} pide {{dish}}, {{done}}.",
+                    "changedDone": "La mesa {{table}} cambia su pedido a {{dish}}, {{done}}.",
+                    "servedMiss": "La mesa {{table}} recibe {{dish}}, pero no {{done}} como pidió, y paga {{amount}} Poké."
                 }
             },
             "ambience": {
@@ -6287,7 +6292,8 @@
                     "parkedNext": "Te desconectaste: vuelves a la cocina cuando se vuelvan a abrir las puertas."
                 },
                 "labelNamed": "{{name}}: servicio del café",
-                "dayNumber": "Día {{day}}"
+                "dayNumber": "Día {{day}}",
+                "dishDone": "{{dish}}, {{done}}"
             },
             "results": {
                 "title": "Fin del servicio: {{layout}}",
@@ -6326,7 +6332,7 @@
                 "done": "¡Gracias, Spinda!",
                 "pitch": {
                     "0": "¡Oh! Una cara nueva, y justo a tiempo. Viene la hora de comer y hoy estoy torpísima.",
-                    "1": "Un minuto, dos platos: Rodajas de manzana y Salteado de Zidra. Toma el pedido, coge de las cajas, pica en la tabla (el Salteado se fríe en la sartén del fogón), emplata y sirve.",
+                    "1": "Un minuto, un plato: filete. Toma el pedido, coge un filete de su caja y ponlo en la sartén del fogón. Luego emplátalo cuando esté como dice el ticket: poco hecho, al punto o muy hecho.",
                     "2": "Y cuando terminen, trae el plato y friégalo: ¡sin platos limpios no hay servicio!"
                 },
                 "title": "¿Ayudas a Spinda?",
@@ -6348,7 +6354,8 @@
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
                     "hintKeys": "Intro o un clic para ocultar",
                     "hintPad": "Ⓐ para ocultar",
-                    "hintTouch": "Un toque para ocultar"
+                    "hintTouch": "Un toque para ocultar",
+                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Coge un plato y pulsa {{interact}} sobre la sartén cuando coincida con el ticket."
                 }
             },
             "spinda": {
@@ -6479,7 +6486,8 @@
                 "rush": "¡Hora punta!",
                 "orders1": "Hoy se pide: {{dish}}.",
                 "orders2": "Hoy se pide: {{dish}} y {{dish2}}.",
-                "orders3": "Hoy se pide: {{dish}}, {{dish2}} y {{dish3}}."
+                "orders3": "Hoy se pide: {{dish}}, {{dish2}} y {{dish3}}.",
+                "orders4": "Hoy se pide: {{dish}}, {{dish2}}, {{dish3}} y {{dish4}}."
             },
             "pause": {
                 "title": "En pausa",
@@ -6697,7 +6705,8 @@
                     "on": "Sí",
                     "off": "No",
                     "note": "Son solo tuyas: no cambian nada para los demás cocineros."
-                }
+                },
+                "doneness": "Fogón {{stove}}: {{dish}}, ahora {{done}}."
             },
             "sign": {
                 "heading": "El letrero",
@@ -6727,7 +6736,17 @@
                 "rush": "¡Hay una multitud en la puerta! Cocina por adelantado mientras puedas. Tras la avalancha llega la calma.",
                 "spills": "¡Un charco! Los cocineros que lo pisan van a media velocidad. Friégalo o espera a que se seque.",
                 "shortage": "Hoy hay poco {{item}}: su caja muestra cuántos quedan. Pelipper trae más a mitad del servicio.",
-                "offMenu": "Alguien quiere un plato que no está en el menú: paga el doble si lo cocinas. Si no, pedirá algo del menú."
+                "offMenu": "Alguien quiere un plato que no está en el menú: paga el doble si lo cocinas. Si no, pedirá algo del menú.",
+                "timedFirst": "¡{{dish}}! Ponlo en la sartén y mira el anillo: {{b0}}, luego {{b1}}, luego {{b2}}, con un tic en cada uno. Con un plato en la mano, retíralo en la franja que pide el ticket. Si tarda demasiado, se quema.",
+                "timedNext": "Nuevo hoy: {{dish}}. La misma sartén, el mismo anillo, sus propias franjas: {{b0}}, {{b1}}, {{b2}}. El ticket dice cuál."
+            },
+            "doneness": {
+                "rare": "Poco hecho",
+                "medium": "Al punto",
+                "well": "Muy hecho",
+                "fluffy": "Esponjosas",
+                "golden": "Doradas",
+                "crispy": "Crujientes"
             }
         },
         "rescue_code": {

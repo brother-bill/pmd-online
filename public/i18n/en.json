@@ -7718,7 +7718,9 @@
                 "aspear_sorbet": "Aspear Sorbet",
                 "leppa_smoothie": "Leppa Smoothie",
                 "lum_soup": "Lum Cure-All Soup",
-                "wonder_parfait": "Wonder Parfait"
+                "wonder_parfait": "Wonder Parfait",
+                "steak": "Steak",
+                "hotcakes": "Hotcakes"
             },
             "blueprint": {
                 "open": "Open Kitchen",
@@ -7739,7 +7741,7 @@
             "day": {
                 "1": {
                     "title": "Opening Day",
-                    "rule": "A gentle first shift: customers order only the simplest dishes, and they wait patiently."
+                    "rule": "A gentle first shift: steak and nothing else, cooked rare, medium or well done, for customers who wait patiently."
                 },
                 "2": {
                     "title": "Picky Eaters",
@@ -7873,7 +7875,10 @@
                     "cross": "Table {{table}} is about to walk out!",
                     "stormed": "Table {{table}} stormed off.",
                     "stormedQueue": "A customer in the queue gave up and left.",
-                    "turnedAway": "The queue is full: {{count}} turned away at the door."
+                    "turnedAway": "The queue is full: {{count}} turned away at the door.",
+                    "orderDone": "Table {{table}} orders {{dish}}, {{done}}.",
+                    "changedDone": "Table {{table}} changed their order to {{dish}}, {{done}}.",
+                    "servedMiss": "Table {{table}} is served {{dish}}, but not {{done}} as they asked, and pays {{amount}} Poké."
                 }
             },
             "ambience": {
@@ -8101,7 +8106,8 @@
                     "parkedNext": "You dropped out. You're back in the kitchen when the doors next open."
                 },
                 "labelNamed": "{{name}}: café service",
-                "dayNumber": "Day {{day}}"
+                "dayNumber": "Day {{day}}",
+                "dishDone": "{{dish}}, {{done}}"
             },
             "results": {
                 "title": "Service over: {{layout}}",
@@ -8140,7 +8146,7 @@
                 "done": "Thanks, Spinda!",
                 "pitch": {
                     "0": "Oh! A new face, and just in time. The lunch crowd is on its way and I'm all thumbs today.",
-                    "1": "One minute, two dishes: Apple Slices and a Sitrus Sizzle. Take the order, fetch from the crates, chop at the board (the Sizzle fries in the pan on the stove), plate it, serve it.",
+                    "1": "One minute, one dish: steak. Take the order, fetch a steak from its crate and put it in the pan on the stove. Then plate it when it's as done as the ticket says: rare, medium or well done.",
                     "2": "And when they're done, bring the plate back and wash it. No clean plates, no service!"
                 },
                 "title": "Help Spinda?",
@@ -8162,7 +8168,8 @@
                     "wash": "Wash up: put dirty plates in the sink with {{interact}}, then wash with {{work}}.",
                     "hintKeys": "Enter or a click to hide",
                     "hintPad": "Ⓐ to hide",
-                    "hintTouch": "Tap to hide"
+                    "hintTouch": "Tap to hide",
+                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. Grab a plate, then press {{interact}} on the pan when it matches the ticket."
                 }
             },
             "spinda": {
@@ -8293,7 +8300,8 @@
                 "rush": "Rush!",
                 "orders1": "On order today: {{dish}}.",
                 "orders2": "On order today: {{dish}} and {{dish2}}.",
-                "orders3": "On order today: {{dish}}, {{dish2}} and {{dish3}}."
+                "orders3": "On order today: {{dish}}, {{dish2}} and {{dish3}}.",
+                "orders4": "On order today: {{dish}}, {{dish2}}, {{dish3}} and {{dish4}}."
             },
             "pause": {
                 "title": "Paused",
@@ -8511,7 +8519,8 @@
                     "on": "On",
                     "off": "Off",
                     "note": "These are yours alone: they change nothing for the other chefs."
-                }
+                },
+                "doneness": "Stove {{stove}}: the {{dish}} is now {{done}}."
             },
             "sign": {
                 "heading": "The sign",
@@ -8541,7 +8550,17 @@
                 "rush": "A crowd is at the door! Cook ahead while you can. A quiet spell follows the rush.",
                 "spills": "A puddle! Chefs on it move at half speed. Mop it up, or wait for it to dry.",
                 "shortage": "{{item}} is rationed today: its crate shows how many are left. Pelipper brings more mid-service.",
-                "offMenu": "Someone wants a dish that is not on the menu: double pay if you cook it. Leave it and they will order from the menu."
+                "offMenu": "Someone wants a dish that is not on the menu: double pay if you cook it. Leave it and they will order from the menu.",
+                "timedFirst": "{{dish}}! Put it in a pan and watch the ring: {{b0}}, then {{b1}}, then {{b2}}, with a tick at each. With a plate in hand, take it off in the band the ticket asks for. Too long and it burns.",
+                "timedNext": "New today: {{dish}}. Same pan, same ring, its own bands: {{b0}}, {{b1}}, {{b2}}. The ticket says which."
+            },
+            "doneness": {
+                "rare": "Rare",
+                "medium": "Medium",
+                "well": "Well done",
+                "fluffy": "Fluffy",
+                "golden": "Golden",
+                "crispy": "Crispy"
             }
         },
         "rescue_code": {
