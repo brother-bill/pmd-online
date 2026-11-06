@@ -6064,6 +6064,20 @@
                     "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
                 }
             },
+            "ambience": {
+                "remark": {
+                    "smell": "¡Qué bien huele!",
+                    "hungry": "Qué hambre...",
+                    "dots": "...",
+                    "yum": "¡Ñam!",
+                    "mmm": "¡Mmm!",
+                    "tasty": "¡Delicioso!",
+                    "cozy": "Qué acogedor.",
+                    "again": "¡Hay que volver!",
+                    "happy": "¡Jeje!",
+                    "wow": "¡Guau!"
+                }
+            },
             "station": {
                 "crate": "Caja",
                 "crateOf": "Caja: {{item}}",
@@ -8992,6 +9006,10 @@
         "next_page": "Next page",
         "hint": "Pulsa {{prev}} para la página anterior y {{next}} para la siguiente.",
         "description_hint": "Página {{page}} de {{pages}}, {{total}} entradas. {{hint}}"
+    },
+    "scroll_strip": {
+        "back": "Ver los anteriores",
+        "on": "Ver más"
     },
     "dungeon": {
         "log": {

@@ -2912,6 +2912,20 @@ export class TestApiService {
             },
 
             /**
+             * The café while nobody is cooking (owner 2026-11-06): how many idle
+             * guests are in the room and where Spinda (and so her walk-up)
+             * stands now. Null when the café is not the live scene.
+             *
+             *   __pmdTestApi.cafeCrowd() // { guests: 2, spinda: { x: 280, y: 40 } }
+             */
+            cafeCrowd: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugCafeCrowd?: () => unknown;
+                };
+                return scene?.debugCafeCrowd?.() ?? null;
+            },
+
+            /**
              * Marowak's Colosseum (doc 64 v2, the army run), when it is the
              * live scene: carried Poké, the run's phase and its receipt (bout,
              * hearts, purse, the army's squads, the pick it waits on, the

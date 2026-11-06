@@ -13,7 +13,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
-import { LibGameButtonDirective, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
@@ -195,6 +195,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         LibGameButtonDirective,
+        LibGameScrollStripComponent,
         PmdDialogFrameComponent,
         PmdTabStripComponent,
         PmdCursorListDirective,
@@ -216,55 +217,59 @@ const PAD_VISIT = 'pmdSetOutVisit';
     template: `
         <app-pmd-dialog-frame [label]="t('set_out.dialog_label')" [closable]="!armed()" scroll="none" size="full">
             <div class="gate-head" pmdDialogHeader>
-                <!-- The emblem: a pixel signpost (owner: the compass "isn't
-                     even drawn right"). Decorative; the title names it. -->
-                <svg class="emblem" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
-                    <rect x="6" y="6" width="4" height="10" fill="#3a230e" />
-                    <rect x="7" y="6" width="2" height="9" fill="#a0662c" />
-                    <rect x="1" y="1" width="11" height="6" fill="#3a230e" />
-                    <rect x="12" y="2" width="1" height="4" fill="#3a230e" />
-                    <rect x="13" y="3" width="1" height="2" fill="#3a230e" />
-                    <rect x="2" y="2" width="9" height="4" fill="#f2c14e" />
-                    <rect x="11" y="3" width="2" height="2" fill="#f2c14e" />
-                    <rect x="3" y="3" width="5" height="1" fill="#b07d1f" />
-                    <rect x="4" y="7" width="11" height="6" fill="#3a230e" />
-                    <rect x="3" y="8" width="1" height="4" fill="#3a230e" />
-                    <rect x="2" y="9" width="1" height="2" fill="#3a230e" />
-                    <rect x="5" y="8" width="9" height="4" fill="#f2c14e" />
-                    <rect x="3" y="9" width="2" height="2" fill="#f2c14e" />
-                    <rect x="7" y="9" width="5" height="1" fill="#b07d1f" />
-                </svg>
-                <h2 class="title">{{ t('set_out.title') }}</h2>
-                <!-- List | Map: two pressed-state buttons, one group. A press
-                     keeps focus where it is (it never moves on a view change). -->
-                <div class="views" role="group" [attr.aria-label]="t('set_out.view.label')">
-                    <button
-                        type="button"
-                        libGameBtn
-                        variant="secondary"
-                        class="view-btn"
-                        data-set-out-view="list"
-                        [attr.aria-pressed]="view() === 'list'"
-                        (click)="setView('list')">
-                        <span class="view-glyph" aria-hidden="true">☰</span>{{ t('set_out.view.list') }}
-                    </button>
-                    <button
-                        type="button"
-                        libGameBtn
-                        variant="secondary"
-                        class="view-btn"
-                        data-set-out-view="map"
-                        [attr.aria-pressed]="view() === 'map'"
-                        (click)="setView('map')">
-                        <span class="view-glyph" aria-hidden="true">◈</span>{{ t('set_out.view.map') }}
-                    </button>
-                </div>
-                <p class="requests" [attr.aria-label]="requestsAria()">
-                    <span class="requests-glyph" aria-hidden="true">▤</span>
-                    <span class="requests-text" aria-hidden="true">{{
-                        t('set_out.requests_short', { taken: requestsTaken(), max: requestsMax })
-                    }}</span>
-                </p>
+                <!-- One line that scrolls, with paging arrows, when it outgrows
+                     the pane (a phone), so the title is never cut to an ellipsis. -->
+                <lib-game-scroll-strip class="gate-head-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
+                    <!-- The emblem: a pixel signpost (owner: the compass "isn't
+                         even drawn right"). Decorative; the title names it. -->
+                    <svg class="emblem" viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
+                        <rect x="6" y="6" width="4" height="10" fill="#3a230e" />
+                        <rect x="7" y="6" width="2" height="9" fill="#a0662c" />
+                        <rect x="1" y="1" width="11" height="6" fill="#3a230e" />
+                        <rect x="12" y="2" width="1" height="4" fill="#3a230e" />
+                        <rect x="13" y="3" width="1" height="2" fill="#3a230e" />
+                        <rect x="2" y="2" width="9" height="4" fill="#f2c14e" />
+                        <rect x="11" y="3" width="2" height="2" fill="#f2c14e" />
+                        <rect x="3" y="3" width="5" height="1" fill="#b07d1f" />
+                        <rect x="4" y="7" width="11" height="6" fill="#3a230e" />
+                        <rect x="3" y="8" width="1" height="4" fill="#3a230e" />
+                        <rect x="2" y="9" width="1" height="2" fill="#3a230e" />
+                        <rect x="5" y="8" width="9" height="4" fill="#f2c14e" />
+                        <rect x="3" y="9" width="2" height="2" fill="#f2c14e" />
+                        <rect x="7" y="9" width="5" height="1" fill="#b07d1f" />
+                    </svg>
+                    <h2 class="title lib-game-scroll-strip__grow">{{ t('set_out.title') }}</h2>
+                    <!-- List | Map: two pressed-state buttons, one group. A press
+                         keeps focus where it is (it never moves on a view change). -->
+                    <div class="views" role="group" [attr.aria-label]="t('set_out.view.label')">
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="view-btn"
+                            data-set-out-view="list"
+                            [attr.aria-pressed]="view() === 'list'"
+                            (click)="setView('list')">
+                            <span class="view-glyph" aria-hidden="true">☰</span>{{ t('set_out.view.list') }}
+                        </button>
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="view-btn"
+                            data-set-out-view="map"
+                            [attr.aria-pressed]="view() === 'map'"
+                            (click)="setView('map')">
+                            <span class="view-glyph" aria-hidden="true">◈</span>{{ t('set_out.view.map') }}
+                        </button>
+                    </div>
+                    <p class="requests" [attr.aria-label]="requestsAria()">
+                        <span class="requests-glyph" aria-hidden="true">▤</span>
+                        <span class="requests-text" aria-hidden="true">{{
+                            t('set_out.requests_short', { taken: requestsTaken(), max: requestsMax })
+                        }}</span>
+                    </p>
+                </lib-game-scroll-strip>
             </div>
 
             <div class="gate" [attr.data-page]="page()">
@@ -480,12 +485,17 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 --gate-gap: var(--ui-space-3);
             }
 
+            /* Clear of the frame's X, which sits over the header's end. */
             .gate-head {
                 display: flex;
-                align-items: center;
-                gap: var(--ui-space-4);
                 min-width: 0;
-                margin-bottom: var(--ui-space-2);
+                margin: 0 calc(var(--pmd-frame-close-size, 28px) + var(--ui-space-2)) var(--ui-space-2) 0;
+            }
+
+            .gate-head-strip {
+                flex: 1 1 auto;
+                --lib-game-scroll-strip-gap: var(--ui-space-4);
+                --lib-game-scroll-strip-padding: var(--ui-space-1, 2px);
             }
 
             /* The signpost, square on a 16-unit grid, drawn at a whole
@@ -498,19 +508,14 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             .title {
-                flex: 1 1 auto;
-                min-width: 0;
                 margin: 0;
                 font-size: calc(18px * var(--ui-font-scale, 1));
                 color: var(--pmd-gold-bright);
                 white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
             }
 
             .views {
                 display: flex;
-                flex: none;
             }
 
             .view-btn {
@@ -539,11 +544,10 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             .requests {
-                flex: none;
                 display: flex;
                 align-items: center;
                 gap: var(--ui-space-2);
-                margin: 0 calc(var(--pmd-frame-close-size, 28px) + var(--ui-space-2)) 0 0;
+                margin: 0;
                 padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: var(--ui-radius-sm);

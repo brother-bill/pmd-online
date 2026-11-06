@@ -6064,6 +6064,20 @@
                     "turnedAway": "列がいっぱいです：{{count}}人が入れずに帰りました。"
                 }
             },
+            "ambience": {
+                "remark": {
+                    "smell": "いいにおい！",
+                    "hungry": "おなかすいた…",
+                    "dots": "…",
+                    "yum": "おいしい！",
+                    "mmm": "んー！",
+                    "tasty": "さいこう！",
+                    "cozy": "おちつくね。",
+                    "again": "また来ようね！",
+                    "happy": "えへへ！",
+                    "wow": "わあ！"
+                }
+            },
             "station": {
                 "crate": "木箱",
                 "crateOf": "木箱：{{item}}",
@@ -8992,6 +9006,10 @@
         "next_page": "Next page",
         "hint": "{{prev}} で前のページ、{{next}} で次のページに切り替えます。",
         "description_hint": "{{pages}} ページ中 {{page}} ページ目、{{total}} 件。{{hint}}"
+    },
+    "scroll_strip": {
+        "back": "前の項目を表示",
+        "on": "次の項目を表示"
     },
     "dungeon": {
         "log": {
