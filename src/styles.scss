@@ -308,6 +308,20 @@ app-full-view {
     --ui-icon-md: calc(24px * var(--ui-chrome));
     --ui-icon-lg: calc(32px * var(--ui-chrome));
     --ui-icon-cell: calc(44px * var(--ui-chrome));
+    // The SMALLEST an icon-grid cell may be (appPmdIconGrid's minimum, which
+    // a filling cell grows from; doc 29 §6c). A portrait is content, not
+    // chrome: it is the thing the player reads, so it may not shrink with
+    // the chrome cap. Owner, 2026-11-06: once the cell rode --ui-chrome
+    // (#1283) the register fit sixteen portraits a row at 1440p and storage
+    // twenty-five. The floor is the 40px portrait at 1.5x, 60 real px (the
+    // smallest upscale where pixel art still reads as drawn), plus the ring
+    // band on both sides; a phone fits four or five of those a row. Where
+    // the chrome-sized cell is already bigger (a desktop pane) it stands,
+    // and the grid's column cap (BALANCE.iconGridMaxColumns) does the rest.
+    --ui-icon-grid-min: max(
+        var(--ui-icon-cell),
+        calc(60 * var(--ui-real-px) + 2 * var(--lib-game-ring-clearance))
+    );
     --ui-radius-sm: calc(4px * var(--ui-chrome));
     --ui-radius-md: calc(8px * var(--ui-chrome));
 

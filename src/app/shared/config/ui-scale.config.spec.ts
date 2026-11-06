@@ -22,6 +22,8 @@ import {
     UI_SCALE_PREF_STEP,
     UI_SCALE_PREF_STEPS,
     UI_SCALE_VARS,
+    ICON_GRID_PORTRAIT_PX,
+    ICON_GRID_PORTRAIT_UPSCALE,
     clampUiScalePref,
     computeUiScaleVars,
     isPhoneLayout,
@@ -1648,6 +1650,14 @@ describe('UI chrome sizing — text scales, chrome does not balloon', () => {
             }
             expect(tokens).toContain('@include brand.declare-tokens();');
         });
+
+        it('floors an icon-grid cell at the portrait in REAL px, never the chrome cap alone', () => {
+            // iconGridMinCell is this expression; the two may not drift.
+            const tokens = /:root,\s*\.overlay-wrapper,\s*\.pmd-dialog-pane,\s*app-full-view \{([^}]*)\}/.exec(css)?.[1] ?? '';
+            const art = ICON_GRID_PORTRAIT_PX * ICON_GRID_PORTRAIT_UPSCALE;
+            expect(tokens.replace(/\s+/g, ' ')).toContain(
+                `--ui-icon-grid-min: max( var(--ui-icon-cell), calc(${art} * var(--ui-real-px) + 2 * var(--lib-game-ring-clearance)) );`,
+            );
+        });
     });
 });
-

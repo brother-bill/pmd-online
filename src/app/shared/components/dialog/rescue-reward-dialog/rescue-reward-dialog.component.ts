@@ -225,7 +225,7 @@ const OUTCOME_KEYS = {
             app-pmd-dialog-frame {
                 width: 440px;
                 max-height: calc(86dvh * var(--ui-dialog-zoom-inv, 0.3333));
-                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-cell: var(--ui-icon-grid-min, 44px);
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
@@ -255,21 +255,28 @@ const OUTCOME_KEYS = {
                 flex-wrap: nowrap;
                 column-gap: var(--pmd-icon-gap);
                 flex: 0 0 auto;
+                /* Centred once the cells stopped growing (appPmdIconGrid). */
+                margin-inline-start: var(--pmd-icon-inset, 0);
             }
 
-            /* A FIXED box, so the column count is measurable. Padding 0: the
+            /* A box the grid sizes, counted off its minimum. Padding 0: the
                cell delegates its tab stop and the ring belongs to the button. */
             .cell {
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                width: var(--pmd-icon-cell);
-                height: var(--pmd-icon-cell);
+                /* At least the minimum, and the row shared out once measured
+                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
+                   off min-width, so the filled width cannot feed back into it. */
+                min-width: var(--pmd-icon-cell);
+                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
+                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
                 padding: 0;
             }
 
             .cell.empty {
                 width: auto;
+                min-width: 0;
                 height: auto;
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
