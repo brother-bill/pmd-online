@@ -43,6 +43,34 @@ browser ── the bucket's public dev URL      (bypasses the zone —
   fetched rather than scanned from source: they are read as data at runtime,
   so the manifest's own entries are the work list.
 
+## Caching
+
+singularity-infra's `terraform/assets-cdn.tf` sets the edge cache and the
+`Cache-Control` header for `assets.tahatime.com`. The source of truth is the
+README section "assets.tahatime.com: the edge cache" in singularity-infra's
+`terraform/`. If this table disagrees with it, the README wins.
+
+| Keys | Edge | Browser (`Cache-Control`) |
+|---|---|---|
+| Hash- or date-named: `feature/hub-world/square-v5/atlas/square-v5-atlas-<hash>.png`, `video/title-intro-<date>.*`, `video/title-screen-<date>.*` | 1 year | `public, max-age=31536000, immutable` |
+| Everything else, overwritten in place (`sprites/`, `portraits/`, `tilesets/`, `sound/`, `feature/` including the square-v5 `square-v5-atlas.json` index, `video/`'s fixed-name keys, `meta/`, …) | 30 days | `public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400` |
+| Any 4xx | not kept, revalidated on every request | none |
+
+- **Replacing an existing key needs a purge** of the replaced URLs: the
+  tahatime.com zone → Caching → Purge → Custom Purge by URL. Without one the
+  edge serves the old bytes for up to 30 days. `cdn.upload` names each
+  replaced object that still serves the old copy, and step 5 of
+  [the asset pipeline](asset-pipeline.md) says the same. After a purge a
+  browser keeps the old copy for up to an hour, then shows it once more
+  while it revalidates.
+- **A new key needs no purge**, because a miss is never cached.
+- **Never overwrite a hash- or date-named key.** No purge reaches a
+  browser's year-long `immutable` copy. A prefix goes on the immutable list
+  (`local.assets_cdn.immutable_paths`) only when every key under it gets a
+  new name whenever its bytes change.
+- To check a key, run `curl -sI <url>` twice. The second answer should say
+  `cf-cache-status: HIT` and carry the `cache-control` from the table above.
+
 ## Pointing the game somewhere else (`?assets=`)
 
 Assets are generated outside the repo and uploaded by hand, so there is a
