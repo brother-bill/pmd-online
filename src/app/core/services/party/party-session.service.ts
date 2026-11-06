@@ -30,6 +30,7 @@ import { WorldConfigService } from '../world/world-config.service';
 import { forgetWorld, rememberWorld } from './remembered-world';
 import { MpEventLogService } from './mp-event-log.service';
 import { payloadBytes } from '../../../shared/lib/multiplayer/mp-event-log';
+import { ReceiveBudgets } from '../../../shared/lib/multiplayer/receive-budget';
 import { TurnCredentialsService } from './turn-credentials.service';
 
 /**
@@ -800,6 +801,16 @@ export class PartySessionService {
      * the transport, never admitted by us. Per room — cleared on leave.
      */
     private readonly refusedPeers = new Set<string>();
+    /**
+     * Each sender's receive budget per channel (`BALANCE.partyReceiveBudgets`,
+     * charged in `admittedOnly`). Per room like `refusedPeers`: a peer's
+     * books go with its link, and all of them with the room.
+     */
+    private readonly receiveBudgets = new ReceiveBudgets(
+        BALANCE.partyReceiveBudgets,
+        BALANCE.partyReceiveStrikeLimit,
+        BALANCE.partyReceiveStrikeWindowMs,
+    );
     /** The code of the party that refused US as full, until the next join. */
     private readonly _refusedFull = signal<string | null>(null);
 
@@ -1602,6 +1613,7 @@ export class PartySessionService {
         room.onPeerLeave = peerId => {
             if (!isCurrentRoom()) return;
             this.eventLog.noteConnectedPeerCount(Object.keys(room.getPeers()).filter(id => id !== peerId).length);
+            this.receiveBudgets.forget(peerId);
             // A refused peer was never admitted, or was let go when it was
             // refused (`admittedOnly`), so there is nothing left to undo.
             if (this.refusedPeers.delete(peerId)) return;
@@ -1709,6 +1721,7 @@ export class PartySessionService {
         // rule is the same reason ChatService wipes its log here).
         this.pendingChat = [];
         this.refusedPeers.clear();
+        this.receiveBudgets.clear();
         this.pendingRtt.clear();
         this.lastRttReply.clear();
         this.rttSamples.clear();
@@ -1814,6 +1827,13 @@ export class PartySessionService {
      * is the second line: it measures the decoded payload's JSON length, and
      * it still holds if that option is ever dropped.
      *
+     * And it is the rate gate: each sender has a token bucket per channel
+     * (`BALANCE.partyReceiveBudgets`, `receive-budget.ts`). A message past
+     * its bucket reaches no handler and counts a strike, and
+     * `partyReceiveStrikeLimit` strikes inside a minute refuse the sender the
+     * same way. So a teammate flooding `snapReq` gets a few floors back, not
+     * one per message, and then nothing.
+     *
      * The same Proxy is where the event log hears the party room (doc 51
      * §5): every `send`, and every admitted message before its handler runs.
      * The log keeps the channel name and the payload's size, never the
@@ -1821,11 +1841,13 @@ export class PartySessionService {
      */
     private admittedOnly<T extends DataPayload>(action: MessageAction<T>, name: string): MessageAction<T> {
         const refused = this.refusedPeers;
+        const budgets = this.receiveBudgets;
         const log = this.eventLog;
-        const refuseOversize = (peerId: string, bytes: number): void => {
+        const refuse = (peerId: string, kind: 'oversize' | 'flood', detail: string): void => {
             const admitted = this._peerConnections().get(peerId)?.connected === true;
             refused.add(peerId);
-            log.system('party', 'oversize', { peer: peerId, detail: `${name} bytes=${bytes}` });
+            budgets.forget(peerId);
+            log.system('party', kind, { peer: peerId, detail });
             if (admitted) this.forgetPeer(peerId);
         };
         // The caller's own arguments go on unchanged (no `options: undefined` added).
@@ -1844,9 +1866,16 @@ export class PartySessionService {
                     if (refused.has(context.peerId)) return undefined;
                     const bytes = payloadBytes(data);
                     if (bytes !== undefined && bytes > BALANCE.partyMaxInboundBytes) {
-                        refuseOversize(context.peerId, bytes);
+                        refuse(context.peerId, 'oversize', `${name} bytes=${bytes}`);
                         return undefined;
                     }
+                    // A drop is not logged (a flood would wash the log out);
+                    // the refusal that ends one is.
+                    const verdict = budgets.admit(context.peerId, name, Date.now());
+                    if (verdict === 'refuse') {
+                        refuse(context.peerId, 'flood', `${name} strikes=${BALANCE.partyReceiveStrikeLimit}`);
+                    }
+                    if (verdict !== 'deliver') return undefined;
                     log.recv('party', name, data, context.peerId, bytes);
                     return handler(data, context);
                 };
