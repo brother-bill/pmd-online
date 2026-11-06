@@ -14,6 +14,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
 import { createEntityStats } from '../../../lib/dungeon/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * The run bag as the ground menu shows it — rendered over the REAL run store
@@ -54,10 +55,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
                         String(params?.[name] ?? `{{${name}}}`),
                     ),
             } },
-            { provide: LibGamepadService, useValue: {
-                registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
-                analog: () => new Subject(),
-            } },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
     // The real store, in the state the dungeon scene leaves it in on the

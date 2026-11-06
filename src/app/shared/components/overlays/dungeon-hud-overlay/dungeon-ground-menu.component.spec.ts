@@ -15,6 +15,7 @@ import { DungeonActionService } from '../../../../core/services/dungeon-action/d
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../../../core/services/dungeon-run/dungeon-run.service';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * A party member as the store's entity snapshot carries it — enough for the
@@ -74,10 +75,7 @@ function render(
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: { instant: (key: string) => key } },
-            { provide: LibGamepadService, useValue: {
-                registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
-                analog: () => new Subject(),
-            } },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
     const fixture = TestBed.createComponent(DungeonGroundMenuComponent);

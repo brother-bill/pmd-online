@@ -20,6 +20,7 @@ import { StatusPanelDialogComponent } from '../../dialog/status-panel-dialog/sta
 import { PartyStatusDialogComponent } from '../../dialog/party-status-dialog/party-status-dialog.component';
 import { enNode } from '../../../../../testing/en-pack';
 import { AppEvents, EventBus } from '../../../events';
+import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * The ground menu's Party page, as far as the order goes (doc 30 §1.5):
@@ -80,15 +81,7 @@ function render(opts: { peers?: { peerId: string; name: string; species: string 
             { provide: PartySessionService, useValue: session },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
             { provide: TranslationService, useValue: translations },
-            {
-                provide: LibGamepadService,
-                useValue: {
-                    registerAction: vi.fn(),
-                    unregisterAction: vi.fn(),
-                    buttonEvents: () => pad,
-                    analog: () => new Subject(),
-                },
-            },
+            { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
     });
     const store = TestBed.inject(DungeonTurnStore);
