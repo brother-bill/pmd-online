@@ -13,7 +13,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadService, LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -201,6 +201,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '(document:keydown)': 'onGlobalKeydown($event)',
+        '(document:keyup)': 'onGlobalKeyup($event)',
     },
     imports: [
         LibGameButtonDirective,
@@ -492,6 +493,13 @@ export class HubMenuComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly gamepad = inject(LibGamepadService);
     private readonly injector = inject(Injector);
+    /**
+     * Enter and Space confirm the CURSOR row, which is a value here rather
+     * than DOM focus, so the menu answers them itself, by the button rule a
+     * focused row would follow (Enter on keydown, Space on keyup, neither on
+     * auto-repeat).
+     */
+    private readonly activation = new LibKeyActivation();
     private readonly chat = inject(ChatService);
     private readonly worldMap = inject(WorldMapService);
     private readonly gallery = inject(AssetGalleryService);
@@ -741,14 +749,28 @@ export class HubMenuComponent {
                 break;
             case 'Enter':
             case ' ':
+                // Cancelled either way: a focused row's own click would be a
+                // second confirm (and a Space's default is a page scroll).
                 event.preventDefault();
-                this.confirmSelection();
+                if (this.activation.keydown(event)) this.confirmSelection();
                 break;
             case 'Backspace':
                 event.preventDefault();
                 this.goBack();
                 break;
         }
+    }
+
+    /** A Space whose keydown the open menu took confirms on its keyup. */
+    onGlobalKeyup(event: KeyboardEvent): void {
+        if (event.key !== ' ') return;
+        if (this.menuState() === 'closed' || this.dialogService.hasOpenDialogs()) {
+            this.activation.cancel();
+            return;
+        }
+        if (!this.activation.keyup(event)) return;
+        event.preventDefault();
+        this.confirmSelection();
     }
 
     /**

@@ -1,0 +1,213 @@
+import { test, expect } from '../helpers/fixtures';
+import type { Page } from '@playwright/test';
+import { openApp } from '../helpers/boot';
+import { openHubMenu } from '../helpers/hub-menu';
+
+/**
+ * Enter AND Space press every button-like control (WCAG 2.1.1 Keyboard, the
+ * WAI-ARIA button pattern). Owner, 2026-11-06, live build ba33266: on the
+ * main menu and the dungeon ground menu Space did nothing while Enter
+ * worked. Their rows are `lib-game-menu` buttons, and the listbox under
+ * them handed every Space to its typeahead, which cancelled the keydown, and
+ * a browser never clicks a button whose Space keydown was cancelled.
+ *
+ * A BROWSER test because that last step is the browser's: the key → click
+ * activation behaviour is what jsdom does not have (the unit specs model it
+ * with ngx-ui's `pressActivationKey`, which is only as true as the model).
+ * Here the keys are real CDP presses, past Phaser's window capture, the
+ * DialogService's capture listener and every dialog's own handler, and the
+ * assertion is that the browser itself fired a click on the focused control.
+ *
+ * The click is swallowed at the window in the capture phase while a key is
+ * under test, so pressing a control changes nothing and the walk can press
+ * every one in turn. A grid or list repeats one row template, so two rows of
+ * each container stand for the rest.
+ *
+ * The stations are walked with Phaser's loop asleep (`parkLoop`). A press on
+ * the standing square waits out a rendered frame, ~110ms a key on this box
+ * against ~4ms parked, and the walk makes ~300 of them. Parking leaves the
+ * chain under test whole: Phaser's keyboard capture, the one that ate Space
+ * window-wide in 2026-09, is a window listener that runs on the event, not
+ * on the loop (`scope-phaser-keyboard.ts`).
+ *
+ * Walked: every station dialog the test API can open (`hubStationKeys()`, so
+ * a station added later is walked without an edit here), the main menu's
+ * rows, and the hub menu, whose cursor is a value rather than DOM focus, so
+ * it answers both keys itself by the same rule (`LibKeyActivation`). The
+ * ground menu's half is `dungeon-ground-menu-focus.spec.ts`.
+ */
+
+// NOTE: page.evaluate callbacks serialize into the browser — reference the
+// hook via window inside each callback, never via Node-scope helpers.
+
+test.describe.configure({ mode: 'serial' });
+
+/** One control the keys did not press, as the failure lists it. */
+interface Miss {
+    surface: string;
+    control: string;
+    enter: boolean;
+    space: boolean;
+}
+
+/** The in-page ledger `installLedger` keeps on window. */
+interface Ledger {
+    controls: HTMLElement[];
+    clicks: (EventTarget | null)[];
+    /** Swallowing clicks: only inside `walk`, since the page is the suite's. */
+    armed: boolean;
+}
+
+/**
+ * While armed, record every click's target and swallow the click, so no
+ * control acts. Idempotent; a reload needs it again.
+ */
+async function installLedger(page: Page): Promise<void> {
+    await page.evaluate(() => {
+        const w = window as unknown as { __activation?: Ledger };
+        if (w.__activation) return;
+        const ledger: Ledger = { controls: [], clicks: [], armed: false };
+        w.__activation = ledger;
+        window.addEventListener('click', event => {
+            if (!ledger.armed) return;
+            ledger.clicks.push(event.target);
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+    });
+}
+
+/**
+ * Press Enter, then Space, on each button-like control under the LAST
+ * element matching `root`, and return the ones that did not click.
+ */
+async function walk(page: Page, surface: string, root: string): Promise<{ tested: number; misses: Miss[] }> {
+    const count = await page.evaluate(selector => {
+        const ledger = (window as unknown as { __activation: Ledger }).__activation;
+        const host = [...document.querySelectorAll(selector)].pop();
+        if (!host) return -1;
+        const perContainer = new Map<Element, number>();
+        ledger.controls = [...host.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [role="button"]:not([aria-disabled="true"]), [role="menuitem"], ' +
+            '[role="option"], [role="tab"], input[type="checkbox"], input[type="radio"]',
+        )].filter(el => {
+            const box = el.getBoundingClientRect();
+            if (box.width === 0 || box.height === 0 || el.closest('[hidden], [inert]')) return false;
+            const container = el.closest('[role="grid"], [role="listbox"], [role="tablist"], [role="menu"], ul, ol');
+            if (!container) return true;
+            const seen = perContainer.get(container) ?? 0;
+            perContainer.set(container, seen + 1);
+            return seen < 2;
+        });
+        ledger.armed = true;
+        return ledger.controls.length;
+    }, root);
+    expect(count, `${surface} is open`).toBeGreaterThan(0);
+
+    /** Focus control `i` and forget earlier clicks; null when it cannot hold focus. */
+    const focus = (i: number) => page.evaluate(index => {
+        const ledger = (window as unknown as { __activation: Ledger }).__activation;
+        const el = ledger.controls[index];
+        if (!el.isConnected) return null;
+        el.focus();
+        if (document.activeElement !== el) return null;
+        ledger.clicks = [];
+        const name = el.getAttribute('aria-label') || el.textContent || el.tagName;
+        return name.trim().replace(/\s+/g, ' ').slice(0, 48);
+    }, i);
+    /** Did the press just made click control `i` (or something inside it)? */
+    const clicked = (i: number) => page.evaluate(index => {
+        const ledger = (window as unknown as { __activation: Ledger }).__activation;
+        const el = ledger.controls[index];
+        return ledger.clicks.some(target => target instanceof Node && el.contains(target));
+    }, i);
+
+    const misses: Miss[] = [];
+    let tested = 0;
+    try {
+        for (let i = 0; i < count; i++) {
+            const control = await focus(i);
+            if (control === null) continue;
+            tested++;
+            await page.keyboard.press('Enter');
+            const enter = await clicked(i);
+            if ((await focus(i)) === null) continue;
+            await page.keyboard.press('Space');
+            const space = await clicked(i);
+            if (!enter || !space) misses.push({ surface, control, enter, space });
+        }
+    } finally {
+        await page.evaluate(() => { (window as unknown as { __activation: Ledger }).__activation.armed = false; });
+    }
+    return { tested, misses };
+}
+
+/**
+ * Sleep Phaser's loop until the returned function is called, through the
+ * test API's `arrange` (whose work here is a promise that waits for the
+ * wake).
+ */
+async function parkLoop(page: Page): Promise<() => Promise<void>> {
+    await page.evaluate(() => {
+        const w = window as unknown as {
+            __pmdTestApi: { arrange(work: () => Promise<void>): Promise<void> };
+            __wakeLoop?: () => void;
+        };
+        void w.__pmdTestApi.arrange(() => new Promise<void>(resolve => { w.__wakeLoop = resolve; }));
+    });
+    return () => page.evaluate(() => { (window as unknown as { __wakeLoop?: () => void }).__wakeLoop?.(); });
+}
+
+test.describe('Enter and Space press every button-like control', () => {
+    test('every station dialog', async ({ game }) => {
+        const { page } = game;
+        await installLedger(page);
+        const stations = await page.evaluate(
+            () => (window as unknown as { __pmdTestApi: { hubStationKeys(): string[] } }).__pmdTestApi.hubStationKeys(),
+        );
+        expect(stations.length).toBeGreaterThan(10);
+        const misses: Miss[] = [];
+        const wake = await parkLoop(page);
+        try {
+            for (const station of stations) {
+                await page.evaluate(key => (window as any).__pmdTestApi.openHubStation(key), station);
+                await page.locator('.pmd-dialog-pane').last().waitFor({ state: 'visible' });
+                const result = await walk(page, station, '.pmd-dialog-pane');
+                expect(result.tested, `${station}: controls pressed`).toBeGreaterThan(0);
+                misses.push(...result.misses);
+                await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+                await expect(page.locator('.pmd-dialog-pane')).toHaveCount(0);
+            }
+        } finally {
+            await wake();
+        }
+        expect(misses).toEqual([]);
+    });
+
+    test('the hub menu confirms its cursor row on Space', async ({ game }) => {
+        const { page } = game;
+        const menu = await openHubMenu(page);
+        const title = menu.locator('.menu-title');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Space');
+        await expect(title).toHaveText('Team');
+        await page.keyboard.press('Backspace');
+        await expect(title).not.toHaveText('Team');
+        await page.keyboard.press('Enter');
+        await expect(title).toHaveText('Team');
+    });
+
+    // ONE RELOAD of the shared page: the main menu is behind Play, and its
+    // rows are the lib-game-menu buttons the owner's report started from.
+    // The fixture's next reset walks home from the main menu.
+    test('the main menu', async ({ game }) => {
+        const { page } = game;
+        await openApp(page);
+        await page.locator('lib-game-menu').first().waitFor({ state: 'visible' });
+        await installLedger(page);
+        const result = await walk(page, 'main menu', 'lib-game-menu');
+        expect(result.tested).toBeGreaterThan(1);
+        expect(result.misses).toEqual([]);
+    });
+});

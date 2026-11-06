@@ -2530,6 +2530,14 @@ export class TestApiService {
                 return true;
             },
             /**
+             * Every station `openHubStation` knows (the pond aside, which is
+             * not a dialog), so a spec that walks all of them cannot miss
+             * one added later (`activation-keys.spec.ts`).
+             */
+            hubStationKeys: () => Object.keys(HUB_STATION_DIALOGS),
+            /** Close every open CDK dialog, as a scene handoff does. */
+            closeDialogs: () => this.dialogs.closeAll(),
+            /**
              * Open the road sign's Visit dialog (doc 22 §6) without walking
              * to it, so directory/offline-face e2e is DOM-only.
              */

@@ -4,7 +4,7 @@ vi.mock('phaser', async () =>
 );
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.store';
@@ -175,6 +175,23 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         await view.keyOnFocus('Enter');
         expect(view.label(view.focused())).toBe('Party');
         view.focused()!.click();
+        await view.settle();
+        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
+    });
+
+    // Owner, 2026-11-06: Space did nothing here while Enter worked, because
+    // the listbox's typeahead cancelled the Space keydown, and a browser
+    // does not click a button whose Space keydown was cancelled.
+    it('Space on the focused row presses it, by the browser\'s own rule, as Enter does', async () => {
+        const view = await render();
+        await view.open();
+        await view.press('dungeonGroundMenuDown', 2);
+        expect(view.label(view.focused())).toBe('Party');
+        expect(pressActivationKey(view.focused()!, ' ')).toBe(true);
+        await view.settle();
+        expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
+        await view.press('dungeonGroundMenuBack');
+        expect(pressActivationKey(view.focused()!, 'Enter')).toBe(true);
         await view.settle();
         expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
     });
