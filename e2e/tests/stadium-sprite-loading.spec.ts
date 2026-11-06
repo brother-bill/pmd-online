@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { APIResponse, Page, Route } from '@playwright/test';
 import { processAssetMirror } from '../helpers/asset-mirror';
 import { enterNorth } from '../helpers/boot';
+import { openHubMenu } from '../helpers/hub-menu';
 import { nextFrame } from '../helpers/walk';
 import type { StadiumSpeciesLoads, StadiumSpriteSnapshot, StadiumSpriteViolation } from '../../src/app/core/services/test-api/stadium-sprite-diagnostics';
 import { CLUB_DANCER_ANIMATIONS, CLUB_PLAYER_ANIMATIONS } from '../../src/app/shared/config/rhythm.config';
@@ -100,6 +101,17 @@ const plusleGaveUp = (loads: StadiumSpeciesLoads | null): boolean => !!loads && 
     loads.loads.every(load => load.state === 'error') &&
     PLUSLE_LOADS.every(suffix => loads.loads.some(load => load.cacheKey.endsWith(suffix)));
 
+/** What a wait that never held last saw, attached to the failure. */
+async function attachState(page: Page, condition: string): Promise<void> {
+    const state = await report(page).catch(() => null);
+    const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene()).catch(() => null);
+    const plusle = await plusleLoads(page).catch(() => null);
+    await test.info().attach(`never held: ${condition}`, {
+        body: JSON.stringify({ scene, frames: state?.frames, plusle, actors: state?.actors, violations: state?.violations }, null, 2),
+        contentType: 'application/json',
+    }).catch(() => undefined);
+}
+
 /**
  * Every readiness wait in this file goes through here, so a condition that
  * never holds fails as itself, by name, with the frame count and the actors
@@ -110,13 +122,7 @@ async function until(page: Page, condition: string, holds: () => Promise<boolean
     try {
         await expect.poll(holds, { message: `Stadium: ${condition}` }).toBe(true);
     } catch (error) {
-        const state = await report(page).catch(() => null);
-        const scene = await page.evaluate(() => (window as any).__pmdTestApi.currentScene()).catch(() => null);
-        const plusle = await plusleLoads(page).catch(() => null);
-        await test.info().attach(`never held: ${condition}`, {
-            body: JSON.stringify({ scene, frames: state?.frames, plusle, actors: state?.actors, violations: state?.violations }, null, 2),
-            contentType: 'application/json',
-        }).catch(() => undefined);
+        await attachState(page, condition);
         throw error;
     }
 }
@@ -127,10 +133,41 @@ const scene = (page: Page, key: string) => until(page, `current scene is ${key}`
 const northReady = (page: Page) => until(page, 'the north road\'s station prompts are ready',
     () => page.evaluate(() => (window as any).__pmdTestApi.districtStations()?.promptReady === true));
 
-/** Twelve frames rendered since `frame`, i.e. the diagnostics sampled the room twelve times. */
+/** How long the renderer may go without drawing a frame before a frame wait gives up. */
+const FRAME_STALL_MS = 10_000;
+
+/**
+ * Twelve frames rendered since `frame`, i.e. the diagnostics sampled the room
+ * twelve times.
+ *
+ * Counted in the page, and bounded by the renderer STALLING, not by a wall
+ * clock. This was a 10 s poll, and twelve frames is 2 s at SwiftShader's
+ * 5–7 fps but more than 10 s once a loaded runner drops under 1.2 fps, so
+ * the wait could fail on a renderer that was still drawing. A renderer that
+ * draws nothing for `FRAME_STALL_MS` is still a failure, by name.
+ */
 async function framesAfter(page: Page, frame: number, condition: string): Promise<void> {
-    await until(page, `${condition}: 12 frames rendered after frame ${frame}`,
-        () => page.evaluate(want => ((window as any).__pmdTestApi.stadiumSprites()?.frames ?? 0) >= want, frame + 12));
+    const label = `${condition}: 12 frames rendered after frame ${frame}`;
+    try {
+        await page.evaluate(async ({ want, stallMs }) => {
+            const read = (): number => (window as any).__pmdTestApi.stadiumSprites()?.frames ?? 0;
+            let last = read();
+            let lastAt = performance.now();
+            while (last < want) {
+                await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+                const now = read();
+                if (now !== last) {
+                    last = now;
+                    lastAt = performance.now();
+                } else if (performance.now() - lastAt > stallMs) {
+                    throw new Error(`no frame rendered for ${stallMs} ms, at frame ${now} of ${want}`);
+                }
+            }
+        }, { want: frame + 12, stallMs: FRAME_STALL_MS });
+    } catch (error) {
+        await attachState(page, label);
+        throw new Error(`Stadium: ${label}: ${error instanceof Error ? error.message : String(error)}`);
+    }
 }
 
 /** The ONE north-road entry every case below starts and ends on. */
@@ -263,10 +300,12 @@ test.describe('Stadium sprite loading at rendered frames', () => {
                 await barrier.install();
                 await enter(page);
                 await heldFrames(page, barrier);
-                await page.keyboard.press('Tab');
-                await expect(page.locator('app-hub-menu .ground-menu')).toBeVisible();
+                // One Tab press once the menu's own gate is open, judged by
+                // the menu's state (`openHubMenu`). A press before the gate
+                // opens is dropped, and Tab toggles.
+                const menu = await openHubMenu(page);
                 await page.keyboard.press('Escape');
-                await expect(page.locator('app-hub-menu .ground-menu')).toBeHidden();
+                await expect(menu).toBeHidden();
                 await scene(page, 'ClubScene');
                 await barrier.finish('release');
                 await revealed(page);

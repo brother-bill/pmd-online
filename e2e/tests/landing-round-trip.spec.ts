@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { nextFrame, playerPos, requirePlayerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 import { enterSouth } from '../helpers/boot';
 import { expectReadableWorldText } from '../helpers/readable-text';
+import { waitForSceneRevealed } from '../helpers/scene-reveal';
 
 /**
  * The south road goes both ways, and the pier is down it (doc 32 §2–§4, H3).
@@ -87,6 +88,9 @@ async function standAt(page: Page, at: { x: number; y: number }, label: string):
 
 /** Actual canvas/camera geometry, plus a retained screenshot for visual review. */
 async function expectSouthViewportFit(page: Page, label: string): Promise<void> {
+    // The reveal first, as state: the retry below is for the fit and the
+    // pixels, and its 15s used to have to outlast the fade-in too.
+    await waitForSceneRevealed(page, `the Landing, ${label}`);
     const frameBefore = await page.evaluate(() => (window as any).__pmdTestApi.phaserLoop()?.frame);
     expect(frameBefore).toBeDefined();
     let rendered: Buffer | undefined;
