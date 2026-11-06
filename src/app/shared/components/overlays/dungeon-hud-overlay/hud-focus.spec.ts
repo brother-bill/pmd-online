@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { HUD_FOCUS_GROUPS, hudFocusTarget, logLineSpoken, nextHudFocusGroup, panelLevelUpIndex } from './hud-focus';
+import {
+    HUD_FOCUS_GROUPS,
+    hudFocusTarget,
+    logLineSpoken,
+    nextHudFocusGroup,
+    panelLevelUpIndex,
+    stepInHudGroup,
+} from './hud-focus';
 import { entityRef, logLine } from '../../../lib/dungeon/turn-system/log-line';
 
 /** HUD focus mode's groups and the read-aloud filter (doc 69 §6.1-6.2, H7/H8). */
@@ -27,6 +34,25 @@ describe('hud-focus (doc 69 §6.2, H7)', () => {
         expect(hudFocusTarget(document, 'requests')).toBeNull();
         expect(hudFocusTarget(document, 'moves')).toBeNull();
         expect(hudFocusTarget(document, 'system')).toBeNull();
+    });
+
+    it('steps within a group in Tab order, skipping what Tab skips, and stops at either end', () => {
+        document.body.innerHTML = `
+            <div data-hud-group="party">
+                <button id="a">a</button><button id="off" disabled>off</button>
+                <button id="r" tabindex="-1">r</button><span hidden><button id="h">h</button></span>
+                <button id="b">b</button>
+            </div>
+            <div data-hud-group="requests"><button id="c">c</button></div>`;
+        const el = (id: string) => document.getElementById(id)!;
+        expect(stepInHudGroup(el('a'), 1)?.id).toBe('b');
+        expect(stepInHudGroup(el('b'), -1)?.id).toBe('a');
+        expect(stepInHudGroup(el('b'), 1)).toBeNull();
+        expect(stepInHudGroup(el('a'), -1)).toBeNull();
+        // Never into the next group, and nothing from outside one
+        expect(stepInHudGroup(el('c'), -1)).toBeNull();
+        document.body.insertAdjacentHTML('beforeend', '<button id="loose">x</button>');
+        expect(stepInHudGroup(el('loose'), 1)).toBeNull();
     });
 
     it('walks the groups in F6 order, skipping empty ones, and runs out after the last', () => {

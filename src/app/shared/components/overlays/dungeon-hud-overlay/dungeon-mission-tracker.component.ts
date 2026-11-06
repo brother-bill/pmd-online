@@ -100,16 +100,34 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
         `
             @use './dungeon-hud-chrome' as chrome;
 
+            /* As tall as its content, and never taller than the slot the
+               overlay gives it: past that the list scrolls inside the card,
+               so the frame stays whole (integration pass 2026-11-06: in a
+               phone's strip the slot cut the card off at its second line). */
             :host {
-                display: block;
+                display: flex;
+                flex-direction: column;
+                flex: 0 1 auto;
+                min-height: 0;
                 pointer-events: none;
             }
 
-            /* Flows inside the HUD's right rail, under the round/roam banner
-               (the old absolute top-left spot covered the status panel). The
-               rail clips it first when a long party fills the rail. */
             .tracker {
                 @include chrome.panel-frame;
+                display: flex;
+                flex-direction: column;
+                flex: 0 1 auto;
+                min-height: 0;
+                overflow: hidden;
+            }
+
+            /* The list takes the pointer so a wheel or a finger scrolls it */
+            .body {
+                min-height: 0;
+                overflow: hidden auto;
+                overscroll-behavior: contain;
+                pointer-events: auto;
+                @include chrome.game-scrollbar-thin;
             }
 
             /* The card's title row, in the header tokens: the count, then
@@ -121,6 +139,7 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 gap: 6px;
                 padding: 3px 4px 3px 10px;
                 letter-spacing: 1px;
+                flex: none;
             }
 
             .tracker.collapsed .title {

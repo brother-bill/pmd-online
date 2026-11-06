@@ -15,6 +15,8 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { BALANCE } from '../../../config/balance.config';
 import type { PeerConnectionView } from '../../../lib/multiplayer/party-status';
 import { PartySidebarComponent } from './party-sidebar.component';
+import { HUD_ICON_PATHS } from './hud-icon.component';
+import { WEATHER_ICONS } from './leader-panel/weather-name';
 import { PortraitLoaderService } from '../../../lib/dungeon/dungeon-player/portrait-loader.service';
 import { enText } from '../../../../../testing/en-pack';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -384,6 +386,23 @@ describe('party sidebar actions panel (owner playtest 2026-10-27)', () => {
         expect(panels[0].textContent).not.toMatch(/[\u{1F300}-\u{1FAFF}\u{2694}\u{2600}-\u{26FF}]/u);
     });
 
+    it('a party off this floor (no floor sync) still says what is going on here, on one line', () => {
+        // Integration pass 2026-11-06: with the teammates in town or on
+        // another floor the panel had no state line at all.
+        const session = new FakeSession();
+        const view = render(session, LEADER);
+        view.floorSync.isSyncing.set(false);
+        view.fixture.detectChanges();
+        const banner = view.root.querySelector<HTMLElement>('.mp .turn-banner')!;
+        expect(banner).not.toBeNull();
+        expect(banner.classList).toContain('local');
+        expect(banner.getAttribute('role')).toBe('status');
+        expect(banner.textContent).toContain(enText('dungeon.hud.state.exploring'));
+        // No round, so no clock slot either
+        expect(view.root.querySelector('.wait-line')).toBeNull();
+        expect(button(view.root, STATUS)!.closest('.rail-actions')).not.toBeNull();
+    });
+
     it('party: Status and Co-op share the one panel, outside the banner', () => {
         const { root } = render(new FakeSession(), LEADER);
         const panels = root.querySelectorAll('.rail-actions');
@@ -501,6 +520,20 @@ describe('party sidebar teammate card (#3114)', () => {
         const pressed = card(muted.root).querySelector<HTMLButtonElement>('button.mute-btn')!;
         expect(pressed.getAttribute('aria-pressed')).toBe('true');
         expect(pressed.classList).not.toContain('active');
+    });
+
+    it('the guild seal is a shape on the name row, its word for a screen reader (no row of its own)', () => {
+        const session = new FakeSession();
+        session.peers.set([{ ...peer(BO, 'Bo'), vf: 1 }, peer('cy', 'Cy')]);
+        const { root } = render(session, null, undefined, [], 'team');
+        const [bo, cy] = [...root.querySelectorAll<HTMLElement>('.peer')];
+        const seal = bo.querySelector<HTMLElement>('.peer-name app-registered-seal')!;
+        expect(seal).not.toBeNull();
+        expect(seal.querySelector('.label')).toBeNull();
+        expect(seal.getAttribute('title')).toBe(enText('story.register.seal.registered'));
+        expect(bo.querySelector('.peer-name .sr-only')!.textContent).toContain(enText('story.register.seal.registered'));
+        expect(cy.querySelector('.peer-name .sr-only')!.textContent).toContain(enText('story.register.seal.unregistered'));
+        expect(bo.querySelector('.peer-detail app-registered-seal')).toBeNull();
     });
 
     it('HP is the leader panel\'s meter: the number beside the bar, one spoken label', () => {
@@ -650,6 +683,22 @@ describe('the status panel’s conditions (doc 30 §3.1, moved 2026-11-03)', () 
         const img = chips(root)[1].querySelector('img')!;
         expect(img.getAttribute('src')).toMatch(/icon\/Sleep\.None\.png$/);
         expect(img.getAttribute('alt')).toBe('');
+    });
+
+    it('draws each sky its own glyph beside the word: the sun only for sunny', () => {
+        for (const [sky, icon] of [
+            ['sunny', 'weather'],
+            ['hail', 'weather-hail'],
+            ['sandstorm', 'weather-sand'],
+            ['rain', 'weather-rain'],
+        ] as const) {
+            const { root, fixture } = soloWith([], sky);
+            const path = root.querySelector('.weather-chip app-hud-icon path')!.getAttribute('d');
+            expect(path, sky).toBe(HUD_ICON_PATHS[icon]);
+            fixture.destroy();
+        }
+        const sunny = Object.entries(WEATHER_ICONS).filter(([, icon]) => icon === 'weather');
+        expect(sunny.map(([sky]) => sky)).toEqual(['sunny']);
     });
 
     it('puts the weather first, in words, on a list named for what it holds', () => {

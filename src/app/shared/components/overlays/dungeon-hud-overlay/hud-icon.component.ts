@@ -53,9 +53,24 @@ export const HUD_ICON_PATHS = {
     speaker: 'M2 6h3l4-3.5v11L5 10H2V6Zm9.2-.8a4 4 0 0 1 0 5.6l-1.1-1.1a2.4 2.4 0 0 0 0-3.4l1.1-1.1Zm1.9-1.9a6.7 6.7 0 0 1 0 9.4l-1.1-1.1a5.1 5.1 0 0 0 0-7.2l1.1-1.1Z',
     // …and muted: the speaker with a cross.
     muted: 'M2 6h3l4-3.5v11L5 10H2V6Zm9.1-.7 1.6 1.6 1.6-1.6 1.1 1.1L13.8 8l1.6 1.6-1.1 1.1-1.6-1.6-1.6 1.6-1.1-1.1L11.6 8 10 6.4l1.1-1.1Z',
-    // Weather: a sun disc with rays.
+    // The floor's weather, one drawing a sky (weatherIcon picks it; the
+    // chip's word is what says which weather it is).
+    // Sunny: a sun disc with rays.
     weather:
         'M7.2 1h1.6v2.2H7.2V1Zm0 11.8h1.6V15H7.2v-2.2ZM1 7.2h2.2v1.6H1V7.2Zm11.8 0H15v1.6h-2.2V7.2ZM8 4.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7ZM3 2l1.6 1.6-1.1 1.1L1.9 3.1 3 2Zm8.4 9.4 1.6 1.6-1.1 1.1-1.6-1.6 1.1-1.1ZM13 2l1.1 1.1-1.6 1.6-1.1-1.1L13 2ZM3.5 11.3l1.1 1.1L3 14l-1.1-1.1 1.6-1.6Z',
+    // Cloudy: a cloud.
+    'weather-cloud': 'M4.5 13a3.5 3.5 0 0 1-.6-6.95A4.5 4.5 0 0 1 12.6 6.6 3.2 3.2 0 0 1 12 13H4.5Z',
+    // Rain: a cloud with three slanted drops under it.
+    'weather-rain':
+        'M4.5 9a3 3 0 0 1-.5-5.96A4 4 0 0 1 11.7 3.5 2.8 2.8 0 0 1 11.5 9h-7Zm0 1.5h1.4l-1 3.5H3.5l1-3.5Zm3.3 0h1.4l-1 3.5H6.8l1-3.5Zm3.3 0h1.4l-1 3.5H10.1l1-3.5Z',
+    // Hail and snow: a cloud with stones falling.
+    'weather-hail':
+        'M4.5 9a3 3 0 0 1-.5-5.96A4 4 0 0 1 11.7 3.5 2.8 2.8 0 0 1 11.5 9h-7ZM4 10.5h2v2H4v-2Zm3.5 1.5h2v2h-2v-2Zm3.5-1.5h2v2h-2v-2Z',
+    // Sandstorm: swept streaks with grains between them.
+    'weather-sand':
+        'M1 3h10v1.6H1V3Zm12 0h1.6v1.6H13V3ZM4 7.2h11v1.6H4V7.2ZM1 7.2h1.6v1.6H1V7.2Zm1 4.2h9V13H2v-1.6Zm11 0h1.6V13H13v-1.6Z',
+    // Fog: three level bands.
+    'weather-fog': 'M2 3.5h12v1.6H2V3.5Zm-1 3.7h14v1.6H1V7.2Zm1 3.7h12v1.6H2v-1.6Z',
 } as const;
 
 export type HudIconName = keyof typeof HUD_ICON_PATHS;
