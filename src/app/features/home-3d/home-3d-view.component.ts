@@ -449,7 +449,7 @@ export class Home3dViewComponent {
         if (!def) {
             // A pointer: the whole footprint of the piece it is on (2D's),
             // from the cell a Free cursor's point is in (doc 73 §6).
-            const { rect, cells, instanceId } = home3dEmptyHandCursor(room, this.editor.cursorCell());
+            const { rect, cells, instanceId } = home3dEmptyHandCursor(room, { x: Math.floor(cell.x), y: Math.floor(cell.y) });
             return { rect, cells, target: instanceId, valid: true, ghost: null };
         }
         const rot = this.editor.rot() as PlacedItem['rot'];
