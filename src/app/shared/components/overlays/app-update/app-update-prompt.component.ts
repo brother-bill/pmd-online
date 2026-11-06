@@ -53,7 +53,7 @@ import { AppUpdateService } from '../../../../core/services/app-update/app-updat
                 position: fixed;
                 left: max(12px, env(safe-area-inset-left));
                 bottom: max(12px, env(safe-area-inset-bottom));
-                z-index: 70;
+                z-index: var(--pmd-z-banner);
                 box-sizing: border-box;
                 width: min(28em, 92vw);
                 padding: 0.85em 1em;

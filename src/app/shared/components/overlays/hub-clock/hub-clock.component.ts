@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import type { ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { GAME_DAY_RULE } from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -6,6 +7,7 @@ import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.serv
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { sceneHasTownClock } from '../../../config/scene-registry';
+import { boxesOverlap, clearanceBoxes, onRenderedFrame } from '../../../lib/canvas-text/hud-clearance';
 import { lightingPhaseAtTime } from '../../../lib/lighting/lighting-clock';
 import type { LightingPhase } from '../../../lib/lighting/lighting-clock';
 import { HudDividerComponent } from '../dungeon-hud-overlay/hud-divider.component';
@@ -63,7 +65,16 @@ export function formatTownTime(instant: Date, lang: string): string {
  *
  * Design space (`.overlay-wrapper`): raw 1920×1080 px, font sizes times
  * `--ui-font-scale`, so it lands at the same on-screen size as every other
- * HUD line at 1080p, 1440p and on a phone (`ui-scale.config.ts`).
+ * HUD line at 1080p, 1440p and on a phone (`ui-scale.config.ts`). On a phone
+ * (`UI_PHONE_LAYOUT_QUERY`) the panel is compact: `_hub-clock-geometry.scss`.
+ *
+ * Never over what someone is saying (owner 2026-11-06, on an iPhone). It is
+ * the lowest layer of the HUD (`--pmd-z-hud-readout`, the stacking scale in
+ * styles.scss), so every other piece of UI paints over it; it leaves while a
+ * dialog (the story box) or a cutscene is up; and a speech bubble the game
+ * draws on the canvas, which no z-index can lift over HTML, makes it step
+ * aside for as long as the two overlap (`hud-clearance.ts`, checked after
+ * each rendered frame).
  */
 @Component({
     selector: 'app-hub-clock',
@@ -72,7 +83,12 @@ export function formatTownTime(instant: Date, lang: string): string {
     imports: [HudDividerComponent],
     template: `
         @if (shown()) {
-            <p class="hub-clock" data-testid="hub-clock" [attr.data-phase]="phase()">
+            <p
+                #clock
+                class="hub-clock"
+                data-testid="hub-clock"
+                [attr.data-phase]="phase()"
+                [class.stepped-aside]="steppedAside()">
                 <span class="label">{{ t('story.hub.clock.label') }}</span>
                 <span class="reading">
                     <time class="time" [attr.datetime]="isoTime()">{{ time() }}</time>
@@ -85,6 +101,7 @@ export function formatTownTime(instant: Date, lang: string): string {
     styles: [
         `
             @use '../dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
+            @use './hub-clock-geometry' as geometry;
 
             :host {
                 display: block;
@@ -96,38 +113,50 @@ export function formatTownTime(instant: Date, lang: string): string {
                level colour and a gem divider before the phase. */
             .hub-clock {
                 @include chrome.panel-frame;
+                @include geometry.vars;
                 position: absolute;
-                top: 16px;
-                right: 16px;
+                z-index: var(--pmd-z-hud-readout);
+                top: var(--hub-clock-edge);
+                right: var(--hub-clock-edge);
                 display: flex;
                 flex-direction: column;
                 align-items: stretch;
                 margin: 0;
                 overflow: hidden;
-                font-size: calc(16px * var(--ui-font-scale, 1));
+                font-size: calc(var(--hub-clock-phase-px) * var(--ui-font-scale, 1));
                 line-height: chrome.$line-height;
                 white-space: nowrap;
+                transition: opacity 150ms ease-out;
+            }
+            /* A speech bubble is under it: out of the way until it is not. */
+            .hub-clock.stepped-aside {
+                opacity: 0;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .hub-clock {
+                    transition: none;
+                }
             }
             .label {
-                @include chrome.header-strip(11px);
-                padding: 3px 12px 2px; /* hub-online-badge.component.ts adds these up */
+                @include chrome.header-strip(var(--hub-clock-label-px));
+                padding: var(--hub-clock-label-pad-top) var(--hub-clock-pad-x) var(--hub-clock-label-pad-bottom);
                 text-transform: uppercase;
                 letter-spacing: 0.08em;
             }
             .reading {
                 display: flex;
                 align-items: center;
-                gap: 8px;
-                padding: 4px 12px 5px;
+                gap: var(--hub-clock-gap);
+                padding: var(--hub-clock-reading-pad-top) var(--hub-clock-pad-x) var(--hub-clock-reading-pad-bottom);
             }
             .time {
-                font-size: calc(20px * var(--ui-font-scale, 1));
+                font-size: calc(var(--hub-clock-time-px) * var(--ui-font-scale, 1));
                 color: var(--dhud-level-text);
                 font-variant-numeric: tabular-nums;
             }
             app-hud-divider {
                 align-self: stretch;
-                min-height: calc(18px * var(--ui-font-scale, 1));
+                min-height: calc(var(--hub-clock-divider-px) * var(--ui-font-scale, 1));
             }
             .phase {
                 color: var(--dhud-text-dim);
@@ -138,7 +167,7 @@ export function formatTownTime(instant: Date, lang: string): string {
                That is screen px; over --ui-scale it is design px. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 .hub-clock {
-                    top: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
+                    top: calc(var(--hub-clock-edge) + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                 }
             }
         `,
@@ -181,6 +210,10 @@ export class HubClockComponent {
     protected readonly time = computed(() => formatTownTime(this.instant(), document.documentElement.lang));
     protected readonly isoTime = computed(() => this.instant().toISOString());
 
+    private readonly clock = viewChild<ElementRef<HTMLElement>>('clock');
+    /** A speech bubble on the canvas overlaps the panel this frame. */
+    protected readonly steppedAside = signal(false);
+
     constructor() {
         const bump = () => this.tick.update(n => n + 1);
         const timer = setInterval(bump, HUB_CLOCK_TICK_MS);
@@ -189,6 +222,24 @@ export class HubClockComponent {
             clearInterval(timer);
             unsubscribe();
         });
+        // After each frame the game renders, is a bubble under the panel?
+        // The panel stays laid out while it has stepped aside (opacity, not
+        // removal), so its box is still there to test, and it comes back the
+        // frame the bubble moves off it or goes.
+        effect(onCleanup => {
+            const game = this.scenes.currentScene()?.game;
+            if (!game) return;
+            onCleanup(onRenderedFrame(game, () => this.steppedAside.set(this.bubbleUnder(game))));
+        });
+    }
+
+    private bubbleUnder(game: unknown): boolean {
+        const el = this.clock()?.nativeElement;
+        if (!el) return false;
+        const boxes = clearanceBoxes(game);
+        if (boxes.length === 0) return false;
+        const own = el.getBoundingClientRect();
+        return boxes.some(box => boxesOverlap(own, box));
     }
 
     protected t(key: string): string {

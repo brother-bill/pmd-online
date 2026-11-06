@@ -57,18 +57,20 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
     `,
     styles: [
         `
+            @use '../hub-clock/hub-clock-geometry' as clock;
+
             :host {
                 display: block;
                 pointer-events: none;
             }
             .hub-online {
+                /* The hub clock's box (_hub-clock-geometry.scss), which this
+                   sits under, compact on a phone as the clock is. */
+                @include clock.vars;
                 position: absolute;
-                /* Under the hub clock (hub-clock.component.ts): its top, its
-                   11px header and 20px time lines at 1.2 (37.2px of text),
-                   their 5px + 9px padding, its 1px frame each side, and a
-                   gap. Change the two together. */
-                top: calc(16px + 37.2px * var(--ui-font-scale, 1) + 16px + 6px);
-                right: 16px;
+                /* Under the hub clock: its top and its height, and a gap. */
+                top: calc(var(--hub-clock-edge) + var(--hub-clock-height) + 6px);
+                right: var(--hub-clock-edge);
                 margin: 0;
                 padding: 2px 10px;
                 background: var(--hud-panel-bg, rgba(0, 0, 0, 0.8));
@@ -93,7 +95,7 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 .hub-online {
                     top: calc(
-                        16px + 37.2px * var(--ui-font-scale, 1) + 16px + 6px + var(--hud-dock-block-size, 0px) /
+                        var(--hub-clock-edge) + var(--hub-clock-height) + 6px + var(--hud-dock-block-size, 0px) /
                             var(--ui-scale, 1)
                     );
                 }
