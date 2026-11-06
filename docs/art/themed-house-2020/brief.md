@@ -31,7 +31,7 @@ participates in current drift/strict comparison, not only the original 20 anchor
 Current reference files, native
 PNG dimensions, all frame examples, JSON and links are independently checked.
 
-## Evidence and existing behaviour
+## Evidence and existing behavior
 
 Requested PMD main `aeddfc9ab608e38d2e0e31a2862f19e155e4c37a` equals dispatch HEAD.
 All inventoried anchors were read at that commit; no source drift exists between
@@ -52,7 +52,7 @@ The [terrain registry](../../../src/app/shared/config/terrain-registry.ts) has
 The inventory also explicitly lists every other registered zone: a registered
 world background is not automatically an authored home ground.
 
-Keep the following behaviour:
+Keep the following behavior:
 
 - Tier 0 follows `starterHomeTheme(original hero species)`, including evolution.
   [HomeTerrainService](../../../src/app/core/services/home/home-terrain.service.ts)
@@ -74,12 +74,12 @@ Keep the following behaviour:
   tier clamps, structure choice, interior styles and placement. Tents cannot persist
   as tier-1 structures; dome/hut remain optional tier-2/3 choices with `awaitingArt`.
   Current missing dome/hut art draws no structure; do not describe the old comment
-  promising a plain-house fallback as implemented behaviour. No dome/hut redesign.
+  promising a plain-house fallback as implemented behavior. No dome/hut redesign.
 
 | Structure | Native source frame | Display | Yard footprint | Anchor / style |
 |---|---|---|---|---|
-| 16 starter tents | 120×120 | 80×80 | 3×2 cells | Existing bottom-centre door / tent |
-| Plain fallback `Tent.Flip` | 80×80 | 80×80 | 3×2 | Existing bottom-centre door / tent |
+| 16 starter tents | 120×120 | 80×80 | 3×2 cells | Existing bottom-center door / tent |
+| Plain fallback `Tent.Flip` | 80×80 | 80×80 | 3×2 | Existing bottom-center door / tent |
 | Tier-1 `house` | 112×112 | 112×112 | 5×3 | Canvas boundary (56,112), origin (0.5,1) / house |
 | Dome | New source not accepted | 112×112 | 5×3 | Existing placement / dome |
 | Hut | New source not accepted | 128×144 | 5×3 | Existing placement / hut |
@@ -115,7 +115,7 @@ Every design must still sit correctly on every ground on which it can appear;
 16 starter designs do not mean only 16 ground/house review cases.
 
 Zone houses with hero trim retain **28 source sheets** only if a separately
-accepted recolouring method can derive appearances. Fourteen zones × sixteen
+accepted recoloring method can derive appearances. Fourteen zones × sixteen
 hero themes = **224 appearance combinations**, before neutral/nonstarter cases.
 A neutral hero on each zone adds 14 combinations (238 with neutral included).
 Do not confuse these combinations with sheets or pretend trim is free. Fully
@@ -242,7 +242,7 @@ parser and rendering paths. Visitors use the host's resolved id, never their own
 Local rendering must use the same pure resolver rather than a second home producer.
 No schema migration or persisted duplicate identity is proposed.
 
-Old clients map an unrecognised id through `sanitizeHouseId` to `house`; at tier 0
+Old clients map an unrecognized id through `sanitizeHouseId` to `house`; at tier 0
 `houseForTier` returns the plain tent, at tier 1+ the plain house. New clients must
 also degrade unknown ids and missing/malformed art safely. No tier-0 publication
 is proposed. Test host/visitor and old/new-client round trips when implemented.

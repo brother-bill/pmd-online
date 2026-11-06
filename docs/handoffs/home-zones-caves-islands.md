@@ -43,7 +43,7 @@ gave back only the ground the painting shows.
 | slug | HSL seed | seed rects | final rects | what the review changed |
 |---|---|---|---|---|
 | echo-cave | `45,100,0.25,0.4,0.9` | 89 | 55 | The seed lost the floor's darker outer band and both stepped ledges where the side arms come down to the floor; both were given back, with the arms' lower lip, so a body fits along them. The raised dais and its stairs are ground. The two foreground mounds, both crevices with their teal pools, the pools under the arms and the whole stalactite wall are solid. |
-| cryptic-cave | `40,140,0,0.45,0.75` | 40 | 16 | The black between the crystals is a chasm, so the seed's grey crystal faces went. What is left is the grey walkway, the pedestal platform at its head and the pale slab at its foot. |
+| cryptic-cave | `40,140,0,0.45,0.75` | 40 | 16 | The black between the crystals is a chasm, so the seed's gray crystal faces went. What is left is the gray walkway, the pedestal platform at its head and the pale slab at its foot. |
 | legendary-island | `60,100,0.5,0.4,0.6` | 20 | 30 | The seed held only the east meadow. Given back by hand: the west ledge below the small shrine, the tile bridge (outline included, so a body fits on it) and the cross's south tiles over the water. Both shrines, the volcano, the summit and its plaza (a cliff cuts it off from the cross) and the sea are solid. |
 | southern-island | `40,110,0.4,0.35,0.95` | 59 | 34 | The seed read the dirt cliffs as ground. Now the ground is the plateau grass, the two grass steps down its front (with the lower step's lip) and the beach. The standing and fallen columns, every bush, the boulder, the beach rock, the sandbar and all water are solid. |
 | final-island | `70,90,0.45,0.45,0.6` | 66 | 39 | Filled the grass tufts the seed lost, and gave back the path south through its tall-grass bands. The stone dais, the spires, the rim, the floating islets and the void are solid. |
@@ -55,10 +55,10 @@ tier-one yard, and magenta the house's solid base. The white dot is the door,
 orange the road sign, green the spawn, cyan the pond and purple the three
 friend-plot signs.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Where the house stands.** Three paintings had no open ground big enough
-  that would leave the centrepiece in view:
+  that would leave the centerpiece in view:
   - On **Final Island** the house stands on the central stone dais. The dais
     is under the house art, and the door faces the path south.
   - On **Cryptic Cave** it stands on the crystal pedestal at the head of the

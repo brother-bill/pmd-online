@@ -92,7 +92,7 @@ persists between runs; Penguin Diner's seat → order → serve → tip rhythm.
 What we leave out, and why, is in §1.6.
 
 **How it stays in sync.** The whole service is one pure, seeded,
-integer-maths state machine that steps at 20 ticks a second (§3). The host
+integer-math state machine that steps at 20 ticks a second (§3). The host
 orders everyone's button presses into tick-stamped frames; every client runs
 the same machine on the same frames, so all of them hold the whole state —
 which is why customers cost **zero** bandwidth and why a host can drop out
@@ -337,10 +337,10 @@ export interface DishDef {
 
 The machine derives each dish's **step graph** from this (crate → board →
 vessel → plate) once at service start — which stations it needs, and the
-minimum work time, which the lobby uses to grey out a dish the chosen layout
+minimum work time, which the lobby uses to gray out a dish the chosen layout
 cannot cook and the star thresholds use to estimate a perfect service.
 
-### §2.5 The launch catalogue (11 dishes, every ingredient already in `item-registry.ts`)
+### §2.5 The launch catalog (11 dishes, every ingredient already in `item-registry.ts`)
 
 | Dish | Components | Stations | Pay | Tier |
 |---|---|---|---|---|
@@ -453,7 +453,7 @@ export function stepKitchen(state: KitchenState, inputs: readonly TickInput[]): 
 export function kitchenHash(state: KitchenState): number;
 ```
 
-- **Integer maths only.** Positions are in 1/16-pixel units (a cell = 256);
+- **Integer math only.** Positions are in 1/16-pixel units (a cell = 256);
   a chef moves 70 units a tick straight and 49 diagonally (≈ 5.5 cells/s; R19 — 51/36 before) from
   a lookup table. JavaScript's `+ − × ÷` on doubles are deterministic across
   engines, but `Math.sin`/`cos`/`pow` are implementation-defined, and two
@@ -554,10 +554,10 @@ reach = a silent refusal (and a whiff on your screen).
 Doc 39 is an agreed design with no implementation ticket; §2.10 there already
 names the two pure modules it wants shared. This design **builds those two
 modules and uses them on `ck*` only** — the floor and the Play Yard keep
-their current behaviour until doc 39 gets its own ticket, which can then
+their current behavior until doc 39 gets its own ticket, which can then
 reuse them as they are.
 
-- `shared/lib/multiplayer/intent-seen.ts` — watermark maths: `record(seen,
+- `shared/lib/multiplayer/intent-seen.ts` — watermark math: `record(seen,
   ahead, from, seq)`, `isDuplicate`, `prune`. The host applies an intent
   only if `seq === seen[from] + 1` (buffering up to 16 ahead), so a resend
   is always safe.
@@ -584,7 +584,7 @@ reuse them as they are.
   go out **every tick, even empty** — an empty frame is how a client knows
   time passed. Every **20 ticks (1 s)** the frame carries `h =
   kitchenHash(state)`; every **200 ticks (10 s)** the host also broadcasts a
-  keyframe snapshot as defence in depth.
+  keyframe snapshot as defense in depth.
 - **Every client** applies frames strictly in `s` order (gap → `ckHistReq`
   to the host; journal too old → `ckSnapReq`), running the same
   `stepKitchen`. So every client **holds the whole authoritative state**,
@@ -692,7 +692,7 @@ be.
 
 The same lag is why the probe's crews lose days at 4 fps. The bot stops a
 guest's chef off a position 6–8 ticks old. At 51 units a tick, that
-overshoots its ±25-unit centring window by up to ~400 units, so the chef
+overshoots its ±25-unit centering window by up to ~400 units, so the chef
 swings back and forth, rarely arrives, and the host's copy of the crew
 waits on jobs it assigned to the guest. In the fake room (no renderer),
 with the same seeds and the tier-0 Relaxed card: at a ~40 ms round trip the
@@ -789,12 +789,12 @@ The scene exposes **two empty layer slots** (`stations/index.ts`,
   a layout does not have to be authored per menu.
 - **Palette** = a `{ tileset, variant }` pair from any cleared dungeon,
   applied to walls and floor AUTOTILED since R21 — `restaurant-map.ts`
-  `roomTiles` resolves each cell's 8-neighbour mask through the dungeon
+  `roomTiles` resolves each cell's 8-neighbor mask through the dungeon
   renderer's own `DungeonTileSelector` (DTEF), and furniture is the home
-  catalogue's object sheets (`config/restaurant/cafe-furniture.ts`)
+  catalog's object sheets (`config/restaurant/cafe-furniture.ts`)
   (`tileset_<variant>_<section>_<index>` frames, fetched like
   `plot.scene.ts:2797 loadSwatchAtlases`). An atlas that has not loaded
-  draws as flat colour — both paths are correct, one prettier, as that file
+  draws as flat color — both paths are correct, one prettier, as that file
   says.
 - `blueprint.spec.ts` (R1): every station reachable from every chef spawn
   (flood fill over `floor`), every seat reachable on the customer path, the
@@ -846,7 +846,7 @@ px, `--ui-font-scale` on font sizes only, `--hud-*` tokens):
 - **Order rail** (top-left): one ticket per open order — dish icon and name,
   table number, the components as small icons with a tick as each is done,
   and patience as **a bar + seconds + a face** (§6.3).
-- **Clock** (top-centre): `m:ss`, "Last orders!" at 0:30.
+- **Clock** (top-center): `m:ss`, "Last orders!" at 0:30.
 - **Score** (top-right): takings, tips, the combo multiplier.
 - **Chefs** (bottom): one chip per chef — name, what they hold, and a
   connection state (`parked`, `host`, the doc 39 sync chip).
@@ -946,7 +946,7 @@ customer-happy/-cross chirp.
 
 _Landed (#873, 2026-09-28):_ the painted facade (facade-v1, owner-approved
 2026-09-27) is drawn by `restaurant-facade.ts`, which keeps its shapes as the
-fallback when the texture fails to load; a cosmetic sign recolours only the
+fallback when the texture fails to load; a cosmetic sign recolors only the
 lettering over the painting. The nine SFX are **stand-ins** from the CDN's
 existing `sound/battle/` rip (owner's call: no upload, revisited later), one
 row each in `shared/config/kitchen-sfx.config.ts`, cued by
@@ -961,7 +961,7 @@ row each in `shared/config/kitchen-sfx.config.ts`, cued by
 | Action | Keyboard | Pad (`LibGamepadButton` / gamepad-poll) | Touch deck |
 |---|---|---|---|
 | Move | arrows / WASD (the walker's bindings) | left stick / d-pad | the virtual stick (`virtual-pad.ts`) |
-| Interact (take, put, combine, take order, serve, bus) | **E** (the game's interact; custom bindings honoured) | **A** | **A** |
+| Interact (take, put, combine, take order, serve, bus) | **E** (the game's interact; custom bindings honored) | **A** | **A** |
 | Work (chop, wash) — hold _(chop is an up-down alternation since the addendum, §16.2)_ | **Space** | **X** | **B** |
 | Emote | the existing emote wheel | the existing binding | the existing button |
 | Menu / pause | Esc | Start | ☰ |
@@ -992,10 +992,10 @@ The order rail is a list with an accessible name per ticket.
 
 ### §6.3 Seeing it
 
-- **Colour is never the only signal** (1.4.1): patience is bar length +
+- **Color is never the only signal** (1.4.1): patience is bar length +
   seconds + a face (content / impatient / cross); stove state is an icon
   (flame / ✓ / ! / smoke) + sound; tickets are told apart by dish icon and
-  name, not colour.
+  name, not color.
 - **Reduced motion** (`prefers-reduced-motion` and the in-game setting): no
   screen shake, no bubble pop, steam and smoke static, the countdown
   skippable, the facade's chimney a still wisp.
@@ -1004,7 +1004,7 @@ The order rail is a list with an accessible name per ticket.
 
 ### §6.4 Assists, as settings (2.2.1 Timing Adjustable)
 
-Real-time events are exempt from 2.2.1, and we honour it anyway:
+Real-time events are exempt from 2.2.1, and we honor it anyway:
 
 | Assist | Values | Where |
 |---|---|---|
@@ -1042,7 +1042,7 @@ under any setting.
   like fishing: a modified client can pay itself more, and nothing it earns
   can reach the Post Vault (only server-minted goods can, doc 24/28), so
   that is the same accepted risk as every other minigame.
-- **Items** — a 3★ service grants one ingredient-flavoured item via
+- **Items** — a 3★ service grants one ingredient-flavored item via
   `ItemGrantService.grant({ id: 'restaurant:<serviceId>:stars', itemId,
   qty: 1, source: 'restaurant' })` (:114), from a small pool (`big_apple`,
   `sitrus_berry`, `dream_juice`, a gummi). The id is the idempotence key
@@ -1331,7 +1331,7 @@ hash. `RestaurantLobbyService` over `TableSessionService` with `gameId:
 'restaurant'`. The lobby dialog (`app-pmd-dialog-frame` + `app-pmd-tab-strip`
 *Blueprint* / *Menu* / *Chefs*): layouts the host has unlocked, palettes from
 cleared dungeons, dishes from the host's unlocked set with uncookable ones
-greyed out, the assists (§6.4), quick-start, ready, veto, spectate, and the
+grayed out, the assists (§6.4), quick-start, ready, veto, spectate, and the
 start payload of §3.8. Keyboard, pad and touch per §6; `claimInput`.
 i18n: `story.restaurant.lobby.*`. Done when two mock-room clients can sit,
 propose, veto, re-propose, ready and receive the same start payload.
@@ -1391,7 +1391,7 @@ unlocks the café.
 sting (§D1); SFX from the existing UI set until OP lands. `fx/`: steam,
 sizzle sparkle, coin pops, combo flourish — each off under reduced motion.
 The polite/assertive live-region announcer with rate limiting (§6.2), the
-assists UI in the lobby (§6.4), a colour-blind audit of every state (§6.3),
+assists UI in the lobby (§6.4), a color-blind audit of every state (§6.3),
 the portrait-phone hint (§4.4). A layout fact for the room goes in
 `ui-scale-probe.spec.ts`'s existing probes, not a new file. i18n:
 `story.restaurant.a11y.*`. Done when a screen-reader user can hear every
@@ -1578,7 +1578,7 @@ docked panel the host drives. Tabs, in `app-pmd-tab-strip`:
    what makes planning planning: the team knows day 7 brings spills while
    there is still time to buy the mop.
 3. **Upgrades** — the shop (§15.1), paid from the till.
-4. **Layout** — re-organise stations and tables (§15.2).
+4. **Layout** — re-organize stations and tables (§15.2).
 5. **Menu** — add **one** dish per planning phase (up to 5), or swap one
    out. A run starts with the blueprint's quick-start three; a bigger menu is
    more pay per dish tier and more to juggle, and the team chooses when.
@@ -1746,7 +1746,7 @@ the critic trivial, and a party would play whichever host had farmed longest.
   `appliances` block with it). A competent solo day fills the till with
   ~550, so a run buys roughly one upgrade a day — a choice every evening.
 
-### §15.2 Re-organising the room
+### §15.2 Re-organizing the room
 
 **Interaction model: the home editor's.** `home-editor.component.ts` (doc 22
 §5.4/§5.5): the **cursor lives in the scene** over the real room, the
@@ -2241,7 +2241,7 @@ pixels: [
 ```
 
 `face` pieces ride the **head** dot with a small offset, which is
-**approximate by design**: the dot is a head centre, not an eye, so a
+**approximate by design**: the dot is a head center, not an eye, so a
 monocle sits "about right" on a Bidoof and a Chatot and a little high on a
 tall-headed species. R16 checks the six town regulars (§2.6's
 `townRegulars`) and the launch dungeons' spawn species in a probe and tunes
@@ -2255,7 +2255,7 @@ Chefs never draw from it.
 
 1. **A `face` slot.** `AccessoryDefinition['slot']` becomes `'hat' | 'face'
    | 'neck'`; `selectAccessories` already keeps one per slot, and
-   `parseAccessoryIds`'s wire cap is derived from the catalogue, so the wire
+   `parseAccessoryIds`'s wire cap is derived from the catalog, so the wire
    and presence widen themselves (doc 42 §10.2 step 4).
 2. **Ownership — settled here** (doc 42 §10.3 left it open). A definition
    gains `unlock?: 'free' | 'earned'`, default `'free'`: the three existing

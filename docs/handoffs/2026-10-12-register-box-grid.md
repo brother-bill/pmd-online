@@ -14,7 +14,7 @@ like mainline box storage:
   cell face, `PokemonIconComponent` (`shared/components/pokemon-icon/`): the
   portrait (`loadSpeciesPortraitUrl` + `PortraitLoaderService`) with an
   `Lv` badge. Shiny, held item, stuck held item, guild seal, party slot,
-  selected and anchor each get a glyph or a word, never colour alone. The
+  selected and anchor each get a glyph or a word, never color alone. The
   face is `aria-hidden`; each cell's `aria-label` says the same facts in
   words, e.g. "Pikachu, level 12, shiny, registered, holding Oran Berry".
 - **Frame is `size="full"`**, as for every icon grid (doc 29 §6c). Cells are
@@ -71,7 +71,7 @@ like mainline box storage:
 - Positions are absolute: `aria-rowindex` and `aria-rowcount` count the whole
   box, and `aria-colindex` is set.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The strip is a plain one-row `ngGrid`, not a second icon grid.** An icon
   grid registers as a page owner, and `PageOwnerService` falls back to the

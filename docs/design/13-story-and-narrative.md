@@ -5,7 +5,7 @@ _Provenance: **written by the owner** (2026-07-11, `9433083`). Fleet jobs have s
 **Status (2026-11-03): partly stale.** Current: the thesis (kept by the owner
 on 2026-11-03), the premise, leads and antagonist (§1–§3, pending how
 [doc 68](68-four-act-spine.md) uses them), the S/H/E/Q/A tiers (§5), the
-register (§12), cast anchoring (§13, shipped) and the localisation rules
+register (§12), cast anchoring (§13, shipped) and the localization rules
 (§14, with the English-only amendment below). Superseded: §6's eight acts and
 beat maps (by doc 68's four-act spine; Act 2 approved 2026-11-03) and
 §10's hub-event list (by doc 20 §5). Partly stale: §4's arc spans, §5's
@@ -39,7 +39,7 @@ line.
 > (§8 — doc 20 §7 *extends* it), the ending (§9), cutscene grammar and the six
 > Keeper moods (§11), the Bidoof register (§12 — doc 20 §3 appends rules 8–11
 > rather than replacing any of the seven), cast anchoring (§13), and the
-> localisation rules (§14). Act 1 ([doc 15](15-act-1-playout.md)) is untouched.
+> localization rules (§14). Act 1 ([doc 15](15-act-1-playout.md)) is untouched.
 >
 > _This list was true on 2026-09-08. The 2026-11-03 status line above narrows it._
 

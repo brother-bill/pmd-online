@@ -59,7 +59,7 @@ whitened by a fixed per-position offset so two rescues from adjacent seeds
 do not look like the same code at a glance.
 
 `rescue-code.spec.ts` asserts the checksum's promise exhaustively: **every**
-single-symbol typo (20 × 31) and every neighbour swap is caught, and random
+single-symbol typo (20 × 31) and every neighbor swap is caught, and random
 20-glyph strings are accepted at roughly the checksum's own odds.
 
 ## The offline loop
@@ -109,7 +109,7 @@ as the pins, so no code in the wild is invalidated.
 
 ## Questions for the owner
 
-Each of these was decided by taking canon EoS behaviour or the design
+Each of these was decided by taking canon EoS behavior or the design
 doc's recommendation as the default. Say the word and any of them moves.
 
 1. **The thank-you item is board-only.** A code SOS does not offer one and
@@ -119,7 +119,7 @@ doc's recommendation as the default. Say the word and any of them moves.
    would just strand it. A code rescuer still earns the standard rescue
    payout (30 RP + the difficulty item). *Alternative, if you want parity:
    put an item id in the code's reserved bits and pay it out of the
-   rescuer's own save on the honour system.*
+   rescuer's own save on the honor system.*
 2. **A code SOS never expires.** There is no job row to expire and nobody
    to expire it, so the hub reports "waiting" forever and the player ends
    it with "Give up" on the expedition board (which applies the normal

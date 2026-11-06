@@ -1,4 +1,4 @@
-# 46 — Travelling Pokémon: brobot ⇄ PMD
+# 46 — Traveling Pokémon: brobot ⇄ PMD
 
 _Provenance: **two kinds of decision, marked as such.** The transfer rules in
 §1 are the **owner's**, copied from the singularity charter
@@ -30,7 +30,7 @@ pmd-online does with them.
 ## 2. The pane — Kangaskhan Storage's third tab
 
 The charter puts the counter at Kangaskhan's: "the storage dialog gets a third
-pane, Travelling Pokémon". It is the third tab of the existing tab strip,
+pane, Traveling Pokémon". It is the third tab of the existing tab strip,
 after Bag and Storage, inside the same `PmdDialogFrame` (size `full`,
 `scroll="none"`); the kind filter and the item preview hide on it, because
 they are about items.
@@ -48,7 +48,7 @@ and ♂/♀, the level, a state chip (**here** / **in brobot**), and the action.
 - **Level:** `Lv 42`, or `Lv 100 (Lv 150 in brobot)` when `levelCapped`. A
   line above the list states the rule once: levels above 100 are capped here,
   and a Pokémon going back keeps the higher of its two.
-- **Words, not colour:** the chip is a word; shiny and gender are glyphs for
+- **Words, not color:** the chip is a word; shiny and gender are glyphs for
   sight and words in the info line and the button's name.
 - **Blocked rows** (`canMove: false` — listed at the Post, register closed,
   away under another account) keep their button, `aria-disabled` rather than
@@ -60,7 +60,7 @@ and ♂/♀, the level, a state chip (**here** / **in brobot**), and the action.
 sentence: sign in from the main menu — the Trade Post's guest line); offline
 (transfers need a connection, everything else works — plus Retry);
 unavailable (api-time answered but brobot did not — plus Retry); unlinked
-(what travelling Pokémon are, the cap rule, and **Link Twitch account**);
+(what traveling Pokémon are, the cap rule, and **Link Twitch account**);
 linked (the list, or "no Pokémon in brobot yet").
 
 The list is fetched when the tab opens and never polled. Nothing else in the

@@ -49,10 +49,10 @@ dungeons and the PMDO dump props already use.
   a 1 px `#635A63` outline.
 - **The back wall** is a front-on face **two cells tall**. Row 0 is the
   placement row, and one more cell hangs above it. Wall items hang
-  **centred on that face**. They have no feet. **Built** (#685, #692): to
+  **centered on that face**. They have no feet. **Built** (#685, #692): to
   the rules the wall is still the single row 0 (`isWallCell`,
   `placement.ts`), but it DRAWS two cells tall (`WALL_FACE_PX`,
-  `furniture-draw.ts`), and `propDrawBox` hangs a wall piece centred on that
+  `furniture-draw.ts`), and `propDrawBox` hangs a wall piece centered on that
   face. (Until then wall items stood feet-anchored on row 0's bottom edge.)
 - **Mirroring** (`flipX` at rot 1 and 2, `furniture-draw.ts`) is allowed only
   for **square footprints**, and since #1583 part 3 `propDrawBox` mirrors
@@ -102,7 +102,7 @@ should be drawn until the new art lands. The script also writes a **contact
 sheet** to `node_modules/.cache/projection-contact/`, which is gitignored.
 The sheet shows every piece at every rotation on a 16 px floor grid with its
 footprint outlined, placed by the game's own `propDrawBox`, at 4×
-nearest-neighbour. `new-art` rows come first. Pixels come from the live CDN
+nearest-neighbor. `new-art` rows come first. Pixels come from the live CDN
 (only keys `objects/manifest.json` lists), or from the operator's staging
 directory with `--from <dir>`. `--only <ids>` limits the sheet to those
 rows.
@@ -159,7 +159,7 @@ never turn.
 The Driftwood Table and the camping tent did **not** shrink. Both have
 `rotations: 2`, so at 2×1 they would be non-square. That fails (e), as the
 paragraph above expected, and a turned one already in a save would draw
-over a neighbouring cell. The operator drew them a second time, deep
+over a neighboring cell. The operator drew them a second time, deep
 enough for a square 2×2: `Table_Driftwood_Deep.None` (art 32×34) and
 `Tent_Camping_Tall.None` (art 32×35). They keep 2×2 and both rotations,
 and mirror at rot 1 like any square piece.
@@ -329,7 +329,7 @@ down and its live region goes quiet. No rule moved into the view.
   the cursor. None with a piece in hand.
 - **The cursor** is a floor outline, 2 CSS px of white inside a black band,
   drawn over everything; a refused cell is crossed out, so the verdict is
-  never colour alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
+  never color alone (2.4.11, 1.4.1). The piece in hand is a ghost card.
 - **Input.** Arrows, W/A/S/D and the d-pad move the cursor; Enter and A
   place. Nothing turns the camera (owner playtest 2026-10-27, below). A
   right-button drag or a two-finger drag slides the stage
@@ -344,7 +344,7 @@ down and its live region goes quiet. No rule moved into the view.
   again. Only the "2D view" button and J / L3 remember 2D.
 
 **Why the camera is not on Q/E/R (owner decision, 2026-10-06).** The brief
-for step 3 asked for Q/E to rotate the camera and R to recentre it. In the
+for step 3 asked for Q/E to rotate the camera and R to recenter it. In the
 editor those keys are taken: Q/E switch its panes (`DIALOG_TAB_*`, as in
 every tabbed dialog) and R turns the piece in hand (`HOME_ROTATE`). Giving
 them to the camera only while the canvas had focus was considered and
@@ -356,7 +356,7 @@ editor's legend, which is off screen since 2026-10-07):
 | Action | Keyboard | Pad | Touch |
 | --- | --- | --- | --- |
 | `home3d.camera-zoom-in` / `-out` | = / - | RT / LT | zoom buttons, pinch |
-| `home3d.camera-recentre` | C | R3 | Recentre |
+| `home3d.camera-recentre` | C | R3 | Recenter |
 
 The look actions (`home3d.camera-left` / `-right`, Z / X and a flick of the
 right stick), the Plan / Stage views and their buttons and strings went on
@@ -366,7 +366,7 @@ look is ignored on restore (`InputBindingsService` reads only known ids).
 The Controls group `home3d` holds the camera beside the editor's actions
 and the pane tabs and pages, so a remap that would give one key two
 meanings in the 3D view is refused by name — Q or E for a zoom, R for
-the recentre, and the other way round. The triggers are shared with list
+the recenter, and the other way round. The triggers are shared with list
 paging by design (a shipped overlap, not a collision): they zoom only while
 no list has focus. With `home3dEnabled` off, the section is not listed.
 
@@ -380,18 +380,18 @@ stage seen from the front, and nothing turns continuously.
   rotating the camera view when in the house in 3D. Only allow zooming
   in/out.").** Yaw is 0 and pitch the stage's 1.0 rad, in walk mode and the
   editor alike, and no key, button, stick, drag or pinch changes either.
-  Zoom is continuous, within its clamps (2.5–14 world units), and Recentre
+  Zoom is continuous, within its clamps (2.5–14 world units), and Recenter
   puts it back. Before this the editor stepped between three looks (yaw
   ±0.35 rad) and two views (Stage 1.0, Plan 0.6) on Z/X, a right-stick
   flick and buttons.
-- **Walk mode** keeps zoom and Recentre; no drag moves it. The camera follows the leader along x (a small dead zone, then
+- **Walk mode** keeps zoom and Recenter; no drag moves it. The camera follows the leader along x (a small dead zone, then
   `home3dWalkFollowX`, clamped so the side walls stay on screen). When
   walk mode mounts, `enter()` swings the camera from the 2D view's overhead
   angle down to the stage over 0.6 s; under reduced motion it snaps.
 - **The editor.** A right-button drag or a two-finger drag SLIDES the stage along x instead
   of orbiting; up and down do nothing. The camera follows the editor's
   cursor along x when the room is wider than the view, to the view's edge
-  less `cursorMargin`, never to its centre — and not at all from a slide
+  less `cursorMargin`, never to its center — and not at all from a slide
   until the cursor next moves. A slide's single-pointer twin (2.5.7) is the
   cursor itself: tap a cell near the edge, or use the touch d-pad, and the
   camera follows.
@@ -400,13 +400,13 @@ stage seen from the front, and nothing turns continuously.
   the framed area at the stage pitch, through the same
   projection the scene draws with. The yard (no wall face) frames by the
   same rule. The editor fits the whole room; walk mode on a portrait screen
-  fits its depth and follows. The fit is also where Recentre returns.
+  fits its depth and follows. The fit is also where Recenter returns.
 - **The docked palette.** It covers the right of the canvas, so the room is
   framed in what it leaves. `Home3dOverlayComponent` publishes the inset as
   `--home3d-dock-inset` on its `.room` (restating the docked palette's
   geometry; its spec pins the numbers against the editor's rule), the view
   measures it with an invisible `.frame-area` probe, and the scene moves the
-  lens's centre with `setViewOffset`. The pick reads the same matrix, so a
+  lens's center with `setViewOffset`. The pick reads the same matrix, so a
   click lands where it is drawn. Where the palette would leave under 40% of
   the canvas (a phone), the room is framed on the whole canvas instead.
 - **Cards face the view plane.** Cards, turnarounds and the ghost in hand

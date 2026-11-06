@@ -312,7 +312,7 @@ counted over the move list); **fifty-move rule** (100 half-moves without
 capture or pawn move, claimable — the UI offers the claim rather than ending
 the game automatically, matching over-the-board practice and keeping
 `terminal()` pure); insufficient material (K v K, K+B v K, K+N v K, K+B v K+B
-same colour) = draw; resign; draw by agreement via `drawOffer`.
+same color) = draw; resign; draw by agreement via `drawOffer`.
 
 **State** is a 64-entry board of `{ side: 0|1, kind: 'k'|'q'|'r'|'b'|'n'|'p' } | null`,
 side to move, castling rights bitfield, en-passant file, half-move clock,
@@ -338,7 +338,7 @@ loading makes this cheap):
 Fixed sets rather than roster-derived, on purpose: a roster-derived board is
 illegible (which of your four Water-types is the rook?) and species with no
 sprite fall back to Substitute. Side 1 uses Rascal's cast from doc 20 §4.3,
-which is a free characterisation win. Each cell also carries a text label
+which is a free characterization win. Each cell also carries a text label
 (`♔ ♕ ♖ ♗ ♘ ♙` glyph + side name) for §8, and a high-contrast outline per
 side, so the sprites are decoration over an accessible board, not the board.
 
@@ -373,12 +373,12 @@ Connect-four on a 7×6 board. Two seats, no randomness, `legal()` is the set
 of non-full columns, `apply()` drops, `terminal()` checks four-in-a-row in
 four directions or a full board. Pieces are two Gummi item sprites chosen
 by side — Blue Gummi vs Red Gummi by default; the lobby lets each seat pick
-any of the nineteen, and same-colour picks are refused by `legal()` of the
+any of the nineteen, and same-color picks are refused by `legal()` of the
 *lobby* state, not by the game. State: 42 cells + side to move + the drop
 list. Hash: cells + side.
 
 NPC: all personas use a one-ply lookahead (win now, else block a win, else
-prefer centre columns), which is enough to be a fair opponent and which is
+prefer center columns), which is enough to be a fair opponent and which is
 what makes Gummi Drop the *tutorial* table — it is where the yard scene (§7)
 sits you first. Munchlax's persona adds his capture bias's cousin: he
 always takes an immediate three-in-a-row over a block.
@@ -417,7 +417,7 @@ export interface YardPersona {
 
 The lobby's NPC picker offers the personas whose `games` include the table's
 game, Munchlax always first. Each persona has six line families, keyed and
-localised in all three packs, and doc 20 §5's chatter can reference the
+localized in all three packs, and doc 20 §5's chatter can reference the
 player's record ("You beat Munchlax at chess. He has told *everyone*.").
 
 ### 4.5 Backlog (not launch)
@@ -491,7 +491,7 @@ and this document does not pretend one can (doc 19 §5.1).
 
 **Offline face** (doc 19 §7): every table plays against an NPC at the same
 ticket rate; the lobby's seat list shows the persona picker where a peer
-would be, and nothing is greyed.
+would be, and nothing is grayed.
 
 ---
 
@@ -504,7 +504,7 @@ hosting the game's view component in its body slot. It has two states:
 **Lobby** — the header slot shows the table name and the prop; the body lists
 seats (team name + leader sprite, or the NPC picker for an empty seat), a
 Ready toggle per human seat, the spectator count, the game's options (Gummi
-colour, board size, the clock toggle — off by default, §8), and the opener's
+color, board size, the clock toggle — off by default, §8), and the opener's
 Start. Joining as a spectator shows the same panel read-only with "watching"
 in the title. Party members who are not at the table see nothing; the table
 is only ever entered through its prop.
@@ -513,7 +513,7 @@ is only ever entered through its prop.
 `BoardGridComponent`: a CSS grid with `role="grid"`, one `role="gridcell"`
 button per cell, `aria-label` per cell ("e4, Bidoof pawn, white"), and a
 roving tabindex. Selecting a piece marks legal destinations with **a shape
-and a label**, not a colour alone (a small ring glyph plus `aria-describedby`
+and a label**, not a color alone (a small ring glyph plus `aria-describedby`
 "legal move"). The footer slot holds the move list (chess: algebraic; Gummi
 Drop: column list; Concentration: pairs found), Resign, Offer draw (chess
 only), and Leave. The dialog announces every state change (§8).
@@ -533,7 +533,7 @@ only), and Leave. The dialog announces every state change (§8).
   only gesture, so there is nothing for 2.5.7 to require an alternative for.
 
 **Motion** — piece moves animate with a 120 ms transform, Concentration flips
-with a 200 ms rotate; both honour the app-level reduced-motion opt-out
+with a 200 ms rotate; both honor the app-level reduced-motion opt-out
 (`--ui-motion-shift`, `styles.scss:135-141`) by collapsing to an instant
 swap. Every animation is decoration over a state that is already rendered.
 
@@ -587,15 +587,15 @@ way it will read `hub-chatter.ts`).
   knight to f3"), captures, check, draw offers, seat changes, and the result;
   the move list is the persistent, readable history so a missed announcement
   costs nothing.
-- **Sides by colour, shape and text.** Each side has a colour, a distinct
+- **Sides by color, shape and text.** Each side has a color, a distinct
   outline shape, and a text side name; the selected cell and legal
-  destinations use a ring glyph plus text, never colour alone (1.4.1).
+  destinations use a ring glyph plus text, never color alone (1.4.1).
 - **Focus management.** On turn change, focus moves to the mover's last
   piece cell for the side now to move, or stays put for the waiting side;
   focus never jumps on an opponent's move mid-navigation.
 - **Touch targets** ≥ 44 px (2.5.8) at every supported viewport; tap-tap
   only (2.5.7 needs no alternative).
-- **Reduced motion** honoured (§6); no information is carried by animation.
+- **Reduced motion** honored (§6); no information is carried by animation.
 - **Contrast** for piece outlines and labels over the board palette is
   checked against the hub tokens (`--pmd-gold`, `--hud-panel-*`) in the same
   contrast gate ngx-ui uses.
@@ -675,7 +675,7 @@ dialog; **T4b** chess + Concentration + personas + prize wall + the
     NPCs.
   - Two in-memory peers converge on identical hashes for every launch game
     (§9 sim); chess perft-lite matches published counts at depth 3.
-  - Tickets honour `yardTicketCapPerDay` across a day-key change; NPC and
+  - Tickets honor `yardTicketCapPerDay` across a day-key change; NPC and
     peer rates identical.
   - Every string an i18n key in all three locales; `pnpm run
     validate:story-keys` reads the persona `keyBase` values.
@@ -727,7 +727,7 @@ exactly — without pretending a song is a board.
 |---|---|---|
 | shape | `MinigameDef<S, M>` | `RhythmMachine` (à la `FishingMachine`) |
 | time | forbidden in state | *is* the state |
-| validator | `legal()` | the judgement windows |
+| validator | `legal()` | the judgment windows |
 | convergence | one ordered move log, hashed | not required — every run is independent (§10.6) |
 
 Files:
@@ -735,7 +735,7 @@ Files:
 ```
 shared/config/rhythm.config.ts              windows, payout ladder, cast, light rig
 shared/lib/minigames/rhythm/beatmap.ts      the chart format + parser
-shared/lib/minigames/rhythm/rhythm-machine.ts   judgement, combo, the highway
+shared/lib/minigames/rhythm/rhythm-machine.ts   judgment, combo, the highway
 shared/lib/minigames/rhythm/rhythm-scoring.ts   score, accuracy, grade, payout
 shared/lib/minigames/rhythm/rhythm-input.ts     keys/WASD/pad -> lane edges
 core/services/rhythm/rhythm.service.ts      the clock, the chart fetch, the payout
@@ -802,7 +802,7 @@ audition. (Until 2026-10-04 it charted a 3:2 alias of the song at 83 BPM,
 
 ---
 
-## §10.3 Judgement, scoring, payout
+## §10.3 Judgment, scoring, payout
 
 `rhythm-scoring.ts` is a pile of pure functions over a tally; `rhythm-machine.ts`
 produces the tally. The split is because the two fail differently: a timing bug
@@ -818,10 +818,10 @@ dungeon crawler, played on a browser audio clock, possibly over Bluetooth.
 tallied, it never breaks the combo, and it never appears in the live region. A
 player drumming between notes is enjoying themselves, not failing.
 
-**Score** = judgement base (300/200/100) × a combo multiplier that steps
+**Score** = judgment base (300/200/100) × a combo multiplier that steps
 1 → 1.25 → 1.5 → 1.75 → 2 at combos 10/25/50/100.
 
-**Money does NOT use the score.** It is per judgement — 3/2/1 Poké for
+**Money does NOT use the score.** It is per judgment — 3/2/1 Poké for
 perfect/great/good — plus a flat 150 for dropping nothing, capped at 2,000. A
 multiplier on money is how a rhythm station out-earns a dungeon floor; a flat
 full-combo bonus cannot be farmed by joining for the last bar. A flawless
@@ -929,7 +929,7 @@ is already loaded. Dropping `Walk` from `CLUB_DANCER_ANIMATIONS` (nothing walks
 in this room) paid for most of the three new species.
 
 **What it costs, measured** (headless Chromium on SwiftShader — software
-rasterisation — 1600x900, `__pmdTestApi.frameStats()`, 2026-09-20):
+rasterization — 1600x900, `__pmdTestApi.frameStats()`, 2026-09-20):
 
 | scene | median fps |
 |---|---|
@@ -937,10 +937,10 @@ rasterisation — 1600x900, `__pmdTestApi.frameStats()`, 2026-09-20):
 | the club, everything on | 14 |
 | the club with floor, haze, cast and five of six cones removed | 16-18 |
 
-Read the bottom row before optimising anything in here: **an empty club still
+Read the bottom row before optimizing anything in here: **an empty club still
 measures 16-18.** The gap to a district is not the content — a district is a
 tilemap (one textured quad) and this room is *painted*, so a software
-rasteriser shades every pixel of it. Everything the second pass added costs
+rasterizer shades every pixel of it. Everything the second pass added costs
 about 4 fps of 18 in that renderer, which is fill a real GPU does not notice.
 Bisected: the six cones cost ~0 (one cone measures the same as six), the
 fifteen Pokémon ~1, floor + haze ~3, the wall gradient ~2.
@@ -1055,7 +1055,7 @@ beginning) or waits for the first (mush at 140 BPM). `approachZoom` has no
 state beyond the current zoom: a release mid-way-in simply reverses from
 wherever it reached, and no number of presses can build a backlog. It is also
 frame-rate independent, which this room *needs* — it renders at ~12 fps under
-a software rasteriser, and a zoom five times slower there would be a different
+a software rasterizer, and a zoom five times slower there would be a different
 feature. At 14 Hz the camera covers ~90% of the distance in 165 ms, so a
 tap-and-release fits inside one 480 ms beat: each half gets 240 ms and
 covers ~97% of the way.
@@ -1144,7 +1144,7 @@ starts a run with the gates it really has.
 
 The first build drew a *correct* highway that was nearly invisible: four
 hairline lanes over a room full of moving spotlights, a receptor sitting BELOW
-its own hit line, and the judgement readout parked under the legend where
+its own hit line, and the judgment readout parked under the legend where
 nobody looks during a song. The owner's follow-up was "the club needed a lot of
 visual and UI improvements". What changed:
 
@@ -1155,8 +1155,8 @@ visual and UI improvements". What changed:
   and the line is one bright bar across all four lanes rather than four
   per-lane borders. "Now" is a single unmistakable horizontal.
 - **A note is a chip, not a character**, and it grows as it falls: the last
-  150 ms is what decides the judgement, so it is the part that changes fastest.
-- **The judgement lands where the eye already is**, just above the hit line,
+  150 ms is what decides the judgment, so it is the part that changes fastest.
+- **The judgment lands where the eye already is**, just above the hit line,
   sized by how good it was, and carries **EARLY/LATE** — the one piece of
   information a player can actually act on. Silent on a `perfect`, because
   telling somebody who nailed it that they were 4 ms early is noise.
@@ -1218,7 +1218,7 @@ invalid at computed-value time, every longhand resets and `border-style` lands
 on `none` — so the panel had a border only until the CDN asset finished
 loading and none afterwards. Same trap the home editor's d-pad documents. The
 frame's idiom is the correct one: a `border` shorthand with a real fallback
-colour, `border-image` on its own line. `rhythm-input.spec.ts` now audits both
+color, `border-image` on its own line. `rhythm-input.spec.ts` now audits both
 this and the missing font-family, because a typecheck sees neither.
 
 ### Fitting the box, which is not always 1920×1080
@@ -1270,7 +1270,7 @@ therefore SC 2.5.8's target. Probed on both phone viewports: a tap moves the
 machine's tally, the device prompt flips to touch, and the hint reads "Tap the
 lanes" (`story.rhythm.ui.touch`, new in en/es/ja).
 
-**Contrast, recomputed rather than eyeballed**, against each colour's real
+**Contrast, recomputed rather than eyeballed**, against each color's real
 composited background (worst case: a white spotlight behind the scrim behind
 the panel). Worst text pair 6.09:1 (`#ff8f8f` miss pip on a tally row) against
 1.4.3's 4.5:1; worst non-text 6.70:1 (the gold progress fill against its track)
@@ -1279,7 +1279,7 @@ against 1.4.11's 3:1. The palette it replaced also passed, at 5.42:1.
 **A budget note for whoever is next.** This component's compiled styles are
 11.6 kB against `anyComponentStyle`'s 12 kB **error** budget. It went over
 during this pass and was brought back under by factoring the per-lane and
-per-tier colours into one custom property each, not by raising the budget. If
+per-tier colors into one custom property each, not by raising the budget. If
 you add rules here, expect to pay for them somewhere else in the file.
 
 ---
@@ -1323,7 +1323,7 @@ the top of the highway. `rhythm-scoring.spec.ts` asserts that ordering.
 ## §10.6 Multiplayer — dancing together
 
 **Built:** shared presence and wardrobe, discovery, a ready-up lobby, a shared
-song timeline, late joining, relayed note judgements, peer lanes and final
+song timeline, late joining, relayed note judgments, peer lanes and final
 standings. The original pre-lobby party path (`RhythmService.start()`, shipped
 2026-10-04 in #598) still advertises a song immediately: another party member
 joins that run rather than restarting it. `danceAlone()` stays private.
@@ -1357,7 +1357,7 @@ join, the session freezes server time minus its monotonic clock; re-syncs
 cannot step the song mid-run. A trusted follower maps a `server` anchor
 directly. Offline/untrusted clients, or a `local` anchor, use NTP-style
 coordinator samples (lowest-RTT fraction, bounded RTT/age, periodic resampling).
-Audio is sought/nudged onto that timeline; local audio remains the judgement
+Audio is sought/nudged onto that timeline; local audio remains the judgment
 clock. Late entry keeps the run id and current position; a departed
 coordinator hands over with the same timeline and a new generation.
 
@@ -1395,7 +1395,7 @@ Three separate gaps, each of which looked fine on its own:
    was live (the bind updated the driver and stopped). `ClubScene.bindWardrobe`
    now does what a district does — apply locally, broadcast — and it runs
    ahead of the sheet fetch, so a slow CDN delays the avatar and never the
-   broadcast. `wardrobePresence` is the normalisation both ends share.
+   broadcast. `wardrobePresence` is the normalization both ends share.
 2. **The room spawned you facing `up`.** Both hats render *behind* the head
    for an up-facing and the pendant is hidden outright (`accessories.config`),
    so a player who walked in, stood still and looked for the hat they had just
@@ -1522,7 +1522,7 @@ of `rhythm-lobby.spec.ts` / `rhythm-lobby-run.spec.ts`.
 fed by `peerHits` and `participants`; spec `rhythm-peer-lanes.spec.ts`.
 
 - Up to `peerLanesShown` (3) other dancers get a strip: name, score and
-  combo, and the four lanes with their recent judgements as pips. Party mates
+  combo, and the four lanes with their recent judgments as pips. Party mates
   come first (`RhythmService.isPartyMate`: still in the party room), then
   join order (`joinPositionMs`, then the order the session heard them). It
   never reorders on a score. The board still lists everybody.
@@ -1531,7 +1531,7 @@ fed by `peerHits` and `participants`; spec `rhythm-peer-lanes.spec.ts`.
   note falls past the hit line, so the hit relay's ~0.5–0.8 s delay places it
   correctly instead of late. Under reduced motion nothing slides: each lane
   shows its latest hit on the now edge until it ages out.
-- Not colour-only: perfect is a diamond, great a dot, good a ring, a miss a
+- Not color-only: perfect is a diamond, great a dot, good a ring, a miss a
   cross. A lane is its position and its `LANE_GLYPH`. The strip is
   `aria-hidden` and announces nothing, because the board's rows already carry a
   sentence per dancer, and the player's own feedback and live region are
@@ -1572,10 +1572,10 @@ fed by `participants` for the run `RhythmService.resultRunId` names; specs
   opened one first. Alone, it starts the song at once as before. The pad claim
   and the Again → Leave walk are unchanged.
 
-### Independent judgement and late entry
+### Independent judgment and late entry
 
 Every player's run is an independent, locally-scored `RhythmMachine`.
-Neither a peer's press nor a host acknowledgement is needed to judge a note.
+Neither a peer's press nor a host acknowledgment is needed to judge a note.
 The scoreboard relays scalar progress every `scoreIntervalMs` (500 ms), with
 bounded hit batches; a dropped update leaves a stale row or missing pips,
 never a local miss. Final rows remain for the results standings.
@@ -1599,16 +1599,16 @@ includes only ready members. A waiting member keeps the join-late choice;
 focus stays put when someone else acts. The idle cancellation closes a stale
 lobby without starting its waiting players.
 
-- **1.4.1 Use of Colour.** A lane is identified by its fixed screen position,
+- **1.4.1 Use of Color.** A lane is identified by its fixed screen position,
   by a glyph (`◀ ▼ ▲ ▶`) drawn on **both** its receptor and every note in it,
-  and by an accessible name in the legend under the highway. Colour is a
+  and by an accessible name in the legend under the highway. Color is a
   fourth, decorative channel — delete it and nothing a player needs is lost.
 - **2.3.3 / reduced motion.** The spotlights **park** (they do not go out),
   the RGB floor keeps its rainbow and stops rotating, the beat swell is zero,
-  the spark emitter is never created, the judgement pop and the combo breath
+  the spark emitter is never created, the judgment pop and the combo breath
   are off, and the dancers hold their idle. Every decorative glow is dropped.
   The notes keep moving, because the notes moving *is* the game — there is no
-  version of this feature that honours a motion opt-out by freezing its own
+  version of this feature that honors a motion opt-out by freezing its own
   subject.
 - **2.3.1 Three Flashes.** The RGB floor is the largest changing surface in the
   game, so this is asserted rather than asserted-by-comment
@@ -1631,7 +1631,7 @@ lobby without starting its waiting players.
 ## §10.8 Built vs deferred
 
 **Built:** the chart format and its parser; the one-minute run cap (§10.2a);
-the timing/judgement/combo/score machine; payout and grades; keyboard/WASD/pad
+the timing/judgment/combo/score machine; payout and grades; keyboard/WASD/pad
 input; the DOM note highway with its results panel; the club scene with moving
 lights, an RGB floor, reflections, a bar and fifteen dancing Pokémon (§10.4,
 §10.4b); the star dancer's entry point; the real 245-note Stadium Rave chart
@@ -1673,7 +1673,7 @@ join, all-ready auto-start with the same run id and positions within clock
 error, each client's relayed hits at the other client's pressed chart indices,
 and both final standings. A second lobby checks B leaving mid-song without
 restarting A; a third starts with B unready and checks the Join the song offer
-without forcing B into play. Lane presses use the real service judgement path,
+without forcing B into play. Lane presses use the real service judgment path,
 not injected score/hit packets. Failures exit non-zero. Boot uses the normal
 dev gate or `environment.debugHooks` in a built test app, never `?debug`.
 Browser verification is pending until the scenario has run successfully.

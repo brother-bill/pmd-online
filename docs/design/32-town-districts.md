@@ -21,7 +21,7 @@ prompt radius 56 px, nearest-wins. Two knots:
   winning the prompt — plus three yard tables within 30 px.
 
 Everything else is ≥80 px clear by design. The square's painting already has
-roads leaving the **top centre** and **bottom centre**, unused, and the west
+roads leaving the **top center** and **bottom center**, unused, and the west
 road that leads to the plot (doc 22 §2) is the precedent for a second map:
 an `Exits` rect on each side, a `spawn-<dir>` point, a `data.from` branch, a
 direction-intent check, a `PresenceLocation`, a BGM.
@@ -100,7 +100,7 @@ south; **home goods** go west with the homes.
 | **Kecleon Wares (furniture)** | square (row) | **square**, east road: Sudowoodo Wares (`wareshop`, (820,352)) | H4 put it on the plot map beside the homes. *Owner 2026-10-13: the stall is removed from the base entirely and the same shop (every shelf, the stock, prices, the Change of Ground) moves to Sudowoodo, a new keeper on the square outside the base area.* |
 | **Kecleon Mega stones** | square (row) | **north**, the shop stall | battle gear by the dojo |
 | **Chansey team management / register** | square | **square**, back at (773,260) on the east road | *Owner correction, playtest 2026-09-15: "It makes sense to move the Team Register chansey back to their original spot near the dungeon entrance since that's where parties are usually made/dispatched."* H2 had moved it to the guild tree-hut door; the door keeps a walk-up line of its own (below) rather than going dead |
-| **The guild tree-hut door** | — | **north**, `entrance_post_office` | what is left where the register stood: labelled "The Guild", opens the **Team Log** — the Charter page of what the town remembers and the transcript of what it has said (doc 19, doc 20 §5). A painted door whose prompt vanished with its clerk reads as scenery |
+| **The guild tree-hut door** | — | **north**, `entrance_post_office` | what is left where the register stood: labeled "The Guild", opens the **Team Log** — the Charter page of what the town remembers and the transcript of what it has said (doc 19, doc 20 §5). A painted door whose prompt vanished with its clerk reads as scenery |
 | **Marowak dojo** | square | **north**, the plaza | training |
 | **Munchlax Play Yard + 3 tables + RPS Munchlax** | square (clump) | **north**, the fenced lawns | the yard is literally fenced on this painting |
 | **Wobbuffet quiz tent** | square | **north**, by the guild | intake |
@@ -182,7 +182,7 @@ for places that are one of many.
 - **H1** — One district scene: hoist the plumbing hub and plot both carry
   (station/exit anchors, colliders, camera, player, prompt, exit zone,
   presence, click logger, crisp text) into a `DistrictScene` base that takes
-  a map descriptor; re-base the plot on it with no behaviour change; make
+  a map descriptor; re-base the plot on it with no behavior change; make
   `hub-station-reach.spec.ts` a per-map fixture spec. Prerequisite.
 - **H2** — The Guild Grounds (north) on `north.json`: the scene, both exits,
   the eight moved stations, chatter cast, cutscene anchors, BGM, signpost.
@@ -275,14 +275,14 @@ than dropped:
   it, each with one shaded inner edge so the pair reads as a frame rather than
   as two bars.
 - **Three lamps** hang inside the top of the doorway — a housing, a constant
-  warm bulb, and a coloured beam sweeping on its own triangle wave.
+  warm bulb, and a colored beam sweeping on its own triangle wave.
 - **Two pools of light** on the ground: a warm one on the threshold and a
   wider hue-cycling one spilling onto the grass around the keeper's feet.
 
 No new art. It is one `Graphics` of rectangles and circles, one `Graphics` of
 triangles and ellipses, and one crisp world-text label — the same materials
 the club's interior is built from, which is deliberate: the outside is meant
-to be recognisably the same place, at a scale an exterior can carry.
+to be recognizably the same place, at a scale an exterior can carry.
 
 Code: `core/scenes/district/club-marquee.ts` (geometry, tuning, the mount),
 `shared/lib/lights/rgb-rig.ts` (the reusable hue-ring / sweep / breath
@@ -330,7 +330,7 @@ so the numbers are computed from the shipped ring and shipped alphas in
 | ring's own luminance swing over that window | 0.181 | — |
 | one wash on screen (alpha 0.20 + 0.03 breath) | **0.042** | < 0.10 |
 | the deepest stack the geometry allows (two washes) | **0.083** | < 0.10 |
-| reddest colour on the ring, R/(R+G+B) | **0.693** | < 0.80 |
+| reddest color on the ring, R/(R+G+B) | **0.693** | < 0.80 |
 | cone sweep per window | ~6°, ~3px of beam edge | continuous |
 | the breath | 0.385 swells/sec | < 3/sec |
 | the whole lit box, at zoom 3 on 1600×900 | ~2% of the viewport | < 25% |
@@ -342,12 +342,12 @@ stops a cone exactly at the light pool's top edge so a cone and the pool can
 never be painted over the same pixel. That is what keeps the deepest stack of
 hue-cycling washes at **two** — two adjacent beams crossing, or a beam over
 its own bulb halo — and two is what the alpha budget is divided by. The
-threshold puddle is drawn in the bulb's constant warm colour precisely so it
+threshold puddle is drawn in the bulb's constant warm color precisely so it
 can overlap everything without entering the budget at all.
 
 Under `prefers-reduced-motion` the rig **parks rather than going dark**, which
 is the interior's idiom: beams hold at their `fromDeg`, the ring freezes at
-step 0 (every surface keeps its own offset, so it stays multicoloured), the
+step 0 (every surface keeps its own offset, so it stays multicolored), the
 breath stops, and the alphas drop to their dimmer parked values. A club that
 switches its sign off does not read as a calmer club; it reads as a shut one.
 

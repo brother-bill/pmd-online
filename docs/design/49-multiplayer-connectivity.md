@@ -573,7 +573,7 @@ ticket filed on fewer would be a guess.
 
 **(a) What share of failures are guests?** Denominator: the
 `pairing` and `no-peer` failures with `sockets_open:1+` from Q1. `password`
-and `join-error` are not route failures, and `sockets_open:0` is signalling
+and `join-error` are not route failures, and `sockets_open:0` is signaling
 (§7.3's first row), so neither is TURN-shaped. `no-peer` also counts wrong
 codes and empty rooms, so `pairing` alone is reported beside it as the
 lower bound. Numerator: those with `turn:signed-out`.

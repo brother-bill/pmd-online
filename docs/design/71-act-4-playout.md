@@ -26,7 +26,7 @@ offline and the wait, §16a core and trimmed, §17 the owner's questions, and
 
 ---
 
-## §0 What this act must do, and what it honours
+## §0 What this act must do, and what it honors
 
 **Job:** the answer to Azelf's question; a farewell; a return.
 
@@ -44,7 +44,7 @@ and the Partner, who lets go. Under it, three smaller ones, each new here:
 
 **The second mirror** (doc 68 §1): the Partner and the hero.
 
-**Settled decisions this playout honours** (owner, 2026-11-03):
+**Settled decisions this playout honors** (owner, 2026-11-03):
 - The hero's loss: "someone who used to do a little dance when they ate
   something delicious". Never named, never shown (A4-1b).
 - The Partner refused Dialga and does not undo time. The Partner's town
@@ -163,9 +163,9 @@ the Paths open straight from the Dungeon Gate).
 
 | Who | Archetype | Want | Grudge | Quirk | Tic | Two lines |
 |---|---|---|---|---|---|---|
-| **Kirlia**, keeper of Lastlight's board (from the shipped `loyal-three-*` quests) | Calm, perceptive, tired | Travellers to get through the Paths in one piece | The Loyal Three, at first; later, whoever bound them | Feels the moods of the people near it (canon: Kirlia senses its trainer's feelings) | **Names your mood before you do**: "You're nervous. It's fine. So am I." | "You're nervous. It's fine. Everyone who reads this board is nervous." · "They're not bullies. They're the bullied, in masks." |
+| **Kirlia**, keeper of Lastlight's board (from the shipped `loyal-three-*` quests) | Calm, perceptive, tired | Travelers to get through the Paths in one piece | The Loyal Three, at first; later, whoever bound them | Feels the moods of the people near it (canon: Kirlia senses its trainer's feelings) | **Names your mood before you do**: "You're nervous. It's fine. So am I." | "You're nervous. It's fine. Everyone who reads this board is nervous." · "They're not bullies. They're the bullied, in masks." |
 | **Spiritomb**, the outpost's groundskeeper | Cheerful, crowded, comic | To be one of something | The keystone, "and the hundred and seven others, frankly" | It is a hundred and eight spirits bound to one stone (canon: the Odd Keystone) | **Speaks as "we", then argues with itself** | "We're a hundred and eight. We're fine. Nobody asks how we're fine." · "We'd like a holiday. Forty of us would like a holiday. The rest are being difficult." |
-| **Lampent**, the lamplighter | Gloomy, trying very hard to be less ominous | To light a lamp without anyone flinching | Its own reputation (canon: Lampent lingers where someone is about to pass on) | Hovers too close and apologises for it | **"I'm not waiting for anyone. I'm just… near."** | "I'm not waiting for anyone. I'm just near. Helpfully near." · "I lit the lamp. Somebody screamed. I'm working on it." |
+| **Lampent**, the lamplighter | Gloomy, trying very hard to be less ominous | To light a lamp without anyone flinching | Its own reputation (canon: Lampent lingers where someone is about to pass on) | Hovers too close and apologizes for it | **"I'm not waiting for anyone. I'm just… near."** | "I'm not waiting for anyone. I'm just near. Helpfully near." · "I lit the lamp. Somebody screamed. I'm working on it." |
 
 **The Partner's town: Evensong** (placeholder name, keyed like every
 placeholder, doc 13 decision 1): the town of the evening song, returned at
@@ -330,7 +330,7 @@ Something Again…", low, then nothing.
 5. You keep everything where they left it. The cup. The coat on the hook.
    You hold on so tightly there is no room in your hands for anything else.
 6. Nobody can reach you. You make sure of that.
-7. **(Vow 2 colours one line, doc 13 §8)**: `answered`: *You don't know yet
+7. **(Vow 2 colors one line, doc 13 §8)**: `answered`: *You don't know yet
    that you are about to answer something.* / `both`: *Somewhere very far
    away, somebody is about to make a wish.* / `look`: *Somewhere very far
    away, somebody small is sitting on the edge of a well.*
@@ -425,7 +425,7 @@ lantern.
 farthest lamp, unlit. A letter from Ampharos is pinned to the post ("…I'll
 get there. Light it if you pass. I meant to come myself. I write letters
 instead. Lanturn says I should stop doing that."). Lampent lights it; Kirlia
-flinches, then apologises; Spiritomb is delighted ("Forty of us cheered.
+flinches, then apologizes; Spiritomb is delighted ("Forty of us cheered.
 The rest are being difficult."). Kirlia's board carries the shipped
 `loyal-three-rumor` and `loyal-three-hunt` quests, unchanged in substance
 and moved to unlock from this scene (§15 item 16).
@@ -522,7 +522,7 @@ After the third of the three (whichever it is), Kirlia, at Lastlight:
 Doc 13's "the betrayed loner saved by being befriended, not bound: the
 thesis proven positive one dungeon before it's tested at scale". Canon,
 kept: Ogerpon of Kitakami, called an ogre by a village that told the story
-wrong and honoured the Loyal Three as heroes for "defeating" it.
+wrong and honored the Loyal Three as heroes for "defeating" it.
 
 The boss floor plays in the Hiding mood (doc 13 §11): Ogerpon is not in the
 arena. A teal mask peeks out of a bush, and a cry, _Gapon!_, comes from
@@ -538,7 +538,7 @@ Afterwards, the hero holds out the first mask.
 
 > **Hero:** Here.
 > **Ogerpon:** …_Gapon?_
-> **Ogerpon:** _(taking it; the mask changes; stone-grey; it stands taller)_ You're… giving it back?
+> **Ogerpon:** _(taking it; the mask changes; stone-gray; it stands taller)_ You're… giving it back?
 > **Partner:** And this one. And this one.
 > **Ogerpon:** _(blue; then red; then back to its own teal)_ Nobody gives things back.
 > **Ogerpon:** In the village they told the story wrong. They said the three were heroes and I was the ogre. I let them say it. Nobody asked me.
@@ -674,7 +674,7 @@ If trimmed, the Old Well bell moves to A4-7d and the walk is a fade.
 
 Story descent, 40 floors (B1F to B40F), at Act 4's band. BRT's "Silent
 Chasm" track (it exists for dungeon 104, doc 14 §6) is the dungeon's music.
-The graypatch grammar runs throughout: the deeper floors lose colour, then
+The graypatch grammar runs throughout: the deeper floors lose color, then
 music, then footsteps (A1-5's treatment, floors 25, 30, 35). Tyranitar
 walks with the team if A4-0a was kept.
 
@@ -697,7 +697,7 @@ halfway floor, doc 68 §3.9). A unique floor: the hoard's outer room.
 Shelves like the Rascals' stash, but with no labels at all. On them: the
 song of Vast Ice Mountain, as a frozen note hanging in the air; Alakazam's
 map-pen, dry; a shell with the rest of an M scratched on it; a sign reading
-EVENSONG, HOME OF THE EVENING SONG; and an empty hook, labelled in nobody's
+EVENSONG, HOME OF THE EVENING SONG; and an empty hook, labeled in nobody's
 handwriting, THE BELL.
 
 Chime is here. Bound, keeping the shelves. It does not fight.
@@ -824,8 +824,8 @@ Chime).
 
 **A4-5d, "The farewell"** (S, **core**, key; straight on from A4-5c; beat
 `act4.farewell`, Vow 3). Doc 13 §12 rule 7: no jokes. The pull begins. The
-edges of the hero go faint, **not grey but bright**: this is the crossing
-reversing, not the Silence (the colour grammar matters; §15 item 10).
+edges of the hero go faint, **not gray but bright**: this is the crossing
+reversing, not the Silence (the color grammar matters; §15 item 10).
 
 > **Partner:** Oh. Oh, no. It's now. Isn't it.
 > **Partner:** I knew. Uxie said. Calyrex said. I knew, and I did it anyway. I'd do it again. I hate that I'd do it again.
@@ -1227,7 +1227,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     each wave's break turn shortened by `loyal-mercy`); a scripted Phase 2
     room; the lifting of every hanging thing (a particle sweep upward); the
     lake trio's cameo; the one-option "Keep it." prompt with the pen;
-    the hero fading **bright, not grey**; **the bell ring** (the one new SFX
+    the hero fading **bright, not gray**; **the bell ring** (the one new SFX
     worth sourcing, doc 14 §6).
 11. **Credits** (none exist): a scrolling roll over the guild scene and the
     player's Team Log stills; then a mid-credits scene and a post-credits
@@ -1307,7 +1307,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       `loyal-mercy` lowers that friend's HP (`BALANCE.loyalMercyHpScale`),
       solo only (a party's HP must match on every client).
     - **The Stellar Lamp lit floors and the graypatch floors** (B25F to
-      B39F's colour, music and footsteps): the Chasm's floors play as
+      B39F's color, music and footsteps): the Chasm's floors play as
       ordinary floors at the descent's band.
     - **The hero's bright fade** is the room going white (the Keeper
       engine's fade), not a sprite effect; the lifting of the hoard and the

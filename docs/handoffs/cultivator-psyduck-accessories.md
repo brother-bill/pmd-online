@@ -27,7 +27,7 @@ any future custom Idle-only override must prove its normal direction/fallback
 behavior through that host, not silently promise an unsupported manifest.
 The stage-three student therefore uses explicit `0000/0001`, never a guessed URL.
 The original source attribution remains SpriteCollab; no new contributor or
-licence is asserted for unproduced custom art.
+license is asserted for unproduced custom art.
 
 The teacher is on the fence-side verge of the south-west corner at (424, 536);
 students occupy (448, 528), (352, 552), and (376, 552). The real maximal-stage reach flood

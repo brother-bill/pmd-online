@@ -7,8 +7,8 @@
 
 | | x | y | where |
 |---|---|---|---|
-| before | 628 | 512 | on the sand in front of the counter, 25 px west of its centre |
-| after | 653 | 476 | on the carpet, behind the counter, on its centre line |
+| before | 628 | 512 | on the sand in front of the counter, 25 px west of its center |
+| after | 653 | 476 | on the carpet, behind the counter, on its center line |
 
 ## How the spot was picked
 

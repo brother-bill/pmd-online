@@ -8,7 +8,7 @@ PR description for the branch `fleet/job-2846`. It follows up
 On a 480x320 phone the boss story box and its floating face covered 54% of
 the canvas, and the HUD's corners covered about half of what was left. Co-op
 settling (`settleBossFormation`) warps the hero to its combat slot under the
-final white. The warp's landing re-centred the camera on the leader and
+final white. The warp's landing re-centered the camera on the leader and
 re-armed the follow. On a phone that put the hero's feet, or all of it, under
 the story box. Beta players on phones meet the first boss (Bidoof) like this.
 
@@ -27,7 +27,7 @@ the story box. Beta players on phones meet the first boss (Bidoof) like this.
   the speaker's name above the text beside it. The box is capped at 35% of
   the screen's height (`UI_PHONE_STORY_BOX_FRACTION`). A longer line grows
   the box up to that cap; beyond it the frame body auto-scrolls, which is
-  the existing owner-approved overflow behaviour. Off a phone nothing
+  the existing owner-approved overflow behavior. Off a phone nothing
   changes. `placeStoryPortrait` gains a `compact` mode, and leaving the
   phone layout restarts the placement rule.
 - **The HUD folds** (`dungeon-hud-overlay.component.ts`). On a phone, on a
@@ -48,7 +48,7 @@ the story box. Beta players on phones meet the first boss (Bidoof) like this.
     - the boss and the hero (`pair`);
     - the hero alone (`hero`).
   - `pin()` runs on the scene's POST_UPDATE. That is after the player's own
-    update, where the warp re-centres the camera and re-arms the follow. It
+    update, where the warp re-centers the camera and re-arms the follow. It
     puts the held pose back until `release()` eases home.
   - After the white destroys the lone boss, `bossSceneBossRect` keeps that
     boss's last bounds, so the settled frame still holds the real boss.
@@ -56,7 +56,7 @@ the story box. Beta players on phones meet the first boss (Bidoof) like this.
   plus `heroHidden`. The phones in the audit are staged with the compact box
   and no HUD.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The breakpoint.** The brief asked for "the same breakpoint the Tab menu
   uses (doc 59)". There is no such breakpoint. Doc 59 defines none, and both
@@ -105,7 +105,7 @@ folded HUD, and the settle case is new.
     bosses with a party on portrait phones (79 cells each).
 - **Hero out of shot after the co-op settle:** 0 of 8,316 placements (every
   floor x screen x party size x slot the hero can be warped to). The same
-  model of the old behaviour (centred on the hero at the held zoom, old
+  model of the old behavior (centered on the hero at the held zoom, old
   covers) puts 5,095 of them at least partly under a cover, all on phones.
 
 ## Screenshots (Bidoof, Tiny Woods B6F, e2e build, one headless browser)
@@ -160,10 +160,10 @@ New or extended specs:
   - Bidoof solo on every screen.
 - `boss-scene-camera.spec.ts`:
   - settle frames the slot;
-  - `pin()` beats the warp's re-centre and follow;
+  - `pin()` beats the warp's re-center and follow;
   - no pin before the settle or after the release.
 - `cutscene-framing.spec.ts`: `frameSettled`'s three rungs, plus the old
-  failure (centred on the hero, under the box).
+  failure (centered on the hero, under the box).
 - `story-portrait-placement.spec.ts`: compact from the first line, kept
   across speakers, and dropped when the screen stops being a phone.
 - `phone-layout.service.spec.ts`: when the HUD folds, and that the overlay

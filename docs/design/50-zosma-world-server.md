@@ -224,7 +224,7 @@ for changes. That is harmless with seven peers, but in a world it would be:
 
 So the contract has two relay kinds:
 
-| Kind | Channels (phase 1) | Server behaviour |
+| Kind | Channels (phase 1) | Server behavior |
 |---|---|---|
 | **state** | `presence` | Latest wins, per sender. The client sends only the keys that changed, plus a full record every heartbeat (3 s). The server merges them into that peer's record, and on each `WORLD_TICK_MS` (100 ms, i.e. 10 Hz) sends every room member **one** `tick` frame with each peer's changed keys since the last tick. On a room change it sends the whole room's full records once (`peers`). |
 | **msg** | `chat`, `emote` | Relayed at once to the sender's room. Nothing is retained. |
@@ -232,7 +232,7 @@ So the contract has two relay kinds:
 On the client, `WorldRoom` merges each peer's deltas back into a **full**
 record and hands that to the `presence` receiver. So `parsePresence` still
 sees whole records and does not change. The "everyone re-broadcasts on
-`onPeerJoin`" behaviour costs nothing either, because the server coalesces
+`onPeerJoin`" behavior costs nothing either, because the server coalesces
 it.
 
 ### §5.3 The numbers after the tick (estimates)
@@ -271,7 +271,7 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
   - Phase 1, added for the Stadium: `rhythm` (msg, **room-scoped**, not
     targeted). The name is the party's `RHYTHM_ACTIONS.message`, so it means
     the same on both transports. The Stadium is the public `club` room, which
-    is the authorisation for carrying it. A message goes to the sender's
+    is the authorization for carrying it. A message goes to the sender's
     room, or with `to` to one peer **in that room**: that is how clock replies
     and a targeted hello travel. The relay still simulates nothing: Stadium
     payloads are opaque to it and parsed by the client
@@ -392,13 +392,13 @@ reward candidates, table seats and run entrants. So:
     as a stranger for that one heartbeat, so it can be hidden. The party copy
     shows either way.
   - Labels (`townGhostLabel`, the square's `hubGhostLabel`): a stranger in a
-    party gets the tag glyph (`◆K`) in the tag colour. A party-mate, while
-    we are in a world, gets our tag's glyph and colour plus
+    party gets the tag glyph (`◆K`) in the tag color. A party-mate, while
+    we are in a world, gets our tag's glyph and color plus
     `story.party.tag.yours` ("your party"). Everyone else, including every
     party-only session and every plot, is drawn as before: the bare name in
     `PMD_INFO`. `PeerGhostLayer`'s `labelFor` rewrites a label only when its
-    text or colour changes.
-  - The mark (`party-tag.config.ts`): the colour is `pt mod 8`, the shape
+    text or color changes.
+  - The mark (`party-tag.config.ts`): the color is `pt mod 8`, the shape
     is the second hex digit mod 8, and the letter is the third, A–P.
   - `__pmdTestApi.stageWorldPeer` stages a stranger (with `pt`) with no
     room behind it. `resetGame` drops it (`unstageWorld`).
@@ -465,7 +465,7 @@ your world room (a server id, their pseudonym).
   - The roster draws the party tag with the same `partyTagMark` the ghost
     labels use (1b-6's `party-tag.config.ts`, §7.1), so a party looks the
     same on its ghosts and on its roster rows. A row shows it as
-    "▲ Party K": the coloured shape is decoration, and the words carry it.
+    "▲ Party K": the colored shape is decoration, and the words carry it.
 
 ## §7a Parties in Zosma (added by #1114)
 
@@ -567,8 +567,8 @@ or Team Talk needs.
   cannot be walked back to a joinable code. It is cosmetic. Two parties
   colliding (about 7% for 25 parties in one world) just look alike, and
   nothing reads `pt` for membership.
-- **Shown as colour AND a glyph**, never colour alone (WCAG 1.4.1).
-  `pt mod 8` picks a colour, and a second hash nibble picks a shape and
+- **Shown as color AND a glyph**, never color alone (WCAG 1.4.1).
+  `pt mod 8` picks a color, and a second hash nibble picks a shape and
   letter, reusing the party sidebar's `teamMarkFor` pattern. The palette
   lives in `ui-colours.config.ts` (`PARTY_TAG_COLOURS`).
 - The tag appears on ghost labels (square and districts) and on world-roster
@@ -583,7 +583,7 @@ or Team Talk needs.
   Receivers deduplicate on (sender, `seq`), mapping a world sender to their
   party id through `wid`.
 - Team Talk (`k: 't'`) goes to the **party room only**. The widget shows its
-  input only while `isActive()` (in a party), labelled as reaching your party.
+  input only while `isActive()` (in a party), labeled as reaching your party.
   In the world with no party it stays hidden (§10.4 A). `ChatService` drops a
   `t` that arrives through the world, whatever the server did.
 - **The log.** A **world** change (join, leave, move to another world) wipes
@@ -626,7 +626,7 @@ or Team Talk needs.
   member in north, south, the club, the café or at home silently does not
   follow. In Zosma, where members wander, that would split most parties.
   **Decided (#1114):**
-  - Every town scene honours a run start.
+  - Every town scene honors a run start.
   - In the square it follows as today.
   - Anywhere else a prompt asks "Your party is entering *Tiny Woods*:
     Follow / Stay". Follow walks them through the square into the run on
@@ -889,7 +889,7 @@ doc 23's promise that nobody stores what a player typed.
 | Abusive client | Disconnected; a banned account is refused | §10.1 |
 | **Party rows (#1114)** | | |
 | World lost while in a party in town | "Lost connection to Zosma". Party-mates stay visible (party presence), and strangers vanish | The two rooms are independent. `leaveWorld` never touches the party |
-| Party room lost while in the world | Today's party behaviour, and the rejoin banner. Zosma is unaffected | The same, the other way round |
+| Party room lost while in the world | Today's party behavior, and the rejoin banner. Zosma is unaffected | The same, the other way round |
 | World socket dies during a dungeon run | Nothing mid-run. On return: back in Zosma, or "Zosma is unavailable" | Reconnect waits until town (§7a.5). The seat is lost if the socket was gone for good |
 | Zosma full when an away member returns | Cannot happen while their socket lived: they held their seat. After a lost socket: the §4 overflow row, while party presence still shows the party | §5.1 away seat |
 | Invite to someone away, busy or at a table | "is busy" in the inviter's roster | `pInviteRe{busy}` without a prompt (§7a.2) |
@@ -952,7 +952,7 @@ The contract also exports:
 | Phase | Scope | Gate |
 |---|---|---|
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
-| **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honoured anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
+| **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honored anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
 | 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | Owner call after phase 1 soaks |
 | 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | Filed after phase 1 has soaked for a week |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |

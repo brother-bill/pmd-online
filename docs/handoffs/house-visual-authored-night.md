@@ -48,7 +48,7 @@ the committed entries and atlases and pins all of this.
 - `Home3dYardFacts.house.visual`: the resolved static metadata only (no pose,
   phase or clock), so the view's `surfaceKey` stays stable.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - The night draw carries the semantic tint only. It gets no dusk grade and no
   ambient `frame.tint`, because its palette is already authored for night.
@@ -78,13 +78,13 @@ The plot and the yard pane now draw the animated house.
 - `play(pose)` never rejects. It resolves `played`, `snapped` (reduced
   motion), `skipped` (no visible authored mount, or a door cell missing from
   the loaded sheet; the door is then put at its target wherever the sheet
-  has that frame) or `cancelled`. A swing is cancelled when another swing or
+  has that frame) or `cancelled`. A swing is canceled when another swing or
   a `stage` replaces it, on `dispose`, and on the scene's `shutdown` or
   `destroy`. So no await is left waiting on a scene that has stopped. It
   never adds or removes a texture.
 - Walking in: `enterInterior` locks input once, awaits `play('open')`, then
   runs the unchanged `handoffInterior` (fade, suspend once black, transition,
-  recovery). A swing that was cancelled, or that ended after a restart, a
+  recovery). A swing that was canceled, or that ended after a restart, a
   replacement or a visit change, walks nowhere. If the scene still stands
   (a visit changed on the same ground), the walker and the closed door come
   back. A rejected handoff restores the closed door.
@@ -98,7 +98,7 @@ The plot and the yard pane now draw the animated house.
   passes the confirmed `visual` and the night texture key. `home3dYardFacts`
   reads the same `loadedHouseVisual`.
 
-### Behaviour (decided)
+### Behavior (decided)
 
 - **The no-pool rule is conditional on the night pair.** A confirmed night
   pair gets no window seeds and no door pool, because its art carries its own
@@ -140,7 +140,7 @@ The 3D editor's yard draws the same pair (`features/home-3d/home-3d-house.ts`).
   `home3dSheetUv` maps a cell to a UV window.
 - `Home3dHouseFacade` is ONE unlit `ShaderMaterial` plane. The plane is the
   same size, door anchor and orientation as the Lambert facade it replaces,
-  and only the authored house gets it. Its colour is
+  and only the authored house gets it. Its color is
   `day.rgb * tint * (1 - duskMix) + night.rgb * duskMix`, with the day's
   alpha as the only cut. That is the 2D crossfade in one draw, so there is
   no second silhouette and nothing to z-fight, and the night palette is never

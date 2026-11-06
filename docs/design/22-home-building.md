@@ -111,7 +111,7 @@ west exit is therefore the coded rect: the `plot` row of `SQUARE_ROADS`
 into the fence gap after the 2026-09-15 playtest), which `HUB_DESCRIPTOR.exits`
 takes at `:479`. The `Exits` read is `district-map.ts:452`.)_
 
-Behaviour, in `HubWorldScene`:
+Behavior, in `HubWorldScene`:
 
 1. A static, invisible Arcade zone per exit; `physics.add.overlap(player.sprite, zone)`.
 2. While the feature is forgotten (`FeatureGateService.isRemembered('plot')`
@@ -165,7 +165,7 @@ A hand-made Tiled map `feature/plot/west-road.json` + `west-road.png` on the
 CDN, under the hand-managed `feature/` prefix the hub map already uses
 (`hub-world.scene.ts:186-188` loads `feature/hub-world/5327.png` and
 `pokemon-square-final.json`). Authored 40×28 tiles (640×448 px) — a road
-entering from the east, **your plot** centre-left, and **three neighbour
+entering from the east, **your plot** center-left, and **three neighbor
 plots** which become **friend-plot slots** (ticket #2018; §6.4). An unsold
 slot keeps its authored model home as a **show home**, with a **"For sale"**
 sign, visible to everyone from the start. These layouts still serve as the
@@ -324,7 +324,7 @@ fades to the interior. Two implementations, in order:
 `INTERIOR_DEPTH = 7500` (`:36`) with an on-screen label; its own doc comment
 (`:44-46`) says the scene "plays identically either way; only `buildInterior`
 changes". The plot interior lifts that function into
-`core/scenes/plot/interior-set.ts`, parameterised by room size, drawing floor
+`core/scenes/plot/interior-set.ts`, parameterized by room size, drawing floor
 and wall rectangles from the chosen tileset's `floor`/`wall` frames when a
 tileset is selected and flat primitives when it is not. The
 `PLACEHOLDER SET` label is shown **only under `?debug`** — a player sees a
@@ -388,7 +388,7 @@ passthrough every other collection uses (`database.service.ts:208-252`); no
 existing player has a home doc, so there is nothing to migrate. Bounds,
 enforced by the Zod schema on both sides: ≤ 2 rooms, ≤ 60 placed items per
 room, ≤ 12 exterior, ≤ 8 residents, tileset names ≤ 32 chars, coordinates
-within the room. A full home serialises under 12 KB, which is what makes §6's
+within the room. A full home serializes under 12 KB, which is what makes §6's
 snapshot channel a plain JSON send.
 
 **Save blob.** `PmdSaveBlobSchema` (`libs/pmd-contracts/src/save-schema.ts:89`)
@@ -448,7 +448,7 @@ rule mons 10 / effects 10.5 extended so a player walks behind tall objects.
 
 ### 5.2 Where furniture comes from
 
-| Source | Mechanism | Share of catalogue |
+| Source | Mechanism | Share of catalog |
 |---|---|---|
 | **Kecleon Wares** | a fourth `ShopKind` `'wares'` (`shop.config.ts:43`), same `KecleonShopDialogComponent` via `DIALOG_DATA` (`kecleon-shop-dialog.component.ts:250-252`), daily stock from `dailyShopStock(date, tier, 'wares')` seeded `hashString(date + 'shop-wares')` (`:94`), rank-scaled size `BALANCE.wareStockSize` | most of it; the fourth brother is a *cousin*, and the green Kecleon has opinions about that |
 | Dungeon floor loot | `floorLoot: true` on a handful of small pieces with low `shopWeight`, DL-banded like items | rare, fun |
@@ -494,13 +494,13 @@ highlight, `addCrispText` label with the item name) moves on the room grid.
 The Angular side is a `PmdDialogFrame`-chromed **palette** docked to one edge
 (`scaled: false` pane so it sits in screen space, as the move wheel does),
 listing owned furniture by layer with the live CDN image per row — the
-`debug-asset-map` catalogue pattern, including its `(error)` broken-asset
+`debug-asset-map` catalog pattern, including its `(error)` broken-asset
 flagging. Palette and cursor are two views of one `HomeEditorStore` signal
 state.
 
 Operations: **select** (palette → cursor carries a ghost of the footprint,
-tinted green/red by validity *and* labelled "fits" / "blocked" so validity is
-never colour-only), **move**, **rotate**, **place**, **pick up** (cursor over a
+tinted green/red by validity *and* labeled "fits" / "blocked" so validity is
+never color-only), **move**, **rotate**, **place**, **pick up** (cursor over a
 placed item → it returns to the palette), **swatch** (wallpaper/floor picker),
 **undo** (single level: the last commit is kept as a reversible diff),
 **done**. Every commit writes `pmdHome` immediately and calls
@@ -628,7 +628,7 @@ missing — see §11; `__pmdTestApi.remapInput()` is the only way in today.)
 
 ## §6 Visiting (T2c)
 
-Two flavours, two transports, one rule: **visitors render, they never write
+Two flavors, two transports, one rule: **visitors render, they never write
 the host's save** (MP-1). Ticket #2018 adds exactly one exception to the
 read-only visit: a deed holder may write **their own friend plot through
 api-time** (§6.4), never the host's save.
@@ -672,7 +672,7 @@ server validates and never mutates):
 | `user` (unique) | owner |
 | `layout` jsonb | `PmdHomeSchema` from `libs/pmd-contracts` (the same Zod object the client validates with) |
 | `visibility` | `'friends' \| 'public'` — `'private'` homes are simply not uploaded |
-| `teamName`, `leaderSpecies` | denormalised from the player card at write time, so the directory needs no join |
+| `teamName`, `leaderSpecies` | denormalized from the player card at write time, so the directory needs no join |
 | `updatedAt` | |
 
 Routes, in the `PmdController` under its class-level `JwtAuthGuard`
@@ -715,7 +715,7 @@ notice the network; friend deeds and friend-plot editing require api-time.
 ### 6.4 Friend plots — ticket #2018 design
 
 This is the recorded design, not a claim that the routes or editor have
-shipped. The three neighbour positions in §3.1 are the host's three slots.
+shipped. The three neighbor positions in §3.1 are the host's three slots.
 A signed-in friend buys a deed to one slot in that home world:
 
 - **Limits:** 3 slots per home, one deed per friend per world, at most 3
@@ -740,7 +740,7 @@ A signed-in friend buys a deed to one slot in that home world:
 
 _(decided 2026-10-16, owner, option A, shipped with #2018: the base maps have
 no room for three show houses beside a yard that grows to 13×13 cells, so
-§3.1's neighbour lots are **three signs** near the road sign instead —
+§3.1's neighbor lots are **three signs** near the road sign instead —
 `FRIEND_PLOT_SIGNS` in `shared/config/friend-plots.ts`, one row per terrain,
 held to the shipped collision by `friend-plot-reach.spec.ts`. A sign reads
 "For sale" or the holder's name; **Tour the show home** / **Look around**
@@ -880,18 +880,18 @@ it. A full house therefore still reads `0 of 0 living here` and says
 checked: `Tent.Flip.png`, `Campfire.Flip.png`, `Chest.None.png`,
 `Sign.None.png`, `Pot.Flip.png`, `Fence.Flip.png` are usable as placeable
 props today; the rest are stairs, portals and traps. There is no
-`objects/manifest.json`, so the catalogue is enumerated in code, not
+`objects/manifest.json`, so the catalog is enumerated in code, not
 discovered. The 104 tileset `wall`/`floor` sets are free (§5.3) and cover
 every wallpaper and floor the launch needs.
 
 _Updated 2026-09-14 (doc 30 A1/A6): `objects/manifest.json` now exists and is
 read at runtime, and ten of its animated strips — `Flowers_Town_1..5`,
-`Flowers_Tropical_1..5` — ship as catalogue rows, so the count of real props
+`Flowers_Tropical_1..5` — ship as catalog rows, so the count of real props
 is sixteen, not six. They are the `decor` price band (§9) and the first
 pieces whose art animates; `Campfire` is NOT among them, because the dump
 gives it a single frame despite the 2-frame idle this section assumed._
 
-**What launch needs.** A catalogue of **~40 placeable pieces**: 6 existing
+**What launch needs.** A catalog of **~40 placeable pieces**: 6 existing
 props, ~24 commissioned or generated core pieces (bed, table, two chairs,
 bookshelf, rug ×2, lamp, plant ×2, chest variants, cushion, clock, painting
 ×2, stove, barrel, crate, window, banner, well, bench, mailbox), ~10 feature
@@ -907,7 +907,7 @@ yields interchangeable files:
 - PNG, transparent, `objects/<Name>.None.png` for static, `.Flip.png` for
   mirrored pairs, `<Name>.<frames>.png` strips for a 2-frame idle
   (campfire, aquarium, clock).
-- Palette held to the PMD range (no gradients, ≤ 32 colours per sprite, a
+- Palette held to the PMD range (no gradients, ≤ 32 colors per sprite, a
   1-px dark outline) so commissioned and generated pieces sit beside SpriteCollab
   work without reading as a different game.
 - Delivered with a `FurnitureDef` row; `scripts/validate-content.ts`'s
@@ -922,11 +922,11 @@ yields interchangeable files:
 
 **Process.** Doc 14 §5's Tier-2 pipeline is the precedent: generated output
 needs a hand-truing pass, and that pass is where the time goes. Budget it as
-the T2b critical path, not a follow-up. **Until art lands, every catalogue
-row renders a labelled primitive** (a coloured footprint rectangle with the
+the T2b critical path, not a follow-up. **Until art lands, every catalog
+row renders a labeled primitive** (a colored footprint rectangle with the
 item name under `?debug`, a neutral crate sprite in production) so the
 editor, the rules, the persistence and the visiting can all ship and be
-tested against the real catalogue shape. The placeholder is a first-class
+tested against the real catalog shape. The placeholder is a first-class
 state, not a bug.
 
 ---
@@ -963,11 +963,11 @@ advantage.
 - The cursor has a visible focus indicator (2.4.7, 2.4.11): a 2-px
   high-contrast outline plus the label, never a tint alone.
 - Validity, placement, pick-up, undo and tier changes are announced in a
-  live region (4.1.3); "fits / blocked" is text as well as colour (1.4.1).
+  live region (4.1.3); "fits / blocked" is text as well as color (1.4.1).
 - The palette is a listbox with roving focus; rows carry the item name and
   layer as accessible names, not the image alone (1.1.1).
 - No time limits anywhere in this feature (2.2.1).
-- Resident wander and the door fade honour the app-level reduced-motion
+- Resident wander and the door fade honor the app-level reduced-motion
   opt-out (`--ui-motion-shift`); the editor never relies on animation.
 - Directory rows expose visibility state as text; locked tiers on the
   Charter page are sentences, not dimmed rows.
@@ -988,7 +988,7 @@ advantage.
 - **Input** (`input-bindings.service.spec.ts`,
   `home-editor.component.spec.ts`): a whole decorating cycle from the pad
   alone; the same cycle through `setVirtualButton` on the REAL gamepad service
-  (what a phone has); a remapped key and a remapped button honoured over the
+  (what a phone has); a remapped key and a remapped button honored over the
   shipped one; the pane button opening the editor and then NOT closing it.
   **The Controls screen** (hub menu → Controls, `ControlsDialogComponent`)
   is how a player reaches the store: every `INPUT_ACTIONS` entry grouped by
@@ -1023,7 +1023,7 @@ advantage.
 - [x] Live visits (`homeSnap`, targeted, read-only); async visits (`pmd_home_snapshot`, directory, friends visibility, throttled PUT) — client side shipped: `core/services/home/home-visit.store.ts` (live: the visitor's `homeOwner` presence, answered by the owner's targeted `homeSnap` — `party-session.service.ts:1000` makes the action, `sendHomeSnap` at `:1391`; async: `GET /pmd/homes/:userId`; no write path, and the editor refuses while `readOnly()`), `shared/components/dialog/home-visit-dialog/` (directory, friends and model tabs), `plot.scene.ts:2086,2097` `beginVisit`; `home.service.ts` publishes via `PUT /pmd/homes/mine` behind `BALANCE.homePublishThrottleMs` (5 min) and pages `GET /pmd/homes`. `'friends'` is a settable visibility, but the Friends tab stays hidden behind `HOME_FRIENDS_AVAILABLE = false` (`home.service.ts:72`) until the doc 19 §4 friend routes exist. The server side (`pmd_home_snapshot`, the routes and their throttler) is api-time's and is not verified here
 - [ ] Offline face: "the road is quiet" + model homes; own-house features in §1–§5, §7 stay offline; friend deeds use api-time (§6.4)
 - [ ] `home.config.ts` gates on the Charter page; Persian scenes ×5 keyed in en/es/ja; `validate-story-keys` green
-- [ ] Every number in `BALANCE`; placeholder primitives for every catalogue row until art lands
+- [ ] Every number in `BALANCE`; placeholder primitives for every catalog row until art lands
 - [ ] WCAG 2.2 AA list in §10 verified with keyboard, pad and touch
 
 ---
@@ -1065,7 +1065,7 @@ asset is HEAD-checked by `validate:content`; lint, `tsc -p tsconfig.app.json`,
 ### T2b — Placement and furniture
 
 **Lands:** `'furniture'` category + `FURNITURE_REGISTRY` (6 real props, the
-rest as labelled placeholders); `'wares'` `ShopKind` with `dailyShopStock`
+rest as labeled placeholders); `'wares'` `ShopKind` with `dailyShopStock`
 seeding and rank-scaled `wareStockSize`; swatches (wallpaper/floor
 `ItemDef`s gated on cleared dungeons); the Tiled interior templates re-skinned
 via the autotiler (or the interim set re-skinned, if the templates are not

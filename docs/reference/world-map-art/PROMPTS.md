@@ -22,26 +22,26 @@ three, never the superseded first-draft table in early doc 41.
 
 - **Light** comes from the top-left everywhere. Slopes falling away to the
   north-west are lit and the shadow falls down-right.
-- **Outline:** props and emblems carry a 1 px `#635A63` grey-purple outline,
+- **Outline:** props and emblems carry a 1 px `#635A63` gray-purple outline,
   with cream `#FFFFC7` highlights. Terrain has no global outline
   (doc 41 §4.2).
-- **Palette:** colours come from the PMDO Object family only
-  (`pipeline/object-palette.json`, 614 colours from the 89 dump sheets).
-  The backdrop is capped at ≤ 64 colours and each sprite sheet at ≤ 32.
+- **Palette:** colors come from the PMDO Object family only
+  (`pipeline/object-palette.json`, 614 colors from the 89 dump sheets).
+  The backdrop is capped at ≤ 64 colors and each sprite sheet at ≤ 32.
 - **Never painted:** text, roads, state indicators or node frames. The
   overlay draws all of those in its chrome and SVG layers.
 
 ## Backdrop
 
-```
+```text
 — feature/world-map/backdrop.png —  procedural painter (RD Plus / PixelLab fallback) · 640×360 px
 Subject: one coherent continent seen in the PMD 3/4 oblique view: sky band y 0–83 with
   low cumulus, open sea to the south and south-east, the north-west corner torn away into
   unpainted void; a single landmass whose terrain changes by region along the road.
 Style: Pokémon Mystery Dungeon (PMDO) ground-map painting, 24 px motif grid, 640×360 px
   canvas, one opaque image, no text, no roads, no characters, no frames, no UI.
-Palette: PMDO Object family — 4-step green ramp, warm wood ramp, stone grey ramp, glass blue
-  sea, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline on props only, ≤64 colours,
+Palette: PMDO Object family — 4-step green ramp, warm wood ramp, stone gray ramp, glass blue
+  sea, cream #FFFFC7 highlight, 1 px #635A63 gray-purple outline on props only, ≤64 colors,
   light from the top-left, a soft ground shadow down-right of every raised landform.
 ```
 
@@ -52,8 +52,8 @@ config's):
 |---|---|---|
 | Pit | (46, 299) | grassy hill west of town, its south face a cut earth bank with a stone-rimmed shaft and worn steps just below the frame |
 | Raid | (100, 333) | open southern sea: a column of star-glint reflections and four-point sparkles, a small islet to the west |
-| Hometown | (140, 272) | dense pinewoods in two lobes with grey crag outcrops; a clearing left for the square at (75, 290) |
-| Sealed Coast | (213, 315) | grey-stone heath, a grey cliff to the sea, a sealed arched door with a gold boss set in the cliff at (242–250, 318–329), shingle boulders |
+| Hometown | (140, 272) | dense pinewoods in two lobes with gray crag outcrops; a clearing left for the square at (75, 290) |
+| Sealed Coast | (213, 315) | gray-stone heath, a gray cliff to the sea, a sealed arched door with a gold boss set in the cliff at (242–250, 318–329), shingle boulders |
 | Sky Spine | (297, 260) | a snow-capped range rising behind the node (summit ≈ (282, 186)), lower front range, flat cloud bands across its middle — the weather beneath it |
 | Riven Hours | (373, 302) | a khaki-stone plateau cut into seven offset slabs by dark cracks, its south face banded strata, rubble at the foot |
 | North Reach | (475, 245) | snowfield with wind-cut drifts, snowy pines and rocks at the fringe, a snow-capped boulder at (444, 258) with the furrow to its old seat |
@@ -65,16 +65,16 @@ config's):
 
 ## Node frame
 
-```
+```text
 — feature/world-map/node-frame.png —  procedural painter (RD Plus / PixelLab fallback) · 240×40 px
-Subject: six 40×40 frames in a horizontal strip — locked-a, locked-b (a squat stacked grey
+Subject: six 40×40 frames in a horizontal strip — locked-a, locked-b (a squat stacked gray
   stone cairn with a padlock-shaped notch cut in its crown), open-a, open-b (a round brass
   signpost ring on two wooden feet around a planked wood disc), cleared-a, cleared-b (the
   same ring with a gold five-point star standing above its top arc).
 Style: Pokémon Mystery Dungeon object sprite, front view, 40 px frames, transparent background,
-  centre 32×32 kept clear for an emblem drawn over it, no text, no character.
-Palette: stone grey ramp, brass ramp, warm wood ramp, gold star, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left; each a/b pair shares
+  center 32×32 kept clear for an emblem drawn over it, no text, no character.
+Palette: stone gray ramp, brass ramp, warm wood ramp, gold star, cream #FFFFC7 highlight,
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left; each a/b pair shares
   its silhouette exactly and differs only by a moving glint.
 ```
 
@@ -82,17 +82,17 @@ Palette: stone grey ramp, brass ramp, warm wood ramp, gold star, cream #FFFFC7 h
 
 Every emblem uses the same last two lines:
 
-```
+```text
 Style: Pokémon Mystery Dungeon object sprite, 32×32 px canvas, subject inside a 24 px circle,
   transparent background, no text, no frame.
-Palette: Object family ramps, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline,
-  ≤32 colours, light from the top-left; must still read as a flat grey silhouette (locked).
+Palette: Object family ramps, cream #FFFFC7 highlight, 1 px #635A63 gray-purple outline,
+  ≤32 colors, light from the top-left; must still read as a flat gray silhouette (locked).
 ```
 
 | File | Subject line |
 |---|---|
-| `the-hometown-wilds.png` | two pines, one taller, rising over a grey crag |
-| `the-sealed-coast.png` | a sealed arched stone door with a round gold seal across its seam, half-buried in grey shingle |
+| `the-hometown-wilds.png` | two pines, one taller, rising over a gray crag |
+| `the-sealed-coast.png` | a sealed arched stone door with a round gold seal across its seam, half-buried in gray shingle |
 | `the-spine-of-the-sky.png` | a single snow-capped peak with a white cloud band across it below the summit |
 | `the-riven-hours.png` | a cream clock face split by a zigzag crack, the right half dropped 2 px, its hands broken across the gap |
 | `the-northern-reach.png` | a snow-capped boulder sitting right of its old seat, the furrow it left trailing back left |
@@ -119,7 +119,7 @@ Palette: Object family ramps, cream #FFFFC7 highlight, 1 px #635A63 grey-purple 
   not the dump.
 - **Geometry:** `world-map.config.ts`, imported live by `previews.mjs` and
   `verify.mjs`, and the overlay's own marker CSS
-  (`world-map-overlay.component.ts`): 120 px marker, 96 px emblem centred,
+  (`world-map-overlay.component.ts`): 120 px marker, 96 px emblem centered,
   `background-size: 720px 120px`, and the locked filter
   `brightness(0) invert(0.45)`.
 
@@ -131,8 +131,8 @@ Snapshots live in `source/revisions/`. The final source is
 | Rev | What changed, and why |
 |---|---|
 | r0 | Bare heightmap in the oblique view. The first try ran faces to the canvas floor and drew a brown contour line on every gentle slope. Faces now stop at sea level and only show on a real drop (> 2.2 px). |
-| r1 | First dressing pass: pines, groves, crags, pillars, lanterns, islands, door, shaft and tear. Heightmap peaks read as grey crystals, so the Sky Spine became outlined mountain sprites. |
-| r2–r3 | Grass texture calmed (per-pixel noise turned to static at ×3). The Sealed Coast became grey heath and a shingle beach. The Pit hill was raised. The storm deck was rebuilt from overlapping cumuli. The snowfield got a patchy fringe and the reeds went greener. |
+| r1 | First dressing pass: pines, groves, crags, pillars, lanterns, islands, door, shaft and tear. Heightmap peaks read as gray crystals, so the Sky Spine became outlined mountain sprites. |
+| r2–r3 | Grass texture calmed (per-pixel noise turned to static at ×3). The Sealed Coast became gray heath and a shingle beach. The Pit hill was raised. The storm deck was rebuilt from overlapping cumuli. The snowfield got a patchy fringe and the reeds went greener. |
 | r4–r5 | The mountains became one RANGE sprite with a continuous ridge, and the plateau moved to khaki stone. Added a north-west tarn and woods. Cloud bands were thinned so rock shows. |
 | r6 | **Lighting bug fixed:** slope shading had been inverted, so north-west slopes were dark against a top-left light. The heath's noise was replaced with stone patches. |
 | r7–r8 | Inland water now sits at its own level, so the tarn is no longer a sunken crater. The range's foot is ragged with no bottom outline, so it no longer stands on a green shelf. |

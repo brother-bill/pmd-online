@@ -30,7 +30,7 @@ stubbed (`online: 37`, `totalTrainers: 1234`, Zosma 23/50).
 7. `7-world-roster-explainer-open.png`: the roster with the explainer open.
 8. `8-title-footer.png`: the title footer's new wording.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The explainer is a disclosure, not a hover tooltip.** It is ngx-ui's
   `details[libDisclosure]` with `<summary tabindex="0">`. The tabindex is

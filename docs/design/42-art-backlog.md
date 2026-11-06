@@ -6,10 +6,10 @@ it, in what order, and how to know a batch landed. Nothing here proposes a
 mechanic._
 
 **Why it exists.** `pnpm run audit:placeholders` reports 44 stand-ins — 39
-furniture rows drawing a labelled tinted rectangle, 5 `objects/` sheet keys
+furniture rows drawing a labeled tinted rectangle, 5 `objects/` sheet keys
 the manifest does not carry. That number has been stable since D4, and the
 reason is not that the work is hard: it is that the work is *forty-four
-separate small decisions* (how big, how tall, what colour family, what does
+separate small decisions* (how big, how tall, what color family, what does
 it say), and the generation tools live in `~/pokemon-assets` on the owner's
 machine. An agent cannot produce pixels here. It can do every one of those
 forty-four decisions, and that is what §3–§8 are.
@@ -45,7 +45,7 @@ are correct.
 - **k = 2** (+16 px, one whole cell) — a bookshelf, a floor lamp, a stove
   hood, a well's roof, a stone lantern. Doc 31 §2.3's own worked example is
   `art: { w: 24, h: 48 }` on a 1×1 base, and `furniture-draw.spec.ts:62`
-  pins that maths.
+  pins that math.
 
 **Canvas = 1.5 × the draw box.** `art: { w: 16, h: 32 }` → author a 24×48 px
 sheet. `art: { w: 32, h: 48 }` → 48×72 px. No `art` on a 2×3 row → 2×3 cells
@@ -60,7 +60,7 @@ grid.
 > (`art: { w: 32, h: 32 }` on a 16 px base) with nothing going red. Author to
 > the rule anyway; just do not expect a test to catch a
 > breach. Widening `art.w` past `footprint.w × 16` makes a piece overlap its
-> neighbours' cells in a packed room, which is what the rule is protecting.
+> neighbors' cells in a packed room, which is what the rule is protecting.
 
 ---
 
@@ -69,16 +69,16 @@ grid.
 Every prompt below is the same four lines, self-contained and ready to paste
 into Retro Diffusion, PixelLab or Midjourney. The last two lines are the
 invariants doc 31 §3 states for any new sheet; only **Subject**, the canvas
-size and the colour ramp change per row.
+size and the color ramp change per row.
 
-```
+```text
 — <id> —  <tool> · <canvas> px
 Subject: <what the thing is, its materials and its pose>.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, <canvas> px canvas, single object centred, transparent background,
+  grid, <canvas> px canvas, single object centered, transparent background,
   no text, no character, no frame.
-Palette: <ramp>, cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline,
-  ≤32 colours, light from the top-left, one soft grey contact shadow under
+Palette: <ramp>, cream #FFFFC7 highlight, 1 px #635A63 gray-purple outline,
+  ≤32 colors, light from the top-left, one soft gray contact shadow under
   the base.
 ```
 
@@ -103,7 +103,7 @@ ramp`, `cloth red`, `cloth blue`, `brass ramp`, `paper cream`, `iron dark`,
 
 **Every result, from any tool, goes through `pixelize.py` with the Object-only
 `--palette`** (doc 31 §1: the shipped `palette.json` is Object + Item, and
-quantising decor to the Item half makes props look like bag icons on the
+quantizing decor to the Item half makes props look like bag icons on the
 floor; D5 makes the Object-only build the default).
 
 ---
@@ -124,115 +124,115 @@ carpentry.
 | `bookshelf` | Bookshelf | 1×1 | `{ w: 16, h: 32 }` | no | warm wood + paper cream | Wares · Storage · `read` opens the Team Log. Doc 31 §2.3's canonical tall piece |
 | `trophy_shelf` | Trophy Shelf | 2×1 | `{ w: 32, h: 48 }` | no | warm wood + brass | Prize wall · Storage · 3 surface slots; judge the top-shelf line in the gallery before committing the height |
 | `driftwood_table` | Driftwood Table | 2×2 | — (k=0) | no | pale driftwood (warm wood, desaturated) | Whiscash Pond prize · Tables · 2 surface slots |
-| `chess_table` | Chess Table | 2×2 | — (k=0) | no | warm wood + stone grey | Play Yard prize · `table: 'chess'` (doc 26) — the board must read at 32×32 world px |
+| `chess_table` | Chess Table | 2×2 | — (k=0) | no | warm wood + stone gray | Play Yard prize · `table: 'chess'` (doc 26) — the board must read at 32×32 world px |
 | `card_table` | Card Table | 2×2 | — (k=0) | no | cloth green + wood | Play Yard prize · `table: 'concentration'` (the yard's card game; it said `'cards'`, which named no game) |
 | `gummi_table` | Gummi Drop Table | 2×2 | — (k=0) | no | warm wood + gummi purple | Play Yard prize · `table: 'gummi-drop'` (added 2026-09-28 with the prize wall; no prompt below yet) |
 | `punching_bag` | Punching Bag | 1×1 | `{ w: 16, h: 32 }` | no | leather brown + iron dark | Marowak Dojo prize · Statues shelf (standing ornaments, doc 31's broad sense) |
 
-```
+```text
 — table —  RD Plus · 48×48 px
 Subject: a sturdy square four-legged wooden table with a plank top and a
   visible grain, seen from above at a shallow angle, all four legs on the
   ground, nothing on it.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×48 px canvas, single object centred, transparent background,
+  grid, 48×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
-Palette: warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple
-  outline, ≤32 colours, light from the top-left, one soft grey contact
+Palette: warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 gray-purple
+  outline, ≤32 colors, light from the top-left, one soft gray contact
   shadow under the base.
 
 — chair_wood —  RD Plus · 24×36 px
 Subject: a small wooden chair with a slatted back and four turned legs,
   facing the viewer, the back rising above the seat.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×36 px canvas, single object centred, transparent background,
+  grid, 24×36 px canvas, single object centered, transparent background,
   no text, no character, no frame.
-Palette: warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple
-  outline, ≤32 colours, light from the top-left, one soft grey contact
+Palette: warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 gray-purple
+  outline, ≤32 colors, light from the top-left, one soft gray contact
   shadow under the base.
 
 — chair_soft —  RD Plus · 24×36 px
 Subject: a small padded armchair, blue quilted cushion and rolled arms on a
   short wooden frame, facing the viewer.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×36 px canvas, single object centred, transparent background,
+  grid, 24×36 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: cloth blue over a warm wood ramp, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one
-  soft grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one
+  soft gray contact shadow under the base.
 
 — bed —  RD Plus · 48×72 px
 Subject: a low wooden bed frame with a woven straw mattress, a folded red
   blanket across the foot and a round pillow at the head, legs flat on the
   ground, seen lengthwise.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×72 px canvas, single object centred, transparent background,
+  grid, 48×72 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: warm wood ramp with cloth red bedding, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
-  one soft grey contact shadow under the base.
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
+  one soft gray contact shadow under the base.
 
 — bookshelf —  RD Plus · 24×48 px  (lift first: PostOffice bookshelf)
 Subject: a narrow three-shelf wooden bookcase, the shelves packed with
-  upright books and rolled scrolls in mixed colours, standing flat against
+  upright books and rolled scrolls in mixed colors, standing flat against
   nothing.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×48 px canvas, single object centred, transparent background,
+  grid, 24×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: warm wood ramp with paper cream and mixed book spines, cream
-  #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light
-  from the top-left, one soft grey contact shadow under the base.
+  #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light
+  from the top-left, one soft gray contact shadow under the base.
 
 — trophy_shelf —  RD Plus · 48×72 px
 Subject: a wide two-tier wooden display shelf with a brass rail along the
   front edge of each tier, empty, the top tier clear enough to stand small
   objects on.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×72 px canvas, single object centred, transparent background,
+  grid, 48×72 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: warm wood ramp with a brass ramp for the rails, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
 — driftwood_table —  RD Plus · 48×48 px
 Subject: a low table made from bleached driftwood, an irregular slab top on
   three knotted branch legs, a few barnacles near one leg.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×48 px canvas, single object centred, transparent background,
+  grid, 48×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: pale desaturated driftwood ramp, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one
-  soft grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one
+  soft gray contact shadow under the base.
 
 — chess_table —  RD Plus · 48×48 px
 Subject: a square wooden game table whose top is an eight-by-eight chequered
-  board in cream and dark grey, no pieces on it, four straight legs.
+  board in cream and dark gray, no pieces on it, four straight legs.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×48 px canvas, single object centred, transparent background,
+  grid, 48×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
-Palette: warm wood ramp with a stone grey ramp for the dark squares, cream
-  #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light
-  from the top-left, one soft grey contact shadow under the base.
+Palette: warm wood ramp with a stone gray ramp for the dark squares, cream
+  #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light
+  from the top-left, one soft gray contact shadow under the base.
 
 — card_table —  RD Plus · 48×48 px
 Subject: a square card table with a green felt top, a wooden rim and four
   slim legs, two face-down cards resting near one corner.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×48 px canvas, single object centred, transparent background,
+  grid, 48×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: 4-step green ramp for the felt over a warm wood rim, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
 — punching_bag —  RD Plus · 24×48 px
 Subject: a heavy leather training bag hanging from a short iron floor stand,
   a strap and buckle at the top, the bag just clear of the ground.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×48 px canvas, single object centred, transparent background,
+  grid, 24×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: leather brown ramp with iron dark fittings, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 ```
 
 **After this batch:** `pnpm run audit:placeholders` must say
@@ -250,8 +250,8 @@ instances, so the seam that matters is the piece's own edge.
 | --- | --- | --- | --- | --- | --- | --- |
 | `rug_round` | Round Rug | 2×2 | — (k=0) | no | cloth red | Wares · Rugs · `walkable`, `rug` layer under a table |
 | `rug_long` | Long Rug | 3×1 | — (k=0) | no | cloth teal | Wares · Rugs · `walkable`, 2 rotations (runs along a wall) |
-| `cushion` | Cushion | 1×1 | — (k=0) | no | cloth pink | Dungeon floor loot · Rugs · `walkable`; §3's own recolour example |
-| `floor_tiles` | Floor Tiles | 2×2 | — (k=0) | no | stone grey | Wares · Floor · the `floor` layer, under everything |
+| `cushion` | Cushion | 1×1 | — (k=0) | no | cloth pink | Dungeon floor loot · Rugs · `walkable`; §3's own recolor example |
+| `floor_tiles` | Floor Tiles | 2×2 | — (k=0) | no | stone gray | Wares · Floor · the `floor` layer, under everything |
 | `vase` | Vase | 1×1 | — (k=0) | no | glass blue | Wares · Tables · `surface` layer — sits on a table, never on the floor |
 | `teaset` | Tea Set | 1×1 | — (k=0) | no | paper cream + brass | Wares · Tables · `surface` layer |
 
@@ -259,68 +259,68 @@ instances, so the seam that matters is the piece's own edge.
 > on top of a host, so upward overhang would float them over the host's back
 > edge instead of standing them on it.
 
-```
+```text
 — rug_round —  RD Tile · 48×48 px
 Subject: a round woven rug seen flat from directly above, a deep red field
   with two concentric cream bands and a short fringe all round, the corners
   of the canvas empty.
 Style: Pokémon Mystery Dungeon object sprite, flat top-down view, 24 px
-  grid, 48×48 px canvas, single object centred, transparent background,
+  grid, 48×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: cloth red with cream bands, cream #FFFFC7 highlight, 1 px #635A63
-  grey-purple outline, ≤32 colours, light from the top-left, no cast shadow
+  gray-purple outline, ≤32 colors, light from the top-left, no cast shadow
   (it lies on the floor).
 
 — rug_long —  RD Tile · 72×24 px
 Subject: a long narrow woven runner seen flat from directly above, teal field
   with a repeating cream diamond down the middle and fringed short ends.
 Style: Pokémon Mystery Dungeon object sprite, flat top-down view, 24 px
-  grid, 72×24 px canvas, single object centred, transparent background,
+  grid, 72×24 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: cloth teal with cream, cream #FFFFC7 highlight, 1 px #635A63
-  grey-purple outline, ≤32 colours, light from the top-left, no cast shadow
+  gray-purple outline, ≤32 colors, light from the top-left, no cast shadow
   (it lies on the floor).
 
-— cushion —  RD Plus · 24×24 px  (recolour first: any dump cushion motif)
+— cushion —  RD Plus · 24×24 px  (recolor first: any dump cushion motif)
 Subject: a small square floor cushion seen flat from above, plump, a tassel
   at each corner and a shallow dent in the middle.
 Style: Pokémon Mystery Dungeon object sprite, flat top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background,
+  grid, 24×24 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: cloth pink with cream tassels, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, no cast
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, no cast
   shadow (it lies on the floor).
 
 — floor_tiles —  RD Tile · 48×48 px  (lift first: TownBase plaza medallion)
 Subject: a two-by-two patch of square stone floor tiles seen flat from
-  directly above, mortar lines between them, faint wear in the centres,
+  directly above, mortar lines between them, faint wear in the centers,
   edges that meet a copy of themselves seamlessly on all four sides.
 Style: Pokémon Mystery Dungeon object sprite, flat top-down view, 24 px
   grid, 48×48 px canvas, seamless tileable, transparent background, no text,
   no character, no frame.
-Palette: stone grey ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple
-  outline on the patch border only, ≤32 colours, light from the top-left,
+Palette: stone gray ramp, cream #FFFFC7 highlight, 1 px #635A63 gray-purple
+  outline on the patch border only, ≤32 colors, light from the top-left,
   no cast shadow (it is the floor).
 
 — vase —  RD Plus · 24×24 px
 Subject: a small round-bellied glazed vase with a narrow neck holding two
   short sprigs, standing upright.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background,
+  grid, 24×24 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: glass blue ramp with a 4-step green ramp for the sprigs, cream
-  #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light
-  from the top-left, one soft grey contact shadow under the base.
+  #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light
+  from the top-left, one soft gray contact shadow under the base.
 
 — teaset —  RD Plus · 24×24 px
 Subject: a small cream teapot with a brass handle and two stacked cups on a
   round tray, seen from a shallow angle.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background,
+  grid, 24×24 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: paper cream with a brass ramp, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one
-  soft grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one
+  soft gray contact shadow under the base.
 ```
 
 **After this batch:**
@@ -352,76 +352,76 @@ prompts are the fallback.
 | `fish_mount` | Fish Mount | 1×1 | — | warm wood + glass blue | Whiscash Pond prize · Wall art |
 | `bidoof_plaque` | Bidoof Plaque | 1×1 | — | warm wood + brass | Prize · Wall art — the joke reward; keep it deadpan and well made |
 
-```
+```text
 — clock —  RD Plus · 24×24 px  (lift first: PostOffice / InsideHut)
 Subject: a round wall clock in a brass case, cream face, simple black hands
   near the top of the hour, a small ring at the top for hanging.
 Style: Pokémon Mystery Dungeon object sprite, flat front view, 24 px grid,
-  24×24 px canvas, single object centred, transparent background, no text,
+  24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: brass ramp with a paper cream face, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, no cast
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, no cast
   shadow (it hangs on a wall).
 
 — painting_small —  RD Plus · 24×24 px  (lift first: InsideHut Painting_Hut)
 Subject: a small framed landscape painting, carved wooden frame, a green
   hillside under a pale sky inside it.
 Style: Pokémon Mystery Dungeon object sprite, flat front view, 24 px grid,
-  24×24 px canvas, single object centred, transparent background, no text,
+  24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: warm wood frame over a 4-step green ramp and pale sky, cream
-  #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light
+  #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light
   from the top-left, no cast shadow (it hangs on a wall).
 
 — painting_large —  RD Plus · 48×24 px
 Subject: a wide framed seascape painting in a carved wooden frame, a blue
   horizon with one small sail.
 Style: Pokémon Mystery Dungeon object sprite, flat front view, 24 px grid,
-  48×24 px canvas, single object centred, transparent background, no text,
+  48×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: warm wood frame over a glass blue ramp, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
   no cast shadow (it hangs on a wall).
 
 — window —  RD Plus · 48×24 px  (lift first: InsideHut Window_Round)
 Subject: a wide wooden-framed window with four panes and a shutter latched
   open on each side, clear blue daylight behind the glass.
 Style: Pokémon Mystery Dungeon object sprite, flat front view, 24 px grid,
-  48×24 px canvas, single object centred, transparent background, no text,
+  48×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: warm wood frame with a glass blue ramp, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
   no cast shadow (it hangs on a wall).
 
 — banner —  RD Plus · 24×24 px  (lift first: PostOffice banner)
 Subject: a narrow red cloth banner hanging from a short wooden crossbar, a
   cream chevron down its length, a pointed fringed hem.
 Style: Pokémon Mystery Dungeon object sprite, flat front view, 24 px grid,
-  24×24 px canvas, single object centred, transparent background, no text,
+  24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: cloth red with a cream chevron, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, no cast
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, no cast
   shadow (it hangs on a wall).
 
 — fish_mount —  RD Plus · 24×24 px
 Subject: a mounted trophy fish on a shield-shaped wooden plaque, the fish
   arched in profile with a glossy blue flank.
 Style: Pokémon Mystery Dungeon object sprite, flat front view, 24 px grid,
-  24×24 px canvas, single object centred, transparent background, no text,
+  24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: warm wood plaque with a glass blue fish, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
   no cast shadow (it hangs on a wall).
 
 — bidoof_plaque —  RD Plus · 24×24 px
 Subject: a round wooden commemorative plaque with a brass rim and a simple
-  engraved beaver-like rodent head in profile at its centre, earnest and
+  engraved beaver-like rodent head in profile at its center, earnest and
   well made.
 Style: Pokémon Mystery Dungeon object sprite, flat front view, 24 px grid,
-  24×24 px canvas, single object centred, transparent background, no text,
+  24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: warm wood with a brass ramp, cream #FFFFC7 highlight, 1 px #635A63
-  grey-purple outline, ≤32 colours, light from the top-left, no cast shadow
+  gray-purple outline, ≤32 colors, light from the top-left, no cast shadow
   (it hangs on a wall).
 ```
 
@@ -452,7 +452,7 @@ follow the dump's own families (`ANIMATED_OBJECTS`: flowers 4–6 fps, signals
 | `lamp` | Lamp | 1×1 | `{ w: 16, h: 32 }` | 4 f @ 4 fps | brass + flame gold | Wares · Tables (the folded Lighting tab) · stands on the floor |
 | `stove` | Stove | 2×1 | `{ w: 32, h: 32 }` | 4 f @ 6 fps | iron dark + flame gold | Wares · Tables · the kitchen anchor of a tier-2 room |
 | `lantern_paper` | Paper Lantern | 1×1 | `{ w: 16, h: 24 }` | 4 f @ 4 fps | paper cream + warm glow | Prize · Statues · `outdoors` |
-| `lantern_stone` | Stone Lantern | 1×1 | `{ w: 16, h: 32 }` | 4 f @ 4 fps | stone grey + flame gold | Prize · Statues · `outdoors` |
+| `lantern_stone` | Stone Lantern | 1×1 | `{ w: 16, h: 32 }` | 4 f @ 4 fps | stone gray + flame gold | Prize · Statues · `outdoors` |
 | `aquarium` | Aquarium | 2×1 | `{ w: 32, h: 32 }` | 6 f @ 6 fps | glass blue + brass | Whiscash Pond prize · Statues |
 
 > **Keep the loop tiny.** Four frames where only the flame's 6–10 pixels move
@@ -461,7 +461,7 @@ follow the dump's own families (`ANIMATED_OBJECTS`: flowers 4–6 fps, signals
 > nobody can see. `Flowers_Town_3..5` are 4-frame strips for exactly this
 > reason.
 
-```
+```text
 — candle —  RD Animation · 24×24 px · 4-frame horizontal strip
 Subject: a short cream candle on a small dish, a single teardrop flame at the
   wick. Across four frames ONLY the flame moves — it leans left, straightens,
@@ -469,11 +469,11 @@ Subject: a short cream candle on a small dish, a single teardrop flame at the
   four.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
   grid, four 24×24 px frames laid left to right in one 96×24 px strip, single
-  object centred in each frame, transparent background, no text, no
+  object centered in each frame, transparent background, no text, no
   character, no frame.
 Palette: paper cream body with a gold-to-cream flame ramp, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
 — lamp —  RD Animation · 24×48 px · 4-frame horizontal strip
 Subject: a standing brass floor lamp with a slender column, three splayed
@@ -482,10 +482,10 @@ Subject: a standing brass floor lamp with a slender column, three splayed
   feet are pixel-identical in all four.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
   grid, four 24×48 px frames laid left to right in one 96×48 px strip, single
-  object centred in each frame, transparent background, no text, no
+  object centered in each frame, transparent background, no text, no
   character, no frame.
 Palette: brass ramp with a gold flame, cream #FFFFC7 highlight, 1 px #635A63
-  grey-purple outline, ≤32 colours, light from the top-left, one soft grey
+  gray-purple outline, ≤32 colors, light from the top-left, one soft gray
   contact shadow under the base.
 
 — stove —  RD Animation · 48×48 px · 4-frame horizontal strip
@@ -495,11 +495,11 @@ Subject: a wide cast-iron cooking stove with a flat hotplate, a small barred
   all four.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
   grid, four 48×48 px frames laid left to right in one 192×48 px strip,
-  single object centred in each frame, transparent background, no text, no
+  single object centered in each frame, transparent background, no text, no
   character, no frame.
 Palette: iron dark ramp with a gold-to-red fire, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
-  one soft grey contact shadow under the base.
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
+  one soft gray contact shadow under the base.
 
 — lantern_paper —  RD Animation · 24×36 px · 4-frame horizontal strip
 Subject: a round paper lantern glowing warm, hanging from a short curved
@@ -508,11 +508,11 @@ Subject: a round paper lantern glowing warm, hanging from a short curved
   all four.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
   grid, four 24×36 px frames laid left to right in one 96×36 px strip, single
-  object centred in each frame, transparent background, no text, no
+  object centered in each frame, transparent background, no text, no
   character, no frame.
 Palette: paper cream with a warm orange glow, warm wood post, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
 — lantern_stone —  RD Animation · 24×48 px · 4-frame horizontal strip
 Subject: a carved stone garden lantern — square base, tapered pillar, a
@@ -521,11 +521,11 @@ Subject: a carved stone garden lantern — square base, tapered pillar, a
   pixel-identical in all four.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
   grid, four 24×48 px frames laid left to right in one 96×48 px strip, single
-  object centred in each frame, transparent background, no text, no
+  object centered in each frame, transparent background, no text, no
   character, no frame.
-Palette: stone grey ramp with a gold flame, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one
-  soft grey contact shadow under the base.
+Palette: stone gray ramp with a gold flame, cream #FFFFC7 highlight, 1 px
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one
+  soft gray contact shadow under the base.
 
 — aquarium —  RD Animation · 48×48 px · 6-frame horizontal strip
 Subject: a wide glass tank in a brass frame on a low stand, gravel and two
@@ -534,11 +534,11 @@ Subject: a wide glass tank in a brass frame on a low stand, gravel and two
   pixel; the tank, frame and stand are pixel-identical in all six.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
   grid, six 48×48 px frames laid left to right in one 288×48 px strip, single
-  object centred in each frame, transparent background, no text, no
+  object centered in each frame, transparent background, no text, no
   character, no frame.
 Palette: glass blue water in a brass frame, 4-step green ramp for the fronds,
-  cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours,
-  light from the top-left, one soft grey contact shadow under the base.
+  cream #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors,
+  light from the top-left, one soft gray contact shadow under the base.
 ```
 
 **After this batch:**
@@ -561,120 +561,120 @@ cast will look pasted on.
 | `crate` | Crate | 1×1 | — (k=0) | no | warm wood | Dungeon floor loot · Storage |
 | `barrel` | Barrel | 1×1 | — (k=0) | no | warm wood + iron dark | Dungeon floor loot · Storage — the row the owner named: barrels render as stand-ins today |
 | `mailbox` | Mailbox | 1×1 | `{ w: 16, h: 24 }` | no | cloth blue + wood | Wares · Outdoor — reads as the Post Vault's parcel drop (doc 24) |
-| `well` | Well | 2×2 | `{ w: 32, h: 48 }` | no | stone grey + warm wood | Wares · Outdoor · the yard's biggest single piece |
+| `well` | Well | 2×2 | `{ w: 32, h: 48 }` | no | stone gray + warm wood | Wares · Outdoor · the yard's biggest single piece |
 | `plant_leafy` | Leafy Plant | 1×1 | `{ w: 16, h: 24 }` | no | 4-step green ramp | Wares · Plants · ledger says `recolour` (the dump's flowerpots) |
 | `plant_tall` | Tall Plant | 1×2 | `{ w: 16, h: 48 }` | no | 4-step green ramp | Wares · Plants |
 | `flowerbed` | Flower Bed | 2×1 | — (k=0) | no | earth brown | Wares · Plants · `floor` layer, `walkable` — this is the **empty** bed; the ten `flowers_*` strips are the plants that grow in it (doc 31 §2.1) |
 | `weeds` | Weeds | 1×1 | — (k=0) | no | dull olive green | What a flower that died of thirst leaves behind. `shopWeight: 0` — nobody sells weeds |
 | `bell` | Bell | 1×1 | `{ w: 16, h: 32 }` | no | brass + warm wood | Prize · Statues · `outdoors` |
 
-```
+```text
 — bench —  RD Plus · 48×24 px  (lift first: TownBase bench)
 Subject: a two-seat wooden garden bench, slatted seat and back, stout legs,
   seen from the front at a shallow angle.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×24 px canvas, single object centred, transparent background,
+  grid, 48×24 px canvas, single object centered, transparent background,
   no text, no character, no frame.
-Palette: warm wood ramp weathered slightly grey, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
-  one soft grey contact shadow under the base.
+Palette: warm wood ramp weathered slightly gray, cream #FFFFC7 highlight,
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
+  one soft gray contact shadow under the base.
 
 — crate —  RD Plus · 24×24 px
 Subject: a square wooden crate with plank sides, corner battens and a lid
   nailed shut, standing square to the viewer.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background,
+  grid, 24×24 px canvas, single object centered, transparent background,
   no text, no character, no frame.
-Palette: warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 grey-purple
-  outline, ≤32 colours, light from the top-left, one soft grey contact
+Palette: warm wood ramp, cream #FFFFC7 highlight, 1 px #635A63 gray-purple
+  outline, ≤32 colors, light from the top-left, one soft gray contact
   shadow under the base.
 
 — barrel —  RD Plus · 24×24 px
 Subject: a short wooden barrel standing upright, curved staves, two dark iron
   hoops and a round lid.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background,
+  grid, 24×24 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: warm wood ramp with iron dark hoops, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one
-  soft grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one
+  soft gray contact shadow under the base.
 
 — mailbox —  RD Plus · 24×36 px
 Subject: a small blue letterbox with a rounded top and a red flag on its
   side, mounted on a short wooden post planted in the ground, one letter
   corner showing at the slot.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×36 px canvas, single object centred, transparent background,
+  grid, 24×36 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: cloth blue box on a warm wood post with a cloth red flag, cream
-  #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light
-  from the top-left, one soft grey contact shadow under the base.
+  #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light
+  from the top-left, one soft gray contact shadow under the base.
 
 — well —  RD Plus · 48×72 px
 Subject: a round stone well with a low mortared wall, two wooden uprights
   carrying a small shingled roof, and a bucket on a rope over the opening.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×72 px canvas, single object centred, transparent background,
+  grid, 48×72 px canvas, single object centered, transparent background,
   no text, no character, no frame.
-Palette: stone grey ramp with a warm wood frame and roof, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+Palette: stone gray ramp with a warm wood frame and roof, cream #FFFFC7
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
-— plant_leafy —  RD Plus · 24×36 px  (recolour first: dump Flowerpot_Pink)
+— plant_leafy —  RD Plus · 24×36 px  (recolor first: dump Flowerpot_Pink)
 Subject: a bushy round houseplant with broad overlapping leaves in a plain
   terracotta pot, no flowers.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×36 px canvas, single object centred, transparent background,
+  grid, 24×36 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: 4-step green ramp over a terracotta pot, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
-  one soft grey contact shadow under the base.
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
+  one soft gray contact shadow under the base.
 
 — plant_tall —  RD Plus · 24×72 px
 Subject: a tall slender potted plant, a bare stem carrying a crown of long
   drooping fronds, in a plain terracotta pot.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×72 px canvas, single object centred, transparent background,
+  grid, 24×72 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: 4-step green ramp over a terracotta pot, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
-  one soft grey contact shadow under the base.
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
+  one soft gray contact shadow under the base.
 
 — flowerbed —  RD Plus · 48×24 px
 Subject: a rectangular raised bed of turned dark soil edged with low wooden
   boards, seen flat from above, EMPTY — no plants, no sprouts, just soil with
   two or three small stones.
 Style: Pokémon Mystery Dungeon object sprite, flat top-down view, 24 px grid,
-  48×24 px canvas, single object centred, transparent background, no text,
+  48×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: earth brown ramp with a warm wood edge, cream #FFFFC7 highlight,
-  1 px #635A63 grey-purple outline, ≤32 colours, light from the top-left,
+  1 px #635A63 gray-purple outline, ≤32 colors, light from the top-left,
   no cast shadow (it lies in the ground).
 
 — weeds —  RD Plus · 24×24 px
 Subject: a small clump of dead and dying weeds in dry cracked soil, seen flat
-  from above, stems bent and colourless, a few brown curled leaves.
+  from above, stems bent and colorless, a few brown curled leaves.
 Style: Pokémon Mystery Dungeon object sprite, flat top-down view, 24 px grid,
-  24×24 px canvas, single object centred, transparent background, no text,
+  24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame.
 Palette: dull olive green desaturated toward the earth brown ramp, cream
-  #FFFFC7 highlight used sparingly, 1 px #635A63 grey-purple outline, ≤32
-  colours, light from the top-left, no cast shadow (it lies in the ground).
+  #FFFFC7 highlight used sparingly, 1 px #635A63 gray-purple outline, ≤32
+  colors, light from the top-left, no cast shadow (it lies in the ground).
 
 — bell —  RD Plus · 24×48 px
 Subject: a brass bell hanging from a short wooden A-frame stand, a knotted
   pull-rope down one side, the bell just clear of the ground.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×48 px canvas, single object centred, transparent background,
+  grid, 24×48 px canvas, single object centered, transparent background,
   no text, no character, no frame.
 Palette: brass ramp on a warm wood frame, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one
-  soft grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one
+  soft gray contact shadow under the base.
 ```
 
 **After this batch:**
 `5 rows render a stand-in: 0 furniture placeholders, 5 absent sheets` — every
-furniture row in the catalogue has real art.
+furniture row in the catalog has real art.
 
 ---
 
@@ -705,7 +705,7 @@ frame must be a seamless 24² fill tile and the loop must be continuous: frame
 N back to frame 0 with no jump. `MAX_SWATCH_FPS` is 24 and every row above is
 well under it.
 
-```
+```text
 — swatch_wall_crystalglow —  RD Tile · 24×24 px · 6-frame horizontal strip
 Subject: a seamless cave wall of packed violet crystal facets, lit from
   within. Across six frames the internal glow rises and falls in a continuous
@@ -715,7 +715,7 @@ Style: Pokémon Mystery Dungeon dungeon wall tile, flat front view, 24 px
   grid, six 24×24 px frames laid left to right in one 144×24 px strip, each
   frame seamlessly tileable with itself on all four sides, no transparent
   pixels, no text, no character, no outline around the tile.
-Palette: violet-to-white crystal ramp, cream #FFFFC7 highlight, ≤32 colours,
+Palette: violet-to-white crystal ramp, cream #FFFFC7 highlight, ≤32 colors,
   light from within the crystal.
 
 — swatch_wall_steam —  RD Tile · 24×24 px · 8-frame horizontal strip
@@ -726,8 +726,8 @@ Style: Pokémon Mystery Dungeon dungeon wall tile, flat front view, 24 px
   grid, eight 24×24 px frames laid left to right in one 192×24 px strip, each
   frame seamlessly tileable with itself on all four sides, no transparent
   pixels, no text, no character, no outline around the tile.
-Palette: stone grey ramp with pale steam whites, cream #FFFFC7 highlight,
-  ≤32 colours, light from the top-left.
+Palette: stone gray ramp with pale steam whites, cream #FFFFC7 highlight,
+  ≤32 colors, light from the top-left.
 
 — swatch_floor_lavaflow —  RD Tile · 24×24 px · 8-frame horizontal strip
 Subject: a seamless floor of dark basalt crust cracked open over moving lava.
@@ -738,7 +738,7 @@ Style: Pokémon Mystery Dungeon dungeon floor tile, flat top-down view, 24 px
   frame seamlessly tileable with itself on all four sides, no transparent
   pixels, no text, no character, no outline around the tile.
 Palette: iron dark basalt over a red-orange-gold lava ramp, cream #FFFFC7
-  highlight, ≤32 colours, light from the lava.
+  highlight, ≤32 colors, light from the lava.
 
 — swatch_floor_shallows —  RD Tile · 24×24 px · 6-frame horizontal strip
 Subject: a seamless floor of clear shallow water over pale pebbles. Across
@@ -748,8 +748,8 @@ Style: Pokémon Mystery Dungeon dungeon floor tile, flat top-down view, 24 px
   grid, six 24×24 px frames laid left to right in one 144×24 px strip, each
   frame seamlessly tileable with itself on all four sides, no transparent
   pixels, no text, no character, no outline around the tile.
-Palette: glass blue water over a stone grey pebble ramp, cream #FFFFC7
-  caustics, ≤32 colours, light from the top-left.
+Palette: glass blue water over a stone gray pebble ramp, cream #FFFFC7
+  caustics, ≤32 colors, light from the top-left.
 
 — swatch_floor_tide —  RD Tile · 24×24 px · 6-frame horizontal strip
 Subject: a seamless floor of deep sea water with a slow swell. Across six
@@ -759,7 +759,7 @@ Style: Pokémon Mystery Dungeon dungeon floor tile, flat top-down view, 24 px
   grid, six 24×24 px frames laid left to right in one 144×24 px strip, each
   frame seamlessly tileable with itself on all four sides, no transparent
   pixels, no text, no character, no outline around the tile.
-Palette: deep blue-to-teal water ramp, cream #FFFFC7 foam, ≤32 colours,
+Palette: deep blue-to-teal water ramp, cream #FFFFC7 foam, ≤32 colors,
   light from the top-left.
 ```
 
@@ -882,7 +882,7 @@ entry and three i18n lines. No upload, no manifest, no CDN round trip.
 | Cost | +N rows of pixels on one small texture; the club floor's mirror already redraws `rig.images`, so a new item reflects for free |
 
 **Width discipline.** `ensureTexture` pads every row to the widest row in the
-whole catalogue, so one 24-wide accessory makes all 13 rows 24 wide. Keep new
+whole catalog, so one 24-wide accessory makes all 13 rows 24 wide. Keep new
 art ≤ 15 columns unless the design genuinely needs more; the ten below are
 9–15.
 
@@ -900,7 +900,7 @@ dot in the offset data.
 | 4 | `flower-crown` | hat | 15×5 | 7.5, 4 | `0 5 8 D C` | `behind` up-facings; no roll (a ring sits level) | A circlet of pink and white blossoms. The obvious reward for the Garden Ledger's first hybrid (doc 31 §2.1) |
 | 5 | `guild-cap` | hat | 14×7 | 7, 6 | `0 1 2 B 3` | `behind` up-facings; ±10° roll | A soft peaked cap in guild gold and brown, peak forward — the Wigglytuff-guild uniform read |
 | 6 | `crown-gold` | hat | 13×7 | 6.5, 6 | `0 2 B 3 5` | `behind` up-facings; no roll | A small five-point gold crown with three red stones. Keep it modest: a top-rank flex, not cosplay |
-| 7 | `explorer-scarf` | neck | 15×8 | 7.5, 0 | `0 4 5 3 A` | `hidden` on the three up-facings; ±3 px offset and ∓15° on left/right, like `gold-pendant` | A red neckerchief with two tails swept to one side — the companion to #1 and the single most recognisable PMD silhouette |
+| 7 | `explorer-scarf` | neck | 15×8 | 7.5, 0 | `0 4 5 3 A` | `hidden` on the three up-facings; ±3 px offset and ∓15° on left/right, like `gold-pendant` | A red neckerchief with two tails swept to one side — the companion to #1 and the single most recognizable PMD silhouette |
 | 8 | `berry-necklace` | neck | 11×7 | 5.5, 0 | `0 5 4 D 3` | as #7 | Red berries threaded on a dark cord with two green leaves |
 | 9 | `bell-collar` | neck | 11×7 | 5.5, 0 | `0 1 2 B 9` | as #7 | A leather collar with a brass bell — deliberately rhymes with the `bell` furniture row in B5 |
 | 10 | `pearl-string` | neck | 11×6 | 5.5, 0 | `0 8 7 3 A` | as #7 | A single strand of pale pearls with a small clasp |
@@ -910,8 +910,8 @@ dot in the offset data.
 - Start from `straw-hat`'s shape language: a `0` (`#42394b`) outline ring, one
   or two mid tones, and `3` (`#ffffc7`) as a single highlight run — not a
   dither field. At 15 px there is room for three tones and no more.
-- The pivot is the attachment point, normally the **bottom-centre of the
-  brim** for a hat and the **top-centre of the cord** for a neck item; the
+- The pivot is the attachment point, normally the **bottom-center of the
+  brim** for a hat and the **top-center of the cord** for a neck item; the
   renderer turns it into an origin fraction, so it must be inside the art.
 - No new palette entries are needed: the 16 existing characters already carry
   a wood ramp (`1 2 B`), a red/pink ramp (`4 5`), a blue ramp (`6 7`), a green
@@ -932,7 +932,7 @@ dot in the offset data.
 3. Thirty i18n lines: `story.wardrobe.<id>` in `en` / `es` / `ja`. The
    wardrobe dialog renders `t(choice.key)` off the id, so a missing key shows
    the raw key. Run `pnpm run validate:story-keys`.
-4. Nothing else. `parseAccessoryIds`'s wire cap is derived from the catalogue
+4. Nothing else. `parseAccessoryIds`'s wire cap is derived from the catalog
    (`ACCESSORIES.map(id).join(',').length`), presence/settings carry ids as a
    comma string, and the club mirror reads `rig.images` — all three widen
    themselves.
@@ -980,151 +980,151 @@ The eight dining/storage pieces reuse the prompts already written above: `table`
 sources. The nine new kitchen groups below are station/vessel art, not home
 furniture rows. Render every named sheet separately: the counter's
 left/middle/right pieces and the plate's clean/dirty/stack pieces are distinct
-outputs, not animation frames or recolours of one output.
+outputs, not animation frames or recolors of one output.
 
 These prompts follow §2 exactly. Every result goes through `pixelize.py` with
 the Object-only palette before review. The art authoring size does not change a
 station footprint, reach rule or kitchen mechanic.
 
-```
+```text
 — Cafe_Sink —  RD Plus · 48×24 px
 Subject: a shallow cream wash basin recessed into a warm wooden counter, a
   short curved brass tap at the back, dark blue water inside, and a clear front
   edge. No dishes.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×24 px canvas, single object centred, transparent background, no text,
+  grid, 48×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: paper cream basin with warm wood, brass ramp and glass blue water,
-  cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours,
-  light from the top-left, one soft grey contact shadow under the base.
+  cream #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors,
+  light from the top-left, one soft gray contact shadow under the base.
 
 — Cafe_Drying_Rack —  RD Plus · 24×24 px
 Subject: a compact wooden dish rack standing on a shallow cream drip tray, four
   clearly separated vertical slats and two upright plain cream plates.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: warm wood ramp with paper cream plates, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft
-  grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one soft
+  gray contact shadow under the base.
 
 — Cafe_Chopping_Board —  RD Plus · 24×24 px
 Subject: a thick rectangular wooden chopping board resting on a counter, with
-  one short broad kitchen knife laid diagonally across it, grey blade and dark
+  one short broad kitchen knife laid diagonally across it, gray blade and dark
   wood handle. No food or lettering.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: warm wood ramp with iron dark blade and cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft
-  grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one soft
+  gray contact shadow under the base.
 
 — Cafe_Pan —  RD Plus · 24×24 px
 Subject: a round dark iron frying pan seen from above at the shared angle, with
   a shallow visible rim and one short wooden handle pointing toward the lower
   right. Empty pan.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: iron dark ramp with warm wood handle, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft
-  grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one soft
+  gray contact shadow under the base.
 
 — Cafe_Juice_Press —  RD Plus · 24×48 px
 Subject: a friendly Shuckle-shell-shaped red juice press with cream circular
   shell markings, a short wooden lever on top, one brass spout and a small empty
   cream cup underneath. An appliance, not a living Pokémon.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×48 px canvas, single object centred, transparent background, no text,
+  grid, 24×48 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: cloth red shell with paper cream markings, warm wood and brass ramp,
-  cream #FFFFC7 highlight, 1 px #635A63 grey-purple outline, ≤32 colours,
-  light from the top-left, one soft grey contact shadow under the base.
+  cream #FFFFC7 highlight, 1 px #635A63 gray-purple outline, ≤32 colors,
+  light from the top-left, one soft gray contact shadow under the base.
 
 — Cafe_Counter_Left —  RD Plus · 24×24 px
 Subject: a warm wooden kitchen counter tile with a cream worktop and simple
   vertical plank front, finished on the left side and open for a seamless join
   on the right. Match the height, lighting and front edge of the other tiles.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: warm wood ramp with paper cream worktop, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft
-  grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one soft
+  gray contact shadow under the base.
 
 — Cafe_Counter_Middle —  RD Plus · 24×24 px
 Subject: a warm wooden kitchen counter tile with a cream worktop and simple
   vertical plank front, seamless on both sides so it can adjoin another tile.
   Match the height, lighting and front edge of the other tiles.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: warm wood ramp with paper cream worktop, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft
-  grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one soft
+  gray contact shadow under the base.
 
 — Cafe_Counter_Right —  RD Plus · 24×24 px
 Subject: a warm wooden kitchen counter tile with a cream worktop and simple
   vertical plank front, open for a seamless join on the left and finished on the
   right side. Match the height, lighting and front edge of the other tiles.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: warm wood ramp with paper cream worktop, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft
-  grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one soft
+  gray contact shadow under the base.
 
 — Cafe_Plate_Clean —  RD Plus · 24×24 px
 Subject: a plain cream round plate with a clearly visible rim, seen from the
   shared shallow angle. No utensils, lettering or food mound.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
-Palette: paper cream crockery with a muted grey shadow, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+Palette: paper cream crockery with a muted gray shadow, cream #FFFFC7
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
 — Cafe_Plate_Dirty —  RD Plus · 24×24 px
 Subject: the same plain cream round plate and visible rim as `Cafe_Plate_Clean`,
   with only a few small brown food smears. No utensils, lettering or food mound.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: paper cream crockery with a small warm brown smear, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
 — Cafe_Plate_Stack —  RD Plus · 24×24 px
 Subject: a short stack of three clean plain cream round plates, their rims
   visibly separated. No utensils, lettering or food mound.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
-Palette: paper cream crockery with a muted grey shadow, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+Palette: paper cream crockery with a muted gray shadow, cream #FFFFC7
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 
 — Cafe_Serving_Pass —  RD Plus · 48×24 px
 Subject: a low warm wooden serving counter with a clean cream top and a small
-  open shelf beneath, leaving the centre unobstructed for a plated order. No
+  open shelf beneath, leaving the center unobstructed for a plated order. No
   bell, food, lettering or wall.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 48×24 px canvas, single object centred, transparent background, no text,
+  grid, 48×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: warm wood ramp with paper cream top, cream #FFFFC7 highlight, 1 px
-  #635A63 grey-purple outline, ≤32 colours, light from the top-left, one soft
-  grey contact shadow under the base.
+  #635A63 gray-purple outline, ≤32 colors, light from the top-left, one soft
+  gray contact shadow under the base.
 
 — Cafe_Bin —  RD Plus · 24×24 px
 Subject: a small square dark wooden kitchen scrap bin with a visible open rim,
   dark empty interior and two narrow iron corner straps. Clearly distinct from a
   cooking pot or food crate.
 Style: Pokémon Mystery Dungeon object sprite, fixed 3/4 top-down view, 24 px
-  grid, 24×24 px canvas, single object centred, transparent background, no text,
+  grid, 24×24 px canvas, single object centered, transparent background, no text,
   no character, no frame, halo or glow.
 Palette: warm wood ramp with iron dark straps and interior, cream #FFFFC7
-  highlight, 1 px #635A63 grey-purple outline, ≤32 colours, light from the
-  top-left, one soft grey contact shadow under the base.
+  highlight, 1 px #635A63 gray-purple outline, ≤32 colors, light from the
+  top-left, one soft gray contact shadow under the base.
 ```
 
 The façade remains a separate painted district asset: cream-and-red Spinda café,
@@ -1151,7 +1151,7 @@ pending. Reproduction sources and host-pipeline patches are in
 
 The seven published reusable rows are already bound in
 `furniture-registry.ts`. The `Cafe_*` sheets are station art rather than home
-furniture and must not be added as catalogue `ItemDef` rows merely to make them
+furniture and must not be added as catalog `ItemDef` rows merely to make them
 load; the restaurant station renderer owns that binding. The facade swap,
 station/vessel binding, animated-object entry, and SFX integration are separate
 owned paths in doc 45 §11.
@@ -1168,7 +1168,7 @@ The published static `Cafe_*` sheets are now bound in the restaurant renderer:
 - `Cafe_Pan` replaces the pan vessel body, and the clean/dirty/stack plate
   sheets replace the corresponding rack, sink, carried and plated-token art.
 
-These are static object sheets, so `ANIMATED_OBJECTS` and the home catalogue
+These are static object sheets, so `ANIMATED_OBJECTS` and the home catalog
 remain unchanged. No station rules, vessel state or multiplayer payloads were
 changed.
 
@@ -1215,14 +1215,14 @@ The remaining operator inputs are exact and still block art-only follow-ups:
 
 _2026-10-14 — operator work order, not published art. One paired painting;
 production and upload happen in `~/pokemon-assets`, integration follows in a
-separate change. Behaviour (decided): use the brief's default **1.5× world
+separate change. Behavior (decided): use the brief's default **1.5× world
 size**, so walking distances grow by 1.5×. No current-footprint variant._
 
 ### 13a. Sources and the density measurement
 
 Measured the actual CDN responses on 2026-10-14, decoding PNGs to 8-bit RGBA:
 
-| Source | Canvas | Visible RGB colours | SHA-256 of downloaded PNG |
+| Source | Canvas | Visible RGB colors | SHA-256 of downloaded PNG |
 | --- | --- | --- | --- |
 | [Current square](https://assets.tahatime.com/feature/hub-world/5327.png) | 944×704 | 157 | `aeff325562facf1aaed4df63962ac07fca3bb4a17a9e70653cb5098d4a69f0cb` |
 | [North style reference](https://assets.tahatime.com/feature/district/north-v3.png) | 912×696 | 151 | `13af34a687e11b9055c7aa5ad2b114ca1c4f267f27bc96ff6443893facb3627d` |
@@ -1233,14 +1233,14 @@ Of its 166,144 non-overlapping 2×2 blocks starting at (0,0), **60,291
 (47.6728%). At square origins (1,0), (0,1), (1,1), the corresponding counts
 are 63,583 / 165,792, 58,286 / 165,672 and 58,254 / 165,321. Ignore incomplete
 edge blocks. This is observed block uniformity, not a reconstruction of the
-original artist's process. A simple 2× nearest-neighbour enlargement would
+original artist's process. A simple 2× nearest-neighbor enlargement would
 have 100% uniform blocks at its aligned origin; these bytes contradict that
 hypothesis. The 59×44 **16 px placement grid** does not establish 8 px art.
 Do not claim an original art pixel covers eight screen pixels.
 
 Ticket A has landed in the current source: `square-stations.ts` and
 `public/maps/square.json` draw one 944×704 image at zoom 3, replacing the
-16 px quads and zoom 4. Its comment records the same 157-colour result and
+16 px quads and zoom 4. Its comment records the same 157-color result and
 absence of doubled structure. This work order improves detail through a
 **new redraw** at final resolution; changing dimensions alone adds no art.
 The PMDO 24 px family and north's foliage, sand, fences, roof shading and
@@ -1256,12 +1256,12 @@ widening a lane or adding buildings. Retain the entire river's bends, both
 banks, every fence/hedge gap, tree footprint and counter recess. Use a scaled
 source as a locked **guide only**; replace its pixels with final-size art.
 For half-pixel guide positions retain the exact vector coordinate in the
-geometry record; rasterise boundaries consistently to the nearest pixel
+geometry record; rasterize boundaries consistently to the nearest pixel
 (half upward), within 0.5 px. Do not round points before scaling.
 
 The following anchors make the overlay review concrete. Rectangles are
 `(x,y,w,h)`, points `(x,y)`; road rectangles are current trigger geometry,
-river bounds are measured colour-mask bounds, not new collision polygons.
+river bounds are measured color-mask bounds, not new collision polygons.
 The east mouth is the contiguous sand/stone road band read at source column
 943; its edge lies at x 944. It is a painted departure, not a fourth district
 trigger in `SQUARE_ROADS`.
@@ -1328,7 +1328,7 @@ Acceptance before upload:
   boundaries match the ×1.5 overlay within 0.5 native px; record the rounding
   for half-pixel points. Compare each road, all six buildings, each counter
   recess, the bridge and the entire shoreline, not just the canvas size.
-- Use a documented shared palette of **at most 256 visible RGB colours across
+- Use a documented shared palette of **at most 256 visible RGB colors across
   both layers**, excluding fully transparent pixels. Record per-layer and
   union counts alongside the north reference's 151; do not apply the ≤32
   single-object limit from §2 to this whole map.
@@ -1336,7 +1336,7 @@ Acceptance before upload:
   pixels. Building contour strokes are **one native pixel wide** away from
   corners and joins, with new one-pixel roof, foliage and ground detail.
   Inspect all six building contours at 1:1 and integer enlargement with
-  nearest-neighbour display. Record close-ups of roof, crown and counter
+  nearest-neighbor display. Record close-ups of roof, crown and counter
   detail against the scaled guide; reject a merely resampled source even if
   its size, palette and alpha pass. Recompute 2×2 block counts as a diagnostic,
   not proof of new detail (flat ground legitimately has uniform blocks).
@@ -1359,7 +1359,7 @@ Acceptance before upload:
    the geometry guide fixed. Export at final size with no post-export resize.
 3. Stage the pair at `pipeline/staging/feature/hub-world/square-v2.png` and
    `square-v2-above.png`. Run the acceptance above; retain the composite,
-   landmark overlay, colour/alpha counts, close-ups and final SHA-256 hashes.
+   landmark overlay, color/alpha counts, close-ups and final SHA-256 hashes.
    Do not ingest these map paintings as `objects/` sheets.
 4. Run `pipeline/bin/serve-staging.sh` and review the staged art beside north.
    The game still requests `5327.png` for everybody; an assets-base URL
@@ -1414,7 +1414,7 @@ exists, its part of the pass draws nothing and logs nothing.
   Presence never sees them; it stays in 944×704. `below` sprites y-sort by
   their feet with the walkers, like the flower beds. `above` sprites draw
   over the walkers and the above painting. Each placement's loop starts on
-  its own frame, so neighbouring beds never sway together. A sprite whose id
+  its own frame, so neighboring beds never sway together. A sprite whose id
   contains `lamp` or `lantern` glows. Two optional sprite fields cover the
   rest: `"light": true|false` overrides that rule, and `"glow": [dx, dy,
   radius]` places the light in native px from the placement point (the
@@ -1423,7 +1423,7 @@ exists, its part of the pass draws nothing and logs nothing.
   malformed row is dropped with a console warning naming it, and the rest
   still mounts.
 - Sheets: horizontal strips of `frames` cells, PNG, binary alpha, at most 32
-  colours each (§2).
+  colors each (§2).
 - `feature/hub-world/square-v2-cloud-shadow.png`: one tileable, soft-alpha
   shadow (e.g. 512×512, alpha ≤ 0.35). It is multiplied over the ground,
   the decor and the Pokémon, and under the above painting, at 0.25. It
@@ -1457,7 +1457,7 @@ it (`hub-world/square-v3-layout.ts`, from the batch's `layout-v3.json`).
   `staging/feature/hub-world/` is exactly what to upload).
 - **Walk it before upload**: `serve.sh 8790` in the batch folder, then open
   the game with `?dev&square-v3-base=http://localhost:8790` and turn the
-  toggle on. The base param is honoured only while the toggle is visible.
+  toggle on. The base param is honored only while the toggle is visible.
 - **Presence** stays in 5327.png's 944×704 px on the wire. v3's counters stand
   elsewhere, so `square-presence.ts` maps through an anchored
   inverse-distance displacement field (every station, the road mouths and

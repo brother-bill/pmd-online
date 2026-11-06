@@ -20,7 +20,7 @@ to. Line numbers were read at `4719f192` and drift._
 Storage is still one collection, `pmdStorage`, one row per item
 (`{itemId, qty, lockedQty?}`). There are now two limits on those rows, and
 which one a row counts toward is **worked out from its item id every time,
-never stored** (`storagePoolFor`). A re-categorised item moves limits with no
+never stored** (`storagePoolFor`). A re-categorized item moves limits with no
 migration.
 
 | Pool | Items | Cost of a row | Limit |

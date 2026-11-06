@@ -71,7 +71,7 @@ of open ground once the pedestal and the lamps are solid. The house, the
 tent and the tier-one yard pass `home-map-acceptance.spec.ts` for all three
 roster bodies, so there was nothing to checkpoint.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **No pond on a seabed** (decided in the ticket). Every map has `spawn`,
   `house` and `sign` and nothing else, and every row is `water: false`.

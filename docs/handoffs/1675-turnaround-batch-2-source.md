@@ -1,6 +1,6 @@
 # Ticket 1766 / 1675: turnaround batch 2 source handoff
 
-Behaviour (decided): use the published Oct 8 keys for all eleven existing rows, with four placement rotations. The existing renderer maps four-source strips S/E/N/W and mirrors S/E for hammock/anvil at N/W. No explicit `view3d` override is required.
+Behavior (decided): use the published Oct 8 keys for all eleven existing rows, with four placement rotations. The existing renderer maps four-source strips S/E/N/W and mirrors S/E for hammock/anvil at N/W. No explicit `view3d` override is required.
 
 The 3D display square follows batch 1: source canvas × original display width ÷ south opaque width, rounded to half a display pixel. All 40 source frames have zero empty rows below their opaque baseline, so no turnaround `feet` offset is needed. Original front-on 2D rot-0 art, base textures, footprints and all other row metadata are preserved. The landed 2D helper sizes turned views to the rotated footprint width; these registry display squares are the 3D sizes.
 
@@ -30,7 +30,7 @@ The final root observation covers **all eleven pieces at rotations 0–3 in both
 - [Capture hashes and method](furniture-batch2-oct8/render-evidence.json)
 - [Exact source/browser acceptance](furniture-batch2-oct8/acceptance.json)
 
-Raw canvas PNGs are unmodified. Labelled review sheets scale those captures and add captions only. Root reviewed floor contact, scale and the four orientations, including mirrored hammock/anvil views and retained original 2D rot-0 fronts. All four placements are visibly rendered per piece; no missing texture, floating baseline or substituted art was found. This proves actual rendering, alongside the separate pixel/geometry audit.
+Raw canvas PNGs are unmodified. Labeled review sheets scale those captures and add captions only. Root reviewed floor contact, scale and the four orientations, including mirrored hammock/anvil views and retained original 2D rot-0 fronts. All four placements are visibly rendered per piece; no missing texture, floating baseline or substituted art was found. This proves actual rendering, alongside the separate pixel/geometry audit.
 
 | Piece | Raw 2D | Raw 3D | Paired review |
 |---|---|---|---|
@@ -64,7 +64,7 @@ The earlier unattended-job verification below remains historical evidence. Root 
 
 ## Recovery verification (job 2674, same PR 788 / ticket 1766)
 
-The recovery snapshot records the parent repository's pointer to `afc2a12f`, already retained on `fleet/job-2672`; no duplicate restoration was needed. Behaviour (decided): update only the exact manifest count assertion from 371 to 382. Superseded-art, directional and playback assertions remain unchanged. Ticket 1876 is consolidated into this PR, not a separate change.
+The recovery snapshot records the parent repository's pointer to `afc2a12f`, already retained on `fleet/job-2672`; no duplicate restoration was needed. Behavior (decided): update only the exact manifest count assertion from 371 to 382. Superseded-art, directional and playback assertions remain unchanged. Ticket 1876 is consolidated into this PR, not a separate change.
 
 All checks below ran sequentially, with no concurrent lint/typecheck/unit build:
 
@@ -77,7 +77,7 @@ All checks below ran sequentially, with no concurrent lint/typecheck/unit build:
 - `pnpm run validate:content`: passed, including dungeon/CDN assets, story keys and market tables; five missing-boss-sprite warnings report Substitute fallback.
 - `git diff --check`: passed. Final commit handoff reports `git status --porcelain`.
 
-E2E is left to CI. Actual labelled 2D/3D browser captures remain root-pending after source review, and release remains held on 1873. This recovery supplies no browser proof and changes no lifecycle/arrival/reset code.
+E2E is left to CI. Actual labeled 2D/3D browser captures remain root-pending after source review, and release remains held on 1873. This recovery supplies no browser proof and changes no lifecycle/arrival/reset code.
 
 ## Final root acceptance — 2026-10-09
 

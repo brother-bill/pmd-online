@@ -50,7 +50,7 @@ lists it as the sixth thing the guild keeps.
 | Record of identity | roster entry in RxDB (`PmdRosterEntry`, id `${slug}-${Date.now()}`) | **`pmd_registered_pokemon` row on api-time**, server uuid, immutable facts |
 | Authority over identity (species, shiny, gender, origin) | client | **server** — the row is created only by a server code path (§3) and never from a client payload |
 | Authority over gameplay state (level, xp, moves, PP, IQ, held item, stat boosts) | client | client, **mirrored on sync** and hashed into the attestation (§5) so peers and the market see one consistent version |
-| Can be listed / parcelled (doc 24) | never | yes — the vault's Pokémon rows *are* register rows with `holder = vault` |
+| Can be listed / parceled (doc 24) | never | yes — the vault's Pokémon rows *are* register rows with `holder = vault` |
 | Can spar against other players (doc 25) | never | yes, and only these |
 | Can be used solo (dungeons, dojo mazes, home, fishing) | yes | yes |
 | Badge | none | the guild seal on every card and list row, plus the text label "Registered" |
@@ -324,7 +324,7 @@ generate:acquisition-catalog`, with a `--check` in `validate:content`):
   above, so any content change changes the version without anyone
   remembering to bump it.
 
-A client spec (`shared/config/acquisition-catalog.spec.ts`, modelled on
+A client spec (`shared/config/acquisition-catalog.spec.ts`, modeled on
 `evolution.spec.ts`) compares the catalog with the registry and the spawn
 tables in both directions. The server supports exactly the catalog
 it was built with. A client on an older bundle gets `catalog-mismatch` and
@@ -441,7 +441,7 @@ would need a server in the party loop, and there is none.
   up, finds nothing and keeps the entry as an ordinary unverified Pokémon,
   so it is not taken for a foreign row.
 - Once active, a redeemed recruit is a full register row. It is in the
-  attestation (§5), it can be listed and parcelled (doc 24), and a vault
+  attestation (§5), it can be listed and parceled (doc 24), and a vault
   withdrawal makes it terminal like any other.
 
 #### 3.1.12 Offline, local and historical Pokémon
@@ -527,7 +527,7 @@ PmdRegisteredPokemon {
   origin: 'starter'|'partner'|'raid'|'vault'|'event'|'filed';
   provenance: jsonb;              // mint event + transfer chain (doc 24 §3.1 shape)
   mirror: jsonb | null;           // last synced gameplay state: level, moves, iq, statBoosts, heldItem
-  mirrorHash: string | null;      // sha256 of a canonical serialisation of `mirror`
+  mirrorHash: string | null;      // sha256 of a canonical serialization of `mirror`
   status: 'active' | 'released' | 'transferred';
   releasedAt?: Date;
 }
@@ -631,7 +631,7 @@ mirrored as the contracts `max()` above. It counts every roster entry: party,
 storage, residents (doc 22 §7), pond catches (doc 27). Item storage keeps its
 own rank-based cap (doc 04); this is separate.
 
-Behaviour at the cap, one rule everywhere: **the acquisition is refused with a
+Behavior at the cap, one rule everywhere: **the acquisition is refused with a
 keyed line, never silently lost.** Wild recruit prompt does not appear
 ("Kangaskhan has no shelf left"), fishing refuses the catch (doc 27 §5), a
 market withdrawal of a Pokémon stays in the vault with the line, a raid prize
@@ -720,7 +720,7 @@ the same header text as the local roster.
 ## §8 UI
 
 - **The seal.** A 12 px guild-seal glyph (`icon/` on the CDN holds status
-  glyphs; if none fits, a two-colour primitive) after the name on every roster
+  glyphs; if none fits, a two-color primitive) after the name on every roster
   row, team card, party-sidebar entry and hub ghost label; presence gains a
   flat `vf` (0/1) so teammates see it. Text label "Registered" in the
   detail pane and as the accessible name — never the icon alone.
@@ -757,10 +757,10 @@ and *who spars*, both of which are online by nature.
 
 ## §10 Accessibility (WCAG 2.2 AA)
 
-- Seal + text label, never colour or icon alone (1.1.1, 1.4.1).
+- Seal + text label, never color or icon alone (1.1.1, 1.4.1).
 - Page controls reachable by keyboard, pad and touch; page position announced
   in a live region on change; focus stays on the cursor row across pages.
-- Filters are labelled form controls; results count announced.
+- Filters are labeled form controls; results count announced.
 - Set-free confirm names the count and consequence in text; no time limit.
 - Sparring refusals are announced with the reason, and the reason is text.
 

@@ -35,7 +35,7 @@ pixel column itself.
 | 390×844 @3 (phone) | 1.5 | none |
 | **1366×768 @1** | **2.134** | **x 580 (world 271.8), 51 rows, on 11 of 12 frames** |
 
-The colour deltas at screen x 580 against x 579 were grass (127,186,121) →
+The color deltas at screen x 580 against x 579 were grass (127,186,121) →
 (128,196,139) and brick (76,68,58) → (76,77,75). Software GL draws the stray
 column faint. On a GPU it can be stronger, but where it lands is the same.
 Hour 21 (warm grade) changed nothing.
@@ -63,7 +63,7 @@ asserts that every texel one gutter (at least one texel) past either edge of
 every frame is transparent or off the canvas. With the gutter set to 0 the spec
 fails ("expected [0, null] to include 255").
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - A transparent gutter, not an edge-extruded one: a sample past the sprite's
   edge is outside the river, so it should show the painting under it.

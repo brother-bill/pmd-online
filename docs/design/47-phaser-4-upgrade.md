@@ -114,7 +114,7 @@ a `DrawingContext` per target. Consequences that reach us:
   vs **v3** `Camera.js:489`).
 - **`roundPixels` defaults to `false`** and, when on, rounds only
   axis-aligned *unscaled* objects; per-object `vertexRoundMode`
-  (`off | safe | safeAuto | full | fullAuto`) replaces the old behaviour.
+  (`off | safe | safeAuto | full | fullAuto`) replaces the old behavior.
   `TransformMatrix#setQuad` lost its `roundPixels` parameter.
 - `DynamicTexture` / `RenderTexture` **buffer** draw commands until
   `render()` (default `renderMode` is `RENDER`, v4
@@ -136,7 +136,7 @@ stripped) for every module we touch:
 
 | Module | Changed code lines | What changed |
 |---|---|---|
-| `input/keyboard/KeyboardManager.js` | 2 | nothing behavioural — `captures`, `preventDefault`, window listeners identical |
+| `input/keyboard/KeyboardManager.js` | 2 | nothing behavioral — `captures`, `preventDefault`, window listeners identical |
 | `input/keyboard/KeyboardPlugin.js` | 0 | — |
 | `input/gamepad/GamepadPlugin.js` | 16 | **the null guards in `stopListeners`/`disconnectAll` that our `patchPhaserGamepadPlugin` adds** |
 | `core/TimeStep.js` | 15 | only the fps-limit path (`stepLimitFPS`, new `setFPSLimit`); `smoothDelta`, `_min`, `panicMax`, `blur`, `sleep`, `wake` untouched |
@@ -187,7 +187,7 @@ engine.** The upgrade is a renderer upgrade with a handful of removals.
 
 ## §2 Our six areas — inventory and verdict
 
-Verdicts: **breaks** (throws or renders wrong) · **changes behaviour** (runs,
+Verdicts: **breaks** (throws or renders wrong) · **changes behavior** (runs,
 but the thing we tuned is different) · **deprecated** · **unchanged** ·
 **improves**. "tsc" says whether the compiler notices.
 
@@ -197,8 +197,8 @@ but the thing we tuned is different) · **deprecated** · **unchanged** ·
 |---|---|---|---|
 | `shared/lib/canvas-text/device-pixel-canvas.ts:189-330` | wraps `renderer.preRenderCamera` / `postRenderCamera` (`:280`, `:306`) to scale `camera.matrix.matrix[0..5]`; wraps `renderer.pushScissor` (`:274`); patches `renderer.pipelines.MULTI_PIPELINE.drawFillRect` (`:261-271`); writes `camera.renderRoundPixels` (`:294`) | **breaks** — all four hooks are gone (§1.1); and v4's `camera.matrix` now carries scroll, so scaling m[4..5] would scale the scroll too | **no** — reached through `WebGLRendererLike` (`:138-150`) and `as unknown as` |
 | same file `:227-229`, `:213-216` | swaps Phaser's `scale 'resize'` listener for its own; `renderer.resize()`; writes the canvas backing store | **unchanged** — `onResize` and `resize` still exist | — |
-| `shared/lib/canvas-text/canvas-text.ts:245-262` (`snapTextToDevicePixels`) | wraps each text's `renderWebGL` to force `camera.renderRoundPixels` | **changes behaviour** — rounding is now decided per vertex by `vertexRoundMode`, and skips scaled objects; world text is drawn scaled (`1/resolution`), so the forced flag may no longer round anything | no |
-| `canvas-text.ts:83`, `:102`, `:111` (`worldTextRaster`, `textureScreenScale*`) | pure maths | **unchanged** | — |
+| `shared/lib/canvas-text/canvas-text.ts:245-262` (`snapTextToDevicePixels`) | wraps each text's `renderWebGL` to force `camera.renderRoundPixels` | **changes behavior** — rounding is now decided per vertex by `vertexRoundMode`, and skips scaled objects; world text is drawn scaled (`1/resolution`), so the forced flag may no longer round anything | no |
+| `canvas-text.ts:83`, `:102`, `:111` (`worldTextRaster`, `textureScreenScale*`) | pure math | **unchanged** | — |
 | `canvas-text.ts:193`, `speech-bubble.ts:332` | `Text#setResolution` | **improves** — v4 also updates the frame's UVs | — |
 | `shared/lib/canvas-text/world-text-probe.ts:106` | `text.pipeline._tempMatrix3.quad` | **breaks** (debug probe) | **yes** (TS2339) |
 | `speech-bubble.ts:436-441` | `add.nineslice`, writes `width/height` | probably unchanged (render-node port) — P4-1 probe | — |
@@ -224,9 +224,9 @@ patch, but it is unproven; P4-2 proves it or kills the plan.
 |---|---|---|
 | `shared/lib/time/game-clock.ts:121-146` (#108) | `game.loop`: overrides `blur`, sets `panicMax = 0`, `_min = 1000`, `minFps = 1`, `resetDelta()` | **unchanged** — `smoothDelta` and every field it leans on are byte-identical; only `stepLimitFPS` changed, and we set no `fps.limit` |
 | `core/scenes/district/district-physics.ts:13-28` | `physics.disableUpdate()`, `world.fixedStep = false`, `world.update/step`, `isPaused` | **unchanged** (World's diff is its internal `Set`) |
-| `district-plumbing.ts:262-291` (`followWithFixedZoom`) | `startFollow(sprite, true, 0.1, 0.1)`, integer zoom, `roundPixels = true` | **changes behaviour** — v4 no longer floors the lerped scroll |
-| `shared/lib/rendering/camera-pixel-grid.ts:170-195` | wraps `camera.preRender`; toggles `roundPixels`, snaps scroll, writes `renderRoundPixels` | **changes behaviour** — written against v3's `Math.floor(sx)`; the thing it compensates for no longer happens |
-| `shared/lib/rendering/camera-jitter-model.ts:8,16` | models v3 `Camera.js:489` and `TransformMatrix.js:926` | **changes behaviour** — must be re-derived from v4's `preRender` and vertex rounding |
+| `district-plumbing.ts:262-291` (`followWithFixedZoom`) | `startFollow(sprite, true, 0.1, 0.1)`, integer zoom, `roundPixels = true` | **changes behavior** — v4 no longer floors the lerped scroll |
+| `shared/lib/rendering/camera-pixel-grid.ts:170-195` | wraps `camera.preRender`; toggles `roundPixels`, snaps scroll, writes `renderRoundPixels` | **changes behavior** — written against v3's `Math.floor(sx)`; the thing it compensates for no longer happens |
+| `shared/lib/rendering/camera-jitter-model.ts:8,16` | models v3 `Camera.js:489` and `TransformMatrix.js:926` | **changes behavior** — must be re-derived from v4's `preRender` and vertex rounding |
 
 The hub-jitter evidence (`docs/handoffs/2026-09-17-hub-motion-and-water.md`:
 twelve 317ms steps → a 48px snap through a wall, fixed by
@@ -273,7 +273,7 @@ source of jitter we patched around; it may equally re-open one.
 | `test-api.service.ts:393-409` (`cameraFly`) | private `cam._follow`, `tweens.addCounter` | **unchanged** (`_follow` still read in `preRender`) |
 | `test-api.service.ts:442-447`, `:856-878`, `:2828` | `renderRoundPixels`; `loop.actualFps/rawDelta/delta/inFocus`; `sys.isActive/isPaused` | **unchanged** |
 | `test-api.service.ts:163-174`, `:2675-2732` | TileSprite `texture.key` is a UUID, art on `displayTexture` | **breaks** (with the weather overlay) |
-| `test-api.service.ts:2209-2245` (`tuneCamera`) | `fixedStep`, `roundPixels`, lerp, `followDungeonLeader` | runs; **changes behaviour** with §2.3 |
+| `test-api.service.ts:2209-2245` (`tuneCamera`) | `fixedStep`, `roundPixels`, lerp, `followDungeonLeader` | runs; **changes behavior** with §2.3 |
 | `scripts/title-capture/virtual-clock.js`, `lib.mjs:79-93,302` | headless Chromium + SwiftShader, CDP `Page.captureScreenshot`, a frozen `Date.now`/`performance.now`/RAF | **unchanged** — TweenManager still reads `Date.now()`, TimeStep still RAF + `performance.now()`; still WebGL1 |
 | `src/testing/phaser.setup.ts`, `phaser.mock.ts` (167 l), `phaser-scene.fake.ts` (567 l); 87 spec files `vi.mock('phaser')` | the mock stands in for all of Phaser | **unchanged** — which is also why unit specs cannot vouch for v4 (§5) |
 
@@ -338,7 +338,7 @@ What we debug with today, and what v4 does to each:
 | F3 menu (dev + e2e builds), `?debug` hotkeys/generators | game state, content | unchanged |
 | `__pmdTestApi` (`dungeonState`, `turnPacing`, `frameStats`, `tuneCamera`, `spriteLoadStats`) | engine, pacing, camera, sprite cost | unchanged except the TileSprite reads |
 | Determinism goldens (combat, kitchen, kitchen-run, dungeon-generation) | multiplayer sync | unchanged — they never touch Phaser (§5) |
-| `world-text-probe.ts` | text raster maths | **breaks** — reads a v3 pipeline field |
+| `world-text-probe.ts` | text raster math | **breaks** — reads a v3 pipeline field |
 | `camera-jitter-model.ts` + its spec | camera jitter | **must be re-derived** from v4 source |
 | `game-clock.spec.ts` (re-implements v3 `smoothDelta`/`step`) | the #108 slow-motion bug | unchanged — the vendor code is identical |
 
@@ -502,7 +502,7 @@ frame the host orders.
 
 Everything R22 bought this morning — the canvas backing store on device
 pixels, world text rastered per device pixel and cornered on one — rests on
-three v3 behaviours v4 changed on purpose: where the camera matrix is
+three v3 behaviors v4 changed on purpose: where the camera matrix is
 applied, when a quad is rounded, and whether the camera floors its scroll.
 None of that is visible to `tsc`, to the unit suite or to the determinism
 goldens. It is visible only to eyes and to a screenshot.
@@ -613,7 +613,7 @@ so the two budgets do not stack in practice, but P4-2 should keep
 
 For the record, so D6 has something to weigh: `TilemapGPULayer` (a whole
 tile layer as one quad, seam-free — the districts' Tiled layers), the filter
-set (blur, glow, pixelate, colour matrix — weather and cutscenes), `SpriteGPULayer`
+set (blur, glow, pixelate, color matrix — weather and cutscenes), `SpriteGPULayer`
 (GPU-animated crowds — the square's ambient life), the PCT atlas format
 (90–95% smaller atlas descriptors — our AnimData JSON), and context
 restoration. None is needed for parity; each is its own ticket after P4-6.
@@ -857,7 +857,7 @@ but is not a clean A/B and is not claimed as one.
 | Chunks assigning a global `Phaser` | 1 | 0 | |
 | `Module 'phaser' … is not ESM` warning | yes | no | |
 
-### Behaviour (decided)
+### Behavior (decided)
 
 - **The dungeon keeps its screen-pixel grid** (parity, D3/D6), although the
   model rates Phaser 4 alone at least as well. Retiring it is one line in

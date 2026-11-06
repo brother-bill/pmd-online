@@ -41,7 +41,7 @@ review aid and the asks.
 - **Water**: `mountPaintedWater` over the placeholder's own pixels. A new
   `pixels` option skips the CORS re-read for art painted at runtime.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Team-name prompt stays in the square**, on the first entry after the beach.
   That entry has no beat of its own, so `maybeAskTeamName` runs as before.
@@ -114,14 +114,14 @@ placeholder (`paintPlaceholderBeach`). Request:
 
 > A top-down 3/4 pixel-art beach in the style of the town paintings
 > (`feature/district/south.png`, `feature/hub-world/5327.png`), 640×360 px,
-> painted in DAYLIGHT colours (the game applies the dusk grade itself). From top
+> painted in DAYLIGHT colors (the game applies the dusk grade itself). From top
 > to bottom: sky with a sun sitting on the horizon (upper ~23%); open sea with
 > bright horizontal glints, densest in a column under the sun (to ~49%); a wavy
 > surf line with foam; wet sand, then dry sand with a few shells (lower half).
 > Some rocks at the left (west) edge where the beach runs up toward town. No
 > characters, no text, no UI. Keep the open-sea surface ONE flat blue under
-> brighter glints: the shimmer breathes anything in the water's colour family
-> that is not the surface colour, so a second sea tone would pulse as a grid.
+> brighter glints: the shimmer breathes anything in the water's color family
+> that is not the surface color, so a second sea tone would pulse as a grid.
 
 Upload it to `feature/district/beach-dusk.png`. Then set
 `BEACH_STAGE.backdrop = { kind: 'painting', url: 'feature/district/beach-dusk.png' }`,

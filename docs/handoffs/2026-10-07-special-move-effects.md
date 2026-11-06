@@ -48,7 +48,7 @@ The four `'mainline'` rules left — Electro Ball, Heavy Slam, Heat Crash, Hard
 Press — are not fixed damage and have no EoS counterpart. Hard Press already
 reads the real HP *fraction*.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Counter / Mirror Coat / Metal Burst are statuses** for
   `BALANCE.counterTurns` (6, all three; EoS says only "a certain number of

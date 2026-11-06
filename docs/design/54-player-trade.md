@@ -253,8 +253,8 @@ Rules that make it safe:
   the same `h`.** Once a side has written its `escrowing` row, it can no
   longer cancel. Its only exits are `take`, `void` or a reclaim (§4.4).
 - **The partner commits only from live negotiation state.** That means an
-  in-memory trade with both Readys on `h` that it has not cancelled. When it
-  has no such state (it reloaded, cancelled or timed out) and no row, it
+  in-memory trade with both Readys on `h` that it has not canceled. When it
+  has no such state (it reloaded, canceled or timed out) and no row, it
   answers `give` with `void`. That `void` is true for ever: live state is
   never rebuilt for an id once lost, and a stray duplicate `ask` with an old
   id is refused by a per-session seen-id set.
@@ -326,7 +326,7 @@ redeploy to carry it.
   sends `cancel`. On boot, an `escrowing` row is **rolled forward**: each
   removal whose stack is still above `expectOut` is finished, then the row
   becomes `escrowed`. Writing the row first is the decision. Rolling forward
-  honours it.
+  honors it.
 - **Commit (partner).**
   1. Insert the row as `committing`.
   2. Remove its own rows. A refusal puts back what was removed, marks the
@@ -350,7 +350,7 @@ redeploy to carry it.
 
 | When | What each side holds | Resolution |
 |---|---|---|
-| Before both Ready | nothing moved | the trade is cancelled on both (peer leave, `cancel`, timeout) |
+| Before both Ready | nothing moved | the trade is canceled on both (peer leave, `cancel`, timeout) |
 | Requester drops after Ready, before its `escrowing` row | nothing moved | the partner's `readyTimeoutMs` cancels it |
 | Requester escrowed; `give` lost, partner still there | requester: escrow | resend; the partner commits on the first `give` that arrives |
 | Requester escrowed; partner reloaded or left before committing | requester: escrow; partner: nothing | the next `give` the partner hears gets `void` → refund |
@@ -621,7 +621,7 @@ What it decided, for TR-4 and TR-5:
   that passes every refusal becomes live at phase `asked` and fires
   `onIncoming(view)`; answer with `accept()` / `decline()`. `offer(rows)`,
   `ready()`, `unready()`, `cancel()` act on the live trade; `reclaim(id)`
-  on any open escrow; `dismiss()` closes the dialog (cancelling a trade
+  on any open escrow; `dismiss()` closes the dialog (canceling a trade
   still negotiating, leaving a hand-over to finish in the background).
   `request(peerId)` answers `asked`, or why not: `not-started`, `absent`,
   `busy`, `trading`, `pending-full`.
@@ -661,7 +661,7 @@ TR-6:
   The partner's table opens after Look's `accept()` has landed, and only
   if the trade is `open` by then.
 - **The prompt closes itself, and answers nothing,** once `live()` leaves
-  `asked` without it: the asker cancelled, or the machine's own
+  `asked` without it: the asker canceled, or the machine's own
   `askTimeoutMs` ran first. The component's own timer, on the same number,
   declines.
 - **Every table close is `dismiss()`, but only of its own trade.** A newer

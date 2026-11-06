@@ -26,15 +26,15 @@ stopping with nothing, the package was **authored procedurally**. A seeded
 Node painter (`pipeline/paint-backdrop.mjs` + `dress-backdrop.mjs`) draws
 the continent at native 640×360. It uses a heightmap rendered in the game's
 3/4 oblique view, so south faces show as cliffs. Hand-built pixel routines
-(`paint-markers.mjs`) draw the frames and emblems. Every colour is chosen
+(`paint-markers.mjs`) draw the frames and emblems. Every color is chosen
 from the PMDO Object palette. **No historical game artwork was copied or
 collaged.** The district paintings were looked at as style references only
 and are not in this folder.
 
 `pipeline/finish.mjs` stands in for `pixelize.py`'s palette pass. It hard-
 thresholds alpha at 128, clears the RGB of every transparent pixel, snaps
-each colour to its nearest Object-palette entry (CIE76) and drops the
-least-used colours down to the cap. The painter already authors in palette,
+each color to its nearest Object-palette entry (CIE76) and drops the
+least-used colors down to the cap. The painter already authors in palette,
 so on these sources it changes **0 pixels**: it is the guarantee, not a
 repair. Because the real `pixelize.py` was never run, the host's exact
 treatment of these files (its outline rule, its palette build) is **not
@@ -46,7 +46,7 @@ The prompts these files answer, the references and the revision log are in
 
 ## Runtime files (the upload)
 
-| Key under the CDN root | Size | Colours | Alpha | Bytes |
+| Key under the CDN root | Size | Colors | Alpha | Bytes |
 |---|---|---|---|---|
 | `feature/world-map/backdrop.png` | 640×360 | 58 (cap 64) | opaque | 59,207 |
 | `feature/world-map/node-frame.png` | 240×40 | 14 (cap 32) | binary | 1,056 |
@@ -78,7 +78,7 @@ only once it loads, and the brief excludes motion.
 pass**:
 
 - **Dimensions** are exact for all fourteen files.
-- **Colours:** the backdrop uses ≤ 64 and every sheet ≤ 32. Every colour is
+- **Colors:** the backdrop uses ≤ 64 and every sheet ≤ 32. Every color is
   in the Object palette (0 off-palette pixels).
 - **Alpha:** every value is 0 or 255, every transparent pixel has RGB 0
   (no matte), and the backdrop is fully opaque.
@@ -97,11 +97,11 @@ The build is deterministic: two runs produce byte-identical `source/` and
 | File | What it shows |
 |---|---|
 | `backdrop-native.png` | the shipped backdrop, 1:1 |
-| `backdrop-x3.png` | nearest-neighbour ×3, the size it is shown at |
-| `backdrop-greyscale-x3.png` | the terrain without colour (SC 1.4.1) |
+| `backdrop-x3.png` | nearest-neighbor ×3, the size it is shown at |
+| `backdrop-greyscale-x3.png` | the terrain without color (SC 1.4.1) |
 | `composition-native.png`, `composition-x3.png` | backdrop + frames + emblems as the overlay stacks them, on a sample save: Hometown and the Sealed Coast cleared, the Spine and the Riven Hours open, the rest shut, the Pit and the Raid open |
-| `composition-greyscale-x3.png` | the same, greyscale: terrain and the three marker silhouettes |
-| `annotated-x3.png` | the runtime chrome over the art: derived roads (gold pips arrived, grey half-length shut), spurs and pips, the square's house and compass, every 120 px hit box (cyan), node centre (red), 330×48 label budget (magenta) with the English short label plate, and the card at `cardRect` 1500,810 400×200 |
+| `composition-greyscale-x3.png` | the same, grayscale: terrain and the three marker silhouettes |
+| `annotated-x3.png` | the runtime chrome over the art: derived roads (gold pips arrived, gray half-length shut), spurs and pips, the square's house and compass, every 120 px hit box (cyan), node center (red), 330×48 label budget (magenta) with the English short label plate, and the card at `cardRect` 1500,810 400×200 |
 | `markers-x4.png`, `markers-greyscale-x4.png` | every emblem × all six frames (locked rows through the overlay's `brightness(0) invert(0.45)`), on a crop of the painting |
 
 What the annotated preview shows: each motif sits on its node. The south-
@@ -136,7 +136,7 @@ The pipeline files:
 | File | What it holds |
 |---|---|
 | `ramps.mjs` | the shipped palette, as named ramps |
-| `object-palette.json` | the 614-colour Object family it is drawn from |
+| `object-palette.json` | the 614-color Object family it is drawn from |
 | `raster.mjs` | seeded noise and canvas primitives |
 | `png.mjs` | dependency-free PNG I/O on Node's zlib |
 

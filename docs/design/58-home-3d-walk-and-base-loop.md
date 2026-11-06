@@ -158,7 +158,7 @@ the whole camera. For walking:
   the editor's default view too, so switching never tilts). There are no
   turn keys, buttons or stick in walk mode: Z/X reach the game, the look
   and Plan / Stage buttons are not shown, and a right-stick flick does
-  nothing. Zoom (clamped) and Recentre stay, on their bindings and buttons.
+  nothing. Zoom (clamped) and Recenter stay, on their bindings and buttons.
   Before 2026-10-12 this was a ±0.35 rad arc at polar 0.85.
 - **The entry.** When walk mode mounts, the camera swings from the 2D view's
   overhead angle down to the stage over 0.6 s (`enter()`) — the one
@@ -182,7 +182,7 @@ rotation in a shared class, and no difference between what a key does in
 |---|---|---|---|
 | Walk / run | arrows, WASD; sprint as bound | left stick / d-pad; sprint as bound | the touch stick (`virtual-pad.ts`), unchanged |
 | Interact | E / Space | X | the pad's button |
-| Camera | zoom (- / =), C | LT / RT, R3 | the view's zoom and Recentre buttons (2.5.7); no look in walk mode |
+| Camera | zoom (- / =), C | LT / RT, R3 | the view's zoom and Recenter buttons (2.5.7); no look in walk mode |
 | 2D ↔ 3D | J (remappable) | L3 | walk mode's "2D view" chip; the editor's "3D view" button |
 
 J is the default selected on 2026-10-07: V remains the global emote
@@ -211,7 +211,7 @@ plot stay 2D. It is read-only for everyone: no editor, no residents, and
 J / L3 and the "2D view" chip work as in a room.
 
 - **Unsold:** the show home — model home `n`'s yard pieces, and its house
-  standing on the centre cell (`PlotScene.home3dLotFacts`, the 3D twin of
+  standing on the center cell (`PlotScene.home3dLotFacts`, the 3D twin of
   `lotGroundArt`) — and a "For sale: plot n" sign.
 - **Sold:** the holder's pieces on the 9×9 lot, no house, and a sign with
   their name. The room scene reads the slots again for it (`loadLotHolder`),
@@ -329,11 +329,11 @@ From the row's own sheet and its `propDrawBox`:
     table's side shows its two legs, and a cupboard's side shows a panel.
     The side away from the light (top-left, doc 31 §3) is shaded 20%
     darker.
-  - The back face is a flat panel in the front strip's most common opaque colour, shaded 35% darker, inside a 1 px `#635A63` edge. Only a piece turned to rot 2 shows it (§2.6).
+  - The back face is a flat panel in the front strip's most common opaque color, shaded 35% darker, inside a 1 px `#635A63` edge. Only a piece turned to rot 2 shows it (§2.6).
   - Every face is alpha-tested like today's card, so a round table top or
     the gap between legs stays transparent.
 - **One mesh, one texture.** A `BufferGeometry` of five quads with UVs into
-  the piece's one image, and the shade in vertex colours. One draw call, as
+  the piece's one image, and the shade in vertex colors. One draw call, as
   the card was.
 - **Surface items** stand on the box's real top, at its height, on their
   own cell. `surfaceTopFraction` stays only for card hosts.
@@ -352,7 +352,7 @@ export type Furniture3dKind = 'floor-decal' | 'wall-decal' | 'card' | 'box' | 't
 **The resolved kind** is decided by these rules, in order:
 
 1. **`layer` floor or rug** → `floor-decal`. **`wall`** → `wall-decal`.
-   **`surface`** → `card`. This is today's behaviour, unchanged.
+   **`surface`** → `card`. This is today's behavior, unchanged.
 2. **`def.view3d`** wins when set: `'card' | 'box' | 'turnaround'`. It is
    the escape hatch, and the spec refuses `box` without a `boxTop` and
    `turnaround` without a `turnaround` sheet.
@@ -465,7 +465,7 @@ Excluded:
 **The art spec** applies to every batch:
 - **Tool:** PixelLab, with the row's current 2D sheet as `reference_image`, at the Driftwood run's view/elevation setting (recorded on #1659).
 - **Canvas:** 68×68 for two-wide pieces, 48×48 for 1×1 pieces (or the nearest size the tool allows, recorded).
-- **Frames:** only the views the row shows, in the order S, E, N, W (4) or S, E (2), with the piece's front facing south. One horizontal strip per piece: centred, a common baseline, at most 1 source px of empty space under the feet.
+- **Frames:** only the views the row shows, in the order S, E, N, W (4) or S, E (2), with the piece's front facing south. One horizontal strip per piece: centered, a common baseline, at most 1 source px of empty space under the feet.
 - **Key:** `objects/Turn4_<row id>` or `objects/Turn2_<row id>`, listed in `objects/manifest.json` with its frame size and count. The pilot keeps its 8-frame `Turn8_driftwood_table` and uses frames 0, 2, 4 and 6. Nothing overwrites an existing key.
 - **2D:** rot 0 keeps the doc 56 front-on art. Rot 1–3 draw the E, N and W frames (§2.6).
 
@@ -511,7 +511,7 @@ The owner, 2026-10-07: a save migration is acceptable ("we don't have many playe
   `extra_dresser_small`, `extra_wardrobe_small` and `kitchen_fridge`
   (`furniture-registry.ts`). `dispatch` opens `StorageDialogComponent`
   (`plot.scene.ts:1989`). That is the **whole** Kangaskhan dialog, with
-  dungeon items, the travelling-Pokémon tab and every filter. A visitor is
+  dungeon items, the traveling-Pokémon tab and every filter. A visitor is
   refused (MP-1).
 - **Home storage is a derived pool** (doc 57 §1): `storagePoolFor(itemId)`
   is `home` for furniture, materials and tools (`BASE_CATEGORIES`) on the
@@ -536,7 +536,7 @@ The chest is a **home-scoped view** of the dialog:
 
 - the **Base & garden** set only;
 - the **home limit's counter** only;
-- **no** travelling-Pokémon tab;
+- **no** traveling-Pokémon tab;
 - the bag side **offers to deposit only home-pool items**. A dungeon item
   in the bag shows a one-line note that it goes to Kangaskhan.
 
@@ -786,7 +786,7 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
    and H58-F1b measures it from the pixels.
 9. **Every run already starts with a full belly** (`startDungeon`, `dungeon-turn.store.ts`). So the owner's example rested bonus would change nothing, and §4.2's Well rested raises the max instead.
 10. **The cuts, measured (H58-F1b, 2026-10-07): 19 of the 44 candidates read right.** The policy picks exactly §2.4's 44 rows (`isBoxCandidate`, with the named rows it cannot reach in `BOX_BY_NAME` and the round and slung shapes in `NOT_A_BOX`).
-    - `#635A63` is the outline of the PMDO dump only. The PixelLab pieces each have their own ink, often shaded, so the heuristic reads the piece's commonest silhouette-edge colour as well, within 32 a channel.
+    - `#635A63` is the outline of the PMDO dump only. The PixelLab pieces each have their own ink, often shaded, so the heuristic reads the piece's commonest silhouette-edge color as well, within 32 a channel.
     - "Runs" is read as one unbroken run. Ink summed across a row passes on the outlines of things standing on a top (the counter's kettle, the desk's lamp).
     - The 25 rejects are in `BOX_CUT_REJECTED` with what the sheet showed. Eight are a cut in the wrong place. Seventeen have no line to find: round or corner-on art, a shade step between top and front (the three blocks), or an edge broken by what stands on it (the trophies, the dining table's runner).
     - So §2.4's "about 44 boxes" is 19 today, and the 25 stay cards. Raising it needs either a hand-confirmed cut the rule does not measure (the field's comment forbids that today) or a redraw with an outline under the top.

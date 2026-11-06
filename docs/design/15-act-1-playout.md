@@ -67,7 +67,7 @@ first, so a new first-visit scene is a one-row change.
 | A1-1 | `awakening` | the beach (`BeachIntroScene`), between the quiz and the first square entry | S | ✅ rebuilt 2026-10-13 as the beach cold open (`core/scenes/beach-intro/`); placeholder backdrop pending art |
 | A1-2 | `bidoof-gauntlet` | dungeon 1 boss floor | S | ✅ keyed + `bidoof-savings` choice (first battle only; revisits get the plain template) |
 | A1-3 | `alakazam-intro` | hub, after dungeon 1 | E | ✅ keyed + rewritten (grounded lines, townsfolk react — 2026-07-12 feedback) |
-| A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labelled on-screen; swap for a Tiled set) |
+| A1-4 | `guild-induction` | hub guild station, after A1-3 | E | ✅ built (primitive placeholder interior, labeled on-screen; swap for a Tiled set) |
 | A1-5 | `first-graypatch` | dungeon 3, floor 3 (injected room) | E | ✅ built (`graypatch-room.ts`: room-transition state machine over the generated layout — music cut + desat overlay in-room, 2s silence hole + one Partner line on exit; unit-tested) |
 | A1-6 | `vignette-bell` | evening hill, after dungeon 4 | E | ✅ built (bell prop = glyph placeholder; 'hill' Tiled anchor overridable) |
 | A1-6a | `moltres-quarrel` | dungeon 4 boss floor, first visit only | E | ✅ live (corrected 2026-11-03): `moltres-encounter.ts`, wired through the row's `firstWithStory`; `boss-floor.ts` passes `storyState`, so a solo first visit plays it, and e2e `boss-arena-ambience.spec.ts` sides with Moltres and reaches the fight. The "Retain the template" comment on the row in `boss-encounters.config.ts` is stale, and `boss-encounters.config.spec.ts` never passes story state (doc 61 §5 item 2). A party whose peers cannot vote gets the template. Zapdos cameo; `side` vote (`moltres` / `zapdos`, seeded tie), writes `mt-blaze-quarrel` before fighting; both sides fight, outro line differs. Revisits retain the template. |
@@ -89,7 +89,7 @@ cadence rule counts between the scenes above.
 _Rewritten 2026-10-13 (owner brief) to describe what is built. It replaced the
 square's night cold open — the Partner's one question, "Hey. Is your name
 Anthony?", and the walk-off — now retired from first entry. The gag lives
-with the square’s Snubbull neighbour (`anthony-hater`), under
+with the square’s Snubbull neighbor (`anthony-hater`), under
 `story.square.townsfolk.anthony-hater.*`; old saved answers remain readable._
 
 The game's first story scene: black, sounds, a beach at dusk, and the Partner
@@ -140,7 +140,7 @@ walker, no HUD and no presence (`world: false`).
 - **The set.** `BEACH_STAGE` (`beach-stage.ts`): 640×360 world px at zoom 3,
   which is the whole 1920×1080 canvas, so the camera never moves. The art is
   a **runtime placeholder** (`paintPlaceholderBeach`): sky, a sun on the
-  horizon, open sea with glints, foam, sand, painted in DAY colours. The dusk
+  horizon, open sea with glints, foam, sand, painted in DAY colors. The dusk
   is the town-lighting grade (`DistrictLighting` on a clock pinned to
   `BALANCE.beachIntro.duskHour`, 18:00 New York), the same keyframes the
   square uses, and "always daytime" is respected. The glints breathe through
@@ -477,7 +477,7 @@ _All ten rows shipped 2026-07-12. Implementation notes inline._
 | 5 | ✅ Scene-entry helper `runStoryScene()` in hub-world.scene (input/camera/presence boilerplate, portrait pre-warm, once-per-act cast-swap garnish `story.common.castswap.1`) | A1-1/3/4/6 | new, small |
 | 6 | ✅ `awakening` scene | A1-1 | §1 |
 | 7 | ✅ Guardian template keyed as `story.guardian.*` (shared by all 104 — deliberately NOT an act namespace); Alakazam under `story.act1.alakazam.*`; `bidoof-savings` choice + refuse branch | A1-2, A1-3 | §3 |
-| 8 | ✅ `guild-induction` scene; interior = labelled primitive placeholder set (see A1-4 note) | A1-4 | — |
+| 8 | ✅ `guild-induction` scene; interior = labeled primitive placeholder set (see A1-4 note) | A1-4 | — |
 | 9 | ✅ `vignette-bell` scene + evening tint; bell prop is a glyph placeholder until the 16px sprite exists | A1-6 | §5 Tier 1 |
 | 10 | ✅ `lugia` scene (whole-arena tint fallback; graypatch held across intro → fight → outro, healed over 3s in the aftermath) | A1-9 | — |
 | — | *Deferred to Sprint B (P1)*: mood templates (A1-7 upgrade), notices (A1-8), room injection + graypatch treatment (A1-5, Lugia arena the proper way), Team Log | | §2 P1 |
@@ -505,7 +505,7 @@ UI (Azelf, 25 — the flourish lands in P1.8). Write it after Sprint A's
 pipeline proves these formats at runtime, so Act 2's spec is written against
 tested primitives, not hoped-for ones.
 
-### Square Anthony neighbour (#2005)
+### Square Anthony neighbor (#2005)
 
 Snubbull wants one quiet day without an Anthony and bears an unexplained
 Anthony grudge. Its normal per-visit cycle asks the name question, then two
@@ -515,7 +515,7 @@ only an actual confirmed result speaks the matching reply: **Yes → AKHTOOP.**,
 
 The new answer is `spine.square-anthony-name`. The old
 `spine.awakening-anthony` is read, never rewritten: an old **yes** adds one
-acknowledgement before this visit’s first question. Both remain in Act 1’s
+acknowledgment before this visit’s first question. Both remain in Act 1’s
 reset scope. NPC choices capture the visit, body, account version and save generation,
 using the actual save mutation barrier and rechecking ownership inside the
 queued profile mutation. Ordinary

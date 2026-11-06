@@ -106,14 +106,14 @@ it is the thread's first beat (`square.charter`) and it does two things:
    the hint line from the NPC who would know, in that NPC's register:
    "Whiscash says the pond is 'resting'. He said it the way you say it about
    a relative." The page is the discoverability answer the owner asked for,
-   and it is text, so it is accessible and localisable.
+   and it is text, so it is accessible and localizable.
 2. **Forgotten places are visible in the hub** as gray props (a boarded
    dojo door, a pond with no fisher, an overgrown plot) with a walk-up
    interaction that plays the *closed* line of the three-state station
    pattern (`hub-world.scene.ts` `openGuildStation`: closed line → unlock
    scene → standing line). A locked feature is never a hidden row; it is a
    place you can stand in front of. Locked state is conveyed by text and a
-   prop, never by a dimmed colour alone (WCAG 1.4.1).
+   prop, never by a dimmed color alone (WCAG 1.4.1).
 
 The board announces each remembering as a notice (doc 13 §7, doc 20 §5's
 letters column): "The pond has a fisher again. He would like it known that he
@@ -417,7 +417,7 @@ just the file collision.
 → T5b → T2c → T6a → T6b. The register precedes sparring (it decides who may
 spar) and the market (its Pokémon table is the register). Chat and fishing first because they are the cheapest and they
 change how the town *feels* immediately; the plot next because it is the
-owner's centrepiece; the market last because it carries the most risk (a
+owner's centerpiece; the market last because it carries the most risk (a
 backend, an economy, and the M-A prerequisite) and because it is worth more
 once there are homes and catches to trade.
 
@@ -447,7 +447,7 @@ key, both of which fall back to the local day key identically.
 - Accessibility: each feature document ends with a WCAG 2.2 AA list; the
   cross-cutting ones are keyboard + gamepad + touch parity on every new
   surface, live-region announcements for every result, adjustable or absent
-  time limits (2.2.1), and no information carried by colour alone.
+  time limits (2.2.1), and no information carried by color alone.
 
 ## Definition of done (umbrella)
 

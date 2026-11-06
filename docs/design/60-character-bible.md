@@ -11,7 +11,7 @@ are named rather than line numbers, because en.json moves._
 contract and stand. Stale and corrected on 2026-11-03: Mewtwo is the Western
 Cave Keeper, not the act's end (Lugia is the finale); the Partner's Anthony
 grudge (§2) has no shipped line, since the Anthony question now belongs to
-the Snubbull neighbour; §6's C4 and C5 are fixed. Still open: R1 (the Bidoof
+the Snubbull neighbor; §6's C4 and C5 are fixed. Still open: R1 (the Bidoof
 gate, `hub-chatter.ts`), C1, C2, C3 and C6 (checked in `en.json` on
 2026-11-03).
 
@@ -33,7 +33,7 @@ same PR.
    sentences is long. Doc 13 §12, the Bidoof register, is the house style:
    menace played straight, whiplash, a dry witness, sincere bureaucracy, the
    "…" beat. No jokes during a vow, a farewell or a graypatch.
-3. **PMD-faithful species flavour.** The quirk comes from the species: what
+3. **PMD-faithful species flavor.** The quirk comes from the species: what
    it does in the games, the anime or the dex. Nothing gets bolted on.
 4. **No two characters share a tic.** The tic is the one phrase or habit that
    identifies the speaker with the portrait hidden. §6 lists the collisions
@@ -52,7 +52,7 @@ shared line.
 |---|---|
 | **Archetype** | Brash, loyal motormouth with one sore spot they won't explain |
 | **Want** | The bell to ring again |
-| **Grudge** | **Anthony.** Who Anthony is never gets explained. The spit (AKHTOOP.) is the whole backstory. _(2026-11-03: orphaned. The square's cold open was retired on 2026-10-13 and the Anthony question and AKHTOOP. now belong to the Snubbull neighbour, doc 15 §3; the Partner never says the word. The Partner needs a new grudge or none.)_ |
+| **Grudge** | **Anthony.** Who Anthony is never gets explained. The spit (AKHTOOP.) is the whole backstory. _(2026-11-03: orphaned. The square's cold open was retired on 2026-10-13 and the Anthony question and AKHTOOP. now belong to the Snubbull neighbor, doc 15 §3; the Partner never says the word. The Partner needs a new grudge or none.)_ |
 | **Quirk** | Keeps count of the days since the bell went quiet ("Day nineteen") and pretends it's for no reason |
 | **Tic** | **"I've decided."** Stubbornness stated as a fact of nature |
 | **Lines** | "We're taking the apple job. I've decided. The apples have decided too." · "You're not Anthony. I checked. Twice. I'll check again tomorrow." |
@@ -66,12 +66,12 @@ stage of the line, so a Charizard partner still does the Charmander bit.
 
 | Line | Tics |
 |---|---|
-| Bulbasaur | Calls a nap "photosynthesising" · rates plans as "sunny" or "overcast" · points with a vine, aggressively |
+| Bulbasaur | Calls a nap "photosynthesizing" · rates plans as "sunny" or "overcast" · points with a vine, aggressively |
 | Charmander | "My tail says yes" (the flame as a mood gauge) · checks the sky for rain before any brag |
 | Squirtle | "Cool. Cool cool cool." when it isn't · "I'm in my shell. Keep talking." to end an argument |
 | Pikachu | Cheeks crackle *(crackle)* when lying · stores spare jolts "for emergencies, and Anthony" |
 | Chikorita | Judges everything by smell: "That plan smells like wet bark" · waves its leaf to get the floor |
-| Cyndaquil | Back flares *(fwoomp)* when startled, mid-sentence · apologises to whatever it singed |
+| Cyndaquil | Back flares *(fwoomp)* when startled, mid-sentence · apologizes to whatever it singed |
 | Totodile | Bites a thing to test it: "Tested it. Bit it. It's real." · celebrates with a little dance |
 | Treecko | Chews a twig · "Whatever. …Not whatever. It matters." |
 | Torchic | "I'm on fire. Figuratively. Also literally, a bit." · puffs up to look taller |
@@ -108,7 +108,7 @@ match (§4, §5).
 
 | Who | Archetype | Want | Grudge | Quirk | Tic | Two lines | Contradicted by / missing |
 |---|---|---|---|---|---|---|---|
-| **Kecleon, green** (`shop`, provisions) | Loud, cheerful grief-itemiser | His brother to stop underselling Oran Berries | His brother. Daily | Changes colour when a customer haggles (PMD's Kecleon tell) | **Says the price twice**: "Eighty. …Eighty." | "That's eighty. Eighty. Not seventy-five, whatever *he* says." · "MARKET DAY! Everything eighty! As usual! But LOUDER!" | `square.post.hint` "I'll run it — properly" borrows Manaphy's word (§6 C3) |
+| **Kecleon, green** (`shop`, provisions) | Loud, cheerful grief-itemizer | His brother to stop underselling Oran Berries | His brother. Daily | Changes color when a customer haggles (PMD's Kecleon tell) | **Says the price twice**: "Eighty. …Eighty." | "That's eighty. Eighty. Not seventy-five, whatever *he* says." · "MARKET DAY! Everything eighty! As usual! But LOUDER!" | `square.post.hint` "I'll run it — properly" borrows Manaphy's word (§6 C3) |
 | **Kecleon, purple** (`tmshop`, TMs) | Dry family intellectual | To be asked a question he can't answer | "Berry populism" | Reads the TM label before he sells it, every time | **"A ___ is a decision."** aphorisms | "A TM is a decision. A berry is a snack." · "Nobody thinks about that. I think about that." | Nothing |
 | **Kecleon, stones** (`megashop`) | Strongman of the family | Someone strong enough to carry a stone out | His brothers, who can't lift his stock | Flexes after every sale | **"Very rare, very heavy."** about everything | "Mega Stone. Very rare, very heavy. Lift with the knees." · "A berry? Very rare? No. Very heavy? No. Next." | Nothing yet. Two lines only (`kecleon-stones`) |
 | **Kecleon, wares** (`wareshop`) | Territorial home decorator, a cousin | His rugs left alone | Berries on his rugs | Arranges the rugs by mood | **Dates every grievance by weekday**: "I remember Tuesday" | "That rug has been there since Tuesday. Respect Tuesday." · "Berries on a rug on a Thursday. Unbelievable." | `kecleon-rugs.2` "Notice the difference." is also Marowak's (§6 C2). Line 2 is green Kecleon's and may stay. Change Marowak's |
@@ -121,8 +121,8 @@ match (§4, §5).
 | **Manaphy** (`spring`) | Tiny, imperious, genuinely ancient | To be taken seriously at its height | Being picked up. Croagunk did it once | Stands on a reed to be taller | **"Properly."** Approach properly, fish properly | "You may approach. Properly. That was not properly." · "The pond is mine. Older. Properly older." | Kecleon's `square.post.hint` "properly" (§6 C3) |
 | **Ampharos** (`guild`, the Lampkeeper) | Slow, apologetic, immovable | The founding ledger back (Act 1 gets it) | Persian: "an operating expense" | Tail lamp flickers when he's embarrassed | **"…I'll get there."** Slow ellipsis openers | "…I'll get there. Slowly. Correctly. With lamps." · "Forty a month. It's a list, Persian. It's forty names." | `act1.guild.closed.1` "Mm. New faces." and `square.charter.1` "— mm." are Kangaskhan's (§6 C1) |
 | **Pelipper** (`post`) | Postal regulation made flesh | The mail correct, more than delivered | Rascal's unlicensed mailbox, leaves posing as stamps | Stores outgoing mail in its bill | **Cites the regulation**: "Regulation 7-C." | "That is a leaf. Regulation 7-C. A very good leaf." · "Delivered late but correct beats on time and wrong. 7-C." | Nothing |
-| **Marowak** (`dojo`) | Gruff old sensei | Training done slowly, and a full honour wall | Munchlax's yard, for handing out tickets for winning | Leans on his bone and sweeps with it too | **Bows, out loud**: "Come in, bow." | "Come in, bow. Pick somebody. Go out, bow." · "We don't give prizes. The bow is the prize. Bow." | `marowak-bow.2` "Notice the difference." (§6 C2) |
-| **Whiscash** (`pond`) | Rambling old storyteller | His six lost lines back | Manaphy: "Water that only glows has never held a secret" | Predicts earthquakes, wrongly, with confidence (Whiscash's dex flavour) | **"Ho ho."** and calls everyone **"small one"** | "Ho ho. The ground will shake Tuesday, small one. It won't. But it might." · "Ho ho. A spring. Cute." | Mewtwo's "small one" (§6 C4) |
+| **Marowak** (`dojo`) | Gruff old sensei | Training done slowly, and a full honor wall | Munchlax's yard, for handing out tickets for winning | Leans on his bone and sweeps with it too | **Bows, out loud**: "Come in, bow." | "Come in, bow. Pick somebody. Go out, bow." · "We don't give prizes. The bow is the prize. Bow." | `marowak-bow.2` "Notice the difference." (§6 C2) |
+| **Whiscash** (`pond`) | Rambling old storyteller | His six lost lines back | Manaphy: "Water that only glows has never held a secret" | Predicts earthquakes, wrongly, with confidence (Whiscash's dex flavor) | **"Ho ho."** and calls everyone **"small one"** | "Ho ho. The ground will shake Tuesday, small one. It won't. But it might." · "Ho ho. A spring. Cute." | Mewtwo's "small one" (§6 C4) |
 
 ## §5 The square townsfolk (`square-pois.ts:84-205`) and the two the owner is adding
 
@@ -136,10 +136,10 @@ their want or grudge. That is §7 R6.
 | **Starly** (north fence) | Excitable flock-of-one | To perch in the walled grove | Whoever made the no-perching rule | Counts everybody hurrying, out loud | **"Chirp! Sorry. Habit."** | "Seventeen hurrying, two strolling. Chirp! Sorry. Habit." · "No perching in the grove. I'd like a word with the rule." | `starly.1`/`.2` are scenery. The grudge is only implied |
 | **Pachirisu** (north road) | Gossip with a leaky memory | The best gossip, first | The Guild Grounds lot, for being "SO serious" | Buries acorns and forgets them, so they're a present every time | **"Did you hear?"** | "Did you hear? Somebody on the Grounds SMILED. Once." · "Did you hear? I found an acorn. Mine. Surprise!" | Nothing. The best-voiced of the eight |
 | **Buizel** (hedge) | Sporty, lazy about it | A race | The town, for liking its moat calm | Inflates its flotation sac when it's bragging | **"I'd ___, but I just ate."** | "I'd race you, but I just ate. Tomorrow. I'll eat less." · "They said no laps in the moat. I did one. Spiritually." | `buizel.3` (the Register reminder) is a tutorial, not him |
-| **Smeargle** (leaf house) | Dramatic painter | To paint dusk before it ends | Xatu, who stares back while being painted | Tail tip changes colour with its mood | **Signs everything**: "— signed, Smeargle." | "Xatu blinked. Ruined it. Third canvas today. — signed, Smeargle." · "This is you. It's a smudge. Smudges are honest. — signed, Smeargle." | `smeargle.1`/`.3` are earnest, not witty. Rewrite |
+| **Smeargle** (leaf house) | Dramatic painter | To paint dusk before it ends | Xatu, who stares back while being painted | Tail tip changes color with its mood | **Signs everything**: "— signed, Smeargle." | "Xatu blinked. Ruined it. Third canvas today. — signed, Smeargle." · "This is you. It's a smudge. Smudges are honest. — signed, Smeargle." | `smeargle.1`/`.3` are earnest, not witty. Rewrite |
 | **Jigglypuff** (south plaza) | Diva who only sings | An audience that stays awake | Everyone who falls asleep (everyone; PMD's Sing) | Draws on sleepers' faces (the anime's marker) | **Only ♪.** `[E]` gets a note emote. It never speaks | ♪ · ♪! *(angrier)* | Nothing. Keep it wordless |
 | **Shroomish** (under the hedge) | Damp-loving homebody | Rain, always rain | Sunny days, and anyone who steps without looking | Puffs spores when startled | **"Just don't step on me!"** | "Lovely and damp today. Just don't step on me!" · "Sun again. Rude. Just don't step on me!" | `shroomish.2` (the forest) is scenery |
-| **The Anthony-hater** (new, per its ticket) | Petty grudge-holder, the partner's ally in the bit | To meet whoever is Anthony (and then not) | **Anthony.** Never explained, same as the partner | Squints at every new arrival | **"We don't say that name here."** | "You've got an Anthony face. …No offence. Mostly offence." · "Someone said 'Anthony' at the shop. We don't say that name here. I left." | Provisional. Its ticket was not readable from this run (no `gh` access), so species and placement come from that ticket. Rule: nobody ever explains Anthony |
+| **The Anthony-hater** (new, per its ticket) | Petty grudge-holder, the partner's ally in the bit | To meet whoever is Anthony (and then not) | **Anthony.** Never explained, same as the partner | Squints at every new arrival | **"We don't say that name here."** | "You've got an Anthony face. …No offense. Mostly offense." · "Someone said 'Anthony' at the shop. We don't say that name here. I left." | Provisional. Its ticket was not readable from this run (no `gh` access), so species and placement come from that ticket. Rule: nobody ever explains Anthony |
 | **Psyduck, the cultivator** (#2010) | Cryptic cultivation teacher with a permanent headache | Patient self-improvement, then a circle of students | Boasting without practice, weeds, and Pachirisu's acorns | Treats seeds, an empty cup and his headache as lessons; students nod before they understand | **“Cultivate.”** An instruction that outlasts the headache | “The patient root can split the boastful stone.” · “The master who stops learning becomes a fence.” | Plain sprite dialogue is authored; detective hat + wine-glass art remains a separate operator deliverable. Two students appear after guild induction; a verified shiny student joins after Act 1. A Psyduck Partner keeps the shared Partner voice |
 
 ## §6 Tic collisions shipping today
@@ -177,7 +177,7 @@ in step) unless it says otherwise.
   two "Mm."s as "…I'll get there."
 - **R3. Small collisions (C2–C5; C4 and C5 done by 2026-11-03).** `marowak-bow.2` → a bow line,
   `square.post.hint` → a price-twice line, `act1.mewtwo.hook.1` drops "small
-  one", and `act1.lugia.aftermath.6` loses "Listen." in favour of a song line.
+  one", and `act1.lugia.aftermath.6` loses "Listen." in favor of a song line.
   Keep Lugia's grief intact (no jokes).
 - **R4. Bidoof's own boss voice.** Today the Tiny Woods boss speaks the
   shared `story.guardian.*` template. Add Bidoof-only siblings for

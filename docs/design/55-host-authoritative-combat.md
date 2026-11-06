@@ -24,7 +24,7 @@ owner's, from the ticket. The defaults in §5 are this run's, each marked._
 
 | # | Symptom | Cause (short) | Tickets |
 |---|---|---|---|
-| — | 112 on one screen, 23 on the other; the Wingull "survived" | **Not a second damage roll.** No code recomputes a teammate's hit (§2). The screen that read 23 was a **non-floor-host**, labelling the floor host's absolute HP update as "HP lost": 23 is a Lv 7 Wingull's whole HP. The floor host sends the killed enemy's HP **before** its `enemyDefeated`, so the non-host zeroes the body first. Then the removal, the faint, the log line and the EXP all look the enemy up through `getAllEnemies()`, which filters `hp > 0`, and find nothing. The body stands at 0 HP until the next enemy-phase sweep. The same lookup bug makes the **floor host** miss every peer kill's faint, log line and EXP. And 112 means Groudon was **uncapped**: a capped Groudon in Tiny Woods does 6–7. | 1, 3–8 |
+| — | 112 on one screen, 23 on the other; the Wingull "survived" | **Not a second damage roll.** No code recomputes a teammate's hit (§2). The screen that read 23 was a **non-floor-host**, labeling the floor host's absolute HP update as "HP lost": 23 is a Lv 7 Wingull's whole HP. The floor host sends the killed enemy's HP **before** its `enemyDefeated`, so the non-host zeroes the body first. Then the removal, the faint, the log line and the EXP all look the enemy up through `getAllEnemies()`, which filters `hp > 0`, and find nothing. The body stands at 0 HP until the next enemy-phase sweep. The same lookup bug makes the **floor host** miss every peer kill's faint, log line and EXP. And 112 means Groudon was **uncapped**: a capped Groudon in Tiny Woods does 6–7. | 1, 3–8 |
 | 1 | The host doesn't log the peer's hits | No path writes a log line for a teammate's strike. The only one that would (`peer-defeated`) is lost to the lookup bug above | 1, 6 |
 | 2 | Teammates' damage numbers are late | The strike leaves at the attacker's hit frame. The host holds the number for the replayed swing, and third clients wait one more hop | 6 |
 | 3 | Teammates' blinks and item animations don't show | Of 15 cues, 6 replicate (§3.3). Item use and eating go on the wire as a plain `wait` | 7, 8 |
@@ -274,7 +274,7 @@ any member of the run has not cleared the dungeon.**
 > included. Nobody else rolls.
 
 Doc 10 rule 3 currently reads "Player attacks: attacker resolves, reports
-absolute `damageEnemy`". Ticket 7 rewrites it when the behaviour flips. The
+absolute `damageEnemy`". Ticket 7 rewrites it when the behavior flips. The
 owner-authority rule (bucket 2) is unchanged for a player's **own body**. The
 host resolves what the action does to that body (recoil, drain, self-boosts,
 Rest), and the owner applies it from the event, exactly as `attackHitPeer`
@@ -710,7 +710,7 @@ As built (`shared/lib/dungeon/ghost-step-queue.ts`, drawn per frame by
   stays. Ticket 7 enables host mode only on co-op floors
   (`!isSparringFloor()`).
 
-## §5 Behaviour decided by this run (the owner may override any)
+## §5 Behavior decided by this run (the owner may override any)
 
 1. **The cap's unknowns count as uncleared.** A member who doesn't answer the
    mission-plan request in `partyMissionPlanWaitMs`, or answers without
@@ -774,7 +774,7 @@ beside it is the pure work (2, 3, 4, 5) and anything off those two files.
   ack/retry" note predates 2026-09-25.
 - `calculatePMDDamage` reads species + level, not `stats.atk`. Presence's
   `atk`/`spa` fields fold onto a mirror whose attack stats nothing reads for
-  damage. Only defence-side and HP-fraction inputs use the live body.
+  damage. Only defense-side and HP-fraction inputs use the live body.
 - `mirrorStrikeToParty` sends negative HP for a KO'd enemy (`23 − 112`). The
   reducer stores it as is.
 - `megaEvolve` sends no intent at all in a party (not even a `wait`), so it is

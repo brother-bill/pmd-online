@@ -72,9 +72,9 @@ three landed 2026-09-28, so two remain._
 | Nightmare, Napping, Blinker, Terrified, Invisible, Exposed, Muzzled, Magnet Rise | done (**#241**, G4d, 2026-09-21) | Eight `StatusType` rows, each shipped **with the producer it was missing** — the shipped PMD move descriptions turned out to be the specification (Rest → Napping, Nightmare → Nightmare, Foresight/Odor Sleuth → Exposed, Magnet Rise → Magnet Rise), and where no move caused the state a new item does: the **Blinker Seed** and its answer the **Eyedrop Seed**, and the **Invisify Orb** (§1.4). Knobs in `balance.config.ts` (`nappingTurns`, `nightmareTurns`/`nightmareDamage`, `blinkerTurns`/`blinkerSightTiles`, `terrifiedTurns`, `muzzledTurns`, `invisibleTurns`, `magnetRiseTurns`, `stenchTerrifyChance`, `runAwayHpFraction`) + AI weights; `exotic-statuses.spec.ts` |
 | Whiffer, Sleepless, Embargo | done (2026-09-28) | Three `StatusType` rows, each off a MOVE. Embargo rides its dex volatile (`mapDexStatus('embargo')`); the other two come from `MOVE_INFLICTED_STATUSES` (`move-support.ts`), which REPLACES the dex entry: Smokescreen → Whiffer (no longer an accuracy-stage drop), Worry Seed → Sleepless (not an ability swap; Truant is refused, per its description), Uproar → Sleepless on the user and its room team — Uproar's category is corrected to Status in `PMD_MOVE_OVERRIDES` (`pmdCategory`), because as the dex's 90-power Special attack with its canon party range it had been hitting the caster's own team. **Whiffer** is `accuracyStages: -10` on its `STATUS_META` row, added at `checkAccuracy` beside Compound Eyes (sure-hit moves stay sure). **Sleepless** refuses the sleep family plus Yawn (`SLEEPLESS_BLOCKS`) and, laid on a sleeper, wakes it — EoS keeps all of these in one slot. **Embargo** refuses use, throw and a peer revive by the afflicted in `ItemUseHandler`; held items keep working. Durations are table rows (10 turns each), boss-capped like the exotic eight; the enemy AI does not cast Uproar. `exotic-statuses.spec.ts` |
 | Cross-Eyed, Transformed | **deliberately omitted** (owner decision, 2026-09-28) | the two G4d **withheld** rather than half-build: no producer was found for either, and a state nothing can cause is a badge with no path to it |
-| **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts`. **2026-09-20:** a stat away from neutral now also keeps a PERSISTENT arrow in the same row for as long as it is away — the rising arrow says "this just changed", the badge says "this is still true", and PMD shows both. Aggregated to at most one arrow per DIRECTION (shape is the signal, WCAG 1.4.1; the colour then names the stat that has moved furthest), because four simultaneous debuffs would be wider than the head. It is polled off the entity's live `stats` on `postupdate` (`persistentStatArrows`), not pushed, so it clears on whatever put the stat back — turns expiring, the Wonder Tile, the stairs — without each of those writers having to announce itself |
+| **Visual indicator** | done | A2, 2026-09-14: one `StatusBadgeRig` per entity (`shared/lib/dungeon/badges/`) replaces both emoji-text blocks — a row of animated `icon/` badges above the head at 8 fps, a full-size one-shot flash at 12 on application, a fade on expiry, stat-stage arrows, aggro markers; HUD chips draw frame 0 of the same strip. Keys live in `STATUS_META.icon`, held against the shipped manifest by `status-badge-icons.spec.ts`. **2026-09-20:** a stat away from neutral now also keeps a PERSISTENT arrow in the same row for as long as it is away — the rising arrow says "this just changed", the badge says "this is still true", and PMD shows both. Aggregated to at most one arrow per DIRECTION (shape is the signal, WCAG 1.4.1; the color then names the stat that has moved furthest), because four simultaneous debuffs would be wider than the head. It is polled off the entity's live `stats` on `postupdate` (`persistentStatArrows`), not pushed, so it clears on whatever put the stat back — turns expiring, the Wonder Tile, the stairs — without each of those writers having to announce itself |
 
-`move-support.ts` enforces the gaps that remain by making the unmodelled
+`move-support.ts` enforces the gaps that remain by making the unmodeled
 status moves unlearnable rather than broken — species defined by those moves
 play wrong until the mechanic lands, at which point the move is unhidden in
 the same change. G4a did that for the five defensive states above (the whole
@@ -114,7 +114,7 @@ Encore, Dusclops gets Curse.
 - **A decoy does not replicate in MP.** It is spawned locally by whoever
   cast it; a peer sees nothing standing there. Everything else about it is
   authoritative on the caster's client, which is where its foes resolve.
-- **The move menu does not grey a Taunted status move.** The engine refuses
+- **The move menu does not gray a Taunted status move.** The engine refuses
   it with a message; `MoveSlotSnapshot.sealed` means "Seal Trap", and
   overloading it would lie about which rule shut the move.
 
@@ -172,7 +172,7 @@ and the scene now queues them from the table rather than a literal list.
 the registry's theme tags (fire → lava, sky/space → chasm, else water) rather
 than a 105th registry column. Chasm joined the traversal rules as a *hole*:
 airborne only, so a Ghost falls in where it would have swum, and falling is
-not modelled — a chasm is simply impassable. Enemy spawns use the shoreline
+not modeled — a chasm is simply impassable. Enemy spawns use the shoreline
 (a secondary tile a walkable tile touches; the rest is out in dead rock), and
 a secondary tile only draws from species that can LIVE on it — water holds
 Water types, fliers and Ghosts, lava holds Fire types and nothing else,
@@ -274,7 +274,7 @@ The row the audit called "enum only". Now:
   `hidden`, and they are opposite: a hidden staircase is invisible and free,
   a sealed one is in plain sight and costs a Key. `Locked_Stairs.None` is the
   one staircase with its own art rather than a tint, because a padlock says
-  "Key" and a colour cannot.
+  "Key" and a color cannot.
 - **the Key** — item id `key`, `Key_Brown.None`, in `FLOOR_LOOT_POOL` at the
   lowest weight the pool allows and `shopWeight: 0`. Its own item CATEGORY:
   `throwable` would have dropped keys in handfuls of three
@@ -332,7 +332,7 @@ a transaction, and the consumed box IS its record.
 
 | Category | Status | Evidence |
 |---|---|---|
-| Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behaviour | `item-registry.ts`; `item-use-handler.ts` |
+| Food, gummis (+IQ), berries, seeds, drinks, orbs (8), held items, TMs (10), throwables with arc | done, with behavior | `item-registry.ts`; `item-use-handler.ts` |
 | Wands / Wonder Orbs family | missing — **parked** (owner decision, 2026-09-28) | no category. Still true after G4d added an *orb* (below): orbs have always existed (8 at launch), and this row is about the **wand** family, of which there is not one — `grep -i wand src/app/shared/config/item-registry.ts` returns nothing |
 | Blinker Seed, Eyedrop Seed, Invisify Orb | done (**#241**, G4d, 2026-09-21) | The producers G4d's statuses needed (§1.1). All three carry `floorLoot: true`, which grew `FLOOR_LOOT_POOL` and therefore remapped every seeded loot draw — **that is why `GENERATOR_VERSION` is now 4** (`generator-version.ts`; `floor-purity.spec.ts` pins it, and `fingerprintDigest` confirmed only item names moved: tiles, stairs, spawn tiles, traps and the rng stream were untouched) |
 | Boxes, keys | done | G9, 2026-09-21: two new item categories (`key`, `box`) — §1.3.3 and §1.3.4. Doc 06 §2's deferral is spent |
@@ -350,7 +350,7 @@ a transaction, and the consumed box IS its record.
 | IQ skills | partial 57/62 | `iq-skills.ts`; the "No-Charger — no charge system" note is gone (2026-09-21): charge moves shipped, so No-Charger is wired and fires the move the turn you pick it for a second PP. Five are still genuinely inert (`IQ_SKILLS_INERT` in `wiki.content.ts`: Escapist, Collector, Item Master, Item Catcher, Nature Gifter) and three more — Course Checker, Exclusive Move-User, Status Checker — unlock and change nothing because the ally AI already behaved that way, which is a different thing from unbuilt and is counted separately (`IQ_COUNTS.alreadyCovered`) |
 | Recruitment (EoS rates, bands, Friend Bow, on-defeat) | done | `progression/recruitment.ts` |
 | Evolution, level-up learning, keep-4 prompt | done | `progression/evolution.ts`, `move-learn.ts` |
-| Egg moves, relearn NPC, link moves | done (2026-09-21, **#222**) | `progression/move-links.ts` (one boolean per GAP, rides the save as a `boolean[]` parallel to `moves`), `progression/move-learn.ts` `eggMovesFor` / `eggMoveBaseSpecies`, `move-relearner-dialog/`, the relearner NPC on the Guild Grounds (`guild-grounds-stations.ts`). `move-relearn.spec.ts`, `linked-moves.spec.ts`. The `isLinked: false` left in `pmd-move-adapter.ts` is the per-MOVE dex flag, which is not how linking is modelled — do not "fix" it |
+| Egg moves, relearn NPC, link moves | done (2026-09-21, **#222**) | `progression/move-links.ts` (one boolean per GAP, rides the save as a `boolean[]` parallel to `moves`), `progression/move-learn.ts` `eggMovesFor` / `eggMoveBaseSpecies`, `move-relearner-dialog/`, the relearner NPC on the Guild Grounds (`guild-grounds-stations.ts`). `move-relearn.spec.ts`, `linked-moves.spec.ts`. The `isLinked: false` left in `pmd-move-adapter.ts` is the per-MOVE dex flag, which is not how linking is modeled — do not "fix" it |
 | Ally tactics | done (7, per ally) | `ally-tactics.ts`; gates in `enemy-ai.ts`, orders in `dungeon-turn.store.ts` |
 | Leader switch mid-dungeon | done | `leader-switch.ts` + `dungeon.scene.ts` `leaderSwitchHost()` |
 | Wonder Mail / rescue codes | done (our own format) | 2026-09-21: `shared/lib/rescue-code/` (20 glyphs, CRC-16, 11-bit dex) over `GENERATOR_VERSION` + `floor-purity.spec.ts`; offline SOS → all-clear loop in `rescue-code.service.ts`. Mission-type taxonomy for the board is still the unbuilt half of doc 16 §SOS |
@@ -477,7 +477,7 @@ The banner is the one that always fires, and it is i18n-keyed in all three
 locales. `dungeon-floor-banner.component.ts` keeps its `aria-label` for the
 wind warnings only: those are a named countdown, but the ambush line is a
 whole sentence, and an `aria-label` on a live region is read *instead of*
-its contents by several screen readers — labelled, the ambush would announce
+its contents by several screen readers — labeled, the ambush would announce
 itself as "Floor warning".
 
 #### 1.7.2 Working the type burst down: 176 fallbacks → 33 (2026-09-21)
@@ -510,7 +510,7 @@ guess about art nobody has looked at:
 3. **The sheet's meaning IS the move's** — `Leer` for Glare, `Mean_Look`
    for Block, `Switcheroo` for Trick, `Foresight_Glass` for Odor Sleuth,
    `Screen_RSE_Blue`/`_Yellow` for Reflect/Light Screen, `Confuse_Ray` for
-   Teeter Dance, and a `Stat_<Colour>_Ring` for a stat move, colour-coded
+   Teeter Dance, and a `Stat_<Colour>_Ring` for a stat move, color-coded
    the way the `icon/` arrows already are (§3.1: Atk red, Def blue, SpA
    purple, SpD green, Acc/Eva white). A ring has no direction, so unlike a
    `Stat_*_Line` it cannot read as the wrong way round.
@@ -656,7 +656,7 @@ placeholder). `BeamData.xml` holds only the frame count.
 |---|---|---|---|
 | `Beam`, `Beam_Pink` | 2 | 32² / 32×1 stretch / 42² | Hyper Beam, Solar Beam, Ice Beam, Aurora Beam, Signal Beam, Psybeam, Flash Cannon, Dragon Pulse (any `-beam`/pulse move without its own sheet) |
 | `Beam_2` | 2 | 64² / 64×1 / 64² | boss-scale beams (Kyogre Origin Pulse, raid finishers) |
-| `Column_<10 colors>` | 14 | 32² / 32×1 / – | **arrival / departure columns**: entering a dungeon, leaving on the stairs, warp trap, Escape Orb, rescue arrival, evolution flash, recruit joining, Lugia/Mewtwo cutscene entrances. Colour by type or by event |
+| `Column_<10 colors>` | 14 | 32² / 32×1 / – | **arrival / departure columns**: entering a dungeon, leaving on the stairs, warp trap, Escape Orb, rescue arrival, evolution flash, recruit joining, Lugia/Mewtwo cutscene entrances. Color by type or by event |
 | `Lightning` | 6 | 32² / 32×128 / – | Thunderbolt, Thunder, Thunder Shock, Discharge, Volt Tackle when no sheet matches; Body is a 128-tall vertical bolt, so it also works as a **strike from above** (Thunder) |
 | `Lightning_RSE` | 5 | – / 32² / – | the GBA-style bolt: Thunder Wave, Spark, Charge, paralysis application |
 
@@ -680,7 +680,7 @@ _`Column_*` runs through the same `PLAY_BEAM` channel rather than a second
 event: `from`/`to` are now optional, a missing `to` anchors on the receiving
 scene's own player and a missing `from` is the shaft above it
 (`resolveBeamGeometry`, sheets/column-vfx.ts). `COLUMN_VFX`
-(config/column-vfx.config.ts) is the whole colour vocabulary — thirteen
+(config/column-vfx.config.ts) is the whole color vocabulary — thirteen
 events, no site names a `Column_*` key itself — and the sites are the floor
 entry, the staircase, both ends of a warp, the Escape Orb, the rescue,
 the spring's green-then-white, a recruit joining, Lugia and Mewtwo, and the
@@ -803,7 +803,7 @@ Gap track (pure code, can run now):
   entity, pay-on-exit, thievery.~~ Done 2026-09-14. What it does NOT do yet,
   deliberately: the posse is floor-scoped (the stairs still lose them, and a
   robbed dungeon re-stocks on the next floor rather than closing its shops for
-  the run), the wares are the green counter's catalogue only (no TM stall
+  the run), the wares are the green counter's catalog only (no TM stall
   in a dungeon), and a sold ware goes back on the shelf at his asking price
   rather than being carried off the floor by him.
 - ~~**G4a** Protect / Reflect / Light Screen / Safeguard / Mist as entity
@@ -812,7 +812,7 @@ Gap track (pure code, can run now):
   Bind/Wrap constriction.~~ Done 2026-09-14. What it does NOT do,
   deliberately: allies still tick no statuses at all (a pre-existing gap that
   predates Leech Seed — see §1.1), decoys do not replicate to peers, Rivalry
-  stays unmodelled, and the move menu does not grey a Taunted move.
+  stays unmodeled, and the move menu does not gray a Taunted move.
 - ~~**G5** stacking cap 99, non-stackable enforcement, sticky items + Cleanse Orb.~~
   Done 2026-09-14 — §1.4.
 - ~~**G5b** sticky HELD items: the trap can glue a worn item on, nothing takes

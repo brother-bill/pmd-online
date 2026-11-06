@@ -269,7 +269,7 @@ the pattern's one honest limitation until R1 shipped `pageSize="auto"`
 - **Disabled rows stay focusable** — `aria-disabled`, never `disabled`,
   with activation guarded in the handler. With a cursor list, index *n*
   maps to row *n*; a non-focusable row either breaks that invariant or
-  needs a skip-list that desynchronises `aria-posinset`. And a locked
+  needs a skip-list that desynchronizes `aria-posinset`. And a locked
   dungeon's level range is precisely what a planning player wants to read;
   `[disabled]` hides it from exactly them.
 
@@ -343,7 +343,7 @@ rendered there is nothing off-window to momentum-scroll in the first place.
    click suppressed past the threshold. Deferred because *the threshold is
    the design* and it cannot be verified without Playwright.
 
-### 3.5 Behaviour across the 0.75×–2× player scale range
+### 3.5 Behavior across the 0.75×–2× player scale range
 
 Dialogs are **screen space** (a CDK pane: `zoom: --ui-magnification`,
 `--ui-font-scale` is 1, viewport units multiply by `--ui-dialog-zoom-inv`).
@@ -436,7 +436,7 @@ we removed was never announced as a position; `aria-posinset` is.
 | Container | `role="list"` (set by the directive, not left to the consumer's `<ul>`: `list-style: none` drops list semantics in Safari) + `aria-label` + `aria-describedby` → a visually-hidden `Page 1 of 18, 104 entries` |
 | Row | `<li>` with `aria-posinset` = absolute index + 1 and `aria-setsize` = the whole list — both valid on `listitem`, neither valid on `button`, and set by the row directive so a consumer cannot forget them |
 | Cursor | `aria-current` on the row's button (`aria-selected` is not valid on `button`) |
-| Disabled | `aria-disabled` + the state in visible words ("Locked"), never colour alone (1.4.1) |
+| Disabled | `aria-disabled` + the state in visible words ("Locked"), never color alone (1.4.1) |
 | Tab order | one stop per list, via roving tabindex — `board-grid`'s pattern |
 | Chevrons | real named `<button>`s, 24px minimum box with the glyph filling it ([doc 59 §3.6](59-menus-and-entry-points.md)), glyph `aria-hidden`, `line-height: 1` |
 | Counter | `aria-hidden` decoration plus a `role="status" aria-live="polite"` line written **only on page change** |
@@ -648,7 +648,7 @@ fit:
    a fallback face.
 3. **`min-height`, not `height`, and nothing clips.** Uniformity now comes
    from that arithmetic plus `white-space: nowrap` + ellipsis on every line
-   (a wrapped line is a taller row, and one taller row desynchronises the
+   (a wrapped line is a taller row, and one taller row desynchronizes the
    measured window from the rows it measured). If the arithmetic is ever
    broken by a new line, rows grow — they do not silently lose content.
 
@@ -723,7 +723,7 @@ cursor, the tab order, or the window:
 2. **The arrows stopping at a checkbox** was a *global* `DialogService` bug,
    not this dialog's: `onKeydown` declined the arrows by TAG NAME
    (`/^(INPUT|SELECT|TEXTAREA)$/`), and a checkbox has no native arrow
-   behaviour, so the key it declined was handled by nobody. Fixed and fenced
+   behavior, so the key it declined was handled by nobody. Fixed and fenced
    in `dialog.service.spec.ts`; every dialog with a checkbox had it.
 3. **~300 tab stops** between the list and the footer: fifty rows × a
    checkbox and five buttons, all natively tabbable, with no `tabindex`
@@ -881,7 +881,7 @@ gap))` — and that is only honest under one condition the consumer owes it:
 - **Cells are a FIXED size in a row that does not wrap.** A cell sized
   `1fr` makes the measurement circular (its width depends on how many cells
   were rendered, which is what is being computed). A row that WRAPS is worse:
-  it is a row of a different height, and one of those desynchronises the
+  it is a row of a different height, and one of those desynchronizes the
   measured window from what it measured — §6.1's bug, in the other axis. The
   three adopters all use a flex row of `flex: 0 0 auto` cells under the
   grid's own `overflow: hidden`, so a cell too many clips instead of
@@ -1000,7 +1000,7 @@ by KIND — everything / dungeon / held / base — deliberately coarser than the
 ten registry categories, because the question being asked is "hide the
 furniture", not "show me only orbs". It is a native `<select>`
 (`DialogService` declines the arrows to it by tag name, so it keeps its own
-keyboard behaviour everywhere) and it shares the tab strip's header row:
+keyboard behavior everywhere) and it shares the tab strip's header row:
 stacked on its own row it cost a whole row of icons at the desktop pane zoom
 of 3, measured 12×3 before and 12×2 after.
 
@@ -1027,7 +1027,7 @@ because a grid is a new way to overflow one.
 ## §6d The hover popout: the pane, at the cell (2026-09-22)
 
 > Where the card is placed moved the same day — §6e. This section is the
-> behaviour; that one is the geometry.
+> behavior; that one is the geometry.
 
 The owner, after playing §6c:
 
@@ -1120,7 +1120,7 @@ The sweep that produced the adopter list:
 | Hub Tab menu Bag/Moves (`hub-menu`) | cursor list → `.menu-info` DIRECTLY under the list | n/a — already adjacent, and it is a Phaser-canvas overlay in DESIGN space that deliberately never moves DOM focus (§3.3) |
 | Dungeon ground menu (`dungeon-ground-menu`) | cursor list → `.menu-info` directly under the list | n/a — same shape, same reason |
 | Market / Post Vault (`trade-post-dialog`) | cursor list, detail is a COLUMN in the row | n/a — nothing is far away |
-| Home editor catalogue + swatches (`home-editor`) | cursor list, the row IS the label | none to show |
+| Home editor catalog + swatches (`home-editor`) | cursor list, the row IS the label | none to show |
 | Wardrobe (`wardrobe-dialog`) | cursor list, the row IS the label ("Hat: Straw Hat") | none to show |
 | Move relearner (`move-relearner-dialog`) | `LibGameMenu`, `option.description` rendered by the menu itself | n/a — the menu keeps its description beside its rows |
 | Guild register (`team-management-dialog`) | icon grid (external pages) → a detail pane beside it, under it in portrait | ✅ popout + portrait pane, since it became a box (§6f) |
@@ -1144,7 +1144,7 @@ events the cells wanted: reading three items in a row meant fighting the
 panel that existed to make reading them easy.
 
 There is no position adjacent to a cell that a browsing pointer does not run
-into, because **every neighbour of a cell in a grid is another cell.** So
+into, because **every neighbor of a cell in a grid is another cell.** So
 the card leaves the cells entirely.
 
 ### The rule
@@ -1155,7 +1155,7 @@ of measured rects:
 | axis | anchored to | rule |
 |---|---|---|
 | y | the UNION of the grid's cell rects, clipped to the container | a `BALANCE.hoverDetailGapPx` gap BELOW it; above it when there is no room below; the side with more room when neither fits, clamped into the viewport |
-| x | the hovered CELL's centre | clamped into the grid CONTAINER, then into the viewport |
+| x | the hovered CELL's center | clamped into the grid CONTAINER, then into the viewport |
 
 Three things about that table are the whole design:
 
@@ -1290,7 +1290,7 @@ holds, and the register holds one page of `RosterQueryStore` at a time
   so the box pages with focus on the tab, a filter or Close — no focus
   step), the rail's chevrons (routed through the grid so they are the same
   code path), and an arrow pushed past the page's edge, which lands on the
-  new page's edge row in the column it was travelling in.
+  new page's edge row in the column it was traveling in.
 - **Only a MEASURED fit is emitted, never the `BALANCE.iconGrid*`
   fallback.** The box is re-created on every tab switch and every Info/Give
   return, and a fallback emit would reset the store to page one each time;
@@ -1474,7 +1474,7 @@ recreates, file for file, the conflict that produced that audit.
 
 **Tier 1, mechanical.** ~~`kecleon-shop`~~ (**SHIPPED 2026-09-14, §7b** — it
 did retire the `hovered` signal and the `(mouseenter)`/`(focus)` pair
-repeated on six controls across three tabs, in favour of the list's own
+repeated on six controls across three tabs, in favor of the list's own
 cursor, and it took the three tabs' three `<ul>`s down to one list over one
 row shape while it was there), ~~`hub-menu`~~ (**SHIPPED 2026-09-14, §7b** — the first non-dialog one),
 ~~`dojo`~~ (**SHIPPED 2026-09-14, §7b** — and it is where "only the chooser
@@ -1582,9 +1582,9 @@ scroller was left behind, the rows are numbered absolutely) and additionally
 reads this document's own inventory table and insists it agrees with the
 code — a row claiming "shipped" for a dialog that windows nothing is a lie
 neither a reader nor a source audit can catch alone. The per-dialog specs
-cover behaviour, in jsdom, where the mechanism is index arithmetic and every
+cover behavior, in jsdom, where the mechanism is index arithmetic and every
 observable is a DOM attribute. And `scripts/probe-list-keys.cjs` is the
-register's keys-only walk generalised over the whole sweep: jsdom has no
+register's keys-only walk generalized over the whole sweep: jsdom has no
 layout, so the measured window, the clip chain, the real tab order and
 §6.1's row-clips-its-own-content bug exist only there.
 
@@ -1667,7 +1667,7 @@ does not implement, and all of which the rejected designs in §10 needed.
 | Test | Fences |
 |---|---|
 | exactly `pageSize` rows, absolute `aria-posinset`/`aria-setsize` | a window that renumbers against the slice — AT saying "1 of 4" for row 9 |
-| the window follows at the edge and **not before** | a "simplification" to centred scrolling |
+| the window follows at the edge and **not before** | a "simplification" to centered scrolling |
 | Up on row 0 clamps, does not wrap | a future edit importing `DialogService`'s wrap semantics |
 | PageDown snaps to a boundary and lands on that page's first row | an unaligned offset, i.e. a counter that disagrees with the window |
 | Home/End reach the extremes and pull the window | an offset that does not follow a jump |
@@ -1687,7 +1687,7 @@ change, per §5.3; `walkFocus` is public.
 and its CSS rule exists *as its own selector*; the consumer audit's third
 branch, whose regex matches EITHER windowing directive (`appPmdCursorList`
 or `appPmdIconGrid`; `appPmdGridWindow` until it was retired, §6f) — a dialog that windows with the grid and is not
-recognised falls into the "no scroller ⇒ must not declare `[scroll]`"
+recognized falls into the "no scroller ⇒ must not declare `[scroll]`"
 branch and fails for the wrong reason.
 
 **`cursor-list/row-fit.spec.ts`** — the measurement as arithmetic, fed its
@@ -1699,7 +1699,7 @@ that must DECLINE (an unbounded container, a list with nothing rendered).
 the whole list; `(declined)` on the first/last row and *nowhere else*;
 Left/Right never declined (they wrap inside the row); `columnOf` and
 `focusEdgeRow`, which are what let a page turn land where the cursor was
-travelling.
+traveling.
 
 **`team-management-dialog.component.spec.ts`** — one test per playtest
 sentence. One tab stop over twelve rows; Tab from a row reaches the footer
@@ -1798,7 +1798,7 @@ role. It is unverified, not verified-green.
       vault list's tail; first consumer of §3.3's refcount AND focus filter
       together
 - [x] `kecleon-shop-dialog` — three tabs, ONE list; the `hovered` signal
-      retired in favour of the list's cursor
+      retired in favor of the list's cursor
 - [x] `bulletin-board-dialog` — five tabs, ONE list; the cards stopped being
       variable-height (the action column moved beside the text), and the
       pinned notes stayed prose outside it, as the one scroll region beside
@@ -1822,7 +1822,7 @@ role. It is unverified, not verified-green.
 - [x] `retro-list-sweep.spec.ts` — the source audit over all of them, plus
       "doc 29 §1 agrees with the code"
 - [x] `scripts/probe-list-keys.cjs` — the register's keys-only walk,
-      generalised over the sweep
+      generalized over the sweep
 - [x] Gates green from `apps/pmd-online`: `pnpm exec eslint .`,
       `tsc --noEmit -p tsconfig.app.json`, `pnpm run test` (221 files,
       2743 tests), `pnpm run validate:story-keys` (1381 keys, 0 warnings)

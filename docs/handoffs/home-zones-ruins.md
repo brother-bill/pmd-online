@@ -46,7 +46,7 @@ Each map was seeded with `pnpm run author:zone-collision <slug> --painting
 docs/reference/zone-paintings/staging/feature/zone/<slug>.png --mask <mask>`.
 The mask was a hand-drawn walkable mask (white rectangles over the floor read
 off the painting at native size), not an HSL seed, because none of these
-floors is one colour family: lit and shadowed tiles, glyphs and stains
+floors is one color family: lit and shadowed tiles, glyphs and stains
 would have split them. The seed was then reviewed against the gridded painting
 and the reach flood, and re-cut until the review passed. The fixtures were
 emitted with `pnpm run emit:map-obstacles zone-<slug>`, never edited.
@@ -71,7 +71,7 @@ mirror-symmetric about x=240, so their west half is listed and mirrored:
   - Solid: the stair's shadowed side wall (208,240)–(224,264) and a dark corner
     (48,296)–(64,312).
   - One mask serves both chambers. The two paintings differ only inside
-    (128,35)–(352,216), the glyph's colour and shape.
+    (128,35)–(352,216), the glyph's color and shape.
 - **decrepit-lab**:
   - Walkable: the concrete between the desk and the machine (136,120)–(344,152).
     West, mirrored: (64,128)–(176,160), (32,160)–(160,256),
@@ -82,7 +82,7 @@ mirror-symmetric about x=240, so their west half is listed and mirrored:
   - Solid: the south-west barrel (120,248)–(144,288) and the south-east barrels
     (336,248)–(360,312).
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The diagonal side stairs are solid.** Ancient Ruins' two stairs and the
   Aged Chambers' two side stairs run diagonally at about 35°. On an 8px
@@ -129,7 +129,7 @@ The rows are derived with no openings, as the brief asks. These paintings have
 real emitters that a later lighting pass could seed:
 
 - **Aged Chamber AN**: the green glyph on the dais and on the altar slab
-  (centre ≈ (240,152) and (240,64)).
+  (center ≈ (240,152) and (240,64)).
 - **Aged Chamber O?**: the purple glyph, at the same positions.
 - **Decrepit Lab**: the red machine's dome highlight (≈ (240,160)), the two
   floor lamps below the desk (≈ (207,110), (272,110)) and the two electric

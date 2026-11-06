@@ -11,7 +11,7 @@ tiers and presets are unchanged. The scene only gains three additive hooks
 - **The view** (`features/camp-3d/camp-3d-view.component.ts`, lazy). It
   follows the room walk view's shape:
   - It fetches the camp's heightmap (`camp-heightmap.ts`: `maps/heightmaps/<camp>.png`,
-    decoded with no colour conversion) and the garden's day, then builds
+    decoded with no color conversion) and the garden's day, then builds
     `Camp3dScene` on its own canvas.
   - Phaser keeps stepping headless (`PhaserLoopPark.simulate`) behind its
     hidden canvas, which is never destroyed.
@@ -37,7 +37,7 @@ tiers and presets are unchanged. The scene only gains three additive hooks
     on a pilot camp (`Camp3dWalkService.offered` / `to3d`).
   - It also shows the lost-context alert.
 - **Camera input** (`camp-3d-input.ts`, `Camp3dControls`). This covers stop
-  turns, held zoom, recentre, the wheel and a two-finger pinch. A gate keeps
+  turns, held zoom, recenter, the wheel and a two-finger pinch. A gate keeps
   the camera off every plot, walk and report key. There is a named button
   per command, each with `aria-keyshortcuts`.
 - **Bindings**: `camp3d.camera-turn-left` / `-right` (`,` / `.`; right-stick
@@ -66,7 +66,7 @@ tiers and presets are unchanged. The scene only gains three additive hooks
   6. The bench is recorded as a `camp3d-bench` annotation.
   7. "2D view" returns with Phaser's frame counter moving.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The pad's turn is a right-stick flick, not a button.** Every pad button
   is already live while the camp is walked:

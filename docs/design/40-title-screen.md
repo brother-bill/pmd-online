@@ -24,9 +24,9 @@ because `uiOverlayReady$` gated the overlay and nothing gated the canvas.
 
 ## §1 The loading screen
 
-`PreloaderScene`, centred in the design space: the game's wordmark, a progress
+`PreloaderScene`, centered in the design space: the game's wordmark, a progress
 bar, and a status line naming the thing currently being waited for. Text is
-rasterised through `addWorldText()` at the 16px grid the Pokémon-MD face is
+rasterized through `addWorldText()` at the 16px grid the Pokémon-MD face is
 the only size it shapes cleanly at, and scaled — see
 `shared/lib/canvas-text/canvas-text.ts`.
 
@@ -96,7 +96,7 @@ Phaser had booted. Now:
   (560 px) and `wordmark@2x.png` (1120 px), cut by
   `scripts/export-boot-wordmark.sh` from a 4x render of the film's own
   logo (`render.mjs v-town-final --logo town-final --dpr 4`). They are
-  sampled LINEAR; the game's nearest-neighbour default would stair-step
+  sampled LINEAR; the game's nearest-neighbor default would stair-step
   painted curves.
   Every fallback above is silent to a player, so a missing CDN file is
   caught by CI instead: `scripts/validate-boot-assets.ts` (in
@@ -107,7 +107,7 @@ Phaser had booted. Now:
   `MenuBorder-0` ring nine-sliced over it at a whole 2x (16px corners), and
   a `--pmd-gold` fill (`PMD_GOLD`) with a cream top light. Without the
   frame texture it falls back to a gold rule.
-- **The status line** is Pokémon-MD at 32, re-rasterised once the font
+- **The status line** is Pokémon-MD at 32, re-rasterized once the font
   step resolves. Spanish and Japanese lines borrow the glyphs the face
   lacks from the fallback face, as every dialog does.
 - **Motion.** The glow breathes (alpha 1 to 0.7 over 2.4s) unless the
@@ -152,7 +152,7 @@ Two supporting changes in `MusicService`:
 
 - `preload()` now returns one promise per track (resolving on
   `canplaythrough`, and also on `error` — a 404 track is silence, not a
-  reason to hang a loading screen). Warm-cache behaviour is unchanged.
+  reason to hang a loading screen). Warm-cache behavior is unchanged.
 - `play()` now resolves with `'playing' | 'blocked' | 'failed'`. Almost
   every caller ignores it and should; the gate passes `parkOnBlock: false`
   so the service's own gesture retry and the gate's do not both fire on one
@@ -173,7 +173,7 @@ Music therefore runs through WebAudio: `AudioGraphService` holds one
 `AudioContext`, taps each element with `createMediaElementSource()`, and
 puts a `GainNode` between it and the destination. The element still streams,
 still loops natively and still reports `currentTime` for the rhythm
-minigame — only the *level* moved, onto a node iOS honours. SFX already
+minigame — only the *level* moved, onto a node iOS honors. SFX already
 worked: Phaser's default sound manager is the WebAudio one, and
 `game.sound.volume` writes its master gain.
 
@@ -205,7 +205,7 @@ canvas**, not Phaser's video object, owned by `TitleVideoService`. Three
 things come free that way and all three are load-bearing: `canplay` (so §1
 can honestly wait for it), the `NotAllowedError` from `play()` (which *is*
 the gate — Phaser swallows it), and `object-fit: contain` letterboxing at
-any viewport with no scaling maths.
+any viewport with no scaling math.
 
 The element's layer is declared in `phaser-game.component.html` (one place
 to read what sits above the canvas) and styled globally in `styles.scss` —
@@ -253,7 +253,7 @@ capture pipeline.
 | Path | `video/title-intro-<TITLE_INTRO_VIDEO_VERSION>.mp4?v=<TITLE_INTRO_VIDEO_VERSION>` (until 2026-10-27 `video/title-intro.mp4?v=…`; a new cut now uploads beside the live one and the deploy is the switch), under the CDN root — `titleIntroVideoPath()` in `shared/config/title-registry.ts`. The file is uploaded cacheable for a year (`immutable`) and the query is part of both the edge's and the browser's cache key, so **bump the version with every new cut**; that is the purge |
 | Aspect | 16:9 |
 | Length | 19.0 seconds, the length of its song (since 2026-10-27 the Rescue Team DX intro, `sound/rescue_team_dx/1-1-intro.mp3` — the track `INTRO_BGM` names; it is the Blue Rescue Team intro beat for beat, and its 2.1 s past 19.0 is reverb tail, −52 dB under the music by 19.0); ends in white (the last 1.75 s fade to `#fff`, from where the song's last chord lets go) |
-| Audio | **Muxed in** — the song is part of the file, normalised to −16 LUFS. The game plays no separate BGM during it |
+| Audio | **Muxed in** — the song is part of the file, normalized to −16 LUFS. The game plays no separate BGM during it |
 | Text | One word, "MULTIPLAYER", burned into the last three shots. No sidecar track, no `<track>` element, nothing for a caption menu to toggle |
 | Accessibility | `aria-label` from `title.intro.aria`; `playsinline`, `preload="auto"`, no controls, no picture-in-picture |
 

@@ -40,7 +40,7 @@ no seq, no ack and no retry, unchanged since it was introduced (`e8c204e`).
 **That asymmetry is the bug.** The fix is to close the loop at the only
 unreliable hop: give every intent a per-sender sequence number, have the
 host publish "I have seen peer P through seq N" as an **ordered event**
-(so the acknowledgement itself inherits the reliable downstream channel),
+(so the acknowledgment itself inherits the reliable downstream channel),
 dedupe on the host against that watermark (which makes a retry safe even
 for non-idempotent intents like `damageEnemy`), and drive all resends from
 **one** outbox timer that replaces the three hand-rolled ones. Because the
@@ -154,7 +154,7 @@ export interface IntentEnvelope {
      * Per-sender, per-FLOOR monotonic counter (1-based). The host dedupes
      * on it and publishes how far it has seen; absent means a peer on an
      * older build — treated as unsequenced (always processed, never
-     * deduped, never acked), i.e. exactly today's behaviour.
+     * deduped, never acked), i.e. exactly today's behavior.
      */
     seq?: number;
 }
@@ -183,7 +183,7 @@ Properties, chosen deliberately:
 
 ### §2.3 The ack: a watermark carried as an ordered event
 
-The acknowledgement is **not** a new peer-to-peer reply channel. It is a
+The acknowledgment is **not** a new peer-to-peer reply channel. It is a
 field of the shared floor state, advanced by an ordered host event:
 
 ```ts
@@ -194,7 +194,7 @@ field of the shared floor state, advanced by an ordered host event:
  * it). Advanced by the `intentsSeen` event, so every client — including
  * the peer that will host this floor next — converges on it through the
  * same reducer as everything else. Missing on an older snapshot reads as
- * "nobody has been acked", which degrades to today's behaviour.
+ * "nobody has been acked", which degrades to today's behavior.
  */
 intentSeen?: Record<string, number>;
 ```
@@ -237,7 +237,7 @@ produces** (`FloorEvent.saw?: {from, seq}`)? Fewer messages, but it touches
 every event on the wire, and it still needs a carrier for intents that
 produce no event at all (refusals, sparring hits buffered until the round
 flush, `damageEnemy`'s scene round-trip). Two carriers is worse than one
-slightly chattier carrier. Revisit as an optimisation if event volume ever
+slightly chattier carrier. Revisit as an optimization if event volume ever
 measures as a problem — it is a strictly additive change on top of this
 design.
 
@@ -356,7 +356,7 @@ what makes this one mechanism replace four bespoke ones.
   entry older than **`INTENT_RESEND_INTERVAL_MS = 2000`** — the value
   `DEFEAT_REASSERT_INTERVAL_MS` / `CLAIM_REASSERT_INTERVAL_MS` already use
   (`protocol.ts:444-459`), **confirmed by the owner (Q6)** and kept so
-  behaviour is unchanged for the two kinds that have shipped with it.
+  behavior is unchanged for the two kinds that have shipped with it.
   Resends go out **in seq order**, oldest first, so the host's contiguous
   watermark advances in the fewest rounds. The sweep tick is 3 s, coarser
   than the 2 s interval; if a tighter bound is ever wanted, the outbox gets
@@ -525,7 +525,7 @@ cannot see (a *rejected* move, a warp, a knockback).
 (`floor-host.ts:165-171`), for a good reason — a `moveRejected` would warp a
 body that is not supposed to be walking. Under this design the **ack still
 happens** (step 4 precedes validation), so the sender learns "heard, and
-nothing came of it" and stops resending. The dropped-outright behaviour is
+nothing came of it" and stops resending. The dropped-outright behavior is
 unchanged; only its observability is. That is the whole point of separating
 "received" from "accepted".
 
@@ -626,7 +626,7 @@ can use the same outbox, the same discipline and the same 2 s / 10 tries.
 
 **What is broken.** `sparRdy` and `dojoStart` are plain broadcasts
 (`party-session.service.ts:547-554`) with no seq, no ack and no hash. A
-lost `sparRdy` leaves Start greyed with `blocked-not-ready` forever
+lost `sparRdy` leaves Start grayed with `blocked-not-ready` forever
 (`dojo-session.service.ts:117-123`). A lost `dojoStart` is worse: the
 opener and the seats that heard it build the arena, the seat that did not
 stays in the lobby, and the arena's presence sweep forfeits it after
@@ -713,7 +713,7 @@ indicator, no modal, no input gate.
 - **A11y (WCAG 2.2 AA).** `role="status"` with `aria-live="polite"`, so it
   is announced between actions rather than interrupting one; an
   `aria-label` from `story.party.syncing-label`; text-plus-icon, never
-  colour alone (1.4.1).
+  color alone (1.4.1).
 - **Authoring.** The sidebar is inside `.overlay-wrapper`, i.e. *design
   space*: raw 1920×1080 px, font sizes multiplied by `--ui-font-scale`,
   never `--ui-scale`, no `vh`/`vw` (app `CLAUDE.md`, UI-magnification
@@ -724,7 +724,7 @@ indicator, no modal, no input gate.
 **Q2 — a transient "reconnecting…" banner at give-up.** When an entry
 exhausts its 10 tries (§2.5):
 
-- Reuse the centred transient-banner chrome of
+- Reuse the centered transient-banner chrome of
   `DungeonFloorBannerComponent` (`dungeon-floor-banner.component.ts:47-48`,
   already `role="status"` and already the idiom for "the floor wants to
   tell you something"). Auto-dismisses after ~3 s; same
@@ -767,7 +767,7 @@ outputs throughout — no step here touches RNG draw order.
 "Idempotence key" is what identifies a *repeat of the same real-world
 event*. "On a duplicate" is what the host does when it sees one. Under
 §2.4, a duplicate is caught by the `(from, seq)` watermark **before**
-`validate`, so the last column describes the host's behaviour with the
+`validate`, so the last column describes the host's behavior with the
 watermark in place; the "Natural key" column is what protects us when the
 watermark is unavailable (a legacy unsequenced peer, or a migration
 truncation that regressed it).
@@ -786,7 +786,7 @@ truncation that regressed it).
 | `forfeit` | **yes** | `match.forfeited` membership | — | ack; no event |
 | `defeatEnemy` | **yes** | `defeatedEnemies` membership (`isEnemyDefeated`) | — | ack; no event. The EXP roster was frozen by the first one and must not be recomputed |
 | `damageEnemy` | no | — (no shared-state record; HP lives in the host's engine) | HP subtracted twice | ack only; the scene hook (`onEnemyDamageIntent`, `:1278-1282`) is **not** invoked |
-| `enemyEffect` | **partly** | `status[]` is a set (idempotent); `boosts` are **deltas** (not) | a replayed Screech double-drops Defence | ack only; no `enemyEffectSet` |
+| `enemyEffect` | **partly** | `status[]` is a set (idempotent); `boosts` are **deltas** (not) | a replayed Screech double-drops Defense | ack only; no `enemyEffectSet` |
 | `dropItem` | no today | **make it yes:** mint `instanceId` from `d<from>:<seq>` instead of the host seq (`mintInstanceId`, `floor-host.ts:84-90`) — a duplicate then collides with the existing ledger entry | otherwise a second stack appears on the floor | ack; no `itemDropped` when that instance id already exists |
 | `kecleonTheft` | no today | **needs a latch:** `shopTurnedHostile` has no shared-state flag — grep `floor-state.ts` finds none — so a duplicate re-pours the reinforcement wave. Add `shopHostile?: boolean` to `FloorSimState`, set by the event | otherwise a second Kecleon wave spawns | ack; no event when already hostile |
 
@@ -814,14 +814,14 @@ player bank actions, which is less fair than losing one).
 | `itemHitPeer` | **refund, unless its `throwItem` already did** | Same object, one refund. If the throw was acked but the hit report was not, the item is genuinely gone and the target got nothing: that is the case this row pays back. |
 | `claimItem` | **roll back the pickup** | The item was never ours. Today's `onClaimRejected` path (`:1084-1092`) reused verbatim — the tile keeps its item. |
 | `reviveTeammate` | **refund the Seed** | Owner Q3, named explicitly. The teammate is still down and the Seed did nothing. |
-| `dropItem` | **refund the item** | It left the bag and materialised on no floor. |
+| `dropItem` | **refund the item** | It left the bag and materialized on no floor. |
 | `attackHitPeer` | **lost** | No consumable; a report about damage the attacker already resolved locally. |
 | `defeatEnemy` | **lost** | A report. The enemy is dead on our screen and alive elsewhere until the snapshot heals it — which the give-up already requests. |
 | `damageEnemy` | **lost** | A report. Heals at the next `enemyHpSet`. |
 | `enemyEffect` | **lost** | A report. Heals with the enemy's next authoritative update. |
 | `faint` | **lost** — and unreachable in practice | Parked host-side now (§2.5), so it never reaches give-up from the wire. |
 | `forfeit` | **lost** | The presence sweep forfeits the seat anyway; the player has already left. |
-| `kecleonTheft` | **lost** | The shop stays friendly for everyone else and the thief keeps the goods. The one row where "lost" favours the player — and exactly the kind of state §8 wants discoverable after the fact. |
+| `kecleonTheft` | **lost** | The shop stays friendly for everyone else and the thief keeps the goods. The one row where "lost" favors the player — and exactly the kind of state §8 wants discoverable after the fact. |
 | `dojoStart` (§2.11) | **refund the ticket, void the pool, abort the match** | Owner Q8: a dropped packet must never be recorded as a forfeit. |
 
 Every refund emits one `dungeon.log.mp.refunded` line (§2.12, Q3). Every

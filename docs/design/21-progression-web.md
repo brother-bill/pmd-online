@@ -55,7 +55,7 @@ system that never asks a question is a progress bar.
 
 **2. The difficulty curve has no landmarks.** Every dungeon is ~0.95 levels
 harder than the last, forever. There is never a dungeon you are dangerously
-under-levelled for, and never one you return to and feel strong in. Both of
+under-leveled for, and never one you return to and feel strong in. Both of
 those feelings are the *entire* emotional range of a dungeon crawler, and a
 uniform ramp deletes both.
 
@@ -137,7 +137,7 @@ interface RegionDef {
 ```
 
 The dungeon-select screen groups by region instead of listing 104 rows. A locked
-region shows its name and a one-line rumour (sourced from doc 20 §8's traveller
+region shows its name and a one-line rumor (sourced from doc 20 §8's traveler
 visitors), so the player can see there is a *there*.
 
 ### 2.3 Threads
@@ -361,7 +361,7 @@ server to accept both. Three repos (`libs/pmd-contracts` + its checked-in
 `dist/`, the api-time submodule, pmd-online). It is milestone **M-A** and it
 blocks every persistent mechanism in both documents.
 
-## §4 The unique-interactions catalogue
+## §4 The unique-interactions catalog
 
 Every row states what it gates, how often, which side of the client/server split
 it lives on, and what happens with no network.
@@ -371,10 +371,10 @@ it lives on, and what happens with no network.
 | **Munchlax's rock-paper-scissors** | Opens the Play Yard branch; a 5-day win streak yields a key | 1 scoring play per day key; unlimited unscored practice | **Client.** Day key server-preferred (§6). The *outcome* is never seeded — it is a game of choice. Munchlax's daily **bias** is seeded from the day key, so his tell (his chatter that morning) is honest and the same for everyone. | Plays normally on the local day key |
 | **The well's coin flip** | Nothing hard. Pity counter guarantees the good prize on the 7th flip | 1 per day key | **Client outcome, server-preferred day.** Eligibility is `dayKey !== profile.lastFlipDay`. Verifying a coin flip server-side would protect nothing in an economy that is already client-authoritative (doc 09), so no route is proposed for it. | Flips normally |
 | **The daily hub visitor** | Some carry a token or key — never as the only path | 1 per day key, ~30 rotation | **Server-preferred.** Shipped as `GET pmd/daily` → `{ dayKey, … }`; the visitor comes from `hubVisitorForDayKey` in `libs/pmd-contracts/src/daily-gen.ts` (the proposal's `visitorId` / `rotationIndex` names were not used) | **Same visitor appears**, from the identical pure function on the device clock |
-| **Weekday regulars** | Flavour + one weekly token | Weekly | Client, off the same day key | Identical |
-| **Gang favours** (spend tokens) | Region travel | Per token | Client, local state | Identical |
+| **Weekday regulars** | Flavor + one weekly token | Weekly | Client, off the same day key | Identical |
+| **Gang favors** (spend tokens) | Region travel | Per token | Client, local state | Identical |
 | **Lantern wall** | A festival beat + cosmetic | Festival windows | Server (`POST/GET pmd/lanterns`), closed vocabulary | Yours renders + an authored set; **the beat completes** (doc 20 §6) |
-| **Vow echoes at the well** | Flavour | On vow | Server (`GET pmd/well`) | ~20 authored "old echoes" |
+| **Vow echoes at the well** | Flavor | On vow | Server (`GET pmd/well`) | ~20 authored "old echoes" |
 | **The chorus** | Nothing — cosmetic | Continuous | Server (`GET pmd/chorus`) | Authored baseline |
 | **Rescue jobs** (shipped) | Nothing in the web | — | Server | Tab empty; own collapse resolves locally (§6) |
 | **Raid week** (shipped) | Nothing in the web | Weekly | Server-preferred, `RaidScheduleService` | Local ISO week — already implemented |
@@ -385,7 +385,7 @@ it lives on, and what happens with no network.
 also has a slower non-daily route (a token chain, a quest, a purchase). Without
 this rule the game becomes a chore-lock: a player who wants to progress on a
 Saturday afternoon is told to come back tomorrow. It is also, not incidentally,
-what makes the whole catalogue compatible with §6 — an offline player who
+what makes the whole catalog compatible with §6 — an offline player who
 mistrusts their own clock still has a road.
 
 **No daily interaction may be missable.** Tokens accrue; streaks are the only
@@ -426,13 +426,13 @@ to say so.
 
 - **RPS**: a three-option listbox — keyboard (arrows + enter), gamepad
   (`LibGamepadService`), and touch all first-class. **No time pressure.** The
-  tell is conveyed in Munchlax's dialogue, never by colour alone. Result
+  tell is conveyed in Munchlax's dialogue, never by color alone. Result
   announced in a live region, not just animated.
-- **Coin flip**: a button; result in a live region; the flip animation honours
+- **Coin flip**: a button; result in a live region; the flip animation honors
   the app-level reduced-motion opt-out and the outcome is readable without it.
 - **Visitor scenes**: the existing `StoryTextDialog` path, already compliant.
 - **Region map**: every region reachable by keyboard and gamepad; locked regions
-  expose their state as text, not as a dimmed colour.
+  expose their state as text, not as a dimmed color.
 
 ## §5 Home building — where it attaches, and what it honestly costs
 
@@ -450,7 +450,7 @@ which is the *same* M-A prerequisite as the story record.
 collision, serialize/load, a rendering pass, an economy sink. The expensive half
 is **art** — PMD has no furniture atlas, and the CDN's 145 tilesets and 950
 Pokémon sprites contain nothing usable as placeable objects. A furniture
-catalogue is a commissioned or generated asset set with a hand-cleanup pass (doc
+catalog is a commissioned or generated asset set with a hand-cleanup pass (doc
 14 §5's Tier-2 pipeline is the precedent, and it is honest about AI output
 needing hand-truing). **Assume the art dominates the schedule.**
 
@@ -468,7 +468,7 @@ Visiting is the only networked part, and it degrades to "not available".
 house a place to *be*, and the token economy (§2.4b) gives it a currency that
 already exists.
 
-## §6 Offline behaviour
+## §6 Offline behavior
 
 **The rule.** The game is fully playable offline, including saving progress. A
 player with no network, or whose api-time connection fails, gets a working game
@@ -547,7 +547,7 @@ Read naively, that strands an offline player: they collapse, the
 `POST /pmd/rescues` never lands, and they are behind a lock whose release
 condition lives on a server they cannot reach.
 
-**Required behaviour:**
+**Required behavior:**
 
 1. **The SOS block arms only on a confirmed post.** If the rescue post fails or
    the player is offline, the run is a normal collapse — no block, ever.
@@ -560,7 +560,7 @@ condition lives on a server they cannot reach.
    part.
 
 This is the only place in either document where the offline rule changes a
-shipped behaviour rather than constraining a new one, and it needs a test.
+shipped behavior rather than constraining a new one, and it needs a test.
 
 ## §7 Build order
 
@@ -658,6 +658,6 @@ itself is `shared/config/regions.config.ts`; the evaluator is
 - [x] No `Gate` kind reads the network (OFF-1) — `offline-gates.spec.ts`
       holds it structurally (the six modules the web is evaluated by may not
       name an HTTP client, and may inject only RxDB-backed services) and
-      behaviourally (the whole web evaluated with `fetch`/`XMLHttpRequest`
+      behaviorally (the whole web evaluated with `fetch`/`XMLHttpRequest`
       sabotaged gives byte-identical answers)
 - [ ] WCAG 2.2 AA on the region map and both minigames (§4.3)

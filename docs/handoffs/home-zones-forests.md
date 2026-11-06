@@ -22,7 +22,7 @@ This follows `home-fallback-magnetic-quarry.md`, held for every map by
    clearing missing) or nearly the whole canvas (Secretive Forest: 93 rects,
    with the boughs counted as ground).
 2. **Review.** I hand-authored the walkable ground on the 8px grid, with the
-   painting open at 4–8× and coordinate-labelled. Painted props stay solid as
+   painting open at 4–8× and coordinate-labeled. Painted props stay solid as
    explicit rectangles. Water edges were measured pixel by pixel where the
    grid was ambiguous (Mist-Rise's ponds). No whole-canvas walkable mask was
    used, and no ground was invented.
@@ -47,7 +47,7 @@ visit its road out, as on Rub-a-Dub River.
 All five painting SHA-256s match `zone-manifest.json`.
 
 **One rule shaped every door:** the reach flood (`station-reach.ts`) samples
-the 16px body on a 2px grid at odd centres. A gap between the house's solid
+the 16px body on a 2px grid at odd centers. A gap between the house's solid
 base and a painted edge therefore has to be at least ~18px, not 16. An indoor
 return whose body ends exactly on a collider edge also fails by 1px. Several
 doors sit at a y that is not a multiple of 8 (244, 246, 260) for that reason.
@@ -93,7 +93,7 @@ doors sit at a y that is not a multiple of 8 (244, 246, 260) for that reason.
 - Door `(136,224)`, sign `(360,216)`, arrival `(384,192)`, hub/square
   `(400,184,8,32)`. No pond.
 - Friend-plot signs `(280,216)`, `(248,272)`, `(216,216)`.
-- **Why there.** The three stumps hold the centre, and the house stands west
+- **Why there.** The three stumps hold the center, and the house stands west
   of them on the widest band of the clearing (y 176–224). The roof is clear of
   the stumps.
 - The house does seal a small west pocket (x 40–96, y 176–224) from the
@@ -108,7 +108,7 @@ doors sit at a y that is not a multiple of 8 (244, 246, 260) for that reason.
   `(440,152,8,32)`, pond `(152,160)` (the root pool's south-west edge).
 - Friend-plot signs `(296,216)`, `(96,208)`, `(48,156)`.
 - **Why there.** The open lawn runs south of the root pool, between the
-  fern banks. The house is centred, facing the great tree. Its roof edges
+  fern banks. The house is centered, facing the great tree. Its roof edges
   overlap the two tall leaf plants slightly.
 - The door is at 260, not 264, because the porch body must end above the
   broad leaves along the south edge (y≈291).
@@ -127,7 +127,7 @@ doors sit at a y that is not a multiple of 8 (244, 246, 260) for that reason.
 - **Why there.** The two ponds nearly meet below the great stump: only
   ~88px of meadow at y 264–276 (measured per pixel row). The side meadows are
   80px deep, too shallow for a house plus its porch. The house therefore
-  stands centre-front. Its roof covers the stump's root fan, and the trunk
+  stands center-front. Its roof covers the stump's root fan, and the trunk
   rises behind it.
 - The door is at 246 so that the porch body clears the tip of the mist mound
   at (220–235, y≥282).
@@ -136,7 +136,7 @@ doors sit at a y that is not a multiple of 8 (244, 246, 260) for that reason.
   flower islands, the two cut stumps, the two glowing mounds, and the mist
   mound on the south edge.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Islands and side pockets stay solid** wherever reaching them would mean
   crossing painted water. Mist-Rise's flower islands are the case in point.
@@ -164,7 +164,7 @@ doors sit at a y that is not a multiple of 8 (244, 246, 260) for that reason.
   - `<slug>.svg`: the `--overlay` (Before = HSL seed, After = reviewed mask).
   - `<slug>-review.png`: the colliders tinted red, with these overlays:
 
-    | colour | marks |
+    | color | marks |
     |---|---|
     | yellow box | house art |
     | orange box | house solid |

@@ -31,7 +31,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Each licence below was read from the project's own repository or site on 2026-10-12, and PixelLab's terms on 2026-10-13. Where none could be found, the entry says so."
+                            "text": "Each license below was read from the project's own repository or site on 2026-10-12, and PixelLab's terms on 2026-10-13. Where none could be found, the entry says so."
                         }
                     ]
                 }
@@ -59,7 +59,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "GPL-3.0"
@@ -85,7 +85,7 @@ export const CREDITS: CreditsData = {
                                             "text": " ("
                                         },
                                         {
-                                            "text": "licence",
+                                            "text": "license",
                                             "href": "https://github.com/EpicYoshiMaster/dungeon-mystery/blob/main/LICENSE"
                                         },
                                         {
@@ -124,7 +124,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "GPL-3.0"
@@ -142,7 +142,7 @@ export const CREDITS: CreditsData = {
                                             "text": " ("
                                         },
                                         {
-                                            "text": "licence",
+                                            "text": "license",
                                             "href": "https://github.com/UsernameFodder/pmdsky-debug/blob/master/LICENSE.txt"
                                         },
                                         {
@@ -168,7 +168,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "GPL-3.0"
@@ -186,7 +186,7 @@ export const CREDITS: CreditsData = {
                                             "text": " ("
                                         },
                                         {
-                                            "text": "licence",
+                                            "text": "license",
                                             "href": "https://github.com/SkyTemple/dungeon-eos/blob/main/LICENSE"
                                         },
                                         {
@@ -212,7 +212,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "Not stated"
@@ -270,7 +270,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -296,7 +296,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -322,7 +322,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -348,7 +348,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -374,7 +374,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -400,7 +400,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "Apache-2.0"
@@ -418,7 +418,7 @@ export const CREDITS: CreditsData = {
                                             "text": " ("
                                         },
                                         {
-                                            "text": "licence",
+                                            "text": "license",
                                             "href": "https://github.com/google/draco/blob/main/LICENSE"
                                         },
                                         {
@@ -436,7 +436,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -462,7 +462,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "Apache-2.0"
@@ -488,7 +488,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "Apache-2.0"
@@ -514,7 +514,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -547,7 +547,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -573,7 +573,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "MIT"
@@ -599,7 +599,7 @@ export const CREDITS: CreditsData = {
                             ],
                             "fields": [
                                 {
-                                    "label": "Licence",
+                                    "label": "License",
                                     "value": [
                                         {
                                             "text": "Apache-2.0"
@@ -623,7 +623,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Apache-2.0 and MIT are both compatible with GPL-3.0. Each package's own licence file ships in its npm package. The build also uses @singularity/* workspace packages. Those are this project's own code and live in the monorepo it is developed in."
+                            "text": "Apache-2.0 and MIT are both compatible with GPL-3.0. Each package's own license file ships in its npm package. The build also uses @singularity/* workspace packages. Those are this project's own code and live in the monorepo it is developed in."
                         }
                     ]
                 },
@@ -743,15 +743,15 @@ export const CREDITS: CreditsData = {
                                     "label": "Author",
                                     "value": [
                                         {
-                                            "text": "PMDCollab / SpriteCollab artists: original Chunsoft material plus fan-made sprites, portraits, emotions, forms and recolours. Each variant's artists are in public/asset-attribution/spritecollab.json"
+                                            "text": "PMDCollab / SpriteCollab artists: original Chunsoft material plus fan-made sprites, portraits, emotions, forms and recolors. Each variant's artists are in public/asset-attribution/spritecollab.json"
                                         }
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "The repository's licence is CC BY-NC 4.0 (attribution, non-commercial). Material that originates in the games stays the rights holders'"
+                                            "text": "The repository's license is CC BY-NC 4.0 (attribution, non-commercial). Material that originates in the games stays the rights holders'"
                                         }
                                     ]
                                 },
@@ -766,7 +766,7 @@ export const CREDITS: CreditsData = {
                                             "text": " ("
                                         },
                                         {
-                                            "text": "licence",
+                                            "text": "license",
                                             "href": "https://github.com/PMDCollab/SpriteCollab/blob/master/LICENSE.md"
                                         },
                                         {
@@ -796,7 +796,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
                                             "text": "PMDODump's tooling is MIT (\"Copyright (c) Audino 2021\"). "
@@ -813,7 +813,7 @@ export const CREDITS: CreditsData = {
                                             "href": "https://github.com/PMDCollab/RawAsset"
                                         },
                                         {
-                                            "text": ", where these categories come from, has no licence file. No per-file record says which of its images are PMDO's own and which are the games' rips, so no reuse licence is established for the art itself. DumpAsset's "
+                                            "text": ", where these categories come from, has no license file. No per-file record says which of its images are PMDO's own and which are the games' rips, so no reuse license is established for the art itself. DumpAsset's "
                                         },
                                         {
                                             "text": "credits",
@@ -835,7 +835,7 @@ export const CREDITS: CreditsData = {
                                             "text": " ("
                                         },
                                         {
-                                            "text": "licence",
+                                            "text": "license",
                                             "href": "https://github.com/audinowho/PMDODump/blob/master/LICENSE"
                                         },
                                         {
@@ -868,10 +868,10 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "The original game's rights holders. No licence: the same status as the PMDO world art above, open under the release-blockers ticket #2026"
+                                            "text": "The original game's rights holders. No license: the same status as the PMDO world art above, open under the release-blockers ticket #2026"
                                         }
                                     ]
                                 },
@@ -901,10 +901,10 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "The original games' rights holders. No licence"
+                                            "text": "The original games' rights holders. No license"
                                         }
                                     ]
                                 },
@@ -934,10 +934,10 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "As PMDO's art above: no reuse licence granted"
+                                            "text": "As PMDO's art above: no reuse license granted"
                                         }
                                     ]
                                 },
@@ -967,10 +967,10 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "As PMDO's art above: no reuse licence granted"
+                                            "text": "As PMDO's art above: no reuse license granted"
                                         }
                                     ]
                                 },
@@ -1000,10 +1000,10 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "The original games' rights holders. No licence"
+                                            "text": "The original games' rights holders. No license"
                                         }
                                     ]
                                 },
@@ -1037,10 +1037,10 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "The original games' rights holders. No licence"
+                                            "text": "The original games' rights holders. No license"
                                         }
                                     ]
                                 },
@@ -1071,10 +1071,10 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
-                                            "text": "APM Music's library licence, which this project does not hold. No licence"
+                                            "text": "APM Music's library license, which this project does not hold. No license"
                                         }
                                     ]
                                 },
@@ -1108,7 +1108,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
                                             "text": "CC BY-SA 3.0; the archive's license.txt and readme.txt ship beside it"
@@ -1142,7 +1142,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
                                             "text": "CC0 1.0 Universal; full text in public/fonts/LICENSE.txt"
@@ -1176,7 +1176,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
                                             "text": "Trademarks and game text, used for a non-commercial fan work"
@@ -1201,7 +1201,7 @@ export const CREDITS: CreditsData = {
                                     ]
                                 },
                                 {
-                                    "label": "Licence or terms",
+                                    "label": "License or terms",
                                     "value": [
                                         {
                                             "text": "Each piece of art shown keeps its own terms"
@@ -1283,7 +1283,7 @@ export const CREDITS: CreditsData = {
                             "text": " (last updated 2025-11-23) give its output to whoever made it and ask for no credit. §1.3: \"You own the copyrights to your creations, permitting usage for both commercial and non-commercial purposes with no need for permission.\" §3.3: \"You retain ownership of any content you create using PixelLab. You are free to use, modify, and distribute the outputs from our tools for any purpose, except for training other models without our explicit permission.\" The terms draw no line between free and subscription output. §4 binds every use to the use restrictions of the "
                         },
                         {
-                            "text": "Open RAIL-M licence",
+                            "text": "Open RAIL-M license",
                             "href": "https://github.com/CompVis/stable-diffusion/blob/main/LICENSE"
                         },
                         {
@@ -1330,7 +1330,7 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
-                                    "text": "Furniture that used to draw a labelled square (aquarium, bed, bookshelf, lamps, paintings, window and 24 more)"
+                                    "text": "Furniture that used to draw a labeled square (aquarium, bed, bookshelf, lamps, paintings, window and 24 more)"
                                 }
                             ],
                             "fields": [
@@ -1787,7 +1787,7 @@ export const CREDITS: CreditsData = {
                     "kind": "text",
                     "text": [
                         {
-                            "text": "Native map renders from Pokémon Mystery Dungeon: Explorers of Sky retain the original game and artwork rights of Nintendo, The Pokémon Company, GAME FREAK, Creatures and Chunsoft. Hosting or uploading a render does not establish original art authorship or a redistribution licence."
+                            "text": "Native map renders from Pokémon Mystery Dungeon: Explorers of Sky retain the original game and artwork rights of Nintendo, The Pokémon Company, GAME FREAK, Creatures and Chunsoft. Hosting or uploading a render does not establish original art authorship or a redistribution license."
                         }
                     ]
                 },
@@ -1816,7 +1816,7 @@ export const CREDITS: CreditsData = {
                             "href": "https://projectpokemon.org/home/gallery/album/908-animated-map-backgrounds-gif/"
                         },
                         {
-                            "text": " credits uploader Parakoopa and warns that animation speed may differ from the game. No original artist or GIF ripper is inferred. The still album was inaccessible when checked on 2026-10-14; its provenance follows the operator-verified catalogue. Per-source filenames, byte hashes, observed item links, exact composited-frame hashes and export delays are recorded in docs/reference/explorers-backgrounds/. These staged additions are pending operator publication; existing credits remain."
+                            "text": " credits uploader Parakoopa and warns that animation speed may differ from the game. No original artist or GIF ripper is inferred. The still album was inaccessible when checked on 2026-10-14; its provenance follows the operator-verified catalog. Per-source filenames, byte hashes, observed item links, exact composited-frame hashes and export delays are recorded in docs/reference/explorers-backgrounds/. These staged additions are pending operator publication; existing credits remain."
                         }
                     ]
                 }

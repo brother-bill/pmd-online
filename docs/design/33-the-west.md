@@ -91,7 +91,7 @@ placeable structure sprite (a "house" the player chooses), and
   `terrain-registry.ts`.)_
 - **House** is a structure sprite placed on the terrain at an authored
   `house` Stations point per camp: the stone dome, the tree-hut, or the
-  plain house, unlocked by tier; the door is the structure's bottom-centre
+  plain house, unlocked by tier; the door is the structure's bottom-center
   cell. Tier 0 keeps the tent (`Tent.Flip`) on the same point.
 - **Yard** is the terrain around the house: the yard grid becomes the
   walkable cells within N tiles of the door instead of a fixed 8×4, capped
@@ -114,7 +114,7 @@ placeable structure sprite (a "house" the player chooses), and
   effects model (petals on garden, snow on snow, fireflies at dusk), the
   day/night tint the square already has.
 - **Visiting** (doc 22 §6) is unchanged in shape: the snapshot gains
-  `terrain` and `house`; the sanitiser clamps both to the registry.
+  `terrain` and `house`; the sanitizer clamps both to the registry.
 
 **What this replaces**: `plot.json`'s painted map, the model homes, the
 interior overlay. The plot signpost, the pond station and the Wares Kecleon
@@ -125,7 +125,7 @@ carry those three points).
 
 - **W5a** ✅ *(2026-09-15)* — Terrain + house + yard: the camp descriptors,
   the deed choice, the structure sprite and door, the yard as door-radius
-  cells, snapshot + sanitiser + contract, the Wares Ground shelf for
+  cells, snapshot + sanitizer + contract, the Wares Ground shelf for
   re-choosing. `plot.json` is gone, and so are its fence runs and its three
   model-home silhouettes (the model homes live on as the offline face of the
   visiting directory, doc 19 §7).
@@ -145,7 +145,7 @@ carry those three points).
     collision, so the player can never overlap the rect inside it. Each map
     gained one `hub` rect laid across the last row the walker can actually
     stand on, with the arrival `spawn` two body-lengths inside — the same
-    repair doc 32 §6 H3 made to `south.json`, generalised.
+    repair doc 32 §6 H3 made to `south.json`, generalized.
   - **`garden`'s `Cutscene_Trigger` was also an obstacle**, sealing the
     gracidea clearing off from the path for good. A trigger rect is not
     scenery; it is dropped from that map's `obstacles` layer (it is still on

@@ -17,7 +17,7 @@ the standard page rail on smaller screens. CDK supplies the modal focus trap and
 restores focus to the opener. Copy is keyed in English, Spanish and Japanese.
 
 Appearances are stored under `profile.settings["accessories:<rosterId>"]` as
-comma-joined catalogue ids. This uses the existing RxDB and cloud-save settings
+comma-joined catalog ids. This uses the existing RxDB and cloud-save settings
 contract, so no database migration is needed. Duplicate species have independent
 looks; evolution and party-slot changes keep the roster identity, and registration
 moves the setting when it replaces a local id with a server id. Old saves default
@@ -31,7 +31,7 @@ current accessories. Saving updates the currently bound leader immediately.
 Only live scene bindings receive updates, and shutdown releases them.
 
 Presence carries a bounded `accessories` string. Both send and receive normalize
-it to known catalogue ids, deduplicate and enforce one item per slot. Missing or
+it to known catalog ids, deduplicate and enforce one item per slot. Missing or
 malformed fields become bare; peers cannot supply asset URLs, pixel art or stats.
 Hub, district/plot and dungeon ghosts apply changes, including removing all items.
 Repeated identical updates reuse the rig. These remain cosmetic presence updates,
@@ -54,7 +54,7 @@ Walk/face in all eight directions and attack in a dungeon. The items follow the
 actual displayed frame, including Idle/Walk or direction fallbacks. A necklace
 is intentionally hidden when facing up, up-left or up-right. All three are
 hidden during Sleep, Faint and Tumble. Unknown ids are ignored; if both hats
-are requested, catalogue order wins. The hook returns the accepted ids.
+are requested, catalog order wins. The hook returns the accepted ids.
 Scene transitions and leader replacement restore the saved appearance; a visual-driver
 replacement preserves the current look. The debug hook does not save its preview.
 Equipping before `PMDAnimationDriver.initSprites()` also works for
@@ -63,7 +63,7 @@ future callers.
 ## What the dots actually contain
 
 `scripts/splitSprites/split_sprites.py`, `extract_offsets` and
-`split_sprite_sheet`, extract nontransparent coloured pixels into
+`split_sprite_sheet`, extract nontransparent colored pixels into
 `<Animation>-Offsets-Data.json`. `PokemonSpriteManager.queueAnimationFiles` already
 loads that JSON beside each role-scoped animation and shadow atlas; the new
 renderer does not load the debug Offsets image atlas.
@@ -71,13 +71,13 @@ renderer does not load the debug Offsets image atlas.
 | Marker | Extractor's meaning | Available data |
 | --- | --- | --- |
 | black | head | array of `{x,y}` pixels per frame |
-| green | body centre | same |
+| green | body center | same |
 | red | left hand | same |
 | blue | right hand | same |
 
 Coordinates are in the original, **untrimmed** animation cell, not in the
 packed atlas rectangle or relative to the ground. Multiple pixels of one
-colour are averaged to a centroid. Missing/empty markers hide the attachment;
+color are averaged to a centroid. Missing/empty markers hide the attachment;
 there is no guessed anchor or stale previous position.
 
 Rows have explicit numeric `direction` ids: 0 down, 1 down-right, 2 right,
@@ -95,7 +95,7 @@ It has eight rows × four frames. It confirms the repo extractor's contract;
 it does **not** establish complete or accurate markers for every species.
 
 The data gives no foot, neck, crown-of-head or ear anchor, no bone orientation,
-no surface width, no limb identity beyond the colour convention, and no
+no surface width, no limb identity beyond the color convention, and no
 per-pixel depth/occlusion mask. A head-to-body vector is not a reliable tilt:
 in Pikachu's right-facing walk it mostly measures the muzzle's horizontal
 projection. We therefore use authored rotation, not an inferred skeleton.

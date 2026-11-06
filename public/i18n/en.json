@@ -303,7 +303,7 @@
             }
         },
         "under_level": {
-            "title": "Enter {{place}} under-levelled?",
+            "title": "Enter {{place}} under-leveled?",
             "go": "Enter anyway",
             "back": "Not yet"
         },
@@ -2563,7 +2563,7 @@
                     "2": "It went up toward the Spine of the Sky. Sky Tower. …I think we're supposed to follow it."
                 },
                 "hero": {
-                    "1": "I think the sky just did couples counselling."
+                    "1": "I think the sky just did couples counseling."
                 }
             },
             "well": {
@@ -2651,7 +2651,7 @@
                         "1": "A lantern is a decision. I wrote the same thing he did. Don't tell him."
                     },
                     "persian": {
-                        "1": "Everything the town forgot, itemised and alphabetical. …Yes. I thought of that myself."
+                        "1": "Everything the town forgot, itemized and alphabetical. …Yes. I thought of that myself."
                     },
                     "chansey": {
                         "1": "Form 9-L, dear. One lantern per resident. I've kept a carbon copy for the pond."
@@ -3367,7 +3367,7 @@
                 "fail": "The withdrawal did not go through. Nothing left the vault."
             },
             "vault": {
-                "locked": "Committed: listed or parcelled",
+                "locked": "Committed: listed or parceled",
                 "ready": "Ready to withdraw",
                 "frozen": "Pelipper slides the trading book out of reach. \"Account is under review. You can look, and you can withdraw what is yours. No trading until it is settled.\""
             },
@@ -4700,7 +4700,7 @@
                 },
                 "settled": {
                     "1": "The lamp by the door is lit. That is all a house is, really.",
-                    "2": "It rained last night and none of it came in. Marvellous."
+                    "2": "It rained last night and none of it came in. Marvelous."
                 },
                 "restless": {
                     "1": "Are we going out? We could go out. I have been practicing standing near doors.",
@@ -4870,7 +4870,7 @@
                 "model": {
                     "intro": "Three neighbors. They have always been here, and their doors have never been locked.",
                     "bidoof": "Bought as an investment. Nobody has explained what the investment is.",
-                    "chansey": "Filed, labelled, and swept. There is tea laid out for somebody.",
+                    "chansey": "Filed, labeled, and swept. There is tea laid out for somebody.",
                     "boarded": "Boarded up and gray. Somebody lived here. The sign has no name left on it."
                 },
                 "visibility": {
@@ -9050,7 +9050,7 @@
             "beasts-crater-rescue": {
                 "intro": {
                     "1": "Growlithe: \"Grandpa went to see where the flame beast slept, and hasn't come back!\"",
-                    "2": "Growlithe: \"The crater still smoulders. Please, bring him home!\""
+                    "2": "Growlithe: \"The crater still smolders. Please, bring him home!\""
                 },
                 "outro": {
                     "1": "Arcanine: \"Hrmph. I was FINE. …But the young ones did well to send you.\"",
@@ -9087,7 +9087,7 @@
             },
             "regi-cipher-steel": {
                 "intro": {
-                    "1": "Baltoy: \"A thief is chiselling the steel chamber's dot-script off the walls to SELL it!\"",
+                    "1": "Baltoy: \"A thief is chiseling the steel chamber's dot-script off the walls to SELL it!\"",
                     "2": "Baltoy: \"Stop them before the third line is lost forever!\""
                 },
                 "outro": {
@@ -10398,7 +10398,7 @@
             "latios": {
                 "first": {
                     "intro": {
-                        "1": "The summit of the Northern Range is grey. Not snow grey. Forgetting grey. In the middle of it, Latios, holding it back.",
+                        "1": "The summit of the Northern Range is gray. Not snow gray. Forgetting gray. In the middle of it, Latios, holding it back.",
                         "2": "Don't come in. If I stop thinking about this mountain, it's gone.",
                         "3": "Every rock. Every path. I'm remembering all of it at once, so it stays.",
                         "4": "And if you don't stop, you're gone.",
@@ -10419,7 +10419,7 @@
                         "come": "Together, then. Don't you dare hold back, brother."
                     },
                     "outro": {
-                        "1": "The hold breaks. The grey lifts off the summit like mist, and the mountain is there underneath it, every rock.",
+                        "1": "The hold breaks. The gray lifts off the summit like mist, and the mountain is there underneath it, every rock.",
                         "2": "…It's still here. I let go, and it's still here.",
                         "come": {
                             "1": "You let go! You finally let go!",
@@ -10530,7 +10530,7 @@
                     "reward": "Kyogre leaves a few coins in a tide pool, and sinks… (1,000 Poké)",
                     "after": {
                         "1": "The sea goes quiet. Only the sea, though. Inland, the ground is still grumbling.",
-                        "both": "The sea goes quiet. So does the ground, far inland. At the Sealed Coast, the sky turns a colour nobody has a name for."
+                        "both": "The sea goes quiet. So does the ground, far inland. At the Sealed Coast, the sky turns a color nobody has a name for."
                     }
                 },
                 "revisit": {
@@ -10625,7 +10625,7 @@
                     "reward": "Groudon kicks a few coins out of the cooling rock… (1,000 Poké)",
                     "after": {
                         "1": "Somewhere out at sea, thunder answers the rumble. They are still at it.",
-                        "both": "The ground goes still. So does the sea, far out. At the Sealed Coast, the sky turns a colour nobody has a name for."
+                        "both": "The ground goes still. So does the sea, far out. At the Sealed Coast, the sky turns a color nobody has a name for."
                     }
                 },
                 "revisit": {
@@ -11251,7 +11251,7 @@
             "giratina": {
                 "first": {
                     "intro": {
-                        "0": "The world turns over. Not grey: inverted, the colours wrong, the floor a wall. Things hang in the air on nothing: a kite, a teapot, a swing, a festival lantern from a festival nobody remembers.",
+                        "0": "The world turns over. Not gray: inverted, the colors wrong, the floor a wall. Things hang in the air on nothing: a kite, a teapot, a swing, a festival lantern from a festival nobody remembers.",
                         "1": "(a roar played backwards) …You walked in the right way up. Nobody does that.",
                         "2": "Wipe your feet. Everything in here is somebody's last thing.",
                         "3": "What is this place?",
@@ -11522,7 +11522,7 @@
                         "1": "(a low laugh, like thunder a long way off) Oh. Visitors. I wasn't expecting… no, I was. I just didn't expect to be pleased.",
                         "2": "Sit. Look up. Everyone looks at me. I'm the least interesting thing up here.",
                         "3": "The night sky over the ruins is full of lights, and each light, close enough, is the round mouth of a well, lit from inside.",
-                        "4": "Every light is a well somebody leaned over. And every one of them, somebody answered. I didn't make those. That's my favourite thing about them.",
+                        "4": "Every light is a well somebody leaned over. And every one of them, somebody answered. I didn't make those. That's my favorite thing about them.",
                         "5": "I count them sometimes. I lose count on purpose. It's nicer not to know the number.",
                         "6": "Did you call me?",
                         "7": "Me? (the thunder laugh) No. I don't call anybody. People think I do. It's very flattering and completely wrong.",
@@ -12163,7 +12163,7 @@
                 "22": "(the bell held tight) I've decided.",
                 "open": {
                     "1": "Nib leads you through the back lanes, by day this time, to a door behind the old mill.",
-                    "2": "Inside: shelves, floor to ceiling. Every stolen thing, and every one labelled in Nib's round handwriting."
+                    "2": "Inside: shelves, floor to ceiling. Every stolen thing, and every one labeled in Nib's round handwriting."
                 },
                 "label": {
                     "1": "LATIAS. HER BROTHER'S. KEEP DRY.",
@@ -12197,7 +12197,7 @@
             },
             "soul-dew": {
                 "open": {
-                    "1": "You carry the Soul Dew to the café, wrapped in a cloth Nib labelled KEEP DRY."
+                    "1": "You carry the Soul Dew to the café, wrapped in a cloth Nib labeled KEEP DRY."
                 },
                 "stay": {
                     "0": "Latias is at her usual table with the second cup poured, and Latios is in the chair this time.",
@@ -13298,7 +13298,7 @@
             },
             "lost-and-found": {
                 "0": "The hoard's outer room: shelves like the Rascals' stash, with no labels at all.",
-                "1": "On them: a mountain's song, a frozen note hanging in the air. Alakazam's map-pen, dry. A shell with the rest of an M scratched on it. A sign reading EVENSONG, HOME OF THE EVENING SONG. And an empty hook, labelled in nobody's handwriting: THE BELL. Chime is here, bound, keeping the shelves.",
+                "1": "On them: a mountain's song, a frozen note hanging in the air. Alakazam's map-pen, dry. A shell with the rest of an M scratched on it. A sign reading EVENSONG, HOME OF THE EVENING SONG. And an empty hook, labeled in nobody's handwriting: THE BELL. Chime is here, bound, keeping the shelves.",
                 "2": "(no chime at all) One, two. Good.",
                 "3": "It's lonely down there. It's always been lonely down there. Go on.",
                 "4": "Why are you helping?",

@@ -106,7 +106,7 @@ cancel them when you resolve the PR by hand.
 - `scripts/sheet/sheet.py` — icon/objects/bg/beam splitter (byte-identical
   PNG copy + atlas JSON + manifest); wired into `pipeline/bin/ingest.sh`;
   `custom/Object/` is merged into `objects/`.
-- `scripts/sheet/pixelize.py` — AI render → gridded/palettised/outlined
+- `scripts/sheet/pixelize.py` — AI render → gridded/palettized/outlined
   sheet; `custom/PROMPTS.md` has the Retro Diffusion / PixelLab / Midjourney
   templates and the loop (inbox → pixelize → ingest → serve-staging +
   `?assets=http://localhost:8788&debug` → F3 gallery → upload).

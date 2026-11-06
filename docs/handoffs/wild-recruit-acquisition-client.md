@@ -50,7 +50,7 @@ is today.
 - i18n: `story.register.acquisition.*`, with a line for each of the 15
   contract codes plus `unknown`, in en/es/ja.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Binding is strict.** An entry is sealed only when its id and
   `acquisitionKey` are the grant's, and its species, coat and gender equal

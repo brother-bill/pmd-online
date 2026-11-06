@@ -24,7 +24,7 @@ records. `growHomeRooms` upgrades those existing records:
 - Shift interior furniture horizontally by the change in the door column.
   Keep vertical coordinates unchanged: wall art stays on row zero, surface
   items stay on their hosts, and the old entrance opens onto the added floor.
-- Shift yard placements with the yard centre so their world positions stay
+- Shift yard placements with the yard center so their world positions stay
   fixed while the owned radius grows.
 - Preserve instance IDs, rotations, flower state, swatches and unknown fields.
 

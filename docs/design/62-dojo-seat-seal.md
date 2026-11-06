@@ -104,7 +104,7 @@ time it may be down. So the binding goes into the attestation itself, as a
   `PMD_REGISTRY_PUBLIC_KEY` and api-time's `PMD_REGISTRY_PRIVATE_KEY`. Until
   an operator fills them in, every check returns `no-key` and **all PvP seats
   refuse**: shipping this gate closes production sparring until the key
-  lands. That is the intended behaviour, not a regression to work around. No
+  lands. That is the intended behavior, not a regression to work around. No
   lane generates, reads or commits a key; specs use ephemeral keys through
   `REGISTRY_ATTESTATION_PUBLIC_KEY`.
 
@@ -140,7 +140,7 @@ A receiver accepts a seal from `from` only if **all** of these hold:
 
 **Self-check.** Before a seat is offered at all, our own client runs the same
 four checks against its own seal, plus one more: **the selected roster entry,
-read now, still produces the declared mirror**. A Pokémon that levelled,
+read now, still produces the declared mirror**. A Pokémon that leveled,
 learned a move, evolved or changed its held item since the last synced save no
 longer matches its signed row. That is a self-refusal (§7), and it is never
 covered up by quietly fielding the old snapshot.
@@ -257,7 +257,7 @@ fighters (§9, lane 6).
 
 ## §7 Player-facing faces
 
-Behaviour (decided here, implementation lanes may collapse the keys):
+Behavior (decided here, implementation lanes may collapse the keys):
 
 | State | Line |
 |---|---|
@@ -489,7 +489,7 @@ All three use contracts' `canonicalJson` / `canonicalHash` (SHA-256, lowercase
 hex).
 
 ```
-attRef     = hex(sha256(base64decode(att.payload)))          // the signed bytes, not a re-serialisation
+attRef     = hex(sha256(base64decode(att.payload)))          // the signed bytes, not a re-serialization
 declDigest = canonicalHash(decl)                              // decl exactly as sent
 proofBytes = utf8(canonicalJson({ ctx: 'pmd-dojo-seat/1', peer, n, att: attRef, decl: declDigest }))
 proof      = Ed25519.sign(devicePrivateKey, proofBytes)
@@ -513,7 +513,7 @@ proof      = Ed25519.sign(devicePrivateKey, proofBytes)
 | D ↔ the signed row | api-time | row `id/species/dexNo/shiny` equal; `mirrorHash === canonicalHash(D.mirror)`, non-null |
 
 Read together, a verified seal says exactly this: "the device that account U
-registered in the last 24 h is, in this lobby, the peer labelled P, and fields
+registered in the last 24 h is, in this lobby, the peer labeled P, and fields
 the row the server last synced as D."
 
 What a seal does **not** cover:

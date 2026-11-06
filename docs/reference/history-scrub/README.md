@@ -36,7 +36,7 @@ password word everywhere: a global literal replacement would corrupt locale
 text. It also removes private home paths. Inspect commit/tag messages
 privately for any other occurrences and include precise expressions before
 this one pass. Keep today's gate and digest unchanged. Do not rewrite the
-superproject history. Keep the new Pixel Operator font/licence, restaurant
+superproject history. Keep the new Pixel Operator font/license, restaurant
 pipeline sidecars and all lighting/home-editor evidence.
 
 ## Verification before publication
@@ -90,8 +90,8 @@ alone does not purge those refs. No visibility change is part of this worker's t
 ## External communication safeguard — 2026-10-14
 
 The owner requires approval of the exact destination and text before any
-public comment, issue, review, email/social message, licence outreach or
+public comment, issue, review, email/social message, license outreach or
 GitHub Support contact from the owner's account. Read-only research and
 authorized development PR creation/editing remain allowed. Audino's reply
-is recorded in `../../asset-attribution.md`; no public acknowledgement or
+is recorded in `../../asset-attribution.md`; no public acknowledgment or
 new outreach is authorized by this runbook.

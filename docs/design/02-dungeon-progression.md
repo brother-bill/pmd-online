@@ -36,7 +36,7 @@ main quest" framing is superseded by the owner's 2026-11-03 decision below.
   and story quests).
 - **Every dungeon is N regular floors + a boss floor.** _Was a flat 5, then
   `5 + 5 × ⌊(index − 1) / 5⌋` (to 100); since 2026-10-26 N is **authored per
-  dungeon** in `DUNGEON_FLOORS` (`dungeon-registry.ts`), modelled on PMD's own
+  dungeon** in `DUNGEON_FLOORS` (`dungeon-registry.ts`), modeled on PMD's own
   lengths: Act 1 runs 3 → 10 regular floors (Tiny Woods 4F to Surrounded Sea
   11F, boss included), every dungeon through Act 4 (D1–55, just over half)
   is under 30F, and Acts 5–8 climb to Silent Chasm's 99F. The rules are
@@ -105,7 +105,7 @@ Enemy stats come from `@pkmn/data` at `enemyLevel`; the balance layer
 **The under-level warning is the level range itself** (2026-09-14). A gate
 row shows `Lv. min–max · Boss Lv. boss` from the functions above, and that
 is the whole of it. The row used to add a derived chip — "In range" /
-"Under-levelled", the party's average against `enemyLevel(1)` minus a
+"Under-leveled", the party's average against `enemyLevel(1)` minus a
 `BALANCE.underLevelWarningMargin` — which was display-only (nothing gated,
 sorted or filtered on it), cost a third stacked line in a row that could not
 hold three, and carried an `aria-label` that replaced the button's visible
@@ -169,7 +169,7 @@ its own levels) rather than on every row of a 104-entry list.
   build), counts as not cleared; a late joiner is capped by their own record
   and does not re-cap the members already inside. A resume asks again —
   `PmdRunState` keeps no cap. The host's mirror of a teammate is rebuilt
-  from the owner's presence beat (level, HP, attack/defence), so
+  from the owner's presence beat (level, HP, attack/defense), so
   host-authoritative combat sees the capped body. Rescue runs are
   expeditions and follow the same rule.
 - **Other rules still govern.** The Pit (Lv 5 copies), raids and dojo bouts
@@ -396,6 +396,6 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 
 - [x] `dungeon-registry.ts` with all 104 entries + derived DL helpers
 - [x] Generator consumes registry (floors, spawn table, weather, boss floor hook)
-- [x] ~~Linear unlock chain~~ read from save data; dungeon-select lists unlocked dungeons with recommended level — shipped, then **superseded**: unlocking is `Gate` predicates and the screen is region-grouped (doc 21, #213). The "recommended level" chip was deliberately removed in favour of the level range itself (see the 2026-09-14 note above)
+- [x] ~~Linear unlock chain~~ read from save data; dungeon-select lists unlocked dungeons with recommended level — shipped, then **superseded**: unlocking is `Gate` predicates and the screen is region-grouped (doc 21, #213). The "recommended level" chip was deliberately removed in favor of the level range itself (see the 2026-09-14 note above)
 - [x] Spawn-table generation script + coverage assertion
 - [x] Registry/CDN/sprite validation script in CI

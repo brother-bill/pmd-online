@@ -11,11 +11,11 @@ Published PR851 history is preserved: merged `origin/main` at
 painting and audio provenance alongside the researched DumpAsset caveat.
 The three recovery snapshots contain only already-retained app gitlinks.
 
-### Behaviour (decided)
+### Behavior (decided)
 
 - Production password gate and digest stay unchanged.
 - Ship the unmodified CC0 Pixel Operator regular face under the existing
-  `Pokemon-MD` family alias. Full licence and download/hash provenance ship
+  `Pokemon-MD` family alias. Full license and download/hash provenance ship
   beside it. Remove the FontStruct font from the current tree.
 - Actual hhea and OS/2 typo metrics are 1300 / -300 / 72 over 1600,
   with USE_TYPO_METRICS set: **1.045 em**, correcting the earlier candidate
@@ -68,7 +68,7 @@ work after the final combined gate and a drained fleet/merge-publication freeze.
 Keep private backups, prove the rewritten main tree is unchanged, repair the
 superproject pointer normally, and verify clone recovery. GitHub Support
 submission requires the owner's approval of the exact destination and text;
-no Audino reply or acknowledgement is authorized. The owner's deployment and
+no Audino reply or acknowledgment is authorized. The owner's deployment and
 shared-metadata publication hold remains in force.
 
 ### Historical worker validation — job 2928
@@ -122,24 +122,24 @@ in the scrub because it costs nothing there.
 - `docs/reference/history-scrub/scrub-expressions.txt`: the `--replace-text`
   file for item 5.
 - `THIRD_PARTY_NOTICES.md`: two rows corrected to match what upstream says
-  (item 3's DumpAsset licence and item 2's licence clauses), and
+  (item 3's DumpAsset license and item 2's license clauses), and
   `credits.generated.ts` regenerated from it (`validate:credits` passes).
 
 That was the research-only stage; the source implementation above now changes the font and removes approved media.
 
 ---
 
-## 2. Font licence: recommend REPLACE
+## 2. Font license: recommend REPLACE
 
 **What the file says.** `public/fonts/PKMN-Mystery-Dungeon.ttf`, name table:
 copyright "Copyright David Fens 2013", designer "David Fens", description
-"“PKMN Mystery Dungeon” was built with FontStruct", licence description
-"FontStruct Non-Commercial License", licence URL empty, designer URL
+"“PKMN Mystery Dungeon” was built with FontStruct", license description
+"FontStruct Non-Commercial License", license URL empty, designer URL
 `http://fontstruct.com/fontstructions/show/877600`. It has 80 glyphs. It
 lacks `/ á í ó ú ñ ¿ ¡ × ·`; of the accented letters it has only `é`.
 
-**Which licence that is.** It is FontStruct's own EULA, not Creative
-Commons. FontStruct's licence chart, linked from
+**Which license that is.** It is FontStruct's own EULA, not Creative
+Commons. FontStruct's license chart, linked from
 <https://fontstruct.com/faq/5/licensing_legal_questions/an_overview_of_licensing>,
 gives "FontStruct Non-commercial" a row of its own (redistribute: no;
 commercial use: no). The CC BY-NC rows are separate. FontStruct's
@@ -171,12 +171,12 @@ and the §2.3 and §2.6 sentences were re-fetched from that page to check them:
 public Work to credit the designer, the font's title and its source URI.
 There is no share-alike term.
 
-The font's own page (`/fontstructions/show/877600`) and its licence page
+The font's own page (`/fontstructions/show/877600`) and its license page
 both redirect to a sign-in, and the Wayback Machine was down (429, then
 503). The designer's own note on the page is therefore unread. The font is
-dated 2013, after FontStruct introduced this licence in July 2013.
+dated 2013, after FontStruct introduced this license in July 2013.
 
-**Why replace.** The licence forbids the two things the game does. Keeping
+**Why replace.** The license forbids the two things the game does. Keeping
 the `.ttf` in a public repository breaks §2.3. Serving it from `/fonts/` for
 the browser to render breaks §2.6. Moving it to the CDN is still §2.6. Being
 non-commercial does not help, and neither does a credit in the notices,
@@ -187,7 +187,7 @@ the sign-in.
 
 **Candidate: Pixel Operator** (regular, `PixelOperator.ttf`, version
 2018.10.04-1) by Jayvee Enaguas (HarvettFox96).
-- Licence: **CC0 1.0 Universal**. The bundled `LICENSE.txt` says so, and so
+- License: **CC0 1.0 Universal**. The bundled `LICENSE.txt` says so, and so
   does the font's name table (ID 13 "Creative Commons Zero (CC0) 1.0").
 - Source: <https://www.dafont.com/pixel-operator.font>. The download's sha256
   starts `8d805274eaf2` (full value under "For the follow-up job" below).
@@ -237,7 +237,7 @@ and third-party rights are recorded in `../asset-attribution.md`.
   as tooling: "This repository contains only code that builds the data used
   in PMDO … DumpAsset: Contains the full asset data for PMDO. RawAsset:
   Contains unconverted graphics."
-- **DumpAsset** (`7e04e2ae`) has no root `LICENSE`, so GitHub's licence API
+- **DumpAsset** (`7e04e2ae`) has no root `LICENSE`, so GitHub's license API
   returns 404. But [`Licenses/LICENSE`](https://github.com/audinowho/DumpAsset/blob/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Licenses/LICENSE)
   exists, and the 2026-10-12 inventory missed it. It reads: "Pokémon Mystery
   Dungeon: Origins / Software Copyright Audino 2021 / This software is
@@ -257,7 +257,7 @@ and third-party rights are recorded in `../asset-attribution.md`.
   `spritebot_credits.txt` is in both RawAsset (280 lines) and DumpAsset (264
   lines). It is a three-column artist directory with the header
   "Name	Discord	Contact" (first rows: CHUNSOFT, Audino), and contains no
-  licence text.
+  license text.
 - **SpriteCollab's** `spritebot_credits.txt` is different. It opens: "All
   custom graphics not originating from official PMD games are licensed under
   Attribution-NonCommercial 4.0 International". It covers sprites and
@@ -293,7 +293,7 @@ PMDO's own art from rips of the games.
 | `sound/menu/{Select,Confirm,Cancel,Speak}.ogg`, `sound/fanfare/{Item,NewArea}.ogg` | Byte-identical to DumpAsset `Content/Sound/…` | Yes (copies; the underlying author is unknown) |
 | `sound/battle/*.ogg` (~759), including the 9 café stand-ins | "PMDODump rip", DumpAsset `Content/Sound/Battle/` | Yes |
 | `feature/hub-world/5327.png` (the square), `ui/menu-border/MenuBorder-0.png`, `feature/main-menu/1-6.png`, `feature/personality-quiz/*.png` | Not recorded | Unknown (the square is in PMDO's style) |
-| `sprites/`, `portraits/` | SpriteCollab, CC BY-NC 4.0 | No (separate repo and licence) |
+| `sprites/`, `portraits/` | SpriteCollab, CC BY-NC 4.0 | No (separate repo and license) |
 | `sound/{explorers_of_sky,rescue_team_dx,blue_rescue_team}/`, quiz music | Soundtrack rips | No (the games' rights holders) |
 
 Sources: `docs/asset-pipeline.md:17-23`, `public/asset-attribution/manual.json`
@@ -315,7 +315,7 @@ request. And ask Audino (GitHub, or the PMDO Discord) in writing whether
 PMDO's art may be reused in a non-commercial fan game, and which of it is
 theirs to grant. The alternative is to hold the beta until an answer comes,
 and nothing promises one. The notices now state the DumpAsset grant
-accurately (it had said there was no licence file).
+accurately (it had said there was no license file).
 
 ## 4. The CDN stamp's absolute `root`: fix prepared
 

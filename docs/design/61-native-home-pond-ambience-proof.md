@@ -22,7 +22,7 @@ source PNG, manifest or registry changes are involved.
 The source files remain under `docs/reference/zone-paintings/staging/feature/zone/`.
 Their import provenance belongs to that directory's existing manifest and
 README. These sidecars introduce no replacement painting and no new artwork
-licence claim.
+license claim.
 
 ## 2. What moves
 
@@ -55,22 +55,22 @@ narrow gaps stay untouched. These stay static:
 The home's house ground lies outside the selected interiors on both maps.
 
 Turtle's 42 connected reflection and highlight components, in its four painted
-feature colours, are each wholly animated or wholly static. The northeast ring
+feature colors, are each wholly animated or wholly static. The northeast ring
 (x 348–363, y 170–181) is whole inside `north-east-pond`. Eight components that
 an earlier candidate split are excluded whole by bounded polygon cuts.
 
 ## 3. Still-water compositing
 
 Main's still baker (f360c03f8) composites a translucent highlight over the
-painting's own colour, at the shared still alpha (`zoneAmbience.water.opacity`,
+painting's own color, at the shared still alpha (`zoneAmbience.water.opacity`,
 0.22). Still crests share world phase across regions. The opaque regional-mean
-recolour that showed angular blocks in Turtle's first browser run no longer
+recolor that showed angular blocks in Turtle's first browser run no longer
 exists.
 
 These conservative masks leave painted water outside them. So a crest that
-reaches a mask edge stops against static water of the same colour. Measured on
+reaches a mask edge stops against static water of the same color. Measured on
 the decoded paintings over all 16 phases, the largest composited difference
-between 4-adjacent animated and static pixels of identical native colour is:
+between 4-adjacent animated and static pixels of identical native color is:
 
 | Zone | Shared still alpha only | With sidecar still `opacity` |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ checks:
   no pixel has two owners;
 - the whole northeast ring and component ownership;
 - transparent holes, changing baked frames, atlas limits and biome headroom;
-- that every composited pixel only lifts its native colour, within the
+- that every composited pixel only lifts its native color, within the
   translucent bound. This fails on the old opaque baker, with 632,983 Peanut
   and 538,129 Turtle violations.
 

@@ -74,7 +74,7 @@ offered, and saves carry `revision` 0 on both sides, as they do today.
 - i18n: `story.gift.*` and `transfer.sync.adopted` / `startedOver`, in
   en/es/ja.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **A gift arrives in storage, never the party**, as a Trade Post withdrawal
   and a brobot arrival do. The success line names Kangaskhan Storage.

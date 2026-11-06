@@ -98,7 +98,7 @@ ours:
   your own party is), so the reveal is the red dots and only those.
 - **Traps — no.** Those are **Goggle Specs** in the source game, a separate
   item. Folding trap sight into this pair would spend a design slot the
-  catalogue pass still needs and make the strongest held item in the game
+  catalog pass still needs and make the strongest held item in the game
   strictly stronger for no reason.
 - **Stairs — no, and this one is ours rather than PMD's.** The hidden
   staircase (doc 30 §1.3) only enters `minimapStairs` once the player has
@@ -115,7 +115,7 @@ threads the answer into a single visibility predicate,
 `if (hasXray)` anywhere in the drawing code, and no second drawing pass.
 
 A revealed marker is drawn **identically** to a walked-to one. That is
-deliberate: a new colour for "revealed" would encode a state in colour alone
+deliberate: a new color for "revealed" would encode a state in color alone
 (1.4.1), and the honest signal is that the map simply shows more. The state
 itself — the Specs are on — is stated in **text** beside the map
 (`story.dungeon.specs.xray-active`, `role="status"`), because a canvas has no
@@ -152,19 +152,19 @@ untouched, and this is the dungeon only.
 **Both items are shop-only.** Neither is in `FLOOR_LOOT_POOL`, because that
 array is indexed by a seeded draw: adding a row silently re-rolls every
 existing floor seed in the game. Whether the Specs should also drop is the
-catalogue pass's call, made deliberately rather than as a side effect.
+catalog pass's call, made deliberately rather than as a side effect.
 
 ### The switch
 
 `BALANCE.dungeonZoomRequiresSpecs` (ships `true`). It is read in exactly one
 place — `canZoomDungeon(heldItemId)` in `item-registry.ts` — and every zoom
 route in the dungeon asks that one predicate. Flipping it to `false` restores
-the pre-2026-09-20 behaviour exactly: everyone zooms, and the Specs grant
+the pre-2026-09-20 behavior exactly: everyone zooms, and the Specs grant
 something already free rather than something broken.
 
 ### Every route the gate covers
 
-| Route | Where | Behaviour when locked |
+| Route | Where | Behavior when locked |
 |---|---|---|
 | Mouse wheel | `dungeon.scene.ts` `input.on('wheel')` | refused, banner |
 | Two-finger pinch (touch) | the scene's per-frame `update` listener | refused, banner |
@@ -189,7 +189,7 @@ why a dead control has to say why. Throttled by
 `BALANCE.dungeonZoomRefusalCooldownMs`, because a wheel arrives in bursts and
 a pinch fires every frame.
 
-## §3.9 The catalogue pass (2026-09-20)
+## §3.9 The catalog pass (2026-09-20)
 
 The owner's ask was "all the items" from Serebii's Explorers of Sky list, as
 dungeon drops, rewards and quest payouts. This pass added **42 rows** and
@@ -209,7 +209,7 @@ FLOOR_LOOT_POOL[Math.floor(gameplayRng() * FLOOR_LOOT_POOL.length)]
 So adding a row changes the array's length *and* its index mapping, and
 **every existing floor seed in the game draws different items**. The owner
 made that call knowingly: the new consumables carry `floorLoot`, because a
-catalogue you can only buy is a shop and not a dungeon. The two Specs stay
+catalog you can only buy is a shop and not a dungeon. The two Specs stay
 off it (§3.7–§3.8) — that decision was theirs to make, and they stay shop-only
 so the reasoning in those sections still reads true.
 
@@ -228,7 +228,7 @@ than pinned literals. The fixture that *does* move is
 | Orbs | Slumber, All-Protect | room effects `sleep-foes`, `team-protect` |
 | Held | Persim Band, Twist Band, Pierce Band | `held.thrownPierce` |
 | Throwables | Geo Pebble, Golden Thorn | — (the two ENDS of the ammo ladder) |
-| TMs | 28 more, 38 in total | — (generated from `TM_LIST`; the disc colour is now the damage class) |
+| TMs | 28 more, 38 in total | — (generated from `TM_LIST`; the disc color is now the damage class) |
 
 `stat-stage` uses `CombatResolver.applyStatStageDeltas`, so an item moves a
 stage exactly the way a move does — same 0–20 clamp, same log lines, same
@@ -251,7 +251,7 @@ host's AI kept hitting at full strength.
   leader); `context.warpEntity` only warps to a random walkable tile.
 - **Trapbust / Trawl / Mug / Scanner Orbs.** The handler's `dungeonState`
   hook can read one tile's item and write one tile's item; none of these can
-  be honoured with that.
+  be honored with that.
 - **Weather orbs.** `TurnEngineContext` exposes `getWeather()` and no setter.
 - **Huge Apple, Golden Apple.** Max belly is 100 and the Big Apple already
   restores 100, so both would be an existing item at a higher price. The
@@ -259,7 +259,7 @@ host's AI kept hitting at full strength.
   with `setMaxBelly`, which the Survivalist IQ skill recomputes on every
   leader swap.
 - **Treasure boxes** (Deluxe/Gorgeous). They need a bag category of their
-  own, and the wiki's catalogue assertion requires every non-furniture item
+  own, and the wiki's catalog assertion requires every non-furniture item
   to sit in exactly one of its five tables — so a `box` category is a wiki
   change, not an item change. Explorers' boxes are also an appraisal-station
   feature, and there is no Xatu here.

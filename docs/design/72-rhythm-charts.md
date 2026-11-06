@@ -1,7 +1,7 @@
 # 72: Stadium rhythm charts, timing and the dance floor
 
 _Provenance: written 2026-11-04 in a direct polish lane (owner request: better
-UI, centred arrows, timing that matches the song, beat maps from real audio
+UI, centered arrows, timing that matches the song, beat maps from real audio
 analysis, a format for future songs, the song name on screen, friends who can
 shake each other's screen). Supersedes the beatmap format in
 [doc 26 §10.2](26-minigames.md); the rest of doc 26 §10 (scoring, payout,
@@ -13,7 +13,7 @@ sync, the lobby) stands._
 
 1. The audio file: mp3, ogg or wav. The whole song, as players will hear it.
 2. The title players should see (for example "Stadium Rave").
-3. The credit line: artist, source and licence, for example
+3. The credit line: artist, source and license, for example
    `"Stadium Rave A" by Mark Governor (APM Music)`.
 
 That is all. Everything below is the agent's work, and the commands are here
@@ -72,7 +72,7 @@ which reports every problem with its path rather than the first one.
 | `format`, `version` | `"pmd-rhythm-chart"`, `2`. A file without `format` is read as the old v1 shape. |
 | `id` | kebab-case, equal to the file name. |
 | `title`, `titleKey?` | What players see; `titleKey` (a `story.*` key) wins when present. |
-| `credit` | Artist, source, licence. Shown on the title card. Required. |
+| `credit` | Artist, source, license. Shown on the title card. Required. |
 | `audio` | `track` (MusicService id, `<game>/<slug>`), `durationMs`, `sha256?` of the file the chart was cut from. |
 | `timing` | `bpm`, `offsetMs` (beat 0), `beatsPerBar`, `downbeatBeat?`, `tempoChanges: [{ atMs, bpm }]` (empty for one tempo). `beatTimeMs(timing, beat)` reads it, piecewise. |
 | `playableMs?` | How much of the song a run plays (the run cap still applies). |
@@ -110,7 +110,7 @@ change, not a format change.
    otherwise the song keeps one tempo.
 4. **Bars and sections.** The downbeat is the phase where chroma changes
    and the low band peak; sections come from `librosa.segment.agglomerative`,
-   snapped to 4-bar boundaries, labelled by energy relative to the median
+   snapped to 4-bar boundaries, labeled by energy relative to the median
    piece.
 5. **Notes.** Per difficulty, beat slots (every 1, 2 or 4 beats by section)
    keep a note when the onset strength there clears the difficulty's
@@ -180,21 +180,21 @@ What used to make the song feel off, and what replaced it
 `RhythmHighwayComponent` and `RhythmArrowComponent` (overlays/rhythm/):
 
 - **Arrows are vector art**: one chunky arrow in a 100×100 box (ink outline,
-  lane-coloured body, light and shade halves, a glint), turned per lane. The
+  lane-colored body, light and shade halves, a glint), turned per lane. The
   same arrow is the note, the receptor (a dark socket ringed in the lane
-  colour, filled in while pressed), the legend and the friends' previews.
-- **Exact centring.** Each lane holds its receptor and its notes; both are
+  color, filled in while pressed), the legend and the friends' previews.
+- **Exact centering.** Each lane holds its receptor and its notes; both are
   placed at `left: 50%` and at their fraction of the lane's height
   (`RHYTHM_HIT_FRACTION`, 0.794), translated by half their own size, and the
   arrow's size is a share of the lane (`min(72cqw, 22cqh, 104px)`). A note at
-  progress 1 is on the receptor's centre to the pixel at any size. The hit
+  progress 1 is on the receptor's center to the pixel at any size. The hit
   band sits behind the sockets instead of a line drawn through them.
 - **Feedback**: a burst ring per hit (two rings for a perfect), a red wash
-  down the lane for a miss, the judgement word and combo in the middle of
+  down the lane for a miss, the judgment word and combo in the middle of
   the highway, the receptors breathing on the beat, and a title card (the
   song name and credit) over the count-in. The song name is also in the top
   bar for the whole run.
-- **Reduced motion** (`prefersReducedMotion()`, which honours the in-game
+- **Reduced motion** (`prefersReducedMotion()`, which honors the in-game
   setting): nothing scales, pulses or shakes; feedback is opacity only.
 - The receptors are `libGameBtn` buttons (one per lane, named, `pointerdown`),
   so the overlay's raw-control allowlist entry is gone.
@@ -202,7 +202,7 @@ What used to make the song feel off, and what replaced it
 ## 6. The dance floor: shakes and cheers
 
 In a shared run, each friend's preview (up to three) shows their name, score,
-combo, recent judgement pips and their latest judgement as a word, and is a
+combo, recent judgment pips and their latest judgment as a word, and is a
 button:
 
 | Input | Shake a friend | Cheer everyone |

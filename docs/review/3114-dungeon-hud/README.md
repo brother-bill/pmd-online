@@ -68,7 +68,7 @@ still does:
   sits on the map: every label is on one of these panels.
 - **One meter component**, `app-dungeon-hud-meter` (new file
   `dungeon-hud-meter.component.ts`): key, bar, number in three columns.
-  The number is never on the coloured fill. The leader's HP and belly, every
+  The number is never on the colored fill. The leader's HP and belly, every
   AI ally's HP and every teammate's HP in the rail are this component, which
   is what makes the two team-bar looks one. It is `role="img"` with one
   label ("HP 14 of 19").
@@ -91,7 +91,7 @@ The worst floor is pure white, where the panel composites to `#262b41`
 that (`#373c50`, `#3c4154`). The shipped `--hud-panel-bg` (black at 0.8)
 composites to `#333333`.
 
-| text colour | on panel | on header | on chip |
+| text color | on panel | on header | on chip |
 |---|---|---|---|
 | `--dhud-text` `#ffffff` (names, numbers, chips) | 13.9:1 | 10.8:1 | 10.2:1 |
 | `--dhud-text-dim` `#c6d0e8` (Lv, HP/Belly keys, peer detail, weather chip) | 9.0:1 | 7.0:1 | 6.6:1 |
@@ -237,7 +237,7 @@ button sit is clear. No panel is restyled yet.
   |---|---|
   | `--dhud-bg` | `--dhud-panel-bg` |
   | `--dhud-plate` | `--dhud-plate-bg` |
-  | `--dhud-edge` (colour) | `--dhud-frame` (colour; the border is the mixin's) |
+  | `--dhud-edge` (color) | `--dhud-frame` (color; the border is the mixin's) |
   | `--dhud-frame` (shorthand), `--dhud-radius`, `--dhud-drop` | `chrome.panel-frame` |
   | `--dhud-head` | `--dhud-header-bg` |
   | `--dhud-accent` | `--dhud-header-text` |
@@ -272,7 +272,7 @@ both sizes (`leader-party.png`, `leader-party-2560.png`).
   `app-dungeon-hud-name-row` (shiny mark as a named image, name, MEGA,
   Capped, level) and `weather-name.ts`. The rail ticket can take the meter
   for a teammate's HP from there.
-- **HP states without colour**: ok is a solid fill, warn is hatched (135deg
+- **HP states without color**: ok is a solid fill, warn is hatched (135deg
   stripes), low is cut into segments (90deg notches).
   `leader-probe-hp-tones.png` shows the leader at warn and the ally at low,
   staged by setting the fills' classes in the DOM (the test API has no HP
@@ -389,12 +389,12 @@ the map element alone (`*-map.png`).
   the ring each is 5:1 or better. It is a filter, not a canvas pass, so the
   draw calls are the same ones (the spec's frozen oracle still matches call
   for call). The cost is that a wall's 25% transparency now shows its own
-  ring, so walls read light grey rather than white: 3.75:1 against the
+  ring, so walls read light gray rather than white: 3.75:1 against the
   plate over white, held in the spec.
 - **The X-Ray Specs and Blinder notice** is its own panel of the family
   under the plate (`panel-frame`, gold, no text shadow), still
   `role="status"`.
-- **Marker colours** are `MARKER_COLOURS` in the component (same values as
+- **Marker colors** are `MARKER_COLOURS` in the component (same values as
   before), and the spec holds each to 3:1 against the ring, and against the
   plate over a black floor.
 
@@ -412,11 +412,11 @@ Self-review, three passes:
 1. **1920, both floors, X-Ray and Blinder.** The plate reads over snow and
    over the crater. Red, blue and cyan marks are distinct on both, and both
    notices sit on a panel. Found: in the X-Ray shot the notice covers the
-   leader. That comes from the parked camera; in play the camera centres the
+   leader. That comes from the parked camera; in play the camera centers the
    leader. Not changed.
 2. **2560 crops.** The 1.33 px ring stays a clean edge, and the player,
    items, foes and stairs separate. With the orb's reveal the plate is
-   mostly wall: a light grey card with the rooms cut out. That is the same
+   mostly wall: a light gray card with the rooms cut out. That is the same
    drawing as before (the reveal is untouched), now legible rather than a
    white sheet over snow.
 3. **Full pages.** The plate sits under the leader strip on the shell's row
@@ -454,7 +454,7 @@ scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-banner
   `chrome.header-strip(11px, top)`, rows in `--dhud-text`, a done row in
   `--pmd-ok` at full strength (the old 0.8 opacity is gone, so the pair
   drawn is the pair `ui-colours.config.spec.ts` measures). A done row and
-  an open one differ by three cues besides colour: the mark (`✓` against
+  an open one differ by three cues besides color: the mark (`✓` against
   `○`, `OBJECTIVE_MARK`), the strike-through on the label, and the visually
   hidden "Completed:" for a screen reader. The open mark was `•`, and the
   game font's bullet is one pixel at HUD size. The mark has a column of its
@@ -473,7 +473,7 @@ scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-banner
 
 1. **Pass 1** (first captures)
    - Found: the open mark `•` was a single pixel in the game font, so done
-     and open read apart by colour and strike-through alone. Fixed: `○`,
+     and open read apart by color and strike-through alone. Fixed: `○`,
      from the same fallback face as `✓`, so the two are the same weight.
    - Found: at line-height 1.4 a wrapped label ("Find Oran Berry — B3F /
      (keep it to the exit)") read as two rows. Fixed: the label is
@@ -487,7 +487,7 @@ scripts/capture-dungeon-hud.cjs <base> docs/review/3114-dungeon-hud/after-banner
    banner (`PMD_CAPTURE_BANNER_TEXT`).
    - Found: at 1920 the panel ran the whole column, map edge to rail edge,
      with one word ("vista.") on its second line. Fixed: a 720px cap and
-     `text-wrap: balance`; it is now a centred block of two even lines.
+     `text-wrap: balance`; it is now a centered block of two even lines.
    - Phone: three lines between the map and the rail, inside the strip.
    - Found, not this ticket's: the rail's turn banner and the Status
      button are still the old black panels, and the button's word is in
@@ -521,11 +521,11 @@ same floor shows it over the crater.
 
 - **Chrome**: the turn banner, the wait line, the host line, the actions
   panel and each teammate card take `chrome.panel-frame`. The banner keeps
-  its state colour on the frame (`--pmd-info` in a fight, `--pmd-gold-bright`
+  its state color on the frame (`--pmd-info` in a fight, `--pmd-gold-bright`
   on our move, `--pmd-ok` exploring), and it and the wait line put
   `box-sizing: content-box` back after the mixin, so the two-line banner and
   the one-line reserved slot are the heights they were. The sync chip is on
-  `--dhud-panel-bg`. No colour literal is left in the styles (spec).
+  `--dhud-panel-bg`. No color literal is left in the styles (spec).
 - **Teammate cards** are the AI ally's pill: the name row (team mark, rank
   badge, name, crown, mute, chips), where they are with the ping beside it,
   the seal, then `app-dungeon-hud-meter` (`dungeon.hud.hp` for its key,

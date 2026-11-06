@@ -36,7 +36,7 @@ links and role evidence. The still album and individual item bodies were blocked
 we retain the known album URL instead of constructing unobserved item URLs.
 APNG evidence credits evandixon (uploader) and MegaMinerd (ripper), while GIF
 evidence credits Parakoopa (uploader). Project Pokémon is the host. These credits
-are not original art authorship or licence grants. GIF delays are export timing;
+are not original art authorship or license grants. GIF delays are export timing;
 the gallery warns they may differ from the game.
 
 [pipeline/import_eos.py](pipeline/import_eos.py) requires Pillow 11.3.0. Reproduction

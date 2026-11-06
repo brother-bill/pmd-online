@@ -123,7 +123,7 @@ exist at `a62ba3d6a`. I checked that with `git show`, not by running it.
 - `flicker-night-col{0..3}.png`: the house's on-screen rect at 23:00, taken
   once the census shows each closed-row column.
 - `night-phases-contact-sheet.png`, at native resolution (468×468: 4 px
-  gutters, 50% grey under transparent texels). Rows 1–3 are the accepted
+  gutters, 50% gray under transparent texels). Rows 1–3 are the accepted
   night sheet's 12 cells, straight from the committed PNG. Row 4 is the
   four in-game 23:00 crops, resampled to 112². The resample factor is
   `verdict.contactSheetNative`. When it is not an integer, row 4 is
@@ -150,7 +150,7 @@ first run in the validation environment to need fixes. Fix them in the
 script, not in the app or its test hooks.
 
 `--art accepted` serves the committed sheets and manifest entries inside the
-context. It is a pre-publication preview only, and it is labelled so in
+context. It is a pre-publication preview only, and it is labeled so in
 every file name and in the provenance. The CDN now answers with the
 accepted bytes (above), so the real "after" run uses the default `--art cdn`.
 

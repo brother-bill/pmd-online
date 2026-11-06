@@ -183,7 +183,7 @@ All in `src/app/core/services/test-api/test-api.service.ts`, behind the same
 dev / `environment.debugHooks` / `?debug` gate as the rest:
 
 - `cameraFly({ fromX, fromY, toX, toY, zoom, fromZoom, ms, ease, refollow })`
-  — the only free camera; tweens centre and zoom (zoom geometrically), then
+  — the only free camera; tweens center and zoom (zoom geometrically), then
   hands the camera back to what it followed (`refollow: false` parks it).
   The flyovers pass `fromZoom === zoom` and `ease: 'Linear'`. Inside a
   dungeon the scene pins the zoom back every frame unless the leader holds

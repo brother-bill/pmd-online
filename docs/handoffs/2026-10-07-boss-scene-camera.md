@@ -12,7 +12,7 @@ and the box, and not the boss.
   view is 216 world px: 9 tiles. The boss arena (`buildBossArena`) puts
   the walk-in target on row 8 and the lone boss on row 4, half a screen
   above the leader. So the boss's tile sat on the top edge, and a sprite
-  is drawn centred on its tile, so its frame went off the top. Bigger
+  is drawn centered on its tile, so its frame went off the top. Bigger
   frames (Articuno is 88 px, Ting-Lu 112 px) lost more.
 - **The story box covers the bottom of the screen.** At the design size it
   is about 336 px of the 1080 (a two-line box x `--ui-magnification` 3),
@@ -59,7 +59,7 @@ and the box, and not the boss.
   `…Flanks`), so the audit stages exactly the tiles the scene uses.
 - Tuning: `BALANCE.bossSceneCamera`. Doc 03 §1 has a paragraph on it.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The legibility floor is in CSS px, not game px**: the zoom never goes
   under 2x, and a tile is never drawn under 20 CSS px on the page. 20 is

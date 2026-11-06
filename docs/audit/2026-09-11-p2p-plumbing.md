@@ -140,7 +140,7 @@ pattern exists, is good, and was not reused:
 |---|---|---|
 | `chat` | `party-session.service.ts:436` | `parseChatPayload` — `chat-protocol.ts:36-56`, called from `chat-log.ts:97` ✅ |
 | `homeSnap` | `party-session.service.ts:429-432` (typed `unknown`, deliberately) | `sanitizeHomeSnapshot` — `home-snapshot.ts:184-216`, called from `home-visit.store.ts:173` ✅ |
-| `dojoStart` | `party-session.service.ts:392,397-398` | **cast**, then partially normalised at `dojo-session.service.ts:105-118` (`normalizeRuleset` + seat filter) ⚠️ |
+| `dojoStart` | `party-session.service.ts:392,397-398` | **cast**, then partially normalized at `dojo-session.service.ts:105-118` (`normalizeRuleset` + seat filter) ⚠️ |
 | `runStart` | `party-session.service.ts:350,360-362` | **cast**, no validation of any field except `dungeonId` ❌ |
 | `intent` / `event` / `snap` | `party-session.service.ts:366-371, 442-449` | **cast** ❌ |
 | `tblIntent` / `tblEvent` / `tblSnap` | `party-session.service.ts:403-425` | **cast** ❌ |
@@ -151,7 +151,7 @@ Two of those casts reach a permanent save write.
 pass-through: the host emits `itemDropped` for whatever `itemKey` a peer
 names, with no check that the sender ever held it (`floor-host.ts:274-285`,
 comment: *"the dropper already put it on their own floor"*). Every other
-client materialises it (`floor-sync.service.ts:830-832` →
+client materializes it (`floor-sync.service.ts:830-832` →
 `dungeon.scene.ts:1975-1985`, `dungeonState.setItemAt`). Picking it up puts
 it in the run inventory, and run end writes that inventory back:
 `dungeon.scene.ts:2839` → `save.service.ts:849 returnLootToBag` (and
@@ -165,7 +165,7 @@ A modified client does not even need to be host: `event` has no sender check
 **Path B — forged shared missions.** `runStart.missions` is a cast
 `Mission[]` (`party-session.service.ts:155-168, 360-362`) that becomes the
 whole party's mission list (`hub-world.scene.ts:2491` →
-`dungeon.scene.ts:4284-4291`). `spawnMissionObjectives` then honours
+`dungeon.scene.ts:4284-4291`). `spawnMissionObjectives` then honors
 `type: 'find-item'` by doing `dungeonState.setItemAt(pos.x, pos.y, mission.target)`
 (`dungeon.scene.ts:4371-4377`) — an arbitrary attacker-chosen item key on
 your floor, feeding the same bag → save chain as Path A. The only filter is
@@ -199,7 +199,7 @@ nothing self-heals.
 
 **Canonical home.** A `shared/lib/multiplayer/parse.ts` that does for
 intents/events/snapshots/runStart what `chat-protocol.ts:36` does for chat —
-returning `null` on anything unrecognised — plus two host-side rules the
+returning `null` on anything unrecognized — plus two host-side rules the
 pure layer should own: `dropItem` must be host-validated (or demoted to a
 cosmetic hint that cannot create a claimable item), and `find-item` spawns
 must come from a locally-accepted mission doc, i.e. the `ownsMission` gate
@@ -338,7 +338,7 @@ golden. High risk relative to the others. **Do not bundle with F1–F3.**
 > A take/leave is a request only for the SENDER, granted or refused by the
 > host in arrival order; every client renders the host's list; and only
 > seat 0 (the opener, doc 25 §4.3) may press Start, so one match spends one
-> ticket. The seq-table lobby was not generalised: its seats live inside
+> ticket. The seq-table lobby was not generalized: its seats live inside
 > `TableHost`/`TableSessionService`, which this ticket was not to touch.
 
 **What.** `seq-table.ts` contains a complete, replicated, seq'd lobby:
@@ -379,7 +379,7 @@ converges even when the lobby did not. The damage is bounded to the lobby
 and to double-spent tickets.
 
 **Canonical home.** The lobby half of `TableState` — `seats`,
-`readySet`, `canStart` — generalised out of `seq-table.ts` and shared, with
+`readySet`, `canStart` — generalized out of `seq-table.ts` and shared, with
 the dojo's `seatCountValid` / `seatRangeForMode` (`dojo-ruleset.ts:52-56,
 157-164`) supplying the mode-specific seat range. Minimum viable fix if that
 is too large: broadcast the seat list alongside `sparRdy` and make the
@@ -424,7 +424,7 @@ the state hash cannot see) or invented their own answer. Findings:
 
 - **Floor — two partial answers, both narrow.** `DEFEAT_REASSERT_INTERVAL_MS` (`protocol.ts:308-314`) gives exactly one intent kind a re-assert loop (`dungeon.scene.ts:803`); `pendingSpends` ages out after 5 s (`floor-sync.service.ts:1030`) so a lost intent un-wedges the *local* turn gate without retrying the intent. The gap is real for every other kind.
 - **Table — inherits it whole, with no backstop at all, and this is worse than the floor's version.** `TableHost.validate` rejection is *silent by design* (`seq-table.ts:304-310`: *"a table intent that loses arbitration has no optimistic local effect to roll back… there is nothing to tell the sender"*). That reasoning holds for a *rejected* intent and fails for a *lost* one. When a `move` intent is lost: no event is emitted, so `hasTableGap` never fires; both sides are identically behind, so `tableStateHash` never mismatches; and there is no round timer — `startSweep` (`table-session.service.ts:336-360`) only drops peers who left the *party*. The table stalls permanently on a player who already moved, and every detector the file has stays quiet. **New bug in a new channel, not an inherited one.**
-- **Dojo lobby — no seq, no hash, no resync, and it self-heals into a wrong answer.** A lost `dojoStart` leaves one seat in the lobby while the others build the arena; the presence sweep then forfeits the missing fighter after `SPAR_SWEEP_STRIKES_FORFEIT` (= `SWEEP_STRIKES_GONE` = 2 strikes ≈ 6 s, `protocol.ts:316-323`, `floor-sync.service.ts:963-974`). A dropped packet becomes a recorded forfeit. A lost `sparRdy` leaves Start greyed with `blocked-not-ready` forever.
+- **Dojo lobby — no seq, no hash, no resync, and it self-heals into a wrong answer.** A lost `dojoStart` leaves one seat in the lobby while the others build the arena; the presence sweep then forfeits the missing fighter after `SPAR_SWEEP_STRIKES_FORFEIT` (= `SWEEP_STRIKES_GONE` = 2 strikes ≈ 6 s, `protocol.ts:316-323`, `floor-sync.service.ts:963-974`). A dropped packet becomes a recorded forfeit. A lost `sparRdy` leaves Start grayed with `blocked-not-ready` forever.
 - **Chat — invented its own answer, and it is a good one.** Per-sender `seq` plus a `(ts, peerId, seq)` total order (`chat-protocol.ts:82-86`) and `(peerId, seq)` dedupe (`chat-log.ts:99-100`). It still has no retransmit, which is correct for chat: a lost line is lost and nothing diverges.
 
 **Bug or cost?** Bug (table). **Canonical home:** the table needs the
@@ -449,7 +449,7 @@ it **can** run in parallel with F2/F3.
 
 **Do they agree?** Yes — all three are "lowest peer id wins", so there is no
 split-brain today. The ticket's specific worry (two different tie-breaks in
-one app) does **not** materialise.
+one app) does **not** materialize.
 
 **Does the dojo re-implement it?** No. Sparring rides the floor's election
 (`floor-sync.service.ts:615-621`) and `DojoSessionService` has no host
@@ -583,14 +583,14 @@ wrongly collapse.
 
 **`FloorHost` vs `TableHost`.** Two ~500-line host validators with the same
 silhouette. `seq-table.ts:8-33` argues they are deliberate siblings rather
-than a generalisation: the floor carries combat-authority decisions and is
+than a generalization: the floor carries combat-authority decisions and is
 pinned by `combat-replay.golden.spec.ts`; a table is turn-based with one
 board and no simulation, and delegates every rules question to a
 `MinigameDef`. **I agree, and I checked the claim rather than taking it.**
 The two `validate()` bodies share no case: the floor's cases are about
 allowance, tiles and enemy state; the table's are about seats, phase and
 `isLegalMove`. What they share is the *shape*, and the shape is already
-shared correctly — as a documented convention. Generalising them would put
+shared correctly — as a documented convention. Generalizing them would put
 the golden at risk for no gain. Leave them.
 
 **Presence `vf` and `fs` as flat 0/1 numbers.** `PeerPresence.vf:101`
@@ -654,7 +654,7 @@ recorded forfeit; chat invented its own and it is correct (F6).
 
 **Untrusted payload validation.** Complete cast-vs-parse list in F1's table.
 Casts: `runStart`, `intent`, `event`, `snap`, `tblIntent`, `tblEvent`,
-`tblSnap` (7). Partial: `dojoStart` (ruleset normalised, seats filtered;
+`tblSnap` (7). Partial: `dojoStart` (ruleset normalized, seats filtered;
 `payload.seed`/`payload.seats` still assumed to be a number/array — a
 non-array `seats` throws at `dojo-session.service.ts:116`). Parsed:
 `chat`, `homeSnap` (2). Typed-but-unvalidated: `presence`, `stairsVote`,
@@ -686,7 +686,7 @@ and is the cheapest item in this report.
 
 ---
 
-## 4. Prioritised worklist
+## 4. Prioritized worklist
 
 ### Fix first
 
@@ -719,7 +719,7 @@ would make them worse. See §2.
 of the merged commits and it is the file every one of these findings routes
 through.
 
-- **Lane A (serialise strictly):** F1 → F2 → F3 → F5 → F9. All five edit `party-session.service.ts`; F1/F2/F3 additionally share `floor-sync.service.ts` and F1/F5 share the scenes. Running any two of these concurrently reproduces exactly the merge mess this audit was commissioned to describe.
+- **Lane A (serialize strictly):** F1 → F2 → F3 → F5 → F9. All five edit `party-session.service.ts`; F1/F2/F3 additionally share `floor-sync.service.ts` and F1/F5 share the scenes. Running any two of these concurrently reproduces exactly the merge mess this audit was commissioned to describe.
 - **Lane B (safe in parallel with Lane A):** F6 (`seq-table.ts` + `table-session.service.ts` only, provided the intent seq rides the existing envelope and adds no Trystero action — if it needs a new action it joins Lane A), F7's `electHost` consolidation (`floor-host.ts` + `seq-table.ts`; the `isFloorHost` deletion is one line and should be folded into whichever Lane A item runs first), and the spec extension in item 7.
 - **Lane C (independent):** F4, once it has its own ticket. `floor-state.ts` + the golden; nothing else should be open on the floor reducer while it runs.
 

@@ -97,7 +97,7 @@ Every other door in the tables above is unchanged.
    was one until 2026-11-01: the owner found it opening the gate "no matter
    where I am", and Enter in the square is chat's now, as on every other
    town map.)
-   A shortcut is listed in the control reference or labelled in its panel.
+   A shortcut is listed in the control reference or labeled in its panel.
    It never opens a surface that its home door would refuse.
 
 ---
@@ -261,9 +261,9 @@ bump and its own doc.
 detail pane for the selected Pokémon and a select mode for setting free; no
 schema change. #814 drew a party strip above the box, as decided here; #826
 replaced the strip with the party's slots as the first cells of every page
-(leader, then P1, framed with a double line and labelled LEAD / P1), so
+(leader, then P1, framed with a double line and labeled LEAD / P1), so
 arrows, the pad and paging cross from party to storage like any other cell.
-There is no drag-to-reorganise.
+There is no drag-to-reorganize.
 
 ---
 

@@ -29,7 +29,7 @@ original host, advance the revision, and retain the seats. Terminal pool IDs
 are retired for the session, so stale messages cannot reopen them.
 
 A spectator reserves their stake locally, then sends **one** wager intent.
-There is no intent retry or transport acknowledgement dependency. Host pool
+There is no intent retry or transport acknowledgment dependency. Host pool
 snapshots include the accepted wager IDs, teams and amounts. The local UI
 shows reserved versus accepted. At lock, an absent wager is refunded. A
 result only pays a receipt matching the host's accepted book exactly. This
