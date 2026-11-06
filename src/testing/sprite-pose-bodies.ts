@@ -5,7 +5,8 @@
  * `pnpm run emit:sprite-pose-bodies -- <dex id>...`: for each pose, how far
  * the opaque body reaches from the point the sprite is drawn at (its frame's
  * centre), over every frame and all eight directions, because a townsfolk
- * turns to whoever talks to them.
+ * turns to whoever talks to them, and facing down alone (`idleDown`) for a
+ * counter's keeper, who never does (`createStationKeeper`).
  */
 
 import type { MapRect } from '../app/core/scenes/district/district-map';
@@ -20,10 +21,11 @@ export interface PoseBody {
 export interface SpritePoseBodies {
     source: string;
     /** By dex id, `0385`. */
-    sprites: Record<string, { idle: PoseBody; walk: PoseBody; sleep: PoseBody }>;
+    sprites: Record<string, Record<BodyPose, PoseBody>>;
 }
 
-export type BodyPose = 'idle' | 'walk' | 'sleep';
+/** `idleDown`: Idle facing down only, the one way a counter's keeper faces. */
+export type BodyPose = 'idle' | 'idleDown' | 'walk' | 'sleep';
 
 /** The box a body covers when drawn at (x, y). */
 export function bodyBox(body: PoseBody, x: number, y: number): MapRect {

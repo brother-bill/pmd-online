@@ -7,7 +7,8 @@
  * needs the body, not the frame, and may not read the CDN at runtime. So
  * this measures every opaque pixel of every frame of a species' Idle, Walk
  * and sleep pose (Sleep, else EventSleep, else Laying: `SLEEP_POSE_ANIMATIONS`)
- * on its default variant, all eight directions, and records how far the body
+ * on its default variant, all eight directions (and Idle facing down alone,
+ * `idleDown`: a counter's keeper never turns), and records how far the body
  * reaches from the frame's centre, which is the point a sprite is drawn at:
  * `halfWidth` either side, `up` and `down`. The same measurement
  * `residentBody` (`camp-residents.ts`) takes at run time, kept per pose.
@@ -41,7 +42,8 @@ interface Manifest {
     variants: Record<string, { animations: Record<string, AnimationMeta> }>;
 }
 
-async function measurePose(id: string, variant: string, anim: AnimationMeta | undefined, name: string): Promise<PoseBody | null> {
+/** `downOnly`: the sheet's first row, the down-facing one, which is all a counter's keeper ever shows. */
+async function measurePose(id: string, variant: string, anim: AnimationMeta | undefined, name: string, downOnly = false): Promise<PoseBody | null> {
     if (!anim) return null;
     const res = await fetch(`${ASSET_BASE}/sprites/${id}/${variant}/${anim.files?.Anim?.image ?? `${name}-Anim.png`}`);
     if (!res.ok) return null;
@@ -52,7 +54,8 @@ async function measurePose(id: string, variant: string, anim: AnimationMeta | un
     let up = 0;
     let down = 0;
     let seen = false;
-    for (let fy = 0; fy + fh <= image.height; fy += fh) {
+    const rows = downOnly ? Math.min(fh, image.height) : image.height;
+    for (let fy = 0; fy + fh <= rows; fy += fh) {
         for (let fx = 0; fx + fw <= image.width; fx += fw) {
             for (let y = 0; y < fh; y++) {
                 for (let x = 0; x < fw; x++) {
@@ -77,11 +80,12 @@ async function measure(id: string): Promise<SpritePoseBodies['sprites'][string] 
     const walk = await measurePose(id, variant, anims['Walk'], 'Walk');
     // A species with no Idle stands in Walk (`ANIMATION_FALLBACKS`).
     const idle = (await measurePose(id, variant, anims['Idle'], 'Idle')) ?? walk;
+    const idleDown = (await measurePose(id, variant, anims['Idle'], 'Idle', true)) ?? (await measurePose(id, variant, anims['Walk'], 'Walk', true));
     const sleepName = SLEEP_POSES.find(name => anims[name]);
     // No sleep pose: the body stands in Idle (`SquareSleeper`'s no-fallback case).
     const sleep = (sleepName ? await measurePose(id, variant, anims[sleepName], sleepName) : null) ?? idle;
-    if (!idle || !walk || !sleep) return null;
-    return { idle, walk, sleep };
+    if (!idle || !idleDown || !walk || !sleep) return null;
+    return { idle, idleDown, walk, sleep };
 }
 
 const previous: SpritePoseBodies = existsSync(OUT)
@@ -106,7 +110,7 @@ const rows = Object.entries(sprites)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([id, poses]) => `        "${id}": ${JSON.stringify(poses)}`)
     .join(',\n');
-const source = `${ASSET_BASE}/sprites/<id>/<default variant>/{Idle,Walk,Sleep|EventSleep|Laying}-Anim.png, every opaque pixel of every frame, from the frame's centre`;
+const source = `${ASSET_BASE}/sprites/<id>/<default variant>/{Idle,Walk,Sleep|EventSleep|Laying}-Anim.png, every opaque pixel of every frame (idleDown: the Idle sheet's down row), from the frame's centre`;
 writeFileSync(OUT, `{\n    "source": ${JSON.stringify(source)},\n    "sprites": {\n${rows}\n    }\n}\n`);
 console.info(`sprite-pose-bodies.json: ${ids.length - failed.length} measured, ${Object.keys(sprites).length} rows → ${OUT}`);
 if (failed.length) {
