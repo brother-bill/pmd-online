@@ -716,8 +716,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     type and that the party works (seats sync). Rows: same LAN, cone NAT,
     symmetric NAT, UDP blocked (TURN over TCP), 150 ms RTT, 2% and 10%
     loss, and a link drop. A row the app cannot pass today carries
-    `knownGap` (`test.fail`); today that is `link-drop-cleanup`, because
-    Trystero never closes a connection it gave up on. It needs unprivileged
+    `knownGap` (`test.fail`), and no row does today: `link-drop-cleanup`
+    did until Trystero 0.26, whose shared peer destroys a peer it clears
+    on close, and is now a regression guard. It needs unprivileged
     user namespaces and, for the degraded rows, `sch_netem`. Where either
     is missing a row fails with the reason and never skips. The
     nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
@@ -1195,7 +1196,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   species, and portrait 0000 is SpriteCollab's placeholder Bulbasaur
   (Squawkabilly-Blue, 2026-10-20). A Pokémon's art status ("Full art" /
   "Portrait only" / "No art yet") is `SpeciesArtNoteComponent`, fed by the
-  same lookup (`SpeciesArtCache` for a list).
+  same lookup (`SpeciesArtCache` for a list). A Minecraft arrival PMD shows
+  as its species carries `arrivedAs` (an Unown that came as Unown-B): its
+  portrait AND sprite form is `arrivedFormVariant` (`pmd-portrait.ts`, the
+  same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
+  lookups and the cache and picked up by `spriteVariantFor`; its words are
+  `arrivedAsLine`, in the row's accessible name, never art alone.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
@@ -1257,7 +1263,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is THE store a 3D view reads (`settings`, `limits`), applied live; its
     presets are `GRAPHICS` (`shared/config/graphics.config.ts`, the camp
     slice's table, never new numbers), Auto is `GraphicsAutoRun` fed the
-    view's drawn frames, and a model's tier file comes from
+    view's drawn frames (on a software rasteriser its verdict is the
+    `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
     `pnpm run models:tiers` (doc 67 §9.1). Only the camp reads it yet; the
