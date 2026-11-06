@@ -19,7 +19,9 @@ import type { MapPoint } from './district-map';
  * stands) and on down the open strip of lawn between the picnic ground's
  * stump table and the east hedge, to where it fades. `cafe-street.spec.ts`
  * floods the walker's 16×16 body along every pixel of it against the map's
- * real colliders (`north-obstacles.json`): it never overlaps one.
+ * real colliders (`north-obstacles.json`): it never overlaps one, and never
+ * reaches the Colosseum's painting, which is drawn over the lawn only while
+ * the arena is open and so is not in that fixture.
  */
 export const CAFE_STREET_LANE: readonly MapPoint[] = [
     // The right door leaf (`RESTAURANT_FACADE.secondDoorDx`), on the step.
@@ -29,8 +31,9 @@ export const CAFE_STREET_LANE: readonly MapPoint[] = [
     // `restaurant-door`'s line, down to just past it.
     { x: 0, y: 58 },
     { x: 16, y: 76 },
-    // Down the lawn, short of the Colosseum's forecourt.
-    { x: 16, y: 174 },
+    // Down the lawn, to above the Colosseum's painted towers (its image
+    // starts at y 260 and spans x 717…823, `colosseumBuildingLayout`).
+    { x: 16, y: 120 },
 ];
 
 const S = BALANCE.restaurant.ambience.street;

@@ -5,6 +5,7 @@ import { DEFAULT_BODY, reachGrid } from '../../../../testing/station-reach';
 import type { ObstacleFixture } from '../../../../testing/station-reach';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RESTAURANT_FACADE } from './restaurant-facade';
+import { colosseumBuildingLayout } from './colosseum-building';
 import { CAFE_STREET_LANE, CafeStreet, laneLength, pointAlong, streetCap, strollerAt, streetLane } from './cafe-street';
 
 /**
@@ -35,6 +36,17 @@ describe('the café street', () => {
             const cell = grid.cellAt(at);
             const near = [-grid.cols - 1, -grid.cols, -grid.cols + 1, -1, 0, 1, grid.cols - 1, grid.cols, grid.cols + 1];
             expect(near.some(d => grid.open[cell + d] === 1), `${s}px reachable`).toBe(true);
+        }
+    });
+
+    it('stays clear of the Colosseum, which stands on this lawn while the arena is open', () => {
+        const { image } = colosseumBuildingLayout(marker('colosseum'));
+        const length = laneLength(lane);
+        for (let s = 0; s <= length; s += 1) {
+            const at = pointAlong(lane, s);
+            // The feet box (16 wide, 16 down from the sprite) never meets the painting.
+            const inside = at.x + 8 > image.x && at.x - 8 < image.x + image.w && at.y + 16 > image.y && at.y < image.y + image.h;
+            expect(inside, `${s}px (${at.x},${at.y})`).toBe(false);
         }
     });
 
