@@ -1661,3 +1661,83 @@ describe('UI chrome sizing — text scales, chrome does not balloon', () => {
         });
     });
 });
+
+describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over a character\'s line)', () => {
+    const styles = read('src/styles.scss');
+    const scale = new Map<string, number>(
+        [...styles.matchAll(/^\s*--pmd-z-([a-z-]+):\s*(-?\d+);/gm)].map(m => [m[1], Number(m[2])]),
+    );
+    const z = (name: string) => {
+        const value = scale.get(name);
+        expect(value, `--pmd-z-${name}`).toBeDefined();
+        return value!;
+    };
+
+    it('runs bottom to top in the order styles.scss documents, under CDK\'s dialogs', () => {
+        const order = ['hud-readout', 'hud', 'intro', 'dock', 'touch-deck', 'wheel', 'banner', 'full-view', 'boot-notice'];
+        expect([...scale.keys()]).toEqual(order);
+        for (let i = 1; i < order.length; i++) {
+            expect(z(order[i]), `${order[i]} over ${order[i - 1]}`).toBeGreaterThan(z(order[i - 1]));
+        }
+        // CDK's overlay container, where every dialog (the story box too)
+        // lives, is 1000 and comes later in the document than the app.
+        expect(z('boot-notice')).toBeLessThanOrEqual(1000);
+    });
+
+    it('puts the hub clock on the bottom layer: every other piece of UI paints over it', () => {
+        const clock = read('src/app/shared/components/overlays/hub-clock/hub-clock.component.ts');
+        expect(clock).toMatch(/z-index:\s*var\(--pmd-z-hud-readout\);/);
+        expect(Math.min(...scale.values())).toBe(z('hud-readout'));
+    });
+
+    it('leaves no literal z-index on a layer over the canvas', () => {
+        const layers = [
+            'src/app/core/components/phaser-game/base-ui/base-ui-overlay.component.scss',
+            'src/app/shared/components/overlays/hub-clock/hub-clock.component.ts',
+            'src/app/shared/components/overlays/hud-dock/hud-dock.component.ts',
+            'src/app/shared/components/overlays/chat/chat-widget.component.ts',
+            'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts',
+            'src/app/shared/components/overlays/emote-wheel/emote-wheel.component.ts',
+            'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component.ts',
+            'src/app/shared/components/overlays/gift-prompt/gift-prompt.component.ts',
+            'src/app/shared/components/overlays/party-rejoin/party-rejoin-banner.component.ts',
+            'src/app/shared/components/overlays/story-dev/story-dev-banner.component.ts',
+            'src/app/shared/components/overlays/app-update/app-update-prompt.component.ts',
+            'src/app/shared/components/overlays/map-preview/map-preview-banner.component.ts',
+            'src/app/shared/components/overlays/transfer-notice/transfer-notice-banner.component.ts',
+            'src/app/shared/components/overlays/full-view/full-view.component.ts',
+            'src/app/shared/components/overlays/boot-notice/boot-notice.component.ts',
+        ];
+        for (const path of layers) {
+            const source = read(path);
+            // `auto` (the chat log handing its layer back) is not a number.
+            expect(source, path).not.toMatch(/z-index:\s*-?\d/);
+            expect(source, path).toMatch(/z-index:\s*var\(--pmd-z-[a-z-]+\)/);
+        }
+    });
+
+    it('makes the clock compact on a phone, by the one phone query, and leaves the desktop panel as it was', () => {
+        const geometry = read('src/app/shared/components/overlays/hub-clock/_hub-clock-geometry.scss');
+        const query = /\$phone-query:\s*'([^']+)'/.exec(geometry);
+        expect(query?.[1]).toBe(UI_PHONE_LAYOUT_QUERY);
+        const [desktop, phone] = geometry.split('@media');
+        const px = (block: string, name: string) => {
+            const m = new RegExp(`--hub-clock-${name}:\\s*(\\d+)px;`).exec(block);
+            expect(m, name).not.toBeNull();
+            return Number(m![1]);
+        };
+        // The numbers it shipped with, everywhere but a phone.
+        expect(px(desktop, 'time-px')).toBe(20);
+        expect(px(desktop, 'label-px')).toBe(11);
+        expect(px(desktop, 'phase-px')).toBe(16);
+        expect(px(desktop, 'edge')).toBe(16);
+        expect(px(desktop, 'pad-x')).toBe(12);
+        for (const name of ['time-px', 'label-px', 'phase-px', 'edge', 'pad-x', 'gap', 'divider-px']) {
+            expect(px(phone, name), name).toBeLessThan(px(desktop, name));
+        }
+        // The online badge under it reads the same box rather than a copy.
+        const badge = read('src/app/shared/components/overlays/hub-online-badge/hub-online-badge.component.ts');
+        expect(badge).toContain("@use '../hub-clock/hub-clock-geometry' as clock;");
+        expect(badge).toMatch(/top:\s*calc\(var\(--hub-clock-edge\) \+ var\(--hub-clock-height\)/);
+    });
+});

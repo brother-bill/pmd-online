@@ -149,7 +149,7 @@ interface Neighbour {
                 position: fixed;
                 top: max(8px, 0.4em);
                 left: max(8px, 0.4em);
-                z-index: 70;
+                z-index: var(--pmd-z-banner);
                 display: flex;
                 flex-direction: column;
                 align-items: stretch;

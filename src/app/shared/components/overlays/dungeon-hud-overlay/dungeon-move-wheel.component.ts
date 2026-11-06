@@ -111,9 +111,9 @@ const PAD = {
                    that used to clip it on a portrait phone. */
                 position: fixed;
                 inset: 0;
-                /* Above the virtual gamepad (z-index 50) so spokes are
+                /* Above the virtual gamepad (--pmd-z-touch-deck) so spokes are
                    tappable while the deck is on screen. */
-                z-index: 60;
+                z-index: var(--pmd-z-wheel);
                 display: grid;
                 place-items: center;
                 background: rgba(0, 0, 0, 0.35);
