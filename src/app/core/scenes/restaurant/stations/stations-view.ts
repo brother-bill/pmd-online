@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
+import { ingredientName } from '../../../../shared/config/recipes.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { getItemDef } from '../../../../shared/config/item-registry';
 import type { StationDef, StationKind } from '../../../../shared/lib/kitchen/kitchen-grid';
-import { vesselStage } from '../../../../shared/lib/kitchen/kitchen-machine';
+import { vesselBand, vesselStage, vesselTimer } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
-import { cookTicks } from '../../../../shared/lib/kitchen/kitchen-recipes';
+import { cookTicks, ingredientKey, timedDishIn } from '../../../../shared/lib/kitchen/kitchen-recipes';
+import { DONENESS_BURNT, DONENESS_LOOKS } from '../../../../shared/config/restaurant/doneness-look';
 import {
     DISTRICT_DEPTHS,
     WALKER_FEET_DY,
@@ -55,7 +56,10 @@ import { CAFE_VESSEL_ART } from '../../../../shared/config/restaurant/cafe-furni
  * Tokens are item textures where the registry has one (an apple is the bag's
  * apple, a finished juice is the Dream Juice bottle); published café sheets
  * cover the pan and plate vessels, while pots and a stew with no matching
- * dish remain primitives. The station-specific prompt glyphs (↑↓, the
+ * dish remain primitives. A TIMED dish (a steak, hotcakes) is drawn here
+ * too, raw, on the pan and on its plate, in its band's colour
+ * (`doneness-look.ts`): the food on the pan turns as it cooks, beside the
+ * ring's band arcs (`prompts/`). The station-specific prompt glyphs (↑↓, the
  * player's own interact glyph, the stove's three arcs, the board's notches)
  * are R13's `stations/prompts/`.
  *
@@ -80,6 +84,8 @@ const TAG_MIN_PX = 6;
 const TAG_COLOUR = '#f4f1e4';
 /** A tag on a station the held item goes to next (`where-it-goes.ts`). */
 const TAG_LIT = '#ffd54f';
+/** A timed dish's painted texture, px square (drawn down to its token's size). */
+const FOOD_TEXTURE_PX = 32;
 /** A token sits this far above the depth of the row it is on (above the static block). */
 const ON_ROW = 0.001;
 
@@ -455,7 +461,7 @@ export class StationsView {
 
     private stationName(state: KitchenState, station: StationDef, at: number): string {
         if (station.kind === 'crate' && station.crate !== '') {
-            const item = getItemDef(station.crate)?.name ?? station.crate;
+            const item = ingredientName(station.crate);
             return this.ctx.storyText('story.restaurant.station.crateOf', { item });
         }
         // The front's "Pan" is behind the chef standing at it; the name over the block says it too.
@@ -498,6 +504,11 @@ export class StationsView {
         if (!item) return;
         switch (item.kind) {
             case 'ing': {
+                const timed = timedDishIn('pan', [ingredientKey(item.itemId ?? '', item.via ?? [])]);
+                if (timed && DONENESS_LOOKS[timed.id]) {
+                    this.drawFood(timed.id, -1, x, y, size, depth);
+                    return;
+                }
                 const chopped = (item.via ?? []).includes('chop');
                 // Chopped: slices on a cream underlay, a little smaller — the
                 // raw fruit and its slices must never look alike (§6.3).
@@ -519,6 +530,14 @@ export class StationsView {
             }
             case 'mix':
             case 'bottle': {
+                if (item.kind === 'mix' && item.done !== undefined) {
+                    const keys = (item.contents ?? []).map(id => ingredientKey(state.items[id]?.itemId ?? '', state.items[id]?.via ?? []));
+                    const timed = timedDishIn(item.vessel ?? 'pan', keys);
+                    if (timed && DONENESS_LOOKS[timed.id]) {
+                        this.drawFood(timed.id, item.done, x, y, size, depth);
+                        return;
+                    }
+                }
                 const texture = tokenTexture(state, item);
                 if (texture && this.ctx.scene.textures.exists(texture)) {
                     this.images.take(texture, x, y, size, depth + 0.0001);
@@ -551,6 +570,12 @@ export class StationsView {
                     g.fillStyle(burnt ? COLOURS.char : COLOURS.pan, 1).fillCircle(x, y, 4.25);
                     if (filled && !burnt) g.fillStyle(COLOURS.fried, 1).fillCircle(x, y, 2.5);
                 }
+                // A timed dish: the food itself, in the colour of its band now.
+                const timer = filled ? vesselTimer(state, item) : null;
+                if (timer && DONENESS_LOOKS[timer.dish]) {
+                    this.drawFood(timer.dish, vesselBand(state, item) ?? -1, x, y - 0.5, size * 0.8, depth);
+                    return;
+                }
                 // What is in it, as tiny pips above the rim — so a pot with two
                 // of its three berries reads differently from a full one.
                 (item.contents ?? []).forEach((id, i) => {
@@ -563,6 +588,53 @@ export class StationsView {
                 this.drawDirty(g, x, y, item.count ?? 1, depth);
                 return;
         }
+    }
+
+    /**
+     * A timed dish, drawn: a steak is an oval with its fat edge (sear marks
+     * once it is past raw), hotcakes a round stack. `band` -1 is raw, 0–2
+     * the dish's bands, 3 burnt — the colour is `DONENESS_LOOKS`'. Each
+     * (dish, band) is painted once into its own texture (`foodTexture`) and
+     * drawn through the image pool, so it sorts ABOVE the published pan and
+     * plate sprites it sits in, as a textured token does.
+     */
+    private drawFood(dishId: string, band: number, x: number, y: number, size: number, depth: number): void {
+        const texture = this.foodTexture(dishId, band);
+        if (texture) this.images.take(texture, x, y, size, depth + 0.0003);
+    }
+
+    /** The texture of a timed dish at a band, painted the first time it is asked for. */
+    private foodTexture(dishId: string, band: number): string | null {
+        const look = DONENESS_LOOKS[dishId];
+        if (!look) return null;
+        const key = `cafe-food-${dishId}-${band}`;
+        const textures = this.ctx.scene.textures;
+        if (textures.exists(key)) return key;
+        const n = FOOD_TEXTURE_PX;
+        const c = n / 2;
+        const fill = band >= 3 ? DONENESS_BURNT : band >= 0 ? look.bands[band] : look.raw;
+        const edge = band >= 3 ? DONENESS_BURNT : look.edge;
+        const g = this.ctx.scene.make.graphics({ x: 0, y: 0 }, false);
+        if (dishId === 'steak') {
+            const w = n * 0.86;
+            const h = n * 0.6;
+            g.fillStyle(0x1a1008, 1).fillEllipse(c, c, w + 2, h + 2);
+            g.fillStyle(edge, 1).fillEllipse(c, c, w, h);
+            g.fillStyle(fill, 1).fillEllipse(c - n * 0.04, c + n * 0.02, w * 0.8, h * 0.72);
+            if (band >= 0 && band < 3) {
+                g.lineStyle(2, 0x2a1810, 0.75);
+                g.lineBetween(c - w * 0.24, c - h * 0.14, c - w * 0.04, c + h * 0.24);
+                g.lineBetween(c + w * 0.04, c - h * 0.22, c + w * 0.24, c + h * 0.16);
+            }
+        } else {
+            const r = n * 0.42;
+            g.fillStyle(0x1a1008, 1).fillCircle(c, c + 1, r + 1);
+            g.fillStyle(edge, 1).fillCircle(c, c + 1.5, r);
+            g.fillStyle(fill, 1).fillCircle(c, c, r * 0.86);
+        }
+        g.generateTexture(key, n, n);
+        g.destroy();
+        return key;
     }
 
     /** An ingredient's texture, or a coloured dot until it lands. */

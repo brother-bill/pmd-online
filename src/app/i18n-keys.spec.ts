@@ -33,6 +33,7 @@ import { BOARD_NOTICES } from './shared/config/board-notices';
 import { CAMP_CHATTER_LINES, CAMP_TALK_LINES } from './shared/config/camps.config';
 import type { FriendAreasMode } from './shared/components/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import { CRAFT_STATIONS } from './shared/config/craft-recipes.config';
+import { RECIPES } from './shared/config/recipes.config';
 import { DAILY_VISITOR_PERSONAS, VISITOR_LINE_SUFFIXES } from './shared/config/daily-visitor';
 import { DOJO_BELTS, DOJO_BOUTS, DOJO_RULESETS } from './shared/config/dojo.config';
 import { AFFIX_ORDER } from './shared/components/overlays/colosseum/colosseum-hud.model';
@@ -517,7 +518,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.upgrade.*.desc': one(UPGRADE_IDS),
     'story.restaurant.day.*.title': one(DAYS.map(day => day.day)),
     'story.restaurant.day.*.rule': one(DAYS.map(day => day.day)),
-    'story.restaurant.daycard.orders*': one([1, 2, 3]),
+    'story.restaurant.daycard.orders*': one([1, 2, 3, 4]),
+    // A timed dish's three doneness bands (`DishDef.doneness`): the ticket, the prompt, the coach mark.
+    'story.restaurant.doneness.*': one(RECIPES.flatMap(dish => dish.doneness ?? [])),
     'story.restaurant.coach.*': one(DAY_MODIFIER_KINDS),
     'story.restaurant.quest.*': one(QUEST_POOL.map(quest => quest.id)),
     'story.restaurant.reward.*': one(MILESTONES.map(milestone => milestone.id)),

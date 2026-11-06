@@ -1,8 +1,8 @@
 import type { RestaurantTutorialCoachStore } from '../../../../shared/components/overlays/restaurant/tutorial-coach/restaurant-tutorial-coach.store';
-import type { DayModifierKind } from '../../../../shared/config/restaurant/days.config';
 import type { KitchenLayer, KitchenLayerContext, KitchenLayerFactory } from '../kitchen-layers';
 import { createCoachCardLayer } from '../tutorial/tutorial-layer';
-import { DayCoach, dayCoachKey } from './day-coach';
+import { DayCoach } from './day-coach';
+import type { DayCoachKind } from './day-coach';
 import { ModifiersView } from './modifiers-view';
 
 /**
@@ -33,6 +33,6 @@ export function createDayCoachLayer(context: KitchenLayerContext, store: Restaur
             coach.update(state);
         },
         dismiss: () => coach.dismiss(),
-        line: kind => ({ key: dayCoachKey(kind as DayModifierKind), params: coach.params }),
+        line: kind => coach.line(kind as DayCoachKind, key => context.storyText(key)),
     });
 }

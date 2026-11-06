@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { ingredientName } from '../../../../shared/config/recipes.config';
 import { gridOf } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import {
@@ -188,7 +188,7 @@ export class ModifiersView {
         const rise = this.ctx.reducedMotion ? 0 : restock.t * 6;
         const amount = state.run?.today?.restock ?? 0;
         this.counts.take(`+${amount}`, x, y - 6 - rise, OVER_DEPTH + 0.2, '#9be89b');
-        const item = getItemDef(short)?.name ?? short;
+        const item = ingredientName(short);
         this.labels.take(
             this.ctx.storyText('story.restaurant.day.restock', { item }),
             x,

@@ -24,11 +24,23 @@ describe('dayCardOf (doc 45 §13.2)', () => {
         expect(card.tip).toBeNull();
     });
 
-    it('says which dishes day 1 orders when that is only part of the menu', () => {
-        const notes = dayCardOf(dayOne())!.notes;
-        expect(notes).toContainEqual({
-            key: 'story.restaurant.daycard.orders2',
-            params: { dish: 'story.restaurant.dish.apple_slices', dish2: 'story.restaurant.dish.sitrus_sizzle' },
+    it('says which dishes an early day orders when that is not the menu', () => {
+        // Day 1: the steak and nothing else.
+        expect(dayCardOf(dayOne())!.notes).toContainEqual({
+            key: 'story.restaurant.daycard.orders1',
+            params: { dish: 'story.restaurant.dish.steak' },
+        });
+        // Day 4: both timed dishes beside the menu's two simplest — more dishes than the menu, still a note.
+        const four = dayOne();
+        four.run!.day = 4;
+        expect(dayCardOf(four)!.notes).toContainEqual({
+            key: 'story.restaurant.daycard.orders4',
+            params: {
+                dish: 'story.restaurant.dish.steak',
+                dish2: 'story.restaurant.dish.hotcakes',
+                dish3: 'story.restaurant.dish.apple_slices',
+                dish4: 'story.restaurant.dish.sitrus_sizzle',
+            },
         });
         // Day 5 orders the whole menu: no note.
         const s = dayOne();

@@ -97,6 +97,25 @@
       }
     },
     {
+      "path": "sound/battle/DUN_Metronome.ogg",
+      "title": "DUN_Metronome",
+      "kind": "sfx",
+      "contributors": [],
+      "missingRoles": [
+        "sound designer",
+        "ripper",
+        "editor"
+      ],
+      "evidence": "manual",
+      "metadata": {
+        "status": "manual",
+        "sha256": "e582428c2e3eedd1adeb2033599ff6bcffc9bbde3b64ff4336567e8c68299793",
+        "sourceUrl": "https://raw.githubusercontent.com/audinowho/DumpAsset/7e04e2aefb582c0936bd1fdaa3d4995b829edf40/Content/Sound/Battle/DUN_Metronome.ogg",
+        "use": "Café kitchen \"doneness\" stand-in: a timed dish crossing into its next band (src/app/shared/config/kitchen-sfx.config.ts; the #873 stand-in rule)",
+        "note": "Byte-identical to the pinned DumpAsset source (checked 2026-11-06). Individual sound designer, ripper and editor credits remain unverified."
+      }
+    },
+    {
       "path": "sound/battle/DUN_Money.ogg",
       "title": "DUN_Money",
       "kind": "sfx",

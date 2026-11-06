@@ -17,11 +17,15 @@ import { dishSteps, getDish } from '../recipes.config';
  * code. Day 1 stays the floor and day 10 the finale.
  *
  * **The ramp** (owner report 2026-11-06: "way too difficult, especially on
- * day one"). Day 1 is a gentle first shift for one new chef: three minutes,
- * orders from the two simplest tier-0 dishes on the menu, a slow trickle of
- * customers who wait 1.75× as long, and no modifier. The grace comes off over
- * days 2–4 (`patienceMult`, `orders`, a shorter service) while one mechanic a
- * day comes in, and arrivals climb to §14's 1.27 on day 10.
+ * day one"). Day 1 is a gentle first shift for one new chef: three and a half
+ * minutes, a slow trickle of customers who wait 1.75× as long, no modifier —
+ * and STEAK and nothing else (the owner's design the same day: "a steak is
+ * easy. you put it on the pan, and wait"). Day 2 adds the second timed dish,
+ * Hotcakes; days 3 and 4 add the menu's simplest one and then two dishes
+ * beside them, and only from day 5 does the café cook its whole menu, with
+ * its chopping, stews and juice (`dishes`, `orders`). The grace comes off
+ * over days 2–4 (`patienceMult`, a shorter service) while one mechanic a day
+ * comes in, and arrivals climb to §14's 1.27 on day 10.
  * `days.config.spec.ts` pins day 1's limits, and `kitchen-day-one.spec.ts`
  * has a solo crew bot clear it on every layout.
  */
@@ -51,10 +55,19 @@ export interface DayDef {
      */
     patienceMult?: number;
     /**
+     * The day's OWN dishes — timed pan dishes (`DishDef.doneness`) — cooked
+     * and ordered whatever the menu says. On such a day the kitchen cooks
+     * only these and the `orders` picks beside them: its crates, the pans on
+     * its stoves and its recipe rules are that list's (`cookMenu`), and the
+     * menu waits for a later day. Absent = the menu's day.
+     */
+    dishes?: readonly string[];
+    /**
      * Customers order only from the `dishes` simplest dishes on the menu
-     * (`dishSteps`, the menu's order breaking ties) of tier ≤ `maxTier`.
-     * The menu, its crates and its stations stay whole. Absent = the whole
-     * menu. See `dayDishes`.
+     * (`dishSteps`, the menu's order breaking ties) of tier ≤ `maxTier` — on
+     * a day with dishes of its own, beside those (`dishes: 0`: none of the
+     * menu's). Without dishes of its own the menu, its crates and its
+     * stations stay whole. Absent = the whole menu. See `dayDishes`.
      */
     orders?: { dishes: number; maxTier: number };
     /** Upgrade ids the day card may suggest when the team bought none of them. */
@@ -96,12 +109,13 @@ export const DAYS: readonly DayDef[] = [
         ...day(1),
         icon: 'day-open',
         arrivalScale: 0.65,
-        // Two cheap dishes pay less a dish than the quick-start three: a day
-        // that serves everyone must clear the first star.
+        // A steak pays less than the quick-start three average: a day that
+        // serves everyone must clear the first star.
         payScale: 0.6,
         serviceSeconds: 210,
         patienceMult: 1.75,
-        orders: { dishes: 2, maxTier: 0 },
+        dishes: ['steak'],
+        orders: { dishes: 0, maxTier: 0 },
         mods: [],
     },
     {
@@ -112,7 +126,8 @@ export const DAYS: readonly DayDef[] = [
         payScale: 0.85,
         serviceSeconds: 210,
         patienceMult: 1.5,
-        orders: { dishes: 3, maxTier: 1 },
+        dishes: ['steak', 'hotcakes'],
+        orders: { dishes: 0, maxTier: 0 },
         mods: [{ kind: 'picky', share: 0.3, patienceRefill: 1 / 3 }],
     },
     {
@@ -120,7 +135,10 @@ export const DAYS: readonly DayDef[] = [
         icon: 'day-outage',
         arrivalScale: 0.8,
         patienceMult: 1.25,
-        // A second stove does not help (both go out); a juice-press dish on the menu does.
+        // The pans beside the menu's simplest dish: a second stove does not
+        // help (both go out); a dish that needs no stove does.
+        dishes: ['steak', 'hotcakes'],
+        orders: { dishes: 1, maxTier: 0 },
         mods: [{ kind: 'outage', station: 'stove', count: 2, seconds: 20, warnSeconds: 5 }],
     },
     {
@@ -128,6 +146,8 @@ export const DAYS: readonly DayDef[] = [
         icon: 'day-critic',
         arrivalScale: 0.95,
         patienceMult: 1.1,
+        dishes: ['steak', 'hotcakes'],
+        orders: { dishes: 2, maxTier: 1 },
         answers: ['plate_warmer'],
         mods: [{ kind: 'critic', count: 1, payMult: 5, patienceSeconds: 50, lostWeight: 2 }],
     },
@@ -243,24 +263,39 @@ export function dayDefFor(n: number, runSeed = 0, remix = false): DayDef {
         payScale: at.payScale,
         serviceSeconds: at.serviceSeconds,
         patienceMult: at.patienceMult,
+        dishes: at.dishes,
         orders: at.orders,
     };
 }
 
 /**
- * The dishes customers order today (`DayDef.orders`): the simplest of the
- * menu's dishes of tier ≤ `maxTier`, at most `dishes` of them, in menu order.
- * A menu with no dish that low a tier offers its simplest dishes instead, so
- * a day is never left with nothing to order. Without a cap, the whole menu.
+ * The dishes customers order today: the day's own (`DayDef.dishes`), then
+ * the simplest of the menu's dishes of tier ≤ `maxTier`, at most
+ * `orders.dishes` of them, in menu order (`DayDef.orders`). A menu with no
+ * dish that low a tier offers its simplest dishes instead, so a day is never
+ * left with nothing to order. Without a cap, the whole menu.
  */
-export function dayDishes(def: Pick<DayDef, 'orders'>, menu: readonly string[]): string[] {
+export function dayDishes(def: Pick<DayDef, 'orders' | 'dishes'>, menu: readonly string[]): string[] {
+    const own = (def.dishes ?? []).filter(id => getDish(id));
+    const rest = menu.filter(id => !own.includes(id));
     const cap = def.orders;
-    if (!cap) return [...menu];
-    const known = menu.filter(id => getDish(id));
+    if (!cap) return [...own, ...rest];
+    const known = rest.filter(id => getDish(id));
     const low = known.filter(id => getDish(id)!.tier <= cap.maxTier);
     const pool = low.length > 0 ? low : known;
+    // A day with dishes of its own may take none of the menu's; one without takes at least one.
+    const take = own.length > 0 ? Math.max(0, cap.dishes) : Math.max(1, cap.dishes);
     const picked = [...pool]
         .sort((a, b) => dishSteps(getDish(a)!) - dishSteps(getDish(b)!) || pool.indexOf(a) - pool.indexOf(b))
-        .slice(0, Math.max(1, cap.dishes));
-    return menu.filter(id => picked.includes(id));
+        .slice(0, take);
+    return [...own, ...rest.filter(id => picked.includes(id))];
+}
+
+/**
+ * What the kitchen COOKS today, when that is not simply the menu: on a day
+ * with dishes of its own, exactly the dishes ordered (`dayDishes`); otherwise
+ * null, and the kitchen cooks the menu as it always has.
+ */
+export function dayCookMenu(def: Pick<DayDef, 'orders' | 'dishes'>, menu: readonly string[]): string[] | null {
+    return def.dishes && def.dishes.length > 0 ? dayDishes(def, menu) : null;
 }

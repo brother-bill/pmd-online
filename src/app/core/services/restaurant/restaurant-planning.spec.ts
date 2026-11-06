@@ -187,7 +187,9 @@ describe('planning — the panel reads the machine (doc 45 §13.3)', () => {
 
 describe("planning — R11's done cases", () => {
     it('solo: buy a second board, move it and a table, add a dish, open the doors to a day that uses all three', () => {
-        let state = initKitchen(planning());
+        // Day 5: the first day that cooks the café's own menu (days 1–4 cook their timed dishes).
+        const ledger = [1, 2, 3, 4].map(day => ({ day, takings: 250, served: 12, lost: 1, limit: 4, stars: 2, mods: [] }));
+        let state = initKitchen(planning(SOLO, checkpoint({ day: 5, ledger })));
         state = act(state, { kind: 'buy', u: 'second_board' });
         expect(gridOf(state).kinds[at(15, 1)]).toBe('board');
 

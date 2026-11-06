@@ -47,7 +47,7 @@ export interface BubbleContent {
 /** A dish's icon as an item texture key — the ticket's icon (§2.5). */
 export function dishIconKey(dishId: string): string | undefined {
     const dish = getDish(dishId);
-    return dish ? dishTexture(dish) : undefined;
+    return dish ? (dishTexture(dish) ?? undefined) : undefined;
 }
 
 /** Queue the menu's dish icons: small item textures. A missing one leaves the bubble as its name alone. */

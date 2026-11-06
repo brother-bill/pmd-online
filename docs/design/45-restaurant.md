@@ -1649,6 +1649,26 @@ and the machine's **RNG state** at that moment.
 > mechanic gets a coach mark the first time it happens in a run
 > (`core/scenes/restaurant/modifiers/day-coach.ts`).
 
+> **Status 2026-11-06, later the same day (owner design: "a steak is easy.
+> you put it on the pan, and wait a set amount of time, then its done").**
+> Days 1–4 cook TIMED dishes of their own (`DayDef.dishes`, whatever the
+> menu says). A timed dish is one kitchen-only ingredient straight from its
+> crate into a pan, with three doneness bands by time on the heat and a
+> burn past the last: steak (rare / medium / well done at 6 / 12 / 18 s,
+> burnt at 26 s) and hotcakes (fluffy / golden / crispy at 4 / 8 / 12 s,
+> burnt at 18 s), all in `BALANCE.restaurant.doneness`. A customer's ticket
+> asks for one band (one draw from the state's RNG as the order is taken).
+> A plate served a band off pays half and holds the combo; two off pays
+> nothing and breaks it; the customer eats it either way. Day 1 is steak
+> only, day 2 adds hotcakes, days 3 and 4 add the menu's one and two
+> simplest dishes beside them, and the café's own menu (chopping, stews,
+> juice) starts on day 5. On a day whose stove dishes are all timed, every
+> stove carries a pan. Patience rose to 40 / 30 / 90 s (queue, order,
+> food). Spinda's tutorial shift is the steak too. The pan's food turns
+> colour by band, the stove ring marks the three bands, the prompt and the
+> ticket name the band, and a tick sounds at each crossing. A new simple
+> dish is one more row of the same shape (`recipes.config.ts`).
+
 **Rules for the table.** Each day adds **one** mechanic (day 10 adds all of
 them lightly), announced by the day card and the HUD badge. Customer count
 and length rise **mildly** alongside (`arrivalScale` 1.00 → 1.27, 4:00 except

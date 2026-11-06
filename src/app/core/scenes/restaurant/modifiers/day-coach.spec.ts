@@ -4,7 +4,7 @@ import { DAY_MODIFIER_KINDS } from '../../../../shared/config/restaurant/days.co
 import type { DayModifierKind } from '../../../../shared/config/restaurant/days.config';
 import { initKitchen } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { CustomerState, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
-import { DayCoach, dayCoachKey, kindLive, newKinds } from './day-coach';
+import { DayCoach, dayCoachKey, kindLive, newKinds, newTimedDishes } from './day-coach';
 
 const R = BALANCE.restaurant;
 const SOLO = [{ peer: 'aaa', species: 'Pikachu' }];
@@ -137,5 +137,46 @@ describe('DayCoach — one card a mechanic, once a day', () => {
         s.run!.today = { outages: [], spills: [], nextSpill: 0, short: 'oran_berry', restockAt: 0, restock: 0, request: '' };
         expect(coach.update(s)).toBe('shortage');
         expect(coach.params['item']).toBe('Oran Berry');
+    });
+});
+
+describe('DayCoach — a timed dish\'s first ticket (owner 2026-11-06)', () => {
+    function ticket(s: KitchenState, dish: string): void {
+        s.orders.push({ id: s.nextId++, group: 99, table: 0, dish, placed: s.tick, served: false, pay: 0, tip: 0, done: 1 });
+    }
+    const t = (key: string) => `<${key.replace('story.restaurant.', '')}>`;
+
+    it('day 1: the first steak ticket explains the pan, the ring and its three bands', () => {
+        const coach = new DayCoach();
+        const s = serviceOn(1);
+        expect(newTimedDishes(s)).toEqual(['steak']);
+        expect(coach.update(s)).toBeNull();
+        ticket(s, 'steak');
+        expect(coach.update(s)).toBe('timed:steak');
+        expect(coach.line('timed:steak', t)).toEqual({
+            key: 'story.restaurant.coach.timedFirst',
+            params: { dish: '<dish.steak>', b0: '<doneness.rare>', b1: '<doneness.medium>', b2: '<doneness.well>' },
+        });
+        coach.dismiss();
+        expect(coach.update(s)).toBeNull();
+    });
+
+    it('day 2: the hotcakes get the short card, before the picky eater\'s', () => {
+        const coach = new DayCoach();
+        const s = serviceOn(2);
+        expect(newTimedDishes(s)).toEqual(['hotcakes']);
+        ticket(s, 'steak');
+        expect(coach.update(s)).toBeNull();
+        ticket(s, 'hotcakes');
+        s.customers = [group({ members: [{ species: 'Bidoof', dish: 'hotcakes', x: 0, y: 0, path: [], seat: -1, change: { dish: 'steak', after: 100 } }] })];
+        expect(coach.update(s)).toBe('timed:hotcakes');
+        expect(coach.line('timed:hotcakes', t).key).toBe('story.restaurant.coach.timedNext');
+        coach.dismiss();
+        expect(coach.update(s)).toBe('picky');
+        expect(coach.line('picky', t)).toEqual({ key: 'story.restaurant.coach.picky', params: { item: '' } });
+    });
+
+    it('day 3 brings no timed dish the run has not cooked', () => {
+        expect(newTimedDishes(serviceOn(3))).toEqual([]);
     });
 });

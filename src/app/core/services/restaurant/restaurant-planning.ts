@@ -1,7 +1,6 @@
-import { getDish } from '../../../shared/config/recipes.config';
+import { getDish, ingredientName } from '../../../shared/config/recipes.config';
 import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
 import type { DayModifierKind } from '../../../shared/config/restaurant/days.config';
-import { getItemDef } from '../../../shared/config/item-registry';
 import { menuIngredients } from '../../../shared/lib/kitchen/kitchen-grid';
 import type { KitchenLayout } from '../../../shared/lib/kitchen/kitchen-layout';
 import { owned, validateLayout } from '../../../shared/lib/kitchen/kitchen-layout';
@@ -176,7 +175,7 @@ export function tomorrowView(state: KitchenState): TomorrowView | null {
             nameKey: upgradeNameKey(id),
             owned: owned(state.appliances, id) > 0,
         })),
-        shortage: short ? (getItemDef(short)?.name ?? short) : '',
+        shortage: short ? ingredientName(short) : '',
         mopDiscount: !!modOf(def, 'spills'),
     };
 }
@@ -281,7 +280,7 @@ export function menuView(state: KitchenState): MenuView | null {
             id,
             nameKey: dish?.nameKey ?? id,
             tier: dish?.tier ?? 0,
-            ingredients: menuIngredients([id]).map(item => getItemDef(item)?.name ?? item),
+            ingredients: menuIngredients([id]).map(item => ingredientName(item)),
         };
     };
     const pool = run.dishes.length > 0 ? run.dishes : [];

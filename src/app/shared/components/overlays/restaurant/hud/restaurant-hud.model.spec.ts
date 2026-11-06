@@ -3,6 +3,7 @@ import { getDish } from '../../../../config/recipes.config';
 import { BALANCE } from '../../../../config/balance.config';
 import { initKitchen } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
+import { DONENESS_LOOKS } from '../../../../config/restaurant/doneness-look';
 import { dishChain, hudChefs, hudTickets, hudUpgrades, hudWatching, ticketChain } from './restaurant-hud.model';
 import type { RestaurantHudFeed } from './restaurant-hud.model';
 
@@ -131,5 +132,25 @@ describe('ticket chains', () => {
             ['crate', 'board', 'pot', 'plate', 'table'].map(tag => `story.restaurant.station.tag.${tag}`),
         );
         expect(ticket.next).toEqual({ key: 'story.restaurant.station.tag.crate' });
+        expect(ticket.done).toBeUndefined();
+    });
+
+    it('a steak\'s ticket says the doneness asked for: its word, and an icon whose shape is the band', () => {
+        const s = kitchen();
+        s.customers = [{ id: 1, table: 5, phase: 'waiting', patience: 100, patienceMax: 100 } as KitchenState['customers'][number]];
+        s.orders = [0, 1, 2].map(done => ({ id: done + 1, group: 1, table: 5, dish: 'steak', placed: 0, served: false, pay: 0, tip: 0, done }));
+        const tickets = hudTickets(s, [5]);
+        expect(tickets.map(t => t.done?.word.key)).toEqual(
+            ['rare', 'medium', 'well'].map(band => `story.restaurant.doneness.${band}`),
+        );
+        expect(tickets.map(t => t.done?.band)).toEqual([0, 1, 2]);
+        // Three bands, three shapes — never colour alone — and the pan's own colours.
+        expect(new Set(tickets.map(t => t.done?.icon)).size).toBe(3);
+        expect(tickets.map(t => t.done?.colour)).toEqual(
+            DONENESS_LOOKS['steak'].bands.map(c => `#${c.toString(16).padStart(6, '0')}`),
+        );
+        // No knife: crate, pan, plate, table.
+        expect(tickets[0].chain.map(step => step.stage)).toEqual(['crate', 'pan', 'plate', 'table']);
+        expect(tickets[0].steps.map(step => step.label.params?.['item'])).toEqual(['Steak']);
     });
 });

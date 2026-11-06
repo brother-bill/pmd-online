@@ -8,11 +8,13 @@ import type { KitchenLayerContext } from '../../kitchen-layers';
 import { ROOM_CELL_PX } from '../../restaurant-map';
 import { promptGlyph } from './prompt-glyphs';
 import type { PromptVerb, StationPrompt } from './prompt-model';
-import { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
+import { boardNotches, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
+import type { StoveBands } from './prompt-model';
 import { KITCHEN_TEXT_PX } from '../../kitchen-text';
+import { DONENESS_LOOKS } from '../../../../../shared/config/restaurant/doneness-look';
 
-export { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
-export type { StationPrompt, StoveArcs } from './prompt-model';
+export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
+export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
 
 /**
  * `stations/prompts/` (doc 45 §16.2, §16.3, R13): the stove's three arcs,
@@ -23,6 +25,14 @@ export type { StationPrompt, StoveArcs } from './prompt-model';
  *   the WARNING (amber, "!"). The whole track is drawn faint from the moment
  *   the pot starts, so the window a player is aiming for is visible before
  *   they reach it; the fill runs over it in solid colour.
+ * - **A timed dish's ring** (a steak, owner 2026-11-06) is its BANDS instead:
+ *   raw, then the dish's three (rare, medium, well done) in their own
+ *   colours (`doneness-look.ts`), a white notch at the start of each, and a
+ *   red cap where it burns. The track shows every band from the moment the
+ *   steak goes on; the fill runs over it in the band's own colour, and a
+ *   white pip rides its tip, so "how long until medium" is a distance on
+ *   the ring. The band's word is the prompt's (`stationPrompt`), and a tick
+ *   sounds at each crossing (`kitchenSoundCues`).
  * - **The board's notches**: one pip per stroke the ingredient needs, lit as
  *   they land — the count, not a clock, because chopping is counted (§16.2).
  * - **The prompt** (`prompt-model.ts`): mark, the player's own glyph for the
@@ -42,6 +52,9 @@ const COLOURS = {
     warn: 0xffb020,
     notch: 0x7fd3ff,
     notchOff: 0x2a3138,
+    raw: 0xd8dce4,
+    bandMark: 0xffffff,
+    burn: 0xff4a4a,
 } as const;
 
 const MARK_COLOUR: Record<NonNullable<StationPrompt['mark']>, string> = {
@@ -84,6 +97,11 @@ export class StationPrompts {
 
     private drawStove(state: KitchenState, id: number | undefined, c: number): void {
         const vessel = id === undefined ? undefined : state.items[id];
+        const bands = vessel ? stoveBands(state, vessel) : null;
+        if (bands) {
+            this.drawBands(bands, c);
+            return;
+        }
         const arcs = vessel ? stoveArcs(state, vessel) : null;
         if (!arcs) return;
         const { x, y } = this.centre(c);
@@ -99,11 +117,48 @@ export class StationPrompts {
         if (arcs.at > arcs.warn) this.arc(arcs.warn, arcs.at, COLOURS.warn, 1, x, y);
     }
 
-    private arc(from: number, to: number, colour: number, alpha: number, x: number, y: number): void {
+    /** A timed dish's band ring: the track, the fill in each band's colour, a notch per band, the burn cap and the tip. */
+    private drawBands(ring: StoveBands, c: number): void {
+        const look = DONENESS_LOOKS[ring.dish];
+        if (!look) return;
+        const { x, y } = this.centre(c);
+        const g = this.g;
+        const [b0, b1, b2] = ring.bands;
+        const spans: [number, number, number][] = [
+            [0, b0, COLOURS.raw],
+            [b0, b1, look.bands[0]],
+            [b1, b2, look.bands[1]],
+            [b2, 1, look.bands[2]],
+        ];
+        // A dark outline under the band arcs, so each band's own colour reads against the stove.
+        g.lineStyle(5, COLOURS.track, 0.8).strokeCircle(x, y, RING_R);
+        // Ahead of the dish: each band in its colour, a little dimmed and thin.
+        for (const [from, to, colour] of spans) this.arc(from, to, colour, 0.85, x, y, 1.5);
+        // Behind it: the same bands, full and thick — the fill.
+        for (const [from, to, colour] of spans) this.arc(from, Math.min(to, ring.at), colour, 1, x, y, 3.5);
+        // Each band's start, marked across the ring.
+        for (const at of ring.bands) this.tick(at, COLOURS.bandMark, x, y);
+        if (ring.burns) this.tick(1, COLOURS.burn, x, y);
+        // The tip: where the dish is now.
+        const angle = -Math.PI / 2 + ring.at * Math.PI * 2;
+        g.fillStyle(COLOURS.bandMark, 1).fillCircle(x + Math.cos(angle) * RING_R, y + Math.sin(angle) * RING_R, 1.25);
+    }
+
+    /** A short radial mark across the ring at `at` of a turn. */
+    private tick(at: number, colour: number, x: number, y: number): void {
+        const angle = -Math.PI / 2 + at * Math.PI * 2;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        this.g
+            .lineStyle(1, colour, 1)
+            .lineBetween(x + cos * (RING_R - 2.5), y + sin * (RING_R - 2.5), x + cos * (RING_R + 2.5), y + sin * (RING_R + 2.5));
+    }
+
+    private arc(from: number, to: number, colour: number, alpha: number, x: number, y: number, width = 2): void {
         if (to <= from) return;
         const start = -Math.PI / 2;
         this.g
-            .lineStyle(2, colour, alpha)
+            .lineStyle(width, colour, alpha)
             .beginPath()
             .arc(x, y, RING_R, start + from * Math.PI * 2, start + to * Math.PI * 2)
             .strokePath();
@@ -134,6 +189,7 @@ export class StationPrompts {
         if (prompt.mark) parts.push(prompt.mark);
         if (prompt.verb) parts.push(`[${this.glyph(prompt.verb)}]`);
         if (prompt.word) parts.push(this.ctx.storyText(`story.restaurant.prompt.${prompt.word}`));
+        if (prompt.band) parts.push(`· ${this.ctx.storyText(`story.restaurant.doneness.${prompt.band}`)}`);
         if (prompt.notches) parts.push(`${prompt.notches.done}/${prompt.notches.need}`);
         const { x } = this.centre(input.target);
         // Above the station's name label (the stations view's, on the cell's top edge, one label tall).

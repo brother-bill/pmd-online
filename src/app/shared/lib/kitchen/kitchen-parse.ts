@@ -1,6 +1,6 @@
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef } from '../../config/item-registry';
-import { getDish } from '../../config/recipes.config';
+import { getDish, isKitchenIngredient } from '../../config/recipes.config';
 import { BLUEPRINT_MAX_H, BLUEPRINT_MAX_W, getBlueprint } from '../../config/restaurant/blueprints';
 import type { DayModifierKind } from '../../config/restaurant/days.config';
 import { DAY_MODIFIER_KINDS, RUN_DAYS } from '../../config/restaurant/days.config';
@@ -26,6 +26,7 @@ import type {
     ScoreState,
     ScoreTally,
 } from './kitchen-machine';
+import { cookMenu } from './kitchen-machine';
 import type {
     DayResult,
     DayToday,
@@ -168,9 +169,11 @@ const dishId = (value: unknown): string | null => {
 };
 const itemKey = (value: unknown): string | null => {
     const key = id(value);
-    return key !== null && getItemDef(key) !== undefined ? key : null;
+    return key !== null && (getItemDef(key) !== undefined || isKitchenIngredient(key)) ? key : null;
 };
 const appliance = (value: unknown): string | null => oneOf(value, UPGRADE_IDS);
+/** A timed dish's doneness band — or how many bands off a serve was: 0–2. */
+const band = (value: unknown): number | null => int(value, 0, 2);
 /** Most upgrades one run can own: one of each, but for the capped rows. */
 const MAX_UPGRADES = UPGRADE_IDS.reduce((sum, u) => sum + upgradeMax(u), 0);
 
@@ -733,9 +736,10 @@ function parseItem(raw: unknown): KitchenItem | null {
     const vessel = optional(raw['vessel'], v => oneOf(v, ['pot', 'pan', 'press'] as const));
     const burnt = optional(raw['burnt'], flag);
     const n = optional(raw['count'], count);
+    const done = optional(raw['done'], band);
     if (
         itemId === null || kind === null || progress === null || bad(key) || bad(via) ||
-        bad(contents) || bad(vessel) || bad(burnt) || bad(n)
+        bad(contents) || bad(vessel) || bad(burnt) || bad(n) || bad(done)
     ) {
         return null;
     }
@@ -746,6 +750,7 @@ function parseItem(raw: unknown): KitchenItem | null {
     if (vessel !== undefined) item.vessel = vessel;
     if (burnt !== undefined) item.burnt = burnt;
     if (n !== undefined) item.count = n;
+    if (done !== undefined) item.done = done;
     return item;
 }
 
@@ -855,14 +860,19 @@ function parseOrder(raw: unknown, menu: readonly string[], stations: number): Or
     const pay = money(raw['pay']);
     const tip = money(raw['tip']);
     const mult = optional(raw['mult'], v => int(v, 1, 100));
+    const done = optional(raw['done'], band);
+    const miss = optional(raw['miss'], band);
     if (
         orderId === null || group === null || table === null || dish === null ||
-        placed === null || served === null || pay === null || tip === null || bad(mult)
+        placed === null || served === null || pay === null || tip === null || bad(mult) ||
+        bad(done) || bad(miss)
     ) {
         return null;
     }
     const order: Order = { id: orderId, group, table, dish, placed, served, pay, tip };
     if (mult !== undefined) order.mult = mult;
+    if (done !== undefined) order.done = done;
+    if (miss !== undefined) order.miss = miss;
     return order;
 }
 
@@ -952,9 +962,8 @@ function parseStateUnsafe(raw: unknown): KitchenState | null {
     const radio = optional(raw['radio'], parseRadio);
     const puddles = optional(raw['puddles'], v => list(v, MAX_CELL, parsePuddle));
     if (bad(run) || bad(radio) || bad(puddles)) return null;
-    // The dishes today's recipe rules accept: the menu, and an off-menu request.
-    const request = run?.today?.request;
-    const cooking = request ? [...menu, request] : menu;
+    // The dishes today's recipe rules accept: the menu (or the day's own), and an off-menu request.
+    const cooking = cookMenu({ menu, run });
     const grid = compileKitchenGrid(blueprintId, appliances, cooking, layout);
     const stations = grid.stations.length;
 

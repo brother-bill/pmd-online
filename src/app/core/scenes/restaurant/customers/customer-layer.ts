@@ -266,7 +266,9 @@ export class CustomerLayer implements KitchenLayer {
                 return t('story.restaurant.customer.bubble.cross');
             case 'order': {
                 const dish = getDish(cue.dish);
-                return dish ? t(dish.nameKey) : cue.dish;
+                const name = dish ? t(dish.nameKey) : cue.dish;
+                // A steak says how it is wanted, as the ticket does.
+                return cue.done ? t('story.restaurant.hud.dishDone', { dish: name, done: t(cue.done) }) : name;
             }
         }
     }
