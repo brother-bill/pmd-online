@@ -1,5 +1,6 @@
 import { getItemDef } from '../../../../config/item-registry';
 import { getDish } from '../../../../config/recipes.config';
+import { dayDishes } from '../../../../config/restaurant/days.config';
 import { dayOf } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../../../lib/kitchen/kitchen-machine';
 
@@ -69,6 +70,15 @@ export function dayCardOf(state: KitchenState): DayCardView | null {
             ? { key: 'story.restaurant.day.tip', params: { upgrade: `story.restaurant.upgrade.${answers[0]}.name` } }
             : null;
     const notes: DayCardText[] = [];
+    // An early day orders from part of the menu only: say which dishes (`DayDef.orders`).
+    const ordered = dayDishes(def, state.menu);
+    if (ordered.length > 0 && ordered.length < state.menu.length) {
+        // One key per count (`orders1`…`orders3`), so each language joins the list its own way.
+        const names = ordered.slice(0, ORDER_NOTE_PARAMS.length).map(id => getDish(id)?.nameKey ?? id);
+        const params: Record<string, string> = {};
+        names.forEach((name, i) => (params[ORDER_NOTE_PARAMS[i]] = name));
+        notes.push({ key: `story.restaurant.daycard.orders${names.length}`, params });
+    }
     const today = run.today;
     if (today?.short) {
         notes.push({ key: 'story.restaurant.day.shortage', params: { item: getItemDef(today.short)?.name ?? today.short } });
@@ -91,4 +101,7 @@ export function dayCardOf(state: KitchenState): DayCardView | null {
  * Params whose VALUE is itself a key (the upgrade's name, the dish's) —
  * resolved first, then handed to the line, so both halves re-translate.
  */
-export const NESTED_PARAMS: readonly string[] = ['upgrade', 'dish'];
+export const NESTED_PARAMS: readonly string[] = ['upgrade', 'dish', 'dish2', 'dish3'];
+
+/** The params of the "today's orders" note, in order: a day caps its orders at three dishes at most. */
+const ORDER_NOTE_PARAMS = ['dish', 'dish2', 'dish3'] as const;

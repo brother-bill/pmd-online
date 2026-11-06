@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { getBlueprint } from '../../../../shared/config/restaurant/blueprints';
+import { DAYS } from '../../../../shared/config/restaurant/days.config';
 import { gridOf, initKitchen, stepKitchen } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import { layoutOf } from '../../../../shared/lib/kitchen/kitchen-layout';
@@ -98,6 +99,7 @@ describe('modifierCues (doc 45 §14, R15)', () => {
         expect(modifierCues(at(s, rushAt - RUSH_WARN_TICKS - 1)).rush).toBeNull();
         expect(modifierCues(at(s, rushAt - 1)).rush?.phase).toBe('soon');
         expect(modifierCues(at(s, rushAt)).rush?.phase).toBe('on');
-        expect(modifierCues(at(s, rushAt + secs(40))).rush).toBeNull();
+        const window = (DAYS[5].mods[0] as { windowSeconds: number }).windowSeconds;
+        expect(modifierCues(at(s, rushAt + secs(window))).rush).toBeNull();
     });
 });

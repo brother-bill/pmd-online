@@ -170,6 +170,17 @@ export function dishIngredients(dish: DishDef): IngredientStep[] {
 }
 
 /**
+ * How many things a chef does to make the dish: one per ingredient fetched,
+ * one per process it goes through, one per vessel it cooks in. Apple Slices
+ * is 2, Sitrus Sizzle 3, Dream Juice 4, Oran Stew 5. The early days of a run
+ * order the simplest dishes on the menu first by it (`dayDishes`).
+ */
+export function dishSteps(dish: DishDef): number {
+    const vessels = dish.components.filter(isCookedStep).length;
+    return vessels + dishIngredients(dish).reduce((n, step) => n + 1 + step.via.length, 0);
+}
+
+/**
  * The dish's own icon as an `item/` texture key: `oran_stew` →
  * `Dish_Oran_Stew.None` (2026-10-04). It is a texture, not an item id —
  * before every dish had art, the ticket borrowed an ingredient's icon, so a

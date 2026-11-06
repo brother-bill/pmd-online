@@ -243,9 +243,10 @@ describe('day 7 — Rainy Day: puddles, half speed and the mop (§14)', () => {
 });
 
 describe('day 6 — Lunch Rush (§14)', () => {
+    const RUSH = DAYS[5].mods[0] as { groups: number; queuePatienceMult: number };
     it.each([
-        [1, 8],
-        [4, 14],
+        [1, Math.round(RUSH.groups * chefScale(1))],
+        [4, Math.round(RUSH.groups * chefScale(4))],
     ])('with %i chef(s), inserts %i groups inside the window and a quiet spell after', (chefs, groups) => {
         const roster = [...SOLO, { peer: 'b', species: 'Eevee' }, { peer: 'c', species: 'Eevee' }, { peer: 'd', species: 'Eevee' }]
             .slice(0, chefs);
@@ -261,12 +262,12 @@ describe('day 6 — Lunch Rush (§14)', () => {
         expect(s.schedule.map(a => a.tick)).toEqual([...s.schedule.map(a => a.tick)].sort((a, b) => a - b));
     });
 
-    it('gives a rush group ×1.5 queue patience', () => {
+    it('gives a rush group the day\'s queue patience multiplier', () => {
         let s = openOn(6);
         s.schedule = [{ tick: s.tick + 1, size: 1, species: ['Bidoof'], order: ['apple_slices'], rush: true }];
         for (const t of gridOf(s).tables) s.cells[t].count = 1;
         s = stepKitchen(s, []);
-        expect(s.customers[0]).toMatchObject({ phase: 'queue', rush: true, patienceMax: secs(R.patience.queue * 1.5) });
+        expect(s.customers[0]).toMatchObject({ phase: 'queue', rush: true, patienceMax: secs(R.patience.queue * RUSH.queuePatienceMult) });
     });
 });
 

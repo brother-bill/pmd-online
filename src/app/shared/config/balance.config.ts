@@ -4740,8 +4740,12 @@ export const BALANCE = {
             kecleon_knife: { price: 350, level: 1, chopMult: 0.7 },
             /** Wash time per plate × this. */
             big_sink: { price: 250, level: 0, washMult: 0.7 },
-            /** Washes one plate per `washSeconds` at every sink, on her own, beside any chef. */
-            chansey_dishwasher: { price: 600, level: 2, washSeconds: 6 },
+            /**
+             * Washes one plate per `washSeconds` at every sink, on her own, beside
+             * any chef. Level 4 (was 2, 2026-11-06), so level 4 opens something:
+             * the priciest automation is the late reward.
+             */
+            chansey_dishwasher: { price: 600, level: 4, washSeconds: 6 },
             /** Extra clean plates. */
             plate_rack_plus: { price: 150, level: 0, extraPlates: 2 },
             /** A placeable counter on the dining edge: a finished dish on it serves itself after this long. */
@@ -4793,6 +4797,13 @@ export const BALANCE = {
             /** Longest café name the Sign field takes, in characters (R18) — what the facade's board holds. */
             signMaxChars: 24,
         },
+
+        /**
+         * How long a run's coach mark for a new mechanic stays up (doc 45 §14,
+         * `modifiers/day-coach.ts`) unless it is put away first. Seconds of
+         * service: a paused day holds it. The day's badge keeps the rule.
+         */
+        coachMarkSeconds: 10,
 
         // ── Spinda's tutorial shift (§5.3) — the unlock scene that writes the café's beat ──
         tutorial: {

@@ -3,6 +3,7 @@ import type { IngredientProcess, VesselKind } from '../../config/recipes.config'
 import { dishIngredients, getDish } from '../../config/recipes.config';
 import { getBlueprint } from '../../config/restaurant/blueprints';
 import type { DayDef } from '../../config/restaurant/days.config';
+import { dayDishes } from '../../config/restaurant/days.config';
 import { chance, randInt } from '../dungeon/rng';
 import { hashSerializable } from '../minigames/minigame-def';
 import type { KitchenGrid, StationDef } from './kitchen-grid';
@@ -678,7 +679,9 @@ function openDay(s: KitchenState, roster: readonly KitchenChefSeat[], countdownS
     const species = speciesFor(rng, run.species);
     // The critic is a town regular, and on its day always one of the six (§14 day 4).
     if (modOf(def, 'critic') && !species.includes('Chatot')) species[Math.max(0, species.length - 1)] = 'Chatot';
-    const tools = scheduleTools(rng, s.menu, s.special, species);
+    // An early day orders from the menu's simplest dishes only (`DayDef.orders`).
+    const ordered = dayDishes(def, s.menu);
+    const tools = scheduleTools(rng, ordered, s.special, species);
     const schedule = buildSchedule(tools, { chefs, start, lastOrders, arrivalScale: def.arrivalScale });
     run.today = applyDay(
         rng,
@@ -688,7 +691,7 @@ function openDay(s: KitchenState, roster: readonly KitchenChefSeat[], countdownS
             start,
             lastOrders,
             end,
-            menu: s.menu,
+            menu: ordered,
             runSeed: run.seed,
             day: run.day,
             blueprintId: s.blueprintId,
@@ -1608,7 +1611,8 @@ function useTable(s: KitchenState, chef: ChefState, at: number): boolean {
         group.phase = 'ordered';
         // The critic's patience is fixed: no upgrade lengthens it — the assist still does (§14 day 4).
         const critic = group.critic ? modOf(def!, 'critic') : undefined;
-        setPatience(s, group, critic ? critic.patienceSeconds : R.patience.food + R.patience.foodPerTier * tier);
+        if (critic) setPatience(s, group, critic.patienceSeconds, false);
+        else setPatience(s, group, R.patience.food + R.patience.foodPerTier * tier);
         return true;
     }
 
@@ -1931,14 +1935,19 @@ function advanceHatch(s: KitchenState, cell: CellState): void {
 
 // ─── customers (§1.3, §2.6) ───
 
-/** Patience × the assist. No upgrade lengthens patience (§15.1: `call_bell` replaced `pass_bell`). */
-function patienceMult(s: KitchenState): number {
+/**
+ * Patience × the assist × the day's grace (`DayDef.patienceMult`, the early
+ * days of a run). No upgrade lengthens patience (§15.1: `call_bell` replaced
+ * `pass_bell`).
+ */
+function patienceMult(s: KitchenState, grace = true): number {
     const assist = R.assist.patience[s.assists.patience] ?? 1;
-    return assist === 0 ? 1 : assist;
+    return (assist === 0 ? 1 : assist) * (grace ? (dayOf(s)?.patienceMult ?? 1) : 1);
 }
 
-function setPatience(s: KitchenState, group: CustomerState, seconds: number): void {
-    group.patienceMax = Math.max(1, secs(seconds * patienceMult(s)));
+/** `grace: false` — the critic's fixed patience: the assist lengthens it, the day's grace does not. */
+function setPatience(s: KitchenState, group: CustomerState, seconds: number, grace = true): void {
+    group.patienceMax = Math.max(1, secs(seconds * patienceMult(s, grace)));
     group.patience = group.patienceMax;
 }
 
@@ -2260,20 +2269,24 @@ function closeService(s: KitchenState, grid: KitchenGrid): void {
 /**
  * Stars (§7.2): the blueprint's thresholds, scaled for team size, lifted by
  * assists — and, in a run, scaled with the day's `arrivalScale`, so a busier
- * day does not also move the goalposts (§14).
+ * day does not also move the goalposts (§14). A day whose orders are capped
+ * to cheap dishes scales its TAKINGS ladder by its `payScale` too; the
+ * relaxed assist's dish ladder needs no such help.
  */
 export function starsFor(s: KitchenState): number {
     const service = gridOf(s).blueprint.service;
+    const day = dayOf(s);
     const team =
-        (R.starTeamBase + (R.starTeamPer * s.chefs.length) / R.maxChefs) * (dayOf(s)?.arrivalScale ?? 1);
+        (R.starTeamBase + (R.starTeamPer * s.chefs.length) / R.maxChefs) * (day?.arrivalScale ?? 1);
     const relaxed = (R.assist.patience[s.assists.patience] ?? 1) === 0;
+    const pay = relaxed ? 1 : (day?.payScale ?? 1);
     const lift =
         (R.assist.patienceStarLift[s.assists.patience] ?? 1) *
         (R.assist.speedStarLift[s.assists.speed] ?? 1) *
         (R.assist.burnStarLift[s.assists.burn] ?? 1);
     const thresholds = relaxed ? service.starDishes : service.stars;
     const measure = relaxed ? s.score.served : s.score.takings;
-    return thresholds.filter(t => measure >= Math.round(t * team * lift)).length;
+    return thresholds.filter(t => measure >= Math.round(t * team * lift * pay)).length;
 }
 
 /** Patience stage for the view (§1.3 step 6, §6.3): 0 content, 1 impatient, 2 cross. */

@@ -1,4 +1,5 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
+import { dishSteps, getDish } from '../recipes.config';
 
 /**
  * The run's ten days (doc 45 §14): each adds ONE mechanic, announced by the
@@ -14,6 +15,15 @@ import { mulberry32 } from '@singularity/pmd-contracts';
  * Remix (§14): a completed run unlocks runs where days 2–9 are shuffled by the
  * run seed. The table is data, so that is a permutation (`dayOrder`), not new
  * code. Day 1 stays the floor and day 10 the finale.
+ *
+ * **The ramp** (owner report 2026-11-06: "way too difficult, especially on
+ * day one"). Day 1 is a gentle first shift for one new chef: three minutes,
+ * orders from the two simplest tier-0 dishes on the menu, a slow trickle of
+ * customers who wait 1.75× as long, and no modifier. The grace comes off over
+ * days 2–4 (`patienceMult`, `orders`, a shorter service) while one mechanic a
+ * day comes in, and arrivals climb to §14's 1.27 on day 10.
+ * `days.config.spec.ts` pins day 1's limits, and `kitchen-day-one.spec.ts`
+ * has a solo crew bot clear it on every layout.
  */
 
 export interface DayDef {
@@ -25,10 +35,28 @@ export interface DayDef {
     ruleKey: string;
     /** The badge glyph: a UI icon id the day card and the HUD map to art (R15). */
     icon: string;
-    /** Arrival curve × this. Mild: 1.00 → 1.27. Star thresholds follow it. */
+    /** Arrival curve × this: 0.5 on day 1, rising to 1.27 on day 10. Star thresholds follow it. */
     arrivalScale: number;
-    /** Overrides the blueprint's service length (day 10: 4:30). */
+    /**
+     * The takings star ladder × this, on top of `arrivalScale`. A day whose
+     * orders are capped to cheap dishes (`orders`) earns less a dish, so its
+     * ladder comes down further than its crowd does. Absent = ×1.
+     */
+    payScale?: number;
+    /** Overrides the blueprint's service length (day 1: 3:00, day 10: 4:30). */
     serviceSeconds?: number;
+    /**
+     * Every patience timer × this, on top of the patience assist: an early
+     * day's grace while the kitchen is still new. Absent = ×1.
+     */
+    patienceMult?: number;
+    /**
+     * Customers order only from the `dishes` simplest dishes on the menu
+     * (`dishSteps`, the menu's order breaking ties) of tier ≤ `maxTier`.
+     * The menu, its crates and its stations stay whole. Absent = the whole
+     * menu. See `dayDishes`.
+     */
+    orders?: { dishes: number; maxTier: number };
     /** Upgrade ids the day card may suggest when the team bought none of them. */
     answers?: readonly string[];
     mods: readonly DayModifier[];
@@ -63,47 +91,69 @@ const day = (n: number) => ({
 });
 
 export const DAYS: readonly DayDef[] = [
-    // The floor — §1.3 exactly. On a first run it doubles as the tutorial.
-    { ...day(1), icon: 'day-open', arrivalScale: 1, mods: [] },
+    // The floor: a gentle first shift. On a first run it doubles as the tutorial.
+    {
+        ...day(1),
+        icon: 'day-open',
+        arrivalScale: 0.65,
+        // Two cheap dishes pay less a dish than the quick-start three: a day
+        // that serves everyone must clear the first star.
+        payScale: 0.6,
+        serviceSeconds: 210,
+        patienceMult: 1.75,
+        orders: { dishes: 2, maxTier: 0 },
+        mods: [],
+    },
     {
         ...day(2),
         icon: 'day-picky',
-        arrivalScale: 1.03,
+        arrivalScale: 0.7,
+        // At ×1 a quiet seed served every customer and still scored 0★.
+        payScale: 0.85,
+        serviceSeconds: 210,
+        patienceMult: 1.5,
+        orders: { dishes: 3, maxTier: 1 },
         mods: [{ kind: 'picky', share: 0.3, patienceRefill: 1 / 3 }],
     },
     {
         ...day(3),
         icon: 'day-outage',
-        arrivalScale: 1.06,
+        arrivalScale: 0.8,
+        patienceMult: 1.25,
         // A second stove does not help (both go out); a juice-press dish on the menu does.
         mods: [{ kind: 'outage', station: 'stove', count: 2, seconds: 20, warnSeconds: 5 }],
     },
     {
         ...day(4),
         icon: 'day-critic',
-        arrivalScale: 1.09,
+        arrivalScale: 0.95,
+        patienceMult: 1.1,
         answers: ['plate_warmer'],
         mods: [{ kind: 'critic', count: 1, payMult: 5, patienceSeconds: 50, lostWeight: 2 }],
     },
     {
         ...day(5),
         icon: 'day-courses',
-        arrivalScale: 1.12,
+        arrivalScale: 1.03,
         answers: ['plate_rack_plus', 'chansey_dishwasher', 'big_sink'],
         mods: [{ kind: 'courses', share: 0.5 }],
     },
     {
         ...day(6),
         icon: 'day-rush',
-        arrivalScale: 1.15,
+        arrivalScale: 1.09,
         answers: ['extra_table', 'call_bell', 'second_board'],
         mods: [
             {
                 kind: 'rush',
                 atSeconds: 90,
-                groups: 12,
-                windowSeconds: 40,
-                queuePatienceMult: 1.5,
+                // §14 had 12 groups in 40 s at ×1.5 queue patience: the solo
+                // crew bot survived it in 1–9 of the 26–36 runs per layout
+                // that reached it. 8 in a minute at ×2 keeps it the hardest
+                // day yet without being a wall (10–20 of 24).
+                groups: 8,
+                windowSeconds: 60,
+                queuePatienceMult: 2,
                 quietSeconds: 60,
             },
         ],
@@ -111,21 +161,21 @@ export const DAYS: readonly DayDef[] = [
     {
         ...day(7),
         icon: 'day-spills',
-        arrivalScale: 1.18,
+        arrivalScale: 1.14,
         answers: ['mop'],
         mods: [{ kind: 'spills', everySeconds: 25, speedTenths: 5, drySeconds: 40, mopSeconds: 1 }],
     },
     {
         ...day(8),
         icon: 'day-shortage',
-        arrivalScale: 1.21,
+        arrivalScale: 1.19,
         answers: ['second_board'],
         mods: [{ kind: 'shortage', stock: 10, restockAtSeconds: 120, restockShare: 0.5 }],
     },
     {
         ...day(9),
         icon: 'day-off-menu',
-        arrivalScale: 1.24,
+        arrivalScale: 1.23,
         mods: [{ kind: 'offMenu', share: 0.2, payMult: 2, declineSeconds: 15 }],
     },
     {
@@ -179,11 +229,38 @@ export function dayOrder(runSeed: number, remix: boolean): number[] {
 
 /**
  * What day `n` of a run plays: its row's rule, name and modifiers, at the
- * arrival scale of its POSITION — a remixed day 3 is still a day-3 crowd.
+ * difficulty of its POSITION — a remixed day 3 is still a day-3 crowd, with
+ * day 3's patience, length and orders.
  * `n` outside 1…10 clamps.
  */
 export function dayDefFor(n: number, runSeed = 0, remix = false): DayDef {
     const position = Math.max(1, Math.min(RUN_DAYS, Math.trunc(n)));
     const row = DAYS[dayOrder(runSeed, remix)[position - 1] - 1];
-    return { ...row, arrivalScale: DAYS[position - 1].arrivalScale };
+    const at = DAYS[position - 1];
+    return {
+        ...row,
+        arrivalScale: at.arrivalScale,
+        payScale: at.payScale,
+        serviceSeconds: at.serviceSeconds,
+        patienceMult: at.patienceMult,
+        orders: at.orders,
+    };
+}
+
+/**
+ * The dishes customers order today (`DayDef.orders`): the simplest of the
+ * menu's dishes of tier ≤ `maxTier`, at most `dishes` of them, in menu order.
+ * A menu with no dish that low a tier offers its simplest dishes instead, so
+ * a day is never left with nothing to order. Without a cap, the whole menu.
+ */
+export function dayDishes(def: Pick<DayDef, 'orders'>, menu: readonly string[]): string[] {
+    const cap = def.orders;
+    if (!cap) return [...menu];
+    const known = menu.filter(id => getDish(id));
+    const low = known.filter(id => getDish(id)!.tier <= cap.maxTier);
+    const pool = low.length > 0 ? low : known;
+    const picked = [...pool]
+        .sort((a, b) => dishSteps(getDish(a)!) - dishSteps(getDish(b)!) || pool.indexOf(a) - pool.indexOf(b))
+        .slice(0, Math.max(1, cap.dishes));
+    return menu.filter(id => picked.includes(id));
 }

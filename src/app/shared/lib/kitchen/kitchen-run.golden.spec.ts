@@ -88,15 +88,23 @@ const MOVED = [
  * which the bot's routes now use. Positions diverge from the first step. The
  * solo bot serves 12/14/10 dishes instead of 10/11/9; day 2 reaches 3★ and
  * day 3 2★. The plate-rack buy is unchanged: 637 − 150 + 690 + 571 = 1,748.
+ *
+ * Re-pinned by the day-one ramp (owner report 2026-11-06, "way too
+ * difficult, especially on day one"): days 1–3 now bring fewer customers
+ * (arrivals ×0.65, ×0.7, ×0.8 of the curve) over shorter days (3:30, 3:30,
+ * 4:00), and day 1 orders only the menu's two simplest dishes. Fewer
+ * customers come, so the bot serves 7/4/7 dishes where it served 12/14/10.
+ * The star ladder follows the arrival scale; the days score 2★/1★/2★
+ * where they scored 2★/3★/2★. The plate-rack buy is unchanged: 420 − 150 + 161 + 395 = 826.
  */
 const GOLDEN = {
-    // 637 − 150 (the plate rack) + 690 + 571.
-    till: 1748,
-    hash: 1572101772,
+    // 420 − 150 (the plate rack) + 161 + 395.
+    till: 826,
+    hash: 468052281,
     ledger: [
-        { day: 1, takings: 637, served: 12, lost: 0, limit: 4, stars: 2, mods: [] },
-        { day: 2, takings: 690, served: 14, lost: 0, limit: 4, stars: 3, mods: ['picky'] },
-        { day: 3, takings: 571, served: 10, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
+        { day: 1, takings: 420, served: 7, lost: 0, limit: 4, stars: 2, mods: [] },
+        { day: 2, takings: 161, served: 4, lost: 0, limit: 4, stars: 1, mods: ['picky'] },
+        { day: 3, takings: 395, served: 7, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
     ],
 };
 

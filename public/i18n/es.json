@@ -5925,7 +5925,7 @@
             "day": {
                 "1": {
                     "title": "Día de apertura",
-                    "rule": "Un servicio normal: cocinar, servir, fregar y repetir."
+                    "rule": "Un primer turno tranquilo: los clientes solo piden los platos más sencillos y esperan con paciencia."
                 },
                 "2": {
                     "title": "Comensales exigentes",
@@ -6304,7 +6304,8 @@
                 "waitHost": "Cerrar",
                 "plan": "Planear el día {{day}}",
                 "saveLeave": "Guardar y salir",
-                "leave": "Salir del café"
+                "leave": "Salir del café",
+                "unlocked": "Nuevo en este nivel: {{list}}."
             },
             "tutorial": {
                 "resultsTitle": "Tu primer turno",
@@ -6461,7 +6462,10 @@
                 "badge": "Regla de hoy: {{title}}",
                 "powerOut": "¡Apagón!",
                 "rushSoon": "Se está formando una multitud…",
-                "rush": "¡Hora punta!"
+                "rush": "¡Hora punta!",
+                "orders1": "Hoy se pide: {{dish}}.",
+                "orders2": "Hoy se pide: {{dish}} y {{dish2}}.",
+                "orders3": "Hoy se pide: {{dish}}, {{dish2}} y {{dish3}}."
             },
             "pause": {
                 "title": "En pausa",
@@ -6700,6 +6704,16 @@
                     "control": "El letrero no puede mostrar algunos de esos caracteres.",
                     "filtered": "Spinda no va a pintar eso en su letrero. Prueba otro nombre."
                 }
+            },
+            "coach": {
+                "picky": "¡Un cliente quisquilloso! Cuando cambie su pedido, prepara el plato nuevo. El anterior aún puede servir a otra mesa que lo haya pedido.",
+                "outage": "Las luces parpadean: los fogones están a punto de apagarse. Ollas y sartenes se detienen hasta que vuelva la luz; la tabla y la prensa siguen funcionando.",
+                "critic": "¡Ha llegado el crítico! Paga cinco veces más, pero perderlo cuenta como dos clientes perdidos. Atiéndelo primero.",
+                "courses": "Esta mesa quiere un segundo plato: volverán a llamarte después de comer. Es un plato más que fregar.",
+                "rush": "¡Hay una multitud en la puerta! Cocina por adelantado mientras puedas. Tras la avalancha llega la calma.",
+                "spills": "¡Un charco! Los cocineros que lo pisan van a media velocidad. Friégalo o espera a que se seque.",
+                "shortage": "Hoy hay poco {{item}}: su caja muestra cuántos quedan. Pelipper trae más a mitad del servicio.",
+                "offMenu": "Alguien quiere un plato que no está en el menú: paga el doble si lo cocinas. Si no, pedirá algo del menú."
             }
         },
         "rescue_code": {
