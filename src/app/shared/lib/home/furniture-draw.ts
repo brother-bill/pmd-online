@@ -2,7 +2,7 @@ import { turnaroundFrame } from './furniture-3d-kind';
 import { boxView } from './box-views';
 import { rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef } from '../../config/furniture-registry';
-import { footprintSize } from './placement';
+import { quarterTurnAnchor } from './placement';
 import type { PlacedItem } from './placement';
 
 /**
@@ -203,14 +203,7 @@ export function quarterTurnBox(
     def: FurnitureDef,
     item: Pick<PlacedItem, 'x' | 'y' | 'rot' | 'heading'>,
 ): { x: number; y: number; w: number; h: number } {
-    const drawn = rotatedFootprint(def, item.rot);
-    const taken = footprintSize(def, item);
-    return {
-        x: item.x + (taken.w - drawn.w) / 2,
-        y: item.y + (taken.h - drawn.h) / 2,
-        w: drawn.w,
-        h: drawn.h,
-    };
+    return { ...quarterTurnAnchor(def, item), ...rotatedFootprint(def, item.rot) };
 }
 
 /**
