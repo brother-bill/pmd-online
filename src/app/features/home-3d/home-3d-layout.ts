@@ -402,9 +402,9 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     const grid = homeGrid(room);
     const boxTop = def.layer === 'object' ? boxTopOf(def) : null;
     if (boxTop !== null) return home3dBox(grid, def, item, boxTop);
-    // A picture shows the nearest quarter-turn, centred on the true footprint.
-    const stand: PlacedItem = { ...item, ...quarterTurnAnchor(def, item) };
     if (furniture3dKind(def) === 'turnaround' && def.turnaround) {
+        // A picture shows the nearest quarter-turn, centred on the true footprint.
+        const stand = quarterTurnAnchor(def, item);
         const { sheet, art, feet = 0 } = def.turnaround;
         const footprint = rotatedFootprint(def, item.rot);
         const at = gridToWorld(grid, stand.x + footprint.w / 2, stand.y + footprint.h);
@@ -425,7 +425,8 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
                 : null,
         };
     }
-    const box = propDrawBox(def, stand, ORIGIN);
+    // `propDrawBox` stands the quarter-turn picture on the true footprint itself (`quarterTurnBox`).
+    const box = propDrawBox(def, item, ORIGIN);
     const shared = base(def, item, box);
     // The contact line: `y` is the art's bottom, `feet` px below the floor
     // the piece touches (`propDrawBox`).
@@ -494,7 +495,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
 
     let shadow: Home3dCard['shadow'] = null;
     if (castsShadow(def)) {
-        const blob = shadowBox(def, stand, ORIGIN);
+        const blob = shadowBox(def, item, ORIGIN);
         const at = ground(grid, blob.x, blob.y);
         const footprint = rotatedFootprint(def, item.rot);
         shadow = {

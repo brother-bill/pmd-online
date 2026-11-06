@@ -551,4 +551,42 @@ describe('PmdIconGridDirective — external pages', () => {
         fixture.detectChanges();
         expect(host().fits).toEqual([10]);
     });
+
+    it('counts a filling cell off its min-width, caps the columns and shares the row out', () => {
+        // A 1000px-wide, 300px-tall box of cells at least 40px: 25 would fit,
+        // the cap keeps 8. Shared out they would be 125 wide, but three rows
+        // must still fit the height, so they stop at (300 - 2 - 2) / 3 and
+        // the rows sit centred in what is left.
+        const box = gridEl();
+        Object.defineProperty(box, 'clientWidth', { configurable: true, value: 1000 });
+        Object.defineProperty(box, 'clientHeight', { configurable: true, value: 300 });
+        for (const cell of pCells()) {
+            cell.style.minWidth = '40px';
+            // The drawn width is the fill, and must not be what is counted.
+            Object.defineProperty(cell, 'offsetWidth', { configurable: true, value: 125 });
+        }
+        (grid() as unknown as { remeasure(): void }).remeasure();
+        fixture.detectChanges();
+
+        expect(BALANCE.iconGridMaxColumns).toBe(8);
+        expect(grid().columns()).toBe(8);
+        const cell = (300 - 2 - 2) / 3;
+        expect(Number.parseFloat(box.style.getPropertyValue('--pmd-icon-fill'))).toBeCloseTo(cell, 6);
+        expect(box.style.getPropertyValue('--pmd-icon-inset')).toBe(
+            `${Math.floor((1000 - 8 * cell) / 2)}px`,
+        );
+    });
+
+    it('leaves a FIXED cell (no min-width) at its own size: no fill, no inset', () => {
+        const box = gridEl();
+        Object.defineProperty(box, 'clientWidth', { configurable: true, value: 200 });
+        for (const cell of pCells()) {
+            Object.defineProperty(cell, 'offsetWidth', { configurable: true, value: 40 });
+        }
+        (grid() as unknown as { remeasure(): void }).remeasure();
+        fixture.detectChanges();
+        expect(grid().columns()).toBe(5);
+        expect(box.style.getPropertyValue('--pmd-icon-fill')).toBe('');
+        expect(box.style.getPropertyValue('--pmd-icon-inset')).toBe('');
+    });
 });

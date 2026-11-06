@@ -28,8 +28,8 @@ import type { EventFilter, EventKind } from './gate-tabs';
  * G5, G6, R2). The old gate's rows (`gate-rows.ts`) are reused as they are;
  * this adds the two row kinds the new rail needs (an act header, a region to
  * visit) and wraps every row in a `SetOutItem` carrying what the new list
- * shows beside it: a kicker word, "required", the story beacon, the board
- * count and a note line.
+ * shows beside it: a kicker word, "required", the story beacon, the story
+ * quest and board counts and a note line.
  *
  * Pure, like `gate-rows.ts`: every read of the save comes in through the
  * context, so the tab contents are specified in `set-out-rows.spec.ts`.
@@ -83,6 +83,8 @@ export interface SetOutItem {
     readonly required: boolean | null;
     /** A story scene waits here (doc 68 §3.6's lamp). */
     readonly beacon: boolean;
+    /** Story quests open here and not yet taken (a request with its own marker). */
+    readonly story: number;
     /** Untaken notices on today's board for this place. */
     readonly board: number;
     /** A line under the name in place of the level range (an event's day count). */
@@ -106,7 +108,7 @@ export interface SetOutListContext {
     /** Dungeons still holding an unplayed campaign beat. */
     readonly storyDungeons: ReadonlySet<string>;
     readonly requestCounts: ReadonlyMap<string, PlaceRequestCounts>;
-    /** The rail's filter: only places with notices (Story and Free Exploration). */
+    /** The rail's filter: only places with requests, story quests included (Story and Free Exploration). */
     readonly noticesOnly: boolean;
     readonly events: readonly ActiveGateEvent[];
     readonly specials: GateSpecials;
@@ -120,13 +122,15 @@ export interface SetOutListContext {
 
 function item(ctx: SetOutListContext, row: SetOutRow, extra: Partial<SetOutItem> = {}): SetOutItem {
     const dungeonId = row.kind === 'dungeon' ? row.def.id : null;
+    const counts = dungeonId !== null ? ctx.requestCounts.get(dungeonId) : undefined;
     return {
         id: row.id,
         row,
         kicker: null,
         required: null,
         beacon: dungeonId !== null && ctx.storyDungeons.has(dungeonId),
-        board: dungeonId !== null ? (ctx.requestCounts.get(dungeonId)?.board ?? 0) : 0,
+        story: counts?.story ?? 0,
+        board: counts?.board ?? 0,
         note: null,
         depth: depthOf(row),
         eventKind: null,

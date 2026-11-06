@@ -122,7 +122,8 @@ export const PHASER_EVENTS = {
     },
     Core: { Events: { FOCUS: 'focus', VISIBLE: 'visible', DESTROY: 'destroy' } },
     GameObjects: { Events: { DESTROY: 'destroy' } },
-    Textures: { Events: { REMOVE: 'removetexture' } },
+    // FilterMode: Phaser's texture filter constants (src/textures/const.js).
+    Textures: { Events: { REMOVE: 'removetexture' }, FilterMode: { LINEAR: 0, NEAREST: 1 } },
     Loader: {
         Events: { COMPLETE: 'complete', FILE_LOAD_ERROR: 'loaderror' },
         // Phaser.Loader lifecycle states (src/loader/const.js), available before any spec extends the mock.

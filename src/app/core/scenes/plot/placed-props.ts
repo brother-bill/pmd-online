@@ -1,7 +1,7 @@
 import { boxViewKey, floorTopExtension } from '../../../shared/lib/home/box-views';
 import { ensureBoxViewTextures, ensureFloorTopTexture } from './box-view-textures';
 import Phaser from 'phaser';
-import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     cellPhase,
@@ -13,6 +13,7 @@ import {
     floorTopDrawBox,
     castsShadow,
     propDrawBox,
+    quarterTurnBox,
     shadowBox,
     turnaroundStripFrames,
     turnaroundRegionName,
@@ -340,12 +341,13 @@ function footprintRect(
     item: PlacedItem,
     origin: RoomOrigin,
 ): { x: number; y: number; w: number; h: number } {
-    const footprint = rotatedFootprint(def, item.rot);
+    // The nearest quarter-turn, where the piece really stands (doc 73 §6).
+    const footprint = quarterTurnBox(def, item);
     const w = footprint.w * CELL_PX;
     const h = footprint.h * CELL_PX;
     return {
-        x: origin.x + item.x * CELL_PX + w / 2,
-        y: origin.y + item.y * CELL_PX + h / 2,
+        x: origin.x + footprint.x * CELL_PX + w / 2,
+        y: origin.y + footprint.y * CELL_PX + h / 2,
         w,
         h,
     };

@@ -288,7 +288,7 @@ type ResidentSide = 'here' | 'waiting';
                it keeps the cell the same PHYSICAL size if this dialog is ever
                mounted in the overlay. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: var(--ui-icon-cell, 44px);
+                --pmd-icon-cell: var(--ui-icon-grid-min, 44px);
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
@@ -361,17 +361,23 @@ type ResidentSide = 'here' | 'waiting';
                 flex-wrap: nowrap;
                 column-gap: var(--pmd-icon-gap);
                 flex: 0 0 auto;
+                /* Centred once the cells stopped growing (appPmdIconGrid). */
+                margin-inline-start: var(--pmd-icon-inset, 0);
             }
 
-            /* A FIXED box, which is what makes the column count measurable:
-               floor(box / stride) is only honest while the cell's width
-               does not depend on how many cells are in the row. */
+            /* A box the grid sizes: the column count is taken off its
+               minimum, never off the width the row shares out to it, so
+               the two cannot feed each other (appPmdIconGrid's contract). */
             .cell {
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                width: var(--pmd-icon-cell);
-                height: var(--pmd-icon-cell);
+                /* At least the minimum, and the row shared out once measured
+                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
+                   off min-width, so the filled width cannot feed back into it. */
+                min-width: var(--pmd-icon-cell);
+                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
+                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
                 /* Stated, and it has to be: a gridcell carries tabindex="-1",
                    which styles.scss's zero-specificity ring-clearance floor
                    matches — 6px of padding inside a fixed 44px box, twice
@@ -386,6 +392,7 @@ type ResidentSide = 'here' | 'waiting';
                the focus target. It keeps the floor. */
             .cell.empty {
                 width: auto;
+                min-width: 0;
                 height: auto;
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);

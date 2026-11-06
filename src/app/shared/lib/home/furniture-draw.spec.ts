@@ -15,10 +15,13 @@ import {
     feetOffset,
     propDepth,
     propDrawBox,
+    quarterTurnBox,
     shadowBox,
     worldToCell,
+    worldToTile,
     turnedFrame,
 } from './furniture-draw';
+import { footprintSize } from './placement';
 import type { PlacedItem } from './placement';
 
 /**
@@ -382,5 +385,38 @@ describe('3D source padding is not a 2D drawing input', () => {
             const item = { x: 2, y: 2, rot };
             expect(propDrawBox(opted, item, { x: 0, y: 0 })).toStrictEqual(propDrawBox(def, item, { x: 0, y: 0 }));
         }
+    });
+});
+
+describe('a free heading is drawn as its nearest quarter-turn, where it stands (doc 73 §6)', () => {
+    it('is the plain footprint on a quarter-turn, so no layout before doc 73 moves', () => {
+        for (const id of ['bench', 'bed', 'table', 'crate']) {
+            const def = getFurnitureDef(id)!;
+            for (const rot of [0, 1, 2, 3] as const) {
+                const size = footprintSize(def, { rot });
+                expect(quarterTurnBox(def, { x: 3, y: 2, rot })).toEqual({ x: 3, y: 2, ...size });
+                expect(quarterTurnBox(def, { x: 3, y: 2, rot, heading: rot * 90 })).toEqual({ x: 3, y: 2, ...size });
+            }
+        }
+    });
+
+    it('centres the quarter-turn picture on the turned box the rules test', () => {
+        const bench = getFurnitureDef('bench')!;
+        const item = { x: 2, y: 2, rot: 0 as const, heading: 30 };
+        const taken = footprintSize(bench, item);
+        const drawn = quarterTurnBox(bench, item);
+        expect(drawn.w).toBe(2);
+        expect(drawn.h).toBe(1);
+        expect(drawn.x + drawn.w / 2).toBeCloseTo(item.x + taken.w / 2, 9);
+        expect(drawn.y + drawn.h / 2).toBeCloseTo(item.y + taken.h / 2, 9);
+        const box = propDrawBox(bench, item, ORIGIN);
+        expect(box.x).toBeCloseTo(ORIGIN.x + (item.x + taken.w / 2) * CELL_PX, 9);
+        expect(box.bottomRow).toBeCloseTo(drawn.y + drawn.h - 1, 9);
+        expect(box.sheet).toBe(propDrawBox(bench, { x: 2, y: 2, rot: 0 }, ORIGIN).sheet);
+    });
+
+    it('reads a point between grid lines as tiles, unfloored', () => {
+        expect(worldToTile(ORIGIN, ORIGIN.x + 40, ORIGIN.y + 4)).toEqual({ x: 2.5, y: 0.25 });
+        expect(worldToCell(ORIGIN, ORIGIN.x + 40, ORIGIN.y + 4)).toEqual({ x: 2, y: 0 });
     });
 });

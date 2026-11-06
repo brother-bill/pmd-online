@@ -42,6 +42,10 @@ import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directiv
 import { RegionIconComponent } from '../../region-icon/region-icon.component';
 import { StoryRouteLayerComponent } from './story-route-layer.component';
 import type { StoryLayerView } from './story-layer';
+import {
+    requestCountsSpoken,
+    type PlaceRequestCounts,
+} from '../../dialog/set-out-dialog/detail/place-requests';
 
 /** One node of the map, resolved for the template. */
 export interface GateMapNode {
@@ -171,6 +175,20 @@ const MIN_HIT_PX = 24;
                 <span class="emblem"><app-region-icon [region]="node.def.emblemKey" [size]="48" /></span>
                 @if (node.current) {
                 <span class="flag"></span>
+                }
+                @if (requests().get(node.id); as pins) {
+                <!-- Requests here, story first: a gold "!" for a story quest,
+                     a sheet for the board's and the taken ones. Shape and
+                     glyph differ, not just colour (1.4.1); the node's name
+                     says the same in words. -->
+                <span class="pins">
+                    @if (pins.story > 0) {
+                    <span class="pin pin-story" data-pin="story">!{{ pins.story }}</span>
+                    }
+                    @if (pins.board + pins.taken > 0) {
+                    <span class="pin pin-board" data-pin="board">▤{{ pins.board + pins.taken }}</span>
+                    }
+                </span>
                 }
             </div>
             }
@@ -475,6 +493,37 @@ const MIN_HIT_PX = 24;
                     linear-gradient(#e53935, #e53935) 6px 0 / 30px 24px no-repeat;
             }
 
+            /* Request pins, top left of the marker (the flag is top right). */
+            /* Stage px: the map is fitted at about a third, so these are big. */
+            .pins {
+                position: absolute;
+                left: -60px;
+                top: -36px;
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+            }
+
+            .pin {
+                padding: 4px 12px;
+                border: 6px solid #3a230e;
+                font-size: 48px;
+                line-height: 1;
+                white-space: nowrap;
+            }
+
+            .pin-story {
+                border-radius: 30px;
+                background: var(--pmd-gold, #ffd76a);
+                color: #3a230e;
+            }
+
+            .pin-board {
+                background: #e8e0c8;
+                color: #2a2f45;
+            }
+
             /* ── Chrome: real px over the fitted stage ── */
 
             .nodes {
@@ -577,6 +626,8 @@ export class GateMapComponent {
     readonly specials = input(false);
     /** The week's raid's name, for its node. */
     readonly raidName = input('');
+    /** Region node → requests in its open places (the pins; said in each node's name too). */
+    readonly requests = input<ReadonlyMap<string, PlaceRequestCounts>>(new Map());
 
     /** The node under the cursor changed (selection). */
     readonly cursorChange = output<string>();
@@ -847,7 +898,10 @@ export class GateMapComponent {
     /** The hidden completion of a node's name: the visible plate is its start (2.5.3). */
     protected accessibleDetail(node: GateMapNode): string {
         const story = this.story()?.nodeFacts.get(node.id) ?? '';
-        const details = [node.status, story].filter(Boolean).join('. ');
+        const spoken = requestCountsSpoken((key, params) => this.t(key, params), this.requests().get(node.id));
+        const requests = spoken ? this.t('world_map.node_requests', { requests: spoken }) : '';
+        // The story facts end their own sentences, so they go last.
+        const details = [node.status, requests, story].filter(Boolean).join('. ');
         return this.t('world_map.node_name', { name: node.name, details });
     }
 
