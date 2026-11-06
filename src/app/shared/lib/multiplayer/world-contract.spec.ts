@@ -372,6 +372,20 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             expect(keys.length).toBeLessThanOrEqual(WORLD_PAYLOAD_LIMITS.maxKeys);
         });
 
+        it('carries the doc 73 pose: float x/y, hd and z beside dir, at protocol 2', () => {
+            const keys: readonly string[] = WORLD_PRESENCE_KEYS;
+            for (const key of ['x', 'y', 'z', 'hd', 'dir', 'mv']) expect(keys, key).toContain(key);
+            // The owner's bump (doc 73 §4): a version-1 tab is refused, never half-drawn.
+            expect(WORLD_PROTOCOL_VERSION).toBe(2);
+            // The relay bounds `d` and nothing in it: a pose of floats is a valid state frame.
+            const pose = { x: 412.25, y: 96.75, z: 12.5, hd: 225, dir: 'up-right', mv: 1 };
+            expect(parseWorldClientFrame(JSON.stringify({ t: 'state', a: 'presence', d: pose }))).toEqual({
+                t: 'state',
+                a: 'presence',
+                d: pose,
+            });
+        });
+
         it('accepts every dungeon id as an away marker', () => {
             expect(DUNGEON_REGISTRY.length).toBeGreaterThan(0);
             for (const dungeon of DUNGEON_REGISTRY) expect(dungeon.id).toMatch(WORLD_AWAY_RE);

@@ -72,6 +72,8 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { runDisplayName } from '../../../shared/config/run-display-name';
+import { dir8ToHeading } from '../../../shared/lib/dungeon/heading';
+import { townPose } from '../../../shared/lib/multiplayer/presence-pose';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { TownRunFollow, claimRunStartSlot } from '../district/town-run-follow';
 import type { PeerPresence } from '../../services/party/party-session.service';
@@ -1714,12 +1716,10 @@ export class ClubScene extends BaseScene {
         if (!this.session.hasCompany()) return;
         this.session.updateLocalStatus({
             location: 'club',
-            x: Math.round(CLUB_WALK.spawnX),
-            y: Math.round(CLUB_WALK.spawnY),
-            // The facing the walker actually spawns at (`buildPlayer`) — a
-            // peer's ghost is idled at `dir` the frame it spawns now, and an
-            // `up` facing hides both hats and the pendant.
-            dir: 'down',
+            // The facing the walker actually spawns at (`buildPlayer`), down
+            // (heading 0) — a peer's ghost is idled at it the frame it spawns
+            // now, and an `up` facing hides both hats and the pendant.
+            ...townPose(CLUB_WALK.spawnX, CLUB_WALK.spawnY, dir8ToHeading('down')),
             mv: 0,
         });
     }
@@ -1749,9 +1749,8 @@ export class ClubScene extends BaseScene {
         if (!sprite) return;
         this.session.updateLocalStatus({
             location: 'club',
-            x: Math.round(sprite.x),
-            y: Math.round(sprite.y),
-            dir: this.player!.direction,
+            // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
+            ...townPose(sprite.x, sprite.y, this.player!.heading),
             mv: this.player!.isMoving ? 1 : 0,
         });
     }

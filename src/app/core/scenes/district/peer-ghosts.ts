@@ -7,6 +7,7 @@ import {
     peerSpriteVariant,
 } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { PeerPresence } from '../../services/party/party-session.service';
+import { peerFacing } from '../../../shared/lib/multiplayer/presence-pose';
 import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
@@ -285,7 +286,8 @@ export class PeerGhostLayer {
         // front, the same as you do past them (W8).
         this.opts.sort(ghost.sprite, ghost.shadow);
 
-        const dir = (peer.dir as Direction8) || ghost.direction;
+        // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
+        const dir = peerFacing(peer) ?? ghost.direction;
         const moving = peer.mv === 1;
         if (moving && (!ghost.walking || dir !== ghost.direction)) {
             ghost.driver.playWalk(dir);
@@ -353,7 +355,7 @@ export class PeerGhostLayer {
             const driver = new PMDAnimationDriver(this.scene, manager, spriteInfo.spriteId, this.opts.readinessPolicy);
             const sprites = driver.initSprites(latest.x, latest.y);
             driver.ensureAnimations();
-            const direction = (latest.dir as Direction8) || 'down';
+            const direction = peerFacing(latest) ?? 'down';
             driver.setIdle(direction);
             // Dressed before it is ever drawn.
             const accessories = driver.setAccessories(parseAccessoryIds(latest.accessories));

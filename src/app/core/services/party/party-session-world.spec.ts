@@ -295,6 +295,29 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(full).not.toHaveProperty('mega');
         });
 
+        it('sends the doc 73 pose to the world, with hd and dir always naming one facing', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            const lastFull = () =>
+                h.worldFrames().filter(f => f['t'] === 'state' && f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
+
+            h.session.updateLocalStatus({ location: 'north', x: 412.25, y: 96.75, hd: 225, dir: 'up-right' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()).toMatchObject({ x: 412.25, y: 96.75, hd: 225, dir: 'up-right' });
+
+            // A dir-only patch (the dungeon's, a spawn facing) moves hd with it:
+            // the relay never deletes a key, so a stale hd would outrank it.
+            h.session.updateLocalStatus({ dir: 'left' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()).toMatchObject({ hd: 90, dir: 'left' });
+
+            // An hd-only patch is quantized and derives dir.
+            h.session.updateLocalStatus({ hd: 314.6 });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(lastFull()).toMatchObject({ hd: 315, dir: 'down-right' });
+        });
+
         it('tells the party which dungeon or place it is in, and never the world (doc 69 §8.1)', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');

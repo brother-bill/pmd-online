@@ -143,6 +143,7 @@ import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { runDisplayName } from '../../../shared/config/run-display-name';
+import { townPose } from '../../../shared/lib/multiplayer/presence-pose';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
@@ -2189,9 +2190,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             location: this.descriptor.presence,
             placeKey: this.descriptor.placeKey ?? '',
             ...this.presenceExtras(),
-            x: Math.round(sprite.x),
-            y: Math.round(sprite.y),
-            dir: this.player.direction,
+            // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
+            ...townPose(sprite.x, sprite.y, this.player.heading),
             mv: this.player.isMoving ? 1 : 0,
         });
     }
