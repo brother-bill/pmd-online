@@ -2,6 +2,7 @@ import { turnaroundFrame } from './furniture-3d-kind';
 import { boxView } from './box-views';
 import { rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef } from '../../config/furniture-registry';
+import { footprintSize } from './placement';
 import type { PlacedItem } from './placement';
 
 /**
@@ -182,6 +183,36 @@ export function worldToCell(origin: RoomOrigin, worldX: number, worldY: number):
     };
 }
 
+/** The same point in room tiles, unfloored: where the editor's Free pointer is (doc 73 §6). */
+export function worldToTile(origin: RoomOrigin, worldX: number, worldY: number): RoomOrigin {
+    return { x: (worldX - origin.x) / CELL_PX, y: (worldY - origin.y) / CELL_PX };
+}
+
+/**
+ * The nearest quarter-turn's footprint, in room tiles, centred on the box
+ * the piece really takes at its heading (doc 73 §6).
+ *
+ * 2D has at most four views of a piece, so a free heading is DRAWN as its
+ * nearest quarter-turn (`rot`), and that picture is stood on the middle of
+ * the turned box the rules test (`footprintSize`) rather than on its
+ * corner: a table turned 30° is drawn front-on where it actually stands.
+ * On a quarter-turn the two boxes are the same box, so every piece without
+ * a free heading is drawn exactly where it always was.
+ */
+export function quarterTurnBox(
+    def: FurnitureDef,
+    item: Pick<PlacedItem, 'x' | 'y' | 'rot' | 'heading'>,
+): { x: number; y: number; w: number; h: number } {
+    const drawn = rotatedFootprint(def, item.rot);
+    const taken = footprintSize(def, item);
+    return {
+        x: item.x + (taken.w - drawn.w) / 2,
+        y: item.y + (taken.h - drawn.h) / 2,
+        w: drawn.w,
+        h: drawn.h,
+    };
+}
+
 /**
  * Feet-anchored draw box for one placement (doc 31 §2.3).
  *
@@ -197,18 +228,18 @@ export function worldToCell(origin: RoomOrigin, worldX: number, worldY: number):
  */
 export function propDrawBox(
     def: FurnitureDef,
-    item: Pick<PlacedItem, 'x' | 'y' | 'rot'>,
+    item: Pick<PlacedItem, 'x' | 'y' | 'rot' | 'heading'>,
     origin: RoomOrigin,
 ): PropDrawBox {
-    const footprint = rotatedFootprint(def, item.rot);
+    const footprint = quarterTurnBox(def, item);
     const art = artSize(def, item.rot);
     const feet = feetOffset(def, item.rot);
-    const bottomRow = item.y + footprint.h - 1;
+    const bottomRow = footprint.y + footprint.h - 1;
     const wallLine = origin.y + (bottomRow + 1) * CELL_PX;
     const square = def.footprint.w === def.footprint.h;
     const turned = turnedFrame(def, item.rot);
     return {
-        x: origin.x + (item.x + footprint.w / 2) * CELL_PX,
+        x: origin.x + (footprint.x + footprint.w / 2) * CELL_PX,
         y: def.layer === 'wall'
             ? Math.min(wallLine, wallLine - WALL_FACE_PX / 2 + art.h / 2)
             : wallLine + feet,
@@ -239,7 +270,7 @@ export function propDepth(band: number, bottomRow: number): number {
  */
 export function shadowBox(
     def: FurnitureDef,
-    item: Pick<PlacedItem, 'x' | 'y' | 'rot'>,
+    item: Pick<PlacedItem, 'x' | 'y' | 'rot' | 'heading'>,
     origin: RoomOrigin,
 ): { x: number; y: number; w: number; h: number } {
     const box = propDrawBox(def, item, origin);
@@ -286,14 +317,15 @@ export const SHADOW_SHEET = 'Shadow_Blob.None';
 
 /** Floor depth supported by a composed rot-0 top; its original feet stay planted. */
 export function floorTopDrawBox(
-    def: Pick<FurnitureDef, 'floorTop' | 'footprint' | 'layer'>,
-    item: Pick<PlacedItem, 'x' | 'y' | 'rot'>,
+    def: FurnitureDef,
+    item: Pick<PlacedItem, 'x' | 'y' | 'rot' | 'heading'>,
     origin: RoomOrigin,
 ): { x: number; y: number; w: number; h: number } | null {
     if (!def.floorTop || def.layer !== 'object' || item.rot !== 0) return null;
+    const drawn = quarterTurnBox(def, item);
     return {
-        x: origin.x + item.x * CELL_PX,
-        y: origin.y + item.y * CELL_PX,
+        x: origin.x + drawn.x * CELL_PX,
+        y: origin.y + drawn.y * CELL_PX,
         w: def.footprint.w * CELL_PX,
         h: def.footprint.h * CELL_PX,
     };

@@ -521,7 +521,7 @@ export function surfaceHostAt(
     ignoreInstanceId?: string,
 ): PlacedItem | undefined {
     const objects = layerOccupancy(room.placed, 'object', ignoreInstanceId);
-    const host = objects.get(cellKey(cell.x, cell.y));
+    const host = objects.get(cellKey(Math.floor(cell.x), Math.floor(cell.y)));
     if (!host) return undefined;
     const def = getFurnitureDef(host.furnitureId);
     return def && surfaceSlotsOf(def) > 0 ? host : undefined;
@@ -615,11 +615,15 @@ export function unreachableCells(room: RoomLayout): string[] {
     return out;
 }
 
-/** The instance whose footprint covers a cell, topmost layer first. */
+/**
+ * The instance whose footprint covers a cell, topmost layer first. A point
+ * between grid lines (the editor's Free cursor) asks about the cell it is in.
+ */
 export function itemAt(room: RoomLayout, cell: Cell): PlacedItem | undefined {
     const order: FurnitureLayer[] = ['surface', 'wall', 'object', 'rug', 'floor'];
+    const key = cellKey(Math.floor(cell.x), Math.floor(cell.y));
     for (const layer of order) {
-        const hit = layerOccupancy(room.placed, layer).get(cellKey(cell.x, cell.y));
+        const hit = layerOccupancy(room.placed, layer).get(key);
         if (hit) return hit;
     }
     return undefined;

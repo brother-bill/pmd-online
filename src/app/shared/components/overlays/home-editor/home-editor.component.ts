@@ -66,6 +66,14 @@ interface LegendEntry {
  */
 const ZERO_WIDTH_SPACE = '\u200B';
 
+/** `aria-keyshortcuts` for bound key tokens ("?" → `?`, `shift+/` → `Shift+/`, `g` → `G`), or null with none. */
+function keyShortcuts(keys: readonly string[]): string | null {
+    if (keys.length === 0) return null;
+    return keys
+        .map(key => key.split('+').map(part => (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1))).join('+'))
+        .join(' ');
+}
+
 /** Counter for each editor copy's legend id (see `legendId`). */
 let legendIds = 0;
 
@@ -428,6 +436,12 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     <p class="held">
                         {{ heldName() }}
                     </p>
+                    <!-- The held piece's true angle in words (doc 73 §6):
+                         2D draws a free heading as its nearest quarter-turn,
+                         so the difference is never invisible. -->
+                    @if (headingText()) {
+                    <p class="cursor-pos heading">{{ headingText() }}</p>
+                    }
                     <!-- "fits" / "blocked, because…" as TEXT, so validity is
                          never carried by the cursor's colour alone (1.4.1) -->
                     <p class="validity" [class.bad]="!validOk()">{{ validityText() }}</p>
@@ -493,6 +507,23 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                     <div class="actions" [class.touch]="isTouch()">
                         <button type="button" libGameBtn variant="secondary" class="action" [disabled]="store.saving()" (click)="rotate()">
                             {{ t('story.home.editor.action.rotate') }}
+                        </button>
+                        <!-- Free placement (doc 73 §6): fine nudges and 15°
+                             turns instead of tiles and quarter-turns. Pressed
+                             means on, in aria-pressed AND in the game's own
+                             selected look, and the cap names the player's key
+                             or pad button like the 3D toggle's. Not a commit,
+                             so it stays live while a save finishes. -->
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="action free"
+                            [attr.aria-pressed]="store.freePlacement()"
+                            [attr.aria-keyshortcuts]="freeShortcut()"
+                            (click)="toggleFree()">
+                            @if (freeGlyph()) {
+                            <span class="glyph" aria-hidden="true">{{ freeGlyph() }}</span>
+                            }
+                            {{ t('story.home.editor.action.free') }}
                         </button>
                         <!-- The confirm route's verb follows the hand, as A's
                              and Enter's do: Place with a piece in it, Lift
@@ -1443,6 +1474,9 @@ export class HomeEditorComponent {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_ROTATE), key: 'story.home.editor.action.rotate' });
         }
         if (pane === 'cursor') {
+            entries.push({ glyph: this.freeGlyph(), key: 'story.home.editor.action.free' });
+        }
+        if (pane === 'cursor') {
             entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_PUT_AWAY), key: 'story.home.editor.action.put-away' });
         }
         entries.push({ glyph: glyph(INPUT_ACTIONS.HOME_UNDO), key: 'story.home.editor.action.undo' });
@@ -1500,17 +1534,36 @@ export class HomeEditorComponent {
 
     protected readonly view3dGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_VIEW_3D));
 
+    /**
+     * The Free toggle's prompt: the player's key, or pad button on a pad.
+     * Docked, a button the camera's recentre holds is left out, because it
+     * recentres there (`dispatch`); with none left the toggle names nothing.
+     */
+    protected readonly freeGlyph = computed(() => {
+        this.bindings.bindings();
+        const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.HOME_FREE)
+            .filter(button => !this.docked() || !this.cameraHolds(button));
+        return this.inputDevice.shortcut(this.bindings.keysFor(INPUT_ACTIONS.HOME_FREE), buttons);
+    });
+
+    /** `aria-keyshortcuts` for the Free toggle, from the bindings. */
+    protected readonly freeShortcut = computed(() => keyShortcuts(this.bindings.keysFor(INPUT_ACTIONS.HOME_FREE)));
+
+    /**
+     * "Facing 30°" while a piece is held (doc 73 §6): 2D draws a free
+     * heading as its nearest quarter-turn, so the true angle is said here
+     * in words, in Snap too (where it is a multiple of 90).
+     */
+    protected readonly headingText = computed(() => {
+        const heading = this.store.heldHeading();
+        return heading === null ? '' : this.t('story.home.editor.heading', { degrees: String(heading) });
+    });
+
     /** The Controls button's cap: the player's key or pad button for it, or "?" with neither (a finger). */
     protected readonly controlsGlyph = computed(() => this.inputDevice.binding(INPUT_ACTIONS.HOME_CONTROLS) || '?');
 
     /** `aria-keyshortcuts` for the Controls button, from the bindings ("?" → `?`, `shift+/` → `Shift+/`). */
-    protected readonly controlsShortcut = computed(() => {
-        const keys = this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS);
-        if (keys.length === 0) return null;
-        return keys
-            .map(key => key.split('+').map(part => (part.length === 1 ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1))).join('+'))
-            .join(' ');
-    });
+    protected readonly controlsShortcut = computed(() => keyShortcuts(this.bindings.keysFor(INPUT_ACTIONS.HOME_CONTROLS)));
 
     /** The first-time tip, in the words of the device last touched. */
     protected readonly controlsHintText = computed(() => {
@@ -1532,9 +1585,17 @@ export class HomeEditorComponent {
         total: String(this.store.slotsTotal()),
     }));
 
+    /**
+     * Column and row from 1. A Free cursor between grid lines says where in
+     * tiles, to two places (a nudge is 0.0625, so every press still changes
+     * the number), in the player's language's digits.
+     */
     protected readonly cursorParams = computed(() => {
         const cursor = this.store.cursor();
-        return { x: String(cursor.x + 1), y: String(cursor.y + 1) };
+        // `<html lang>` follows the active pack (`provideDocumentLanguage`).
+        const lang = this.host.nativeElement.ownerDocument.documentElement.lang || undefined;
+        const format = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
+        return { x: format.format(cursor.x + 1), y: format.format(cursor.y + 1) };
     });
 
     constructor() {
@@ -1569,7 +1630,7 @@ export class HomeEditorComponent {
                 // listener below owns those, because it can also see the
                 // modifiers and the focused element. Belt and braces.
                 if (event.device === LibGamepadInputDevice.KEYBOARD) return;
-                this.dispatch(event.action as InputAction, 'pad');
+                this.dispatch(event.action as InputAction, 'pad', event.button);
             });
 
         // The one input this overlay does not read itself: PgUp/PgDn and
@@ -1735,7 +1796,7 @@ export class HomeEditorComponent {
      * ONE table for both worlds. Returns whether the action was consumed, so
      * the keyboard route knows whether to swallow the press.
      */
-    private dispatch(action: InputAction, source: 'key' | 'pad'): boolean {
+    private dispatch(action: InputAction, source: 'key' | 'pad', button = -1): boolean {
         if (!this.store.open()) {
             if (action === INPUT_ACTIONS.HOME_RESIDENTS && source === 'pad' && this.store.insideHouse() && !this.store.plotTarget()) {
                 this.openResidents();
@@ -1771,6 +1832,13 @@ export class HomeEditorComponent {
             case INPUT_ACTIONS.HOME_ROTATE:
                 this.rotate();
                 return true;
+            case INPUT_ACTIONS.HOME_FREE:
+                // Docked, a button the 3D camera's recentre also holds is the
+                // camera's (R3 by default): the HUD's Free button is the
+                // pad's way to the toggle in that view.
+                if (source === 'pad' && this.docked() && this.cameraHolds(button)) return false;
+                this.toggleFree();
+                return true;
             case INPUT_ACTIONS.HOME_PUT_AWAY:
                 this.putAway();
                 return true;
@@ -1804,6 +1872,16 @@ export class HomeEditorComponent {
 
     protected rotate(): void {
         this.store.rotate();
+    }
+
+    /** Free placement on or off: the key, the pad button and the HUD toggle (doc 73 §6). */
+    protected toggleFree(): void {
+        this.store.toggleFreePlacement();
+    }
+
+    /** Does the 3D camera's recentre answer to this pad button? */
+    private cameraHolds(button: number): boolean {
+        return button >= 0 && this.bindings.buttonsFor(INPUT_ACTIONS.HOME_CAMERA_RECENTRE).includes(button);
     }
 
     protected confirm(): void {
