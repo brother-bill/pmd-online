@@ -72,8 +72,8 @@ export const JIRACHI_STAGE = {
     chimecho: { dx: 28, dy: 8 },
     whiscash: { dx: 28, dy: 10 },
     /** Day 6: the Partner sits on the stone's rim, and Jirachi drifts over to them. */
-    rimPartner: { dx: 18, dy: 6 },
-    hush: { dx: 8, dy: 4 },
+    rimPartner: { dx: 22, dy: 12 },
+    hush: { dx: 10, dy: 6 },
     /** What the camera holds on. */
     camera: { dx: 0, dy: 14 },
 } as const satisfies Record<string, StageOffset>;

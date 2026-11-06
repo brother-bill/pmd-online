@@ -46,7 +46,12 @@ export const ROSTER_CLEARANCE = {
      */
     sleeper: 32,
     exit: 16,
-    neighbour: 18,
+    /**
+     * Two townsfolk side by side: a Psyduck or a Lotad stands 24 px wide, and
+     * at 18 the v5 nudge stood two pairs inside each other
+     * (`square-actors.spec.ts`).
+     */
+    neighbour: 24,
     edge: 12,
 } as const;
 

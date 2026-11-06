@@ -47,7 +47,8 @@ import type { JirachiStageRole } from './jirachi-week-cutscene';
  * - **What a body is.** Its opaque pixels, measured off the CDN's sheets
  *   over every frame and all eight directions (`sprite-pose-bodies.json`),
  *   because a townsfolk turns to face whoever talks to them: Idle for
- *   everybody standing, the sleep pose for a sleeper. Edges may touch.
+ *   everybody standing, Idle facing down for a counter's keeper, who never
+ *   turns, the sleep pose for a sleeper. Edges may touch.
  *
  * And the Week's own scenes: each day stages its cast around Jirachi's spot
  * (`JIRACHI_STAGE`), with the townsfolk and the sitters out of view but the
@@ -91,7 +92,8 @@ function squareActors(layout: SquareLayout, opts: { jirachi: boolean }): Actor[]
             x: station.x,
             y: station.y + (station.behindCounter?.keeperDy ?? 0),
             species: [station.npcId],
-            pose: 'idle',
+            // A counter's keeper faces down and never turns (`createStationKeeper`).
+            pose: 'idleDown',
         });
     }
     actors.push({ id: 'visitor', ...layout.visitorPoint, species: HUB_VISITOR_POOL.map(v => dexId(v.dexNo)), pose: 'idle' });
@@ -112,11 +114,22 @@ function boxOf(species: string, pose: BodyPose, x: number, y: number): MapRect {
     return bodyBox(body, x, y);
 }
 
+/**
+ * The one pair allowed to stand arm to arm: the Kecleon brothers at their one
+ * stall on v5, where the contract stands them 16 px apart (pinned by the
+ * owner, 2026-10-22: "the TM keepers on their desk",
+ * `square-v4-layout.spec.ts`). Facing down they are 22 px wide, so their
+ * hands meet; their bodies do not, and the next test holds them to that gap.
+ */
+const SHARED_STALL: ReadonlySet<string> = new Set(['keeper:shop', 'keeper:tmshop']);
+const SHARED_STALL_MIN_GAP = 16;
+
 /** Each pair that overlaps, worded for a failure message. */
 function overlapsAmong(actors: readonly Actor[], props: readonly { id: string; box: MapRect }[]): string[] {
     const found: string[] = [];
     for (const [i, a] of actors.entries()) {
         for (const b of actors.slice(i + 1)) {
+            if (SHARED_STALL.has(a.id) && SHARED_STALL.has(b.id)) continue;
             for (const sa of a.species) {
                 const hit = b.species.find(sb => boxesOverlap(boxOf(sa, a.pose, a.x, a.y), boxOf(sb, b.pose, b.x, b.y)));
                 if (hit) {
@@ -145,6 +158,12 @@ describe('the square: nobody stands inside anybody', () => {
         describe(`on the ${layout.id} square`, () => {
             it('every keeper, visitor, townsfolk, sleeper and prop, with Jirachi asleep on the stone', () => {
                 expect(overlapsAmong(squareActors(layout, { jirachi: true }), propBoxes(layout))).toEqual([]);
+            });
+
+            it('the Kecleon brothers at their stall stand no closer than the contract stands them', () => {
+                const [a, b] = squareActors(layout, { jirachi: false }).filter(actor => SHARED_STALL.has(actor.id));
+                expect(a.y).toBe(b.y);
+                expect(Math.abs(a.x - b.x)).toBeGreaterThanOrEqual(SHARED_STALL_MIN_GAP);
             });
 
             it("Jirachi's stone is not the visitor's spot, nor where a fresh arrival lands", () => {
@@ -197,7 +216,7 @@ describe("Jirachi's Week: every mark clear of the keepers left in view", () => {
                         const clash = CAST[mark.role].flatMap(species =>
                             poses.flatMap(pose =>
                                 keeper.species
-                                    .filter(k => boxesOverlap(boxOf(species, pose, mark.at.x, mark.at.y), boxOf(k, 'idle', keeper.x, keeper.y)))
+                                    .filter(k => boxesOverlap(boxOf(species, pose, mark.at.x, mark.at.y), boxOf(k, keeper.pose, keeper.x, keeper.y)))
                                     .map(k => `${species} ${pose} vs ${k}`),
                             ),
                         );
