@@ -243,7 +243,10 @@ async function stageAtStone(ctx: JirachiWeekContext, opts: { light: Light; withH
     camera.stopFollow();
     camera.centerOn(stone.x, stone.y + 12);
 
-    const jirachi = opts.jirachi ? await stage.spawn(JIRACHI.species, { x: stone.x, y: stone.y - 2 }, { facing: 'down', depth: 40 }) : null;
+    // Jirachi floats, and sleeps ON the stone (`StageFooting`); the pair stand on the ground below it.
+    const jirachi = opts.jirachi
+        ? await stage.spawn(JIRACHI.species, { x: stone.x, y: stone.y - 2 }, { facing: 'down', depth: 40, footing: 'air' })
+        : null;
     jirachi?.driver.setAsleep(true);
     const hero = opts.withHero
         ? await stage.spawn(script.cast.hero.species, { x: stone.x - 18, y: stone.y + 30 }, { facing: 'up', depth: 40, variant: spriteVariantFor(script.cast.hero) })
@@ -323,10 +326,8 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
     const { stone } = staged;
     ctx.playNightTheme();
     // Walking home: the pair start west of the stone and stroll toward it.
-    staged.hero?.sprite.setPosition(stone.x - 70, stone.y + 30);
-    staged.hero?.shadow.setPosition(stone.x - 70, stone.y + 30);
-    staged.partner?.sprite.setPosition(stone.x - 50, stone.y + 30);
-    staged.partner?.shadow.setPosition(stone.x - 50, stone.y + 30);
+    if (staged.hero) ctx.stage.place(staged.hero, { x: stone.x - 70, y: stone.y + 30 });
+    if (staged.partner) ctx.stage.place(staged.partner, { x: stone.x - 50, y: stone.y + 30 });
     scene.cameras.main.fadeIn(900, 0, 0, 0);
     const heroWalk = staged.hero?.walkTo({ x: stone.x - 18, y: stone.y + 30 }, 40);
     await staged.partner?.walkTo({ x: stone.x + 16, y: stone.y + 30 }, 40);
@@ -347,7 +348,7 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
     );
     await director.sparkle({ x: stone.x, y: stone.y, displayHeight: 24 });
     star.destroy();
-    const jirachi = await ctx.stage.spawn(JIRACHI.species, { x: stone.x, y: stone.y - 2 }, { facing: 'down', depth: 40 });
+    const jirachi = await ctx.stage.spawn(JIRACHI.species, { x: stone.x, y: stone.y - 2 }, { facing: 'down', depth: 40, footing: 'air' });
     staged.jirachi = jirachi;
     if (jirachi) {
         jirachi.setAlpha(0);
@@ -376,7 +377,8 @@ async function playDay2(ctx: JirachiWeekContext): Promise<void> {
         const staged = await stageAtStone(ctx, { light: 'day', withHero: true, jirachi: true });
         const { stone } = staged;
         const from = ctx.npcAt(KECLEON_STATION) ?? { x: stone.x - 80, y: stone.y };
-        const kecleon = await ctx.stage.spawn(KECLEON.species, from, { depth: 40 });
+        // From behind his counter and back: his post (`StageFooting`).
+        const kecleon = await ctx.stage.spawn(KECLEON.species, from, { depth: 40, footing: 'post' });
         ctx.scene.cameras.main.fadeIn(700, 0, 0, 0);
         await maybeLate(ctx, staged);
         await kecleon?.walkTo({ x: stone.x - 28, y: stone.y + 6 });
@@ -409,7 +411,7 @@ async function playDay3(ctx: JirachiWeekContext): Promise<void> {
         const staged = await stageAtStone(ctx, { light: 'day', withHero: true, jirachi: true });
         const { stone } = staged;
         const from = ctx.npcAt(CHIME_STATION) ?? { x: stone.x + 80, y: stone.y };
-        const chime = await ctx.stage.spawn(CHIMECHO.species, from, { depth: 40 });
+        const chime = await ctx.stage.spawn(CHIMECHO.species, from, { depth: 40, footing: 'post' });
         ctx.scene.cameras.main.fadeIn(700, 0, 0, 0);
         await maybeLate(ctx, staged);
         await chime?.walkTo({ x: stone.x + 28, y: stone.y + 6 });
