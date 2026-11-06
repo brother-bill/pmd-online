@@ -865,6 +865,19 @@ export const BALANCE = {
     cutsceneBeatDeadlineMs: 8_000,
 
     /**
+     * How far out of the camera's view a cast member waits to walk on, or
+     * walks to when it walks off (`offViewPoint`, owner report 2026-11-06):
+     * the widest sprite's whole drawn width plus `marginPx`, world px. The
+     * floor stands in for a sprite not drawn yet, and for a walk frame
+     * wider than the idle frame it was measured on (a starter's walk is
+     * 32–48 px wide).
+     */
+    cutsceneOffView: {
+        spriteWidthFloorPx: 64,
+        marginPx: 8,
+    },
+
+    /**
      * A boss cutscene's wait on its assets (owner playtest 2026-11-04: the
      * party stood frozen ~15 s before a Keeper's intro on a slow link).
      */
@@ -3030,6 +3043,23 @@ export const BALANCE = {
     iconGridColumns: 4,
     iconGridRows: 3,
     /**
+     * The most columns an `appPmdIconGrid` row holds, however wide its box
+     * (`fitIconColumns`). Owner, 2026-11-06: a grid that filled its width
+     * with fixed cells put sixteen portraits a row into the register on a
+     * 1440p monitor; six to eight a row on a desktop is the size a portrait
+     * reads at, so a wider box grows the cells instead of adding columns.
+     * The phone's four or five comes from the cells' minimum
+     * (`--ui-icon-grid-min` in styles.scss), not from this.
+     */
+    iconGridMaxColumns: 8,
+    /**
+     * …and how far a capped row's cells may grow: never past the size at
+     * which the grid's box still holds this many rows. A wide, short box
+     * (storage at 1280x720, under its tabs, filter and footer) otherwise
+     * shared its width out into one row of eight cells, a page of eight.
+     */
+    iconGridMinRows: 3,
+    /**
      * How long a yes/no prompt (`DialogService.confirm`) ignores the confirm
      * input after it opens — Enter, Space and the pad's A (`confirm-grace.ts`).
      *
@@ -3419,6 +3449,16 @@ export const BALANCE = {
     homeSlotsByTier: [4, 20, 40, 60, 60],
     /** Exterior (yard) slots per tier — `outdoors` furniture only. */
     homeExteriorSlotsByTier: [4, 4, 8, 8, 12],
+    /**
+     * The editor's Free placement steps (doc 73 §6): one arrow press nudges
+     * the piece in hand this many tiles, and one turn adds this many degrees
+     * clockwise. 1/16 tile is one art px (`CELL_PX` 16) and the placement
+     * quantum (`PLACEMENT_STEPS_PER_TILE`), so a nudge never lands between
+     * two stored values; the turn is a whole number of the wire's 1°.
+     * Snap, the default, steps whole tiles and quarter-turns.
+     */
+    homeFreeNudgeTiles: 1 / 16,
+    homeFreeTurnDegrees: 15,
     /**
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
      * house, extension, yard. Furniture, materials and tools count here, a

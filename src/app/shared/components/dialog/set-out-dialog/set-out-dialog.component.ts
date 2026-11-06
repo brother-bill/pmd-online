@@ -31,7 +31,7 @@ import { DUNGEON_REGISTRY } from '../../../config/dungeon-registry';
 import { BOARD } from '../../../config/balance.config';
 import { PIT_ID } from '../../../config/pit-config';
 import { RAID_ID } from '../../../config/raid-config';
-import { REGIONS, getRegion, placementFor } from '../../../config/regions.config';
+import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../config/regions.config';
 import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../config/world-map.config';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
@@ -89,8 +89,10 @@ import { actDetail, visitDetail } from './detail/route-detail';
 import { gateWildlife, type GateWildlife } from './detail/wildlife';
 import {
     placeRequests,
+    regionRequestCounts,
     requestCounts,
     type PlaceMissionDoc,
+    type PlaceRequestCounts,
     type PlaceRequest,
 } from './detail/place-requests';
 import {
@@ -288,6 +290,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                         [scope]="scopeRegion()"
                         [specials]="specialsOpen()"
                         [raidName]="raidName()"
+                        [requests]="mapRequests()"
                         (cursorChange)="mapCursor.set($event)"
                         (choose)="chooseNode($event)" />
                     } @else {
@@ -385,6 +388,9 @@ const PAD_VISIT = 'pmdSetOutVisit';
                                 <span class="badges">
                                     @if (item.beacon) {
                                     <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
+                                    }
+                                    @if (item.story > 0) {
+                                    <span class="badge story"><span aria-hidden="true">!{{ item.story }}</span><span class="sr-only">{{ t('set_out.row.story', { count: item.story }) }}</span></span>
                                     }
                                     @if (item.board > 0) {
                                     <span class="badge board"><span aria-hidden="true">▤{{ item.board }}</span><span class="sr-only">{{ t('set_out.row.board', { count: item.board }) }}</span></span>
@@ -845,8 +851,10 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 white-space: nowrap;
             }
 
+            /* A story quest is gold like the story beacon; its "!" is the shape that tells them apart. */
             .badge.cleared,
-            .badge.beacon {
+            .badge.beacon,
+            .badge.story {
                 color: var(--pmd-gold-bright);
             }
 
@@ -988,7 +996,18 @@ export class SetOutDialogComponent {
         }),
     );
 
-    private readonly counts = computed(() => requestCounts(this.board(), this.missionDocs()));
+    private readonly counts = computed(() => requestCounts(this.board(), this.missionDocs(), this.storyQuests()));
+
+    /** Region node → its open places' requests: the map's pins (story and board apart). */
+    protected readonly mapRequests = computed<ReadonlyMap<string, PlaceRequestCounts>>(() => {
+        const counts = this.counts();
+        const out = new Map<string, PlaceRequestCounts>();
+        for (const region of REGIONS) {
+            const sum = regionRequestCounts(counts, dungeonIdsInRegion(region.id), id => this.progress.isUnlocked(id));
+            if (sum) out.set(region.id, sum);
+        }
+        return out;
+    });
 
     private readonly listContext = computed<SetOutListContext>(() => ({
         t: this.translate,
@@ -1233,7 +1252,7 @@ export class SetOutDialogComponent {
         const region = getRegion(id);
         if (!region) return null;
         const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(id), false);
-        return { id: row.id, row, kicker: null, required: null, beacon: false, board: 0, note: null, depth: 0, eventKind: null };
+        return { id: row.id, row, kicker: null, required: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
     });
 
     private readonly currentRegionId = computed(() => {

@@ -11,8 +11,8 @@ import type { PlaceRequest } from './place-requests';
 
 /**
  * The Set Out Exploring gate's detail pane (doc 69 §4 [P], ticket G2):
- * banner, fact tiles, flag chips, story quests and rules for the selected
- * row. Selection, not activation, updates it.
+ * banner, fact tiles, flag chips, story quests, requests and rules for the
+ * selected row. Selection, not activation, updates it.
  *
  * Presentational: `gateDetail()` decides every word. The scroll region it
  * sits in is the DIALOG's (`dialog-scroll-ownership.spec.ts` reads the
@@ -119,37 +119,10 @@ import type { PlaceRequest } from './place-requests';
         </ul>
         }
 
-        @if (requestsShown()) {
-        <h4 class="section" id="set-out-requests-heading">{{ t('set_out.requests.heading') }}</h4>
-        @if (requests().length > 0) {
-        <ul class="place-requests" aria-labelledby="set-out-requests-heading">
-            @for (request of requests(); track request.id) {
-            <li>
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    class="request"
-                    [attr.data-state]="request.state"
-                    [attr.aria-label]="request.aria"
-                    (click)="openRequest.emit(request)">
-                    <span class="request-glyph" aria-hidden="true">▤</span>
-                    <span class="request-text">
-                        <span class="request-title">{{ request.title }}</span>
-                        <span class="request-detail">{{ request.detail }}</span>
-                    </span>
-                    <span class="request-state">{{ request.stateText }}</span>
-                </button>
-            </li>
-            }
-        </ul>
-        } @else {
-        <p class="note">{{ t('set_out.requests.none') }}</p>
-        }
-        }
-
+        <!-- Story quests first: they are this place's requests too, and the
+             row's gold "!" marks them apart from the board's. -->
         @if (d.storyQuests.length > 0) {
-        <h4 class="section">{{ t('dungeon_select.info.story_quests_heading') }}</h4>
+        <h4 class="section"><span aria-hidden="true">!</span> {{ t('dungeon_select.info.story_quests_heading') }}</h4>
         <ul class="quests">
             @for (quest of d.storyQuests; track quest.id) {
             <li class="quest">
@@ -180,6 +153,38 @@ import type { PlaceRequest } from './place-requests';
         @if (storyNotice()) {
         <p class="notice" role="status">{{ storyNotice() }}</p>
         }
+
+        @if (requestsShown()) {
+        <h4 class="section" id="set-out-requests-heading">{{ t('set_out.requests.heading') }}</h4>
+        @if (requests().length > 0) {
+        <ul class="place-requests" aria-labelledby="set-out-requests-heading">
+            @for (request of requests(); track request.id) {
+            <li>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="request"
+                    [attr.data-state]="request.state"
+                    [attr.aria-label]="request.aria"
+                    (click)="openRequest.emit(request)">
+                    <span class="request-glyph" aria-hidden="true">▤</span>
+                    <span class="request-text">
+                        <span class="request-title">{{ request.title }}</span>
+                        <span class="request-detail">{{ request.detail }}</span>
+                    </span>
+                    <span class="request-state">{{ request.stateText }}</span>
+                </button>
+            </li>
+            }
+        </ul>
+        } @else if (d.storyQuests.length > 0) {
+        <p class="note">{{ t('set_out.requests.none_board') }}</p>
+        } @else {
+        <p class="note">{{ t('set_out.requests.none') }}</p>
+        }
+        }
+
 
         @if (d.rules.length > 0) {
         <h4 class="section">{{ t('dungeon_select.info.rules_heading') }}</h4>

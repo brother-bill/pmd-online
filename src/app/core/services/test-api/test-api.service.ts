@@ -2746,6 +2746,10 @@ export class TestApiService {
                 select: (furnitureId: string | null) => this.homeEditor.select(furnitureId),
                 cursor: (x: number, y: number) => this.homeEditor.setCursor({ x, y }),
                 rotate: () => this.homeEditor.rotate(),
+                /** Free placement on or off (doc 73 §6), as G / R3 / the HUD toggle do. */
+                free: () => this.homeEditor.toggleFreePlacement(),
+                /** One arrow press: a tile in Snap, a nudge with a piece in hand in Free. */
+                move: (dx: number, dy: number) => this.homeEditor.moveCursor(dx, dy),
                 place: () => this.homeEditor.place(),
                 /** Enter / pad A with empty hands: carry the piece under the cursor. */
                 lift: () => this.homeEditor.lift(),
@@ -2767,6 +2771,9 @@ export class TestApiService {
                     roomId: this.homeEditor.room()?.id ?? null,
                     placed: (this.homeEditor.room()?.placed ?? []).map(p => ({ ...p })),
                     held: this.homeEditor.heldDef()?.id ?? null,
+                    free: this.homeEditor.freePlacement(),
+                    cursor: { ...this.homeEditor.cursor() },
+                    heading: this.homeEditor.heldHeading(),
                     announcement: this.homeEditor.announcement()?.key ?? null,
                     /** The two surfaces, in whichever shape they are in. */
                     wallpaper: this.homeEditor.room()?.wallpaper ?? null,

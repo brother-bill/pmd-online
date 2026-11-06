@@ -5,7 +5,7 @@ import type { SquarePresenceMap } from './square-presence';
 import { rosterTownsfolk } from './square-roster';
 import type { RosterGround } from './square-roster';
 import type { SquareV4Contract } from './square-v4-contract';
-import { v4Descriptor } from './square-v4-layout';
+import { v4Descriptor, v4JirachiStone } from './square-v4-layout';
 import type { SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../district/district-plumbing';
@@ -38,11 +38,19 @@ export const SQUARE_V5_CACHE_KEY = `${HUB_DESCRIPTOR.key}-v5`;
 export const SQUARE_V5_MAP_KEY = 'square-v5:contract-map';
 
 /**
- * The light map's depth: over everything the world draws (every y-sorted
- * thing tops out near `actor` + 0.5, and v4's tree crowns at `above`), under
- * the world's UI (`stationLabel`: signposts; prompts and names above that).
+ * The light map's depth: the top of the world band, over everything the world
+ * draws (every y-sorted thing tops out near `actor` + 0.5, v4's tree crowns at
+ * `above`, and a cutscene's pinned cast at 40 to 42), under the world's UI
+ * (`stationLabel`: signposts; prompts and names above that).
+ *
+ * It was 40, halfway, which is exactly where the square's cutscenes pin their
+ * cast (`CutsceneStage.spawn`'s `depth`). A tie is settled by the display
+ * list, and a cast spawned after the night drew over it: Team Charm stood
+ * daytime-bright among townsfolk in the dark (owner 2026-11-06). Anything a
+ * script places between `above` and `stationLabel` is world, so the map takes
+ * the whole band.
  */
-export const SQUARE_V5_LIGHT_MAP_DEPTH = (DISTRICT_DEPTHS.above + DISTRICT_DEPTHS.stationLabel) / 2;
+export const SQUARE_V5_LIGHT_MAP_DEPTH = DISTRICT_DEPTHS.stationLabel - 0.5;
 
 /**
  * How far under a walker on its own foot row an object sorts. A walker's
@@ -175,6 +183,7 @@ export function contractRosterGround(contract: SquareV4Contract): RosterGround {
         colliders: contract.colliders,
         stations: Object.values(contract.stations),
         exits: Object.values(contract.exits),
+        sleepers: [...(contract.sleeper ? [contract.sleeper] : []), v4JirachiStone(contract)],
     };
 }
 

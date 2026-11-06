@@ -72,7 +72,8 @@ export async function playPondUnlock(ctx: PondCutsceneContext): Promise<void> {
     // The pond stirs — Whiscash surfaces where his station will stand.
     ctx.playSfx('EVT_CH01_Transition');
     await bounded(director.flashWhite(1));
-    const elder = await bounded(stage.spawn(WHISCASH.species, ctx.pondPoint, { facing: 'right', depth: 40 }));
+    // In the pond, where his station stands: off the ground on purpose (`StageFooting`).
+    const elder = await bounded(stage.spawn(WHISCASH.species, ctx.pondPoint, { facing: 'right', depth: 40, footing: 'post' }));
 
     if (!elder) {
         // Sprite load failed or the loop is starved — dialog-only fallback.

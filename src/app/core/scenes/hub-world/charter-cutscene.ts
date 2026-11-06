@@ -82,7 +82,8 @@ export async function playCharterScene(ctx: CharterContext): Promise<void> {
     if (guild && storage) {
         walker =
             (await bounded(
-                stage.spawn(AMPHAROS.species, guild, { facing: 'down', depth: 40 }),
+                // His post, exactly: the twin steps off it and back on (`StageFooting`).
+                stage.spawn(AMPHAROS.species, guild, { facing: 'down', depth: 40, footing: 'post' }),
             )) ?? null;
         if (walker) {
             ctx.setStationNpcVisible('guild', false);

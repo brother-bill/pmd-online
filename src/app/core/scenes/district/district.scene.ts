@@ -57,6 +57,8 @@ import {
 } from '../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { stageGround } from '../../../shared/lib/dungeon/cutscene/stage-ground';
+import type { StageGround } from '../../../shared/lib/dungeon/cutscene/stage-ground';
 import type { RewardSceneStaging } from '../../../shared/lib/story/reward-scene';
 import type { RewardSceneHost } from '../../services/story/reward-scene.service';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -127,6 +129,7 @@ import {
     installDistrictViewportFit,
     keepLabelOnMap,
     monDepth,
+    obstacleShapes,
     sortMonByFeet,
 } from './district-plumbing';
 import { refreshWorldTextZoom, gameOf } from '../../../shared/lib/canvas-text/canvas-text';
@@ -2441,7 +2444,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const session = this.session;
         const visit = this.lightingVisit.current();
         const director = new CutsceneDirector(this);
-        const stage = new CutsceneStage(this, this.pokemonLoader);
+        const stage = new CutsceneStage(this, this.pokemonLoader, this.stageGround(), sortMonByFeet);
         this.sceneDirector = director;
         this.sceneStage = stage;
         const ownsVisit = () => visit() && this.scene.isActive() && this.player === player &&
@@ -2508,6 +2511,24 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.restoreCameraFollow();
             }
         }
+    }
+
+    /**
+     * The ground a story's cast walks on (`StageGround`): every obstacle the
+     * walker collides with right now, the map's edges, and the ground the
+     * player is standing on. Read when a scene starts, so a solid stood up
+     * or swapped since the map was read is in it. Undefined before the map
+     * is up, which leaves the stage's walks the straight lines they were.
+     */
+    protected stageGround(): StageGround | undefined {
+        if (!this.obstacles || !this.map) return undefined;
+        const sprite = this.player?.sprite;
+        return stageGround({
+            width: this.map.widthPx,
+            height: this.map.heightPx,
+            colliders: obstacleShapes(this.obstacles.getChildren()),
+            home: sprite ? { x: sprite.x, y: sprite.y } : this.spawnPoint,
+        });
     }
 
     /**
