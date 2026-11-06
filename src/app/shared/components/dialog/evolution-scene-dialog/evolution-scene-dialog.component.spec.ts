@@ -160,6 +160,20 @@ describe('EvolutionSceneDialogComponent', () => {
         expect(close).toHaveBeenCalledWith('skipped');
     });
 
+    it('hides the stage while the sprites load, and a skip in that wait still stands the new form up', async () => {
+        vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)));
+        await open();
+        const stage = () => host().querySelector('.stage')!;
+        expect(stage().classList).not.toContain('ready');
+
+        await wait(BALANCE.confirmGraceMs);
+        key('Enter');
+        fixture.detectChanges();
+        expect(phase()).toBe('done');
+        expect(stage().classList).toContain('ready');
+        expect(host().querySelector('.form.to.shown')).not.toBeNull();
+    });
+
     it.each([
         ['Space', () => key(' ')],
         ['Escape', () => key('Escape')],

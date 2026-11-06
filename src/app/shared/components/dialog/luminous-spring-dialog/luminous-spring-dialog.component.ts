@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../core/services/save/save.service';
@@ -154,6 +154,8 @@ export class LuminousSpringDialogComponent {
     private readonly save = inject(SaveService);
     private readonly evolutionScene = inject(EvolutionSceneService);
     private readonly sync = inject(SyncService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
 
     protected readonly rows = signal<EvolutionRow[]>([]);
     protected readonly ribbons = signal(0);
@@ -192,7 +194,23 @@ export class LuminousSpringDialogComponent {
         const evolved = await this.save.applyEvolution(member.id, option.toSpecies, option.toDexNo);
         this.sync.markDirty();
         await this.refresh();
-        if (evolved) void this.evolutionScene.playRoster(member, evolved);
+        if (!evolved) return;
+        await this.evolutionScene.playRoster(member, evolved);
+        afterNextRender(() => this.refocus(), { injector: this.injector });
+    }
+
+    /**
+     * The button that opened the scene left with the row it evolved, so the
+     * scene's focus restore has nowhere to land: the next evolution, else the
+     * close button, keeps a keyboard or pad player inside the spring. After
+     * a render, so the rows it picks from are the refreshed ones.
+     */
+    private refocus(): void {
+        const host = this.host.nativeElement;
+        if (!host.isConnected) return;
+        const active = host.ownerDocument.activeElement;
+        if (active && active !== host.ownerDocument.body && host.contains(active)) return;
+        (host.querySelector<HTMLElement>('button.action') ?? host.querySelector<HTMLElement>('button'))?.focus();
     }
 
     private async refresh(): Promise<void> {

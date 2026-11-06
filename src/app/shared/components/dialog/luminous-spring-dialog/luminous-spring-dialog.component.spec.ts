@@ -128,5 +128,9 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
             expect.objectContaining({ species: 'Charmander', shiny: true }),
             expect.objectContaining({ species: 'Charmeleon', shiny: true }),
         );
+        // The row's button left with Charmander: once the scene closes, focus
+        // is back inside the spring (its close button), never on <body>.
+        await settle();
+        expect(document.activeElement).toBe(el.querySelector('[data-pmd-frame-close]'));
     });
 });

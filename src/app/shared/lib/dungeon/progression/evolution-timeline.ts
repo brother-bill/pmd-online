@@ -23,7 +23,8 @@ export interface EvolutionCue {
     readonly atMs: number;
 }
 
-export type EvolutionSceneTiming = typeof BALANCE.evolutionScene;
+/** `BALANCE.evolutionScene`'s shape, any numbers (a spec's degenerate timing included). */
+export type EvolutionSceneTiming = { readonly [K in keyof typeof BALANCE.evolutionScene]: number };
 
 /** Every phase's start, in order, ending with `done` at the animation's length. */
 export function evolutionTimeline(

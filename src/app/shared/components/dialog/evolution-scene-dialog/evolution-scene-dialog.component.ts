@@ -2,7 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    ElementRef,
+    type ElementRef,
     afterNextRender,
     computed,
     inject,
@@ -61,7 +61,7 @@ export const EVOLUTION_SCENE_SOUNDS = {
 export const EVOLUTION_SCENE_KEYS: ReadonlySet<string> = new Set(['enter', ' ', 'escape']);
 
 /** The tallest the larger form may be drawn, in CSS px of the pane, before whole-number scaling. */
-const STAGE_SPRITE_PX = 132;
+const STAGE_SPRITE_PX = 168;
 
 /** Where the sparkles land, as offsets from the stage centre (px) and a stagger (ms). */
 const SPARKLES = [
@@ -230,6 +230,11 @@ const SPARKLES = [
 
             .form.shown {
                 opacity: 1;
+            }
+
+            /* Nothing stands on the stage while the stills load: the orb is for a miss, not a wait. */
+            .stage:not(.ready) .form {
+                visibility: hidden;
             }
 
             .sprite {
@@ -529,6 +534,8 @@ export class EvolutionSceneDialogComponent {
 
     private toDone(): void {
         this.clearTimers();
+        // A skip during the load still stands the new form up (or its orb, until it lands).
+        this.ready.set(true);
         this.phase.set('done');
         this.jingle();
         if (this.idling !== 'to') this.idle('to');
