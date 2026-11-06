@@ -3030,6 +3030,23 @@ export const BALANCE = {
     iconGridColumns: 4,
     iconGridRows: 3,
     /**
+     * The most columns an `appPmdIconGrid` row holds, however wide its box
+     * (`fitIconColumns`). Owner, 2026-11-06: a grid that filled its width
+     * with fixed cells put sixteen portraits a row into the register on a
+     * 1440p monitor; six to eight a row on a desktop is the size a portrait
+     * reads at, so a wider box grows the cells instead of adding columns.
+     * The phone's four or five comes from the cells' minimum
+     * (`--ui-icon-grid-min` in styles.scss), not from this.
+     */
+    iconGridMaxColumns: 8,
+    /**
+     * …and how far a capped row's cells may grow: never past the size at
+     * which the grid's box still holds this many rows. A wide, short box
+     * (storage at 1280x720, under its tabs, filter and footer) otherwise
+     * shared its width out into one row of eight cells, a page of eight.
+     */
+    iconGridMinRows: 3,
+    /**
      * How long a yes/no prompt (`DialogService.confirm`) ignores the confirm
      * input after it opens — Enter, Space and the pad's A (`confirm-grace.ts`).
      *
