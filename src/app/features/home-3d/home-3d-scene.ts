@@ -5,6 +5,7 @@ import type { Home3dRoomFrame } from '../../core/services/home/home-3d-overlay.s
 import { home3dActors, type Home3dActor } from './home-3d-actors';
 import { getPMDSpriteInfo } from '../../shared/lib/pokemon-data';
 import type { Cell, RoomLayout } from '../../shared/lib/home/placement';
+import type { PlacementMode } from '../../shared/lib/home/placement-pose';
 import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PmdActorBillboards } from '../../shared/lib/three/pmd-actor-billboards';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
@@ -326,16 +327,19 @@ export class Home3dScene {
         }
     }
 
-    /** The floor or wall cell under a client point on the canvas at `rect` — the first raycaster (`Home3dPicker`). */
-    pick(rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
+    /**
+     * The floor or wall cell under a client point on the canvas at `rect` — the first raycaster (`Home3dPicker`) —
+     * snapped to its cell or, under `free` placement (doc 73 §6), a float cell.
+     */
+    pick(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Cell | null {
         if (this.disposed) return null;
-        return this.picker.pick(this.camera, this.layout, rect, clientX, clientY);
+        return this.picker.pick(this.camera, this.layout, rect, clientX, clientY, mode);
     }
 
     /** The standing piece under a client point, at its anchor cell; else `pick`'s cell, with no piece. */
-    pickPiece(rect: Home3dViewRect, clientX: number, clientY: number): Home3dPick | null {
+    pickPiece(rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Home3dPick | null {
         if (this.disposed) return null;
-        return this.picker.pickPiece(this.camera, this.layout, rect, clientX, clientY, this.room.standingPieces());
+        return this.picker.pickPiece(this.camera, this.layout, rect, clientX, clientY, this.room.standingPieces(), mode);
     }
 
     /** The selection highlight: one piece, by instance id, or none (`Home3dRoom.setHighlight`). */

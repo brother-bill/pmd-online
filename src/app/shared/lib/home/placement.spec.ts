@@ -13,6 +13,8 @@ import {
     isWallCell,
     itemAt,
     layerOccupancy,
+    poseHeading,
+    quarterTurnAnchor,
     reachableFrom,
     refusalKey,
     roomBlocked,
@@ -84,6 +86,26 @@ describe('placement geometry', () => {
 
     it('gives every refusal an announceable key', () => {
         expect(refusalKey('blocks-door')).toBe('story.home.editor.blocked.blocks-door');
+    });
+
+    it('reads a pose\'s heading, or `rot × 90` when it has none (doc 73 §2.2)', () => {
+        expect(poseHeading({ rot: 3 })).toBe(270);
+        expect(poseHeading({ rot: 1, heading: 75 })).toBe(75);
+        expect(poseHeading({ rot: 0, heading: -30 })).toBe(330);
+        expect(poseHeading({ rot: 2, heading: Number.NaN })).toBe(180);
+    });
+
+    it('centres the nearest quarter-turn on the true footprint box, and is the anchor itself on a quarter-turn (doc 73 H3)', () => {
+        const bed = getFurnitureDef('bed')!; // 2×3
+        for (let rot = 0; rot < 4; rot++) {
+            const turn = rot as PlacedItem['rot'];
+            expect(quarterTurnAnchor(bed, { x: 1.5, y: 2, rot: turn })).toEqual({ x: 1.5, y: 2 });
+            expect(quarterTurnAnchor(bed, { x: 1.5, y: 2, rot: turn, heading: rot * 90 })).toEqual({ x: 1.5, y: 2 });
+        }
+        // 30°: the 2×3 box rounds out to 3.25 × 3.625 tiles, so the 2×3 picture sits 0.625 and 0.3125 in.
+        const pose = { x: 1, y: 1, rot: 0 as const, heading: 30 };
+        expect(footprintSize(bed, pose)).toEqual({ w: 3.25, h: 3.625 });
+        expect(quarterTurnAnchor(bed, pose)).toEqual({ x: 1.625, y: 1.3125 });
     });
 });
 
