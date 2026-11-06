@@ -66,13 +66,17 @@ export interface TitleLineYs {
     hintShown: boolean;
 }
 
-export function titleLineYs(h: TitleLineHeights): TitleLineYs {
+/**
+ * `withHint` false: no hint to place at all (the graphics look fine,
+ * `graphics-advice.ts`), so the prompt sits as it does when the hint gives way.
+ */
+export function titleLineYs(h: TitleLineHeights, withHint = true): TitleLineYs {
     const byline = Math.max(BYLINE_Y, WORDMARK_BASELINE_Y + TITLE_LINE_GAP + h.byline / 2);
     const footer = Math.min(FOOTER_Y, TITLE_SCREEN_HEIGHT - TITLE_LINE_GAP - h.footer / 2);
     const hint = Math.min(GRAPHICS_HINT_Y, footer - h.footer / 2 - TITLE_LINE_GAP - h.hint / 2);
     const prompt = Math.min(PROMPT_Y, hint - h.hint / 2 - TITLE_LINE_GAP - h.prompt / 2);
     const bylineBottom = byline + h.byline / 2;
-    if (prompt - h.prompt / 2 >= bylineBottom + TITLE_LINE_GAP - 1e-9) {
+    if (withHint && prompt - h.prompt / 2 >= bylineBottom + TITLE_LINE_GAP - 1e-9) {
         return { byline, prompt, hint, footer, hintShown: true };
     }
     const alone = Math.min(PROMPT_Y, footer - h.footer / 2 - TITLE_LINE_GAP - h.prompt / 2);

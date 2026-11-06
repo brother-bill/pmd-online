@@ -14737,13 +14737,34 @@
         },
         "graphics": {
             "hint": "For smooth play, turn on hardware (graphics) acceleration in your browser settings",
+            "hintNoGpu": "Your browser isn't letting the game use the graphics chip, so it may stutter",
             "dialog": {
                 "title": "Turn on graphics acceleration",
+                "titleNoGpu": "Graphics chip not in use",
                 "body": "PMD Online is drawn by your graphics card. If hardware (graphics) acceleration is turned off in your browser, the game can stutter or run slowly.",
                 "bodySoftware": "Your browser seems to be drawing the game without your graphics card, so it will likely run slowly. Turning on hardware (graphics) acceleration should fix that.",
+                "bodyIos": "Your browser isn't letting PMD Online use your iPhone or iPad's graphics chip, so the game will likely run slowly. Graphics acceleration is always on in iOS, and every iOS browser runs on Safari's engine, so these fixes work in any of them.",
+                "bodySafari": "Safari isn't letting PMD Online use your Mac's graphics chip, so the game will likely run slowly. Safari always uses graphics acceleration, so there is nothing to switch on, but one of these usually brings it back.",
+                "bodyAndroid": "Your browser isn't letting PMD Online use your phone's graphics chip, so the game will likely run slowly. Android browsers have no switch for it, but one of these usually brings it back.",
                 "howTo": "How to turn it on:",
-                "chrome": "Chrome or Edge: Settings → System → \"Use graphics acceleration when available\", then relaunch the browser.",
-                "firefox": "Firefox: Settings → General → Performance → \"Use recommended performance settings\" (or \"Use hardware acceleration when available\"), then restart Firefox.",
+                "howToFix": "Things to try:",
+                "steps": {
+                    "iosLockdown": "Lockdown Mode switches off the graphics the game needs. In Safari, tap the page menu (aA) → Website Settings and turn Lockdown Mode off for this site, or turn it off in Settings → Privacy & Security → Lockdown Mode.",
+                    "iosLowPower": "Turn off Low Power Mode (Settings → Battery): it slows the game down.",
+                    "iosUpdate": "Update iOS (Settings → General → Software Update), then restart your iPhone or iPad.",
+                    "iosFeatureFlags": "Still slow? Settings → Apps → Safari → Advanced → Feature Flags (on iOS 17 and older it starts at Settings → Safari): make sure the WebGL flags are on, or tap Reset All to Defaults.",
+                    "macLockdown": "Lockdown Mode switches off the graphics the game needs. In Safari → Settings → Websites → Lockdown Mode, turn it off for this site, or turn it off in System Settings → Privacy & Security.",
+                    "macLowPower": "Turn off Low Power Mode (System Settings → Battery) or plug in: it slows the game down.",
+                    "macUpdate": "Update macOS (System Settings → General → Software Update) to get the newest Safari.",
+                    "macFeatureFlags": "Still slow? Safari → Settings → Advanced → tick \"Show features for web developers\", then in the Feature Flags tab make sure the WebGL flags are on, or click Reset All to Defaults.",
+                    "androidBatterySaver": "Turn off Battery Saver (Settings → Battery): it slows the graphics chip down.",
+                    "androidUpdate": "Update your browser and Android System WebView in the Play Store, then restart your phone.",
+                    "androidBrowser": "Still slow? Open the game in Chrome, and if you have ever changed chrome://flags, open it and tap Reset all.",
+                    "chrome": "Chrome: Settings → System → turn on \"Use graphics acceleration when available\", then Relaunch.",
+                    "edge": "Edge: Settings → System and performance → turn on \"Use graphics acceleration when available\", then Restart.",
+                    "firefox": "Firefox: Settings → General → Performance → \"Use recommended performance settings\" (or \"Use hardware acceleration when available\"), then restart Firefox.",
+                    "desktopDriver": "Already on? Update your graphics driver and your browser, then restart the computer."
+                },
                 "ok": "Got it"
             }
         }
