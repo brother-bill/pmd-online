@@ -192,6 +192,7 @@ describe('parse gate — floor intents', () => {
     it('passes every intent kind the game actually sends, unchanged', () => {
         const intents: FloorIntent[] = [
             { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swap: true },
+            { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swapOffer: true },
             { kind: 'move', to: { x: 0, y: 0 } },
             { kind: 'attack', direction: 'down', moveName: 'Ember', spd: 1, vfx: [
                 { particleKey: 'fire', attacker: { x: 1, y: 1 }, target: { x: 1, y: 2 } },
@@ -443,6 +444,7 @@ describe('parse gate — floor events', () => {
         const bodies: FloorEventBody[] = [
             { kind: 'intentsSeen', through: { p: 3 } },
             { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0xff, free: true },
+            { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0, spd: 1, swap: true },
             { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
             {
                 kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1,

@@ -1830,8 +1830,8 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * The PMD swap from the DISPLACED side (doc 10 §4): a teammate walked
-     * through our tile and the host moved us into the one they vacated. That
+     * Our half of a PMD swap (doc 10 §3.1): we and a teammate walked into
+     * each other and the host moved us into the tile they vacated. That
      * is one step, and it plays as one — `DungeonPlayer.displaceWalkTo`, the
      * follower's own walk — where it used to go through `rollbackPlayerTo`
      * and its warp flight, which is the teammates-"teleporting" of the
@@ -1860,6 +1860,22 @@ export class DungeonScene extends BaseScene {
         this.entityGrid.claimStep(this.playerAdapter, from, { ...at });
         this.lastReportedPos = { ...at };
         if (message) this.dungeonTurnStore.addMessage(message);
+    }
+
+    /**
+     * We walked into a teammate PLAYER and bumped (owner 2026-11-06): a swap
+     * between two players is mutual, so the step is refused like a wall and
+     * our turn is not spent. The walk still goes to the host, as an offer:
+     * if they walk back into us this round it orders the swap for both of
+     * us (`FloorHost.offerSwap`). Said once per press, beside the bump.
+     */
+    private bumpIntoTeammate(teammate: DungeonEntity, at: GridPosition): void {
+        if (!this.session.isActive() || !this.playerAdapter) return;
+        const spd = this.playerAdapter.stats.travelSpeed ?? 1;
+        this.floorSync.offerSwap({ x: at.x, y: at.y }, this.roomIndexAt(at), spd);
+        const peerId = [...this.peerMirrors].find(([, mirror]) => mirror === teammate)?.[0];
+        const name = this.session.peers().find(p => p.peerId === peerId)?.name;
+        this.dungeonTurnStore.addMessage('dungeon.log.party.swap-bump', { name: name ?? A_TEAMMATE });
     }
 
     /**
@@ -3853,12 +3869,18 @@ export class DungeonScene extends BaseScene {
             this.floorSync.onMoveRejected = at => {
                 this.rollbackPlayerTo({ ...at }, logLine('dungeon.log.party.lost-tile-race'));
             };
-            // PMD teammate swap: a teammate walked through our tile — the
-            // host repositioned us into their vacated one (free move). A
-            // walk, not a warp: see displacePlayerTo.
-            this.floorSync.onSwapped = at => {
+            // PMD teammate swap (doc 10 §3.1): we and a teammate walked
+            // into each other and the host moved us into their tile. A walk,
+            // not a warp: see displacePlayerTo. A MUTUAL swap was our turn,
+            // so the prompt our bump left open closes; the loop opens it
+            // again at once if the round still owes us an action.
+            this.floorSync.onSwapped = (at, mutual) => {
                 this.displacePlayerTo({ ...at }, logLine('dungeon.log.party.swapped'));
+                if (mutual) this.playerAdapter?.tickIdleWait();
             };
+            if (this.playerAdapter) {
+                this.playerAdapter.onTeammateBump = (teammate, at) => this.bumpIntoTeammate(teammate, at);
+            }
             this.turnEngine.externalTurnGate = () =>
                 this.floorSync.myTurn() && !this.bossFloor.bossReadersActive();
             this.turnEngine.externalTurnGateOpened = async () => {

@@ -113,16 +113,16 @@ describe('peer mirror ← presence (doc 10 §2.1)', () => {
 });
 
 /**
- * A MOVING teammate is solid; a STANDING one still swaps (2026-09-22).
+ * A teammate player is solid at input, standing or moving.
  *
- * The leader walks through a standing teammate by trading tiles — the PMD
- * rule, and a real feature. Applied to a teammate mid-step it became the
- * host yanking a walker to a tile they never chose: the "teleporting to the
- * nearest available when it wasn't needed" of the owner's report. So the
- * step is refused at INPUT time, the way a step into an enemy is, and the
- * leader waits for them to land.
+ * A MOVING one became solid on 2026-09-22: a swap applied to a teammate
+ * mid-step was the host yanking a walker to a tile they never chose, the
+ * "teleporting to the nearest available when it wasn't needed" of the
+ * owner's report. A STANDING one followed on 2026-11-06: a swap between two
+ * players is mutual (doc 10 §3.1), so a one-sided walk into one is a bump
+ * and an offer (`teammate-bump.spec.ts`), never a step the engine commits.
  */
-describe('leader step into a teammate (PMD swap vs. mid-step)', () => {
+describe('leader step into a teammate (bump, never a one-sided swap)', () => {
     function makeLeader() {
         const grid = new EntityGrid();
         const player = {
@@ -140,12 +140,12 @@ describe('leader step into a teammate (PMD swap vs. mid-step)', () => {
         return { grid, blocked };
     }
 
-    it('a standing teammate does not block — the step becomes a swap', () => {
+    it('a standing teammate blocks — a one-sided walk is a bump, not a swap', () => {
         const { grid, blocked } = makeLeader();
         const mirror = new RemotePeerEntity('bbb-peer', 'Vulpix', 10, { x: 2, y: 1 });
         grid.add(mirror);
         applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 30, mv: 0 });
-        expect(blocked(2, 1)).toBe(false);
+        expect(blocked(2, 1)).toBe(true);
     });
 
     it('a teammate mid-step is solid — the step is refused like a step into an enemy', () => {
@@ -155,10 +155,9 @@ describe('leader step into a teammate (PMD swap vs. mid-step)', () => {
         applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 30, mv: 1 });
         expect(blocked(2, 1)).toBe(true);
 
-        // …and only for as long as they are walking: the next presence tick
-        // that reports them standing lets the swap through again
+        // …and still once they land: a swap with a player is mutual
         applyPeerPresenceToMirror(mirror, { hp: 30, maxHp: 30, mv: 0 });
-        expect(blocked(2, 1)).toBe(false);
+        expect(blocked(2, 1)).toBe(true);
     });
 
     it('enemies block and empty tiles do not, as before', () => {

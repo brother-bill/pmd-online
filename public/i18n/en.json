@@ -14365,6 +14365,7 @@
                 "lost-item-race": "A teammate snatched that item first!",
                 "lost-tile-race": "A teammate got there first!",
                 "swapped": "You swapped places with a teammate!",
+                "swap-bump": "{{name}} is in the way. To swap places, both walk into each other on the same turn.",
                 "peer-item-hit": "{{name}} hit you with the {{item}}!",
                 "peer-item-landed": "The {{item}} took effect!",
                 "peer-friendly-fire": "{{name}}'s {{move}} caught you in the blast!",

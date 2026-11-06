@@ -3104,3 +3104,86 @@ describe('FloorSyncService — the co-op turn timeout (owner report 2026-09-30)'
     });
 });
 
+
+describe('FloorSyncService — a teammate swap is mutual (owner 2026-11-06, doc 10 §3.1)', () => {
+    let sync: FloorSyncService;
+    let session: FakeSession;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        TestBed.configureTestingModule({
+            providers: [{ provide: PartySessionService, useClass: FakeSession }],
+        });
+        sync = TestBed.inject(FloorSyncService);
+        session = TestBed.inject(PartySessionService) as unknown as FakeSession;
+        // SELF hosts at 5,5 beside PEER at 6,5; VICTIM at 7,5 is a third
+        // player. One enemy in range of all three: rounds are live.
+        session.presence = [dungeonPresence(PEER, 1), dungeonPresence(VICTIM, 1)];
+        sync.startFloor(1);
+        sync.seedExpectedPeers([
+            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
+            { peerId: PEER, pos: { x: 6, y: 5 }, roomIndex: 0 },
+            { peerId: VICTIM, pos: { x: 7, y: 5 }, roomIndex: 0 },
+        ]);
+        sync.seedFloorEnemies([
+            { enemyId: 'enemy', pos: { x: 6, y: 6 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
+        ]);
+        session.sent = [];
+    });
+
+    afterEach(() => {
+        sync.stopFloor();
+        vi.useRealTimers();
+    });
+
+    const peerWalksIntoUs = () =>
+        session.onFloorIntent!(
+            { from: PEER, intent: { kind: 'move', to: { x: 5, y: 5 }, roomIndex: 0, swapOffer: true }, sentAt: 0 },
+            PEER,
+        );
+
+    it('a one-sided bump into us moves nobody and leaves our turn ours', () => {
+        const swapped = vi.fn();
+        sync.onSwapped = swapped;
+
+        peerWalksIntoUs();
+
+        expect(session.sent.filter(event => event.body.kind === 'peerMoved')).toEqual([]);
+        expect(swapped).not.toHaveBeenCalled();
+        expect(sync.myTurn()).toBe(true);
+        expect(sync.peerSharedPos(PEER)).toEqual({ x: 6, y: 5 });
+    });
+
+    it('our own bump is an offer that does not hold our turn', () => {
+        sync.offerSwap({ x: 6, y: 5 }, 0, 1);
+        expect(sync.myTurn()).toBe(true);
+        expect(sync.selfSharedPos()).toEqual({ x: 5, y: 5 });
+    });
+
+    it('walking into each other swaps us both, walks us, and spends both turns', () => {
+        const swapped = vi.fn();
+        sync.onSwapped = swapped;
+
+        sync.offerSwap({ x: 6, y: 5 }, 0, 1);
+        peerWalksIntoUs();
+
+        expect(swapped).toHaveBeenCalledExactlyOnceWith({ x: 6, y: 5 }, true);
+        expect(sync.selfSharedPos()).toEqual({ x: 6, y: 5 });
+        expect(sync.peerSharedPos(PEER)).toEqual({ x: 5, y: 5 });
+        // Both turns are gone; the round waits on VICTIM alone
+        expect(sync.myTurn()).toBe(false);
+        expect(sync.round()).toBe(0);
+    });
+
+    it('a swap against a player who already locked a different action is blocked', () => {
+        const swapped = vi.fn();
+        sync.onSwapped = swapped;
+        session.onFloorIntent!({ from: PEER, intent: { kind: 'wait' }, sentAt: 0 }, PEER);
+
+        sync.offerSwap({ x: 6, y: 5 }, 0, 1);
+
+        expect(swapped).not.toHaveBeenCalled();
+        expect(sync.selfSharedPos()).toEqual({ x: 5, y: 5 });
+        expect(sync.myTurn()).toBe(true);
+    });
+});

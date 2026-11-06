@@ -467,6 +467,7 @@
         "dungeon.log.party.stairs-vote": ["dc51f1d6b51524ac","dc51f1d6b51524ac"],
         "dungeon.log.party.stairs-vote-mission": ["332f1bdbd4247202","332f1bdbd4247202"],
         "dungeon.log.party.strike-lost": ["011e8e751bb2cc92","011e8e751bb2cc92"],
+        "dungeon.log.party.swap-bump": ["4bc11ebf8e67361e","4bc11ebf8e67361e"],
         "dungeon.log.party.swapped": ["3a997f19be7ee61c","3a997f19be7ee61c"],
         "dungeon.log.party.throw-lost": ["3b4a8106a751cc55","3b4a8106a751cc55"],
         "dungeon.log.party.turn-timed-out": ["f629e0d6f87254cd","f629e0d6f87254cd"],

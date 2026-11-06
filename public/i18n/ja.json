@@ -9498,6 +9498,7 @@
                 "lost-item-race": "なかまが さきに その どうぐを とった！",
                 "lost-tile-race": "なかまが さきに ついた！",
                 "swapped": "なかまと ばしょを いれかわった！",
+                "swap-bump": "{{name}}が じゃまで すすめない。おなじ ターンに おたがいへ あるくと ばしょを いれかわれる。",
                 "peer-item-hit": "{{name}}が {{item}}を あててきた！",
                 "peer-item-landed": "{{item}}の こうかが あらわれた！",
                 "peer-friendly-fire": "{{name}}の {{move}}に まきこまれた！",

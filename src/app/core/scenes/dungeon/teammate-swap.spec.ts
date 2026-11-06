@@ -7,10 +7,11 @@ import type { DungeonEntity, GridPosition } from '../../../shared/lib/dungeon/tu
 import { logLine } from '../../../shared/lib/dungeon/turn-system/log-line';
 
 /**
- * The PMD swap, scene half, from the DISPLACED side (doc 10 §4, owner report
- * 2026-09-22): a teammate walked through our tile and the host moved us into
- * theirs. `onSwapped` used to route through `rollbackPlayerTo` — a warp
- * flight, the "teleporting" in the report. It is one step and plays as one.
+ * The PMD swap, scene half (doc 10 §3.1, owner report 2026-09-22): the host
+ * moved us into a teammate's tile — since 2026-11-06 only ever because we
+ * walked into each other. `onSwapped` used to route through
+ * `rollbackPlayerTo` — a warp flight, the "teleporting" in the report. It is
+ * one step and plays as one.
  *
  * Private methods are driven through `DungeonScene.prototype[...].call` over
  * a hand-built stand-in, as `co-op-revive.spec.ts` does: what is under test

@@ -24,6 +24,7 @@ import {
 import { movementCornersClear } from '../turn-system/movement-corners';
 import { HIT_BLINK_COUNT, HIT_BLINK_INTERVAL_MS, playHitBlink } from '../hit-flash';
 import { followDungeonLeader } from '../../rendering/camera-pixel-grid';
+import { prefersReducedMotion } from '../../motion/reduced-motion';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 
 interface MovementInput {
@@ -108,6 +109,15 @@ export class DungeonPlayer {
     public movementRooted?: () => boolean;
     /** A step `movementRooted` just refused: the adapter prints why. */
     public onRootedStep?: () => void;
+    /**
+     * A step refused ONLY because a body stands on the tile — the walk is
+     * otherwise legal. Once per press (a held key asks every frame). The
+     * adapter decides whether the body is a teammate to bump (owner
+     * 2026-11-06: a swap between two players is mutual).
+     */
+    public onBodyBlocked?: (x: number, y: number) => void;
+    /** The tile `onBodyBlocked` last reported, until the direction is let go. */
+    private bodyBlockHeld: string | null = null;
     public onTurnActionDecided?: (action: EntityAction) => void;
     /** Set by the adapter so the player can resolve move-specific animations on basic attack. */
     public defaultMoveName?: string;
@@ -341,6 +351,21 @@ export class DungeonPlayer {
                 // roll lets them go where they meant to.
                 if (redirect) this.spendTurnHolding();
                 else if (this.movementRooted?.()) this.onRootedStep?.();
+                else if (
+                    this.canMoveToWithDiagonalChecks(
+                        this.currentGridPosition.x,
+                        this.currentGridPosition.y,
+                        dx,
+                        dy,
+                        true,
+                    )
+                ) {
+                    const key = `${newX},${newY}`;
+                    if (this.bodyBlockHeld !== key) {
+                        this.bodyBlockHeld = key;
+                        this.onBodyBlocked?.(newX, newY);
+                    }
+                }
                 return null;
             }),
             filter((val): val is { x: number; y: number } => val !== null),
@@ -468,8 +493,9 @@ export class DungeonPlayer {
                         if (dx !== 0 || dy !== 0) {
                             this.cancelPendingWalkToIdle();
                             this.input$.next({ dx, dy, timestamp: time });
-                        } else if (!this.isDirectionHeld() && !this.pendingWalkToIdle) {
-                            this.scheduleIdleAfterWalkCycle();
+                        } else if (!this.isDirectionHeld()) {
+                            this.bodyBlockHeld = null;
+                            if (!this.pendingWalkToIdle) this.scheduleIdleAfterWalkCycle();
                         }
                     }
 
@@ -631,8 +657,9 @@ export class DungeonPlayer {
     private displacement?: { tween: Phaser.Tweens.Tween; settle: Phaser.Time.TimerEvent };
 
     /**
-     * A teammate walked through us (the PMD swap, doc 10 §4) and the host
-     * moved us into the tile they vacated. That is a STEP, and it is played
+     * We and a teammate walked into each other (the PMD swap, mutual
+     * between players, doc 10 §3.1) and the host moved us into their tile.
+     * That is a STEP, and it is played
      * as one — the same distance-over-a-constant-pace walk every follower
      * tweens (`EnemyEntity.executeMove`, grid-walk.ts) — not the warp flight
      * `rollbackPlayerTo` plays for a genuine race. The flight is what the
@@ -690,6 +717,45 @@ export class DungeonPlayer {
         };
         return true;
     }
+
+    /**
+     * Bump toward a neighbouring tile and back (owner 2026-11-06): the step
+     * into a teammate player that a one-sided walk cannot take. Faces that
+     * way; the sprite nudges `BALANCE.teammateBump.px` and returns. The grid
+     * position never changes, input is not held, and nothing is spent.
+     * Reduced motion keeps the turn to face and drops the nudge.
+     */
+    public bump(dx: number, dy: number): void {
+        if (this.isMoving || this.isAttacking || this.isWarping || this.isDisplacing || this.isBumping) return;
+        if (!this.sprite?.scene || !this.shadow?.scene) return;
+        this.updateDirection(dx, dy);
+        this.setIdleFrame();
+        if (prefersReducedMotion()) return;
+        const homeX = tileToWorld(this.currentGridPosition.x);
+        const homeY = tileToWorld(this.currentGridPosition.y);
+        const { px, ms } = BALANCE.teammateBump;
+        const length = Math.hypot(dx, dy) || 1;
+        this.isBumping = true;
+        this.scene.tweens.add({
+            targets: [this.sprite, this.shadow],
+            x: homeX + (dx / length) * px,
+            y: homeY + (dy / length) * px,
+            duration: ms,
+            yoyo: true,
+            ease: 'Sine.easeOut',
+            onComplete: () => {
+                this.isBumping = false;
+                if (!this.sprite?.scene || !this.shadow?.scene || this.isMoving || this.isWarping || this.isDisplacing) {
+                    return;
+                }
+                this.sprite.setPosition(homeX, homeY);
+                this.shadow.setPosition(homeX, homeY);
+            },
+        });
+    }
+
+    /** A bump's nudge is in flight (`bump`). */
+    private isBumping = false;
 
     /** A warp landing on top of a displacement takes the body: end the walk. */
     private cancelDisplacement(): void {
@@ -849,7 +915,7 @@ export class DungeonPlayer {
     }
 
     private readInput() {
-        if (this.turnLocked || this.isWarping || this.isDisplacing) return { dx: 0, dy: 0 };
+        if (this.turnLocked || this.isWarping || this.isDisplacing || this.isBumping) return { dx: 0, dy: 0 };
         const kb = this.readKeyboardDirection();
         if (kb.dx !== 0 || kb.dy !== 0) return kb;
         return this.readGamepadDirection();
@@ -1131,7 +1197,14 @@ export class DungeonPlayer {
      * Main logic for checking whether we can move from (sx, sy) with (dx, dy),
      * taking diagonal corner-block logic into account and special type 0 / type 1 rules.
      */
-    private canMoveToWithDiagonalChecks(sx: number, sy: number, dx: number, dy: number): boolean {
+    /** `ignoreBodies`: would the step be legal with nobody standing on the tile? */
+    private canMoveToWithDiagonalChecks(
+        sx: number,
+        sy: number,
+        dx: number,
+        dy: number,
+        ignoreBodies = false,
+    ): boolean {
         // Held or rooted: no direction is walkable (see the hook).
         if (this.movementRooted?.()) return false;
 
@@ -1153,7 +1226,7 @@ export class DungeonPlayer {
                 { x: sx, y: sy },
                 { x: nx, y: ny },
                 pos => this.isWall(pos.x, pos.y) && !(this.terrainPolicy?.(0) ?? false),
-            ) && this.canStandOn(nx, ny)
+            ) && this.canStandOn(nx, ny, ignoreBodies)
         );
     }
 
@@ -1173,7 +1246,7 @@ export class DungeonPlayer {
      * canStandOn(x, y): can we stand on tile (x,y) orthogonally?
      * DmaType: 0 = wall, 1 = secondary (water/lava), 2 = floor.
      */
-    private canStandOn(x: number, y: number): boolean {
+    private canStandOn(x: number, y: number, ignoreBodies = false): boolean {
         const tile = this.dataManager.getTileAt(x, y);
         if (!tile) return false;
 
@@ -1182,7 +1255,7 @@ export class DungeonPlayer {
         }
 
         // Body blocking: check if another entity occupies this tile
-        if (this.tileOccupiedCheck?.(x, y)) return false;
+        if (!ignoreBodies && this.tileOccupiedCheck?.(x, y)) return false;
 
         return true;
     }
