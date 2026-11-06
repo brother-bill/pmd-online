@@ -138,7 +138,9 @@ function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
                the screen. A finger drags the content, not the bar, so only
                the drawn width changes; the bar keeps its 24 CSS px hit area
                and its focus stop. The frame's scroll shell reads this token
-               from its nearest ancestor, which is this element. */
+               from its nearest ancestor, which is this element. Interim:
+               #3747 moves this rule into pmd-scroll-shell for every dialog,
+               and deletes this one. */
             @media (hover: none) and (pointer: coarse) {
                 app-pmd-dialog-frame {
                     --lib-game-scrollbar-size: var(--lib-game-scrollbar-size-thin, 6px);
