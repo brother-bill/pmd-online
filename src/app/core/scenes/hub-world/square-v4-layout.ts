@@ -77,13 +77,37 @@ export function v4Roads(contract: SquareV4Contract, shipped: readonly SquareRoad
 }
 
 /** The crossroads: the north/south mouths' x, the west road/gate's y. */
-export function v4Spawn(contract: SquareV4Contract): MapPoint {
-    if (contract.spawn) return contract.spawn;
+export function v4Crossroads(contract: SquareV4Contract): MapPoint {
     const { north, south, plot, gate } = contract.exits;
     return {
         x: Math.round((centre(north).x + centre(south).x) / 2),
         y: Math.round((centre(plot).y + centre(gate).y) / 2),
     };
+}
+
+/** Where a fresh entry lands: the contract's `spawn`, else the crossroads. */
+export function v4Spawn(contract: SquareV4Contract): MapPoint {
+    return contract.spawn ?? v4Crossroads(contract);
+}
+
+/**
+ * Where Jirachi sleeps on the crossroads stone between the Week's scenes
+ * (doc 68 §2.6), and where each Week scene stages it.
+ *
+ * The contract names no `crossroads`, so v4 and v5 drop that POI
+ * (`v4Pois`), and the scene used to fall back to the daily visitor's own
+ * spot: Jirachi slept inside whoever was visiting (owner 2026-11-06, on top
+ * of Lapras). The stone is the medallion where the roads cross
+ * (`v4Crossroads`), and three of its spots are taken: a fresh entry lands on
+ * its centre (`v4Spawn`), the visitor stands on its north rim and Ampharos
+ * on its south-west one. So Jirachi curls up on its east rim,
+ * `V4_JIRACHI_STONE_DX` px from the centre. `square-actors.spec.ts` keeps
+ * the spot clear of every body on the live contract.
+ */
+export const V4_JIRACHI_STONE_DX = 32;
+export function v4JirachiStone(contract: SquareV4Contract): MapPoint {
+    const crossroads = v4Crossroads(contract);
+    return { x: crossroads.x + V4_JIRACHI_STONE_DX, y: crossroads.y };
 }
 
 /** POIs the contract places; the rest are not on v4. */
