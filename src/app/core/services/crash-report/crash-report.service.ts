@@ -2,7 +2,7 @@ import { Injectable, InjectionToken, inject } from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
-import { SaveDatabaseClosedService } from '../database/save-database-closed';
+import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedVia } from '../database/save-database-closed';
 
 export interface ConnectivityBreadcrumb {
     event: 'attempt-start' | 'attempt-end' | 'socket-change' | 'pairing-failed' | 'peer-connected';
@@ -349,17 +349,27 @@ export class CrashReportService {
         });
     }
 
+    /**
+     * The save database closed under the tab (#3123), found by a write that
+     * failed (`via: 'write'`, `at` the write's `where`) or by Dexie's own
+     * event (`DatabaseService`). The first marks the save closed, which stops
+     * every write and puts the reload prompt up, and is reported once, as a
+     * degradation; the rest change nothing.
+     */
+    reportSaveClosed(via: SaveClosedVia, at?: string): void {
+        if (!this.closedSave.markClosed()) return;
+        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, at ? { via, at } : { via });
+    }
+
     private captureDeduplicated(error: unknown, where: string, fingerprint?: string[]): void {
-        // The save closed under the tab (#3123): the first write to find it
-        // so is reported, under one fingerprint wherever it came from; every
-        // write after it fails the same way and the player is already being
-        // asked to reload, so those go to devtools only.
-        const closed = this.closedSave.note(error);
-        if (closed === 'again') {
-            console.error('[crash-report] (save database closed, not re-sent)', { where }, error);
+        // The save closed under the tab (#3123): every write from then on
+        // fails the same way, and the player is already being asked to
+        // reload, so none is sent as an error; the first marks it closed.
+        if (isDatabaseClosedError(error)) {
+            console.error('[crash-report] (save database closed)', { where }, error);
+            this.reportSaveClosed('write', where);
             return;
         }
-        if (closed === 'first') fingerprint = ['save-db-closed'];
         const key = `${where}|${describeError(error)}`;
         if (this.sent.has(key) || this.sent.size >= BALANCE.crashReportMaxDistinctPerSession) {
             // Already sent, or over the session's bound: devtools still sees it.

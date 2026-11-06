@@ -15092,9 +15092,8 @@
     },
     "save_closed": {
         "title": "Your save was closed",
-        "body": "This browser closed the save while the game was open, so nothing since {{time}} has been saved. Reload to reopen it.",
-        "note": "This can happen when the game is opened in another tab or when the browser clears site data. Until you reload, progress is not kept.",
-        "reload": "Reload now",
-        "later": "Not yet"
+        "body": "Your save was closed by another tab or the browser, so nothing since {{time}} has been saved. Reload to keep playing.",
+        "note": "This can happen when the game is opened in another tab or when the browser clears site data. Reloading reopens your save as it was at {{time}}.",
+        "reload": "Reload"
     }
 }

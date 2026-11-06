@@ -1,28 +1,44 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import { createRxDatabase, type RxCollection, type RxDatabase, type RxStorage } from 'rxdb';
 import { DialogService } from '../dialog/dialog.service';
 import { DatabaseService } from './database.service';
 import type { SaveDatabaseOpenError } from './open-save-database';
-import { SaveDatabaseClosedService, isDatabaseClosedError } from './save-database-closed';
+import {
+    SAVE_CLOSED_REPORT,
+    SaveDatabaseClosedService,
+    SaveNotWrittenError,
+    closedSaveGuard,
+    isDatabaseClosedError,
+    watchSaveConnection,
+    type SaveClosedVia,
+} from './save-database-closed';
 import { SaveDatabaseFailureHostService } from './save-database-failure-host.service';
+import { saveTestStorage, uniqueDbName } from './save-database.testing';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 
 /**
- * The save closed under a running tab (#3123): Dexie's `DatabaseClosedError`
- * on every write from then on. One report, no more guarded writes, and one
- * prompt to reload that says from when progress was not kept.
+ * The save closed under a running tab (#3123; Sentry PMD-ONLINE-5 and -8):
+ * Dexie's `DatabaseClosedError` on every write from then on. One report, as a
+ * degradation; no write reaches the storage after it; and one prompt whose
+ * only way out is Reload, saying from when progress was not kept.
  */
 describe('save database closed under the tab', () => {
-    /** What Dexie throws, as RxDB hands it on (wrapped in `parameters.error`). */
+    /** What Dexie throws once its connection is gone. */
+    function dexieClosedError(): Error {
+        return Object.assign(new Error('Database has been closed'), { name: 'DatabaseClosedError' });
+    }
+
+    /** The same, as RxDB hands it on (wrapped in `parameters.error`). */
     function closedError(): Error {
-        const dexie = Object.assign(new Error('Database has been closed'), { name: 'DatabaseClosedError' });
-        return Object.assign(new Error('RxError (SNH)'), { parameters: { error: dexie } });
+        return Object.assign(new Error('RxError (SNH)'), { parameters: { error: dexieClosedError() } });
     }
 
     function make() {
-        const confirm = vi.fn<(data: { body: string; confirmLabel?: string; defaultTo?: string }) => Promise<boolean>>();
+        const confirm = vi.fn<(data: ConfirmData) => Promise<boolean>>();
         const reload = vi.fn();
         TestBed.configureTestingModule({
             providers: [
@@ -35,42 +51,181 @@ describe('save database closed under the tab', () => {
         const host = TestBed.inject(SaveDatabaseFailureHostService);
         const closed = TestBed.inject(SaveDatabaseClosedService);
         const reports = TestBed.inject(CrashReportService);
-        const captured = vi.spyOn(reports, 'captureException').mockImplementation(() => undefined);
+        const errors = vi.spyOn(reports, 'captureException').mockImplementation(() => undefined);
+        const degradations = vi.spyOn(reports, 'captureDegradation');
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        return { host, closed, reports, captured, confirm, reload };
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        return { host, closed, reports, errors, degradations, confirm, reload };
+    }
+
+    /** Let the host's effect run and the prompt's await settle. */
+    async function settle(): Promise<void> {
+        TestBed.tick();
+        await Promise.resolve();
+        await Promise.resolve();
+    }
+
+    /**
+     * The app's storage stack over a stand-in for Dexie (jsdom has no
+     * IndexedDB): `closedSaveGuard` on top, as `DatabaseService` builds it,
+     * over a storage whose connection `closeUnder` takes away the way the
+     * browser does. After that every write that reaches it fails with
+     * Dexie's error, and, unless `silently`, Dexie's `close` event fires
+     * into `watchSaveConnection`. `reached` counts the writes that got to
+     * the storage at all.
+     */
+    function closableSaveStorage(isClosed: () => boolean, onClosed: (via: SaveClosedVia) => void) {
+        const base = saveTestStorage();
+        const closeListeners: (() => void)[] = [];
+        const state = { reached: 0, closedUnder: false };
+        const dexieLike: RxStorage<unknown, unknown> = {
+            ...base,
+            async createStorageInstance(params) {
+                const instance = await base.createStorageInstance(params);
+                watchSaveConnection(
+                    { on: (event: string, listener: () => void) => { if (event === 'close') closeListeners.push(listener); } },
+                    onClosed,
+                );
+                const bulkWrite = instance.bulkWrite.bind(instance);
+                instance.bulkWrite = (rows, context) => {
+                    state.reached += 1;
+                    return state.closedUnder ? Promise.reject(dexieClosedError()) : bulkWrite(rows, context);
+                };
+                return instance;
+            },
+        };
+        return {
+            storage: closedSaveGuard(dexieLike, isClosed),
+            state,
+            closeUnder(silently = false) {
+                state.closedUnder = true;
+                if (!silently) for (const listener of closeListeners) listener();
+            },
+        };
+    }
+
+    interface Note { id: string; text: string }
+    async function openNotes(storage: RxStorage<unknown, unknown>): Promise<{ db: RxDatabase; notes: RxCollection<Note> }> {
+        const db = await createRxDatabase({ name: uniqueDbName('save-closed'), storage, multiInstance: false });
+        const { notes } = await db.addCollections({
+            notes: {
+                schema: {
+                    version: 0,
+                    primaryKey: 'id',
+                    type: 'object',
+                    properties: { id: { type: 'string', maxLength: 40 }, text: { type: 'string' } },
+                    required: ['id', 'text'],
+                },
+            },
+        });
+        return { db, notes: notes as RxCollection<Note> };
     }
 
     afterEach(() => TestBed.resetTestingModule());
 
     it('knows the error however it is wrapped, and nothing else', () => {
         expect(isDatabaseClosedError(closedError())).toBe(true);
+        expect(isDatabaseClosedError(new SaveNotWrittenError())).toBe(true);
         expect(isDatabaseClosedError(new Error('RxStorageInstanceDexie is closed pmd_online_db-pmdProfile'))).toBe(true);
         expect(isDatabaseClosedError(new Error('QuotaExceededError'))).toBe(false);
         expect(isDatabaseClosedError('Database has been closed')).toBe(false);
     });
 
-    it('reports the first closed write once, drops the rest, and asks once to reload', async () => {
-        const { host, closed, reports, captured, confirm, reload } = make();
-        confirm.mockResolvedValue(true);
+    it('a storage closed mid-session: the prompt, one degradation report, and no write reaches the storage after', async () => {
+        const { host, closed, reports, errors, degradations, confirm, reload } = make();
+        let answer!: (reload: boolean) => void;
+        confirm.mockImplementation(() => new Promise(resolve => (answer = resolve)));
         host.installHost();
+        const save = closableSaveStorage(() => closed.isClosed(), via => reports.reportSaveClosed(via));
+        const { db, notes } = await openNotes(save.storage);
 
-        reports.reportRejection('save/profile')(closedError());
-        reports.reportRejection('save/roster')(closedError());
-        reports.captureUnhandled(closedError());
-        TestBed.tick();
-        await Promise.resolve();
+        await notes.insert({ id: 'before', text: 'kept' });
+        const reachedBefore = save.state.reached;
+        expect(reachedBefore).toBeGreaterThan(0);
+
+        save.closeUnder();
+        await settle();
 
         expect(closed.isClosed()).toBe(true);
-        expect(captured).toHaveBeenCalledTimes(1);
-        expect(captured.mock.calls[0][1]).toMatchObject({ fingerprint: ['save-db-closed'] });
         expect(confirm).toHaveBeenCalledTimes(1);
         const time = new Date(closed.closedAt()!).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        expect(confirm.mock.calls[0][0]).toMatchObject({
-            body: `save_closed.body ${time}`,
-            confirmLabel: 'save_closed.reload',
-            defaultTo: 'confirm',
-        });
+        const prompt = confirm.mock.calls[0][0];
+        expect(prompt).toMatchObject({ body: `save_closed.body ${time}`, confirmLabel: 'save_closed.reload', notice: true });
+        expect(prompt.cancelLabel).toBeUndefined();
+        expect(degradations).toHaveBeenCalledTimes(1);
+        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'close' });
+
+        // Every write after it is refused before the storage, and reported nowhere.
+        const refused = notes.insert({ id: 'after', text: 'lost' });
+        await expect(refused).rejects.toBeInstanceOf(SaveNotWrittenError);
+        await notes.insert({ id: 'again', text: 'lost' }).catch(reports.reportRejection('hub/owed-grants'));
+        reports.captureUnhandled(closedError());
+        expect(save.state.reached).toBe(reachedBefore);
+        expect(degradations).toHaveBeenCalledTimes(1);
+        expect(errors).not.toHaveBeenCalled();
+
+        // Reload is the only answer that leaves it.
+        expect(reload).not.toHaveBeenCalled();
+        answer(true);
+        await settle();
         expect(reload).toHaveBeenCalledTimes(1);
+        expect(confirm).toHaveBeenCalledTimes(1);
+
+        save.state.closedUnder = false;
+        await db.close();
+    });
+
+    it('a close Dexie never announced: the first failed write closes the save, reported as a degradation where it failed', async () => {
+        const { host, closed, reports, errors, degradations, confirm } = make();
+        confirm.mockResolvedValue(true);
+        host.installHost();
+        const save = closableSaveStorage(() => closed.isClosed(), via => reports.reportSaveClosed(via));
+        const { db, notes } = await openNotes(save.storage);
+
+        save.closeUnder(true);
+        await notes.insert({ id: 'first', text: 'lost' }).catch(reports.reportRejection('hub/owed-grants'));
+        const reached = save.state.reached;
+        await notes.insert({ id: 'second', text: 'lost' }).catch(reports.reportRejection('save/roster'));
+        await settle();
+
+        expect(closed.isClosed()).toBe(true);
+        expect(save.state.reached).toBe(reached);
+        expect(degradations).toHaveBeenCalledTimes(1);
+        expect(degradations).toHaveBeenCalledWith(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, { via: 'write', at: 'hub/owed-grants' });
+        expect(errors).not.toHaveBeenCalled();
+        expect(confirm).toHaveBeenCalledTimes(1);
+
+        save.state.closedUnder = false;
+        await db.close();
+    });
+
+    it('cannot be left without reloading: a prompt closed any other way opens again', async () => {
+        const { host, reports, confirm, reload } = make();
+        confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+        host.installHost();
+
+        reports.reportSaveClosed('versionchange');
+        await settle();
+        await settle();
+
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a Dexie close only while a save is open: the open and a recreate close their own', () => {
+        TestBed.configureTestingModule({});
+        const db = TestBed.runInInjectionContext(() => new DatabaseService());
+        const reports = TestBed.inject(CrashReportService);
+        const reportSaveClosed = vi.spyOn(reports, 'reportSaveClosed');
+        // What `watchSaveConnection` calls from the Dexie storage's `onCreate`.
+        const connectionClosed = (via: SaveClosedVia) => (db as unknown as { saveConnectionClosed(via: SaveClosedVia): void }).saveConnectionClosed(via);
+
+        connectionClosed('versionchange');
+        expect(reportSaveClosed).not.toHaveBeenCalled();
+
+        (db as unknown as { database: object }).database = {};
+        connectionClosed('versionchange');
+        expect(reportSaveClosed).toHaveBeenCalledWith('versionchange');
     });
 
     it('stops starting guarded save writes once the save is closed', async () => {
@@ -79,7 +234,7 @@ describe('save database closed under the tab', () => {
         const write = vi.fn(async () => 'written');
         expect(await db.withSaveMutation(db.saveGeneration, () => true, write)).toBe('written');
 
-        TestBed.inject(SaveDatabaseClosedService).note(closedError());
+        TestBed.inject(SaveDatabaseClosedService).markClosed();
         expect(await db.withSaveMutation(db.saveGeneration, () => true, write)).toBeNull();
         expect(write).toHaveBeenCalledTimes(1);
     });

@@ -31,7 +31,9 @@ export interface ConfirmData {
      * the frame's X and Escape remain the way out without picking OK (owner
      * 2026-11-04, the square's plot sign: "a close X button which is
      * intended, but then a close button in the footer and an Ok button
-     * that also closes").
+     * that also closes"). The one exception is a notice that must NOT be
+     * left any other way: `confirm()`'s own `disableClose` makes its button
+     * the only way out (the save closed under the tab, whose button reloads).
      */
     notice?: boolean;
 }

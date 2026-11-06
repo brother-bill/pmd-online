@@ -37,7 +37,7 @@ import type { PmdRestaurantRecord } from '../../../shared/lib/economy/restaurant
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/crafting/crafting-records';
 import type { ShopSalesRecord } from '../shop/shop-sales';
-import { SaveDatabaseClosedService } from './save-database-closed';
+import { SaveDatabaseClosedService, closedSaveGuard, watchSaveConnection, type SaveClosedVia } from './save-database-closed';
 
 interface QuizAnswer {
     id: string;
@@ -948,10 +948,20 @@ export class DatabaseService {
      * switch to another slot reloads rather than reopening.
      */
     private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
-    /** One storage for the life of the service: `recreate` removes through the same one. */
-    private readonly storage = wrappedValidateAjvStorage({
-        storage: getRxStorageDexie(),
-    }) as RxStorage<unknown, unknown>;
+    /**
+     * One storage for the life of the service: `recreate` removes through the
+     * same one. Each collection's Dexie connection is watched for being
+     * taken away from the tab, and once the save is known closed no write
+     * reaches it (`save-database-closed.ts`).
+     */
+    private readonly storage = closedSaveGuard(
+        wrappedValidateAjvStorage({
+            storage: getRxStorageDexie({
+                onCreate: dexie => watchSaveConnection(dexie, via => this.saveConnectionClosed(via)),
+            }),
+        }) as RxStorage<unknown, unknown>,
+        () => this.closedSave.isClosed(),
+    );
     private resolveReady!: () => void;
     /**
      * Resolves once collections exist — await before any DB access.
@@ -1021,6 +1031,16 @@ export class DatabaseService {
             this._openFailure.set(failure);
             return false;
         }
+    }
+
+    /**
+     * Dexie says a collection's connection was taken away (another tab, the
+     * browser). Only an OPEN save can close under the tab: while none is
+     * (the open's own migrations, a recreate or a clear removing it) the
+     * closes are this tab's own work.
+     */
+    private saveConnectionClosed(via: SaveClosedVia): void {
+        if (this.database) this.crashReports.reportSaveClosed(via);
     }
 
     /**
@@ -1375,8 +1395,11 @@ export class DatabaseService {
         if (!isDevMode()) {
             throw new Error('Cannot clear database in production');
         }
-        if (this.database) {
-            await this.database.remove();
+        const database = this.database;
+        if (database) {
+            // Not open while it is removed: its closes are this tab's own.
+            this.database = null;
+            await database.remove();
             this.logger.info('Database cleared');
             await this.initDatabase();
         }
