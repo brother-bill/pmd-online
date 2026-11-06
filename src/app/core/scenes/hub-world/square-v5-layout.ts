@@ -5,7 +5,7 @@ import type { SquarePresenceMap } from './square-presence';
 import { rosterTownsfolk } from './square-roster';
 import type { RosterGround } from './square-roster';
 import type { SquareV4Contract } from './square-v4-contract';
-import { v4Descriptor } from './square-v4-layout';
+import { v4Descriptor, v4JirachiStone } from './square-v4-layout';
 import type { SquareV5Contract, SquareV5Object, SquareV5Plant, SquareV5Window } from './square-v5-contract';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import { ACTOR_TIE_BREAK, DISTRICT_DEPTHS, districtPropDepth } from '../district/district-plumbing';
@@ -175,6 +175,7 @@ export function contractRosterGround(contract: SquareV4Contract): RosterGround {
         colliders: contract.colliders,
         stations: Object.values(contract.stations),
         exits: Object.values(contract.exits),
+        sleepers: [...(contract.sleeper ? [contract.sleeper] : []), v4JirachiStone(contract)],
     };
 }
 

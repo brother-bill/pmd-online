@@ -22,6 +22,7 @@ import {
     v4PresenceAnchors,
     v4Roads,
     v4StageGate,
+    v4JirachiStone,
     v4Stations,
 } from './square-v4-layout';
 import type { SquareV4Contract } from './square-v4-contract';
@@ -68,6 +69,12 @@ export interface SquareLayout {
     readonly ambientProps: readonly HubAmbientProp[];
     /** Where the day's visitor stands (`VISITOR_POINT`). */
     readonly visitorPoint: MapPoint;
+    /**
+     * Where Jirachi sleeps on the crossroads stone through its Week, and
+     * where the Week's scenes stage it (`SQUARE_JIRACHI_STONE`,
+     * `v4JirachiStone`): never on the visitor, a keeper or a townsfolk.
+     */
+    readonly jirachiStone: MapPoint;
     /** The evening hill (doc 15 A1-6) when the map names no `hill` point. */
     readonly hillPoint: MapPoint;
     /** How far off a shut road's mouth its closed line re-arms. */
@@ -105,6 +112,17 @@ export interface SquareLayout {
 /** The evening hill's first-pass point, near the spring's rise (A1-6). */
 export const SQUARE_HILL_POINT: MapPoint = { x: 140, y: 150 };
 
+/**
+ * Jirachi on the shipped square's crossroads stone: a step south of its
+ * centre (`SQUARE_POIS`' 'crossroads'), so the visitor on its north rim and
+ * the stone's own prompt keep their places.
+ */
+export const SQUARE_JIRACHI_STONE: MapPoint = (() => {
+    const stone = SQUARE_POIS.find(poi => poi.id === 'crossroads');
+    if (!stone) throw new Error('square: no crossroads stone in SQUARE_POIS');
+    return { x: stone.x, y: stone.y + 6 };
+})();
+
 /** The shipped square: `5327.png`, 944×704, the tables as authored. */
 export const SQUARE_LAYOUT: SquareLayout = {
     id: 'shipped',
@@ -115,6 +133,7 @@ export const SQUARE_LAYOUT: SquareLayout = {
     pois: SQUARE_POIS,
     ambientProps: HUB_AMBIENT_PROPS,
     visitorPoint: VISITOR_POINT,
+    jirachiStone: SQUARE_JIRACHI_STONE,
     hillPoint: SQUARE_HILL_POINT,
     roadRearmDistance: ROAD_REARM_DISTANCE,
     townsfolk: rows => rows,
@@ -170,6 +189,7 @@ export function squareV4Layout(contract: SquareV4Contract, url: (path: string) =
         pois: v4Pois(contract, SQUARE_POIS),
         ambientProps: v4AmbientProps(contract),
         visitorPoint: contract.stations['visitor'],
+        jirachiStone: v4JirachiStone(contract),
         hillPoint: contract.stations['hill'] ?? descriptor.spawnDefault,
         roadRearmDistance: ROAD_REARM_DISTANCE,
         // The shipped square's whole cast (owner 2026-10-23), the contract's

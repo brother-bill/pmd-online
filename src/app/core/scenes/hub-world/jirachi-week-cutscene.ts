@@ -22,7 +22,9 @@ import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
  * Jirachi's Week in the square (doc 68 §2.6): the day-scenes that play the
  * first time the player enters the square on a day the Week has unlocked.
  * Jirachi sleeps on the crossroads stone between them (`SquareSleeper`, the
- * square's own), and each scene stages its own Jirachi on the same stone.
+ * square's own, at `SquareLayout.jirachiStone`), and each scene stages its
+ * own Jirachi on that very spot and the rest of its cast around it
+ * (`JIRACHI_STAGE`).
  *
  * Built here: day 1 (A2-0c, "A star that yawned"), days 2, 3, 5 and 6.
  * Day 4 (the Lantern Festival, A2-4b) and day 7 (Wish Cave, A2-4c) are their
@@ -40,6 +42,87 @@ export const WHISCASH = { species: 'Whiscash', dexNo: 340 } as const;
 /** The square station each townsfolk keeps (`square-stations.ts`): green Kecleon's shop, Chime's party post. */
 export const KECLEON_STATION = 'shop';
 export const CHIME_STATION = 'party';
+
+/** A stage mark, in px from Jirachi's spot on the stone. */
+export interface StageOffset {
+    readonly dx: number;
+    readonly dy: number;
+}
+
+/**
+ * Where the Week's cast stands, from Jirachi's spot on the stone (the
+ * sleeper's, so the staged Jirachi wakes exactly where the sleeper lay).
+ * `square-actors.spec.ts` stands every mark against the keepers left in
+ * view, on every square.
+ */
+export const JIRACHI_STAGE = {
+    /** The hero and the Partner, side by side on the stone's south side. */
+    hero: { dx: -18, dy: 32 },
+    partner: { dx: 16, dy: 32 },
+    /** The Partner with no hero beside them (day 6, before they sit). */
+    partnerAlone: { dx: 0, dy: 32 },
+    /** Day 1: where the pair start their walk home, west of the stone. */
+    heroFrom: { dx: -70, dy: 32 },
+    partnerFrom: { dx: -50, dy: 32 },
+    /** Day 1: the star, high over the stone, and where it comes down. */
+    starFrom: { dx: 30, dy: -108 },
+    starTo: { dx: 0, dy: -8 },
+    /** Who comes to ask, a step off the stone: green Kecleon west, Chime and Whiscash east. */
+    kecleon: { dx: -28, dy: 8 },
+    chimecho: { dx: 28, dy: 8 },
+    whiscash: { dx: 28, dy: 10 },
+    /** Day 6: the Partner sits on the stone's rim, and Jirachi drifts over to them. */
+    rimPartner: { dx: 18, dy: 6 },
+    hush: { dx: 8, dy: 4 },
+    /** What the camera holds on. */
+    camera: { dx: 0, dy: 14 },
+} as const satisfies Record<string, StageOffset>;
+
+/** A mark on the stage, from Jirachi's spot. */
+export function stageMark(stone: StagePoint, mark: StageOffset): StagePoint {
+    return { x: stone.x + mark.dx, y: stone.y + mark.dy };
+}
+
+/**
+ * Keepers who stand on the stone's rim and step out while a Week scene plays,
+ * the way the townsfolk and the sitters do: Ampharos, on its south-west rim,
+ * is where the pair walk in on day 1 and a step from the hero's mark.
+ */
+export const JIRACHI_STAGE_CLEARS: readonly string[] = ['guild'];
+
+/** The station a day's own visitor walks from, hidden while its staged twin acts (days 2 and 3). */
+export function jirachiDayStation(day: BuiltJirachiDay): string | null {
+    return day === 2 ? KECLEON_STATION : day === 3 ? CHIME_STATION : null;
+}
+
+/** Who stands on a mark. */
+export type JirachiStageRole = 'jirachi' | 'hero' | 'partner' | 'kecleon' | 'chimecho' | 'whiscash';
+
+/**
+ * Every mark a day's cast stands still on, start and rest: what
+ * `square-actors.spec.ts` judges against the keepers left in view. Built from
+ * `JIRACHI_STAGE`, the table the play functions below stage from.
+ * `southRoad` is the south road's landing (`JirachiWeekContext.southRoad`).
+ */
+export function jirachiStageMarks(day: BuiltJirachiDay, stone: StagePoint, southRoad: StagePoint): { role: JirachiStageRole; at: StagePoint }[] {
+    const at = (mark: StageOffset) => stageMark(stone, mark);
+    const marks: { role: JirachiStageRole; at: StagePoint }[] = [{ role: 'jirachi', at: { ...stone } }];
+    if (day === 6) {
+        marks.push({ role: 'partner', at: at(JIRACHI_STAGE.rimPartner) }, { role: 'jirachi', at: at(JIRACHI_STAGE.hush) });
+        return marks;
+    }
+    marks.push({ role: 'hero', at: at(JIRACHI_STAGE.hero) }, { role: 'partner', at: at(JIRACHI_STAGE.partner) });
+    if (day === 1) marks.push({ role: 'hero', at: at(JIRACHI_STAGE.heroFrom) }, { role: 'partner', at: at(JIRACHI_STAGE.partnerFrom) });
+    if (day === 2) marks.push({ role: 'kecleon', at: at(JIRACHI_STAGE.kecleon) });
+    if (day === 3) marks.push({ role: 'chimecho', at: at(JIRACHI_STAGE.chimecho) });
+    if (day === 5) marks.push({ role: 'whiscash', at: at(JIRACHI_STAGE.whiscash) }, { role: 'whiscash', at: whiscashFrom(stone, southRoad) });
+    return marks;
+}
+
+/** Day 5: Whiscash comes up the south road from the Landing, from below the stone. */
+function whiscashFrom(stone: StagePoint, southRoad: StagePoint): StagePoint {
+    return { x: southRoad.x, y: Math.min(southRoad.y, stone.y + 110) };
+}
 
 /** The days this file plays. */
 export type BuiltJirachiDay = 1 | 2 | 3 | 5 | 6;
@@ -153,8 +236,10 @@ export interface JirachiWeekContext {
     script: StoryScript;
     speciesName(species: string): string;
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
-    /** The crossroads stone (`SQUARE_POIS` 'crossroads', on the live layout). */
+    /** Jirachi's spot on the crossroads stone (`SquareLayout.jirachiStone`): every mark is from here. */
     stone(): StagePoint;
+    /** The south road's landing, where Whiscash climbs from (day 5). */
+    southRoad(): StagePoint;
     /** Live position of a manned station's NPC, or null. */
     npcAt(stationKey: string): StagePoint | null;
     /** Hide a station's own NPC while a staged twin walks for it. */
@@ -193,7 +278,12 @@ export function jirachiWeekDexNos(day: BuiltJirachiDay, script: StoryScript): nu
 /** Play Jirachi day `day` in the square. */
 export async function playJirachiDay(day: BuiltJirachiDay, ctx: JirachiWeekContext): Promise<void> {
     const play = { 1: playDay1, 2: playDay2, 3: playDay3, 5: playDay5, 6: playDay6 }[day];
-    await play(ctx);
+    for (const key of JIRACHI_STAGE_CLEARS) ctx.setStationNpcVisible(key, false);
+    try {
+        await play(ctx);
+    } finally {
+        for (const key of JIRACHI_STAGE_CLEARS) ctx.setStationNpcVisible(key, true);
+    }
 }
 
 // ─── staging helpers ───
@@ -220,8 +310,9 @@ const TINTS: Record<Exclude<Light, 'day'>, readonly { color: number; alpha: numb
 
 /**
  * Fade to the stone: the walker hidden, the hero and the Partner (or just
- * the Partner) on the stone's south side, Jirachi on it, asleep. The scene's
- * light is a tint over the live map (the bell vignette's Tier 1 staging).
+ * the Partner) on the stone's south side, Jirachi on it, asleep, where the
+ * sleeper lay. The scene's light is a tint over the live map (the bell
+ * vignette's Tier 1 staging).
  */
 async function stageAtStone(ctx: JirachiWeekContext, opts: { light: Light; withHero: boolean; jirachi: boolean }): Promise<Staged> {
     const { scene, stage, script } = ctx;
@@ -239,17 +330,18 @@ async function stageAtStone(ctx: JirachiWeekContext, opts: { light: Light; withH
                       .setAlpha(layer.alpha),
               );
     const stone = ctx.stone();
+    const view = stageMark(stone, JIRACHI_STAGE.camera);
     camera.stopFollow();
-    camera.centerOn(stone.x, stone.y + 12);
+    camera.centerOn(view.x, view.y);
 
-    const jirachi = opts.jirachi ? await stage.spawn(JIRACHI.species, { x: stone.x, y: stone.y - 2 }, { facing: 'down', depth: 40 }) : null;
+    const jirachi = opts.jirachi ? await stage.spawn(JIRACHI.species, { ...stone }, { facing: 'down', depth: 40 }) : null;
     jirachi?.driver.setAsleep(true);
     const hero = opts.withHero
-        ? await stage.spawn(script.cast.hero.species, { x: stone.x - 18, y: stone.y + 30 }, { facing: 'up', depth: 40, variant: spriteVariantFor(script.cast.hero) })
+        ? await stage.spawn(script.cast.hero.species, stageMark(stone, JIRACHI_STAGE.hero), { facing: 'up', depth: 40, variant: spriteVariantFor(script.cast.hero) })
         : null;
     const partner = await stage.spawn(
         script.cast.partner.species,
-        { x: stone.x + (opts.withHero ? 16 : 0), y: stone.y + 30 },
+        stageMark(stone, opts.withHero ? JIRACHI_STAGE.partner : JIRACHI_STAGE.partnerAlone),
         { facing: 'up', depth: 40, variant: spriteVariantFor(script.cast.partner) },
     );
 
@@ -322,18 +414,22 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
     const { stone } = staged;
     ctx.playNightTheme();
     // Walking home: the pair start west of the stone and stroll toward it.
-    staged.hero?.sprite.setPosition(stone.x - 70, stone.y + 30);
-    staged.hero?.shadow.setPosition(stone.x - 70, stone.y + 30);
-    staged.partner?.sprite.setPosition(stone.x - 50, stone.y + 30);
-    staged.partner?.shadow.setPosition(stone.x - 50, stone.y + 30);
+    const heroFrom = stageMark(stone, JIRACHI_STAGE.heroFrom);
+    const partnerFrom = stageMark(stone, JIRACHI_STAGE.partnerFrom);
+    staged.hero?.sprite.setPosition(heroFrom.x, heroFrom.y);
+    staged.hero?.shadow.setPosition(heroFrom.x, heroFrom.y);
+    staged.partner?.sprite.setPosition(partnerFrom.x, partnerFrom.y);
+    staged.partner?.shadow.setPosition(partnerFrom.x, partnerFrom.y);
     scene.cameras.main.fadeIn(900, 0, 0, 0);
-    const heroWalk = staged.hero?.walkTo({ x: stone.x - 18, y: stone.y + 30 }, 40);
-    await staged.partner?.walkTo({ x: stone.x + 16, y: stone.y + 30 }, 40);
+    const heroWalk = staged.hero?.walkTo(stageMark(stone, JIRACHI_STAGE.hero), 40);
+    await staged.partner?.walkTo(stageMark(stone, JIRACHI_STAGE.partner), 40);
     await heroWalk;
 
     // The star: a glint high over the stone that drifts DOWN, slowly.
+    const starFrom = stageMark(stone, JIRACHI_STAGE.starFrom);
+    const starTo = stageMark(stone, JIRACHI_STAGE.starTo);
     const star = scene.add
-        .text(stone.x + 30, stone.y - 110, '✦', { fontSize: '12px', color: '#ffe680' })
+        .text(starFrom.x, starFrom.y, '✦', { fontSize: '12px', color: '#ffe680' })
         .setOrigin(0.5, 0.5)
         .setDepth(41);
     if (staged.partner) await director.emote(staged.partner.sprite, '!');
@@ -341,11 +437,11 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
     staged.hero?.face('up');
     await ctx.say(staged.lines(JIRACHI_WEEK_LINES.day1.sighting));
     await new Promise<void>(resolve =>
-        scene.tweens.add({ targets: star, x: stone.x, y: stone.y - 10, duration: 2600, ease: 'Sine.easeInOut', onComplete: () => resolve() }),
+        scene.tweens.add({ targets: star, x: starTo.x, y: starTo.y, duration: 2600, ease: 'Sine.easeInOut', onComplete: () => resolve() }),
     );
     await director.sparkle({ x: stone.x, y: stone.y, displayHeight: 24 });
     star.destroy();
-    const jirachi = await ctx.stage.spawn(JIRACHI.species, { x: stone.x, y: stone.y - 2 }, { facing: 'down', depth: 40 });
+    const jirachi = await ctx.stage.spawn(JIRACHI.species, { ...stone }, { facing: 'down', depth: 40 });
     staged.jirachi = jirachi;
     if (jirachi) {
         jirachi.setAlpha(0);
@@ -377,7 +473,7 @@ async function playDay2(ctx: JirachiWeekContext): Promise<void> {
         const kecleon = await ctx.stage.spawn(KECLEON.species, from, { depth: 40 });
         ctx.scene.cameras.main.fadeIn(700, 0, 0, 0);
         await maybeLate(ctx, staged);
-        await kecleon?.walkTo({ x: stone.x - 28, y: stone.y + 6 });
+        await kecleon?.walkTo(stageMark(stone, JIRACHI_STAGE.kecleon));
         kecleon?.faceToward(stone);
         const ask = staged.lines(JIRACHI_WEEK_LINES.day2.ask);
         await ctx.say([ask[0]]);
@@ -410,7 +506,7 @@ async function playDay3(ctx: JirachiWeekContext): Promise<void> {
         const chime = await ctx.stage.spawn(CHIMECHO.species, from, { depth: 40 });
         ctx.scene.cameras.main.fadeIn(700, 0, 0, 0);
         await maybeLate(ctx, staged);
-        await chime?.walkTo({ x: stone.x + 28, y: stone.y + 6 });
+        await chime?.walkTo(stageMark(stone, JIRACHI_STAGE.chimecho));
         chime?.faceToward(stone);
         await ctx.say(staged.lines(JIRACHI_WEEK_LINES.day3.visit));
         // Jirachi wakes, looks, pulls a face; not a word.
@@ -440,11 +536,11 @@ async function playDay5(ctx: JirachiWeekContext): Promise<void> {
     const staged = await stageAtStone(ctx, { light: 'day', withHero: true, jirachi: true });
     const { stone } = staged;
     // Up the south road from the Landing.
-    const from = { x: stone.x + 10, y: stone.y + 110 };
+    const from = whiscashFrom(stone, ctx.southRoad());
     const whiscash = await ctx.stage.spawn(WHISCASH.species, from, { facing: 'up', depth: 40, walkSpeed: 40 });
     ctx.scene.cameras.main.fadeIn(700, 0, 0, 0);
     await maybeLate(ctx, staged);
-    await whiscash?.walkTo({ x: stone.x + 28, y: stone.y + 8 });
+    await whiscash?.walkTo(stageMark(stone, JIRACHI_STAGE.whiscash));
     whiscash?.faceToward(stone);
     const lines = staged.lines(JIRACHI_WEEK_LINES.day5);
     await ctx.say(lines.slice(0, 2));
@@ -468,8 +564,9 @@ async function playDay6(ctx: JirachiWeekContext): Promise<void> {
     const { stone } = staged;
     ctx.playNightTheme();
     // The Partner sits close, on the stone's rim.
-    staged.partner?.sprite.setPosition(stone.x + 18, stone.y + 4);
-    staged.partner?.shadow.setPosition(stone.x + 18, stone.y + 4);
+    const rim = stageMark(stone, JIRACHI_STAGE.rimPartner);
+    staged.partner?.sprite.setPosition(rim.x, rim.y);
+    staged.partner?.shadow.setPosition(rim.x, rim.y);
     staged.partner?.faceToward(stone);
     ctx.scene.cameras.main.fadeIn(1100, 0, 0, 0);
     await ctx.director.wait(900);
@@ -479,7 +576,7 @@ async function playDay6(ctx: JirachiWeekContext): Promise<void> {
     wake(staged, staged.partner?.position);
     await ctx.say(ask.slice(1));
     // A paw over the Partner's mouth.
-    if (staged.jirachi) await staged.jirachi.walkTo({ x: stone.x + 8, y: stone.y + 2 }, 24);
+    if (staged.jirachi) await staged.jirachi.walkTo(stageMark(stone, JIRACHI_STAGE.hush), 24);
     await ctx.say(staged.lines(JIRACHI_WEEK_LINES.day6.hush));
     await doze(ctx, staged);
     await closeAtStone(ctx, staged);
