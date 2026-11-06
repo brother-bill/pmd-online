@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { BALANCE } from '../../../config/balance.config';
 import { RHYTHM_LANES, laneNameKey, type RhythmLane } from '../../../config/rhythm.config';
 import type { ActiveNote } from '../../../lib/minigames/rhythm/rhythm-machine';
+import { poolNotes, type NotePool } from '../../../lib/minigames/rhythm/rhythm-render';
 import { RhythmArrowComponent } from './rhythm-arrow.component';
 
 /**
@@ -44,6 +46,24 @@ export interface RhythmJudgementFlash {
  * opacity change only — nothing scales, nothing moves but the notes.
  *
  * Stateless: the overlay owns the run and hands over what to draw.
+ *
+ * ## What a frame costs (owner report 2026-11-06: a hot phone)
+ *
+ * The notes are the only thing that moves every frame, and they move by
+ * `transform` alone: no `top`, so a frame is no layout, and each note is its
+ * own compositor layer (`will-change: transform`) while it falls. Down the
+ * lane is `cqh`, the lane's own height (it is a size container), which is
+ * what lets a transform express "this far down the lane". The arrow's drop
+ * shadow is drawn in the SVG, not a `filter`, so nothing re-filters a moving
+ * layer. The arrows are POOLED (`poolNotes`): one element per slot, re-used
+ * by every note through it, never one built and torn down per note. The
+ * beat breath is set on the four receptor arrows, not on this host, where a
+ * custom property restyled every element under it each frame.
+ *
+ * `lowEffects` (`RhythmEffectsService`: touch, or a Low video verdict) takes
+ * off what is left that a phone pays for: the blurred glows (a lit
+ * receptor's, a perfect's burst, the judgement's halo) and the notes'
+ * growth as they fall, which re-rasterises a layer each frame in Safari.
  */
 @Component({
     selector: 'app-rhythm-highway',
@@ -53,9 +73,9 @@ export interface RhythmJudgementFlash {
     host: {
         class: 'highway',
         '[class.reduced]': 'reduced()',
+        '[class.low-fx]': 'lowEffects()',
         '[style.--rh-hit]': 'hitPct',
         '[style.--rh-hit-f]': 'hitFraction',
-        '[style.--rh-beat]': 'beatPulse()',
     },
     template: `
         @for (lane of lanes; track lane) {
@@ -79,23 +99,26 @@ export interface RhythmJudgementFlash {
                         class="receptor-arrow"
                         [lane]="lane"
                         [look]="lit().has(lane) ? 'note' : 'receptor'"
+                        [style.--rh-beat]="beatPulse()"
                     />
                 </button>
                 <div class="falling" aria-hidden="true">
-                    @for (flash of flashesIn(lane); track flash.id) {
+                    @for (flash of flashesByLane()[lane]; track flash.id) {
                         @if (flash.kind === 'miss') {
                             <span class="miss-wash"></span>
                         } @else {
                             <span class="burst" [attr.data-judgement]="flash.judgement"></span>
                         }
                     }
-                    @for (note of notesIn(lane); track note.index) {
+                    <!-- Tracked by SLOT, not by note: the pool (see the class doc). -->
+                    @for (slot of pool()[lane]; track $index) {
                         <app-rhythm-arrow
                             class="note"
+                            [class.idle]="slot === null"
                             [lane]="lane"
-                            [style.top.%]="notePercent(note.progress)"
-                            [style.transform]="noteTransform(note.progress)"
-                            [style.opacity]="0.7 + 0.3 * note.strength"
+                            [shadow]="true"
+                            [style.transform]="slot ? noteTransform(slot.progress) : null"
+                            [style.opacity]="slot ? 0.7 + 0.3 * slot.strength : null"
                         />
                     }
                 </div>
@@ -255,13 +278,20 @@ export interface RhythmJudgementFlash {
                 inset: 0;
                 pointer-events: none;
             }
+            /* Placed by transform alone (noteTransform): top-left of the
+               lane's centre line, then down it in cqh. */
             .note {
                 position: absolute;
                 left: 50%;
+                top: 0;
                 width: var(--rh-arrow);
                 height: var(--rh-arrow);
-                will-change: top, transform;
-                filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55));
+                will-change: transform;
+            }
+            /* A pooled slot with no note in it: kept, not drawn, no layer. */
+            .note.idle {
+                visibility: hidden;
+                will-change: auto;
             }
 
             /* Feedback in the lane, centred on the receptor like a note. */
@@ -524,8 +554,18 @@ export interface RhythmJudgementFlash {
             :host(.reduced) .title-card {
                 animation: none;
             }
-            :host(.reduced) .note {
+
+            /* The lower-effects path (touch, or a Low video verdict): no
+               blurred glow anywhere, a hard edge instead of a halo. */
+            :host(.low-fx) .receptor.lit .receptor-arrow {
                 filter: none;
+            }
+            :host(.low-fx) .burst[data-judgement='perfect'] {
+                box-shadow: 0 0 0 4px var(--rh-lane);
+            }
+            :host(.low-fx) .judgement,
+            :host(.low-fx) .combo {
+                text-shadow: 3px 3px 0 #000;
             }
             @media (prefers-reduced-motion: reduce) {
                 .receptor-arrow,
@@ -553,9 +593,14 @@ export class RhythmHighwayComponent {
     readonly trouble = input<'blocked' | 'stalled' | null>(null);
     readonly title = input('');
     readonly credit = input('');
-    /** 0..1 through the current beat (0 on the beat), for the receptors' breath. */
-    readonly beatPhase = input(0);
+    /**
+     * The receptors' breath, 0..1 (1 on the beat): `beatPulseLevel`, already
+     * 0 under reduced motion. Stepped, so it restyles a few times a beat.
+     */
+    readonly beatPulse = input(0);
     readonly reduced = input(false);
+    /** The lower-effects path (`RhythmEffectsService`). */
+    readonly lowEffects = input(false);
 
     /** A receptor pressed — by pointer, or Enter/Space on a focused one. */
     readonly tapLane = output<{ event: Event; lane: RhythmLane }>();
@@ -574,20 +619,18 @@ export class RhythmHighwayComponent {
         return laneNameKey(lane);
     }
 
-    protected notesIn(lane: RhythmLane): ActiveNote[] {
-        return this.notes().filter(note => note.lane === lane);
-    }
+    /** Each lane's note slots, grown as needed and never shrunk (`poolNotes`). */
+    protected readonly pool = linkedSignal<readonly ActiveNote[], NotePool>({
+        source: this.notes,
+        computation: (notes, previous) => poolNotes(notes, previous?.value ?? null, BALANCE.stadiumRender.minNoteSlots),
+    });
 
-    protected flashesIn(lane: RhythmLane): RhythmJudgementFlash[] {
-        return this.flashes().filter(flash => flash.lane === lane);
-    }
-
-    /** A sharp breath on the beat that decays through it — 1 on the beat, 0 by its middle. */
-    protected beatPulse(): number {
-        if (this.reduced()) return 0;
-        const into = Math.max(0, Math.min(1, this.beatPhase()));
-        return Math.max(0, 1 - into * 2) ** 2;
-    }
+    protected readonly flashesByLane = computed(() => {
+        const out = {} as Record<RhythmLane, RhythmJudgementFlash[]>;
+        for (const lane of RHYTHM_LANES) out[lane] = [];
+        for (const flash of this.flashes()) out[flash.lane].push(flash);
+        return out;
+    });
 
     /**
      * Progress → the note's centre down the lane, %. At 1 it is exactly the
@@ -598,12 +641,16 @@ export class RhythmHighwayComponent {
     }
 
     /**
-     * Centred on its own middle like the receptor, and growing as it falls:
-     * the last 150ms decide the judgement, so that is where it changes most.
+     * Down the lane (`cqh`: a percent of the lane's height), centred on its
+     * own middle like the receptor, and growing as it falls: the last 150ms
+     * decide the judgement, so that is where it changes most. No growth
+     * under reduced motion or on the lower-effects path.
      */
     protected noteTransform(progress: number): string {
-        const scale = this.reduced() ? 1 : 0.8 + 0.2 * Math.max(0, Math.min(1, progress));
-        return `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+        const down = `translateY(${this.notePercent(progress).toFixed(2)}cqh) translate(-50%, -50%)`;
+        if (this.reduced() || this.lowEffects()) return down;
+        const scale = 0.8 + 0.2 * Math.max(0, Math.min(1, progress));
+        return `${down} scale(${scale.toFixed(3)})`;
     }
 
     protected tap(event: Event, lane: RhythmLane): void {

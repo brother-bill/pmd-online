@@ -114,6 +114,10 @@ function fakeRhythm() {
         chart: signal(null),
         notes: signal([]),
         songMs: signal(0),
+        /** In a stub the drawn clock is the clock (`RhythmService.drawMs`). */
+        get drawMs() {
+            return this.songMs;
+        },
         snapshot: signal<RhythmSnapshot | null>(null),
         message: signal(''),
         retryAudio: vi.fn(),

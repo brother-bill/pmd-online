@@ -27,6 +27,12 @@ import {
 } from '../../../shared/lib/minigames/rhythm/rhythm-clock';
 import { AudioGraphService } from '../audio-graph/audio-graph.service';
 import { RhythmCalibrationService } from './rhythm-calibration.service';
+import { RhythmEffectsService } from './rhythm-effects.service';
+import {
+    FrameGate,
+    notesEqual,
+    snapshotsEqual,
+} from '../../../shared/lib/minigames/rhythm/rhythm-render';
 import { environment } from '../../../../environments/environment';
 import {
     NO_LANES_HELD,
@@ -171,6 +177,15 @@ export class RhythmService {
     private readonly clock = inject(RHYTHM_CLOCK);
     private readonly graph = inject(AudioGraphService);
     private readonly calibration = inject(RhythmCalibrationService);
+    private readonly effects = inject(RhythmEffectsService);
+    /**
+     * Which frames are DRAWN (`drawMs`, `notes`): every one, or on the
+     * low-effects path at most `lowEffectsMaxFps` a second. The clock,
+     * the misses and the pad are still read every frame.
+     */
+    private readonly drawGate = new FrameGate(() =>
+        this.effects.low() ? BALANCE.stadiumRender.lowEffectsMaxFps : 0,
+    );
     private readonly sync = BALANCE.stadiumSync;
     /**
      * The smoothed song clock through the element's readings (doc 72 §4):
@@ -230,8 +245,9 @@ export class RhythmService {
     private readonly _phase = signal<RhythmPhase>('idle');
     private readonly _chart = signal<Beatmap | null>(null);
     private readonly _songMs = signal(0);
-    private readonly _snapshot = signal<RhythmSnapshot | null>(null);
-    private readonly _notes = signal<readonly ActiveNote[]>([]);
+    private readonly _drawMs = signal(0);
+    private readonly _snapshot = signal<RhythmSnapshot | null>(null, { equal: snapshotsEqual });
+    private readonly _notes = signal<readonly ActiveNote[]>([], { equal: notesEqual });
     private readonly _result = signal<RhythmResult | null>(null);
     private readonly _message = signal('');
     private readonly _syncStatus = signal<RhythmSyncStatus>({ kind: 'off' });
@@ -243,6 +259,13 @@ export class RhythmService {
     readonly phase = this._phase.asReadonly();
     readonly chart = this._chart.asReadonly();
     readonly songMs = this._songMs.asReadonly();
+    /**
+     * `songMs` as last DRAWN: what the overlay's readouts (the progress bar,
+     * the count-in, the beat breath, the peer previews) are drawn from. The
+     * same clock, published only on the frames that draw (`drawGate`).
+     * Nothing is judged on it.
+     */
+    readonly drawMs = this._drawMs.asReadonly();
     readonly snapshot = this._snapshot.asReadonly();
     /** Notes on the highway this frame, for the overlay. */
     readonly notes = this._notes.asReadonly();
@@ -555,7 +578,7 @@ export class RhythmService {
         void this.music.prepareSynced(chart.track);
         this.settling = false;
         this.runStartedAt = this.now();
-        this._songMs.set(-RHYTHM.leadInMs);
+        this.setSongMs(-RHYTHM.leadInMs);
         this._snapshot.set(this.machine.snapshot());
         this._notes.set([]);
         this._phase.set('leadIn');
@@ -689,7 +712,7 @@ export class RhythmService {
         this._phase.set('idle');
         this._notes.set([]);
         this._snapshot.set(null);
-        this._songMs.set(0);
+        this.setSongMs(0);
     }
 
     /**
@@ -713,11 +736,18 @@ export class RhythmService {
 
     private startLoop(): void {
         this.stopLoop();
-        const step = (): void => {
+        this.drawGate.reset();
+        const step = (frameAt: number): void => {
             this.frame = requestAnimationFrame(step);
-            this.tick();
+            this.tick(frameAt);
         };
         this.frame = requestAnimationFrame(step);
+    }
+
+    /** The song position, and what is drawn of it, set together (everywhere but the frame loop). */
+    private setSongMs(ms: number): void {
+        this._songMs.set(ms);
+        this._drawMs.set(ms);
     }
 
     private stopLoop(): void {
@@ -725,7 +755,7 @@ export class RhythmService {
         this.frame = null;
     }
 
-    private tick(): void {
+    private tick(frameAt: number = this.clock.now()): void {
         const machine = this.machine;
         const chart = this._chart();
         if (!machine || !chart || !this.running()) return;
@@ -749,6 +779,7 @@ export class RhythmService {
         const songMs = this.synced ? this.readSharedClock(chart) : this.readClock(chart);
         if (songMs === null) return;
         this._songMs.set(songMs);
+        const draw = this.drawGate.pass(frameAt);
 
         // The count-in ends when the clock reaches zero; that is also when the
         // music starts, so the first note's approach is already on screen.
@@ -774,7 +805,10 @@ export class RhythmService {
         }
         this.padNudgeState = nudges;
 
-        this._notes.set(machine.activeNotes(songMs));
+        if (draw) {
+            this._drawMs.set(songMs);
+            this._notes.set(machine.activeNotes(songMs));
+        }
         const snapshot = machine.snapshot();
         this._snapshot.set(snapshot);
         if (this.synced) this.session.report(snapshot);
@@ -1027,7 +1061,7 @@ export class RhythmService {
             // In the count-in: nothing has been played, nothing is skipped.
             this.machine = new RhythmMachine(chart, RHYTHM, 0);
             this.session.joined(0, false);
-            this._songMs.set(position);
+            this.setSongMs(position);
             this._snapshot.set(this.machine.snapshot());
             this._notes.set([]);
             this._phase.set('leadIn');
@@ -1101,7 +1135,7 @@ export class RhythmService {
             }
             this.session.joined(Math.max(0, audioMs), true);
         }
-        this._songMs.set(audioMs);
+        this.setSongMs(audioMs);
         if (this._phase() !== 'playing') {
             this._phase.set('playing');
             this._message.set(this.trans.instant('story.rhythm.ui.go'));
