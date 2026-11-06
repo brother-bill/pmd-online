@@ -1648,6 +1648,8 @@ export class TurnEngine implements TurnEngineContext {
                 if (playerAction.type === 'move') {
                     await this.awaitAnimation(this.playerAdapter.executeAction(playerAction, this), 'puppet-player-move');
                 }
+                // No ally phase here, so no swap carries into the next round
+                this.swappedAllies.clear();
             } else {
             // Filter out half-speed enemies on odd turns (they only act every other turn)
             const activeEnemies = enemies.filter(e => {
@@ -1721,6 +1723,8 @@ export class TurnEngine implements TurnEngineContext {
                 if (!this.running) break;
                 if (ally.isRemotePeer) continue; // mirrors don't take turns
                 if (ally.stats.hp <= 0) continue;
+                // Swapped with the leader this round: that walk was its turn
+                if (this.swappedAllies.has(ally.id)) continue;
                 // Slowed allies act every other turn (same rule enemies get)
                 if (!this.actsThisTurn(ally)) continue;
                 await this.tracked(`ally-turn:${ally.id}`, this.processEntity(ally, {
@@ -1728,6 +1732,7 @@ export class TurnEngine implements TurnEngineContext {
                     deferAttack: run => allyAttackThunks.push(run),
                 }));
             }
+            this.swappedAllies.clear();
 
             this.atStage('movement-batch');
             if (movementPromises.length > 0) {
@@ -1978,6 +1983,11 @@ export class TurnEngine implements TurnEngineContext {
      * A calm Kecleon shopkeeper trades places the same way (owner
      * 2026-10-05) — he stands wherever a ring tile was free, and that is
      * sometimes the only way into a hallway.
+     *
+     * The swap is ONE action that spends both turns (owner 2026-11-06): an
+     * ally traded with is recorded in `swappedAllies` and sits out the rest
+     * of the round. A teammate PLAYER is never traded with here — their
+     * swap is mutual and host-ordered (`FloorHost`'s `swapOffer`).
      * Returns the ally's walk animation (already-resolved when no swap).
      */
     private commitPlayerMove(oldPos: GridPosition, target: GridPosition): Promise<void> {
@@ -1987,12 +1997,19 @@ export class TurnEngine implements TurnEngineContext {
         // inside your partner". Fall back to a scan of the live entity list
         // if the spatial index ever disagrees with it.
         const occupant = this.entityGrid.getAt(target) ?? this.entityAtScan(target);
-        if (occupant && occupant.isAlly && !occupant.isPlayer && occupant.midStep) {
-            // A moving teammate is solid (2026-09-22). `tileOccupiedCheck`
-            // refuses this step at input time; reaching here means the
-            // mirror started walking between the keypress and this commit.
-            // No swap — yanking a walker is the teleport the owner saw — and
-            // no swap:true on the wire: the host settles it as a race
+        if (
+            occupant &&
+            occupant.isAlly &&
+            !occupant.isPlayer &&
+            (occupant.midStep || occupant.isRemotePeer)
+        ) {
+            // A moving teammate is solid (2026-09-22), and so is a standing
+            // teammate PLAYER (2026-11-06: a swap with one is mutual).
+            // `tileOccupiedCheck` refuses this step at input time; reaching
+            // here means the mirror arrived between the keypress and this
+            // commit. No swap — yanking a walker is the teleport the owner
+            // saw, and a one-sided trade is the shove the owner ruled out —
+            // and no swap:true on the wire: the host settles it as a race
             // (moveRejected → rollback if they still hold the tile, an
             // ordinary step if they have left it). Locally the stale mirror
             // yields the tile (claimStep) and presence re-places it.
@@ -2002,12 +2019,15 @@ export class TurnEngine implements TurnEngineContext {
         }
         const shopkeeper = !!occupant && isCalmShopkeeper(occupant);
         if (occupant && ((occupant.isAlly && !occupant.isPlayer) || shopkeeper)) {
-            // Deliberate walk-into-teammate: the intent carries swap:true so
-            // the host orders a PMD swap instead of a same-tile rejection.
             // The shopkeeper is a replicated enemy, so his half of the swap
-            // is host-ordered too (`FloorHost`, an `enemyActed` step).
-            if (occupant.isRemotePeer || shopkeeper) this.lastMoveSwapped = true;
-            if (shopkeeper) this.shopkeeperSwapped = true;
+            // is host-ordered (`FloorHost`, an `enemyActed` step) and the
+            // intent carries swap:true.
+            if (shopkeeper) {
+                this.lastMoveSwapped = true;
+                this.shopkeeperSwapped = true;
+            } else {
+                this.swappedAllies.add(occupant.id);
+            }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
             return occupant.executeAction(
@@ -2067,6 +2087,16 @@ export class TurnEngine implements TurnEngineContext {
      * swapping with him"). Consumed by `shopkeeperReturnStep`.
      */
     private shopkeeperSwapped = false;
+
+    /**
+     * Allies the leader traded places with this round (owner 2026-11-06,
+     * PMD's rule): the swap is one action that spends BOTH turns, so the
+     * ally's walk into the leader's old tile was its turn and it takes no
+     * other — no step, strike, item or speed-sub-round step. Read by both
+     * ally phases and cleared once the round's main ally phase has run (in
+     * co-op that is the world tick, after the leader's action committed).
+     */
+    private readonly swappedAllies = new Set<string>();
 
     /**
      * The calm shopkeeper's turn (owner 2026-10-05). He takes none at all —
@@ -2722,7 +2752,7 @@ export class TurnEngine implements TurnEngineContext {
             const fastAllies = alliesFrontToBack(
                 this.getAllAllies(),
                 this.playerAdapter.position,
-            ).filter(a => (a.stats.travelSpeed ?? 1) >= threshold);
+            ).filter(a => (a.stats.travelSpeed ?? 1) >= threshold && !this.swappedAllies.has(a.id));
             if (fastAllies.length > 0) {
                 const claimed = new Set<string>();
                 for (const ally of fastAllies) {

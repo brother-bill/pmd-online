@@ -9494,6 +9494,7 @@
                 "lost-item-race": "¡Un compañero se llevó ese objeto antes que tú!",
                 "lost-tile-race": "¡Un compañero llegó antes!",
                 "swapped": "¡Te cambiaste de sitio con un compañero!",
+                "swap-bump": "{{name}} te bloquea el paso. Para cambiar de sitio, caminad el uno hacia el otro en el mismo turno.",
                 "peer-item-hit": "¡{{name}} te golpeó con {{item}}!",
                 "peer-item-landed": "¡{{item}} surtió efecto!",
                 "peer-friendly-fire": "¡{{name}} te alcanzó con su {{move}}!",

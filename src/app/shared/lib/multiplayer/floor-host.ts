@@ -34,6 +34,7 @@ import {
     shopDebtFor,
     shopTransactionWatermark,
     stairsTransitionWatermark,
+    teamOf,
     trapReportWatermark,
 } from './floor-state';
 import {
@@ -121,6 +122,31 @@ const ACTION_INTENTS: ReadonlySet<FloorIntent['kind']> = new Set<FloorIntent['ki
     'throwItem',
 ]);
 
+/** One player's walk into a teammate, waiting for the walk back (`FloorHost.offerSwap`). */
+interface SwapOffer {
+    /** Where the offerer stood, and the teammate's tile they walked into. */
+    from: GridPos;
+    to: GridPos;
+    /** The round it was made in, and the offerer's spend count then. */
+    round: number;
+    spent: number;
+    /** The offerer's allowance, for the step the swap charges them. */
+    spd?: number;
+}
+
+/** Still the offerer's last word: same round, same tile, nothing spent since. */
+function offerStands(
+    offer: SwapOffer,
+    state: FloorSimState,
+    offerer: { pos: GridPos; spent: number },
+): boolean {
+    return offer.round === state.round && offer.spent === offerer.spent && sameTile(offer.from, offerer.pos);
+}
+
+function sameTile(a: GridPos, b: GridPos): boolean {
+    return a.x === b.x && a.y === b.y;
+}
+
 /** An outlaw's enemy id is its mission's (`spawnOutlaw`). */
 const OUTLAW_PREFIX = 'outlaw-';
 
@@ -142,6 +168,18 @@ export class FloorHost {
      * the instant it is reported.
      */
     private pendingPeerHits: BufferedPeerHit[] = [];
+    /**
+     * Teammate swaps offered and not yet answered, by the player who walked
+     * into the other (owner 2026-11-06, doc 10 §3.1). A swap between two
+     * players is MUTUAL: each walks into the other in the same round. The
+     * first walk is a bump that spends nothing and leaves its offer here;
+     * the answering walk turns the pair into the swap. An offer stands for
+     * the round it was made in, while its maker has neither moved nor spent
+     * an action since (`offerStands`), and any other action of theirs
+     * withdraws it. Host-local like `pendingPeerHits`: a migrated host
+     * starts with none, and an unanswered bump simply has to be repeated.
+     */
+    private swapOffers = new Map<string, SwapOffer>();
 
     constructor(private readonly floor: number, startSeq = 0) {
         this.nextSeq = startSeq + 1;
@@ -170,6 +208,63 @@ export class FloorHost {
      */
     private mintInstanceId(): string {
         return `i${this.floor}:${this.nextSeq}`;
+    }
+
+    /**
+     * A player walked into a teammate (owner 2026-11-06, doc 10 §3.1). On
+     * its own that is a bump, like a wall: no event, nothing spent, and the
+     * sender's client has already shown it. It is kept as an offer, and if
+     * the teammate has an offer standing the other way, the pair is the
+     * swap: both step, in one ordered batch, and each step spends its
+     * player's turn exactly as a step of their own would.
+     *
+     * Refused outright (no offer kept) when either player has no action
+     * left this round — the teammate has locked a different action, so the
+     * walk is a wall — or when the two are not neighbours, not on one team
+     * (an arena), or the tile holds nobody standing.
+     */
+    private offerSwap(
+        state: FloorSimState,
+        from: string,
+        intent: Extract<FloorIntent, { kind: 'move' }>,
+    ): FloorEvent[] {
+        const peer = state.peers[from];
+        if (!peer || isAtStairs(state, from) || this.allowanceSpent(state, from, intent.spd)) return [];
+        if (chebyshev(peer.pos, intent.to) !== 1) return [];
+        const partner = peerAt(state, intent.to, from);
+        if (!partner || teamOf(state, partner.peerId) !== teamOf(state, from)) return [];
+        if (this.allowanceSpent(state, partner.peerId)) return [];
+        const theirs = this.swapOffers.get(partner.peerId);
+        if (!theirs || !offerStands(theirs, state, partner) || !sameTile(theirs.to, peer.pos)) {
+            this.swapOffers.set(from, {
+                from: { ...peer.pos },
+                to: { ...intent.to },
+                round: state.round,
+                spent: peer.spent,
+                spd: intent.spd,
+            });
+            return [];
+        }
+        this.swapOffers.delete(from);
+        this.swapOffers.delete(partner.peerId);
+        return this.spendAndMaybeAdvance(state, [
+            this.emit({
+                kind: 'peerMoved',
+                peerId: from,
+                to: { ...intent.to },
+                roomIndex: intent.roomIndex,
+                spd: intent.spd,
+                swap: true,
+            }),
+            this.emit({
+                kind: 'peerMoved',
+                peerId: partner.peerId,
+                to: { ...peer.pos },
+                roomIndex: peer.roomIndex,
+                spd: theirs.spd,
+                swap: true,
+            }),
+        ]);
     }
 
     /** Spend an action; append roundAdvanced when it was the last one owed. */
@@ -263,10 +358,15 @@ export class FloorHost {
         // (chat lives off this channel entirely, and being revived is
         // somebody ELSE's intent) still goes through.
         if (isDowned(state, from) && ACTION_INTENTS.has(intent.kind)) return [];
+        // Anything else the offerer does this round is their answer instead.
+        if (ACTION_INTENTS.has(intent.kind) && !(intent.kind === 'move' && intent.swapOffer)) {
+            this.swapOffers.delete(from);
+        }
         switch (intent.kind) {
             case 'peerCue':
                 return [this.emit({ ...intent, peerId: from })];
             case 'move': {
+                if (intent.swapOffer) return this.offerSwap(state, from, intent);
                 // Moves carry ABSOLUTE positions and are (almost) always
                 // accepted: position honesty beats turn accounting. Traps,
                 // warp orbs, and knockback reposition a player who already
@@ -337,40 +437,22 @@ export class FloorHost {
                 }
                 const occupant = peerAt(state, intent.to, from);
                 if (occupant) {
-                    // PMD swap (mirrors the local-ally rule): a DELIBERATE
-                    // step into a teammate (intent.swap — the mover's own
-                    // engine resolved it as a swap) exchanges places. A
-                    // same-tile RACE (no swap flag: the mover thought the
-                    // tile was empty) still rejects — swapping there would
-                    // yank the race winner out of a tile they fairly won.
+                    // A step onto a teammate's tile is a same-tile RACE (the
+                    // mover thought the tile was empty), and the loser rolls
+                    // back. It is never a swap, not even with `swap` set (an
+                    // older client that traded locally): a swap between two
+                    // players is mutual (owner 2026-11-06), and it reaches
+                    // the host as two `swapOffer`s (`offerSwap`). Anything
+                    // else would let one player shove another off a tile.
                     if (!peer) return [];
-                    if (!intent.swap) {
-                        return [
-                            this.emit({
-                                kind: 'moveRejected',
-                                peerId: from,
-                                at: { ...peer.pos },
-                                reason: 'occupied',
-                            }),
-                        ];
-                    }
-                    const origin = { ...peer.pos };
-                    return this.spendAndMaybeAdvance(state, [
+                    return [
                         this.emit({
-                            kind: 'peerMoved',
+                            kind: 'moveRejected',
                             peerId: from,
-                            to: intent.to,
-                            roomIndex: intent.roomIndex,
-                            spd: intent.spd,
+                            at: { ...peer.pos },
+                            reason: 'occupied',
                         }),
-                        this.emit({
-                            kind: 'peerMoved',
-                            peerId: occupant.peerId,
-                            to: origin,
-                            roomIndex: peer.roomIndex,
-                            free: true,
-                        }),
-                    ]);
+                    ];
                 }
                 return this.spendAndMaybeAdvance(state, [
                     this.emit({

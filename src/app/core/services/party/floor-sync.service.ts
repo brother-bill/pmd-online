@@ -946,8 +946,13 @@ export class FloorSyncService {
      * local player back to the authoritative tile (doc 10 §4 anti-drift).
      */
     onMoveRejected?: (at: GridPos, reason: 'occupied' | 'allowance') => void;
-    /** The host swapped US with a teammate who walked through (PMD swap). */
-    onSwapped?: (at: GridPos) => void;
+    /**
+     * The host moved US one step in a teammate swap (doc 10 §3.1): `mutual`
+     * when we walked into each other and it spent our turn (the only swap a
+     * host orders since 2026-11-06), otherwise an older host's one-sided,
+     * free trade.
+     */
+    onSwapped?: (at: GridPos, mutual: boolean) => void;
     /** Fallen-player callback: a teammate spent a Reviver Seed on us (§5). */
     onRevived?: (byPeerId: string) => void;
     /**
@@ -1957,7 +1962,9 @@ export class FloorSyncService {
             case 'move': {
                 // Mirrors the reducer: steps only spend while we START in
                 // combat range (or hold an arena seat); free-roam steps must
-                // not hold the gate
+                // not hold the gate. A swap offer is a bump, not a step: if
+                // the host turns it into a swap, the ordered events spend.
+                if (intent.swapOffer) return false;
                 if (!this.state || !stepSpendsAction(this.state, this.session.selfId)) {
                     return false;
                 }
@@ -2292,6 +2299,15 @@ export class FloorSyncService {
     /** One committed step: position + room + live allowance (doc 10 §3). */
     reportMove(to: GridPos, roomIndex?: number, spd?: number, swap?: boolean): void {
         this.submitIntent({ kind: 'move', to, roomIndex, spd, swap });
+    }
+
+    /**
+     * We walked into the teammate standing on `to` and bumped (owner
+     * 2026-11-06): no step, nothing spent. The host keeps it as an offer and
+     * orders the swap if they walk back into us this round (doc 10 §3.1).
+     */
+    offerSwap(to: GridPos, roomIndex?: number, spd?: number): void {
+        this.submitIntent({ kind: 'move', to, roomIndex, spd, swapOffer: true });
     }
 
     /** One of our allies traded places with the calm shopkeeper (`shopkeeperSwap`). */
@@ -2759,7 +2775,8 @@ export class FloorSyncService {
             return;
         }
         // Make sure the peer exists in shared state before validating moves
-        if (intent.kind === 'move' && !this.state.peers[from]) {
+        // (never off a swap offer: its `to` is the TEAMMATE's tile)
+        if (intent.kind === 'move' && !intent.swapOffer && !this.state.peers[from]) {
             this.state = upsertPeer(this.state, from, intent.to, intent.roomIndex);
         }
         // A throw that carries its thrower's sheet is the host's to resolve
@@ -2929,15 +2946,16 @@ export class FloorSyncService {
             }
         }
 
-        // Teammate swap (doc 10 §4): a FREE host-ordered reposition of US —
-        // someone deliberately walked through our tile. Snap immediately
-        // (the drift back-stop would catch it late and silently).
+        // Teammate swap (doc 10 §3.1): a host-ordered step of US. Mutual
+        // (`swap`): we and a teammate walked into each other, and neither
+        // client moved on its own. Free: an older host's one-sided trade.
+        // Walk it now (the drift back-stop would catch it late and silently).
         if (
             event.body.kind === 'peerMoved' &&
             event.body.peerId === this.session.selfId &&
-            event.body.free
+            (event.body.free || event.body.swap)
         ) {
-            this.onSwapped?.({ ...event.body.to });
+            this.onSwapped?.({ ...event.body.to }, event.body.swap === true);
         }
         if (event.body.kind === 'peerActed') {
             this.lastActions.set(event.body.peerId, event.body.moveName || 'attacked');

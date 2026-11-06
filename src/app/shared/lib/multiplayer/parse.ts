@@ -695,13 +695,15 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const roomIndex = optional(raw['roomIndex'], v => int(v, 0, 0xff));
             const spd = optional(raw['spd'], num);
             const swap = optional(raw['swap'], flag);
-            if (!to || bad(roomIndex) || bad(spd) || bad(swap)) return null;
+            const swapOffer = optional(raw['swapOffer'], flag);
+            if (!to || bad(roomIndex) || bad(spd) || bad(swap) || bad(swapOffer)) return null;
             return {
                 kind: 'move',
                 to,
                 roomIndex: roomIndex ?? undefined,
                 spd: spd ?? undefined,
                 swap: swap ?? undefined,
+                swapOffer: swapOffer ?? undefined,
             };
         }
         case 'attack': {
@@ -1114,7 +1116,8 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
             const roomIndex = optional(raw['roomIndex'], v => int(v, 0, 0xff));
             const spd = optional(raw['spd'], num);
             const free = optional(raw['free'], flag);
-            if (!peerId || !to || bad(roomIndex) || bad(spd) || bad(free)) return null;
+            const swap = optional(raw['swap'], flag);
+            if (!peerId || !to || bad(roomIndex) || bad(spd) || bad(free) || bad(swap)) return null;
             return {
                 kind: 'peerMoved',
                 peerId,
@@ -1122,6 +1125,7 @@ function parseFloorEventBody(raw: unknown): FloorEventBody | null {
                 roomIndex: roomIndex ?? undefined,
                 spd: spd ?? undefined,
                 free: free ?? undefined,
+                swap: swap ?? undefined,
             };
         }
         case 'peerActed': {

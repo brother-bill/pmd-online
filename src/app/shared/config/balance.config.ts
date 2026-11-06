@@ -1465,6 +1465,14 @@ export const BALANCE = {
      * and why. At 2 the reach is ~2.8 tiles.
      */
     followerCatchUpSpeedMultiplier: 2,
+    /**
+     * The bump of a step into a teammate PLAYER (owner 2026-11-06): a swap
+     * between two players is mutual, so one walking into the other is
+     * refused like a wall, with no turn spent. The leader nudges `px`
+     * toward them and back, `ms` each way. Reduced motion skips the nudge;
+     * the log line still says why.
+     */
+    teammateBump: { px: 5, ms: 70 },
 
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
