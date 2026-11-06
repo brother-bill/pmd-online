@@ -29,6 +29,7 @@ import {
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { isFlowerRow } from '../../../shared/config/flower-genetics';
 import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/home/garden';
+import { headingPose, placementCoord } from '../../../shared/lib/home/placement-pose';
 import type { FlowerState } from '../../../shared/lib/home/garden';
 import { furnitureSetsIn } from '../../../shared/lib/home/furniture-sets';
 import type { FurnitureSetProgress } from '../../../shared/lib/home/furniture-sets';
@@ -470,9 +471,10 @@ export class HomeEditorStore {
         }
         const corrections = new Map(result.rooms.flatMap(room => room.placed).filter(item =>
             original.some(room => room.placed.some(before =>
-                before.instanceId === item.instanceId && before.rot !== item.rot,
+                before.instanceId === item.instanceId
+                    && (before.rot !== item.rot || before.heading !== item.heading),
             )),
-        ).map(item => [item.instanceId, item.rot]));
+        ).map(item => [item.instanceId, { rot: item.rot, heading: item.heading }]));
         const ambiguous = [...result.evicted.map(item => item.instanceId), ...corrections.keys()]
             .some(id => !persistedIds.has(id) || rawCounts.get(id) !== 1 || hydratedCounts.get(id) !== 1);
         if (ambiguous) {
@@ -513,16 +515,16 @@ export class HomeEditorStore {
                 });
             }
         }
-        // Only accepted rotations change here; refused/pending evictions keep their originals.
+        // Only accepted turns change here; refused/pending evictions keep their originals.
         let changed = false;
         const rooms = savedRooms.map(room => ({
             ...room,
             placed: Array.isArray(room['placed'])
                 ? (room['placed'] as Record<string, unknown>[]).map(item => {
-                    const rot = corrections.get(String(item?.['instanceId']));
-                    if (rot === undefined || rot === item['rot']) return item;
+                    const turn = corrections.get(String(item?.['instanceId']));
+                    if (!turn || (turn.rot === item['rot'] && turn.heading === item['heading'])) return item;
                     changed = true;
-                    return { ...item, rot };
+                    return withTurn(item, turn);
                 })
                 : room['placed'],
         }));
@@ -530,8 +532,10 @@ export class HomeEditorStore {
             await this.save.updateHome({ rooms });
             this._rooms.update(current => current.map(room => ({
                 ...room,
-                placed: room.placed.map(item => corrections.has(item.instanceId)
-                    ? { ...item, rot: corrections.get(item.instanceId)! } : item),
+                placed: room.placed.map(item => {
+                    const turn = corrections.get(item.instanceId);
+                    return turn ? withTurn(item, turn) : item;
+                }),
             })));
             this.repairCommitted();
         }
@@ -1739,12 +1743,21 @@ export class HomeEditorStore {
             // written by a build that knew a stage or a genotype encoding
             // this one does not.
             const state = sanitizeFlowerState(item.state, def.id);
+            // The pose by the rule every layout reader shares (doc 73 §5,
+            // H1): the anchor on the 1/16-tile quantum, a garden piece on its
+            // cell, and `rot` written from a heading when there is one. A
+            // `rot` with no heading is kept as saved, even a fraction: the
+            // reconcile below refuses that one and returns the piece to
+            // storage, where dropping the row here would lose it on the
+            // next save.
+            const turned = headingPose(def, item.heading);
             placed.push({
                 instanceId: String(item.instanceId ?? `${def.id}-0`),
                 furnitureId: def.id,
-                x: item.x,
-                y: item.y,
-                rot: (item.rot ?? 0) as 0 | 1 | 2 | 3,
+                x: placementCoord(def, item.x),
+                y: placementCoord(def, item.y),
+                rot: turned ? turned.rot : (item.rot ?? 0) as 0 | 1 | 2 | 3,
+                ...(turned ? { heading: turned.heading } : {}),
                 layer: def.layer,
                 ...(state ? { state } : {}),
             });
@@ -1942,6 +1955,17 @@ function withPlacement(rooms: RoomLayout[], placement: Placement): RoomLayout[] 
     return rooms.map(room => room.id === placement.roomId
         ? { ...room, placed: [...room.placed, placement.item] }
         : room);
+}
+
+/** A row with a reconciled turn: its `rot`, and its `heading` set or, when it has none, removed. */
+function withTurn<T extends Record<string, unknown> | PlacedItem>(
+    item: T,
+    turn: Pick<PlacedItem, 'rot' | 'heading'>,
+): T {
+    const { heading: _stale, ...rest } = item as Record<string, unknown>;
+    return (turn.heading === undefined
+        ? { ...rest, rot: turn.rot }
+        : { ...rest, rot: turn.rot, heading: turn.heading }) as T;
 }
 
 /** A wire layout as the lot it is drawn on: sanitised and clamped like any other player's. */

@@ -17,6 +17,7 @@ import {
     homeSnapshotBytes,
     normalizeVisibility,
     sanitizeHomeSnapshot,
+    sanitizePlaced,
 } from './home-snapshot';
 import type { HomeSnapshot } from './home-snapshot';
 import { EXTERIOR_ID, roomDoor, unreachableCells } from './placement';
@@ -222,6 +223,43 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         spun.rooms[0].placed[0].rot = 3;
         expect(getFurnitureDef('sign')!.rotations).toBe(1);
         expect(sanitizeHomeSnapshot(spun)!.rooms[0].placed[0].rot).toBe(0);
+    });
+
+    it('keeps a whole-tile row exactly as sent, with no heading added (doc 73 H1)', () => {
+        const row = { instanceId: 'chest-1', furnitureId: 'chest', x: 2, y: 3, rot: 1, layer: 'object' };
+        expect(sanitizePlaced(row, { w: 8, h: 6 })).toEqual(row);
+        expect(sanitizePlaced(row, { w: 8, h: 6 })).not.toHaveProperty('heading');
+    });
+
+    it('puts an anchor off the grid on the 1/16-tile quantum rather than truncating it', () => {
+        const row = { instanceId: 'chest-1', furnitureId: 'chest', x: 2.7, y: 3.53, rot: 0 };
+        expect(sanitizePlaced(row, { w: 8, h: 6 })).toMatchObject({ x: 2.6875, y: 3.5 });
+        // Still inside the room or not at all: the anchor is what is bounded.
+        expect(sanitizePlaced({ ...row, x: 7.99 }, { w: 8, h: 6 })).toBeNull();
+        expect(sanitizePlaced({ ...row, x: 7.9 }, { w: 8, h: 6 })).toMatchObject({ x: 7.875 });
+        expect(sanitizePlaced({ ...row, x: -0.5 }, { w: 8, h: 6 })).toBeNull();
+        expect(sanitizePlaced({ ...row, x: Number.NaN }, { w: 8, h: 6 })).toBeNull();
+    });
+
+    it('normalises a heading and writes rot from it, whatever rot was sent', () => {
+        const row = { instanceId: 'chest-1', furnitureId: 'chest', x: 2, y: 2, rot: 0 };
+        expect(sanitizePlaced({ ...row, heading: -90 }, { w: 8, h: 6 })).toMatchObject({ rot: 3, heading: 270 });
+        expect(sanitizePlaced({ ...row, rot: 1, heading: 181.4 }, { w: 8, h: 6 })).toMatchObject({ rot: 2, heading: 181 });
+        // A heading that is not a number is no heading: rot reads as before.
+        const junk = sanitizePlaced({ ...row, rot: 1, heading: 'north' }, { w: 8, h: 6 })!;
+        expect(junk.rot).toBe(1);
+        expect(junk).not.toHaveProperty('heading');
+        // One view: a heading nearest another turn is the authored front.
+        expect(sanitizePlaced({ ...row, furnitureId: 'sign', heading: 90 }, { w: 8, h: 6 }))
+            .toMatchObject({ rot: 0, heading: 0 });
+    });
+
+    it('keeps a garden piece on its cell, whatever a sender wrote', () => {
+        const bed = {
+            instanceId: 'flowers_town_3-1', furnitureId: 'flowers_town_3', x: 2.75, y: 3.5, rot: 0, heading: 30,
+            state: { genes: '100', stage: 'bloom' },
+        };
+        expect(sanitizePlaced(bed, { w: 8, h: 6 })).toMatchObject({ x: 2, y: 3, rot: 0, heading: 0 });
     });
 
     it('truncates every list to its cap', () => {

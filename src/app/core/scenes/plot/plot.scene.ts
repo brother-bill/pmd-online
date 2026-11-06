@@ -153,6 +153,7 @@ import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
     TENT_ROOM_ID,
+    blockedCells,
     exteriorSize,
     itemAt,
     roomDoor,
@@ -5006,15 +5007,9 @@ export class PlotScene extends DistrictScene {
     /** Free floor cells, walked deterministically so a resident keeps its spot. */
     private residentCells(room: RoomLayout, count: number): { x: number; y: number }[] {
         const door = roomDoor(room);
-        const blocked = new Set<string>();
-        for (const item of room.placed) {
-            const def = getFurnitureDef(item.furnitureId);
-            if (!def || def.walkable || def.layer === 'wall' || def.layer === 'surface') continue;
-            const size = rotatedFootprint(def, item.rot);
-            for (let dy = 0; dy < size.h; dy++) {
-                for (let dx = 0; dx < size.w; dx++) blocked.add(`${item.x + dx},${item.y + dy}`);
-            }
-        }
+        // Every cell a standing piece's footprint overlaps (doc 73 §5, H1),
+        // the same cells the walker's colliders are built from.
+        const blocked = blockedCells(room.placed);
         const cells: { x: number; y: number }[] = [];
         for (let y = 1; y < room.h && cells.length < count; y++) {
             for (let x = 0; x < room.w && cells.length < count; x++) {

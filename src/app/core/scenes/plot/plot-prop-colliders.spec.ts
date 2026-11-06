@@ -159,6 +159,16 @@ describe('which yard pieces stand, and their boxes', () => {
         expect(yardPieceBox(crate(0, 0, 'tree_town', 0), origin)).toMatchObject({ w: 4 * CELL_PX - pieceInsetPx * 2, h: 3 * CELL_PX - pieceInsetPx * 2 });
     });
 
+    it('stands a piece off the grid where it is, sized by its heading (doc 73 H1)', () => {
+        expect(yardPieceBox(crate(2.5, 3.25), origin)).toMatchObject({
+            x: 100 + 2.5 * CELL_PX + pieceInsetPx,
+            y: 200 + 3.25 * CELL_PX + pieceInsetPx,
+        });
+        // The bench's heading is the pose: 90° is the quarter-turn whatever rot says.
+        expect(yardPieceBox({ ...crate(0, 0, 'bench', 1), heading: 90 }, origin))
+            .toMatchObject({ w: CELL_PX - pieceInsetPx * 2, h: CELL_PX * 2 - pieceInsetPx * 2 });
+    });
+
     it('never a floor tile, a rug, a flower bed or a crop bed', () => {
         for (const id of ['flowers_town_1', 'flowers_daisy_wild', 'flowerbed', 'crop_bed_reviver', 'weeds', 'tile_wonder', 'picnic_blanket', 'fiber_mat']) {
             const def = getFurnitureDef(id);
