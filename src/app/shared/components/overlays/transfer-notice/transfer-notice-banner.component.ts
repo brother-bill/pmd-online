@@ -48,7 +48,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 top: 5em;
                 left: 50%;
                 transform: translateX(-50%);
-                z-index: 70;
+                z-index: var(--pmd-z-banner);
                 display: flex;
                 align-items: center;
                 gap: 0.85em;

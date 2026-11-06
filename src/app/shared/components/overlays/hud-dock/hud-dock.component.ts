@@ -112,7 +112,7 @@ export function hudDockReach(dock: Box, box: Box): number {
                 right: 12px;
                 bottom: 12px;
                 left: 12px;
-                z-index: 45;
+                z-index: var(--pmd-z-dock);
                 display: flex;
                 /* The first item (lowest dockOrder) is the corner; the rest
                    run leftward from it, and a row that runs out of width

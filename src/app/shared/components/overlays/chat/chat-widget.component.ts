@@ -556,7 +556,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 left: 12px;
                 bottom: 12px;
                 right: auto;
-                z-index: 45;
+                z-index: var(--pmd-z-dock);
                 box-sizing: border-box;
                 width: min(30em, calc(100dvw - 24px));
                 /* Real viewport caps: help and controls remain reachable at
