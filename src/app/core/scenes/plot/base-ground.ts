@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
-import { cellKey, exteriorSize, validatePlacement, yardDoorCell } from '../../../shared/lib/home/placement';
+import { cellKey, exteriorSize, footprintCells, validatePlacement, yardDoorCell } from '../../../shared/lib/home/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home/placement';
 import type { ColliderSpec, DistrictObject, MapPoint } from '../district/district-map';
 
@@ -183,8 +183,7 @@ export function footprintYardCells(items: readonly PlacedItem[]): Set<string> {
     for (const item of items) {
         const def = getFurnitureDef(item.furnitureId);
         if (!def) continue;
-        const { w, h } = rotatedFootprint(def, item.rot);
-        for (let y = item.y; y < item.y + h; y++) for (let x = item.x; x < item.x + w; x++) cells.add(cellKey(x, y));
+        for (const cell of footprintCells(def, item)) cells.add(cellKey(cell.x, cell.y));
     }
     return cells;
 }

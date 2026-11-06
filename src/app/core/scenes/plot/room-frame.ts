@@ -1,9 +1,9 @@
-import { DIR_ORDER } from '../../../shared/lib/dungeon/grid-util';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { peerSpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { SpriteVariant } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import type { Home3dChatLine, Home3dKeyedActorFrame, Home3dRoomFrame } from '../../services/home/home-3d-overlay.service';
 import type { PeerPresence } from '../../services/party/party-session.service';
+import { peerFacing } from '../../../shared/lib/multiplayer/presence-pose';
 import { ROOM_ORIGIN } from './room-map';
 
 /** Where a room-scene peer is: whose plot, and which room on it. */
@@ -64,11 +64,6 @@ function cellSpace<T extends { x: number; y: number }>(point: T): T {
     return { ...point, x: point.x - ROOM_ORIGIN.x, y: point.y - ROOM_ORIGIN.y };
 }
 
-/** Presence's `dir` is a bare string on the wire; anything else faces down. */
-function direction(dir: string | undefined): Direction8 {
-    return DIR_ORDER.find(candidate => candidate === dir) ?? 'down';
-}
-
 /**
  * A peer's ghost as a frame body, in the scene's WORLD px and its town
  * coat. The room frame moves it into cell space; the camp's (`plot-frame.ts`)
@@ -81,7 +76,8 @@ export function peerGhostFrame(peer: PeerPresence): Home3dKeyedActorFrame {
         variant: peerSpriteVariant(peer, 'town'),
         x: peer.x,
         y: peer.y,
-        dir: direction(peer.dir),
+        // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4); neither faces down.
+        dir: peerFacing(peer) ?? 'down',
         moving: peer.mv === 1,
     };
 }

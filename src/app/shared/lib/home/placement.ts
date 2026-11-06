@@ -3,6 +3,7 @@ import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
 import type { FurnitureDef, FurnitureLayer } from '../../config/furniture-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
+import { headingToQuarterTurn, normalizeHeading } from '../dungeon/heading';
 import { furniture3dKind } from './furniture-3d-kind';
 
 /**
@@ -41,10 +42,21 @@ export interface PlacedItem {
     /** `${furnitureId}-${counter}` — a counter, never Date.now() (doc 22 §4). */
     instanceId: string;
     furnitureId: string;
-    /** Top-left cell of the ROTATED footprint. */
+    /**
+     * Top-left corner of the ROTATED footprint, in room tiles. A float since
+     * doc 73 (on the 1/16-tile quantum, `placement-pose.ts`); every layout
+     * written before it is whole tiles, and a whole tile means what it did.
+     */
     x: number;
     y: number;
+    /** The nearest quarter-turn: `headingToQuarterTurn(heading)` when there is a heading. */
     rot: 0 | 1 | 2 | 3;
+    /**
+     * Degrees clockwise from the authored front, `[0, 360)` on a 1° quantum
+     * (doc 73 §2.2): `rot × 90` is the same pose. Absent on every layout a
+     * pre-doc-73 build wrote, which then turns by `rot` alone.
+     */
+    heading?: number;
     layer: FurnitureLayer;
     /**
      * Per-instance state (doc 31 §2.1, D4) — what this ONE copy of a piece
@@ -161,14 +173,110 @@ export function refusalKey(reason: PlacementReason): string {
 
 export const cellKey = (x: number, y: number): string => `${x},${y}`;
 
-/** Every cell a placement covers, at its rotation. */
-export function footprintCells(def: FurnitureDef, item: Pick<PlacedItem, 'x' | 'y' | 'rot'>): Cell[] {
-    const { w, h } = rotatedFootprint(def, item.rot);
+/**
+ * A footprint as a box in room tiles: its top-left corner and its size.
+ *
+ * Since doc 73 (§5, H1) a piece stands at any point and any heading, so its
+ * footprint is a box first and cells second. Piece against piece is decided
+ * on boxes (`boxesOverlap`), and everything keyed by cell (occupancy, the
+ * walls a walker meets, the door path's flood fill, the interact probe)
+ * covers the cells the box overlaps (`boxCells`). On whole tiles and
+ * quarter-turns the two are the same thing, which is what keeps every
+ * layout written before doc 73 exactly as it was.
+ */
+export interface FootprintBox {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/** Where a piece stands and which way it faces: what the geometry reads. */
+export type Pose = Pick<PlacedItem, 'x' | 'y' | 'rot' | 'heading'>;
+
+/** Sixteenths: a free-heading box is rounded OUT to the placement quantum (doc 73 §3). */
+const BOX_QUANTUM = 16;
+
+/**
+ * The footprint's size at a pose: `rotatedFootprint` on a quarter-turn, and
+ * the axis-aligned bounds of the turned rectangle on any other heading,
+ * rounded out to 1/16 tile so float noise never adds a cell. A heading, when
+ * there is one, is the pose; `rot` is only its nearest quarter-turn.
+ */
+export function footprintSize(def: FurnitureDef, pose: Pick<Pose, 'rot' | 'heading'>): { w: number; h: number } {
+    const heading = pose.heading;
+    if (heading === undefined || !Number.isFinite(heading)) return rotatedFootprint(def, pose.rot);
+    const turned = normalizeHeading(heading);
+    if (turned % 90 === 0) return rotatedFootprint(def, turned / 90);
+    const radians = (turned * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+    const out = (value: number): number => Math.ceil(value * BOX_QUANTUM - 1e-6) / BOX_QUANTUM;
+    return {
+        w: out(def.footprint.w * cos + def.footprint.h * sin),
+        h: out(def.footprint.w * sin + def.footprint.h * cos),
+    };
+}
+
+/**
+ * The heading a pose turns by (doc 73 §2.2): its `heading` when it has a
+ * finite one, else `rot × 90`, the same pose on every layout written before
+ * doc 73. Wrapped into `[0, 360)`.
+ */
+export function poseHeading(pose: Pick<Pose, 'rot' | 'heading'>): number {
+    const heading = pose.heading;
+    return normalizeHeading(heading !== undefined && Number.isFinite(heading) ? heading : pose.rot * 90);
+}
+
+/**
+ * Where the nearest quarter-turn's footprint is anchored when it is centred
+ * on the piece's true footprint box: the pose a picture that has only
+ * quarter-turn art stands at (doc 73 §6, "the nearest quarter-turn of a free
+ * heading"). It turns about the same middle as the true piece, so it never
+ * wanders off it. On a quarter-turn the two boxes are one and this is the
+ * placement's own anchor, unchanged.
+ */
+export function quarterTurnAnchor(def: FurnitureDef, pose: Pose): { x: number; y: number } {
+    const size = footprintSize(def, pose);
+    const quarter = rotatedFootprint(def, pose.rot);
+    return { x: pose.x + (size.w - quarter.w) / 2, y: pose.y + (size.h - quarter.h) / 2 };
+}
+
+/** A placement's footprint box: anchored at its top-left, sized by its pose. */
+export function footprintBox(def: FurnitureDef, pose: Pose): FootprintBox {
+    return { x: pose.x, y: pose.y, ...footprintSize(def, pose) };
+}
+
+/** Do two boxes share any area? Touching edges do not: two pieces may stand flush. */
+export function boxesOverlap(a: FootprintBox, b: FootprintBox): boolean {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Does `outer` hold all of `inner`? Edges may coincide. */
+export function boxContains(outer: FootprintBox, inner: FootprintBox): boolean {
+    return inner.x >= outer.x && inner.y >= outer.y
+        && inner.x + inner.w <= outer.x + outer.w && inner.y + inner.h <= outer.y + outer.h;
+}
+
+/**
+ * Every cell a box overlaps with positive area, rows top to bottom and each
+ * row left to right. A box on whole tiles covers exactly its own cells; one
+ * that starts or ends inside a cell covers that cell too, because a walker
+ * cannot stand in half of a cell.
+ */
+export function boxCells(box: FootprintBox): Cell[] {
     const cells: Cell[] = [];
-    for (let dy = 0; dy < h; dy++) {
-        for (let dx = 0; dx < w; dx++) cells.push({ x: item.x + dx, y: item.y + dy });
+    const right = Math.ceil(box.x + box.w);
+    const bottom = Math.ceil(box.y + box.h);
+    for (let y = Math.floor(box.y); y < bottom; y++) {
+        for (let x = Math.floor(box.x); x < right; x++) cells.push({ x, y });
     }
     return cells;
+}
+
+/** Every cell a placement covers, at its pose: its footprint box, rasterized. */
+export function footprintCells(def: FurnitureDef, item: Pose): Cell[] {
+    return boxCells(footprintBox(def, item));
 }
 
 /**
@@ -342,7 +450,15 @@ export function validatePlacement(
     const def = getFurnitureDef(candidate.furnitureId);
     if (!def) return no('unknown-piece');
     if (candidate.layer !== def.layer) return no('unknown-piece');
-    if (candidate.rot < 0 || candidate.rot >= def.rotations) return no('bad-rotation');
+    if (!Number.isInteger(candidate.rot) || candidate.rot < 0 || candidate.rot >= def.rotations) {
+        return no('bad-rotation');
+    }
+    // A heading is the pose and `rot` its nearest quarter-turn (doc 73 §2.2):
+    // a row where the two name different turns is drawn one way in 2D and
+    // another in 3D, so it is refused rather than guessed at.
+    if (candidate.heading !== undefined && !headingAgrees(candidate.heading, candidate.rot)) {
+        return no('bad-rotation');
+    }
 
     const { room, movingInstanceId } = ctx;
     const exterior = room.id === EXTERIOR_ID;
@@ -381,20 +497,20 @@ export function validatePlacement(
         }
     }
 
-    // (1) one item per layer per cell
-    const occupied = layerOccupancy(room.placed, def.layer, movingInstanceId);
-    for (const cell of cells) {
-        if (occupied.has(cellKey(cell.x, cell.y))) return no('occupied');
+    // (1) one item per layer per place: no two boxes on a layer share area,
+    //     and two that only touch stand flush (doc 73 §5, H1)
+    const box = footprintBox(def, candidate);
+    for (const item of room.placed) {
+        if (item.layer !== def.layer || item.instanceId === movingInstanceId) continue;
+        const other = getFurnitureDef(item.furnitureId);
+        if (other && boxesOverlap(box, footprintBox(other, item))) return no('occupied');
     }
 
-    // (3) a surface piece needs a host under EVERY cell it covers, and the
-    //     host must have a slot left
+    // (3) a surface piece needs ONE host under the whole of it, and the host
+    //     must have a slot left
     if (def.layer === 'surface') {
-        const host = surfaceHostAt(room, cells[0], movingInstanceId);
+        const host = surfaceHostUnder(room, box, movingInstanceId);
         if (!host) return no('needs-surface');
-        if (!cells.every(cell => surfaceHostAt(room, cell, movingInstanceId)?.instanceId === host.instanceId)) {
-            return no('needs-surface');
-        }
         if (surfaceSlotsFree(room, host, movingInstanceId) <= 0) return no('surface-full');
     }
 
@@ -409,6 +525,11 @@ export function validatePlacement(
     }
 
     return OK;
+}
+
+/** Is `heading` a normalised heading whose nearest quarter-turn is `rot`? */
+function headingAgrees(heading: number, rot: number): boolean {
+    return Number.isFinite(heading) && heading >= 0 && heading < 360 && headingToQuarterTurn(heading) === rot;
 }
 
 /** Explicit capacity wins; otherwise every box holds one item per footprint cell. */
@@ -430,6 +551,25 @@ export function surfaceHostAt(
     return def && surfaceSlotsOf(def) > 0 ? host : undefined;
 }
 
+/**
+ * The object a surface box rests on: a host whose own box holds all of it.
+ * On whole tiles that is "the same host under every cell", which is the rule
+ * this replaced; off them it is the only reading that keeps a vase from
+ * hanging off a table's edge.
+ */
+export function surfaceHostUnder(
+    room: RoomLayout,
+    box: FootprintBox,
+    ignoreInstanceId?: string,
+): PlacedItem | undefined {
+    for (const item of room.placed) {
+        if (item.layer !== 'object' || item.instanceId === ignoreInstanceId) continue;
+        const def = getFurnitureDef(item.furnitureId);
+        if (def && surfaceSlotsOf(def) > 0 && boxContains(footprintBox(def, item), box)) return item;
+    }
+    return undefined;
+}
+
 /** Slots left on a host after the surface items already sitting on it. */
 export function surfaceSlotsFree(
     room: RoomLayout,
@@ -440,13 +580,13 @@ export function surfaceSlotsFree(
     if (!hostDef) return 0;
     const capacity = surfaceSlotsOf(hostDef);
     if (capacity <= 0) return 0;
-    const hostCells = new Set(footprintCells(hostDef, host).map(c => cellKey(c.x, c.y)));
+    const hostBox = footprintBox(hostDef, host);
     let used = 0;
     for (const item of room.placed) {
         if (item.layer !== 'surface' || item.instanceId === ignoreInstanceId) continue;
         const def = getFurnitureDef(item.furnitureId);
         if (!def) continue;
-        if (footprintCells(def, item).some(c => hostCells.has(cellKey(c.x, c.y)))) used++;
+        if (boxesOverlap(hostBox, footprintBox(def, item))) used++;
     }
     return capacity - used;
 }

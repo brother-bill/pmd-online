@@ -123,7 +123,7 @@ describe('HubWorldScene: presence across the two squares', () => {
             hubGhosts: new Map(),
             hubGhostsWanted: new Map(),
             lastHubPresenceSync: 0,
-            player: { sprite: { x: CONTRACT.stations['team'].x, y: CONTRACT.stations['team'].y }, direction: 'down', isMoving: false },
+            player: { sprite: { x: CONTRACT.stations['team'].x, y: CONTRACT.stations['team'].y }, direction: 'down', heading: 0, isMoving: false },
             reconcileHubGhosts: () => undefined,
         });
         (double as unknown as { syncPresence(): void }).syncPresence();

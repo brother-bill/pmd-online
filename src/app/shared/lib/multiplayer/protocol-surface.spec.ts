@@ -37,6 +37,12 @@ import { join } from 'node:path';
  *    has none, so a required field here would be a silent wire break. The
  *    parse reads it only where the event has a log to index.
  *
+ * 7. Presence carries `hd`, the heading (doc 73 §2.2), with a 0 default, and
+ *    PeerPresence has it and `z` (§2.3) as optional numbers with a
+ *    `parsePresence` row each: an older peer sends neither and its ghost
+ *    faces by `dir`. `world-contract.spec.ts` pins both into
+ *    `WORLD_PRESENCE_KEYS`.
+ *
  * Source-scan, same technique as dialog-scroll-ownership.spec.ts: the
  * kinds are type-level unions with no runtime value to import.
  */
@@ -252,6 +258,39 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         // …and the receive gate keeps it rather than dropping it as unknown.
         const parse = readFileSync(join(SRC, 'shared/lib/multiplayer/parse.ts'), 'utf8');
         expect(parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'))).toMatch(/\n\s+wid: /);
+    });
+
+    it('presence carries hd, the heading, with a 0 default, and z on receive (doc 73 phase P)', () => {
+        const source = readFileSync(
+            join(SRC, 'core/services/party/party-session.service.ts'),
+            'utf8',
+        );
+        const payload = source.slice(
+            source.indexOf('interface PresencePayload'),
+            source.indexOf('interface TableHelloPayload'),
+        );
+        expect(payload).toMatch(/\bhd: number;/);
+        // `dir` stays beside it: an older parsePresence nulls a record without a valid one.
+        expect(payload).toMatch(/\bdir: string;/);
+        const defaults = source.slice(
+            source.indexOf('private localStatus: PresencePayload'),
+            source.indexOf('private readonly _shareCode'),
+        );
+        expect(defaults).toMatch(/\bhd: 0,/);
+        expect(defaults).toMatch(/\bdir: 'down',/);
+        const peer = source.slice(
+            source.indexOf('export interface PeerPresence'),
+            source.indexOf('interface PresencePayload'),
+        );
+        expect(peer).toMatch(/\bhd\?: number;/);
+        expect(peer).toMatch(/\bz\?: number;/);
+        // A scene can send the heading…
+        expect(source).toMatch(/\| 'hd'/);
+        // …and the receive gate keeps both rather than dropping them as unknown.
+        const parse = readFileSync(join(SRC, 'shared/lib/multiplayer/parse.ts'), 'utf8');
+        const rows = parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'));
+        expect(rows).toMatch(/\n\s+hd: /);
+        expect(rows).toMatch(/\n\s+z: /);
     });
 
     it('ReplicatedHit carries logTo as an optional number, read only beside a log (doc 55 §4.2)', () => {

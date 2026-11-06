@@ -8,7 +8,7 @@ import { SyncService } from '../sync/sync.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
 import { StoryStateService } from '../story/story-state.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { EXTERIOR_ID, roomDoor } from '../../../shared/lib/home/placement';
+import { EXTERIOR_ID, exteriorSize, roomDoor } from '../../../shared/lib/home/placement';
 import { SWATCH_LIST, swatchRef } from '../../../shared/config/swatch-registry';
 
 /**
@@ -1611,5 +1611,76 @@ describe('visitor load reconciliation bypass', () => {
         expect(take).not.toHaveBeenCalled(); expect(write).not.toHaveBeenCalled();
         expect(markDirty).not.toHaveBeenCalled(); expect(notify).not.toHaveBeenCalled();
         expect(publish).not.toHaveBeenCalled(); expect(store.reconciliationNotice()).toBeNull();
+    });
+});
+
+describe('poses on load (doc 73 H1)', () => {
+    const rows = (save: FakeSave) => (save.home['rooms'] as { placed: Record<string, unknown>[] }[])[0].placed;
+
+    it('hydrates a whole-tile row exactly as saved, with no heading added and nothing written', async () => {
+        const row = { instanceId: 'crate-1', furnitureId: 'crate', x: 2, y: 2, rot: 1 };
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [row] }] };
+        });
+        const write = vi.spyOn(save, 'updateHome');
+        await store.loadForView();
+        expect(store.rooms()[0].placed).toEqual([{ ...row, layer: 'object' }]);
+        expect(store.rooms()[0].placed[0]).not.toHaveProperty('heading');
+        expect(write).not.toHaveBeenCalled();
+    });
+
+    it('puts a saved anchor on the quantum and writes rot from a saved heading', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                { instanceId: 'crate-1', furnitureId: 'crate', x: 2.53, y: 2.25, rot: 0, heading: 181.4 },
+            ] }] };
+        });
+        await store.loadForView();
+        expect(store.rooms()[0].placed[0]).toMatchObject({ x: 2.5, y: 2.25, rot: 2, heading: 181 });
+        expect(store.reconciliationNotice()).toBeNull();
+        expect(save.storage).toEqual([]);
+    });
+
+    it('returns a piece with a fractional rot to storage, and says so', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                { instanceId: 'crate-1', furnitureId: 'crate', x: 2, y: 2, rot: 1.5 },
+                { instanceId: 'crate-2', furnitureId: 'crate', x: 4, y: 2, rot: 1 },
+            ] }] };
+        });
+        await store.loadForView();
+        expect(store.rooms()[0].placed.map(item => item.instanceId)).toEqual(['crate-2']);
+        expect(save.storage).toEqual([{ itemId: 'crate', qty: 1, lockedQty: 0 }]);
+        expect(rows(save).map(row => row['instanceId'])).toEqual(['crate-2']);
+        expect(store.reconciliationNotice()?.params).toEqual({ count: '1' });
+    });
+
+    it('writes back a turn reconcile corrected, dropping a heading that was not a number', async () => {
+        const { save, store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                // A fence has two views; rot 3 turns to the front, as it always has.
+                { instanceId: 'fence-1', furnitureId: 'fence', x: 2, y: 2, rot: 3, heading: Number.NaN },
+            ] }] };
+        });
+        await store.loadForView();
+        expect(store.rooms()[0].placed[0].rot).toBe(0);
+        expect(store.rooms()[0].placed[0]).not.toHaveProperty('heading');
+        expect(rows(save)[0]['rot']).toBe(0);
+        expect(rows(save)[0]).not.toHaveProperty('heading');
+    });
+
+    it('keeps a garden bed on its cell', async () => {
+        const { store } = setup(save => {
+            save.home = { id: 'main', tier: 1, rooms: [
+                { id: 'main', w: 8, h: 6, placed: [] },
+                { id: EXTERIOR_ID, ...exteriorSize(1), placed: [
+                    { instanceId: 'flowers_town_3-1', furnitureId: 'flowers_town_3', x: 1.75, y: 0.5, rot: 0,
+                        state: { genes: '100', stage: 'bloom' } },
+                ] },
+            ] };
+        });
+        await store.loadForView();
+        const yard = store.rooms().find(room => room.id === EXTERIOR_ID)!;
+        expect(yard.placed[0]).toMatchObject({ x: 1, y: 0 });
     });
 });

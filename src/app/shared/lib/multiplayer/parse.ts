@@ -2459,8 +2459,8 @@ const MAX_BADGE_CHARS = 16;
 const MAX_PRESENCE_LIST_CHARS = 1024;
 /**
  * Scene pixels on the largest map, or grid tiles in a dungeon. Fractional
- * values are allowed: every sender rounds today, but a ghost interpolates
- * either way and the whole heartbeat is too much to lose over a half pixel.
+ * values are allowed: town senders send 1/4-px floats (doc 73 §3), and a
+ * dungeon's whole tiles are floats too. The bound is range only, never a step.
  */
 const MAX_COORD = 100_000;
 /** HP and the four live combat stats. A bound, not a balance number. */
@@ -2512,6 +2512,15 @@ const PRESENCE_OPTIONAL: {
     homeOwner: v => text(v, MAX_PRESENCE_TEXT),
     homeRoom: v => text(v, MAX_PRESENCE_TEXT),
     dir: v => oneOf(v, DIR_ORDER),
+    // Doc 73 §2.2: degrees clockwise from facing down. Senders send whole
+    // degrees in [0, 360); 360 is let through as the same facing as 0 rather
+    // than costing the whole heartbeat, and so is a fraction (range only, §3).
+    hd: v => {
+        const n = num(v);
+        return n === null || n < 0 || n > 360 ? null : n;
+    },
+    // Doc 73 §2.3: px above the ground, never terrain height; bounded like x/y.
+    z: coord,
     mv: bit,
     inCutscene: bit,
     atStairs: bit,

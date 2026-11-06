@@ -53,6 +53,18 @@ describe('saved bases become walkable rooms', () => {
         expect(blocked.has('4,3')).toBe(false);
     });
 
+    it('walls off every cell a piece off the grid overlaps (doc 73 H1)', () => {
+        // A 1×1 chair at (2.5, 3.5) reaches into four cells; the walker
+        // meets a wall on each, as the door-path rule already assumes.
+        const room: RoomLayout = { id: 'main', w: 8, h: 6, placed: [{ ...placed('chair_wood', 0, 0), x: 2.5, y: 3.5 }] };
+        const solid = roomColliders(room)
+            .filter(c => c.kind === 'rect' && c.y > ROOM_ORIGIN.y)
+            .map(c => c.kind === 'rect' ? worldToCell(ROOM_ORIGIN, c.x, c.y) : null);
+        expect(solid).toEqual(expect.arrayContaining([{ x: 2, y: 3 }, { x: 3, y: 3 }, { x: 2, y: 4 }, { x: 3, y: 4 }]));
+        expect(solid).toHaveLength(4);
+        expect(safeRoomCell(room, { x: 3, y: 4 })).toEqual(roomDoor(room));
+    });
+
     it('preserves free positions and rescues walkers trapped by live edits', () => {
         expect(safeRoomCell(saved, { x: 5, y: 5 })).toEqual({ x: 5, y: 5 });
         expect(safeRoomCell(saved, { x: 7, y: 4 })).toEqual(roomDoor(saved));

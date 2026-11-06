@@ -280,8 +280,9 @@ its acceptance bar is p95 relay latency under 50 ms and RSS under 150 MB with
     allows `rhythm` ships before any client that sends it on the world.
   - **The presence projection (#1114).** The world carries a *town*
     record, never the party one. `WORLD_PRESENCE_KEYS` (contract) is: `name,
-    species, badge, rankTier, accessories, location, x, y, dir, mv,
-    inCutscene, fs, vf, shiny, pt`. The client sends only these to the world, and
+    species, badge, rankTier, accessories, location, x, y, z, dir, hd, mv,
+    inCutscene, fs, vf, shiny, pt` (`z` and `hd` since doc 73 phase P,
+    §13). The client sends only these to the world, and
     the server drops any other key in a `state` frame. That keeps the
     party-only fields (`floor`, `hp`, `st`/`stg`, `atk`…`spd`, `rc`,
     `homeOwner`, `homeRoom`) away from strangers. `shiny` (0/1, the
@@ -903,7 +904,12 @@ doc 23's promise that nobody stores what a player typed.
 ## §13 The wire (the contract, `libs/pmd-contracts/src/world.ts`)
 
 Every frame is a JSON text frame, zod-validated on both ends,
-`WORLD_PROTOCOL_VERSION = 1`.
+`WORLD_PROTOCOL_VERSION = 2`. It was 1 until doc 73 phase P
+(`73-continuous-coordinates.md` §4), which gave town presence its pose keys
+(table below). By the contract's own rule an older peer could ignore them; the
+owner asked for the bump so that every peer in a world draws headings. A
+version-1 tab is refused with `version` ("Update to join Zosma") until it
+reloads, so **pmd-world and pmd-online deploy in the same window**.
 
 | Direction | Frame | Fields |
 |---|---|---|
@@ -919,12 +925,26 @@ Every frame is a JSON text frame, zod-validated on both ends,
 | S→C | `roster` | `full?: 1, set: [{ id, alias, room: WorldRoomKey \| null, away?: string, pt?: string }], drop: [id]` (#1114). World-wide, not per room. A full snapshot comes after `welcome`, then deltas coalesced onto the tick. It costs about 3 KB at 50 players once, then rare deltas |
 | S→C | `bye` | `reason: 'restart' \| 'moved' \| 'abuse' \| 'idle'` (`idle` never for an away peer, §5.1) |
 
+The presence pose, inside `d` and opaque to the relay (doc 73 §2–§3). Every
+sender quantizes, so the relay's equality merge sends no delta for a peer
+standing still; the contract bounds `d`, never a step.
+
+| Key | Meaning | Sent as |
+|---|---|---|
+| `x`, `y` | scene px, as before | 1/4-px floats from the district, plot, hub and club senders (`townPose`); an integer is still exactly itself |
+| `z` | px above the ground the receiver stands the peer on, never terrain height | nothing sends it yet; absent is on the ground |
+| `hd` | heading, degrees clockwise from facing down (`down` 0, `left` 90, `up` 180, `right` 270) | whole degrees in `[0, 360)`; `parsePresence` accepts 0..360 |
+| `dir` | the 8-way `Direction8` | always sent beside `hd`, derived from it, because an older `parsePresence` nulls a record without a valid one |
+
+A ghost faces by `hd` when present and by `dir` otherwise (`peerFacing`).
+Dungeon presence is party-only and stays whole tiles.
+
 The contract also exports:
 
 - `WORLD_PUBLIC_ROOMS`
 - `WORLD_ACTIONS` (phase → action → kind), with a `targeted: true` marker on
   `pInvite` / `pInviteRe` (#1114)
-- `WORLD_PRESENCE_KEYS` (#1114, §6)
+- `WORLD_PRESENCE_KEYS` (#1114, §6; `z` and `hd` since doc 73 phase P)
 - `WORLD_PARTY_TAG_RE` (`^[0-9a-f]{3}$`) and `WORLD_AWAY_RE` (#1114)
 - `WORLD_CHAT_KINDS`
 - `WorldTicketClaimsSchema`

@@ -3,12 +3,18 @@ import { getFurnitureDef } from '../../config/furniture-registry';
 import {
     EXTERIOR_ID,
     blockedCells,
+    boxCells,
+    boxesOverlap,
     cellKey,
     doorPathSurvives,
+    footprintBox,
     footprintCells,
+    footprintSize,
     isWallCell,
     itemAt,
     layerOccupancy,
+    poseHeading,
+    quarterTurnAnchor,
     reachableFrom,
     refusalKey,
     roomBlocked,
@@ -16,6 +22,7 @@ import {
     roomsForTier,
     slotCap,
     surfaceHostAt,
+    surfaceHostUnder,
     surfaceSlotsOf,
     surfaceSlotsFree,
     unreachableCells,
@@ -79,6 +86,26 @@ describe('placement geometry', () => {
 
     it('gives every refusal an announceable key', () => {
         expect(refusalKey('blocks-door')).toBe('story.home.editor.blocked.blocks-door');
+    });
+
+    it('reads a pose\'s heading, or `rot × 90` when it has none (doc 73 §2.2)', () => {
+        expect(poseHeading({ rot: 3 })).toBe(270);
+        expect(poseHeading({ rot: 1, heading: 75 })).toBe(75);
+        expect(poseHeading({ rot: 0, heading: -30 })).toBe(330);
+        expect(poseHeading({ rot: 2, heading: Number.NaN })).toBe(180);
+    });
+
+    it('centres the nearest quarter-turn on the true footprint box, and is the anchor itself on a quarter-turn (doc 73 H3)', () => {
+        const bed = getFurnitureDef('bed')!; // 2×3
+        for (let rot = 0; rot < 4; rot++) {
+            const turn = rot as PlacedItem['rot'];
+            expect(quarterTurnAnchor(bed, { x: 1.5, y: 2, rot: turn })).toEqual({ x: 1.5, y: 2 });
+            expect(quarterTurnAnchor(bed, { x: 1.5, y: 2, rot: turn, heading: rot * 90 })).toEqual({ x: 1.5, y: 2 });
+        }
+        // 30°: the 2×3 box rounds out to 3.25 × 3.625 tiles, so the 2×3 picture sits 0.625 and 0.3125 in.
+        const pose = { x: 1, y: 1, rot: 0 as const, heading: 30 };
+        expect(footprintSize(bed, pose)).toEqual({ w: 3.25, h: 3.625 });
+        expect(quarterTurnAnchor(bed, pose)).toEqual({ x: 1.625, y: 1.3125 });
     });
 });
 
@@ -436,5 +463,105 @@ describe('lookups the editor leans on', () => {
         expect(roomsForTier(2)).toEqual([{ w: 12, h: 8 }]);
         expect(roomsForTier(3)).toEqual([{ w: 12, h: 8 }, { w: 8, h: 6 }]);
         expect(roomsForTier(4)).toEqual(roomsForTier(3));
+    });
+});
+
+/**
+ * Continuous placements (doc 73 §5, H1): a piece may stand anywhere on the
+ * 1/16-tile quantum and at any heading. Pieces meet as boxes, and the cell
+ * structures cover every cell a box overlaps. Integer layouts are pinned
+ * against the old cell rules in `placement-continuous.equivalence.spec.ts`.
+ */
+describe('placements off the grid (doc 73 H1)', () => {
+    const at = (furnitureId: string, x: number, y: number, extra: Partial<PlacedItem> = {}): PlacedItem =>
+        ({ ...place(furnitureId, 0, 0), x, y, ...extra });
+
+    it('rasterizes a box to every cell it overlaps with positive area', () => {
+        expect(boxCells({ x: 2, y: 2, w: 1, h: 1 })).toEqual([{ x: 2, y: 2 }]);
+        expect(boxCells({ x: 0.5, y: 1, w: 1, h: 1 })).toEqual([{ x: 0, y: 1 }, { x: 1, y: 1 }]);
+        expect(boxCells({ x: 1, y: 1.25, w: 1.5, h: 0.5 })).toEqual([{ x: 1, y: 1 }, { x: 2, y: 1 }]);
+        // A box ending ON a cell edge does not reach into the next cell.
+        expect(boxCells({ x: 0.5, y: 0, w: 1.5, h: 1 })).toEqual([{ x: 0, y: 0 }, { x: 1, y: 0 }]);
+    });
+
+    it('sizes a footprint by its heading: quarter-turns exactly, anything else by its bounds, rounded out', () => {
+        const bed = getFurnitureDef('bed')!; // 2×3
+        expect(footprintSize(bed, { rot: 0 })).toEqual({ w: 2, h: 3 });
+        expect(footprintSize(bed, { rot: 1, heading: 90 })).toEqual({ w: 3, h: 2 });
+        // An unnormalised heading still names its turn.
+        expect(footprintSize(bed, { rot: 1, heading: -270 })).toEqual({ w: 3, h: 2 });
+        // 30°: 2·cos30 + 3·sin30 = 3.232 → 3.25, 2·sin30 + 3·cos30 = 3.598 → 3.625.
+        expect(footprintSize(bed, { rot: 0, heading: 30 })).toEqual({ w: 3.25, h: 3.625 });
+        // A 1×1 turned 45° is √2 a side, rounded out to the sixteenth.
+        expect(footprintSize(getFurnitureDef('crate')!, { rot: 1, heading: 45 })).toEqual({ w: 1.4375, h: 1.4375 });
+        expect(footprintBox(bed, { x: 1.5, y: 2.25, rot: 0 })).toEqual({ x: 1.5, y: 2.25, w: 2, h: 3 });
+        expect(footprintCells(getFurnitureDef('crate')!, { x: 2.5, y: 2.25, rot: 0 })).toHaveLength(4);
+    });
+
+    it('lets two pieces stand flush, and refuses any shared area', () => {
+        // Both crates rasterize cell 2, and their boxes only touch.
+        const left = at('crate', 1.5, 2);
+        const r = room({ placed: [left] });
+        expect(boxesOverlap(footprintBox(getFurnitureDef('crate')!, left), { x: 2.5, y: 2, w: 1, h: 1 })).toBe(false);
+        expect(check(r, at('crate', 2.5, 2)).ok).toBe(true);
+        expectRefused(check(r, at('crate', 2.4375, 2)), 'occupied');
+        expectRefused(check(r, at('crate', 1.5, 2.9375)), 'occupied');
+        expect(check(r, at('crate', 1.5, 3)).ok).toBe(true);
+        // Moving a piece never collides with itself.
+        expect(check(r, { ...left, x: 1.75 }, 1, left.instanceId).ok).toBe(true);
+    });
+
+    it('blocks every cell a standing piece overlaps, for the walker and the door path alike', () => {
+        const crate = at('crate', 1.5, 2.5);
+        expect([...blockedCells([crate])].sort()).toEqual(['1,2', '1,3', '2,2', '2,3']);
+        const r = room({ placed: [crate] });
+        expect(roomBlocked(r).has('2,3')).toBe(true);
+        // A 3-wide corridor: the door is (1, 4). A crate across the two
+        // left cells of row 2, off the grid, leaves the right one open…
+        const corridor: RoomLayout = { id: 'main', w: 3, h: 5, placed: [at('crate', 0.5, 2)] };
+        expect(check(corridor, at('crate', 0, 3)).ok).toBe(true);
+        // …and a second one flush beside it, over the last open cell, seals
+        // the back row off.
+        expectRefused(check(corridor, at('crate', 1.5, 2)), 'blocks-door');
+    });
+
+    it('holds the walls and the room edge to every cell the box reaches', () => {
+        const r = room();
+        expectRefused(check(r, at('chair_wood', 3, 0.5)), 'wall-only-on-wall');
+        expect(check(r, at('painting_small', 2.5, 0)).ok).toBe(true);
+        expectRefused(check(r, at('painting_small', 2.5, 0.25)), 'not-a-wall-cell');
+        expect(check(r, at('crate', 7, 3)).ok).toBe(true);
+        expectRefused(check(r, at('crate', 7.0625, 3)), 'out-of-bounds');
+        expectRefused(check(r, at('crate', -0.0625, 3)), 'out-of-bounds');
+    });
+
+    it('rests a surface piece on ONE host box that holds all of it', () => {
+        const table = at('table', 2.5, 2.5); // 2×2, two slots
+        const r = room({ placed: [table] });
+        expect(surfaceHostUnder(r, { x: 3, y: 3, w: 1, h: 1 })).toBe(table);
+        expect(check(r, at('vase', 3, 3)).ok).toBe(true);
+        expect(check(r, at('vase', 3.5, 3.5)).ok).toBe(true);
+        // Half off the table's left edge.
+        expectRefused(check(r, at('vase', 2, 3)), 'needs-surface');
+        // Two tables flush: a vase across the seam is on neither.
+        const pair = room({ placed: [at('table', 1, 2), at('table', 3, 2)] });
+        expectRefused(check(pair, at('vase', 2.5, 2)), 'needs-surface');
+        // The slots count by area.
+        const full = room({ placed: [table, at('vase', 2.5, 2.5), at('vase', 3.5, 3.5)] });
+        expect(surfaceSlotsFree(full, table)).toBe(0);
+        expectRefused(check(full, at('candle', 2.5, 3.5)), 'surface-full');
+    });
+
+    it('refuses a turn that does not agree with itself', () => {
+        const r = room();
+        expectRefused(check(r, at('crate', 3, 3, { rot: 1.5 as never })), 'bad-rotation');
+        expectRefused(check(r, at('crate', 3, 3, { rot: 0, heading: 180 })), 'bad-rotation');
+        expectRefused(check(r, at('crate', 3, 3, { rot: 0, heading: 360 })), 'bad-rotation');
+        expectRefused(check(r, at('crate', 3, 3, { rot: 0, heading: Number.NaN })), 'bad-rotation');
+        expect(check(r, at('crate', 3, 3, { rot: 2, heading: 180 })).ok).toBe(true);
+        expect(check(r, at('crate', 3, 3, { rot: 0, heading: 44 })).ok).toBe(true);
+        expect(check(r, at('crate', 3, 3, { rot: 1, heading: 46 })).ok).toBe(true);
+        // The lamp has one view; any heading nearest another turn has no art.
+        expectRefused(check(r, at('lamp', 3, 3, { rot: 1 as never, heading: 90 })), 'bad-rotation');
     });
 });

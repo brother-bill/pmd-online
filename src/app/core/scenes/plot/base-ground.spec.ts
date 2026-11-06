@@ -396,6 +396,11 @@ describe('what a yard is handed survives the next load (doc 33 §2)', () => {
         expect(cells.filter(key => blocked.has(key) || footprintYardCells([camp]).has(key))).toEqual([]);
     });
 
+    it('counts every yard cell a piece off the grid overlaps as taken (doc 73 H1)', () => {
+        const crate: PlacedItem = { instanceId: 'crate-1', furnitureId: 'crate', x: 1.5, y: 2, rot: 0, layer: 'object' };
+        expect([...footprintYardCells([crate])].sort()).toEqual([cellKey(1, 2), cellKey(2, 2)]);
+    });
+
     it("never seeds a camp bed that hangs off the grid or lands on another bed's footprint", () => {
         const tier = 2;
         const size = exteriorSize(tier);
