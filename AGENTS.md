@@ -790,7 +790,10 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     superproject's `deploy/github/README.md`, "pmd-online's suite in
     parts", which also carries the timing table). Live since 2026-10-21
     (singularity #1171). The first run in parts, 39570418331, took 17m10s,
-    22m46s and 21m59s a job, setup included. Runs 39088928612, 39111310747 and 39254168907 each stopped at
+    22m46s and 21m59s a job, setup included, and the parts of three later
+    red runs (39651760110, 39670517283, 39694484234) took 16.7-26.1 minutes
+    a job, 15.7-24.7 of it Playwright (the superproject's CI audit, §1).
+    No green run in parts has been recorded per part yet. Runs 39088928612, 39111310747 and 39254168907 each stopped at
     the 45-minute CI stop, with 20, 16 and 10 tests unrun, on a runner
     about twice as slow as the operator's box. So `deploy/registry.yaml`
     gives pmd-online `e2e_shards: 3`, and build-sites runs one job per
@@ -1195,7 +1198,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   species, and portrait 0000 is SpriteCollab's placeholder Bulbasaur
   (Squawkabilly-Blue, 2026-10-20). A Pokémon's art status ("Full art" /
   "Portrait only" / "No art yet") is `SpeciesArtNoteComponent`, fed by the
-  same lookup (`SpeciesArtCache` for a list).
+  same lookup (`SpeciesArtCache` for a list). A Minecraft arrival PMD shows
+  as its species carries `arrivedAs` (an Unown that came as Unown-B): its
+  portrait AND sprite form is `arrivedFormVariant` (`pmd-portrait.ts`, the
+  same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
+  lookups and the cache and picked up by `spriteVariantFor`; its words are
+  `arrivedAsLine`, in the row's accessible name, never art alone.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
@@ -1257,7 +1265,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is THE store a 3D view reads (`settings`, `limits`), applied live; its
     presets are `GRAPHICS` (`shared/config/graphics.config.ts`, the camp
     slice's table, never new numbers), Auto is `GraphicsAutoRun` fed the
-    view's drawn frames, and a model's tier file comes from
+    view's drawn frames (on a software rasteriser its verdict is the
+    `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
     `pnpm run models:tiers` (doc 67 §9.1). Only the camp reads it yet; the
