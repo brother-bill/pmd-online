@@ -301,9 +301,9 @@ const GOLD = 'rgb(255, 215, 106)';
 /**
  * The dungeon HUD keeps the chat's corner clear (layout B of #3114): no HUD
  * box, a region of the overlay or one of the pieces in it, overlaps the
- * button that opens the chat. Since #3112 that button rests in the HUD dock
- * (app-hud-dock), and inside app-chat-widget only when the player parked
- * the log somewhere, so both places are read. Polled until the floor's HUD
+ * footer that opens the chat. Since #3112 the panel rests in the HUD dock
+ * (app-hud-dock), and inside app-chat-widget only while a touch screen's
+ * composer is open, so both places are read. Polled until the floor's HUD
  * and the button have both laid out, then held to no overlap at all.
  *
  * Doc 69 (H1-H10, round 2 of 2026-11-04): the leader block (the status
@@ -336,12 +336,12 @@ async function expectHudClearOfChat(page: Page, where: string, pieces: readonly 
                         const r = el?.getBoundingClientRect();
                         return r && r.width > 0 && r.height > 0 ? r : null;
                     };
-                    // On a floor the way into chat is the log panel's own
-                    // footer, the chat input (2026-11-03); the pill-shaped
-                    // button is the town's resting form.
+                    // The way into chat is the log panel's own footer, the
+                    // chat input, in every scene (2026-11-03 on a floor,
+                    // 2026-11-06 everywhere).
                     const chat = box(
                         document.querySelector(
-                            'app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row, app-hud-dock .dungeon-chat-open, app-chat-widget .dungeon-chat-open',
+                            'app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
                         ),
                     );
                     if (!chat) return 'no chat button on the floor';
@@ -471,11 +471,9 @@ test.describe('desktop, 2560x1440', () => {
         );
         await waitForPlayerControl(page);
         const dock = page.locator('app-hud-dock');
-        // The chat's resting form is the bare pill until a line exists, then
-        // the resting transcript (chat-widget's surface). The shared page
-        // keeps lines an earlier spec said, so either may be the one here.
-        // (A floor's log panel is never the house's form.)
-        await expect(dock.locator('.chat-pill, .chat-panel.in-dock')).toBeVisible();
+        // The chat rests as the one log panel in every scene (owner
+        // 2026-11-06), with its footer, the chat input, always drawn.
+        await expect(dock.locator('.chat-panel.in-dock .input-row')).toBeVisible();
         await expect(dock.getByRole('button', { name: /Decorate/ })).toBeVisible();
         await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
 

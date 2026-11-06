@@ -319,7 +319,19 @@ const LOG_STICK_EPSILON_PX = 24;
                     <app-hud-icon name="chat" />
                     {{ t('story.chat.quick') }}
                 </button>
-                @if (reach() === 'world' && !worldTalk) {
+                @if (!canTalk() && !chat.panelOpen()) {
+                <!-- No field to type into (below), so at rest the notice
+                     that says why is the footer's way in: the same click,
+                     name and tooltip the field carries, and no tab stop. -->
+                <button type="button" libGameBtn variant="secondary" class="talk-open"
+                    tabindex="-1"
+                    [attr.aria-keyshortcuts]="shortcutLabel()"
+                    [attr.aria-label]="pillLabel()"
+                    [attr.title]="pillTitle()"
+                    (click)="openPanel()">
+                    {{ t(reach() === 'world' && !worldTalk ? 'story.chat.world' : 'story.chat.teamtalk.offNotice') }}
+                </button>
+                } @else if (reach() === 'world' && !worldTalk) {
                 <!-- In the world with no party and world talk off: strangers
                      hear Quick Chat and emotes, and free text needs a party
                      (doc 50 §10.4 A), so there is no field to type into — and
@@ -337,6 +349,8 @@ const LOG_STICK_EPSILON_PX = 24;
                     [attr.tabindex]="chat.panelOpen() ? null : -1"
                     [attr.aria-keyshortcuts]="chat.panelOpen() ? null : shortcutLabel()"
                     (focus)="onTalkFocus()"
+                    (click)="onTalkFocus()"
+                    [attr.title]="chat.panelOpen() ? null : pillTitle()"
                     [attr.placeholder]="chat.panelOpen() ? talkPlaceholder() : restingPlaceholder()"
                     [attr.aria-label]="chat.panelOpen() ? talkPlaceholder() : pillLabel()"
                     [attr.aria-describedby]="reach() === 'solo' ? noPartyReasonId : null"
@@ -692,6 +706,16 @@ const LOG_STICK_EPSILON_PX = 24;
             .off-notice,
             .world-notice {
                 align-self: center;
+            }
+
+            /* The resting footer's way in when it has no field: the notice,
+               as wide as the field would be. */
+            .talk-open {
+                flex: 1 1 6em;
+                min-width: 0;
+                font-size: max(12px, 0.75em);
+                text-align: left;
+                white-space: normal;
             }
 
             .sr-only {
