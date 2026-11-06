@@ -1276,6 +1276,8 @@
         "save_closed.note": [null,null],
         "save_closed.reload": [null,null],
         "save_closed.title": [null,null],
+        "scroll_strip.back": ["3c504c14f6d5d214","3c504c14f6d5d214"],
+        "scroll_strip.on": ["5c6991fdfbb7a9d2","5c6991fdfbb7a9d2"],
         "service_availability.offline_description": ["c334d030606d3ea4","c334d030606d3ea4"],
         "service_availability.offline_title": ["4d5c943931a4f3ae","4d5c943931a4f3ae"],
         "service_availability.outage_description": ["994ad51304768d87","994ad51304768d87"],

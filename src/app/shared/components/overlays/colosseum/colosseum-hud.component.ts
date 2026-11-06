@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadService } from '@singularity/ngx-ui';
 import { ColosseumRunService } from '../../../../core/services/colosseum/colosseum-run.service';
 import { ColosseumHudStore, type ColosseumPanel } from '../../../../core/services/colosseum/colosseum-hud.store';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -91,6 +91,7 @@ const DEFEATED_ID = 'f:';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
         LibGameButtonDirective,
+        LibGameScrollStripComponent,
         ColosseumPhasePanelComponent,
         ColosseumKitPanelComponent,
         ColosseumLogPanelComponent,
@@ -108,95 +109,103 @@ const DEFEATED_ID = 'f:';
         @if (store.active()) {
             <div #root class="hud lib-game-focus-strong" data-testid="colosseum-hud" [class.side-open]="columnOpen()">
                 <header class="topbar strip">
-                    <span class="venue">{{ t('story.colosseum.venue') }}</span>
-                    @if (boutLabel(); as label) {
-                        <span class="chip" data-testid="colosseum-bout">{{ label }}</span>
-                    }
-                    <span class="spacer"></span>
-                    @if (store.stage() === 'watching') {
-                        <button type="button"
-                            #pauseToggle
-                            libGameBtn variant="secondary"
-                            data-testid="colosseum-pause-toggle"
-                            [attr.aria-pressed]="store.paused()"
-                            (click)="togglePause()">
-                            {{ t(store.paused() ? 'story.colosseum.pause.resume' : 'story.colosseum.pause.pause', { key: hotkeyName(pauseAction) }) }}
-                        </button>
-                    }
-                    @if (store.stage() === 'watching' && store.control(); as c) {
-                        <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ controlText() }}</span>
-                        @if (c.open || c.pilot) {
+                    <!-- One line that scrolls when it runs out of room (a phone), with
+                         an arrow at each end to page it; no arrows when it fits. -->
+                    <lib-game-scroll-strip
+                        class="topbar-items"
+                        data-testid="colosseum-topbar-strip"
+                        [prevLabel]="t('scroll_strip.back')"
+                        [nextLabel]="t('scroll_strip.on')">
+                        <span class="venue">{{ t('story.colosseum.venue') }}</span>
+                        @if (boutLabel(); as label) {
+                            <span class="chip" data-testid="colosseum-bout">{{ label }}</span>
+                        }
+                        <span class="lib-game-scroll-strip__grow"></span>
+                        @if (store.stage() === 'watching') {
                             <button type="button"
+                                #pauseToggle
                                 libGameBtn variant="secondary"
-                                data-testid="colosseum-control-toggle"
-                                [attr.aria-pressed]="!!c.pilot"
-                                [disabled]="store.hop()?.phase === 'pick' && !c.pilot"
-                                (click)="toggleControl()">
-                                {{ t(c.pilot ? 'story.colosseum.control.release' : 'story.colosseum.control.take', { key: hotkeyName(controlAction) }) }}
+                                data-testid="colosseum-pause-toggle"
+                                [attr.aria-pressed]="store.paused()"
+                                (click)="togglePause()">
+                                {{ t(store.paused() ? 'story.colosseum.pause.resume' : 'story.colosseum.pause.pause', { key: hotkeyName(pauseAction) }) }}
                             </button>
                         }
-                    }
-                    @if (store.stage() === 'watching' && store.items(); as it) {
-                        <button type="button"
-                            libGameBtn variant="secondary"
-                            data-testid="colosseum-items-toggle"
-                            [attr.aria-pressed]="it.pending"
-                            [attr.aria-disabled]="(!it.available && !it.pending) || null"
-                            [disabled]="!!store.item() || store.hop() !== null"
-                            [attr.aria-describedby]="'colosseum-items-status'"
-                            (click)="toggleItem()">
-                            {{ t('story.colosseum.items.button', { keys: itemKeys() }) }}
-                        </button>
-                        <span id="colosseum-items-status" class="control" data-testid="colosseum-items-status" [attr.data-state]="it.pending ? 'pending' : 'open'">{{ itemsText() }}</span>
-                    }
-                    <!-- The 2D/3D view toggle, beside the control toggle (absent where the device cannot draw 3D). -->
-                    <app-colosseum-view-toggle />
-                    @if (receipt(); as r) {
-                        @if (!r.paid) {
-                            <span class="hearts" data-testid="colosseum-hearts">
-                                <span class="heart-icons" aria-hidden="true">{{ heartIcons(r.run.hearts) }}</span>
-                                {{ t('story.colosseum.hearts', { n: r.run.hearts, max: rules.hearts }) }}
-                            </span>
-                            <span class="money" data-testid="colosseum-purse">
-                                {{ t('story.colosseum.purse', { amount: fmt(r.run.purse) }) }}
-                            </span>
+                        @if (store.stage() === 'watching' && store.control(); as c) {
+                            <span class="control" data-testid="colosseum-control-status" [attr.data-state]="controlState()">{{ controlText() }}</span>
+                            @if (c.open || c.pilot) {
+                                <button type="button"
+                                    libGameBtn variant="secondary"
+                                    data-testid="colosseum-control-toggle"
+                                    [attr.aria-pressed]="!!c.pilot"
+                                    [disabled]="store.hop()?.phase === 'pick' && !c.pilot"
+                                    (click)="toggleControl()">
+                                    {{ t(c.pilot ? 'story.colosseum.control.release' : 'story.colosseum.control.take', { key: hotkeyName(controlAction) }) }}
+                                </button>
+                            }
                         }
-                    }
-                    <span class="money carried" data-testid="colosseum-carried">
-                        {{ t('story.colosseum.carried', { amount: fmt(run.money()) }) }}
-                    </span>
-                    <button type="button"
-                        #kitToggle
-                        libGameBtn variant="secondary"
-                        data-testid="colosseum-kit-toggle"
-                        aria-controls="colosseum-column"
-                        [attr.aria-pressed]="store.panel() === 'kit'"
-                        (click)="toggle('kit')">
-                        {{ t('story.colosseum.kit.hotkey', { key: hotkeyName(kitAction) }) }}
-                    </button>
-                    <button type="button"
-                        #logToggle
-                        libGameBtn variant="secondary"
-                        data-testid="colosseum-log-toggle"
-                        aria-controls="colosseum-column"
-                        [attr.aria-pressed]="store.panel() === 'log'"
-                        (click)="toggle('log')">
-                        {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
-                    </button>
-                    <button type="button"
-                        #howTo
-                        libGameBtn variant="secondary"
-                        data-testid="colosseum-how-to"
-                        aria-haspopup="dialog"
-                        [attr.aria-expanded]="manualOpen()"
-                        (click)="openHowTo()">
-                        {{ t('story.colosseum.howTo') }}
-                    </button>
-                    @if (store.stage() !== 'watching') {
-                        <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
-                            {{ t('story.colosseum.leave') }}
+                        @if (store.stage() === 'watching' && store.items(); as it) {
+                            <button type="button"
+                                libGameBtn variant="secondary"
+                                data-testid="colosseum-items-toggle"
+                                [attr.aria-pressed]="it.pending"
+                                [attr.aria-disabled]="(!it.available && !it.pending) || null"
+                                [disabled]="!!store.item() || store.hop() !== null"
+                                [attr.aria-describedby]="'colosseum-items-status'"
+                                (click)="toggleItem()">
+                                {{ t('story.colosseum.items.button', { keys: itemKeys() }) }}
+                            </button>
+                            <span id="colosseum-items-status" class="control" data-testid="colosseum-items-status" [attr.data-state]="it.pending ? 'pending' : 'open'">{{ itemsText() }}</span>
+                        }
+                        <!-- The 2D/3D view toggle, beside the control toggle (absent where the device cannot draw 3D). -->
+                        <app-colosseum-view-toggle />
+                        @if (receipt(); as r) {
+                            @if (!r.paid) {
+                                <span class="hearts" data-testid="colosseum-hearts">
+                                    <span class="heart-icons" aria-hidden="true">{{ heartIcons(r.run.hearts) }}</span>
+                                    {{ t('story.colosseum.hearts', { n: r.run.hearts, max: rules.hearts }) }}
+                                </span>
+                                <span class="money" data-testid="colosseum-purse">
+                                    {{ t('story.colosseum.purse', { amount: fmt(r.run.purse) }) }}
+                                </span>
+                            }
+                        }
+                        <span class="money carried" data-testid="colosseum-carried">
+                            {{ t('story.colosseum.carried', { amount: fmt(run.money()) }) }}
+                        </span>
+                        <button type="button"
+                            #kitToggle
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-kit-toggle"
+                            aria-controls="colosseum-column"
+                            [attr.aria-pressed]="store.panel() === 'kit'"
+                            (click)="toggle('kit')">
+                            {{ t('story.colosseum.kit.hotkey', { key: hotkeyName(kitAction) }) }}
                         </button>
-                    }
+                        <button type="button"
+                            #logToggle
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-log-toggle"
+                            aria-controls="colosseum-column"
+                            [attr.aria-pressed]="store.panel() === 'log'"
+                            (click)="toggle('log')">
+                            {{ t('story.colosseum.log.hotkey', { key: hotkeyName(logAction) }) }}
+                        </button>
+                        <button type="button"
+                            #howTo
+                            libGameBtn variant="secondary"
+                            data-testid="colosseum-how-to"
+                            aria-haspopup="dialog"
+                            [attr.aria-expanded]="manualOpen()"
+                            (click)="openHowTo()">
+                            {{ t('story.colosseum.howTo') }}
+                        </button>
+                        @if (store.stage() !== 'watching') {
+                            <button type="button" libGameBtn variant="secondary" data-testid="colosseum-leave" [disabled]="store.busy()" (click)="leave()">
+                                {{ t('story.colosseum.leave') }}
+                            </button>
+                        }
+                    </lib-game-scroll-strip>
                 </header>
 
                 @if (columnOpen()) {
@@ -364,6 +373,11 @@ const DEFEATED_ID = 'f:';
                 text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
                 -webkit-font-smoothing: none;
             }
+            /* One line, never wrapped and never squeezed: the items keep
+               their size, and when they outgrow the bar (every phone, and a
+               bout's full set on a desktop too) the strip scrolls sideways
+               with its paging arrows at the ends (owner 2026-11-06). Its
+               padding plus the bar's is the 16px / 12px inset the bar had. */
             .topbar {
                 position: absolute;
                 top: 8px;
@@ -371,11 +385,18 @@ const DEFEATED_ID = 'f:';
                 right: var(--edge);
                 height: 60px;
                 display: flex;
-                align-items: center;
-                gap: 18px;
-                padding: 0 12px 0 16px;
+                align-items: stretch;
+                padding: 0 4px 0 8px;
                 font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1;
+                white-space: nowrap;
+            }
+            .topbar-items {
+                flex: 1 1 auto;
+                --lib-game-scroll-strip-gap: 18px;
+                --lib-game-scroll-strip-padding: 8px;
+                --lib-game-scroll-strip-arrow-gap: 0px;
+                --lib-game-scroll-strip-arrow-width: 72px;
             }
             .topbar .lib-game-btn {
                 line-height: 1;
@@ -389,15 +410,8 @@ const DEFEATED_ID = 'f:';
                 border: 1px solid rgba(255, 255, 255, 0.35);
                 border-radius: 6px;
             }
-            .spacer {
-                flex: 1;
-            }
             .money.carried {
                 color: var(--pmd-gold, #f8d030);
-            }
-            .hearts {
-                flex: none;
-                white-space: nowrap;
             }
             .heart-icons {
                 color: #ff6b5e;
@@ -428,18 +442,7 @@ const DEFEATED_ID = 'f:';
                 color: var(--pmd-warn, #ffb347);
             }
             .control {
-                flex: 0 1 auto;
                 color: #c9d4e8;
-                white-space: nowrap;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                min-width: 0;
-            }
-            .topbar > .lib-game-btn,
-            .topbar > .money,
-            .topbar > .venue {
-                flex: none;
-                white-space: nowrap;
             }
             .control[data-state='pilot'] {
                 color: var(--pmd-gold, #f8d030);
