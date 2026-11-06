@@ -141,7 +141,8 @@ async function stageInPainting(
 ): Promise<StageActor | null> {
     if (!held.hasBackdrop) return null;
     let late = false;
-    const work = ctx.stage.spawn(member.species, ctx.waypoint('spawn'), { facing: member.facing }).then(actor => {
+    // On the painting, not the map: neither its ground nor its y-sort (`StageFooting`).
+    const work = ctx.stage.spawn(member.species, ctx.waypoint('spawn'), { facing: member.facing, footing: 'air' }).then(actor => {
         if (late && actor) ctx.stage.remove(actor);
         return late ? null : actor;
     });

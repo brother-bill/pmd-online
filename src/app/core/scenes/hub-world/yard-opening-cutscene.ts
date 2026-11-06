@@ -126,21 +126,26 @@ export async function playYardOpening(ctx: YardOpeningContext): Promise<void> {
 
     if (gummiTable) await director.panTo(gummiTable, 500);
 
-    // Depth 40 = the hub NPC layer, above the map's "Above Player" tiles.
+    // Sorted by their feet with the yard (`StageFooting`); the depth is what a
+    // stage without the map's sort would pin.
+    // At the notice and in the seats, exactly: nobody walks (`StageFooting`).
     const host = await stage.spawn(CAST.munchlax.species, notice, {
         facing: 'down',
         depth: 40,
+        footing: 'post',
     });
     const player = gummiSeat
         ? await stage.spawn(YARD_OPENING_SEATS['yard-gummi'].species, gummiSeat, {
               facing: gummiSeat.facing,
               depth: 40,
+              footing: 'post',
           })
         : null;
     const thinker = chessSeat
         ? await stage.spawn(YARD_OPENING_SEATS['yard-chess'].species, chessSeat, {
               facing: chessSeat.facing,
               depth: 40,
+              footing: 'post',
           })
         : null;
 

@@ -125,7 +125,8 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     const gate = ctx.waypoint('gate', 0, 24);
     ctx.playSfx('EVT_CH01_Transition');
     await director.flashWhite(1);
-    // Depth 40 = hub NPC layer (above the map's "Above Player" tiles)
+    // Sorted by their feet with the square (`StageFooting`); the depth is what a
+    // stage without the map's sort would pin.
     const leader = await stage.spawn(TEAM.alakazam.species, gate, { facing: 'down', depth: 40 });
     const muscle = await stage.spawn(
         TEAM.charizard.species,

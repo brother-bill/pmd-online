@@ -532,6 +532,44 @@ describe('hub menu — Team page', () => {
         key('Enter');
     }
 
+    // Owner, 2026-11-06: every button-like control activates on Space as on
+    // Enter. The cursor here is a value, so the menu answers both keys
+    // itself, by the button rule (LibKeyActivation).
+    it('confirms the cursor row on Space at its keyup, once however long it is held', async () => {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld) });
+        const root = fixture.nativeElement as HTMLElement;
+        const send = (type: 'keydown' | 'keyup', value: string, repeat = false) => {
+            const event = new KeyboardEvent(type, { key: value, repeat, cancelable: true });
+            if (type === 'keydown') fixture.componentInstance.onGlobalKeydown(event);
+            else fixture.componentInstance.onGlobalKeyup(event);
+            fixture.detectChanges();
+            return event;
+        };
+        try {
+            fixture.detectChanges();
+            send('keydown', 'Tab');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(root.querySelector('.menu-title')?.textContent ?? '').not.toContain('Rescue Team');
+            });
+            send('keydown', 'ArrowDown');
+            send('keydown', 'ArrowDown');
+            // The keydown is cancelled (no focused row's click, no scroll)
+            // and confirms nothing yet, nor do its repeats
+            expect(send('keydown', ' ').defaultPrevented).toBe(true);
+            send('keydown', ' ', true);
+            send('keydown', ' ', true);
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).not.toBe('story.hub_menu.team');
+            send('keyup', ' ');
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            // A keyup with no keydown of its own is no press
+            send('keyup', ' ');
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+        } finally {
+            fixture.destroy();
+        }
+    });
+
     it('lists the leader and the party, and opens a member\'s Status', async () => {
         const openDialog = vi.fn();
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog });

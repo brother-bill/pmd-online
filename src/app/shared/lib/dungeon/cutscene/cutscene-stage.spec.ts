@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
 import { CutsceneStage } from './cutscene-stage';
-import type { CutsceneAnimationDecl } from './cutscene-stage';
+import { stageGround } from './stage-ground';
+import type { StageGround } from './stage-ground';
+import type { CutsceneAnimationDecl, StageSort } from './cutscene-stage';
 import { PokemonSpriteManager } from '../dungeon-player/pokemon-sprite-manager';
 import type { PokemonLoaderService } from '../dungeon-player/pokemon-loader.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../../testing/phaser-scene.fake';
@@ -18,7 +20,7 @@ import type { FakePhaserScene } from '../../../../../testing/phaser-scene.fake';
 
 const MANIFEST_ANIMS = ['Idle', 'Walk', 'Attack', 'Hurt'];
 
-function makeStage(): {
+function makeStage(ground?: StageGround, sort?: StageSort): {
     fake: FakePhaserScene;
     stage: CutsceneStage;
     loadPokemon: ReturnType<typeof vi.fn>;
@@ -41,7 +43,7 @@ function makeStage(): {
         },
     );
     const loader = { loadPokemon } as unknown as PokemonLoaderService;
-    return { fake, stage: new CutsceneStage(fake.scene, loader), loadPokemon };
+    return { fake, stage: new CutsceneStage(fake.scene, loader, ground, sort), loadPokemon };
 }
 
 /** Pikachu — `getPMDSpriteInfo` resolves it to sprite id 0025. */
@@ -231,5 +233,109 @@ describe('CutsceneStage.actorFrames (ticket #3303, B3D-12)', () => {
         await stage.spawn(CAST, { x: 0, y: 0 });
         expect(stage.actorFrames().map(frame => frame.id)).toEqual(['3']);
         expect(first.cast.id).toBe('1');
+    });
+});
+
+describe('CutsceneStage footing on a stage with ground (owner report 2026-11-06)', () => {
+    /** 200×200, a wall across the middle (x 40..160, y 90..110), the player above it. */
+    const ground = () => stageGround({
+        width: 200,
+        height: 200,
+        colliders: [{ kind: 'rect', x: 40, y: 90, w: 120, h: 20 }],
+        home: { x: 100, y: 30 },
+    });
+    /** Every tween target point a walk asked for, in order. */
+    const walkedTo = (fake: FakePhaserScene) =>
+        fake.tweenCalls.filter(call => typeof call['x'] === 'number').map(call => ({ x: call['x'], y: call['y'] }));
+
+    it('spawns a walker beside the wall it was put in, and walks it round, not through', async () => {
+        const g = ground();
+        const { fake, stage } = makeStage(g);
+        const actor = (await stage.spawn(CAST, { x: 100, y: 96 }))!;
+        expect(g.standable(actor.position)).toBe(true);
+
+        stage.place(actor, { x: 100, y: 30 });
+        await actor.walkTo({ x: 100, y: 170 });
+        expect(actor.position).toEqual({ x: 100, y: 170 });
+        expect(walkedTo(fake).length).toBeGreaterThan(1);
+        let at = { x: 100, y: 30 };
+        for (const leg of walkedTo(fake) as { x: number; y: number }[]) {
+            expect(g.lineClear(at, leg)).toBe(true);
+            at = leg;
+        }
+    });
+
+    it('stands a post actor exactly where it is put, and walks it back onto that spot', async () => {
+        const g = ground();
+        const { stage } = makeStage(g);
+        const post = { x: 100, y: 96 };
+        const keeper = (await stage.spawn(CAST, post, { footing: 'post' }))!;
+        expect(keeper.position).toEqual(post);
+
+        const legs = keeper.legsTo({ x: 100, y: 170 });
+        expect(legs[0]).toEqual(g.nearest(post));
+        await keeper.walkTo({ x: 100, y: 170 });
+        await keeper.walkTo(post);
+        expect(keeper.position).toEqual(post);
+    });
+
+    it('flies an air actor straight over everything', async () => {
+        const { stage } = makeStage(ground());
+        const flier = (await stage.spawn(CAST, { x: 100, y: 96 }, { footing: 'air' }))!;
+        expect(flier.position).toEqual({ x: 100, y: 96 });
+        expect(flier.legsTo({ x: 100, y: 170 })).toEqual([{ x: 100, y: 170 }]);
+    });
+
+    it('leaves a stage without ground as it was: straight lines, spots as asked', async () => {
+        const { stage } = makeStage();
+        const actor = (await stage.spawn(CAST, { x: 100, y: 96 }))!;
+        expect(actor.position).toEqual({ x: 100, y: 96 });
+        expect(actor.legsTo({ x: 100, y: 170 })).toEqual([{ x: 100, y: 170 }]);
+    });
+});
+
+describe('CutsceneStage depth on a stage that sorts (owner report 2026-11-06)', () => {
+    /** The map's sort, as a spec sees it: depth = feet y / 10, shadow one notch under. */
+    const byFeet: StageSort = (sprite, shadow) => {
+        sprite.setDepth(sprite.y / 10);
+        shadow.setDepth(sprite.y / 10 - 0.001);
+    };
+
+    it('sorts a walker or a keeper by its feet every frame, its asked-for depth ignored, walks included', async () => {
+        const { fake, stage } = makeStage(undefined, byFeet);
+        const walker = (await stage.spawn(CAST, { x: 50, y: 100 }, { depth: 40 }))!;
+        const keeper = (await stage.spawn(CAST, { x: 80, y: 120 }, { depth: 40, footing: 'post' }))!;
+        expect(walker.sprite.depth).toBe(10);
+        expect(walker.shadow.depth).toBeCloseTo(9.999);
+        expect(keeper.sprite.depth).toBe(12);
+
+        // The fake completes a tween at once; the next frame re-sorts.
+        await walker.walkTo({ x: 50, y: 300 });
+        fake.fireSceneEvent('postupdate');
+        expect(walker.sprite.depth).toBe(30);
+    });
+
+    it('keeps an air actor at the depth it asked for (a flier, a set drawn over the map)', async () => {
+        const { fake, stage } = makeStage(undefined, byFeet);
+        const flier = (await stage.spawn(CAST, { x: 50, y: 100 }, { depth: 40, footing: 'air' }))!;
+        await flier.walkTo({ x: 50, y: 300 });
+        fake.fireSceneEvent('postupdate');
+        expect(flier.sprite.depth).toBe(40);
+    });
+
+    it('stops sorting an actor once it is struck', async () => {
+        const sort = vi.fn(byFeet);
+        const { fake, stage } = makeStage(undefined, sort);
+        const actor = (await stage.spawn(CAST, { x: 50, y: 100 }))!;
+        stage.remove(actor);
+        sort.mockClear();
+        fake.fireSceneEvent('postupdate');
+        expect(sort).not.toHaveBeenCalled();
+    });
+
+    it('pins the asked-for depth on a stage without a sort, as before', async () => {
+        const { stage } = makeStage();
+        const actor = (await stage.spawn(CAST, { x: 50, y: 100 }, { depth: 40 }))!;
+        expect(actor.sprite.depth).toBe(40);
     });
 });

@@ -6,6 +6,7 @@ import type { PokemonSpriteManager } from '../dungeon-player/pokemon-sprite-mana
 import { spriteVariantKey } from '../dungeon-player/sprite-variant';
 import type { SpriteVariant } from '../dungeon-player/sprite-variant';
 import { getPMDSpriteInfo } from '../../pokemon-data';
+import type { StageGround } from './stage-ground';
 
 /**
  * A world-pixel position on the cutscene stage.
@@ -15,9 +16,14 @@ import { getPMDSpriteInfo } from '../../pokemon-data';
  * grid tiles). When the map's structure changes, the waypoints move with
  * it and every script keeps working — that's the answer to "what happens
  * to authored walk targets when a new shop opens in the middle of the
- * hub." Cutscene walks are authored straight lines between waypoints and
- * deliberately ignore collision (classic cinematic staging); correctness
- * comes from anchoring the waypoints, not from pathfinding around them.
+ * hub."
+ *
+ * Anchoring is not enough on its own, though: an offset from an anchored
+ * point (`gate.x - 40`) can still land in a wall, and the straight line
+ * between two good points can still cross one (owner report 2026-11-06,
+ * Team Alakazam through the square's buildings). On a stage with ground
+ * (`StageGround`, every outdoor map's story stage) a walker's spots and
+ * walks keep to it; see `StageFooting`.
  */
 export interface StagePoint {
     x: number;
@@ -31,6 +37,41 @@ export function stageDirection(dx: number, dy: number): Direction8 {
     if (sy > 0) return sx < 0 ? 'down-left' : sx > 0 ? 'down-right' : 'down';
     return sx < 0 ? 'left' : 'right';
 }
+
+/**
+ * How an actor meets a stage's ground (`StageGround`). Nothing changes on a
+ * stage without one (a dungeon's, the beach's), where every walk is the
+ * straight line it always was.
+ *
+ * - `ground` (the default): a walker. Spawned on the nearest spot it can
+ *   stand on, and every walk goes round what is solid to the nearest spot
+ *   it can stand on at the far end.
+ * - `post`: stands exactly where it is put, which is somewhere the ground
+ *   may not reach: a keeper's post behind a counter, a seat at a table, a
+ *   Whiscash in his pond. A walk from there steps straight off the post onto
+ *   the nearest ground and routes on; a walk back to the post routes to the
+ *   ground beside it and steps on.
+ * - `air`: not on the map at all: a flier or a floater (Jirachi, a Shuppet
+ *   off a roof), or a cast set out on art drawn over the map (the guild's
+ *   interior, a painted backdrop). Spawned where asked, and its walks are
+ *   straight lines over everything.
+ *
+ * Depth follows from the same answer on a stage that sorts (`StageSort`,
+ * every outdoor map's): whoever stands ON the map (`ground`, `post`) sorts
+ * by feet with everything else standing there, so a walker passing behind a
+ * house is drawn behind it, and the `depth` a script asks for is ignored.
+ * Only an `air` actor keeps that depth. Pinned flat at 40 the cast drew over
+ * every roof it passed behind (owner report 2026-11-06), the same bug W8 took
+ * off the keepers ("behind from every side").
+ */
+export type StageFooting = 'ground' | 'post' | 'air';
+
+/**
+ * Puts a standing body and its shadow on their row by their feet: the map's
+ * own y-sort (`sortMonByFeet` on an outdoor map). A stage that has one runs
+ * it every frame for each actor standing on the map (`StageFooting`).
+ */
+export type StageSort = (sprite: Phaser.GameObjects.Sprite, shadow: Phaser.GameObjects.Sprite) => void;
 
 /**
  * Who a stage actor is, as `CutsceneStage.spawn` cast it: an id unique on
@@ -66,6 +107,8 @@ export class StageActor {
     direction: Direction8 = 'down';
     /** Walks under way: a walk left un-awaited may overlap the next one. */
     private walks = 0;
+    /** Stops the per-frame sort (`followFeet`), when one runs. */
+    private releaseSort?: () => void;
 
     constructor(
         private readonly scene: Scene,
@@ -76,6 +119,11 @@ export class StageActor {
         public walkSpeed = 72,
         /** Who it is; absent, an anonymous actor no other renderer keys on. */
         readonly cast: StageActorCast = { id: '', species: '', variant: {} },
+        /** The stage's ground, when it has one (`StageFooting`). */
+        private readonly ground?: StageGround,
+        readonly footing: StageFooting = 'ground',
+        /** Where a `post` actor was put: the one spot off the ground it walks back onto. */
+        readonly post?: StagePoint,
     ) {}
 
     /** Is a walk under way? */
@@ -105,31 +153,64 @@ export class StageActor {
         this.face(stageDirection(point.x - this.sprite.x, point.y - this.sprite.y));
     }
 
-    /** Walk in a straight line to the target; resolves on arrival. */
+    /**
+     * Walk to the target; resolves on arrival. A straight line, unless the
+     * stage has ground: then round whatever is solid, to the nearest spot
+     * the actor can stand on (`StageFooting`).
+     */
     async walkTo(target: StagePoint, speedPxPerSec = this.walkSpeed): Promise<void> {
-        const dx = target.x - this.sprite.x;
-        const dy = target.y - this.sprite.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance < 1) return;
-
-        this.direction = stageDirection(dx, dy);
-        this.driver.playWalk(this.direction);
+        const legs = this.legsTo(target);
+        if (legs.length === 0) return;
         this.walks += 1;
         try {
-            await new Promise<void>(resolve => {
-                this.scene.tweens.add({
-                    targets: [this.sprite, this.shadow],
-                    x: target.x,
-                    y: target.y,
-                    duration: (distance / speedPxPerSec) * 1000,
-                    ease: 'Linear',
-                    onComplete: () => resolve(),
-                });
-            });
+            for (const leg of legs) await this.walkLeg(leg, speedPxPerSec);
         } finally {
             this.walks -= 1;
         }
         this.driver.setIdle(this.direction);
+    }
+
+    /** The straight legs a walk to `target` takes (`walkTo`). Empty: already there. */
+    legsTo(target: StagePoint): StagePoint[] {
+        const from = this.position;
+        const ground = this.footing === 'air' ? undefined : this.ground;
+        let legs: StagePoint[];
+        if (!ground) {
+            legs = [{ x: target.x, y: target.y }];
+        } else if (this.post && Math.hypot(target.x - this.post.x, target.y - this.post.y) < 1) {
+            // Home to the post: to the ground beside it, then the step on.
+            legs = [...ground.route(from, this.post), { x: this.post.x, y: this.post.y }];
+        } else {
+            legs = ground.route(from, target);
+        }
+        const out: StagePoint[] = [];
+        let at = from;
+        for (const leg of legs) {
+            if (Math.hypot(leg.x - at.x, leg.y - at.y) < 1) continue;
+            out.push(leg);
+            at = leg;
+        }
+        return out;
+    }
+
+    /** One straight leg, facing along it. */
+    private async walkLeg(target: StagePoint, speedPxPerSec: number): Promise<void> {
+        const dx = target.x - this.sprite.x;
+        const dy = target.y - this.sprite.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < 1) return;
+        this.direction = stageDirection(dx, dy);
+        this.driver.playWalk(this.direction);
+        await new Promise<void>(resolve => {
+            this.scene.tweens.add({
+                targets: [this.sprite, this.shadow],
+                x: target.x,
+                y: target.y,
+                duration: (distance / speedPxPerSec) * 1000,
+                ease: 'Linear',
+                onComplete: () => resolve(),
+            });
+        });
     }
 
     /** Walk through several waypoints in order (facing updates per leg). */
@@ -168,7 +249,27 @@ export class StageActor {
         });
     }
 
+    /**
+     * Sort this actor by its feet every frame (`StageSort`), walks included:
+     * a body crossing a row changes places with what stands on it mid-step.
+     * Released when the actor is struck.
+     */
+    followFeet(sort: StageSort): void {
+        this.releaseSort?.();
+        const events = this.scene.events;
+        const tick = () => {
+            if (this.sprite.scene) sort(this.sprite, this.shadow);
+        };
+        events.on('postupdate', tick);
+        this.releaseSort = () => {
+            events.off('postupdate', tick);
+            this.releaseSort = undefined;
+        };
+        tick();
+    }
+
     destroy(): void {
+        this.releaseSort?.();
         this.sprite.destroy();
         this.shadow.destroy();
     }
@@ -219,6 +320,17 @@ export class CutsceneStage {
     constructor(
         private readonly scene: Scene,
         private readonly loader: PokemonLoaderService,
+        /**
+         * The map's ground, for an outdoor map's story stage
+         * (`DistrictScene.stageGround`): spots and walks keep to it
+         * (`StageFooting`). Absent: every walk is a straight line.
+         */
+        readonly ground?: StageGround,
+        /**
+         * The map's y-sort, for the same stage (`StageSort`): everyone
+         * standing on the map sorts with it. Absent: `depth` as asked.
+         */
+        private readonly sortByFeet?: StageSort,
     ) {}
 
     /**
@@ -272,6 +384,11 @@ export class CutsceneStage {
      * `opts.variant` is the actor's coat: `spriteVariantFor(castMember)` for
      * the player's own (a shiny hero is shiny in their story too), a peer's
      * `peerSpriteVariant` for a stand-in, absent for an NPC.
+     *
+     * `opts.footing` is how it meets the ground (`StageFooting`): a walker by
+     * default, so `at` moves to the nearest spot it can stand on when the
+     * stage has ground and `at` is in a wall. It also decides `opts.depth`:
+     * on a stage that sorts, only an `air` actor keeps it.
      */
     async spawn(
         species: string,
@@ -281,25 +398,55 @@ export class CutsceneStage {
             depth?: number;
             walkSpeed?: number;
             variant?: SpriteVariant;
+            footing?: StageFooting;
         } = {},
     ): Promise<StageActor | null> {
         const manager = await this.loadManager(species, opts.variant);
         if (!manager) return null;
 
+        const footing = opts.footing ?? 'ground';
+        const spot = this.spotFor(at, footing);
         const driver = new PMDAnimationDriver(this.scene, manager);
-        const { sprite, shadow } = driver.initSprites(at.x, at.y);
+        const { sprite, shadow } = driver.initSprites(spot.x, spot.y);
         driver.ensureAnimations();
         driver.setIdle(opts.facing ?? 'down');
-        if (opts.depth !== undefined) driver.pinDepth(opts.depth);
+        const sort = footing === 'air' ? undefined : this.sortByFeet;
+        if (opts.depth !== undefined && !sort) driver.pinDepth(opts.depth);
 
-        const actor = new StageActor(this.scene, driver, sprite, shadow, opts.walkSpeed, {
-            id: String(++this.lastId),
-            species,
-            variant: { ...opts.variant },
-        });
+        const actor = new StageActor(
+            this.scene,
+            driver,
+            sprite,
+            shadow,
+            opts.walkSpeed,
+            { id: String(++this.lastId), species, variant: { ...opts.variant } },
+            this.ground,
+            footing,
+            footing === 'post' ? { ...spot } : undefined,
+        );
         if (opts.facing) actor.direction = opts.facing;
+        if (sort) actor.followFeet(sort);
         this.actors.add(actor);
         return actor;
+    }
+
+    /**
+     * Where an actor of this footing stands when a script puts it at `at`:
+     * the nearest ground for a walker on a stage with ground, `at` itself
+     * otherwise. Also for a script that moves an actor between beats.
+     */
+    spotFor(at: StagePoint, footing: StageFooting = 'ground'): StagePoint {
+        return footing === 'ground' && this.ground ? this.ground.nearest(at) : { x: at.x, y: at.y };
+    }
+
+    /**
+     * Move an actor between beats, without a walk: onto `spotFor(at)` for
+     * its footing, so a walker set down in a wall lands beside it.
+     */
+    place(actor: StageActor, at: StagePoint): void {
+        const spot = this.spotFor(at, actor.footing);
+        actor.sprite.setPosition(spot.x, spot.y);
+        actor.shadow.setPosition(spot.x, spot.y);
     }
 
     /**

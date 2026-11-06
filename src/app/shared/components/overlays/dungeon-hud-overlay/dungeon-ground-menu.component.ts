@@ -22,6 +22,7 @@ import {
     LibGameMenuRowDirective,
     LibGamepadService,
     LibGamepadButton,
+    LibKeyActivation,
 } from '@singularity/ngx-ui';
 import type { LibGameMenuOption, LibGameMenuSelectEvent } from '@singularity/ngx-ui';
 import {
@@ -196,6 +197,7 @@ function groundRow(
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '(document:keydown)': 'onGlobalKeydown($event)',
+        '(document:keyup)': 'onGlobalKeyup($event)',
     },
     imports: [
         LibGameButtonDirective,
@@ -426,6 +428,12 @@ export class DungeonGroundMenuComponent {
     private readonly crashReports = inject(CrashReportService);
     private readonly sceneService = inject(SceneService);
     private readonly dialogService = inject(DialogService);
+    /**
+     * Enter/Space on a page whose cursor this menu keeps (not the list
+     * pages' listbox, whose rows are buttons): the button rule, Enter on
+     * keydown and Space on keyup, neither on auto-repeat.
+     */
+    private readonly activation = new LibKeyActivation();
     private readonly runService = inject(DungeonRunService);
     private readonly injector = inject(Injector);
     /**
@@ -1293,7 +1301,7 @@ export class DungeonGroundMenuComponent {
             case 'Enter':
             case ' ':
                 event.preventDefault();
-                this.confirmSelection();
+                if (this.activation.keydown(event)) this.confirmSelection();
                 break;
             case 'Escape':
             case 'Backspace':
@@ -1301,6 +1309,18 @@ export class DungeonGroundMenuComponent {
                 this.goBack();
                 break;
         }
+    }
+
+    /** A Space whose keydown the open menu took confirms on its keyup. */
+    onGlobalKeyup(event: KeyboardEvent): void {
+        if (event.key !== ' ') return;
+        if (this.menuState() === 'closed' || this.dialogService.hasOpenDialogs()) {
+            this.activation.cancel();
+            return;
+        }
+        if (!this.activation.keyup(event)) return;
+        event.preventDefault();
+        this.confirmSelection();
     }
 
     /**

@@ -88,21 +88,22 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     const interior = buildInterior(scene, camera);
     ctx.playGuildTheme();
 
-    // Stage the cast inside the set
+    // Stage the cast inside the set: a room drawn over the square, so the
+    // square's ground and y-sort are not theirs (`StageFooting` 'air').
     await stage.spawn(
         CLERK.species,
         { x: center.x - 44, y: center.y - 22 },
-        { facing: 'down', depth: INTERIOR_DEPTH + 10 },
+        { facing: 'down', depth: INTERIOR_DEPTH + 10, footing: 'air' },
     );
     await stage.spawn(
         script.cast.hero.species,
         { x: center.x - 8, y: center.y + 28 },
-        { facing: 'up', depth: INTERIOR_DEPTH + 10, variant: spriteVariantFor(script.cast.hero) },
+        { facing: 'up', depth: INTERIOR_DEPTH + 10, footing: 'air', variant: spriteVariantFor(script.cast.hero) },
     );
     await stage.spawn(
         script.cast.partner.species,
         { x: center.x + 18, y: center.y + 28 },
-        { facing: 'up', depth: INTERIOR_DEPTH + 10, variant: spriteVariantFor(script.cast.partner) },
+        { facing: 'up', depth: INTERIOR_DEPTH + 10, footing: 'air', variant: spriteVariantFor(script.cast.partner) },
     );
     scene.cameras.main.fadeIn(400, 0, 0, 0);
     await director.wait(500);
@@ -121,7 +122,7 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     const masterActor = await stage.spawn(
         GUILDMASTER.species,
         { x: center.x - 2, y: center.y - 34 },
-        { facing: 'down', depth: INTERIOR_DEPTH + 10 },
+        { facing: 'down', depth: INTERIOR_DEPTH + 10, footing: 'air' },
     );
     if (masterActor) await director.exclaim(masterActor.sprite);
     await ctx.say([master('story.act1.guild.master.1', 'Happy'), master('story.act1.guild.master.2')]);
