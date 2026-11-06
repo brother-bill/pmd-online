@@ -19,6 +19,11 @@ import type { CampWorld } from './camp-world';
  *   camp is exactly what it was, draw for draw. A piece is asked for only
  *   once a setting shows it (`applyGraphics`), so a row that hides it never
  *   fetches its file.
+ * - **One draw a kind.** Every piece of a kind stands as an instance of
+ *   one `InstancedMesh` per mesh of its model, over the library's own
+ *   geometry and material, so the Forest's 30 pieces are 15 draws (one a
+ *   kind, a Tripo file being one mesh), not 30. A hidden piece leaves its
+ *   kind's instances, and a kind with none shown draws nothing.
  * - **A model that stands takes its ground from the forest**
  *   (`keepOut`, `CampFoliage.setKeepOut`): the procedural trees, bushes,
  *   rocks, ferns and flowers under its footprint go, so the two never
@@ -158,18 +163,38 @@ export interface CampSceneryCounts {
     readonly placed: number;
     /** Pieces the setting draws, standing or not. */
     readonly shown: number;
-    /** Pieces standing as their model. */
+    /** Pieces whose kind's model is in, shown or not. */
     readonly models: number;
+    /** Kinds whose model is in: each draws once per mesh of its model, however many pieces stand it. */
+    readonly kinds: number;
 }
+
+/** One kind's pieces and the model they all draw: one instanced mesh per mesh of it. */
+interface KindDraw {
+    readonly slot: ModelId;
+    readonly pieces: readonly SceneryPlacement[];
+    readonly group: THREE.Group;
+    /** The library's clone, never in the scene: the file the instances draw (`releaseUnused` reads it). */
+    model: THREE.Object3D | null;
+    /** One a mesh of the model, each with that mesh's matrix in the model. */
+    meshes: { readonly mesh: THREE.InstancedMesh; readonly local: THREE.Matrix4 }[];
+    /** A setting has shown one of its pieces, so its model was asked for. */
+    asked: boolean;
+}
+
+const pieceMatrix = new THREE.Matrix4();
+const instanceMatrix = new THREE.Matrix4();
+const piecePosition = new THREE.Vector3();
+const pieceTurn = new THREE.Quaternion();
+const pieceScale = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
 export class CampScenery {
     readonly group = new THREE.Group();
-    /** Each piece's holder: placed, turned and scaled; its model, once in, is its child. */
-    private readonly holders = new Map<string, THREE.Group>();
-    /** The model standing in each piece, by piece id. */
-    private readonly standing = new Map<string, THREE.Object3D>();
-    /** Pieces a setting has shown, so asked for: a hidden one's file is never fetched. */
-    private readonly asked = new Set<string>();
+    /** Each kind's draw, by kind. */
+    private readonly kinds = new Map<SceneryKind, KindDraw>();
+    /** The pieces a setting shows now, by id. */
+    private readonly shown = new Set<string>();
     private disposed = false;
 
     constructor(
@@ -180,26 +205,27 @@ export class CampScenery {
     ) {
         this.group.name = 'camp-3d-scenery';
         for (const p of placements) {
-            const holder = new THREE.Group();
-            holder.name = `camp-3d-scenery:${p.id}`;
-            holder.position.set(p.x, p.y, p.z);
-            holder.rotation.y = p.yaw;
-            holder.scale.setScalar(p.scale);
-            holder.userData['scenery'] = p.id;
-            this.holders.set(p.id, holder);
-            this.group.add(holder);
+            let draw = this.kinds.get(p.kind);
+            if (!draw) {
+                const group = new THREE.Group();
+                group.name = `camp-3d-scenery:${p.kind}`;
+                draw = { slot: p.slot, pieces: [], group, model: null, meshes: [], asked: false };
+                this.kinds.set(p.kind, draw);
+                this.group.add(group);
+            }
+            (draw.pieces as SceneryPlacement[]).push(p);
         }
     }
 
-    /** Show each piece by its rank at a setting, asking for a piece's model the first time it shows. */
+    /** Show each piece by its rank at a setting, asking for a kind's model the first time one of its pieces shows. */
     applyGraphics(settings: Pick<GraphicsSettings, 'coverShare' | 'foliageDensity'>): void {
-        for (const p of this.placements) {
-            const holder = this.holders.get(p.id);
-            if (!holder) continue;
-            holder.visible = sceneryShown(p.rank, settings);
-            if (holder.visible && !this.asked.has(p.id)) {
-                this.asked.add(p.id);
-                void this.ask(p);
+        this.shown.clear();
+        for (const p of this.placements) if (sceneryShown(p.rank, settings)) this.shown.add(p.id);
+        for (const draw of this.kinds.values()) {
+            this.place(draw);
+            if (!draw.asked && draw.pieces.some(p => this.shown.has(p.id))) {
+                draw.asked = true;
+                void this.ask(draw);
             }
         }
     }
@@ -215,58 +241,91 @@ export class CampScenery {
         return this.shownStanding().map(p => ({ x: p.x, z: p.z, r: Math.max(p.hx, p.hz), y0: p.y, y1: p.y + p.height }));
     }
 
-    /** The models standing: what the library must not free (`releaseUnused`). */
+    /** The models standing, one a kind: what the library must not free (`releaseUnused`). */
     modelObjects(): readonly THREE.Object3D[] {
-        return [...this.standing.values()];
+        return [...this.kinds.values()].flatMap(draw => (draw.model ? [draw.model] : []));
     }
 
     counts(): CampSceneryCounts {
+        const standing = [...this.kinds.values()].filter(draw => draw.model);
         return {
             placed: this.placements.length,
-            shown: [...this.holders.values()].filter(holder => holder.visible).length,
-            models: this.standing.size,
+            shown: this.shown.size,
+            models: standing.reduce((sum, draw) => sum + draw.pieces.length, 0),
+            kinds: standing.length,
         };
     }
 
-    /** Ask again for every piece asked for so far (the video tier changed); each model stays until its new file is in. */
+    /** Ask again for every kind asked for so far (the video tier changed); each model stays until its new file is in. */
     reloadModels(): Promise<void> {
         if (this.disposed) return Promise.resolve();
-        return Promise.all(this.placements.filter(p => this.asked.has(p.id)).map(p => this.ask(p))).then(() => undefined);
+        return Promise.all([...this.kinds.values()].filter(draw => draw.asked).map(draw => this.ask(draw))).then(() => undefined);
     }
 
-    /** Take every model out (the library frees them) and drop the holders. */
+    /** Take every model out (the library frees its files) and free the instance buffers. */
     dispose(): void {
         if (this.disposed) return;
         this.disposed = true;
         this.group.removeFromParent();
-        for (const holder of this.holders.values()) holder.clear();
-        this.holders.clear();
-        this.standing.clear();
+        for (const draw of this.kinds.values()) {
+            for (const { mesh } of draw.meshes) mesh.dispose();
+            draw.group.clear();
+            draw.meshes = [];
+            draw.model = null;
+        }
+        this.kinds.clear();
+        this.shown.clear();
     }
 
     private shownStanding(): SceneryPlacement[] {
-        return this.placements.filter(p => this.standing.has(p.id) && this.holders.get(p.id)?.visible === true);
+        return this.placements.filter(p => this.shown.has(p.id) && this.kinds.get(p.kind)?.model);
     }
 
-    /** A piece's model, if its slot has one; nothing at all for a placeholder. */
-    private ask(p: SceneryPlacement): Promise<void> {
+    /** Write each shown piece of a kind into its instances: the piece's place, turn and scale over the mesh's own. */
+    private place(draw: KindDraw): void {
+        let n = 0;
+        for (const p of draw.pieces) {
+            if (!this.shown.has(p.id)) continue;
+            pieceTurn.setFromAxisAngle(UP, p.yaw);
+            pieceMatrix.compose(piecePosition.set(p.x, p.y, p.z), pieceTurn, pieceScale.setScalar(p.scale));
+            for (const { mesh, local } of draw.meshes) mesh.setMatrixAt(n, instanceMatrix.multiplyMatrices(pieceMatrix, local));
+            n++;
+        }
+        for (const { mesh } of draw.meshes) {
+            mesh.count = n;
+            mesh.visible = n > 0;
+            mesh.instanceMatrix.needsUpdate = true;
+            if (n > 0) mesh.computeBoundingSphere();
+        }
+    }
+
+    /** A kind's model, if its slot has one; nothing at all for a placeholder. */
+    private ask(draw: KindDraw): Promise<void> {
         const placeholder = new THREE.Object3D();
-        return this.models.load(p.slot, placeholder).then(
+        return this.models.load(draw.slot, placeholder).then(
             model => {
-                const holder = this.holders.get(p.id);
-                if (this.disposed || !holder || model === placeholder) return;
-                const current = this.standing.get(p.id);
+                if (this.disposed || model === placeholder) return;
                 const file: unknown = model.userData[MODEL_FILE];
-                if (current && file !== undefined && file === current.userData[MODEL_FILE]) return;
-                model.name = `camp-3d-model:${p.slot}`;
+                if (draw.model && file !== undefined && file === draw.model.userData[MODEL_FILE]) return;
+                model.updateMatrixWorld(true);
+                const root = model.matrixWorld.clone().invert();
+                const meshes: KindDraw['meshes'] = [];
                 model.traverse(child => {
-                    if (!(child as THREE.Mesh).isMesh) return;
-                    child.castShadow = true;
-                    child.receiveShadow = true;
+                    const source = child as THREE.Mesh;
+                    if (!source.isMesh) return;
+                    // The library's geometry and material, shared with every other placement of the file.
+                    const mesh = new THREE.InstancedMesh(source.geometry, source.material, draw.pieces.length);
+                    mesh.name = `camp-3d-model:${draw.slot}`;
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    meshes.push({ mesh, local: root.clone().multiply(source.matrixWorld) });
                 });
-                current?.removeFromParent();
-                holder.add(model);
-                this.standing.set(p.id, model);
+                for (const { mesh } of draw.meshes) mesh.dispose();
+                draw.group.clear();
+                for (const { mesh } of meshes) draw.group.add(mesh);
+                draw.meshes = meshes;
+                draw.model = model;
+                this.place(draw);
                 this.onChange();
             },
             () => undefined,

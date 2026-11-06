@@ -43,6 +43,9 @@ export class FakeCamp3dScene {
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
+    /** A probe's draw-rate ceiling, as the real scene keeps it (`Camp3dScene.pace`). */
+    readonly pace: Mock<(fps: number) => void> = vi.fn((fps: number) => { this.paceFps = fps > 0 ? fps : 0; });
+    private paceFps = 0;
     /** The GPU string the context tells: Auto's first input. A hardware GPU unless a spec says otherwise, so Auto benches as it does on a player's device. */
     readonly gpuRenderer: Mock<() => string> = vi.fn(() => this.gpu);
     readonly setReducedMotion: Mock<(on: boolean) => void> = vi.fn();
@@ -59,6 +62,9 @@ export class FakeCamp3dScene {
     currentLimits: GraphicsLimits = DEFAULT_GRAPHICS_LIMITS;
     modelStats = (): PmdModelLibraryStats => ({ tier: this.currentGraphics.modelTier, files: [] });
     frameCount = () => 7;
+    get paced(): boolean {
+        return this.paceFps > 0;
+    }
     cameraState = () => ({ x: 0, y: 4, z: 6 });
     counts = () => ({ actors: 1, actorsShown: 1 });
 

@@ -42,9 +42,11 @@ import EN from '../../public/i18n/en.json';
  *   link-drop       cone-nat, A's link down mid-session,     the party notices,
  *                   then back                                re-forms, seats agree
  *   link-drop-      the same, then: one live RTCPeerConnection per page.
- *   cleanup         A KNOWN PRODUCT GAP (`knownGap`, `test.fail`): the
- *                   old connection is never closed. The row turns red the
- *                   day that is fixed, so the mark comes off with the fix.
+ *   cleanup         A regression guard: until Trystero 0.26 the old
+ *                   connection was never closed, and this row carried
+ *                   `knownGap`. 0.26's shared peer destroys a peer it
+ *                   clears on close, so it passes. No row carries
+ *                   `knownGap` today; a new gap still takes one.
  *
  * `PMD_NETLAB_DEBUG=1` logs the pages' failed requests and the HTTP
  * bridge's upstream errors.
@@ -166,10 +168,6 @@ const ROWS: Row[] = [
         needs: ['userns', 'nft'],
         linkDrop: 'cleanup',
         expectPair: expectSrflx,
-        knownGap:
-            'Trystero 0.25.2 never closes a peer connection it gave up on: after a disconnect, shared-peer.mjs clears '
-            + 'the peer with destroyPeer:false, so the old RTCPeerConnection survives, reconnects when the link does, '
-            + 'and stays open beside the new one',
     },
 ];
 
@@ -421,7 +419,7 @@ test.describe('@network WebRTC network matrix', () => {
                 throw error;
             } finally {
                 // A link drop that went green says what it left behind too: whether the
-                // connection the party gave up on was closed is the known gap's question.
+                // connection the party gave up on was closed is what link-drop-cleanup guards.
                 if (row.linkDrop && !diag.reported) await reportState(diag, test.info(), 'end of row', false);
                 await Promise.all(players.map(player => player.browser.close()));
                 await topology.close();

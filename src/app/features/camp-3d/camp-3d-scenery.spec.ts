@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { readDistrictMap } from '../../core/scenes/district/district-map';
 import { BALANCE } from '../../shared/config/balance.config';
@@ -273,6 +273,13 @@ describe('sceneryShown', () => {
     });
 });
 
+/** One instance's matrix. */
+function instance(mesh: THREE.InstancedMesh, index: number): THREE.Matrix4 {
+    const matrix = new THREE.Matrix4();
+    mesh.getMatrixAt(index, matrix);
+    return matrix;
+}
+
 describe('CampScenery', () => {
     const world = campWorld(campTestField(), { yard: { id: EXTERIOR_ID, w: 6, h: 6, placed: [] }, yardOrigin: FLAT_YARD_ORIGIN });
     const placements = campSceneryPlacements([
@@ -310,7 +317,7 @@ describe('CampScenery', () => {
         expect(scenery.keepOut()).toEqual([]);
         expect(scenery.bounds()).toEqual([]);
         expect(changes).toBe(0);
-        expect(scenery.counts()).toEqual({ placed: 2, shown: 2, models: 0 });
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 2, models: 0, kinds: 0 });
     });
 
     it('stands a shipped model in its piece, takes its ground and tells the scene', async () => {
@@ -320,15 +327,73 @@ describe('CampScenery', () => {
         scenery.applyGraphics(graphicsPreset('high'));
         await settle();
         expect(changes).toBe(1);
-        expect(scenery.counts().models).toBe(1);
+        expect(scenery.counts()).toMatchObject({ models: 1, kinds: 1 });
         const [log] = placements;
         const [circle] = scenery.keepOut();
         expect(circle.x).toBeCloseTo(log.x);
         expect(circle.r).toBeCloseTo(Math.hypot(log.hx, log.hz) + CAMP_3D.scenery.keepOutPad);
-        const holder = scenery.group.getObjectByName('camp-3d-scenery:log')!;
-        expect(holder.position.y).toBeCloseTo(log.y);
-        expect(holder.children[0].name).toBe('camp-3d-model:scenery_log_fallen');
+        const mesh = scenery.group.getObjectByName('camp-3d-model:scenery_log_fallen') as THREE.InstancedMesh;
+        expect(mesh.isInstancedMesh).toBe(true);
+        expect([mesh.count, mesh.castShadow, mesh.receiveShadow]).toEqual([1, true, true]);
+        const at = new THREE.Vector3().setFromMatrixPosition(instance(mesh, 0));
+        expect(at.toArray().map(n => +n.toFixed(5))).toEqual([log.x, log.y, log.z].map(n => +n.toFixed(5)));
         expect(scenery.bounds()[0].y1).toBeCloseTo(log.y + log.height);
+    });
+
+    it('draws every piece of a kind as one instanced mesh a model mesh: one load, its pieces placed, turned and scaled', async () => {
+        const rocks = campSceneryPlacements([
+            { id: 'rock-a', kind: 'rock_mossy_a', x: 120, y: 120, yaw: 0, rank: 'hero' },
+            { id: 'rock-b', kind: 'rock_mossy_a', x: 200, y: 140, yaw: 90, scale: 0.5, rank: 'dressing' },
+            { id: 'rock-c', kind: 'rock_mossy_a', x: 160, y: 220, yaw: 0, rank: 'detail' },
+        ], world);
+        const asked: string[] = [];
+        const geometry = new THREE.BoxGeometry();
+        const material = new THREE.MeshStandardMaterial();
+        const models: Camp3dModelSource = {
+            load: id => {
+                asked.push(id);
+                // Two meshes, the second lifted inside the file, as a library clone stands its scene scaled and lifted.
+                const model = new THREE.Group();
+                const scene = new THREE.Group();
+                scene.scale.setScalar(2);
+                const lifted = new THREE.Mesh(geometry, material);
+                lifted.position.y = 0.5;
+                scene.add(new THREE.Mesh(geometry, material), lifted);
+                model.add(scene);
+                model.userData[MODEL_FILE] = id;
+                return Promise.resolve(model);
+            },
+        };
+        const scenery = new CampScenery(rocks, models);
+        scenery.applyGraphics(graphicsPreset('high'));
+        await settle();
+        expect(asked).toEqual(['scenery_rock_mossy_a']);
+        const meshes: THREE.InstancedMesh[] = [];
+        scenery.group.traverse(child => { if ((child as THREE.InstancedMesh).isInstancedMesh) meshes.push(child as THREE.InstancedMesh); });
+        expect(meshes.map(mesh => mesh.count)).toEqual([3, 3]);
+        // The library's geometry and material, never a copy.
+        expect(meshes.every(mesh => mesh.geometry === geometry && mesh.material === material)).toBe(true);
+        expect(scenery.counts()).toEqual({ placed: 3, shown: 3, models: 3, kinds: 1 });
+        // The second rock: a quarter turn, half the size, and the lifted mesh 0.5 × 2 × 0.5 over its centre.
+        const b = rocks[1];
+        const position = new THREE.Vector3();
+        const turn = new THREE.Quaternion();
+        const scale = new THREE.Vector3();
+        instance(meshes[1], 1).decompose(position, turn, scale);
+        expect(position.x).toBeCloseTo(b.x);
+        expect(position.y).toBeCloseTo(b.y + 0.5);
+        expect(position.z).toBeCloseTo(b.z);
+        expect(scale.x).toBeCloseTo(1);
+        expect(new THREE.Euler().setFromQuaternion(turn).y).toBeCloseTo(Math.PI / 2);
+        // Low hides the detail rock: it leaves the instances, and the rest close up.
+        scenery.applyGraphics(graphicsPreset('low'));
+        expect(meshes.map(mesh => mesh.count)).toEqual([2, 2]);
+        expect(new THREE.Vector3().setFromMatrixPosition(instance(meshes[0], 1)).x).toBeCloseTo(b.x);
+        expect(scenery.keepOut()).toHaveLength(2);
+        // None shown: the kind draws nothing at all.
+        scenery.applyGraphics(graphicsPreset('software'));
+        expect(meshes.map(mesh => [mesh.count, mesh.visible])).toEqual([[0, false], [0, false]]);
+        expect(asked).toHaveLength(1);
     });
 
     it('asks only for what a setting shows, and a hidden piece gives its ground back', async () => {
@@ -338,11 +403,11 @@ describe('CampScenery', () => {
         scenery.applyGraphics(graphicsPreset('software'));
         await settle();
         expect(asked).toEqual([]);
-        expect(scenery.counts()).toEqual({ placed: 2, shown: 0, models: 0 });
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 0, models: 0, kinds: 0 });
         scenery.applyGraphics(graphicsPreset('low'));
         await settle();
         expect(asked).toEqual(['scenery_log_fallen']);
-        expect(scenery.counts()).toEqual({ placed: 2, shown: 1, models: 1 });
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 1, models: 1, kinds: 1 });
         expect(scenery.keepOut()).toHaveLength(1);
         scenery.applyGraphics(graphicsPreset('high'));
         await settle();
@@ -350,7 +415,7 @@ describe('CampScenery', () => {
         expect(scenery.keepOut()).toHaveLength(2);
         // Back down: the fern stays loaded but hidden, and its ground goes back to the forest.
         scenery.applyGraphics(graphicsPreset('low'));
-        expect(scenery.counts()).toEqual({ placed: 2, shown: 1, models: 2 });
+        expect(scenery.counts()).toEqual({ placed: 2, shown: 1, models: 2, kinds: 2 });
         expect(scenery.keepOut()).toHaveLength(1);
         await scenery.reloadModels();
         expect(asked).toHaveLength(4);
@@ -363,6 +428,7 @@ describe('CampScenery', () => {
             load: (id, placeholder) => {
                 if (!shipped.has(id)) return Promise.resolve(placeholder);
                 const model = new THREE.Group();
+                model.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
                 model.userData[MODEL_FILE] = `${id}.${file}`;
                 return Promise.resolve(model);
             },
@@ -371,13 +437,21 @@ describe('CampScenery', () => {
         scenery.applyGraphics(graphicsPreset('high'));
         await settle();
         const first = scenery.modelObjects()[0];
+        const drawn = scenery.group.getObjectByName('camp-3d-model:scenery_log_fallen') as THREE.InstancedMesh;
         await scenery.reloadModels();
         expect(scenery.modelObjects()[0]).toBe(first);
+        expect(scenery.group.getObjectByName('camp-3d-model:scenery_log_fallen')).toBe(drawn);
         file = 'desktop';
+        const freed = vi.spyOn(drawn, 'dispose');
         await scenery.reloadModels();
         expect(scenery.modelObjects()[0]).not.toBe(first);
-        expect(first.parent).toBeNull();
         expect(scenery.modelObjects()).toHaveLength(1);
+        // The old instances leave and free their buffer; the new file's stand in the same place.
+        expect(drawn.parent).toBeNull();
+        expect(freed).toHaveBeenCalled();
+        const swapped = scenery.group.getObjectByName('camp-3d-model:scenery_log_fallen') as THREE.InstancedMesh;
+        expect(swapped).not.toBe(drawn);
+        expect(instance(swapped, 0).equals(instance(drawn, 0))).toBe(true);
     });
 
     it('ignores a model that lands after dispose', async () => {
