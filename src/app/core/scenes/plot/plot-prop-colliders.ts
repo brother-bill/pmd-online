@@ -1,11 +1,12 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cropOf } from '../../../shared/config/crops.config';
 import { isFlowerRow } from '../../../shared/config/flower-genetics';
-import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { WALKER_BODY_PX, walkerBodyBox } from '../../../shared/class/walker-body';
 import { CELL_PX } from '../../../shared/lib/home/furniture-draw';
+import { boxesOverlap, footprintBox, footprintSize } from '../../../shared/lib/home/placement';
 import type { PlacedItem } from '../../../shared/lib/home/placement';
 import type { ColliderSpec, MapPoint, MapRect } from '../district/district-map';
 import { houseSolidBox } from './base-ground';
@@ -86,13 +87,13 @@ export function houseColliderBoxes(
  * over, or one this build does not know.
  */
 export function yardPieceBox(
-    item: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot'>,
+    item: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
     origin: MapPoint,
     inset = BALANCE.plotPropColliders.pieceInsetPx,
 ): MapRect | null {
     const def = getFurnitureDef(item.furnitureId);
     if (!def || !isStandingPiece(def)) return null;
-    const { w, h } = rotatedFootprint(def, item.rot);
+    const { w, h } = footprintSize(def, item);
     const box = {
         x: origin.x + item.x * CELL_PX + inset,
         y: origin.y + item.y * CELL_PX + inset,
@@ -203,14 +204,15 @@ export function plotPropColliders(input: PlotPropColliderInput): PlotPropCollide
     };
 }
 
-/** Do two placements' rotated footprints share a cell? */
-function footprintsOverlap(a: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot'>, b: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot'>): boolean {
+/** Do two placements' footprint boxes share any area (touching edges do not)? */
+function footprintsOverlap(
+    a: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
+    b: Pick<PlacedItem, 'furnitureId' | 'x' | 'y' | 'rot' | 'heading'>,
+): boolean {
     const da = getFurnitureDef(a.furnitureId);
     const db = getFurnitureDef(b.furnitureId);
     if (!da || !db) return false;
-    const sa = rotatedFootprint(da, a.rot);
-    const sb = rotatedFootprint(db, b.rot);
-    return a.x < b.x + sb.w && b.x < a.x + sa.w && a.y < b.y + sb.h && b.y < a.y + sa.h;
+    return boxesOverlap(footprintBox(da, a), footprintBox(db, b));
 }
 
 /** Which routes are open: one flag per requirement, in a fixed order. */

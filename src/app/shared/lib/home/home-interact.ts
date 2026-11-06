@@ -1,11 +1,11 @@
 import { hashString } from '@singularity/pmd-contracts';
-import { getFurnitureDef, rotatedFootprint } from '../../config/furniture-registry';
+import { getFurnitureDef } from '../../config/furniture-registry';
 import type { FurnitureDef, InteractVerb } from '../../config/furniture-registry';
 import { CRAFT_STATIONS } from '../../config/craft-recipes.config';
 import type { CraftStationId } from '../../config/craft-recipes.config';
 import { MAX_ID_CHARS } from '../multiplayer/parse';
 import { asCrop, CROP_RIPE_STAGE } from './garden';
-import { cellKey, footprintCells } from './placement';
+import { cellKey, footprintBox, footprintCells } from './placement';
 import type { Cell, PlacedItem, RoomLayout } from './placement';
 
 /**
@@ -288,9 +288,12 @@ export function resolveHomeInteract(
  * game, so a seat needs no facing data of its own for this to read right.
  */
 export function seatCell(target: InteractTarget): Cell {
-    const footprint = rotatedFootprint(target.def, target.item.rot);
+    // The cell under the middle of the footprint's front edge, read off its
+    // box (doc 73 §5, H1): on whole tiles that is the middle column's front
+    // row, and off them it is still a cell the footprint covers.
+    const box = footprintBox(target.def, target.item);
     return {
-        x: target.item.x + Math.floor(footprint.w / 2),
-        y: target.item.y + footprint.h - 1,
+        x: Math.floor(box.x + box.w / 2),
+        y: Math.ceil(box.y + box.h) - 1,
     };
 }

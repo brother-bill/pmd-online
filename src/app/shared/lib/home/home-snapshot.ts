@@ -3,6 +3,7 @@ import type { FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
+import type { FurnitureDef } from '../../config/furniture-registry';
 import { sanitizeBaseTerrain } from '../../config/terrain-registry';
 import type { BaseTerrainId } from '../../config/terrain-registry';
 import { sanitizeHouseId } from '../../config/house-registry';
@@ -12,6 +13,7 @@ import type { SwatchRef } from '../../config/swatch-registry';
 import { RANK_TIERS } from '../../config/rank.config';
 import { sanitizeFlowerState } from './garden';
 import { EXTERIOR_ID } from './placement';
+import { headingPose, placementCoord } from './placement-pose';
 import { DEFAULT_TEAM_NAME, TEAM_NAME_MAX_LENGTH } from '../team/team-name';
 import type { PlacedItem, RoomLayout } from './placement';
 
@@ -167,6 +169,12 @@ function sanitizeSwatch(value: unknown): SwatchRef | undefined {
  * One placed piece. A row survives only if the piece EXISTS in this build's
  * registry and sits inside the room: a peer cannot make us look up art we
  * do not have, and cannot park a sofa at (9e99, -4).
+ *
+ * Its pose is read by `placement-pose.ts` (doc 73 §5, H1): the anchor on the
+ * 1/16-tile quantum (a garden piece on its cell), and a `heading`, when the
+ * row has one, wrapped onto 1° with `rot` written from it. A row with no
+ * heading keeps today's rule: `rot` is a whole quarter-turn the piece has,
+ * or its authored front.
  */
 export function sanitizePlaced(value: unknown, room: { w: number; h: number }): PlacedItem | null {
     if (typeof value !== 'object' || value === null) return null;
@@ -174,10 +182,11 @@ export function sanitizePlaced(value: unknown, room: { w: number; h: number }): 
     const def = getFurnitureDef(str(raw['furnitureId'], 64));
     if (!def) return null;
 
-    const x = int(raw['x'], -1);
-    const y = int(raw['y'], -1);
+    const x = coord(def, raw['x']);
+    const y = coord(def, raw['y']);
     if (x < 0 || y < 0 || x >= room.w || y >= room.h) return null;
 
+    const turned = headingPose(def, raw['heading']);
     const rot = int(raw['rot'], 0);
     // Per-instance state (doc 31 §2.1, D4). Clamped, never trusted: an
     // unparseable genotype, a stage outside the union or a day key that is
@@ -194,10 +203,16 @@ export function sanitizePlaced(value: unknown, room: { w: number; h: number }): 
         // The LAYER is the registry's, never the sender's: layer decides
         // depth and walkability, so letting a peer claim `layer: 'rug'` for
         // a bookshelf would let them draw a floor you can walk through.
-        rot: (rot >= 0 && rot < def.rotations ? rot : 0) as 0 | 1 | 2 | 3,
+        rot: turned ? turned.rot : (rot >= 0 && rot < def.rotations ? rot : 0) as 0 | 1 | 2 | 3,
+        ...(turned ? { heading: turned.heading } : {}),
         layer: def.layer,
         ...(state ? { state } : {}),
     };
+}
+
+/** A stored coordinate on the placement quantum, or -1 (outside every room) for junk. */
+function coord(def: FurnitureDef, value: unknown): number {
+    return typeof value === 'number' && Number.isFinite(value) ? placementCoord(def, value) : -1;
 }
 
 function sanitizeRoom(value: unknown, index: number): RoomLayout | null {
