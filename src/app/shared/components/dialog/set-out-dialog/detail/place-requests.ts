@@ -9,6 +9,12 @@ import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
  * row each with its state in words. Pure; the dialog feeds it the day's
  * seeded board (`generateDailyBoard` on the server game day, the board's own
  * offline fallback) and the save's mission docs.
+ *
+ * The counts also carry the place's open story quests (`availableStoryQuests`,
+ * the ones not yet taken): a story mission is a request too (owner
+ * 2026-11-06), counted apart so the row chips and the map say which is which.
+ * A story quest once taken is a mission doc like any other, so it is counted
+ * as taken, never twice.
  */
 
 /** Where a request stands. The word says it; the colour only adds. */
@@ -36,10 +42,17 @@ export interface PlaceMissionDoc {
 }
 
 export interface PlaceRequestCounts {
+    /** Story quests open here and not yet taken. */
+    readonly story: number;
     /** Untaken notices on today's board. */
     readonly board: number;
     /** Missions taken and not yet handed in. */
     readonly taken: number;
+}
+
+/** A story quest, as far as the counts read it (`StoryQuestDef`). */
+export interface PlaceStoryQuest {
+    readonly mission: { readonly dungeonId: string };
 }
 
 function itemName(id: string | undefined): string {
@@ -116,25 +129,64 @@ export function placeRequests(
     ];
 }
 
-/** dungeonId → how many requests concern it: the row chips and the "with notices" filter. */
+/** dungeonId → how many requests concern it: the row chips, the map pins and the "Has requests" filter. */
 export function requestCounts(
     board: readonly Mission[],
     docs: readonly PlaceMissionDoc[],
+    storyQuests: readonly PlaceStoryQuest[] = [],
 ): ReadonlyMap<string, PlaceRequestCounts> {
     const spoken = spokenForIds(docs);
-    const out = new Map<string, { board: number; taken: number }>();
-    const bump = (id: string, field: 'board' | 'taken'): void => {
-        const entry = out.get(id) ?? { board: 0, taken: 0 };
+    const out = new Map<string, { story: number; board: number; taken: number }>();
+    const bump = (id: string, field: keyof PlaceRequestCounts): void => {
+        const entry = out.get(id) ?? { story: 0, board: 0, taken: 0 };
         entry[field]++;
         out.set(id, entry);
     };
+    for (const quest of storyQuests) bump(quest.mission.dungeonId, 'story');
     for (const { mission } of takenMissions(docs)) bump(mission.dungeonId, 'taken');
     for (const mission of board) if (!spoken.has(mission.id)) bump(mission.dungeonId, 'board');
     return out;
 }
 
-/** The filter's test: the place has a notice on the board or a request taken. */
+function total(entry: PlaceRequestCounts | undefined): number {
+    return entry ? entry.story + entry.board + entry.taken : 0;
+}
+
+/** The filter's test: the place has a story quest open, a notice on the board or a request taken. */
 export function hasNotices(counts: ReadonlyMap<string, PlaceRequestCounts>, dungeonId: string): boolean {
-    const entry = counts.get(dungeonId);
-    return !!entry && entry.board + entry.taken > 0;
+    return total(counts.get(dungeonId)) > 0;
+}
+
+/**
+ * One map node's requests: the sum over its places the player can enter
+ * (a shut place's request is not one they can act on, as the list's filter
+ * has it). Null when there are none, so the map draws no pin.
+ */
+export function regionRequestCounts(
+    counts: ReadonlyMap<string, PlaceRequestCounts>,
+    dungeonIds: readonly string[],
+    isUnlocked: (dungeonId: string) => boolean,
+): PlaceRequestCounts | null {
+    const sum = { story: 0, board: 0, taken: 0 };
+    for (const id of dungeonIds) {
+        const entry = counts.get(id);
+        if (!entry || !isUnlocked(id)) continue;
+        sum.story += entry.story;
+        sum.board += entry.board;
+        sum.taken += entry.taken;
+    }
+    return total(sum) > 0 ? sum : null;
+}
+
+/**
+ * The counts in words, story first ("1 story quest(s), 2 on the board"):
+ * a map node's accessible name says what its pins draw. '' for none.
+ */
+export function requestCountsSpoken(t: GateTranslate, counts: PlaceRequestCounts | null | undefined): string {
+    if (!counts) return '';
+    const parts: string[] = [];
+    if (counts.story > 0) parts.push(t('set_out.row.story', { count: counts.story }));
+    if (counts.board > 0) parts.push(t('set_out.row.board', { count: counts.board }));
+    if (counts.taken > 0) parts.push(t('set_out.row.taken', { count: counts.taken }));
+    return parts.join(', ');
 }

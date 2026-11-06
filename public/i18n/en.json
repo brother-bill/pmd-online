@@ -340,6 +340,7 @@
             "taken": "{{count}} taken",
             "locked": "Locked",
             "beacon": "Story waits",
+            "story": "{{count}} story quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
             "optional": "Optional",
@@ -448,6 +449,7 @@
         "requests": {
             "heading": "Requests for this place",
             "none": "No requests for this place today.",
+            "none_board": "No board notices for this place today.",
             "detail": "B{{floor}}F · difficulty {{stars}}",
             "state": {
                 "taken": "Taken",
@@ -484,6 +486,7 @@
         "list": "World map, {{total}} places",
         "loading": "Loading the map…",
         "node_name": ", {{name}}. {{details}}",
+        "node_requests": "Requests here: {{requests}}",
         "short": {
             "pit": "Pit",
             "raid": "Raid"
