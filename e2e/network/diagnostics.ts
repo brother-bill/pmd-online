@@ -10,7 +10,9 @@ import type { Browser, Page, TestInfo } from '@playwright/test';
  * - Every RTCPeerConnection's state changes and `close()` calls, recorded in
  *   the page on the same wall clock (`recordConnectionStates`), so the
  *   timeline and the connections line up: whether the connection the party
- *   gave up on was ever closed is `link-drop-cleanup`'s known gap.
+ *   gave up on was ever closed is what `link-drop-cleanup` guards (a known
+ *   gap until Trystero 0.26's shared peer began destroying a peer it clears
+ *   on close; no row carries `knownGap` today).
  * - When a row fails or times out: each page's connections and selected
  *   pairs, the party's event log (`__pmdTestApi.mpLog()`, its system
  *   entries), and the full error text. The whole of it is also attached to

@@ -716,8 +716,9 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     type and that the party works (seats sync). Rows: same LAN, cone NAT,
     symmetric NAT, UDP blocked (TURN over TCP), 150 ms RTT, 2% and 10%
     loss, and a link drop. A row the app cannot pass today carries
-    `knownGap` (`test.fail`); today that is `link-drop-cleanup`, because
-    Trystero never closes a connection it gave up on. It needs unprivileged
+    `knownGap` (`test.fail`), and no row does today: `link-drop-cleanup`
+    did until Trystero 0.26, whose shared peer destroys a peer it clears
+    on close, and is now a regression guard. It needs unprivileged
     user namespaces and, for the degraded rows, `sch_netem`. Where either
     is missing a row fails with the reason and never skips. The
     nightly workflow `e2e-network-nightly.yml` runs it; the deploy gate
