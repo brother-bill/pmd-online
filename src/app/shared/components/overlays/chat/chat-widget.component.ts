@@ -1030,7 +1030,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 .chat-panel, .chat-panel.with-keyboard {
                     top: calc(
                         100vw / var(--pmd-game-aspect, 1.78) +
-                            var(--pmd-touch-shoulder-h, 62px) + 8px
+                            var(--pmd-touch-shoulder-h, 64px) + 8px
                     );
                     left: 8px;
                     right: 8px;
@@ -1038,7 +1038,7 @@ const LOG_STICK_EPSILON_PX = 24;
                     width: auto;
                     max-height: calc(
                         100dvh - 100vw / var(--pmd-game-aspect, 1.78) -
-                            var(--pmd-touch-shoulder-h, 62px) - 16px -
+                            var(--pmd-touch-shoulder-h, 64px) - 16px -
                             env(safe-area-inset-bottom)
                     );
                 }

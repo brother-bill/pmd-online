@@ -48,7 +48,7 @@
     --color-surface: #000000;
     --color-on-surface: #00ff00;
 
-    // The height the portrait touch deck's shoulder row (L / START / R)
+    // The height the portrait touch deck's shoulder row (L / ! / START / R)
     // occupies, measured from the top of the deck — i.e. from the bottom of
     // the canvas at `100vw / var(--pmd-game-aspect)`.
     //
@@ -61,10 +61,11 @@
     // dungeon run there was no way to open the move wheel or the menu at all.
     // One number, read by both, keeps the log below the buttons.
     //
-    // 62px = the deck's 10px top padding + the 42px pill + 10px of clearance.
+    // 64px = the deck's 10px top padding + the 44px pill (the touch-target
+    // floor) + 10px of clearance.
     // Change it here and the pills and the log move together; change it in
     // either component alone and they overlap again.
-    --pmd-touch-shoulder-h: 62px;
+    --pmd-touch-shoulder-h: 64px;
 
     // Pokémon gold accents — the ONLY source for the gold highlight family.
     // Components must use these vars, never the literals.

@@ -61,6 +61,18 @@ import {
             >
                 L
             </button>
+            <!-- Select left, Start right, as on a real controller (owner
+                 2026-11-06): ! is the pad's SELECT (the issue report,
+                 input-bindings.config.ts). DOM order is the visual order
+                 in portrait, so Tab walks L, !, START, R. -->
+            <button
+                type="button"
+                class="pill report"
+                [attr.aria-label]="reportLabel()"
+                [title]="reportLabel()"
+                (touchstart)="$event.stopPropagation()"
+                (click)="reports.open()"
+            ><span aria-hidden="true">!</span></button>
             <button
                 type="button"
                 class="pill start"
@@ -72,14 +84,6 @@ import {
             >
                 START
             </button>
-            <button
-                type="button"
-                class="pill report"
-                [attr.aria-label]="reportLabel()"
-                [title]="reportLabel()"
-                (touchstart)="$event.stopPropagation()"
-                (click)="reports.open()"
-            ><span aria-hidden="true">!</span></button>
             <button
                 type="button"
                 class="pill shoulder-r"
@@ -181,9 +185,10 @@ import {
                 border-color: rgba(255, 255, 255, 0.7);
             }
 
+            /* 44px: the touch-target floor, in both orientations */
             .pill {
                 border-radius: 999px;
-                height: 42px;
+                height: 44px;
                 min-width: 72px;
                 font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
                 letter-spacing: 0.08em;
@@ -262,13 +267,13 @@ import {
                    (a shared grid min-content overflowed at 412px) */
                 /* The band --pmd-touch-shoulder-h reserves. The chat log
                    docks under the canvas with position: fixed and would
-                   otherwise land on these three buttons — read that token's
+                   otherwise land on these four buttons — read that token's
                    comment before changing this height. */
                 .top-row {
                     display: flex;
                     justify-content: space-between;
                     align-items: center;
-                    min-height: var(--pmd-touch-shoulder-h, 62px);
+                    min-height: var(--pmd-touch-shoulder-h, 64px);
                 }
 
                 .start { min-width: 72px; }
@@ -342,8 +347,9 @@ import {
                     --edge-b: calc(24px + env(safe-area-inset-bottom));
                 }
 
-                /* The bottom-left of the screen, short of the centred START
-                   pill. The zone itself takes no touches here — it sits over
+                /* The bottom-left of the screen, short of the ! pill left of
+                   the centred START (its left edge is 50vw - 94px; 8px
+                   clear). The zone itself takes no touches here — it sits over
                    live game and any DOM UI drawn on it — so onPointerDown
                    claims a touch in this box only when it lands on the bare
                    canvas (or on the resting base). L sits inside it and
@@ -351,7 +357,7 @@ import {
                 .stick-zone {
                     left: 0;
                     bottom: 0;
-                    width: 40vw;
+                    width: min(40vw, calc(50vw - 102px));
                     height: 70vh;
                     pointer-events: none;
                     --stick-size: clamp(110px, 22vh, 150px);
@@ -378,9 +384,11 @@ import {
                     bottom: calc(var(--edge-b) + 3 * clamp(48px, 10vh, 64px) + 22px);
                 }
 
+                /* Select left, Start right: ! ends 8px short of START's
+                   left edge (START is 84px wide, centred) */
                 .report {
                     position: fixed;
-                    left: calc(50% + 50px);
+                    right: calc(50% + 50px);
                     bottom: calc(8px + env(safe-area-inset-bottom));
                     opacity: 1;
                 }
@@ -390,7 +398,6 @@ import {
                     left: 50%;
                     transform: translateX(-50%);
                     bottom: calc(8px + env(safe-area-inset-bottom));
-                    height: 34px;
                     min-width: 84px;
                     font-size: max(10px, calc(10px * var(--ui-magnification, 3)));
                 }
