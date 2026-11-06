@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import type { RxStorage, RxStorageInstanceCreationParams } from 'rxdb';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -13,12 +14,17 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * reached the crash reporter on its own and the player was told nothing,
  * while their progress silently stopped being kept.
  *
- * What it does instead: the first such error marks the save closed
- * (`closedAt`), `CrashReportService` sends that one and drops the rest, the
- * guarded save writes (`DatabaseService.withSaveMutation`) stop starting,
- * and `SaveDatabaseFailureHostService` asks the player, once, to reload.
- * Reloading reopens the database; what was kept is whatever was written
- * before `closedAt`.
+ * What it does instead: `CrashReportService.reportSaveClosed` marks the save
+ * closed (`closedAt`) on whichever comes first, Dexie saying its connection
+ * went (`watchSaveConnection`: `versionchange` or `close`) or a write
+ * failing with the error. That is reported ONCE, as a degradation
+ * (`SAVE_CLOSED_REPORT`), and the failures after it go to devtools only.
+ * From then on no write reaches the storage at all (`closedSaveGuard`; the
+ * guarded save writes, `DatabaseService.withSaveMutation`, do not even
+ * start), and `SaveDatabaseFailureHostService` puts up a prompt whose only
+ * way out is Reload (PMD-ONLINE-5 and -8: the game carried on and the
+ * progress was silently lost). Reloading reopens the database; what was
+ * kept is whatever was written before `closedAt`.
  */
 @Injectable({ providedIn: 'root' })
 export class SaveDatabaseClosedService {
@@ -31,18 +37,76 @@ export class SaveDatabaseClosedService {
         return this._closedAt() !== null;
     }
 
-    /**
-     * Look at an error on its way to the crash reporter. Returns `'first'`
-     * for the error that closed the save (still worth one report),
-     * `'again'` for every later one (already reported, already on screen),
-     * and `'other'` for anything else.
-     */
-    note(error: unknown, now: number = Date.now()): 'first' | 'again' | 'other' {
-        if (!isDatabaseClosedError(error)) return 'other';
-        if (this._closedAt() !== null) return 'again';
+    /** Mark the save closed. True the first time, false when it already was. */
+    markClosed(now: number = Date.now()): boolean {
+        if (this._closedAt() !== null) return false;
         this._closedAt.set(now);
-        return 'first';
+        return true;
     }
+}
+
+/** How the tab learnt the save had closed. */
+export type SaveClosedVia = 'write' | 'versionchange' | 'close';
+
+/**
+ * The one report a closed save sends, whichever way it was found: a
+ * degradation (`CrashReportService.captureDegradation`), not an error. The
+ * game copes with it by asking for the reload.
+ */
+export const SAVE_CLOSED_REPORT = { where: 'save/closed', message: 'Save database closed under the tab' } as const;
+
+/** The two events of a Dexie connection that mean it is going away (`Dexie.on`). */
+export interface SaveConnectionEvents {
+    on(event: 'versionchange', listener: () => void): void;
+    on(event: 'close', listener: () => void): void;
+}
+
+/**
+ * Listen for the save's IndexedDB connection being taken away from the tab,
+ * so the prompt does not wait for the next write to find out. Called from
+ * the Dexie storage's `onCreate`, once per collection database.
+ *
+ * - `versionchange`: another tab is deleting or upgrading this database (a
+ *   newer build's migration removes the old version's), and Dexie's own
+ *   handler closes the connection to let it.
+ * - `close`: the browser closed it (site data cleared, storage evicted).
+ *
+ * Neither fires for a `close()` this tab makes itself, nor for one already
+ * closed; `DatabaseService` still ignores both while no save is open (the
+ * open's own migrations, a recreate).
+ */
+export function watchSaveConnection(db: SaveConnectionEvents, closed: (via: SaveClosedVia) => void): void {
+    db.on('versionchange', () => closed('versionchange'));
+    db.on('close', () => closed('close'));
+}
+
+/** What a write gets once the save is known closed. Dexie's own message, so `isDatabaseClosedError` knows it. */
+export class SaveNotWrittenError extends Error {
+    constructor() {
+        super('Database has been closed: the save closed under the tab, so this write was not attempted');
+        this.name = 'SaveNotWrittenError';
+    }
+}
+
+/**
+ * `storage`, with every `bulkWrite` refused once `isClosed()` is true,
+ * before it reaches IndexedDB. Every RxDB write, guarded or not, is a
+ * `bulkWrite` (the same seam RxDB's own validation wrapper uses), so this is
+ * the one place that can say no write is attempted on a closed save.
+ */
+export function closedSaveGuard<Internals, Options>(
+    storage: RxStorage<Internals, Options>,
+    isClosed: () => boolean,
+): RxStorage<Internals, Options> {
+    return Object.assign({}, storage, {
+        async createStorageInstance<RxDocType>(params: RxStorageInstanceCreationParams<RxDocType, Options>) {
+            const instance = await storage.createStorageInstance(params);
+            const bulkWrite = instance.bulkWrite.bind(instance);
+            instance.bulkWrite = (rows, context) =>
+                isClosed() ? Promise.reject(new SaveNotWrittenError()) : bulkWrite(rows, context);
+            return instance;
+        },
+    });
 }
 
 /** Dexie's own message for it, and RxDB's for a storage instance it already closed. */

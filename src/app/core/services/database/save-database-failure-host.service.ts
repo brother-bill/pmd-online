@@ -22,12 +22,12 @@ import { SaveDatabaseFailureDialogComponent } from '../../../shared/components/d
  * that could not open either) and reports that one itself.
  *
  * It also puts the save CLOSING under a running tab on screen
- * (`SaveDatabaseClosedService`, #3123): one prompt, focus on Reload, saying
- * from what time progress was not kept. Nothing can be flushed first: the
- * server save is built by reading the same closed database, so the honest
- * thing is to say so and offer the reload that reopens it. Declining leaves
- * the game running with nothing being saved, which the prompt says too; it
- * is not asked again this session.
+ * (`SaveDatabaseClosedService`, #3123): one prompt, saying from what time
+ * progress was not kept, whose only answer is Reload. Nothing can be flushed
+ * first: the server save is built by reading the same closed database, so
+ * the honest thing is to say so and reload, which reopens it. It cannot be
+ * dismissed (no X, B and Escape do nothing): playing on behind it would only
+ * be more progress lost, which is how PMD-ONLINE-5 and -8 went unnoticed.
  */
 @Injectable({ providedIn: 'root' })
 export class SaveDatabaseFailureHostService {
@@ -69,15 +69,20 @@ export class SaveDatabaseFailureHostService {
         // translations, and is the one a broken boot depends on.
         const translate = this.injector.get(TranslateService);
         const t = (key: string, params?: Record<string, string>) => String(translate.instant(key, params));
-        const reload = await this.dialogs.confirm({
-            title: t('save_closed.title'),
-            body: t('save_closed.body', { time }),
-            note: t('save_closed.note'),
-            confirmLabel: t('save_closed.reload'),
-            cancelLabel: t('save_closed.later'),
-            defaultTo: 'confirm',
-        });
-        if (reload) this.reloadPage();
+        // `confirm` opens with `disableClose`, and a notice has no second
+        // answer, so Reload is the one way out. Closed any other way (a
+        // scene handoff's `closeAll`), it opens again.
+        const prompt = () =>
+            this.dialogs.confirm({
+                title: t('save_closed.title'),
+                body: t('save_closed.body', { time }),
+                note: t('save_closed.note', { time }),
+                confirmLabel: t('save_closed.reload'),
+                notice: true,
+            });
+        let reload = false;
+        while (!reload) reload = await prompt();
+        this.reloadPage();
     }
 
     private show(failure: SaveDatabaseOpenError): void {
