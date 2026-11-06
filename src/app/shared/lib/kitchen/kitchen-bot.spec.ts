@@ -1,6 +1,7 @@
 import { botWonCheckpoint } from './kitchen-bot';
 import type { KitchenSetup } from './kitchen-machine';
 import { initKitchen } from './kitchen-machine';
+import type { RestaurantCheckpoint } from './kitchen-run';
 import { runIdOf } from './kitchen-run';
 
 /**
@@ -8,6 +9,10 @@ import { runIdOf } from './kitchen-run';
  * its bots lose day 1 over a slow link (`__pmdTestApi.restaurantPlantRun`).
  * What it must never do is buy the day: the checkpoint is exactly the one a
  * day the bot won saves, and continuing it is the same day 2.
+ *
+ * Every call plays a whole day tick by tick (~120 ms here, many seconds on a
+ * loaded CI runner), so the planted run is played ONCE and shared, and no
+ * test plays more than one day: a test that played two timed out on CI.
  */
 
 const CHEFS = [
@@ -30,13 +35,21 @@ const CARD: KitchenSetup = {
 };
 
 const META = { savedAt: 1_790_000_000_000, palette: { tileset: 'tiny_woods', variant: 'a' } };
+const SEEDS = [11, 12, 13];
+
+let planted: RestaurantCheckpoint | null | undefined;
+/** The run `SEEDS` plant, played on first use. */
+function plantedRun(): RestaurantCheckpoint {
+    if (planted === undefined) planted = botWonCheckpoint(CARD, META, SEEDS);
+    expect(planted).not.toBeNull();
+    return planted!;
+}
 
 describe('botWonCheckpoint', () => {
     it('keeps the day-2 checkpoint of a day 1 the crew won, and nothing it did not earn', () => {
-        const cp = botWonCheckpoint(CARD, META, [11, 12, 13])!;
-        expect(cp).not.toBeNull();
+        const cp = plantedRun();
         expect(cp.day).toBe(2);
-        expect([11, 12, 13].map(runIdOf)).toContain(cp.runId);
+        expect(SEEDS.map(runIdOf)).toContain(cp.runId);
         expect(cp.ledger).toHaveLength(1);
         const [day1] = cp.ledger;
         expect(day1.day).toBe(1);
@@ -50,11 +63,11 @@ describe('botWonCheckpoint', () => {
     });
 
     it('is a function of its arguments — the same seeds plant the same run', () => {
-        expect(botWonCheckpoint(CARD, META, [11, 12, 13])).toEqual(botWonCheckpoint(CARD, META, [11, 12, 13]));
+        expect(botWonCheckpoint(CARD, META, SEEDS)).toEqual(plantedRun());
     });
 
     it('continues as that run: the party lands in its day-2 planning with the till it earned', () => {
-        const cp = botWonCheckpoint(CARD, META, [11, 12, 13])!;
+        const cp = plantedRun();
         const s = initKitchen({ ...CARD, seed: 99, resume: cp });
         expect(s.phase).toBe('planning');
         expect(s.run?.id).toBe(cp.runId);
@@ -64,9 +77,9 @@ describe('botWonCheckpoint', () => {
     });
 
     it('plays a day rather than loading one, and plants nothing for a one-day service or no seed', () => {
-        const cp = botWonCheckpoint(CARD, META, [11, 12, 13])!;
+        const cp = plantedRun();
         const stale = { ...cp, runId: runIdOf(4242), day: 7 };
-        expect(botWonCheckpoint({ ...CARD, resume: stale }, META, [11, 12, 13])).toEqual(cp);
+        expect(botWonCheckpoint({ ...CARD, resume: stale }, META, SEEDS)).toEqual(cp);
         expect(botWonCheckpoint({ ...CARD, run: undefined }, META, [11])).toBeNull();
         expect(botWonCheckpoint(CARD, META, [])).toBeNull();
     });
