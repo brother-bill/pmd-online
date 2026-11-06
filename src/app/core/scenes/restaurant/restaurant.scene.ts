@@ -102,6 +102,10 @@ import { RestaurantSessionService } from '../../services/restaurant/restaurant-s
 import { framesFlow } from '../../services/restaurant/restaurant-session';
 import { RestaurantLobbyService } from '../../services/restaurant/restaurant-lobby.service';
 import { MapPreviewStateService } from '../../services/map-preview/map-preview-state.service';
+import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
+import { lightingPhaseAtTime } from '../../../shared/lib/lighting/lighting-clock';
+import { CafeAmbience } from './ambience/cafe-ambience';
+import type { CafeRoomMode } from './ambience/cafe-ambience';
 import { keyVector, moveDirFor } from './kitchen-move-input';
 import { KitchenView } from './kitchen-view';
 import {
@@ -349,6 +353,9 @@ export class RestaurantScene extends DistrictScene {
     private readonly lobby = inject(RestaurantLobbyService);
     private readonly mapPreview = inject(MapPreviewStateService);
     private readonly tutorialCoach = inject(RestaurantTutorialCoachStore);
+    private readonly townClock = inject(TownLightingService);
+    /** The hub clock's phase reads through the player's profile, so always-daytime keeps the café's day crowd. */
+    private readonly townProfile = this.townClock.profile({});
 
     private blueprintId = DEFAULT_BLUEPRINT;
     private palette: RestaurantPalette = paletteFor(DEFAULT_PALETTE_DUNGEON);
@@ -438,6 +445,8 @@ export class RestaurantScene extends DistrictScene {
     private padStartWasDown = false;
     /** The last frame a dialog held input: the Escape that closed one must not open the pause. */
     private pauseClosedAt = 0;
+    /** The room while nobody is cooking: the idle crowd and Spinda's rounds (owner 2026-11-06). */
+    private ambience?: CafeAmbience;
     private moveKeys?: {
         left: Phaser.Input.Keyboard.Key[];
         right: Phaser.Input.Keyboard.Key[];
@@ -508,6 +517,7 @@ export class RestaurantScene extends DistrictScene {
         this.pauseKey = undefined;
         this.padStartWasDown = false;
         this.pauseClosedAt = 0;
+        this.ambience = undefined;
     }
 
     /**
@@ -596,7 +606,11 @@ export class RestaurantScene extends DistrictScene {
         this.installPauseKey();
         // A hidden tab is the session's (§3.2): a party host hands off, solo
         // pauses — and a solo pause the day card or the menu holds stays held.
-        const tick = () => this.tickService();
+        this.ambience = this.createAmbience();
+        const tick = (_time: number, delta: number) => {
+            this.tickService();
+            this.ambience?.update(delta, this.roomMode());
+        };
         this.events.on('update', tick);
         this.events.once('shutdown', () => {
             this.events.off('update', tick);
@@ -633,6 +647,45 @@ export class RestaurantScene extends DistrictScene {
         if (this.dialogBusy && !this.titleRef) return;
         this.titleRef?.close();
         await this.watchService(run);
+    }
+
+    // ─── the room while nobody is cooking ───
+
+    private createAmbience(): CafeAmbience {
+        const blueprint = this.layout.blueprint;
+        const special = dailySpecial(this.serverClock.gameDay()).id;
+        return new CafeAmbience({
+            scene: this,
+            layout: this.layout,
+            speciesPool: (DUNGEON_SPAWN_TABLES[this.palette.dungeonId] ?? []).map(entry => entry.species),
+            // The lobby's quick-start menu, the day's special on it when it fits (`quickStartSetup`).
+            lobbyMenu: blueprint.defaultMenu.includes(special) ? [...blueprint.defaultMenu, special] : [...blueprint.defaultMenu],
+            storyText: key => this.storyText(key),
+            reducedMotion: prefersReducedMotion(),
+            phase: () => lightingPhaseAtTime(this.townClock.now(), this.townProfile),
+            walkerAt: () => {
+                const sprite = this.player?.sprite;
+                return sprite?.visible ? { x: sprite.x, y: sprite.y } : null;
+            },
+            spinda: {
+                body: () => this.stationNpcs.get('spinda') ?? null,
+                moveStation: point => this.stationPoints.set('spinda', { x: point.x, y: point.y }),
+            },
+            busy: () => this.dialogBusy || this.cutsceneActive || this.isUiCaptured(),
+        });
+    }
+
+    /** Which room the ambience is in: the lobby, between two days, or a shift (`CafeRoomMode`). */
+    private roomMode(): CafeRoomMode {
+        if (this.joiningRun !== undefined) return { kind: 'shift' };
+        if (!this.kitchen) return { kind: 'lobby' };
+        const state = this.kitchen.state;
+        return state.phase === 'planning' ? { kind: 'planning', state } : { kind: 'shift' };
+    }
+
+    /** `__pmdTestApi.cafeCrowd()`: the idle guests in the room and Spinda's spot. */
+    debugCafeCrowd(): { guests: number; spinda: MapPoint | null } | null {
+        return this.ambience?.snapshot() ?? null;
     }
 
     /** A service runs here, or this client is fetching one to spectate. */
@@ -2030,6 +2083,8 @@ export class RestaurantScene extends DistrictScene {
     }
 
     protected override onShutdown(): void {
+        this.ambience?.destroy();
+        this.ambience = undefined;
         this.hud.clear();
         this.planning.clear();
         this.records.showRunSign(undefined);

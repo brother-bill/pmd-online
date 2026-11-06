@@ -6062,6 +6062,20 @@
                     "turnedAway": "列がいっぱいです：{{count}}人が入れずに帰りました。"
                 }
             },
+            "ambience": {
+                "remark": {
+                    "smell": "いいにおい！",
+                    "hungry": "おなかすいた…",
+                    "dots": "…",
+                    "yum": "おいしい！",
+                    "mmm": "んー！",
+                    "tasty": "さいこう！",
+                    "cozy": "おちつくね。",
+                    "again": "また来ようね！",
+                    "happy": "えへへ！",
+                    "wow": "わあ！"
+                }
+            },
             "station": {
                 "crate": "木箱",
                 "crateOf": "木箱：{{item}}",

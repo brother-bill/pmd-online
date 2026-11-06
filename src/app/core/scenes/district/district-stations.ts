@@ -123,6 +123,14 @@ export interface DistrictStationDef<Key extends string = string> {
      */
     swappable?: boolean;
     /**
+     * The keeper's sprite set when they do more than stand
+     * (`sprite-animation-sets.ts`): Spinda walks her café between shifts
+     * (`restaurant/ambience/spinda-rounds.ts`), so hers is
+     * `HUB_NPC_ANIMATIONS`. Absent: `HUB_STATION_ANIMATIONS`, the one Idle
+     * every other keeper plays.
+     */
+    keeperAnimations?: readonly string[];
+    /**
      * A keeper served across a PAINTED counter (the Guild Grounds' stalls,
      * owner 2026-10-27: "they need to stand higher up, behind their
      * counters"). The station point stays where it is, on the counter, so
