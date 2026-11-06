@@ -20,6 +20,7 @@ import { CrashReportService } from '../../../../core/services/crash-report/crash
 import { BALANCE, BOARD } from '../../../config/balance.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../config/dungeon-registry';
 import { PIT_NAME } from '../../../config/pit-config';
+import { availableStoryQuests } from '../../../config/story-quests';
 import { enInstant, enText } from '../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../world-roster/world-roster-dialog.component';
 import { SetOutDialogComponent, setOutLayoutFor, type SetOutResult } from './set-out-dialog.component';
@@ -67,6 +68,7 @@ describe('SetOutDialogComponent', () => {
     }[] = [];
     let inWorld = false;
     let missions: { id?: string; status: string; missionJson: unknown }[] = [];
+    let storyBeats: Record<string, boolean> = {};
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
 
     beforeEach(() => {
@@ -76,6 +78,7 @@ describe('SetOutDialogComponent', () => {
         peers = [];
         inWorld = false;
         missions = [];
+        storyBeats = {};
         localStorage.removeItem('pmd:gate-notices-only');
         outcomes.set(new Map());
         vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -116,7 +119,7 @@ describe('SetOutDialogComponent', () => {
                 {
                     provide: SaveService,
                     useValue: {
-                        getProfile: async () => ({ rankPoints: 0, storyFlags: {}, story: { v: 3, beats: {} } }),
+                        getProfile: async () => ({ rankPoints: 0, storyFlags: {}, story: { v: 3, beats: storyBeats } }),
                         getParty: async () => [
                             { id: 'a', species: 'Piplup', level: partyLevel, partySlot: 0, moves: ['Bubble'] },
                             { id: 'b', species: 'Turtwig', level: 2, partySlot: 1, moves: ['Tackle'] },
@@ -600,6 +603,47 @@ describe('SetOutDialogComponent', () => {
             expect(save.getMissions.mock.calls.length).toBeGreaterThanOrEqual(reads + 2);
             expect(row(/tiny woods/i).textContent).not.toContain(enInstant('set_out.row.taken', { count: 1 }));
             expect(pane().querySelector('.place-requests button.request[data-state="taken"]')).toBeNull();
+        });
+
+        it('a story quest is a request: its own badge in words, kept by the filter, first in the detail, on the map', async () => {
+            // The tutorial settled: the Whismur rescue in Tiny Woods is open, not taken.
+            storyBeats = { 'spine.act1.tutorial': true };
+            await openFree();
+            const quests = availableStoryQuests({
+                tutorialSettled: true,
+                unlockedIds: [TINY_WOODS.id],
+                clearedIds: [TINY_WOODS.id],
+                rankTier: 0,
+                storyFlags: {},
+                claimedQuestIds: [],
+                acceptedQuestIds: [],
+            }).filter(quest => quest.mission.dungeonId === TINY_WOODS.id);
+            expect(quests.length).toBeGreaterThan(0);
+            const spoken = enInstant('set_out.row.story', { count: quests.length });
+            const badge = row(/tiny woods/i).querySelector('.badge.story')!;
+            expect(badge.querySelector('[aria-hidden="true"]')!.textContent).toBe(`!${quests.length}`);
+            expect(badge.querySelector('.sr-only')!.textContent).toBe(spoken);
+
+            chip('requests')!.click();
+            await settle();
+            expect(row(/tiny woods/i).querySelector('.badge.story')).not.toBeNull();
+
+            const region = groupButtons()[0];
+            region.focus();
+            key('ArrowDown', region);
+            await settle();
+            expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            const sections = [...pane().querySelectorAll('app-set-out-detail h4.section')].map(h => h.textContent ?? '');
+            const storyAt = sections.findIndex(text => text.includes(enText('dungeon_select.info.story_quests_heading')));
+            const requestsAt = sections.findIndex(text => text.includes(enText('set_out.requests.heading')));
+            expect(storyAt).toBeGreaterThanOrEqual(0);
+            expect(storyAt).toBeLessThan(requestsAt);
+            expect(pane().textContent).not.toContain(enText('set_out.requests.none'));
+
+            pane().querySelector<HTMLButtonElement>('[data-set-out-view="map"]')!.click();
+            await settle();
+            const node = pane().querySelector('app-gate-map button.node[data-node="the-hometown-wilds"]')!;
+            expect(node.querySelector('.sr-only')!.textContent).toContain(spoken);
         });
 
         it('a place shows its local wildlife under a heading', async () => {

@@ -75,6 +75,57 @@ export interface PmdIconGridPages {
 const ROW = '[role="row"]';
 const CELL = '[role="gridcell"]';
 
+/** What one measurement of the grid's box decides. */
+export interface IconColumnFit {
+    /** Columns the row holds: at least 1, at most the cap. */
+    readonly columns: number;
+    /**
+     * The width (and, the cells being square, the height) each of them
+     * gets, in the grid's own px: the row shared out over `columns`, gaps
+     * taken off first, but never past `maxCell`. Never under `minCell`.
+     */
+    readonly cellWidth: number;
+    /**
+     * Half of what the row leaves over once `maxCell` stopped the cells
+     * growing, so the rows can sit centred in the box (`--pmd-icon-inset`).
+     */
+    readonly inset: number;
+}
+
+/**
+ * How many cells of at least `minCell` fit across `avail`, capped at
+ * `maxColumns`, and how wide each is once the row is shared out between them.
+ *
+ * Counted off the MINIMUM, never off the width a cell was last drawn at:
+ * the drawn width is this function's own answer, so counting off it would
+ * be a fixed point that only holds until the next resize. And capped, the
+ * owner's call of 2026-11-06 (live build 2026.11.06+ba33266): with cells a
+ * fixed size and the count "whatever fits", the register showed sixteen
+ * portraits a row on a 1440p monitor, each a thumbnail. Six to eight a row
+ * on a desktop, four or five on a phone, is the size a portrait reads at.
+ *
+ * `maxCell` bounds the growth from the other side: the directive passes the
+ * size at which `BALANCE.iconGridMinRows` rows still fit the box's height,
+ * so a wide, short box (storage on a 1280x720 screen) keeps a page of
+ * several rows rather than one row of eight huge cells. What the bound
+ * leaves over is split either side as `inset`. The `- 0.01` keeps a
+ * shared-out row inside the box against sub-pixel rounding.
+ */
+export function fitIconColumns(
+    avail: number,
+    minCell: number,
+    gap: number,
+    maxColumns: number,
+    maxCell = Number.POSITIVE_INFINITY,
+): IconColumnFit {
+    const fits = Math.floor((avail + gap) / (minCell + gap));
+    const columns = Math.max(1, Math.min(Math.floor(maxColumns), fits));
+    const shared = Math.floor(((avail - gap * (columns - 1)) / columns) * 100) / 100 - 0.01;
+    const cellWidth = Math.max(minCell, Math.min(shared, maxCell));
+    const row = columns * cellWidth + gap * (columns - 1);
+    return { columns, cellWidth, inset: Math.max(0, Math.floor((avail - row) / 2)) };
+}
+
 /**
  * A measured, paged grid of ICONS — the third surface shape doc 29 covers,
  * and deliberately the SECOND roving model rather than a third one
@@ -147,12 +198,25 @@ const CELL = '[role="gridcell"]';
  *
  * Two things the consumer owes the measurement:
  *
- * - **Cells of a FIXED size**, laid out in a row that does not wrap (a flex
- *   row of `flex: 0 0 auto` cells is the shape all three adopters use). The
- *   column count is `floor(box / cell stride)`, so a cell whose width
- *   depends on how many cells are in the row makes that circular — and a
- *   row that WRAPS is a row of non-uniform height, which desynchronises the
- *   measured window from what it measured.
+ * - **Cells of a known size**, laid out in a row that does not wrap (a flex
+ *   row of `flex: 0 0 auto` cells is the shape every adopter uses). The
+ *   column count is `floor(box / cell stride)`, capped at `maxColumns`
+ *   (`BALANCE.iconGridMaxColumns`), and a row that WRAPS is a row of
+ *   non-uniform height, which desynchronises the measured window from what
+ *   it measured. The stride comes from the cell's `min-width` when it states
+ *   one, and from its drawn width when it does not:
+ *   - **A cell that FILLS** states `min-width: var(--pmd-icon-cell)` and
+ *     `width`/`height: var(--pmd-icon-fill, var(--pmd-icon-cell))`. The
+ *     directive publishes `--pmd-icon-fill` on itself, the row shared out
+ *     over the columns (`fitIconColumns`), so a capped row grows its cells
+ *     instead of leaving a strip of empty box — up to the size where the
+ *     box still holds `BALANCE.iconGridMinRows` rows, and what that leaves
+ *     over is `--pmd-icon-inset`, which the row takes as
+ *     `margin-inline-start` to sit centred. The count is taken off the
+ *     minimum, never the filled width, so the two cannot feed each other.
+ *   - **A FIXED cell** (no `min-width`) is counted off its drawn width,
+ *     which must not depend on how many cells are in the row, or the count
+ *     is circular.
  * - **A container bounded by something other than this grid** — a frame
  *   with a definite height, not a content-sized one. `measureRowFit`
  *   documents why and fails safe; an unbounded box measures nothing and the
@@ -175,6 +239,11 @@ const CELL = '[role="gridcell"]';
         // What the window measured, for a layout probe: jsdom cannot measure
         // a window and a screenshot cannot count one that is partly off-box.
         '[attr.data-pmd-icon-window]': 'columns() + "x" + rowsPerPage()',
+        // The width each column gets, for a cell that fills (see "The
+        // markup contract"); unset until measured, so the cell falls back to
+        // its minimum.
+        '[style.--pmd-icon-fill]': 'cellFill()',
+        '[style.--pmd-icon-inset]': 'rowInset()',
         // Host bindings, not stylesheet rules, for the reason the cursor list
         // gives: the literal "overflow-y: auto" never appears in a consumer's
         // source, so dialog-scroll-ownership.spec.ts's regex audit stays
@@ -193,6 +262,10 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     readonly ariaLabel = input('');
     /** External mode: the consumer's pages, and `items` is just the current one. */
     readonly pages = input<PmdIconGridPages | null>(null, { alias: 'appPmdIconGridPages' });
+    /** The most columns a row may hold, however wide the box (`fitIconColumns`). */
+    readonly maxColumns = input<number>(BALANCE.iconGridMaxColumns, {
+        alias: 'appPmdIconGridMaxColumns',
+    });
 
     /**
      * The MEASURED window (columns × rows), whenever it changes — what an
@@ -216,6 +289,15 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
     /** Null until measured, and forever in jsdom (no layout to measure). */
     private readonly measuredCols = signal<number | null>(null);
     private readonly measuredRows = signal<number | null>(null);
+    /**
+     * `--pmd-icon-fill`, in the grid's own px; null until measured, and for
+     * a fixed cell. Public for a sibling laid out against the row's height
+     * (the register's empty-storage note), which the host's own custom
+     * property cannot reach.
+     */
+    readonly cellFill = signal<string | null>(null);
+    /** `--pmd-icon-inset`: where a row starts once the cells stopped growing. */
+    protected readonly rowInset = signal<string | null>(null);
     /** Bumped by key/pad moves only, so first paint never steals focus. */
     private readonly focusRequest = signal(0);
     /**
@@ -360,6 +442,9 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
             if (first) observer?.observe(first);
             untracked(() => {
                 if (rendered > 0) this.remeasure();
+                // The empty list's one message row is not a row of cells,
+                // and must not sit at a page of cells' inset.
+                else this.rowInset.set(null);
             });
         });
 
@@ -376,10 +461,16 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
      * Two numbers, one fixed point. Rows come from `measureRowFit` — the
      * shared pixel traps (stride not height, offset* not rects under the
      * pane zoom, one pixel in reserve) are all documented there. Columns are
-     * the same arithmetic sideways, and they can only be honest because the
-     * consumer's cells are a fixed size: `cellWidth` does not depend on how
-     * many cells this directive decided to render, so rendering fewer does
-     * not shrink the thing that produced the number.
+     * the same arithmetic sideways (`fitIconColumns`), and they can only be
+     * honest because what they are counted in does not depend on how many
+     * cells this directive decided to render: a filling cell's `min-width`,
+     * or a fixed cell's drawn width. Rows are measured AFTER the fill moved
+     * the cells' height, on the ResizeObserver's next call (it watches the
+     * first row), so the window settles in one more pass.
+     *
+     * The computed `min-width` is read in the same px as `clientWidth` and
+     * `offsetWidth`, the grid's own, unzoomed by the pane (measured in
+     * Chromium, 2026-11-06), so the three can be compared directly.
      */
     private remeasure(): void {
         if (this.rows().length === 0) return;
@@ -390,14 +481,31 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         let moved = false;
 
         const avail = host.clientWidth;
-        const cellWidth = cell?.offsetWidth ?? 0;
+        const minWidth = cell ? Number.parseFloat(view?.getComputedStyle(cell).minWidth ?? '') || 0 : 0;
+        const cellWidth = minWidth > 0 ? minWidth : (cell?.offsetWidth ?? 0);
         if (row && avail > 0 && cellWidth > 0) {
             const gap = Number.parseFloat(view?.getComputedStyle(row).columnGap ?? '') || 0;
-            const cols = Math.max(1, Math.floor((avail + gap) / (cellWidth + gap)));
-            if (cols !== this.measuredCols()) {
-                this.measuredCols.set(cols);
+            // The tallest a square cell may grow and still leave the box
+            // BALANCE.iconGridMinRows rows (the row gap is the column gap's
+            // twin in every adopter). Unbounded where the box has no height.
+            const tall = host.clientHeight;
+            const rows = BALANCE.iconGridMinRows;
+            // measureRowFit reads whole px: it keeps one in hand, a
+            // fractional cell's offsetHeight can round up one, and so can
+            // each row's stride (offsetTop). Those px come off first, or the
+            // box that holds three rows on paper measures two.
+            const maxCell =
+                tall > 0
+                    ? (tall - 2 - (gap + 1) * (rows - 1)) / rows
+                    : Number.POSITIVE_INFINITY;
+            const fit = fitIconColumns(avail, cellWidth, gap, this.maxColumns(), maxCell);
+            if (fit.columns !== this.measuredCols()) {
+                this.measuredCols.set(fit.columns);
                 moved = true;
             }
+            const fills = minWidth > 0;
+            this.cellFill.set(fills ? `${fit.cellWidth}px` : null);
+            this.rowInset.set(fills ? `${fit.inset}px` : null);
         }
 
         const fits = measureRowFit(host);

@@ -128,6 +128,20 @@ test.describe('hub stations (doc 08)', () => {
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('storage'));
         const storage = page.getByRole('dialog', { name: 'Kangaskhan Storage' });
         await expect(storage).toBeVisible();
+
+        // Items a row (owner 2026-11-06: ~15 a row once the cells rode the
+        // chrome cap). The grid's measured window at the shared page's
+        // 1280x720, then at a phone's 390x844 set live; the fixture puts the
+        // viewport back for the next test. icon-grid-fit.spec.ts holds the
+        // arithmetic, and this is the browser agreeing with it.
+        const iconWindow = storage.locator('[data-pmd-icon-window]:visible');
+        const columns = async () =>
+            Number((await iconWindow.getAttribute('data-pmd-icon-window'))?.split('x')[0]);
+        await expect.poll(columns).toBe(8);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect.poll(columns).toBe(4);
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await expect.poll(columns).toBe(8);
         // Items-only since 2026-07-21 — the roster list lives in the Chansey
         // team dialog. The two item lists became TABS on 2026-09-17 (pmd-online
         // 7ed7f85), so each side of the transfer is only reachable from its own

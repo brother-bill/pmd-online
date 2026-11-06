@@ -143,6 +143,12 @@ export class StageActor {
         return { x: this.sprite.x, y: this.sprite.y };
     }
 
+    /** Stand somewhere else at once, with no walk (a mark re-read off the camera). */
+    placeAt(point: StagePoint): void {
+        this.sprite.setPosition(point.x, point.y);
+        this.shadow.setPosition(point.x, point.y);
+    }
+
     setAlpha(alpha: number): this {
         this.sprite.setAlpha(alpha);
         this.shadow.setAlpha(alpha * 0.5);

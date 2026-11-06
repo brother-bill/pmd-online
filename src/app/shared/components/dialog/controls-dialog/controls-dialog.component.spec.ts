@@ -564,13 +564,17 @@ describe('ControlsDialogComponent', () => {
         const select = { button: LibGamepadButton.SELECT };
         expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, select)).toBeNull();
         expect(findBindingConflict(map, INPUT_ACTIONS.HOME_UNDO, select)).toBeNull();
-        // R3 is the 3D camera's recentre now (ticket #1583, doc 56 §4), so
-        // the global shortcut may not take it, and neither may the editor:
-        // the camera is live beside it. LB likewise is the pane tabs'.
+        // R3 is the editor's Free toggle (doc 73 §6) and the 3D camera's
+        // recentre (ticket #1583, doc 56 §4), so the global shortcut may not
+        // take it; the editor's own group is the first to say so. The two
+        // share it by design (the docked editor gives it to the camera), so
+        // either can always be put back. LB likewise is the pane tabs'.
         expect(findBindingConflict(map, INPUT_ACTIONS.ISSUE_REPORT, { button: LibGamepadButton.R3 })).toEqual({
-            action: INPUT_ACTIONS.HOME_CAMERA_RECENTRE,
-            group: 'home3d',
+            action: INPUT_ACTIONS.HOME_FREE,
+            group: 'homeEditor',
         });
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_FREE, { button: LibGamepadButton.R3 })).toBeNull();
+        expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { button: LibGamepadButton.R3 })).toBeNull();
         expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { button: LibGamepadButton.LB })).toEqual({
             action: INPUT_ACTIONS.DIALOG_TAB_PREV,
             group: 'home3d',
@@ -798,7 +802,9 @@ describe('ControlsDialogComponent', () => {
             startCapture(h, enText('story.controls.action.homeDone'));
             h.pad(LibGamepadButton.R3);
             expect(h.bindings.buttonsFor(INPUT_ACTIONS.HOME_DONE)).toEqual([]);
-            expect(h.notice()).toContain(enText('story.controls.action.homeCameraRecentre'));
+            // R3 is the editor's Free toggle (doc 73 §6) and, in 3D, the camera's
+            // recentre; the editor's own group is checked first.
+            expect(h.notice()).toContain(enText('story.controls.action.homeFree'));
             h.press('k');
             expect(h.bindings.keysFor(INPUT_ACTIONS.HOME_DONE)).toEqual(['k']);
         });
