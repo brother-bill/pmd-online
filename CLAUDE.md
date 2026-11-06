@@ -981,6 +981,17 @@ bug, because it hand-rolled its buttons and focus CSS. So:
 - **Keyboard, controller and mouse/touch parity.** Every action works by
   all three; a prompt names the real key AND pad button. Two input worlds:
   LibGamepadService for Angular UI, gamepad-poll for Phaser gameplay.
+- **Enter AND Space press every button-like control** (owner, 2026-11-06:
+  the main menu and the ground menu answered Enter only, because the
+  listbox under `lib-game-menu` cancelled every Space keydown, and a browser
+  never clicks a button whose Space keydown was cancelled). A `<button>`
+  does it natively, Space on keyup, so never `preventDefault` its Enter or
+  Space. A surface whose cursor is a value (the hub menu, the ground menu)
+  or a non-button given a button role answers them through ngx-ui's
+  `LibKeyActivation` (Enter on keydown, Space on keyup, never on
+  auto-repeat), never a hand-written `case ' '`. Unit specs press with
+  ngx-ui's `pressActivationKey`; `e2e/tests/activation-keys.spec.ts`
+  presses both keys on every station dialog and the main menu in a browser.
 - **Enforced in `pnpm run lint`** (`eslint-rules/`): `pmd/no-raw-interactive`
   (no `<button>` without `libGameBtn`, range input without `libGameRange`,
   href-less `<a>`, or `(click)`/`tabindex`/`role=button` on a non-control
