@@ -3,7 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import type { SaveConflict } from '../../../../core/services/sync/sync.service';
-import { SaveConflictDialogComponent } from './save-conflict-dialog.component';
+import { SaveConflictDialogComponent, formatLastPlayed } from './save-conflict-dialog.component';
 
 /**
  * The prompt has one job, and it is not "ask a question": it is to let a
@@ -122,9 +122,37 @@ describe('SaveConflictDialogComponent', () => {
         });
         const text = el.textContent ?? '';
 
-        expect(text).toContain(new Date(playedAt).toLocaleString());
-        expect(text).not.toContain(new Date('2026-09-21T19:00:00.000Z').toLocaleString());
-        expect(text).toContain(new Date('2026-09-20T10:00:00.000Z').toLocaleString());
+        expect(text).toContain(formatLastPlayed(playedAt));
+        expect(text).not.toContain(formatLastPlayed('2026-09-21T19:00:00.000Z'));
+        expect(text).toContain(formatLastPlayed('2026-09-20T10:00:00.000Z'));
+    });
+
+    it('lays each fact out on one row, cloud then device, under named columns', async () => {
+        // Owner, 2026-11-06, on an iPhone: two cards one above the other
+        // meant scrolling between the two copies of a fact to compare them.
+        const { el } = await render({
+            server: blob({ teamName: 'Team Desktop', rankPoints: 350, cleared: ['a', 'b', 'c'] }),
+            local: blob({ teamName: 'Team Phone', rankPoints: 0, cleared: [] }),
+        });
+        const columns = [...el.querySelectorAll('thead th[scope="col"]')].map(th => th.textContent?.trim());
+        expect(columns).toEqual(['Cloud save', 'This device']);
+
+        const row = (label: string) =>
+            [...el.querySelectorAll('tbody tr')]
+                .find(tr => tr.querySelector('th[scope="row"]')?.textContent?.trim() === label)
+                ?.querySelectorAll('td');
+        expect([...row('Team')!].map(td => td.textContent?.trim())).toEqual(['Team Desktop', 'Team Phone']);
+        expect([...row('Progress')!].map(td => td.textContent?.trim())).toEqual([
+            '3 dungeons cleared',
+            '0 dungeons cleared',
+        ]);
+        // The rank by name, the points beside it.
+        expect(row('Rank')![0].textContent).toMatch(/^\s*\w+, 350 points\s*$/);
+
+        // The answers come in the columns' order, so each sits under its own.
+        const answers = [...el.querySelectorAll('.choices button')].map(b => b.textContent ?? '');
+        expect(answers[0]).toMatch(/cloud save/i);
+        expect(answers[1]).toMatch(/this device/i);
     });
 
     it('closes with the save the player picked', async () => {
