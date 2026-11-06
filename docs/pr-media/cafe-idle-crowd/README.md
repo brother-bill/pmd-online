@@ -18,7 +18,7 @@ After `setHour(23)` the room went 2, 2, then 0–1 (night cap 1).
 
 ## The street (Guild Grounds)
 
-- `street-2x.webm`, `street-contact.png` (one frame every 3 s): the café front
+- `street-2x.webm`, `street-contact.jpg` (one frame every 3 s): the café front
   at the top, the walker placed on the lawn below it. Regulars step out of
   the café's right-hand door leaf (Spinda keeps the left) and stroll down
   between the stump table and the tree line, fading out above the Colosseum,
