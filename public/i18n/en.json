@@ -2366,27 +2366,28 @@
                 }
             },
             "cafe": {
-                "cup": {
-                    "1": "Morning at Spinda's Café. A cup on the counter slides a little to the left. Nobody is touching it."
+                "open": {
+                    "1": "Morning at Spinda's Café. There's a customer at the outside table, and Spinda can't stop staring at her."
                 },
                 "spinda": {
-                    "1": "There it goes again! I've filled that cup four times this morning.",
-                    "2": "Every time I turn around, it's empty. I don't mind sharing. I'd just like to know who I'm sharing with!",
-                    "3": "Well! Nicest customer I've had all week, and I never even saw her."
+                    "1": "Psst! Over here! Do you see who that is? A legendary Pokémon, at MY café!",
+                    "2": "She's on her fourth cup. I keep topping it up so she'll stay. Is that weird? Don't answer that.",
+                    "3": "She said my tea was really good. I'm putting that on the sign."
                 },
-                "voice": {
-                    "1": "A voice right next to the cup, from nobody at all: \"Sorry! That was me. It's really good tea.\"",
-                    "2": "\"Me! I'm Latias. You can't see me, sorry. Have you ever been in a cold room? You know, a gray place, where it goes quiet and people forget things?\"",
-                    "3": "A happy trill from nowhere. \"You have? And you came back out? My brother Latios went into one on the Northern Range. He told me to stay home, where it's safe.\"",
-                    "4": "\"He still hasn't come back. And I'm really bad at staying home.\"",
-                    "5": "\"I want to go and get him, but I can't do it alone. If you're strong enough to help, meet me at Pitfall Valley. I'll be waiting!\""
+                "latias": {
+                    "1": "I can hear you, you know. It is really good tea, though.",
+                    "2": "Wait, you two are explorers, aren't you? Can I ask you something? It's about my brother.",
+                    "3": "A few days ago, the top of the Northern Range went gray. Like all the color drained out of it. Then it went silent. No wind, no birds, nothing.",
+                    "4": "My brother flew up there to see what was wrong. He told me to stay home where it's safe. He hasn't come back.",
+                    "5": "Then you know it's bad. I'm going up there, whatever he said. Will you come with me?",
+                    "6": "Meet me at Pitfall Valley. I want to see how strong you are before we go anywhere near that mountain."
                 },
                 "partner": {
-                    "1": "Who said that? Where are you?",
-                    "2": "Her brother's stuck in one of those gray places. We can't leave him there. Let's go to Pitfall Valley."
+                    "1": "Of course. What happened?",
+                    "2": "Her brother's in trouble up there. Let's go to Pitfall Valley."
                 },
                 "hero": {
-                    "1": "Yeah. We've been in one."
+                    "1": "We've seen places go gray like that."
                 }
             },
             "rascal": {

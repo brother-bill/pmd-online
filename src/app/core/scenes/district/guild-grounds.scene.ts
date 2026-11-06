@@ -1,5 +1,11 @@
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
-import { ACT2_CAFE_DEX_NOS, CAFE_STATION, CAFE_VISITOR_BEAT, playCafeVisitor } from './act2-cafe-cutscene';
+import {
+    ACT2_CAFE_DEX_NOS,
+    CAFE_STATION,
+    CAFE_VISITOR_BEAT,
+    cafeVisitorAnimations,
+    playCafeVisitor,
+} from './act2-cafe-cutscene';
 import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew } from './act3-soul-dew-cutscene';
 import { LATIAS_HOME_CHOICE_ID } from '../dungeon/keeper-scenes.act2';
 import { ColosseumGateService } from '../../services/colosseum/colosseum-gate.service';
@@ -349,21 +355,42 @@ export class GuildGroundsScene extends DistrictScene {
         try {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
-            await this.runStoryScene(script, [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
-                playCafeVisitor({
-                    scene: this,
-                    director: this.sceneDirector!,
-                    script,
-                    speciesName: species => this.storyState.speciesName(species),
-                    say: lines => this.sayStory(lines),
-                    cafeAt: () => this.stationAt(CAFE_STATION),
-                    restoreCamera: () => this.restoreCameraFollow(),
-                }),
+            await this.runStoryScene(
+                script,
+                [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () =>
+                    playCafeVisitor({
+                        scene: this,
+                        director: this.sceneDirector!,
+                        stage: this.sceneStage!,
+                        script,
+                        speciesName: species => this.storyState.speciesName(species),
+                        say: lines => this.sayStory(lines),
+                        cafeAt: () => this.stationAt(CAFE_STATION),
+                        cafeTableAt: () => this.cafeTableAt(),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    }),
+                cafeVisitorAnimations(),
             );
             await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
         } catch (error) {
             this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
         }
+    }
+
+    /**
+     * The café's lawn table nearest its door: one of the picnic ground's two
+     * `stump_table` points, which `createSetDressing` also dresses as the
+     * café's seating. Where A2-2a seats Latias.
+     */
+    private cafeTableAt(): MapPoint | null {
+        const door = this.stationAt(CAFE_STATION);
+        const tables = this.map.stations.filter(station => station.name === 'stump_table');
+        if (!door || tables.length === 0) return null;
+        const nearest = tables.reduce((best, table) =>
+            Math.hypot(table.x - door.x, table.y - door.y) < Math.hypot(best.x - door.x, best.y - door.y) ? table : best,
+        );
+        return { x: nearest.x, y: nearest.y };
     }
 
     // ─── the stations (doc 32 §3) ───

@@ -588,11 +588,14 @@ game, said to the Partner, not the hero:
 
 ### §2.4 Movement 2: The Sibling Who Stayed Home
 
-**A2-2a, the café, "The visitor who isn't there"** (E, town, morning). A
-cup moves on its own. The café's Marowak: "I've poured that cup four times."
-Latias, invisible, is in town, asking about anyone who has been into "the
-cold room" (a graypatch). Her brother Latios went into the Northern Range
-after one and told her to stay home where it is safe.
+**A2-2a, the café, "A legendary customer"** (E, town, morning). Latias
+is having tea at the café's front table, in plain sight, and the café's
+keeper (Spinda, §8) cannot get over a legendary for a customer. She asks
+the team about her brother: the top of the Northern Range went gray and
+silent, he flew up to see why, told her to stay home where it is safe, and
+has not come back. She is going anyway, and asks them to meet her at
+Pitfall Valley first. (Owner, 2026-11-06: she is SEEN here, by her sprite;
+the first draft's invisible voice and self-emptying cup only confused.)
 
 **A2-2b, Pitfall Valley: Latias** (H). Latias is not a boss who wants to
 fight; she wants a team to take her to her brother, and she has been
@@ -737,22 +740,38 @@ item 16).
 - `keeper.celebi.revisit.challenge.1`: Tag again! Still it!
 - `keeper.celebi.revisit.outro.1`: See you at the festival. I already did!
 
-**A2-2a, the café** (rewritten 2026-11-06 as the plain-speech pilot: short lines,
-Latias names herself and Pitfall Valley outright, no riddle; awaiting the
-owner's review before the other scenes follow)
+**A2-2a, the café** (rewritten 2026-11-06 as the plain-speech pilot, then
+again the same day on the owner's notes: Latias visible at the table from
+the start, no invisibility gag, "my brother" with no names spelled out, the
+gray summit described rather than named, the stakes and next step said
+plainly, and a little warmth from Spinda; awaiting the owner's review
+before the other scenes follow)
 
-- `act2.cafe.cup.1`: Morning at Spinda's Café. A cup on the counter slides a little to the left. Nobody is touching it.
-- `act2.cafe.spinda.1`: There it goes again! I've filled that cup four times this morning.
-- `act2.cafe.spinda.2`: Every time I turn around, it's empty. I don't mind sharing. I'd just like to know who I'm sharing with!
-- `act2.cafe.voice.1`: A voice right next to the cup, from nobody at all: "Sorry! That was me. It's really good tea."
-- `act2.cafe.partner.1`: Who said that? Where are you?
-- `act2.cafe.voice.2`: "Me! I'm Latias. You can't see me, sorry. Have you ever been in a cold room? You know, a gray place, where it goes quiet and people forget things?"
-- `act2.cafe.hero.1`: Yeah. We've been in one.
-- `act2.cafe.voice.3`: A happy trill from nowhere. "You have? And you came back out? My brother Latios went into one on the Northern Range. He told me to stay home, where it's safe."
-- `act2.cafe.voice.4`: "He still hasn't come back. And I'm really bad at staying home."
-- `act2.cafe.voice.5`: "I want to go and get him, but I can't do it alone. If you're strong enough to help, meet me at Pitfall Valley. I'll be waiting!"
-- `act2.cafe.spinda.3`: Well! Nicest customer I've had all week, and I never even saw her.
-- `act2.cafe.partner.2`: Her brother's stuck in one of those gray places. We can't leave him there. Let's go to Pitfall Valley.
+- `act2.cafe.open.1`: Morning at Spinda's Café. There's a customer at the outside table, and Spinda can't stop staring at her.
+- `act2.cafe.spinda.1`: Psst! Over here! Do you see who that is? A legendary Pokémon, at MY café!
+- `act2.cafe.spinda.2`: She's on her fourth cup. I keep topping it up so she'll stay. Is that weird? Don't answer that.
+- `act2.cafe.latias.1`: I can hear you, you know. It is really good tea, though.
+- `act2.cafe.latias.2`: Wait, you two are explorers, aren't you? Can I ask you something? It's about my brother.
+- `act2.cafe.partner.1`: Of course. What happened?
+- `act2.cafe.latias.3`: A few days ago, the top of the Northern Range went gray. Like all the color drained out of it. Then it went silent. No wind, no birds, nothing.
+- `act2.cafe.latias.4`: My brother flew up there to see what was wrong. He told me to stay home where it's safe. He hasn't come back.
+- `act2.cafe.hero.1`: We've seen places go gray like that.
+- `act2.cafe.latias.5`: Then you know it's bad. I'm going up there, whatever he said. Will you come with me?
+- `act2.cafe.latias.6`: Meet me at Pitfall Valley. I want to see how strong you are before we go anywhere near that mountain.
+- `act2.cafe.spinda.3`: She said my tea was really good. I'm putting that on the sign.
+- `act2.cafe.partner.2`: Her brother's in trouble up there. Let's go to Pitfall Valley.
+
+Staging: Latias sits beside the café's front stump table (the `stump_table`
+point nearest the door), turns to the door with a ♪ after her first line,
+and flies off over the trees behind the café before Spinda's last line.
+With no sprite the lines play as dialogue alone.
+
+Not yet matched (A2-2b, left for its own rewrite): Pitfall Valley still
+stages Latias unseen and says so ("Something unseen is sitting on the
+ledge", "You're the voice from the café", "You won't see me", the purse
+"where you can't see her", the revisit's "You can't see me"), and still
+calls the place "the cold room". Those lines contradict this scene until
+A2-2b is rewritten.
 
 **A2-2b, Latias**
 
@@ -1657,8 +1676,9 @@ screen with a flare). What is still missing, as TODOs:
 - **Done: the Charter's Old Well row** (item 7, see below).
 - **Done (item 5a): Sky Tower** is Chime's second guest run (see below).
 - **Art gaps** (no new art was made): Team Rascal and Chime use their
-  species' standard sprites; Latias is invisible by staging (alpha 0 and a
-  sparkle), so she needs none.
+  species' standard sprites; Latias is invisible by staging at Pitfall Valley
+  (alpha 0 and a sparkle). The café (A2-2a) shows her own sprite since
+  2026-11-06.
 
 **Built 2026-11-03 (Movements 3 to 5; Act 2 released):** every beat of
 Act 2 plays, and `released: false` is gone from `act2.campaign.ts`, after

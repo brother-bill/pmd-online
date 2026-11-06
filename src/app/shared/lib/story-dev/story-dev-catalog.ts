@@ -166,8 +166,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     },
     'act2.cafe-visitor': {
         chapter: 'A2-2a',
-        title: "The visitor who isn't there",
-        scene: 'Planned. The café, a cup that moves on its own.',
+        title: 'A legendary customer',
+        scene: 'Planned. The café, Latias having tea at the front table.',
     },
     'act2.latias': {
         chapter: 'A2-2b',
