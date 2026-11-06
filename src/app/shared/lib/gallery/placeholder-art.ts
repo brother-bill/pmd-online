@@ -234,7 +234,7 @@ export function furniturePlaceholderRows(
             id: row.id,
             label: row.label,
             category: row.category,
-            reason: 'no baseTexture — labelled primitive',
+            reason: 'no baseTexture — labeled primitive',
             source: recommendedArtSource('furniture', row.id, row.category),
         }));
 }
@@ -379,7 +379,7 @@ export function renderArtLedger(rows: readonly PlaceholderRow[]): string {
         '',
         `_${ledgerSummary(rows)}._`,
         '',
-        'A **furniture** row has no `baseTexture` and draws as a labelled,',
+        'A **furniture** row has no `baseTexture` and draws as a labeled,',
         'tinted footprint primitive (doc 22 §8). A **sheet** row names an',
         '`objects/` manifest key the CDN does not carry yet, so the app falls',
         'back silently — the one that needs a ledger most. Source is the',
