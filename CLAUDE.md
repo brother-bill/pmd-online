@@ -323,7 +323,12 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     superproject's `deploy/github/README.md`, "pmd-online's suite in
     parts", which also carries the timing table). Live since 2026-10-21
     (singularity #1171). The first run in parts, 39570418331, took 17m10s,
-    22m46s and 21m59s a job, setup included. Runs 39088928612, 39111310747 and 39254168907 each stopped at
+    22m46s and 21m59s a job, setup included, and the parts of three later
+    red runs (39651760110, 39670517283, 39694484234) took 16.7-26.1 minutes
+    a job, 15.7-24.7 of it Playwright (the superproject's CI audit, §1).
+    Every part so far is under 35 minutes, but no full three-part run has
+    passed yet: none of the last 30 Build Site Images runs had all three
+    parts green by 2026-11-06, since deploys run the smoke tier. Runs 39088928612, 39111310747 and 39254168907 each stopped at
     the 45-minute CI stop, with 20, 16 and 10 tests unrun, on a runner
     about twice as slow as the operator's box. So `deploy/registry.yaml`
     gives pmd-online `e2e_shards: 3`, and build-sites runs one job per
