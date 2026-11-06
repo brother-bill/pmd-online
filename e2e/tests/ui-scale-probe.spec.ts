@@ -23,6 +23,7 @@ import {
     holdFarsightSpecs,
     readWithLeaderDamageNumber,
 } from '../helpers/readable-text';
+import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
@@ -592,17 +593,41 @@ async function measureWorldText(
     line: string,
 ): Promise<void> {
     expectRealDpr(await settledGrid(page, dpr), viewport, dpr);
+    // `waitForChatLayer` is earlier than the reveal: a cold boot (every DPR
+    // case but 1) could send its line while the camera was still at alpha
+    // 0, and then no frame drew any text before the bubble expired.
+    await waitForSceneRevealed(page, `dpr ${dpr}, the square`);
     // Capture in the page on rendered frames. A round trip through CDP can
     // miss the entire resting lifetime of a bubble on a busy software renderer.
+    //
+    // Bounded by the bubble's own lifetime, not a wall clock. The pop-in it
+    // waits out is 120ms of GAME time, and this case runs a second browser
+    // beside the worker's shared page, so on a loaded runner a frame can
+    // take over a second and the game clock is held to 16.7ms a frame
+    // (`game-clock.ts`). A 5s deadline was shorter than that. The bubble
+    // lives at least `chatBubbleMinMs` of the same clock, so while it is
+    // still up, the frame that draws it at rest is still coming.
     const report = await page.evaluate(async text => {
         const api = (window as any).__pmdTestApi;
+        const bubbleUp = (): boolean =>
+            (api.chatBubbles() as { speakerId: string; text: string }[]).some(
+                bubble => bubble.speakerId === 'self' && bubble.text === text,
+            );
         if (!api.sendChat(text)) throw new Error('Chat probe was refused');
-        const deadline = performance.now() + 5_000;
-        while (performance.now() < deadline) {
+        // The bubble goes up in the same task as the send, or not at all
+        // (no visible walker to hang it on).
+        if (!bubbleUp()) throw new Error('The chat line was accepted, but no bubble went up over the walker');
+        let frames = 0;
+        while (bubbleUp()) {
             const frame = await api.worldTextPixelGrid() as GridReport | null;
-            if (frame?.texts.some(label => label.text === text && label.resting)) return frame;
+            frames++;
+            const resting = frame?.texts.filter(label => label.resting) ?? [];
+            // At rest, and beside at least one square label in the same frame.
+            if (resting.some(label => label.text === text) && resting.length > 1) return frame!;
         }
-        throw new Error('No rendered frame contained the resting chat bubble');
+        throw new Error(
+            `The bubble expired after ${frames} rendered frames, none drawing it at rest beside a square label`,
+        );
     }, line);
     expectRealDpr(report, viewport, dpr);
     // Printed for the PR table: these are the measured numbers.
