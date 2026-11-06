@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Home3dCursor } from './home-3d-cursor';
 import { Home3dRoom, home3dPieceMesh } from './home-3d-room';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
+import { gridToWorld } from '../../shared/lib/three/grid-world';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint, type FurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
@@ -17,7 +18,9 @@ import {
     HOME_3D_WORLD_PER_PX,
     home3dBoxFaces,
     home3dCursorRect,
+    home3dEmptyHandCursor,
     home3dPickCell,
+    home3dPiecesOn,
     home3dPiece,
     home3dPieces,
     home3dShell,
@@ -602,5 +605,158 @@ describe('opt-in box source metadata stays local to 3D layout', () => {
             expect(home3dPiece(room, item, () => ({ ...def, boxTopSourceInset: 10 }))).toStrictEqual({ ...legacy, boxTopSourceInset: 10 });
             expect(legacy).not.toHaveProperty('boxTopSourceInset');
         }
+    });
+});
+
+/**
+ * Doc 73 §5, H3: the 3D room draws the truth. A box and its shadow turn by
+ * the placement's heading at its float anchor; a picture with quarter-turn
+ * art stands as its nearest quarter-turn, centred on the true footprint;
+ * a pick and the cursor take float cells under §6's Free mode. Every
+ * integer layout draws exactly what it drew before.
+ */
+describe('home 3D on float anchors and true headings (doc 73 H3)', () => {
+    const PX = HOME_3D_WORLD_PER_PX;
+    const BOX: FurnitureDef = {
+        ...CARD_TABLE,
+        id: 'fixture_cupboard',
+        view3d: undefined,
+        footprint: { w: 2, h: 1 },
+        art: { w: 30, h: 28 },
+        feet: 2,
+        boxTop: 6,
+        rotations: 4,
+        surfaceSlots: undefined,
+    };
+    const CARD: FurnitureDef = { ...CARD_TABLE, id: 'fixture_card', footprint: { w: 2, h: 1 }, art: { w: 32, h: 24 }, rotations: 4, surfaceSlots: undefined };
+    const FIXTURES: Record<string, FurnitureDef> = { [BOX.id]: BOX, [CARD.id]: CARD };
+    const defs: Home3dDefLookup = id => FIXTURES[id] ?? getFurnitureDef(id);
+
+    function placed(furnitureId: string, x: number, y: number, rot: PlacedItem['rot'], heading?: number): PlacedItem {
+        return { instanceId: `${furnitureId}-${++counter}`, furnitureId, x, y, rot, layer: 'object', ...(heading === undefined ? {} : { heading }) };
+    }
+
+    /** The turn every box used before doc 73: `rot` quarters of `[x, z] = [-z, x]`. */
+    function quarterLoop(x: number, z: number, rot: number): { x: number; z: number } {
+        let px = x;
+        let pz = z;
+        for (let i = 0; i < rot; i++) [px, pz] = [-pz, px];
+        return { x: px + 0, z: pz + 0 };
+    }
+
+    it('draws every registry row on whole tiles and quarter-turns exactly as it did, with a heading or without', () => {
+        const r = room([], 12, 12);
+        for (const def of Object.values(FURNITURE_REGISTRY)) {
+            for (let rot = 0; rot < def.rotations; rot++) {
+                const turn = rot as PlacedItem['rot'];
+                const bare: PlacedItem = { instanceId: 'p', furnitureId: def.id, x: 3, y: 4, rot: turn, layer: def.layer };
+                const piece = home3dPiece(r, bare)!;
+                // A heading of `rot × 90` is the same pose, to the bit.
+                expect(home3dPiece(r, { ...bare, heading: rot * 90 }), `${def.id} r${rot}`).toStrictEqual(piece);
+                if (piece.kind === 'box') {
+                    expect(piece.heading).toBe(rot * 90);
+                    expect(piece.shadow && 'yaw' in piece.shadow).toBe(false);
+                    // The faces are the old quarter-turn loop's, corner for corner.
+                    const flat = home3dBoxFaces({ ...piece, rot: 0, heading: 0 });
+                    home3dBoxFaces(piece).forEach((face, f) => face.corners.forEach((corner, c) => {
+                        const was = quarterLoop(flat[f].corners[c].x, flat[f].corners[c].z, rot);
+                        expect(corner).toStrictEqual({ x: was.x, y: flat[f].corners[c].y, z: was.z });
+                    }));
+                }
+                if (piece.kind === 'card' || piece.kind === 'turnaround') {
+                    // A picture's stand is its own anchor: `propDrawBox` on the placement itself.
+                    const box = propDrawBox(def, bare, { x: 0, y: 0 });
+                    if (piece.kind === 'card' && !piece.surface) expect(piece.x).toBeCloseTo(world(r, box.x, 0).x, 12);
+                }
+            }
+        }
+    });
+
+    it('stands a box at its float anchor, on the middle of its turned box', () => {
+        const r = room([]);
+        // 30° turns the 2×1 box out to 2.25 × 1.875 tiles (`footprintSize`).
+        const box = home3dPiece(r, placed(BOX.id, 2.5, 1.25, 0, 30), defs) as Home3dBox;
+        expect(box.kind).toBe('box');
+        const centre = world(r, (2.5 + 2.25 / 2) * CELL_PX, (1.25 + 1.875 / 2) * CELL_PX);
+        expect(box.x).toBeCloseTo(centre.x, 12);
+        expect(box.z).toBeCloseTo(centre.z, 12);
+        expect(box.heading).toBe(30);
+        expect(box.rot).toBe(0);
+    });
+
+    it('turns a box by its heading, not its quarter-turn: the front faces down and to the left at 45°', () => {
+        const box = home3dPiece(room([]), placed(BOX.id, 2, 2, 1, 45), defs) as Home3dBox;
+        const front = home3dBoxFaces(box).find(f => f.face === 'front')!;
+        // Clockwise on the plan from facing +z: (−sin 45°, cos 45°).
+        expect(front.normal.x).toBeCloseTo(-Math.SQRT1_2, 12);
+        expect(front.normal.z).toBeCloseTo(Math.SQRT1_2, 12);
+        // The cut is the unturned picture's at any heading.
+        const flat = home3dPiece(room([]), placed(BOX.id, 2, 2, 0), defs) as Home3dBox;
+        expect(box.cut).toEqual(flat.cut);
+        expect(box.w).toBeCloseTo(flat.w, 12);
+        expect(box.depth).toBeCloseTo(flat.depth, 12);
+    });
+
+    it('turns its contact shadow with it off the quarter-turns, and leaves it square to the grid on them', () => {
+        const free = home3dPiece(room([]), placed(BOX.id, 2, 2, 0, 30), defs) as Home3dBox;
+        expect(free.shadow).toEqual({ x: free.x, z: free.z, w: 30 * PX, d: CELL, yaw: -Math.PI / 6 });
+        const quarter = home3dPiece(room([]), placed(BOX.id, 2, 2, 1, 90), defs) as Home3dBox;
+        expect(quarter.shadow).toStrictEqual({ x: quarter.x, z: quarter.z, w: CELL, d: 30 * PX });
+    });
+
+    it('stands a card as its nearest quarter-turn, centred on the true footprint', () => {
+        const r = room([]);
+        const free = placed(CARD.id, 2.5, 2, 0, 30);
+        const card = home3dPiece(r, free, defs) as Home3dCard;
+        // Its 2×1 picture is centred on the 2.25 × 1.875 box: shifted 1/8 right and 7/16 down.
+        const stood = home3dPiece(r, { ...placed(CARD.id, 2.5 + 0.125, 2 + 0.4375, 0) }, defs) as Home3dCard;
+        expect(card.kind).toBe('card');
+        expect(card.x).toBeCloseTo(stood.x, 12);
+        expect(card.z).toBeCloseTo(stood.z, 12);
+        expect(card.w).toBeCloseTo(stood.w, 12);
+        // The middle is the true footprint's.
+        expect(card.x).toBeCloseTo(world(r, (2.5 + 2.25 / 2) * CELL_PX, 0).x, 12);
+    });
+
+    it('picks a float cell under Free placement and the cell it is in under Snap', () => {
+        const r = room([]);
+        // Straight down on the floor at column 3.3, row 4.6.
+        const at = gridToWorld(home3dShell(r).grid, 3.3, 4.6);
+        const ray = { origin: { x: at.x, y: 5, z: at.z }, direction: { x: 0, y: -1, z: 0 } };
+        expect(home3dPickCell(r, ray)).toEqual({ x: 3, y: 4 });
+        expect(home3dPickCell(r, ray, 'snap')).toEqual({ x: 3, y: 4 });
+        // The 1/16 step the point is in: 3.25 and 4.5625.
+        expect(home3dPickCell(r, ray, 'free')).toEqual({ x: 3.25, y: 4.5625 });
+    });
+
+    it('picks the wall row, row 0, at a float column under Free placement', () => {
+        const r = room([]);
+        const shell = home3dShell(r);
+        const at = gridToWorld(shell.grid, 2.7, 0);
+        const ray = { origin: { x: at.x, y: shell.faceHeight / 2, z: 5 }, direction: { x: 0, y: 0, z: -1 } };
+        expect(home3dPickCell(r, ray, 'snap')).toEqual({ x: 2, y: 0 });
+        expect(home3dPickCell(r, ray, 'free')).toEqual({ x: 2.6875, y: 0 });
+    });
+
+    it('outlines a float cell where it is, on the wall face anywhere above row 1', () => {
+        const r = room([]);
+        const rect = home3dCursorRect(r, { x: 2.5, y: 3.25 }, 2.25, 1.875);
+        const from = gridToWorld(home3dShell(r).grid, 2.5, 3.25);
+        const to = gridToWorld(home3dShell(r).grid, 4.75, 5.125);
+        expect(rect).toEqual({ surface: 'floor', u0: from.x, u1: to.x, v0: from.z, v1: to.z });
+        expect(home3dCursorRect(r, { x: 2.5, y: 0.5 }, 1, 1).surface).toBe('wall');
+        expect(home3dCursorRect(r, { x: 2, y: 1 }, 1, 1).surface).toBe('floor');
+    });
+
+    it('outlines a piece off the grid by its true footprint box, from a float cursor inside it', () => {
+        const chair = firstDef(d => d.layer === 'object' && d.rotations === 4 && d.footprint.w === 1 && d.footprint.h === 1 && !d.yardOnly);
+        const free: PlacedItem = { instanceId: 'free-1', furnitureId: chair.id, x: 2.5, y: 2.5, rot: 0, heading: 30, layer: 'object' };
+        const r = room([free]);
+        const cursor = home3dEmptyHandCursor(r, { x: 2.75, y: 2.6 });
+        expect(cursor.instanceId).toBe('free-1');
+        // 1×1 at 30°: cos + sin = 1.366, rounded out to 1.375.
+        expect(cursor.cells).toEqual({ x: 2.5, y: 2.5, w: 1.375, h: 1.375 });
+        expect(home3dPiecesOn(r, { x: 3, y: 3, w: 1, h: 1 }).has('free-1')).toBe(true);
+        expect(home3dPiecesOn(r, { x: 4, y: 3, w: 1, h: 1 }).has('free-1')).toBe(false);
     });
 });

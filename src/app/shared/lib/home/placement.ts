@@ -218,6 +218,30 @@ export function footprintSize(def: FurnitureDef, pose: Pick<Pose, 'rot' | 'headi
     };
 }
 
+/**
+ * The heading a pose turns by (doc 73 §2.2): its `heading` when it has a
+ * finite one, else `rot × 90`, the same pose on every layout written before
+ * doc 73. Wrapped into `[0, 360)`.
+ */
+export function poseHeading(pose: Pick<Pose, 'rot' | 'heading'>): number {
+    const heading = pose.heading;
+    return normalizeHeading(heading !== undefined && Number.isFinite(heading) ? heading : pose.rot * 90);
+}
+
+/**
+ * Where the nearest quarter-turn's footprint is anchored when it is centred
+ * on the piece's true footprint box: the pose a picture that has only
+ * quarter-turn art stands at (doc 73 §6, "the nearest quarter-turn of a free
+ * heading"). It turns about the same middle as the true piece, so it never
+ * wanders off it. On a quarter-turn the two boxes are one and this is the
+ * placement's own anchor, unchanged.
+ */
+export function quarterTurnAnchor(def: FurnitureDef, pose: Pose): { x: number; y: number } {
+    const size = footprintSize(def, pose);
+    const quarter = rotatedFootprint(def, pose.rot);
+    return { x: pose.x + (size.w - quarter.w) / 2, y: pose.y + (size.h - quarter.h) / 2 };
+}
+
 /** A placement's footprint box: anchored at its top-left, sized by its pose. */
 export function footprintBox(def: FurnitureDef, pose: Pose): FootprintBox {
     return { x: pose.x, y: pose.y, ...footprintSize(def, pose) };

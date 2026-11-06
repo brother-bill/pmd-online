@@ -220,8 +220,19 @@ export function home3dPieceMesh(
 
 /** A piece's identity as drawn: the same instance moved, re-hosted or turned is a new picture. */
 function pieceKey(piece: Home3dPiece): string {
-    const turn = piece.kind === 'box' || piece.kind === 'turnaround' ? `:r${piece.rot}` : '';
-    return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}${turn}`;
+    return `${piece.instanceId}@${piece.x},${piece.y},${piece.z}${home3dTurnKey(piece)}`;
+}
+
+/**
+ * The turn in a piece's key: a box's vertices turn and a turnaround's strip
+ * frame changes, so both name their quarter-turn, and on a heading off it
+ * (doc 73) its degrees too, which turn the box and both their shadows. Every other piece's picture is placed, not
+ * turned, and its position is already in the key. A quarter-turn's suffix is
+ * the one it always was.
+ */
+export function home3dTurnKey(piece: Home3dPiece): string {
+    if (piece.kind !== 'box' && piece.kind !== 'turnaround') return '';
+    return piece.heading === piece.rot * 90 ? `:r${piece.rot}` : `:r${piece.rot}h${piece.heading}`;
 }
 
 /**
@@ -843,6 +854,8 @@ export class Home3dRoom {
             }),
         );
         blob.rotation.x = -Math.PI / 2;
+        // Turned about its normal, which the tip back stands up as world +y.
+        if (shadow.yaw !== undefined) blob.rotation.z = shadow.yaw;
         blob.scale.set(shadow.w, shadow.d, 1);
         blob.position.set(shadow.x, HOME_3D.floorLift.shadow, shadow.z);
         this.shadows.add(blob);

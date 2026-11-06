@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { MODEL_REGISTRY, roomModelId, type ModelRow } from '../../shared/config/model-registry';
-import type { RoomLayout } from '../../shared/lib/home/placement';
-import { gridToWorld } from '../../shared/lib/three/grid-world';
+import { footprintSize, poseHeading, type RoomLayout } from '../../shared/lib/home/placement';
+import { gridToWorld, headingYaw } from '../../shared/lib/three/grid-world';
 import { home3dPiece, homeGrid, type Home3dDefLookup } from './home-3d-layout';
 
 /**
@@ -12,6 +12,10 @@ import { home3dPiece, homeGrid, type Home3dDefLookup } from './home-3d-layout';
  * environment that I was asking for"), world units: its slot, the middle of
  * its turned footprint on the floor, the footprint's size, its turn, and the
  * height its 2D picture stands to (a model is never drawn much taller).
+ *
+ * A placement at a float anchor and a free heading (doc 73 §5, H3) stands
+ * there and turns by that heading; its footprint is the turned box
+ * (`footprintSize`), which the turned model is scaled to fill.
  *
  * The card, box or turnaround stays the piece's picture until the model has
  * loaded, and for good when its slot is a placeholder or the file misses
@@ -25,7 +29,10 @@ export interface Home3dModelSpot {
     readonly z: number;
     readonly w: number;
     readonly d: number;
+    /** The nearest quarter-turn, as the placement writes it. */
     readonly rot: number;
+    /** Degrees clockwise on the plan (doc 73 §2.2): what the model turns by, `rot × 90` before doc 73. */
+    readonly heading: number;
     readonly maxH: number;
 }
 
@@ -45,7 +52,7 @@ export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFu
         if (!modelId) continue;
         const piece = home3dPiece(room, item, defs);
         if (!piece) continue;
-        const footprint = rotatedFootprint(def, item.rot);
+        const footprint = footprintSize(def, item);
         const centre = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h / 2);
         spots.push({
             instanceId: item.instanceId,
@@ -55,19 +62,25 @@ export function home3dModelSpots(room: RoomLayout, defs: Home3dDefLookup = getFu
             w: footprint.w * HOME_3D.cellWorld,
             d: footprint.h * HOME_3D.cellWorld,
             rot: item.rot,
+            heading: poseHeading(item),
             maxH: piece.kind === 'box' ? piece.height : piece.h,
         });
     }
     return spots;
 }
 
-/** A spot's identity as drawn: the same piece moved or turned is a new model placement. */
+/**
+ * A spot's identity as drawn: the same piece moved or turned is a new model
+ * placement. A heading off its quarter-turn adds `h<degrees>`, so a quarter-
+ * turn's key is the one it always was.
+ */
 export function home3dModelKey(spot: Home3dModelSpot): string {
-    return `${spot.instanceId}@${spot.x},${spot.z}:r${spot.rot}`;
+    const off = spot.heading === spot.rot * 90 ? '' : `h${spot.heading}`;
+    return `${spot.instanceId}@${spot.x},${spot.z}:r${spot.rot}${off}`;
 }
 
 /**
- * Stand a loaded model on its spot: turned by the piece's quarter turns
+ * Stand a loaded model on its spot: turned by the piece's heading
  * (clockwise on the plan, as the 2D room turns it; a file's front faces +Z,
  * towards the open front), scaled uniformly to fill its footprint and no
  * taller than its picture allows, its base on the floor and its middle on
@@ -123,7 +136,7 @@ export function home3dStandModel(model: THREE.Object3D, spot: Home3dModelSpot): 
     holder.name = `home-3d-model:${spot.instanceId}`;
     holder.userData['instanceId'] = spot.instanceId;
     const turn = new THREE.Group();
-    turn.rotation.y = -spot.rot * (Math.PI / 2);
+    turn.rotation.y = headingYaw(spot.heading);
     const front = new THREE.Group();
     front.rotation.y = HOME_3D_MODEL_FRONT_YAW[spot.modelId] ?? 0;
     front.add(model);

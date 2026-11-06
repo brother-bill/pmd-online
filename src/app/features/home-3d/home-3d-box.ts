@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { boxBack } from '../../shared/lib/home/box-views';
+import { turnOnPlan } from '../../shared/lib/three/grid-world';
 import type { RgbaImage } from '../../shared/lib/wardrobe/wardrobe-art';
 import { home3dBoxFaces, HOME_3D_WORLD_PER_PX, type Home3dBox } from './home-3d-layout';
 
@@ -69,9 +70,8 @@ export function home3dFiveFaceBoxGeometry(
         { x: -box.w / 2, y: box.height, z: -box.depth / 2 },
         { x: box.w / 2, y: box.height, z: -box.depth / 2 },
     ].map(corner => {
-        let { x, z } = corner;
-        for (let i = 0; i < box.rot; i++) [x, z] = [-z, x];
-        return { x: x + 0, y: corner.y, z: z + 0 };
+        const turned = turnOnPlan(corner.x, corner.z, box.heading);
+        return { x: turned.x, y: corner.y, z: turned.z };
     });
     const backHeight = Math.max(1, Math.round((box.cut.bottom - box.cut.top) * sourceHeight / (box.h / HOME_3D_WORLD_PER_PX)));
     const bottom = 1 - backHeight / sourceHeight;
