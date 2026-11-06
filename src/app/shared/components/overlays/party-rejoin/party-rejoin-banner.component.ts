@@ -88,7 +88,7 @@ export const REJOIN_PAD_BUTTONS = { retry: LibGamepadButton.Y, close: LibGamepad
                 top: 1em;
                 left: 50%;
                 transform: translateX(-50%);
-                z-index: 70;
+                z-index: var(--pmd-z-banner);
                 display: flex;
                 align-items: center;
                 gap: 0.85em;
