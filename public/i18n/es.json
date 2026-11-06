@@ -9759,13 +9759,34 @@
         },
         "graphics": {
             "hint": "Para jugar con fluidez, activa la aceleración por hardware (gráfica) en los ajustes de tu navegador",
+            "hintNoGpu": "Tu navegador no deja que el juego use el chip gráfico, así que puede ir a tirones",
             "dialog": {
                 "title": "Activa la aceleración gráfica",
+                "titleNoGpu": "Chip gráfico sin usar",
                 "body": "PMD Online se dibuja con tu tarjeta gráfica. Si la aceleración por hardware (gráfica) está desactivada en tu navegador, el juego puede ir a tirones o lento.",
                 "bodySoftware": "Parece que tu navegador está dibujando el juego sin tu tarjeta gráfica, así que probablemente irá lento. Activar la aceleración por hardware (gráfica) debería solucionarlo.",
+                "bodyIos": "Tu navegador no deja que PMD Online use el chip gráfico de tu iPhone o iPad, así que el juego probablemente irá lento. En iOS la aceleración gráfica siempre está activada, y todos los navegadores de iOS usan el motor de Safari, así que estas soluciones sirven en cualquiera de ellos.",
+                "bodySafari": "Safari no deja que PMD Online use el chip gráfico de tu Mac, así que el juego probablemente irá lento. Safari siempre usa aceleración gráfica, así que no hay nada que activar, pero una de estas opciones suele arreglarlo.",
+                "bodyAndroid": "Tu navegador no deja que PMD Online use el chip gráfico de tu móvil, así que el juego probablemente irá lento. Los navegadores de Android no tienen un interruptor para esto, pero una de estas opciones suele arreglarlo.",
                 "howTo": "Cómo activarla:",
-                "chrome": "Chrome o Edge: Configuración → Sistema → «Usar aceleración gráfica cuando esté disponible» y reinicia el navegador.",
-                "firefox": "Firefox: Ajustes → General → Rendimiento → «Usar la configuración de rendimiento recomendada» (o «Usar aceleración por hardware cuando esté disponible») y reinicia Firefox.",
+                "howToFix": "Qué probar:",
+                "steps": {
+                    "iosLockdown": "El modo de aislamiento desactiva los gráficos que necesita el juego. En Safari, toca el menú de la página (aA) → Ajustes del sitio web y desactiva el modo de aislamiento para este sitio, o desactívalo en Ajustes → Privacidad y seguridad → Modo de aislamiento.",
+                    "iosLowPower": "Desactiva el modo de bajo consumo (Ajustes → Batería): hace que el juego vaya más lento.",
+                    "iosUpdate": "Actualiza iOS (Ajustes → General → Actualización de software) y reinicia tu iPhone o iPad.",
+                    "iosFeatureFlags": "¿Sigue lento? Ajustes → Apps → Safari → Avanzado → Feature Flags (en iOS 17 o anterior empieza en Ajustes → Safari): comprueba que las opciones de WebGL están activadas, o toca Restablecer todo a los valores por defecto.",
+                    "macLockdown": "El modo de aislamiento desactiva los gráficos que necesita el juego. En Safari → Ajustes → Sitios web → Modo de aislamiento, desactívalo para este sitio, o desactívalo en Ajustes del Sistema → Privacidad y seguridad.",
+                    "macLowPower": "Desactiva el modo de bajo consumo (Ajustes del Sistema → Batería) o conecta el cargador: hace que el juego vaya más lento.",
+                    "macUpdate": "Actualiza macOS (Ajustes del Sistema → General → Actualización de software) para tener el Safari más reciente.",
+                    "macFeatureFlags": "¿Sigue lento? Safari → Ajustes → Avanzado → marca «Mostrar funciones para desarrolladores web» y, en la pestaña Feature Flags, comprueba que las opciones de WebGL están activadas, o haz clic en Restablecer todo a los valores por defecto.",
+                    "androidBatterySaver": "Desactiva el ahorro de batería (Ajustes → Batería): hace que el chip gráfico vaya más lento.",
+                    "androidUpdate": "Actualiza tu navegador y Android System WebView en Play Store, y reinicia el móvil.",
+                    "androidBrowser": "¿Sigue lento? Abre el juego en Chrome y, si alguna vez cambiaste chrome://flags, ábrelo y toca Restablecer todo.",
+                    "chrome": "Chrome: Configuración → Sistema → activa «Usar aceleración gráfica cuando esté disponible» y pulsa Volver a iniciar.",
+                    "edge": "Edge: Configuración → Sistema y rendimiento → activa «Usar aceleración de gráficos cuando esté disponible» y pulsa Reiniciar.",
+                    "firefox": "Firefox: Ajustes → General → Rendimiento → «Usar la configuración de rendimiento recomendada» (o «Usar aceleración por hardware cuando esté disponible») y reinicia Firefox.",
+                    "desktopDriver": "¿Ya está activada? Actualiza el controlador de la tarjeta gráfica y el navegador, y reinicia el ordenador."
+                },
                 "ok": "Entendido"
             }
         }

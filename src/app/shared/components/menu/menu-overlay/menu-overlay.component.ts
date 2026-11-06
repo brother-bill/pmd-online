@@ -26,6 +26,8 @@ import type { MenuOption } from '../menu-option.model';
                      phone: 461 design px), so the description can never be
                      laid on top of the options — see the scss. -->
                 <div class="menu-region">
+                    <!-- A dialog raised before the menu mounted (the main
+                         menu's graphics notice) keeps the focus it took. -->
                     <lib-game-menu
                         class="menu-overlay-menu"
                         [options]="menuItems()"
@@ -33,6 +35,7 @@ import type { MenuOption } from '../menu-option.model';
                         ariaLabel="Main menu"
                         [keyboardEnabled]="!dialogService.hasOpenDialogs()"
                         [gamepadEnabled]="!dialogService.hasOpenDialogs()"
+                        [autoFocus]="!dialogService.hasOpenDialogs()"
                         (selected)="onSelected($event)"
                         (back)="onBack()" />
                 </div>

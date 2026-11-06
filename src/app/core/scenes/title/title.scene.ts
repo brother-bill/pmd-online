@@ -35,6 +35,9 @@ import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
 import { PopulationService } from '../../services/presence/population.service';
 import { populationLine } from '../../../shared/lib/presence/population';
 import type { Population } from '../../../shared/lib/presence/population';
+import { GraphicsNoticeService } from '../../services/graphics-notice/graphics-notice.service';
+import { phaserRendererInfo } from '../../../shared/lib/rendering/software-renderer';
+import { graphicsNoticeKeys } from '../../../shared/lib/rendering/graphics-advice';
 
 /** What the preloader or the intro says this screen should open from. */
 interface TitleData {
@@ -76,6 +79,7 @@ export class TitleScene extends BaseScene {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly assets = inject(AssetService);
     private readonly population = inject(PopulationService);
+    private readonly graphicsNotice = inject(GraphicsNoticeService);
 
     private confirm = new OneShot<void>(() => {});
     private padWasDown = false;
@@ -145,16 +149,21 @@ export class TitleScene extends BaseScene {
         // draws every frame on the CPU and the game stutters, and nothing
         // in the game can switch it back on. Said here on every load, in the
         // footer's quiet register; the main menu says it once as a dialog
-        // (GraphicsNoticeService) with the how-to.
-        const hint = addReadableWorldText(
-            this,
-            1,
-            camera.centerX,
-            GRAPHICS_HINT_Y,
-            String(this.trans.instant('title.graphics.hint')),
-            TITLE_TEXT_PX.hint,
-            { color: '#fff4dc', align: 'center', stroke: '#1d1f3e', strokeThickness: 4 },
-        ).setOrigin(0.5);
+        // (GraphicsNoticeService) with the how-to. Only where the graphics
+        // look wrong, worded for the browser (owner 2026-11-06: an iPhone,
+        // whose acceleration is always on, was told to turn it on).
+        const advice = this.graphicsNotice.advice(phaserRendererInfo(this.game.renderer));
+        const hint = advice
+            ? addReadableWorldText(
+                  this,
+                  1,
+                  camera.centerX,
+                  GRAPHICS_HINT_Y,
+                  String(this.trans.instant(graphicsNoticeKeys(advice).hint)),
+                  TITLE_TEXT_PX.hint,
+                  { color: '#fff4dc', align: 'center', stroke: '#1d1f3e', strokeThickness: 4 },
+              ).setOrigin(0.5)
+            : null;
 
         const footer = addReadableWorldText(
             this,
@@ -170,23 +179,27 @@ export class TitleScene extends BaseScene {
         // bigger than authored: wrap it to the screen and keep it off its
         // neighbours (`title-layout.ts`) whenever any of them is re-sized.
         const prompt = this.prompt;
+        const lines = [bylineText, prompt, ...(hint ? [hint] : []), footer];
         const layout = (): void => {
             const wrap = camera.width * TITLE_WRAP_FRACTION;
-            for (const line of [bylineText, prompt, hint, footer]) {
+            for (const line of lines) {
                 if (line.active && line.scaleX > 0) line.setWordWrapWidth(wrap / line.scaleX, true);
             }
-            const at = titleLineYs({
-                byline: bylineText.displayHeight,
-                prompt: prompt.displayHeight,
-                hint: hint.displayHeight,
-                footer: footer.displayHeight,
-            });
+            const at = titleLineYs(
+                {
+                    byline: bylineText.displayHeight,
+                    prompt: prompt.displayHeight,
+                    hint: hint?.displayHeight ?? 0,
+                    footer: footer.displayHeight,
+                },
+                hint !== null,
+            );
             bylineText.setPosition(camera.centerX, at.byline);
             prompt.setPosition(camera.centerX, at.prompt);
-            hint.setPosition(camera.centerX, at.hint).setVisible(at.hintShown);
+            hint?.setPosition(camera.centerX, at.hint).setVisible(at.hintShown);
             footer.setPosition(camera.centerX, at.footer);
         };
-        for (const line of [bylineText, prompt, hint, footer]) line.on(WORLD_TEXT_RESIZED, layout);
+        for (const line of lines) line.on(WORLD_TEXT_RESIZED, layout);
         this.scale.on('resize', layout);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', layout));
         layout();

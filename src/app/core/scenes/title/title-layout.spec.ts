@@ -94,6 +94,17 @@ describe('titleLineYs — the title screen laid out from its edges', () => {
         expect(titleLineYs(heights).prompt).toBeLessThan(PROMPT_Y);
     });
 
+    it('places no hint where there is none, keeping the prompt where it was authored on a desktop', () => {
+        const at = titleLineYs({ ...heightsAt(TITLE_TEXT_PX), hint: 0 }, false);
+        expect(at).toMatchObject({ byline: BYLINE_Y, prompt: PROMPT_Y, footer: FOOTER_Y, hintShown: false });
+        // On a portrait phone the prompt sits as it does when the hint gives way.
+        const phone = heightsAt({ byline: 80, prompt: 80, hint: 80, footer: 80 }, { hint: 2 });
+        const alone = titleLineYs({ ...phone, hint: 0 }, false);
+        expect(alone.hintShown).toBe(false);
+        expect(alone.prompt).toBeGreaterThan(titleLineYs(phone).prompt);
+        expect(alone.footer - phone.footer / 2).toBeGreaterThanOrEqual(alone.prompt + phone.prompt / 2 + TITLE_LINE_GAP - 1e-9);
+    });
+
     it('keeps the gap between grown lines', () => {
         const big = heightsAt({ byline: 60, prompt: 60, hint: 60, footer: 60 });
         const b = boxes(big);

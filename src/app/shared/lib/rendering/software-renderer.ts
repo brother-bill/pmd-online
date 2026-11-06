@@ -6,8 +6,8 @@
  * rasteriser behind the WebGL API: Chrome and Edge's SwiftShader, Mesa's
  * llvmpipe/softpipe on Linux, Windows' Basic Render Driver. Either way every
  * frame is painted on the CPU and the game stutters. The renderer string is
- * the only tell a page has, so this is a best guess, never a gate: the
- * notice it strengthens is shown once to everybody regardless.
+ * the only tell a page has, so this is a best guess. `graphics-advice.ts`
+ * turns it, with the browser, into whether the notice shows at all.
  */
 
 /** What a page can learn about its renderer; `rendererName` is null when it cannot read one. */
