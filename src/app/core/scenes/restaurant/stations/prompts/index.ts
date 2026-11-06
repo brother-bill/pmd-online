@@ -52,7 +52,7 @@ const COLOURS = {
     warn: 0xffb020,
     notch: 0x7fd3ff,
     notchOff: 0x2a3138,
-    raw: 0x8a8f99,
+    raw: 0xd8dce4,
     bandMark: 0xffffff,
     burn: 0xff4a4a,
 } as const;
@@ -130,9 +130,12 @@ export class StationPrompts {
             [b1, b2, look.bands[1]],
             [b2, 1, look.bands[2]],
         ];
-        g.lineStyle(4, COLOURS.track, 0.55).strokeCircle(x, y, RING_R);
-        for (const [from, to, colour] of spans) this.arc(from, to, colour, 0.4, x, y, 3);
-        for (const [from, to, colour] of spans) this.arc(from, Math.min(to, ring.at), colour, 1, x, y, 3);
+        // A dark outline under the band arcs, so each band's own colour reads against the stove.
+        g.lineStyle(5, COLOURS.track, 0.8).strokeCircle(x, y, RING_R);
+        // Ahead of the dish: each band in its colour, a little dimmed and thin.
+        for (const [from, to, colour] of spans) this.arc(from, to, colour, 0.85, x, y, 1.5);
+        // Behind it: the same bands, full and thick — the fill.
+        for (const [from, to, colour] of spans) this.arc(from, Math.min(to, ring.at), colour, 1, x, y, 3.5);
         // Each band's start, marked across the ring.
         for (const at of ring.bands) this.tick(at, COLOURS.bandMark, x, y);
         if (ring.burns) this.tick(1, COLOURS.burn, x, y);
