@@ -112,7 +112,9 @@ function squareContext(square: SquareCase, player: MapPoint): Record<string, unk
         return { x: at.x, y: at.y };
     };
     const gate = square.layout.stageGate ?? station('gate') ?? { x: 300, y: 150 };
-    const stone = square.layout.pois.find(poi => poi.id === 'crossroads') ?? square.layout.visitorPoint;
+    // Where the scene reads them: Jirachi's own spot on the stone, and the south road's landing.
+    const stone = square.layout.jirachiStone;
+    const southRoad = square.layout.roads.find(road => road.name === 'south')?.returnSpawn ?? square.layout.descriptor.spawnDefault;
     const hill = square.anchors.get('hill') ?? square.layout.hillPoint;
     const hero = { species: 'Pikachu', dexNo: 25, name: 'Hero' };
     const partner = { species: 'Eevee', dexNo: 133, name: 'Partner' };
@@ -127,6 +129,7 @@ function squareContext(square: SquareCase, player: MapPoint): Record<string, unk
         },
         npcAt: station,
         stone: () => ({ x: stone.x, y: stone.y }),
+        southRoad: () => ({ x: southRoad.x, y: southRoad.y }),
         hillWaypoint: () => ({ x: hill.x, y: hill.y }),
         playerSprite: { x: player.x, y: player.y },
         reducedMotion: () => true,
