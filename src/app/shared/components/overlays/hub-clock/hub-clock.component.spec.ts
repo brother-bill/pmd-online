@@ -7,6 +7,7 @@ import { HubMenuService } from '../../../../core/services/hub-menu/hub-menu.serv
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { TownLightingService } from '../../../../core/services/town-lighting/town-lighting.service';
 import { Scenes } from '../../../enums/scenes';
+import { claimHudClearance } from '../../../lib/canvas-text/hud-clearance';
 import { LIGHTING_PHASES, lightingAtTime } from '../../../lib/lighting/lighting-clock';
 import { HUB_CLOCK_PHASE_KEYS, HUB_CLOCK_TICK_MS, HubClockComponent, formatTownTime } from './hub-clock.component';
 
@@ -15,8 +16,11 @@ const NIGHT = new Date('2026-07-16T01:30:00Z');
 /** 16:00Z the same day is 12:00 in New York: day. */
 const NOON = new Date('2026-07-15T16:00:00Z');
 
-function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean } = {}) {
-    const scene = signal<{ scene: { key: string } } | null>({ scene: { key: opts.scene ?? Scenes.HubWorld } });
+function mount(opts: { scene?: string; now?: Date; alwaysDaytime?: boolean; game?: object } = {}) {
+    const scene = signal<{ scene: { key: string }; game?: object } | null>({
+        scene: { key: opts.scene ?? Scenes.HubWorld },
+        game: opts.game,
+    });
     let now = opts.now ?? NIGHT;
     const listeners = new Set<() => void>();
     const dialogOpen = signal(false);
@@ -108,6 +112,49 @@ describe('HubClockComponent', () => {
         vi.advanceTimersByTime(HUB_CLOCK_TICK_MS);
         fixture.detectChanges();
         expect(el()?.querySelector('time')?.textContent?.trim()).toBe('12:01 PM');
+    });
+
+    it('steps aside while a speech bubble on the canvas is under it, and comes back when it moves off', () => {
+        // A game drawn at one CSS px a game px, its canvas at the origin, and
+        // the frame the clock checks after (POST_RENDER) in our hands.
+        const frames = new Set<() => void>();
+        const game = {
+            canvas: { getBoundingClientRect: () => ({ left: 0, top: 0 }) },
+            scale: { displayScale: { x: 1, y: 1 } },
+            events: {
+                on: (_event: string, fn: () => void) => void frames.add(fn),
+                off: (_event: string, fn: () => void) => void frames.delete(fn),
+            },
+        };
+        const { el, fixture } = mount({ game });
+        const frame = () => {
+            for (const fn of frames) fn();
+            fixture.detectChanges();
+        };
+        // The panel's box in the top-right corner of a 400-px-wide canvas.
+        el()!.getBoundingClientRect = () => ({ left: 300, top: 10, right: 390, bottom: 60 }) as DOMRect;
+        const bubble = { left: 40, top: 40, width: 60, height: 20 };
+        const scene = { game, cameras: { main: { zoom: 1, worldView: { x: 0, y: 0 } } } };
+        const release = claimHudClearance(scene, () => bubble);
+
+        frame();
+        expect(frames.size).toBe(1);
+        expect(el()!.classList.contains('stepped-aside')).toBe(false);
+
+        // A keeper under the corner speaks: the bubble rises under the panel.
+        bubble.left = 320;
+        bubble.top = 30;
+        frame();
+        expect(el()!.classList.contains('stepped-aside')).toBe(true);
+        // Still laid out (faded, not removed), so the next frame can test it.
+        expect(el()).not.toBeNull();
+
+        release();
+        frame();
+        expect(el()!.classList.contains('stepped-aside')).toBe(false);
+
+        fixture.destroy();
+        expect(frames.size).toBe(0);
     });
 
     it('is a readout: nothing focusable, no live region', () => {

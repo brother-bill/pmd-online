@@ -10,6 +10,7 @@ import {
 } from './canvas-text';
 import type { WorldTextRaster } from './canvas-text';
 import { renderScaleOf } from './device-pixel-canvas';
+import { claimHudClearance } from './hud-clearance';
 import { inkCentredTop, textInkRows } from './ink-bounds';
 import type { RenderScale } from './device-pixel-canvas';
 import {
@@ -572,6 +573,16 @@ export function createSpeechBubble(
 
     let destroyed = false;
     let position = { x: 0, y: 0 };
+    // The DOM readouts over the canvas (the hub clock) step off this box
+    // while it lives (`hud-clearance.ts`): no z-index puts HTML under canvas
+    // pixels. Released with the container, which a scene's shutdown destroys
+    // even when nobody calls `destroy()`.
+    const releaseClearance = claimHudClearance(scene, () => {
+        const unit = sizing.unit;
+        const height = TAIL_HEIGHT * unit + boxH();
+        return { left: position.x + shiftUnits * unit - boxW() / 2, top: position.y - height, width: boxW(), height };
+    });
+    container.once?.('destroy', releaseClearance);
     return {
         setPosition(x: number, y: number): void {
             if (destroyed) return;
@@ -607,6 +618,7 @@ export function createSpeechBubble(
         destroy(): void {
             if (destroyed) return;
             destroyed = true;
+            releaseClearance();
             container.destroy(true);
         },
         get destroyed(): boolean {

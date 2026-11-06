@@ -86,7 +86,7 @@ export const GIFT_PROMPT_PAD_BUTTONS = { open: LibGamepadButton.X, dismiss: LibG
                 position: fixed;
                 top: max(12px, env(safe-area-inset-top));
                 right: max(12px, env(safe-area-inset-right));
-                z-index: 70;
+                z-index: var(--pmd-z-banner);
                 box-sizing: border-box;
                 max-width: min(24em, 92vw);
                 padding: 0.85em 1em;
