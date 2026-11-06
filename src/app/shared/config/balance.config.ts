@@ -1,6 +1,7 @@
 import type { PMDMoveRange } from '../lib/pokemon-data';
 import type { FlowerColour, FlowerSpecies, FlowerSpeciesDef } from './flower-genetics';
 import type { ThemeTag } from './dungeon-registry';
+import type { ReceiveBudgetTable } from '../lib/multiplayer/receive-budget';
 
 // ─── the five tables ───
 //
@@ -435,6 +436,63 @@ export const BALANCE = {
      * a floor `snap` or `floorHist` page is tens to a few hundred KB.
      */
     partyMaxInboundBytes: 1024 * 1024,
+    /**
+     * Per-peer receive budgets on the party room, per channel name: tokens
+     * a second (`rate`) and the largest burst after a quiet spell (`burst`),
+     * a bucket for each sender and channel (`receive-budget.ts`, the twin of
+     * pmd-world's `limits.ts`). `PartySessionService.admittedOnly` drops a
+     * message past its bucket with a strike, and
+     * `partyReceiveStrikeLimit` strikes inside `partyReceiveStrikeWindowMs`
+     * refuse the sender for the rest of the session, as an oversize message
+     * does. `party-receive-budget.spec.ts` fails on a row that names no
+     * channel.
+     *
+     * A row is sized off the busiest HONEST sender, with room to spare,
+     * because a strike against a teammate costs a frame and twenty of them
+     * cost the party a player:
+     * - `presence`: the squares and districts push 20 Hz while walking
+     *   (`PRESENCE_SEND_MS`), plus the 3s heartbeat and every status edge;
+     *   the world relay's own row.
+     * - the requests a host ANSWERS with real work (`snapReq` with the whole
+     *   floor, `tblSnapReq`, `ckSnapReq`, `missionReq` with a save read,
+     *   `whereReq`, `cutReq`) are tight: an honest asker re-asks each 3s
+     *   sweep, and a few triggers can land in one tick. A history request is
+     *   one page per answer, so a catch-up walks pages at round-trip pace.
+     * - `chat`: the sender's 1s throttle, and a burst for the up-to-ten
+     *   lines held while alone and flushed when a teammate arrives.
+     * - the host's ordered streams (`event`, `tblEvent`, `ckFrame`) and the
+     *   intents up to it carry a whole round or tick at once, so their burst
+     *   is far above any round; they exist to stop a flood, not to shape.
+     * - `rhythm` (the Stadium): the world relay's coordinator row, with room.
+     * - `default`: every other channel (votes, spar, trade, tables' hello,
+     *   answers like `snap` and `homeSnap`), all of them a few a second at
+     *   most.
+     */
+    partyReceiveBudgets: {
+        default: { rate: 20, burst: 60 },
+        presence: { rate: 30, burst: 40 },
+        rttProbe: { rate: 2, burst: 5 },
+        rttReply: { rate: 2, burst: 5 },
+        chat: { rate: 1, burst: 12 },
+        emote: { rate: 2, burst: 4 },
+        snapReq: { rate: 1, burst: 5 },
+        floorHistReq: { rate: 10, burst: 20 },
+        tblSnapReq: { rate: 1, burst: 5 },
+        ckSnapReq: { rate: 1, burst: 5 },
+        ckHistReq: { rate: 10, burst: 20 },
+        missionReq: { rate: 1, burst: 3 },
+        whereReq: { rate: 1, burst: 3 },
+        cutReq: { rate: 1, burst: 3 },
+        intent: { rate: 50, burst: 200 },
+        event: { rate: 100, burst: 1000 },
+        tblIntent: { rate: 20, burst: 60 },
+        tblEvent: { rate: 50, burst: 300 },
+        ckIntent: { rate: 40, burst: 120 },
+        ckFrame: { rate: 40, burst: 120 },
+        rhythm: { rate: 10, burst: 30 },
+    } satisfies ReceiveBudgetTable,
+    partyReceiveStrikeLimit: 20,
+    partyReceiveStrikeWindowMs: 60_000,
 
     /**
      * Party status screen (co-op ping + HP). `partyPingProbeMs` is how often
