@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { BALANCE } from '../../config/balance.config';
 import { PORTRAIT_FALLBACK_EMOTION } from '../../config/emote-registry';
 
 /**
@@ -27,6 +28,41 @@ export interface PortraitSource {
         variant: { path: string; traits: string[] },
         trait: string,
     ): string;
+}
+
+/** A SpriteCollab portrait's side, in source px. */
+export const EMOTE_PORTRAIT_SOURCE_PX = 40;
+
+/**
+ * The portrait's side in world px under a camera that draws one world px
+ * as `devicePxPerWorldPx` device px (zoom x render scale).
+ *
+ * At its old 40 world px a portrait drew one SOURCE pixel per world px, so
+ * one source pixel took `devicePxPerWorldPx` device px. This draws it at
+ * `BALANCE.emotePortraitScale` of that (owner 2026-11-06: "a bit smaller"),
+ * snapped to the nearest whole or half device pixel per source pixel, so
+ * the nearest-sampled art keeps a regular pixel grid: never a blur, and a
+ * half step at worst alternates 1 and 2 device px the way a 1.5x scale
+ * always does. It never goes under one device pixel per source pixel (a
+ * camera drawing a world px at under 1.25 device px holds exactly one)
+ * rather than shed rows of the face, and a camera drawing a world px
+ * under one device px, which samples the
+ * art down already, keeps the old 40 world px. A camera that cannot say
+ * gets the plain target, rounded to whole world px.
+ */
+export function emotePortraitWorldPx(devicePxPerWorldPx: number): number {
+    const source = EMOTE_PORTRAIT_SOURCE_PX;
+    if (!Number.isFinite(devicePxPerWorldPx) || devicePxPerWorldPx <= 0) {
+        return Math.round(source * BALANCE.emotePortraitScale);
+    }
+    if (devicePxPerWorldPx < 1) return source;
+    const devicePerSource = Math.max(1, Math.round(devicePxPerWorldPx * BALANCE.emotePortraitScale * 2) / 2);
+    return (source * Math.min(devicePerSource, devicePxPerWorldPx)) / devicePxPerWorldPx;
+}
+
+/** The bubble icon for a loaded portrait (`SpeechBubbleOptions.icon`). */
+export function emotePortraitIcon(key: string): { key: string; sizeWorldPx: (devicePxPerWorldPx: number) => number } {
+    return { key, sizeWorldPx: emotePortraitWorldPx };
 }
 
 /** Texture key for one portrait — namespaced so nothing else can collide. */

@@ -37,14 +37,6 @@ import type { TurnMessage } from '../../../lib/dungeon/turn-system/entity-types'
 import { CHAT_SELF, worldCarriesChatKind } from '../../../lib/chat/chat-protocol';
 import type { ChatEntry } from '../../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
-import {
-    CHAT_PANEL_NUDGE_FAST_MULTIPLIER,
-    CHAT_PANEL_NUDGE_PX,
-    clampChatPanelPosition,
-    readChatPanelPosition,
-    writeChatPanelPosition,
-    type ChatPanelPosition,
-} from '../../../lib/chat/chat-panel-position';
 /**
  * Scenes the pill belongs in: the ones you can be standing in with a party.
  * Boot/Preloader/MainMenu/PersonalityQuiz are pre-game, and a chat pill
@@ -133,46 +125,48 @@ const CHAT_OPEN_KEY = 'Enter';
 const LOG_STICK_EPSILON_PX = 24;
 
 /**
- * Screen-space chat bar, shared with the dungeon's combat transcript.
+ * The one chat log: the party's and the world's chat, and on a floor the
+ * dungeon's combat and event lines interleaved with it, in ONE transcript
+ * that lives as long as the page does (this widget is mounted once, in
+ * phaser-game.component.html, and `ChatService` keeps the entries), so a
+ * line said in the square is still there on the floor and back again.
  *
- * ── Two states, and the resting one is nearly invisible ────────────────
+ * ── One look, one place (owner 2026-11-06) ─────────────────────────────
  *
- * Owner, 2026-09-21: "The chat in the dungeon is still intrusive… The
- * default state for the chat should be its transparent view, with no search
- * input." So the panel has exactly two states and `chat.panelOpen()` is the
- * flag that names them:
+ * "The chat in the dungeon log looks much nicer than the black, dark chat
+ * log panel in the hub plaza." So every scene draws the floor's panel: the
+ * HUD's panel family, bottom-left in the HUD dock on a desktop, with the
+ * log's name and its fold arrow on the top edge, the transcript, and a
+ * footer that IS the chat input. The town's dark composer, its see-through
+ * resting rows, its bare pill and the drag-to-park grip are gone: the panel
+ * stands in the same corner in every scene. A touch screen keeps the corner
+ * its deck leaves it (portrait: under the canvas strip; landscape:
+ * top-right), in every scene alike.
  *
- * - **resting** (`.resting`, the default) — history only. The backdrop is
- *   gone entirely, every row carries its own scrim so the TEXT keeps its
- *   1.4.3 contrast over an arbitrary tileset, nothing in it is focusable
- *   and the whole panel is `pointer-events: none` except the one button
- *   that opens the composer. It cannot be in the way because it is not
- *   there to be hit — which also means it cannot be SCROLLED here, by a
- *   pointer or by the keyboard. Reading back through the transcript is
- *   what composing is for, and it is one key away (2.1.1 is satisfied by
- *   that route, not by a tab stop into a log nothing can reach).
- * - **composing** (`chat.panelOpen()`) — the panel as it has always been:
- *   opaque enough to read against, input focused, rows clickable to mute.
+ * ── Two states ─────────────────────────────────────────────────────────
+ *
+ * `chat.panelOpen()` names them:
+ *
+ * - **resting** (`.resting`, the default) — history and the footer.
+ *   Nothing in it is a tab stop: the rows are disabled (read-only), the
+ *   footer's controls are `tabindex=-1`, and the log is only focusable
+ *   under the dungeon HUD's own focus mode. A click, tap or focus on the
+ *   footer opens the composer where it stands. Off a floor, quiet for
+ *   `BALANCE.chatIdleFadeMs`, the transcript fades and the panel shrinks to
+ *   its footer (owner 2026-09-20: "It should fade away if there was no new
+ *   output in the last 5 seconds"); any new line brings it back. A floor's
+ *   log never fades (owner 2026-11-03).
+ * - **composing** (`chat.panelOpen()`) — input focused, rows clickable to
+ *   mute, Quick Chat and the on-screen keyboard one press away, and off a
+ *   floor the help line, Play Together and a close button.
  *
  * T (also Y or /) toggles between them, ENTER opens the composer where the
  * scene has not already claimed the key (`enterOpensComposer`), SENDING
  * returns to resting and hands focus back to the game, and Escape returns
  * to resting without sending.
  *
- * The panel is also draggable and remembers where it was dropped
- * (`chat-panel-position.ts`) — by pointer from the grip, or by arrow keys
- * while the grip has focus, because a drag-only affordance fails 2.1.1.
- *
- * Only peer chat gets a polite live announcement. Resting and quiet for
- * `BALANCE.chatIdleFadeMs`, the log fades out and leaves the compact Chat
- * button behind.
- *
- * Outside a dungeon the resting transcript used to be dungeon-only: shut,
- * the hub showed the bare pill and a teammate's line lived on only as a
- * speech bubble and an unread count (owner 2026-09-29: chat "should be
- * viewable in the logs … especially in multiplayer rooms like in the hub
- * world"). Now the pill is only what a map with nothing said yet shows; the
- * first line turns it into the same resting log, with the same fade.
+ * Only peer chat gets a polite live announcement; the combat log stays
+ * quiet.
  */
 @Component({
     selector: 'app-chat-widget',
@@ -189,44 +183,21 @@ const LOG_STICK_EPSILON_PX = 24;
     ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
-        '(window:resize)': 'onViewportResize()',
     },
     template: `
         <!-- The widget's one surface, written once and rendered in one of two
-             places (#3112). At rest it is the HUD dock's corner item
-             (app-hud-dock, inside the canvas box); open, or parked where the
-             player dragged it, it renders here, in screen space against the
-             viewport, as it always has. inDock says which. -->
+             places (#3112). On a desktop it is always the HUD dock's
+             bottom-left item (app-hud-dock, inside the canvas box), resting
+             or composing, in every scene. On a touch screen it rests in the
+             dock's corner and composes here, in screen space against the
+             viewport, where the deck leaves it room. inDock says which. -->
         <ng-template #surface let-inDock>
-        <!-- The bare pill is only for a hub or district with nothing said
-             yet. Once a line exists it rests as the transcript, exactly as
-             the dungeon does, so a party standing in the square can read
-             each other without opening anything (owner 2026-09-29). -->
-        @if (showPill()) {
-        <button
-            #pillButton
-            type="button"
-            libGameBtn variant="secondary" class="chat-pill"
-            [class.in-dock]="inDock"
-            [class.has-unread]="chat.unread() > 0"
-            (click)="openPanel()"
-            [attr.aria-keyshortcuts]="shortcutLabel()"
-            [attr.title]="pillTitle()"
-            [attr.aria-label]="pillLabel()">
-            <!-- A bare 💬 was the entire affordance in T1, and in the
-                         corner of a busy tileset it reads as scenery. The word
-                         is what makes it a button; both are aria-hidden because
-                         pillLabel is the accessible name. -->
-            <span class="pill-glyph" aria-hidden="true">💬</span>
-            <span class="pill-text" aria-hidden="true">{{ t('story.chat.pill') }}</span>
-            <!-- The badge is decorative: the count it draws is already
-                         in the button's accessible name (pillLabel), which is
-                         the only place a player who cannot see it can get it. -->
-            @if (chat.unread() > 0) {
-            <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
-            }
-        </button>
-        } @else {
+        <!-- ONE panel everywhere (owner 2026-11-06: "one chat log
+             everywhere, using the dungeon log's look"): the HUD family's
+             frame, a head with the log's name and its fold arrow, the
+             transcript, and a footer that IS the chat input. The town's
+             dark composer, its see-through resting rows and its bare pill
+             are gone. -->
         <section
             #panelBox
             class="chat-panel"
@@ -236,12 +207,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [class.in-dungeon]="store.dungeonActive()"
             [class.log-folded]="logFolded()"
             [class.dock-start]="inDock && dockSide() === 'start'"
-            [class.placed]="!!parkedAt()"
             [class.idle]="logIdle() && !store.dungeonActive()"
-            [style.left.px]="parkedAt()?.x ?? null"
-            [style.top.px]="parkedAt()?.y ?? null"
-            [style.right]="parkedAt() ? 'auto' : null"
-            [style.bottom]="parkedAt() ? 'auto' : null"
             tabindex="-1"
             data-lib-focus-target
             (keydown)="onPanelKeydown($event)"
@@ -249,17 +215,12 @@ const LOG_STICK_EPSILON_PX = 24;
             (focusout)="onPanelFocusOut($event)"
             [attr.aria-label]="panelTitle()">
             <h2 class="panel-title sr-only">{{ panelTitle() }}</h2>
-            <!-- Move handle. Composing only, because resting deliberately
-                 takes no pointer events at all — the owner's "no input, out
-                 of the way" state cannot also be a drag target. One key
-                 (T or Enter) is the way to reach it. -->
-            @if (store.dungeonActive()) {
-            <!-- The floor's log is one HUD panel (owner 2026-11-03): its
-                 name, and the arrow that folds it to the newest line in the
-                 top-right corner. No close button: Esc, B or sending puts
-                 the composer away, and the panel itself stays. -->
+            <!-- The log's name, and the arrow that folds it to the newest
+                 line in the top-right corner. No close button on a floor:
+                 Esc, B or sending puts the composer away, and the panel
+                 itself stays (owner 2026-11-03). -->
             <div class="log-head">
-                <span class="log-title" aria-hidden="true">{{ t('dungeon.hud.log.title') }}</span>
+                <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
                 @if (!chat.panelOpen()) {
                 <button
                     type="button"
@@ -273,29 +234,6 @@ const LOG_STICK_EPSILON_PX = 24;
                 </button>
                 }
             </div>
-            } @else if (chat.panelOpen()) {
-            <div class="panel-header">
-                <button
-                    #dragGrip
-                    type="button"
-                    libGameBtn variant="secondary" class="drag-grip"
-                    [attr.aria-label]="t('story.chat.move.label')"
-                    [attr.title]="t('story.chat.move.hint')"
-                    [attr.aria-describedby]="moveHintId"
-                    (pointerdown)="onGripPointerDown($event)"
-                    (pointermove)="onGripPointerMove($event)"
-                    (pointerup)="onGripPointerUp($event)"
-                    (pointercancel)="onGripPointerUp($event)"
-                    (keydown)="onGripKeydown($event)">
-                    <span aria-hidden="true">⠿</span>
-                </button>
-                <!-- The keyboard path, spelled out where a screen reader
-                     lands on the grip: arrows move, Shift moves further,
-                     Home puts it back (WCAG 2.1.1, and 2.5.7's
-                     single-pointer alternative to the drag). -->
-                <p class="sr-only" [attr.id]="moveHintId">{{ t('story.chat.move.hint') }}</p>
-            </div>
-            }
             @if (quickOpen()) {
             <lib-game-menu
                 class="quick-menu"
@@ -371,15 +309,29 @@ const LOG_STICK_EPSILON_PX = 24;
                 }
             </div>
 
-            @if (chat.panelOpen() || store.dungeonActive()) {
+            <!-- The footer IS the chat input, resting or composing: at rest a
+                 click, tap or focus on it opens the composer where it
+                 stands (owner 2026-11-03), and nothing in it is a tab stop. -->
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
                     [attr.tabindex]="chat.panelOpen() ? null : -1"
                     (click)="onQuickPress()">
-                    @if (store.dungeonActive()) { <app-hud-icon name="chat" /> }
+                    <app-hud-icon name="chat" />
                     {{ t('story.chat.quick') }}
                 </button>
-                @if (reach() === 'world' && !worldTalk) {
+                @if (!canTalk() && !chat.panelOpen()) {
+                <!-- No field to type into (below), so at rest the notice
+                     that says why is the footer's way in: the same click,
+                     name and tooltip the field carries, and no tab stop. -->
+                <button type="button" libGameBtn variant="secondary" class="talk-open"
+                    tabindex="-1"
+                    [attr.aria-keyshortcuts]="shortcutLabel()"
+                    [attr.aria-label]="pillLabel()"
+                    [attr.title]="pillTitle()"
+                    (click)="openPanel()">
+                    {{ t(reach() === 'world' && !worldTalk ? 'story.chat.world' : 'story.chat.teamtalk.offNotice') }}
+                </button>
+                } @else if (reach() === 'world' && !worldTalk) {
                 <!-- In the world with no party and world talk off: strangers
                      hear Quick Chat and emotes, and free text needs a party
                      (doc 50 §10.4 A), so there is no field to type into — and
@@ -397,8 +349,10 @@ const LOG_STICK_EPSILON_PX = 24;
                     [attr.tabindex]="chat.panelOpen() ? null : -1"
                     [attr.aria-keyshortcuts]="chat.panelOpen() ? null : shortcutLabel()"
                     (focus)="onTalkFocus()"
+                    (click)="onTalkFocus()"
+                    [attr.title]="chat.panelOpen() ? null : pillTitle()"
                     [attr.placeholder]="chat.panelOpen() ? talkPlaceholder() : restingPlaceholder()"
-                    [attr.aria-label]="talkPlaceholder()"
+                    [attr.aria-label]="chat.panelOpen() ? talkPlaceholder() : pillLabel()"
                     [attr.aria-describedby]="reach() === 'solo' ? noPartyReasonId : null"
                     (keydown)="onInputKeydown($event)" />
                 <!-- Small icons (owner 2026-11-03): the words are their
@@ -427,13 +381,20 @@ const LOG_STICK_EPSILON_PX = 24;
                     {{ t('story.chat.teamtalk.offNotice') }}
                 </p>
                 }
-                @if (!store.dungeonActive()) {
+                <!-- The count is decorative: it is already in the resting
+                     field's accessible name (pillLabel), the one place a
+                     player who cannot see it gets it. -->
+                @if (!chat.panelOpen() && chat.unread() > 0) {
+                <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
+                }
+                @if (chat.panelOpen() && !store.dungeonActive()) {
                 <button
                     type="button"
-                    libGameBtn variant="secondary" class="close-btn"
+                    libGameBtn variant="secondary" class="close-btn icon-btn"
                     (click)="closePanel()"
+                    [attr.title]="t('story.chat.close')"
                     [attr.aria-label]="t('story.chat.close')">
-                    ✕
+                    <span aria-hidden="true">✕</span>
                 </button>
                 }
             </div>
@@ -442,7 +403,7 @@ const LOG_STICK_EPSILON_PX = 24;
             <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
                 (send)="sendTeamTalk(draft())" />
             }
-            @if (!store.dungeonActive()) {
+            @if (chat.panelOpen() && !store.dungeonActive()) {
             <div class="chat-help">
                 <p class="notice hint-row">{{ hintText() }}</p>
                 <details>
@@ -466,33 +427,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 </details>
             </div>
             }
-            } @else {
-            <div class="rest-actions">
-            <!-- Compact on purpose: this used to be a full-width bar
-                             reading "Chat · Press Y to open chat.", which is the
-                             other half of "the chat when closed is taking up too
-                             much space". The shortcut moved into the title and
-                             the accessible name, where it is still one hover (or
-                             one screen reader stop) away. -->
-            <button
-                #pillButton
-                type="button"
-                libGameBtn variant="secondary" class="dungeon-chat-open"
-                [class.has-unread]="chat.unread() > 0"
-                [attr.aria-keyshortcuts]="shortcutLabel()"
-                (click)="openPanel()"
-                [attr.aria-label]="pillLabel()"
-                [attr.title]="pillTitle()">
-                <span class="pill-glyph" aria-hidden="true">💬</span>
-                <span aria-hidden="true">{{ t('story.chat.pill') }}</span>
-                @if (chat.unread() > 0) {
-                <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
-                }
-            </button>
-            </div>
-            } }
+            }
         </section>
-        }
         </ng-template>
 
         @if (visible()) {
@@ -511,7 +447,7 @@ const LOG_STICK_EPSILON_PX = 24;
     styles: [
         `
             @use 'sass:math';
-            // The dungeon HUD's chrome, for the dungeon log's frame (below).
+            // The dungeon HUD's chrome: the panel family this log is drawn in.
             @use '../dungeon-hud-overlay/dungeon-hud-chrome' as chrome;
 
             /*
@@ -529,9 +465,9 @@ const LOG_STICK_EPSILON_PX = 24;
              *
              * So it reads the one source of truth itself. ONE length is
              * magnified — this font-size — and every other length in the
-             * widget is authored in 'em' off it, so the pill, the panel, the
-             * log, the badge and the input all move together with the
-             * player's UI-scale setting (WCAG 2.2 SC 1.4.4). Read
+             * widget is authored in 'em' off it, so the panel, the log, the
+             * badge and the input all move together with the player's
+             * UI-scale setting (WCAG 2.2 SC 1.4.4). Read
              * shared/config/ui-scale.config.ts before touching any of it.
              *
              * Why NOT 'zoom: var(--ui-magnification)', the way a
@@ -559,131 +495,85 @@ const LOG_STICK_EPSILON_PX = 24;
                 font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
                 /* Explicit, unitless, and NOT UI_FONT_LINE_HEIGHT (0.625):
                    these lines carry glyphs the game font has no coverage for
-                   (💬 ✕ ➤ the peer badges), so they are sized by the taller
+                   (✕ the peer badges), so they are sized by the taller
                    fallback face — the exact case ui-scale.config.ts says must
                    keep its own box. 'normal' is what is not allowed here: it
                    re-rounds to whole device pixels at every used font size,
                    and this font size now varies with the setting.
-                   This is the CHROME's box (pill, buttons, composer, help);
-                   the transcript states a tighter one of its own on
-                   '.chat-log' — see the note there. */
+                   This is the CHROME's box (buttons, composer, help); the
+                   transcript states a tighter one of its own on '.chat-log'
+                   — see the note there. */
                 line-height: 1.25;
             }
 
-            .chat-pill,
+            /*
+             * Lengths from the HUD's chrome are design px, and one design px
+             * is exactly 1/36em here, because this host font is 12px times
+             * --ui-magnification and design space draws at --ui-scale, which
+             * is that magnification over 3 (UI_DESIGN_FONT_SCALE). So
+             * design-em() turns the chrome's own radius, frame and drop into
+             * this widget's units, and they match the HUD's panels at every
+             * magnification.
+             */
+            @function design-em($px) {
+                @return math.div($px, 1px) * math.div(1em, 36);
+            }
+
+            /*
+             * ── One panel, in every scene (owner 2026-11-06) ────────────
+             *
+             * "The chat in the dungeon log looks much nicer than the black,
+             * dark chat log panel in the hub plaza." So the town, the
+             * districts, the homes and the floor all draw this one panel of
+             * the HUD's family, resting or composing: the gradient, the soft
+             * frame and the radius of _dungeon-hud-chrome.scss's panel-frame,
+             * a head with the log's name and the fold arrow, the transcript
+             * (a thin game scrollbar), and a footer that IS the chat input.
+             *
+             * It takes pointer events at rest: a wheel over it scrolls it
+             * rather than falling through to the canvas, where on a floor it
+             * used to earn "Your eyes won't pull that far" (the scene's wheel
+             * guard, wheel-target.ts, is the other half). The panel is opaque
+             * (--dhud-panel-*), so it carries its own contrast and the rows
+             * need no scrims: every log colour, a peer's --pmd-info name
+             * among them, is held to 4.5:1 on --dhud-panel-top, the
+             * gradient's light end (ui-colours.config.spec.ts).
+             *
+             * This rule is where it stands when it is NOT in the HUD dock,
+             * which is only a touch screen's composer (the two touch queries
+             * below place it); the dock places it everywhere else. Bottom-left
+             * like the dock's start lane, at a reading measure in 'em', so it
+             * shrinks with the magnification, and 'min()' hands the whole
+             * viewport back on anything narrower. 'right: auto' is
+             * load-bearing: a fixed box given left + right + width drops
+             * 'right' in LTR only by luck of direction.
+             */
             .chat-panel {
                 pointer-events: auto;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-            }
-
-            .chat-pill {
                 position: fixed;
-                /* Real px on purpose: a margin from the physical screen
-                   edge, and the value the touch queries below re-state. */
-                right: 12px;
+                /* Real px: margins from the physical screen edge. */
+                left: 12px;
                 bottom: 12px;
+                right: auto;
                 z-index: 45;
-                display: flex;
-                align-items: center;
-                gap: 0.35em;
-                /* Also real px: 44x44 is a physical pointer-target minimum
-                   (WCAG 2.5.8), i.e. a floor on the RENDERED size, so it
-                   must not scale. The em-sized content overtakes it at every
-                   magnification the model can publish. */
-                min-width: 44px;
-                min-height: 44px;
-                padding: 0.15em 0.7em;
-                border-radius: 999px;
-                /* Gold rim + a solid dark fill: the T1 pill was a translucent
-                   grey square on top of a bright tileset, which is how a
-                   playtester looks straight past it. Gold on this fill is
-                   ~15:1 (1.4.3, and 1.4.11 for the rim itself). */
-                border: max(2px, 0.06em) solid var(--pmd-gold, #ffd76a);
-                background: rgba(10, 10, 18, 0.92);
-                color: #fff;
-                /* Stated, not inherited: a <button> carries a UA 'font'
-                   shorthand (13.3333px in Blink) that overrides inheritance,
-                   so leaving this out pins the pill — and the .pill-text and
-                   badge that inherit from it — at the UA size while the panel
-                   around it magnifies. Measured exactly that at 1440p. It is
-                   a .lib-game-btn now (#3112), whose font size is a lib
-                   token; this keeps it the host's 1em whatever that token
-                   says. */
-                font-size: 1em;
-                cursor: pointer;
-            }
-
-            .pill-glyph {
-                font-size: 1.15em;
-            }
-
-            .pill-text {
-                color: var(--pmd-gold, #ffd76a);
-                white-space: nowrap;
-            }
-
-            .chat-pill .unread {
-                position: absolute;
-                top: -0.3em;
-                right: -0.3em;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                min-width: 1.5em;
-                height: 1.5em;
-                border-radius: 0.75em;
-                background: var(--pmd-gold, #ffd76a);
-                color: #1d1f3e;
-                font-size: max(12px, 0.8em);
-                line-height: 1;
-                padding: 0 0.25em;
-            }
-
-            .chat-panel {
-                position: fixed;
-                right: 12px;
-                bottom: 12px;
-                z-index: 45;
-                /* Anchored to the corner the pill lives in, at a READING
-                   width rather than the width of the monitor. It used to
-                   span 'left: 12px' to 'right: 12px', which on a 1920
-                   desktop is a 1896px-wide panel holding ~60-character
-                   lines — the bulk half of the owner's 2026-09-20 "the chat
-                   feels a little too large". 30em is ~1080px at the shipped
-                   magnification and shrinks with it, so the bound is a
-                   measure, not a breakpoint; 'min()' hands the whole
-                   viewport back on anything narrower than that.
-                   'left: auto' is load-bearing: with 'width' set, a fixed
-                   box over-constrained by both insets drops 'right' (LTR)
-                   and the panel would jump to the left edge. */
-                left: auto;
+                box-sizing: border-box;
                 width: min(30em, calc(100dvw - 24px));
                 /* Real viewport caps: help and controls remain reachable at
-                   high magnification by scrolling the bar if necessary. */
+                   high magnification by scrolling the panel if necessary. */
                 max-width: calc(100dvw - 24px);
                 max-height: 48dvh;
-                overflow-y: auto;
+                overflow: hidden auto;
                 display: flex;
                 flex-direction: column;
-                gap: 0.25em;
-                padding: 0.35em;
-                border: var(--hud-panel-border, 2px solid rgba(255, 255, 255, 0.28));
-                border-radius: 0.3em;
-                /* Its own fill rather than the shared --hud-panel-bg: this
-                   panel floats over an arbitrary tileset, so the floor on it
-                   is a contrast one, not a taste one.
-                   0.78 is the owner's "a bit more transparent the chat
-                   background" (2026-09-20) taken as far as 1.4.3 allows with
-                   room to spare. Measured against the WORST backdrop there
-                   is — a pure white tile showing through — the composite is
-                   rgb(64,64,70): body copy 10.3:1, the 0.85-opacity notices
-                   8.0:1, the gold hint row 6.4:1. The previous 0.92 bought
-                   nothing a player could see and hid the floor they are
-                   standing on. Do not go past ~0.7 without redoing that
-                   arithmetic; the nearby pill keeps its own 0.92 because it
-                   is a small control that has to be FOUND (2026-09-12). */
-                background: rgba(10, 10, 18, 0.78);
-                color: #fff;
+                padding: design-em(8px) design-em(10px) design-em(10px);
+                gap: design-em(6px);
+                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                border-radius: design-em(chrome.$radius);
+                background: var(--dhud-panel-bg);
+                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
+                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+                color: var(--dhud-text);
                 /* The Quick Chat wheel is a themed lib component whose own
                    token is 'calc(24px * var(--ui-font-scale, 1))' — the same
                    inert hook out here. Hand it this widget's magnified size
@@ -698,433 +588,43 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             /*
-             * ── The resting state ───────────────────────────────────────
+             * ── Idle, off a floor (BALANCE.chatIdleFadeMs) ──────────────
              *
-             * Owner, 2026-09-21: "The chat dialog should be much more
-             * transparent … The default state for the chat should be its
-             * transparent view, with no search input."
-             *
-             * The backdrop is not faded, it is GONE — and the contrast that
-             * the 0.78 fill above was buying moves onto the rows, which is
-             * the only way to keep 1.4.3 over a tileset whose colour this
-             * widget cannot know (see the scrim note on '.resting .line').
-             * Uniform opacity on the whole panel would have taken the text
-             * down with it; that is the thing this must not do.
-             *
-             * 'pointer-events: none' is the other half of "in the way":
-             * clicks, hovers and drags pass straight through to the game.
-             * The one exception is the button that opens the composer,
-             * because an affordance you cannot press is not one.
-             */
-            .chat-panel.resting {
-                pointer-events: none;
-                background: transparent;
-                border-color: transparent;
-                /* No padding to give back either — the rows carry their own
-                   box now, so the panel is pure layout. */
-                padding: 0;
-                gap: 0.12em;
-            }
-
-            .chat-panel.resting .dungeon-chat-open {
-                pointer-events: auto;
-            }
-
-            /*
-             * The per-line scrim, and the arithmetic that sets it.
-             *
-             * WORST CASE is a pure white floor tile showing through. At
-             * alpha 0.72 rgb(6,6,12) composites there to rgb(76,76,80),
-             * which gives body copy 8.5:1 and the '.name' blue (--pmd-info)
-             * 5.3:1 — both past 1.4.3 AA with room, and both only improve
-             * over a darker floor. Do not raise the transparency here
-             * without redoing those two numbers; the blue is the one that
-             * runs out first.
-             *
-             * The text-shadow is belt and braces for the anti-aliased edges
-             * (it earns nothing under the contrast formula, so the scrim is
-             * not allowed to lean on it).
-             *
-             * '.line.self' deliberately drops its blue tint while resting:
-             * tinting a scrim toward the same hue as '.name' is what takes
-             * that 5.3:1 under 4.5, and a resting row is read-only anyway —
-             * your own team name is what marks your own lines there.
-             */
-            .chat-panel.resting .line,
-            .chat-panel.resting .line.self,
-            .chat-panel.resting .message {
-                background: rgba(6, 6, 12, 0.72);
-                border-radius: 0.2em;
-                text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
-                /*
-                 * The scrim hugs the TEXT, not the panel.
-                 *
-                 * A row is a flex item of a column '.chat-log', so it
-                 * stretches to the full reading measure by default — and
-                 * with the panel's own fill gone, that turned every line
-                 * into a 900px dark bar across the floor (measured at
-                 * 1600x900). "A small per-line scrim" is the whole point,
-                 * so resting rows shrink to their content instead.
-                 *
-                 * 'flex-end' rather than 'flex-start' because the panel is
-                 * anchored to the corner the Chat button lives in: hugging
-                 * the same edge keeps the resting log reading as one stack
-                 * under that button. A dragged panel keeps the same
-                 * measure, so the stack travels with it.
-                 */
-                align-self: flex-end;
-                max-width: 100%;
-            }
-
-            /*
-             * The same scrim on a dungeon floor, in the dungeon HUD's panel
-             * family (layout B of #3114; the --dhud-* tokens in styles.scss,
-             * the geometry in dungeon-hud-overlay/_dungeon-hud-chrome.scss).
-             * The town keeps the rule above untouched.
-             *
-             * Lengths: the chrome's are design px, and one design px is
-             * exactly 1/36em here, because this host font is 12px times
-             * --ui-magnification and design space draws at --ui-scale, which
-             * is that magnification over 3 (UI_DESIGN_FONT_SCALE). So
-             * design-em() turns the chrome's own radius, frame and drop into
-             * this widget's units, and they match the HUD's panels at every
-             * magnification.
-             *
-             * The frame is an INSET shadow, not a border: a border would
-             * grow every row by two frames and move the stack the dock lays
-             * out. This is a restyle, so each row keeps its box.
-             *
-             * Over a pure white floor --dhud-log-bg composites to
-             * rgb(62,67,86): body copy 9.8:1, a peer's --pmd-info name
-             * 6.2:1, a muted line's 0.62 text 4.9:1. ui-colours.config.spec
-             * holds all three. The family's text needs no shadow on it.
-             */
-            @function design-em($px) {
-                @return math.div($px, 1px) * math.div(1em, 36);
-            }
-
-            .chat-panel.resting.in-dungeon .line,
-            .chat-panel.resting.in-dungeon .line.self,
-            .chat-panel.resting.in-dungeon .message {
-                background: var(--dhud-log-bg);
-                border-radius: design-em(chrome.$radius);
-                box-shadow:
-                    inset 0 0 0 max(1px, #{design-em(chrome.$frame-width)}) var(--dhud-frame),
-                    0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
-                color: var(--dhud-text);
-                text-shadow: none;
-                -webkit-font-smoothing: none;
-            }
-
-            /*
-             * ── The battle log's colours (doc 69 §5.2, ticket H8) ───────
-             *
-             * Names bold whatever their side, coloured by it; numbers and
-             * other terms bold in the line's colour; the line coloured by
-             * its tone, with a glyph whose SHAPE says the tone too (1.4.1).
-             * Every colour here is held to 4.5:1 on --dhud-log-bg over a
-             * white floor (ui-colours.config.spec.ts). On a floor only.
-             */
-            .in-dungeon .message b {
-                font-weight: bold;
-            }
-
-            .in-dungeon .message .who[data-side='self'] {
-                color: var(--pmd-gold);
-            }
-
-            .in-dungeon .message .who[data-side='ally'] {
-                color: var(--pmd-ok);
-            }
-
-            .in-dungeon .message .who[data-side='peer'] {
-                color: var(--pmd-info);
-            }
-
-            .in-dungeon .message .who[data-side='foe'] {
-                color: var(--dhud-log-foe);
-            }
-
-            .in-dungeon .message[data-tone='levelUp'],
-            .in-dungeon .message[data-tone='reward'] {
-                color: var(--pmd-gold);
-            }
-
-            .in-dungeon .message[data-tone='hurt'],
-            .in-dungeon .message[data-tone='danger'] {
-                color: var(--dhud-log-danger);
-            }
-
-            .in-dungeon .message[data-tone='heal'] {
-                color: var(--pmd-ok);
-            }
-
-            .in-dungeon .message[data-tone='status'] {
-                color: var(--pmd-warn);
-            }
-
-            .tone-glyph {
-                display: none;
-            }
-
-            .in-dungeon .tone-glyph {
-                display: inline-block;
-                width: 0.62em;
-                height: 0.62em;
-                margin-right: 0.3em;
-                vertical-align: -0.04em;
-                fill: currentColor;
-                shape-rendering: crispEdges;
-            }
-
-            /* Folded (L, the Log button, the chevron): the newest line only */
-            .chat-panel.log-folded .chat-log > :not(:last-child) {
-                display: none;
-            }
-
-            .chat-panel.resting .log-fold {
-                pointer-events: auto;
-            }
-
-            .rest-actions {
-                display: flex;
-                align-self: flex-end;
-                align-items: flex-end;
-                gap: 0.25em;
-                pointer-events: none;
-            }
-
-            .chat-panel.dock-start .rest-actions {
-                align-self: flex-start;
-                flex-direction: row-reverse;
-            }
-
-            .log-fold {
-                min-width: 44px;
-                min-height: 44px;
-                line-height: 1;
-            }
-
-            /* Docked bottom-left: the stack hugs the left edge instead */
-            .chat-panel.dock-start.resting .line,
-            .chat-panel.dock-start.resting .line.self,
-            .chat-panel.dock-start.resting .message,
-            .chat-panel.dock-start .dungeon-chat-open,
-            .chat-panel.dock-start .log-fold {
-                align-self: flex-start;
-            }
-
-            .chat-panel.dock-start.in-dock {
-                width: 100%;
-            }
-
-            .chat-help {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: baseline;
-                gap: 0.25em 1em;
-                font-size: 0.85em;
-            }
-
-            summary {
-                cursor: pointer;
-            }
-
-            .message {
-                margin: 0;
-                /* Same rhythm as .line — a combat line and a chat line are
-                   consecutive rows of one transcript, so they cannot carry
-                   different leading without the log looking ragged. No
-                   min-height here: a <p> is not a target, so it keeps flex's
-                   'min-height: auto'; the flex-shrink is restated anyway so
-                   both kinds of row survive an overflowing log identically
-                   (see the note on .line). */
-                padding: 0.03em 0.35em;
-                flex-shrink: 0;
-                overflow-wrap: anywhere;
-            }
-
-            /* The global .lib-game-btn is authored in real px (padding
-               6px 16px) for a pane that magnifies it with 'zoom'. Nothing
-               magnifies it here, so the widget's own buttons restate their
-               box in em. */
-            .chat-panel .lib-game-btn {
-                padding: 0.3em 0.7em;
-                border-radius: 0.25em;
-                border-width: max(1px, 0.03em);
-            }
-
-            .close-btn {
-                min-width: max(32px, 1.6em);
-                min-height: max(32px, 1.6em);
-            }
-
-            .panel-header {
-                display: flex;
-                align-items: center;
-            }
-
-            /*
-             * The move handle. Real px like every other target floor in this
-             * file — WCAG 2.2 SC 2.5.8 is a floor on the RENDERED size, and
-             * 32 rather than the bare 24 because this one is dragged rather
-             * than tapped, and a drag that starts 3px off the grip starts
-             * nothing at all.
-             *
-             * 'touch-action: none' is load-bearing on a phone: without it
-             * the browser claims the gesture for scrolling and the
-             * pointermove stream stops after the first few events.
-             */
-            .drag-grip {
-                min-width: max(32px, 1.6em);
-                min-height: max(32px, 1.6em);
-                line-height: 1;
-                touch-action: none;
-                cursor: grab;
-            }
-
-            .drag-grip:active {
-                cursor: grabbing;
-            }
-
-            /*
-             * A panel the player has parked somewhere. The inline
-             * left/top/right/bottom come from the component; the width does
-             * not, because both touch docking queries below hand it
-             * 'width: auto' off insets it is no longer measured against.
-             * Higher specificity than those, deliberately — a dragged panel
-             * keeps the desktop reading measure wherever it lands.
-             */
-            .chat-panel.placed {
-                width: min(30em, calc(100dvw - 16px));
-            }
-
-            /* Matches the pill's shape so the closed state reads the same in
-               a dungeon as it does in the hub. 44px is the 2.5.8 floor on the
-               RENDERED size, so it does not scale. */
-            .dungeon-chat-open {
-                position: relative;
-                align-self: flex-end;
-                display: flex;
-                align-items: center;
-                gap: 0.35em;
-                min-width: 44px;
-                min-height: 44px;
-            }
-
-            .dungeon-chat-open .unread {
-                position: absolute;
-                top: -0.3em;
-                right: -0.3em;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                min-width: 1.5em;
-                height: 1.5em;
-                border-radius: 0.75em;
-                background: var(--pmd-gold, #ffd76a);
-                color: #1d1f3e;
-                font-size: max(12px, 0.8em);
-                line-height: 1;
-                padding: 0 0.25em;
-            }
-
-            .chat-log {
-                flex: 1 1 auto;
-                /* Several lines across the screen, with full history on
-                   scroll. 3.8em drew TWO lines at the shipped magnification,
-                   which is not enough of a combat log to follow a fight —
-                   owner, 2026-09-20: "I can only see 2 lines at a time".
-                   10em answered that at a stride of 1.8em per row: measured
-                   at 1920x1080 the cap landed on the dvh half (324px) and
-                   showed 5.0 lines. The rhythm below is now 1.27em, so this
-                   smaller cap (302px there, -6.7%) shows 6.6 — MORE of the
-                   log in a SHORTER box, which is how both halves of the same
-                   session's "feels a little too large… need to compact space
-                   more" get answered at once. The dvh half is still the real
-                   cap on a short window. */
-                min-height: 0;
-                max-height: min(8.5em, 28dvh);
-                flex-shrink: 0;
-                overflow-y: auto;
-                display: flex;
-                flex-direction: column;
-                /*
-                 * ── The transcript's own line box ──────────────────────
-                 *
-                 * The owner's 2026-09-20 note was "the text feels like there
-                 * is too much padding between rows/spacing between text".
-                 * Measured at 1920x1080 (magnification 3, so 36px), the
-                 * stride from one message to the next was 64.77px for ~26px
-                 * of glyph: a 45px line box (1.25), 14.4px of row padding
-                 * and a 5.4px flex gap. It is 45.70px now (-29%), and
-                 * 28.03 -> 24.92px on a 390x844 phone, where the target
-                 * floor on '.line' is what stops it going further.
-                 *
-                 * 1.15 rather than the chrome's 1.25, and NOT
-                 * UI_FONT_LINE_HEIGHT (0.625): every row carries a rank
-                 * badge, and while no badge ART exists those are emoji
-                 * (rank.config.ts: ⚪ 🥉 💎 🌟),
-                 * so the line is laid out by the fallback face, which
-                 * is exactly the case ui-scale.config.ts says must keep a
-                 * box of its own. 1.15 still contains the tallest emoji face
-                 * a desktop browser will pick here (Noto Color Emoji's own
-                 * normal is ~1.12, Segoe UI Emoji's ~1.2 at the ascent that
-                 * matters), so the glyphs sit inside their box rather than
-                 * encroaching on the row above. Unitless, never 'normal' —
-                 * this is screen space and the used font size varies with
-                 * the player's setting (see the :host note).
-                 */
-                line-height: 1.15;
-                gap: 0.06em;
-                overscroll-behavior: contain;
-                /* Scroll anchoring pins the viewport to an element near the
-                   top when content is appended below it, which fights the
-                   stick-to-bottom effect and produces exactly the "recent
-                   chat shown off screen" the owner reported. */
-                overflow-anchor: none;
-            }
-
-            /*
-             * Idle fade (BALANCE.chatIdleFadeMs).
+             * Owner, 2026-09-20: "the chat when closed … should fade away if
+             * there was no new output in the last 5 seconds". Off a floor the
+             * resting transcript and its head fade, and the panel shrinks to
+             * its footer, the chat input: the way in never disappears, which
+             * is the whole lesson of the 2026-09-12 "no chat appears" report.
+             * Any new line brings the log back. A floor's log never fades
+             * (owner 2026-11-03): there it is a HUD panel beside the bar.
              *
              * 'visibility' rather than 'aria-hidden': the log is a focusable
-             * region (tabindex=0, role=log), and aria-hidden on a focusable
-             * element is a 4.1.2 violation and a tab stop into nothing.
-             * 'visibility: hidden' takes it out of the a11y tree AND the tab
-             * order, and — unlike 'display: none' — it animates, delayed to
-             * the end of the opacity run so the fade is actually seen.
-             *
-             * Only the LOG fades. The panel chrome goes transparent with it,
-             * so what is left in the corner is the compact Chat button: the
-             * affordance never disappears, which is the whole lesson of the
-             * 2026-09-12 "no chat appears" report.
+             * region (tabindex=0 under HUD focus, role=log), and aria-hidden
+             * on a focusable element is a 4.1.2 violation and a tab stop into
+             * nothing. 'visibility: hidden' takes it out of the a11y tree AND
+             * the tab order, and — unlike 'display: none' — it animates,
+             * delayed to the end of the opacity run so the fade is seen.
              */
-            .chat-panel.resting.idle {
-                background: transparent;
-                border-color: transparent;
-                /* Hug the button. The panel is already corner-anchored at a
-                   reading width, so this is about dropping the remaining
-                   box rather than un-spanning the screen. */
-                left: auto;
-                width: auto;
-                align-items: flex-end;
-            }
-
-            .chat-panel.resting.idle .chat-log {
+            .chat-panel.resting.idle .chat-log,
+            .chat-panel.resting.idle .log-head {
                 opacity: 0;
                 visibility: hidden;
                 max-height: 0;
+            }
+
+            .chat-panel.resting.idle .chat-log {
+                flex: none;
             }
 
             .line {
                 display: flex;
                 gap: 0.35em;
                 align-items: baseline;
+                align-self: stretch;
                 text-align: left;
                 border: none;
-                background: rgba(255, 255, 255, 0.06);
-                border-radius: 0.2em;
+                background: transparent;
+                border-radius: 0;
                 padding: 0.03em 0.35em;
                 color: inherit;
                 /* 'font' is a shorthand and RESETS line-height, so it would
@@ -1132,15 +632,12 @@ const LOG_STICK_EPSILON_PX = 24;
                    box were not restated after it. Order matters here. */
                 font: inherit;
                 line-height: 1.15;
-                /* Real px, exactly like the pill's 44px: every row is a
-                   button (it toggles mute on that speaker), so WCAG 2.2
-                   SC 2.5.8 puts a floor on its RENDERED height, which must
-                   not scale. It only binds at the bottom of the
-                   magnification range — at MIN_UI_MAGNIFICATION (1.3) the
-                   row's own box is 18.9px, and the tightening above is what
-                   took it under 24 (it measured 25.7px before). Everywhere
-                   else the content overtakes it: 43.6px at the shipped
-                   magnification 3. */
+                /* Real px: every row is a button (it toggles mute on that
+                   speaker), so WCAG 2.2 SC 2.5.8 puts a floor on its
+                   RENDERED height, which must not scale. It only binds at
+                   the bottom of the magnification range — at
+                   MIN_UI_MAGNIFICATION (1.3) the row's own box is 18.9px.
+                   Everywhere else the content overtakes it. */
                 min-height: 24px;
                 /*
                  * Load-bearing, and NOT obvious: a row is a flex item of
@@ -1167,16 +664,11 @@ const LOG_STICK_EPSILON_PX = 24;
                 opacity: 1;
             }
 
-            .line.self {
-                background: rgba(128, 216, 255, 0.12);
-            }
-
             /*
              * A muted line is still TEXT, so 1.4.3 applies to it — the
-             * '.mute-chip' is what carries the state, not the fading. 0.5
-             * measured 3.9:1 on the composing panel and would have been
-             * 3.5:1 over the resting scrim; 0.62 is 5.1:1 and 5.0:1
-             * respectively, and still visibly a step back from a live line.
+             * '.mute-chip' is what carries the state, not the fading. 0.62
+             * keeps it past 4.5:1 on the panel (ui-colours.config.spec), and
+             * still visibly a step back from a live line.
              */
             .line.muted .text {
                 opacity: 0.62;
@@ -1195,27 +687,35 @@ const LOG_STICK_EPSILON_PX = 24;
             .mute-chip {
                 margin-left: auto;
                 font-size: max(12px, 0.8em);
-                opacity: 0.7;
+                color: var(--dhud-text-dim);
             }
 
             .empty,
             .notice {
                 margin: 0;
-                font-size: max(12px, 0.85em);
-                /* Help text is body copy: keep its contrast above 4.5:1. */
-                opacity: 0.85;
+                font-size: max(12px, 0.75em);
+                color: var(--dhud-text-dim);
             }
 
             /* The shortcut is the thing a player has to be TOLD once; give it
-               the gold so it doesn't sink into the session notice above it. */
+               the gold so it doesn't sink into the session notice beside it. */
             .hint-row {
-                color: var(--pmd-gold, #ffd76a);
-                opacity: 0.9;
+                color: var(--pmd-gold);
             }
 
             .off-notice,
             .world-notice {
                 align-self: center;
+            }
+
+            /* The resting footer's way in when it has no field: the notice,
+               as wide as the field would be. */
+            .talk-open {
+                flex: 1 1 6em;
+                min-width: 0;
+                font-size: max(12px, 0.75em);
+                text-align: left;
+                white-space: normal;
             }
 
             .sr-only {
@@ -1230,214 +730,195 @@ const LOG_STICK_EPSILON_PX = 24;
                 border: 0;
             }
 
+            /*
+             * ── The footer: the chat input ──────────────────────────────
+             */
             .input-row {
                 display: flex;
-                flex-wrap: wrap;
-                gap: 0.25em;
-                align-items: stretch;
+                flex: none;
+                flex-wrap: nowrap;
+                align-items: center;
+                gap: design-em(6px);
+                padding-top: design-em(6px);
+                border-top: 1px solid var(--dhud-frame-soft);
+            }
+
+            /* Idle, the footer is all there is: no rule above it. */
+            .chat-panel.resting.idle .input-row {
+                padding-top: 0;
+                border-top-color: transparent;
             }
 
             .talk-input {
                 flex: 1 1 6em;
                 min-width: 0;
                 width: 0;
-                background: rgba(255, 255, 255, 0.1);
-                border: max(1px, 0.03em) solid rgba(255, 255, 255, 0.35);
-                border-radius: 0.2em;
-                color: #fff;
-                /* 'font: inherit' used to reach a .chat-panel that declared no
-                   size, so this field rendered at the UA default (~13px) no
-                   matter what the rest of the widget did. It now inherits the
-                   magnified size from :host like everything else. */
+                min-height: max(24px, 1.2em);
+                background: rgba(0, 0, 0, 0.35);
+                border: max(1px, 0.03em) solid var(--dhud-frame-soft);
+                border-radius: design-em(8px);
+                color: var(--dhud-text);
+                /* Form controls do not inherit font by default: it inherits
+                   the magnified size from :host like everything else. */
                 font: inherit;
+                font-size: max(12px, 0.85em);
                 padding: 0.25em 0.4em;
             }
 
             /* The placeholder is the field's own label in both states (it
-               names who hears the line), so it is body copy at full strength
-               rather than the UA's grey — 1.4.3 applies to it. */
+               names who hears the line, or the key that opens it), so it is
+               body copy at full strength rather than the UA's grey — 1.4.3
+               applies to it. */
             .talk-input::placeholder {
-                color: #e8e8f2;
+                color: var(--dhud-text);
                 opacity: 1;
+            }
+
+            .quick-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.3em;
+                font-size: max(12px, 0.8em);
+                white-space: nowrap;
+                --hud-icon-size: 1em;
+            }
+
+            /* The on-screen keyboard, send and close: small icon buttons
+               (owner 2026-11-03), named by aria-label and title. */
+            .icon-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: max(24px, 1.2em);
+                min-height: max(24px, 1.2em);
+                line-height: 1;
+                --hud-icon-size: 0.75em;
+            }
+
+            /* The global .lib-game-btn is authored in real px (padding
+               6px 16px) for a pane that magnifies it with 'zoom'. Nothing
+               magnifies it here, so the widget's own buttons restate their
+               box in em. */
+            .chat-panel .lib-game-btn {
+                padding: 0.3em 0.7em;
+                border-radius: 0.25em;
+                border-width: max(1px, 0.03em);
+            }
+
+            .chat-panel .icon-btn.lib-game-btn {
+                padding: 0.15em;
+            }
+
+            /* Unread lines while the panel is shut: a gold count at the end
+               of the footer. Decorative, the count is in the field's name. */
+            .unread {
+                display: inline-flex;
+                flex: none;
+                align-items: center;
+                justify-content: center;
+                min-width: 1.5em;
+                height: 1.5em;
+                border-radius: 0.75em;
+                background: var(--pmd-gold);
+                color: #1d1f3e;
+                font-size: max(12px, 0.7em);
+                line-height: 1;
+                padding: 0 0.25em;
             }
 
             .quick-menu {
                 overflow-y: auto;
             }
 
-            /*
-             * Touch, either orientation — the one place the log's cap is not
-             * the desktop number, and the reason is the target floor rather
-             * than the screen.
-             *
-             * A phone sits at MIN_UI_MAGNIFICATION (1.3), so its rows are
-             * held at the 24px floor on '.line' while its font is 15.6px:
-             * a row costs 1.60em there against 1.27em on a desktop. The same
-             * em cap therefore buys FEWER messages on the small screen, and
-             * 8.5em measured out at five where the shipped 10em gave six —
-             * a regression on exactly the complaint ("I can only see 2 lines
-             * at a time") the 10em was raised to answer. 9.8em restores the
-             * sixth message and is still under the 156px this was, so the
-             * panel keeps shrinking without the log paying for it.
-             */
-            @media (hover: none) and (pointer: coarse) {
-                .chat-log {
-                    max-height: min(9.8em, 30dvh);
-                }
+            .chat-help {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0.25em 1em;
+                font-size: 0.85em;
             }
 
-            /* Touch layouts (keep the query in sync with TouchDeviceService) */
-            @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
-                /* Deck tab: both dock over the control DECK rather than the
-                   canvas (its height is 100vw / aspect, see
-                   --pmd-game-aspect), so live gameplay is never covered — but
-                   BELOW the deck's shoulder row, which owns the top of it.
-                   Being fixed at z-index 45 over a statically-positioned deck,
-                   this used to win over L / START / R outright: on a 390px
-                   phone the docked dungeon log covered all three, and a run
-                   had no reachable move wheel or menu. --pmd-touch-shoulder-h
-                   is the one number both sides read. */
-                .chat-pill {
-                    top: calc(
-                        100vw / var(--pmd-game-aspect, 1.78) +
-                            var(--pmd-touch-shoulder-h, 62px) + 8px
-                    );
-                    bottom: auto;
-                    right: 8px;
-                }
-
-                .chat-panel, .chat-panel.with-keyboard {
-                    top: calc(
-                        100vw / var(--pmd-game-aspect, 1.78) +
-                            var(--pmd-touch-shoulder-h, 62px) + 8px
-                    );
-                    left: 8px;
-                    right: 8px;
-                    bottom: auto;
-                    width: auto;
-                    max-height: calc(
-                        100dvh - 100vw / var(--pmd-game-aspect, 1.78) -
-                            var(--pmd-touch-shoulder-h, 62px) - 16px -
-                            env(safe-area-inset-bottom)
-                    );
-                }
-            }
-
-            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                /* Top-right corner: the virtual diamond + R shoulder own the
-                   bottom-right. The panel stays MORE translucent here than on
-                   desktop, because here it covers live gameplay on a small
-                   screen. 0.7 over a pure white tile composites to
-                   rgb(84,84,89): body copy 7.6:1, notices 6.0:1, the gold
-                   hint 4.8:1 — all still past 1.4.3, with the gold the one to
-                   watch if this drops further. */
-                .chat-pill {
-                    top: calc(12px + env(safe-area-inset-top));
-                    bottom: auto;
-                    right: calc(12px + env(safe-area-inset-right));
-                }
-
-                .chat-panel {
-                    top: calc(12px + env(safe-area-inset-top));
-                    bottom: auto;
-                    left: calc(12px + env(safe-area-inset-left));
-                    right: calc(12px + env(safe-area-inset-right));
-                    /* Restated because the desktop rule now sets a width,
-                       and a fixed box given left + right + width drops the
-                       'right' inset (LTR) — which would un-dock the panel
-                       from the safe area it is measured against above. */
-                    width: auto;
-                    background: rgba(10, 10, 18, 0.7);
-                    max-height: 50dvh;
-                }
+            summary {
+                cursor: pointer;
+                font-size: max(12px, 0.85em);
             }
 
             /*
-             * In the HUD dock (#3112). The dock (hud-dock.component.ts) places
-             * its items, so the pill and the resting log give up their own
-             * fixed corner, in every layout including the two touch ones
-             * above (the dock carries those positions now). Last in the
-             * sheet so it outranks them at equal weight. The dock's host
-             * font is this widget's own ONE magnified size, so every em
-             * here still means what it means under :host.
-             */
-            .chat-pill.in-dock,
-            .chat-panel.in-dock {
-                position: relative;
-                inset: auto;
-                z-index: auto;
-            }
-
-            /* The reading measure, taken from the dock's width (the canvas
-               box) rather than the viewport's. */
-            .chat-panel.in-dock {
-                width: min(30em, 100%);
-                max-width: 100%;
-            }
-
-            /* A phone held sideways docks it top-right, where the full
-               measure ran over the floor pill: there it takes the right
-               ~40% of the screen. */
-            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
-                .chat-panel.in-dock.in-dungeon {
-                    width: min(30em, 42vw);
-                }
-            }
-
-            /*
-             * ── The floor's log + chat panel (owner, playtest 2026-11-03) ─
+             * ── The battle log's colours (doc 69 §5.2, ticket H8) ───────
              *
-             * "The log and chat should be one panel, bottom left". On a floor
-             * the widget is ONE panel of the HUD's family, resting or
-             * composing: the gradient, the soft frame and the radius of
-             * _dungeon-hud-chrome.scss's panel-frame (design-em() turns its
-             * design px into this widget's em, see above), a head with the
-             * fold arrow in its top-right corner, the transcript (a thin
-             * game scrollbar: scrollbar-color is inherited from :root), and
-             * a footer that IS the chat input (Enter there opens it; a click
-             * or tap on it does too).
-             *
-             * It takes pointer events at rest, unlike the town's see-through
-             * log: a wheel over it scrolls it rather than falling through to
-             * the canvas, where it used to earn "Your eyes won't pull that
-             * far" (the scene's wheel guard, wheel-target.ts, is the other
-             * half). The panel is opaque enough to carry its own contrast,
-             * so the rows lose their per-line scrims: every log colour is
-             * held to 4.5:1 on --dhud-panel-top over a white floor, the
-             * gradient's light end (ui-colours.config.spec.ts).
+             * Names bold whatever their side, coloured by it; numbers and
+             * other terms bold in the line's colour; the line coloured by
+             * its tone, with a glyph whose SHAPE says the tone too (1.4.1).
+             * Every colour here is held to 4.5:1 on the panel, both ends of
+             * its gradient (ui-colours.config.spec.ts). Only a floor has
+             * these lines.
              */
-            .chat-panel.in-dungeon,
-            .chat-panel.in-dungeon.resting {
-                pointer-events: auto;
-                padding: design-em(8px) design-em(10px) design-em(10px);
-                gap: design-em(6px);
-                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
-                border-radius: design-em(chrome.$radius);
-                background: var(--dhud-panel-bg);
-                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
-                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
-                color: var(--dhud-text);
-                overflow: hidden;
-            }
-
-            .chat-panel.in-dungeon.resting .line,
-            .chat-panel.in-dungeon.resting .line.self,
-            .chat-panel.in-dungeon.resting .message,
-            .chat-panel.in-dungeon .message {
+            .message {
+                margin: 0;
                 align-self: stretch;
-                background: transparent;
-                box-shadow: none;
-                border-radius: 0;
-                text-shadow: none;
+                /* Same rhythm as .line — a combat line and a chat line are
+                   consecutive rows of one transcript, so they cannot carry
+                   different leading without the log looking ragged. No
+                   min-height here: a <p> is not a target, so it keeps flex's
+                   'min-height: auto'; the flex-shrink is restated anyway so
+                   both kinds of row survive an overflowing log identically
+                   (see the note on .line). */
+                padding: 0.03em 0.35em;
+                flex-shrink: 0;
+                overflow-wrap: anywhere;
             }
 
-            .chat-panel.in-dungeon .line.self {
-                background: transparent;
+            .message b {
+                font-weight: bold;
             }
 
-            .chat-panel.in-dungeon .chat-log {
-                scrollbar-width: thin;
-                padding-inline-end: design-em(4px);
+            .message .who[data-side='self'] {
+                color: var(--pmd-gold);
+            }
+
+            .message .who[data-side='ally'] {
+                color: var(--pmd-ok);
+            }
+
+            .message .who[data-side='peer'] {
+                color: var(--pmd-info);
+            }
+
+            .message .who[data-side='foe'] {
+                color: var(--dhud-log-foe);
+            }
+
+            .message[data-tone='levelUp'],
+            .message[data-tone='reward'] {
+                color: var(--pmd-gold);
+            }
+
+            .message[data-tone='hurt'],
+            .message[data-tone='danger'] {
+                color: var(--dhud-log-danger);
+            }
+
+            .message[data-tone='heal'] {
+                color: var(--pmd-ok);
+            }
+
+            .message[data-tone='status'] {
+                color: var(--pmd-warn);
+            }
+
+            .tone-glyph {
+                display: inline-block;
+                width: 0.62em;
+                height: 0.62em;
+                margin-right: 0.3em;
+                vertical-align: -0.04em;
+                fill: currentColor;
+                shape-rendering: crispEdges;
+            }
+
+            /* Folded (the chevron; L on a floor): the newest line only */
+            .chat-panel.log-folded .chat-log > :not(:last-child) {
+                display: none;
             }
 
             .log-head {
@@ -1457,60 +938,155 @@ const LOG_STICK_EPSILON_PX = 24;
 
             /* The fold arrow: small in the corner, its hit area the 24 CSS
                px floor (2.5.8) at the least. */
-            .chat-panel.in-dungeon .log-fold {
+            .log-fold {
                 min-width: max(24px, 1.1em);
                 min-height: max(24px, 1.1em);
-                padding: 0.1em;
+                line-height: 1;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
                 --hud-icon-size: 0.8em;
             }
 
-            .chat-panel.in-dungeon .input-row {
-                flex-wrap: nowrap;
-                align-items: center;
-                gap: design-em(6px);
-                padding-top: design-em(6px);
-                border-top: 1px solid var(--dhud-frame-soft);
+            .chat-panel .log-fold.lib-game-btn {
+                padding: 0.1em;
             }
 
-            .chat-panel.in-dungeon .talk-input {
-                min-height: max(24px, 1.2em);
-                background: rgba(0, 0, 0, 0.35);
-                border-color: var(--dhud-frame-soft);
-                border-radius: design-em(8px);
-                font-size: max(12px, 0.85em);
+            .chat-log {
+                flex: 1 1 auto;
+                /* Several lines, with full history on scroll. 3.8em drew TWO
+                   lines at the shipped magnification, which is not enough of
+                   a combat log to follow a fight — owner, 2026-09-20: "I can
+                   only see 2 lines at a time". The dvh half is the real cap
+                   on a short window. A desktop dock-start panel overrides
+                   this with the bar's height (below). */
+                min-height: 0;
+                max-height: min(8.5em, 28dvh);
+                flex-shrink: 0;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                /*
+                 * ── The transcript's own line box ──────────────────────
+                 *
+                 * The owner's 2026-09-20 note was "the text feels like there
+                 * is too much padding between rows/spacing between text".
+                 *
+                 * 1.15 rather than the chrome's 1.25, and NOT
+                 * UI_FONT_LINE_HEIGHT (0.625): every row carries a rank
+                 * badge, and while no badge ART exists those are emoji
+                 * (rank.config.ts: ⚪ 🥉 💎 🌟),
+                 * so the line is laid out by the fallback face, which
+                 * is exactly the case ui-scale.config.ts says must keep a
+                 * box of its own. 1.15 still contains the tallest emoji face
+                 * a desktop browser will pick here (Noto Color Emoji's own
+                 * normal is ~1.12, Segoe UI Emoji's ~1.2 at the ascent that
+                 * matters), so the glyphs sit inside their box rather than
+                 * encroaching on the row above. Unitless, never 'normal' —
+                 * this is screen space and the used font size varies with
+                 * the player's setting (see the :host note).
+                 */
+                line-height: 1.15;
+                gap: 0.06em;
+                overscroll-behavior: contain;
+                /* Scroll anchoring pins the viewport to an element near the
+                   top when content is appended below it, which fights the
+                   stick-to-bottom effect and produces exactly the "recent
+                   chat shown off screen" the owner reported. */
+                overflow-anchor: none;
+                scrollbar-width: thin;
+                padding-inline-end: design-em(4px);
             }
 
-            .chat-panel.in-dungeon .quick-btn {
-                display: inline-flex;
-                align-items: center;
-                gap: 0.3em;
-                font-size: max(12px, 0.8em);
-                white-space: nowrap;
-                --hud-icon-size: 1em;
+            /*
+             * Touch, either orientation — the one place the log's cap is not
+             * the desktop number, and the reason is the target floor rather
+             * than the screen.
+             *
+             * A phone sits at MIN_UI_MAGNIFICATION (1.3), so its rows are
+             * held at the 24px floor on '.line' while its font is 15.6px:
+             * a row costs 1.60em there against 1.27em on a desktop. The same
+             * em cap therefore buys FEWER messages on the small screen, and
+             * 8.5em measured out at five where the shipped 10em gave six.
+             * 9.8em restores the sixth message.
+             */
+            @media (hover: none) and (pointer: coarse) {
+                .chat-log {
+                    max-height: min(9.8em, 30dvh);
+                }
             }
 
-            /* The on-screen keyboard and send: small icon buttons (owner
-               2026-11-03), named by aria-label and title. */
-            .icon-btn {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                min-width: max(24px, 1.2em);
-                min-height: max(24px, 1.2em);
-                --hud-icon-size: 0.75em;
+            /* Touch layouts (keep the query in sync with TouchDeviceService) */
+            @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+                /* Deck tab: the composer docks over the control DECK rather
+                   than the canvas (its height is 100vw / aspect, see
+                   --pmd-game-aspect), so live gameplay is never covered — but
+                   BELOW the deck's shoulder row, which owns the top of it.
+                   Being fixed at z-index 45 over a statically-positioned
+                   deck, this used to win over L / START / R outright: on a
+                   390px phone the docked dungeon log covered all three, and
+                   a run had no reachable move wheel or menu.
+                   --pmd-touch-shoulder-h is the one number both sides read. */
+                .chat-panel, .chat-panel.with-keyboard {
+                    top: calc(
+                        100vw / var(--pmd-game-aspect, 1.78) +
+                            var(--pmd-touch-shoulder-h, 62px) + 8px
+                    );
+                    left: 8px;
+                    right: 8px;
+                    bottom: auto;
+                    width: auto;
+                    max-height: calc(
+                        100dvh - 100vw / var(--pmd-game-aspect, 1.78) -
+                            var(--pmd-touch-shoulder-h, 62px) - 16px -
+                            env(safe-area-inset-bottom)
+                    );
+                }
             }
 
-            .chat-panel .icon-btn.lib-game-btn {
-                padding: 0.15em;
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                /* Top-right corner: the virtual stick owns the bottom-left
+                   and the diamond + R shoulder the bottom-right. */
+                .chat-panel {
+                    top: calc(12px + env(safe-area-inset-top));
+                    bottom: auto;
+                    left: calc(12px + env(safe-area-inset-left));
+                    right: calc(12px + env(safe-area-inset-right));
+                    /* Restated because the base rule sets a width, and a
+                       fixed box given left + right + width drops the
+                       'right' inset (LTR) — which would un-dock the panel
+                       from the safe area it is measured against above. */
+                    width: auto;
+                    max-height: 50dvh;
+                }
             }
 
-            .chat-panel.in-dungeon .notice {
-                font-size: max(12px, 0.75em);
-                color: var(--dhud-text-dim);
-                opacity: 1;
+            /*
+             * In the HUD dock (#3112). The dock (hud-dock.component.ts) places
+             * its items, so the panel gives up its own fixed corner, in every
+             * layout including the two touch ones above (the dock carries
+             * those positions now). Last in the sheet so it outranks them at
+             * equal weight. The dock's host font is this widget's own ONE
+             * magnified size, so every em here still means what it means
+             * under :host.
+             */
+            .chat-panel.in-dock {
+                position: relative;
+                inset: auto;
+                z-index: auto;
+                /* The reading measure, taken from the dock's width (the
+                   canvas box) rather than the viewport's. */
+                width: min(30em, 100%);
+                max-width: 100%;
+            }
+
+            /* A phone held sideways docks it top-right, where the full
+               measure ran over the floor pill: there it takes the right
+               ~40% of the screen. */
+            @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+                .chat-panel.in-dock {
+                    width: min(30em, 42vw);
+                }
             }
 
             /*
@@ -1518,22 +1094,24 @@ const LOG_STICK_EPSILON_PX = 24;
              *
              * "It should be on the bottom left with a scrollwheel and set
              * height (should match the height of the bottom right container
-             * row too)." On a desktop floor (the dock's start lane) the panel
-             * is exactly chrome.$bar-height tall, in this widget's em
-             * (design-em(), above), so the two corners share one line at
-             * every UI size. The transcript takes what the input row leaves
-             * and scrolls (wheel, keys while focused, the thin game
-             * scrollbar); the word "Log" rides the top edge as a gold tab and
-             * the fold arrow sits in the corner, so neither costs a row.
-             * Composing may grow it (Quick Chat, the on-screen keyboard);
-             * folded it is the newest line only, as before.
+             * row too)." On a desktop (the dock's start lane, in every scene
+             * since 2026-11-06) the panel is exactly chrome.$bar-height tall,
+             * in this widget's em (design-em(), above), so on a floor the
+             * two corners share one line at every UI size, and off a floor
+             * the log is the same size it is there. The transcript takes what
+             * the input row leaves and scrolls (wheel, keys while focused,
+             * the thin game scrollbar); the log's name rides the top edge as
+             * a gold tab and the fold arrow sits in the corner, so neither
+             * costs a row. Composing may grow it (Quick Chat, the on-screen
+             * keyboard, the town's help); folded it is the newest line only,
+             * and idle off a floor it is the footer only.
              *
              * Font: the transcript and the input row draw at 0.72em of the
              * widget's one magnified size (never under 12px), the HUD panels'
              * own body size, so the log reads like the rest of the HUD and
              * fits three to four lines in the bar's height.
              */
-            .chat-panel.in-dungeon.dock-start {
+            .chat-panel.dock-start {
                 position: relative;
                 box-sizing: border-box;
                 /* The dock stands 12 CSS px off the canvas edge; the HUD's
@@ -1562,30 +1140,41 @@ const LOG_STICK_EPSILON_PX = 24;
                    one is meant to outgrow the lane (the bar bounds it). */
                 max-width: none;
                 height: design-em(chrome.$bar-height);
-                display: flex;
-                flex-direction: column;
                 padding: design-em(10px) design-em(10px) design-em(8px) design-em(12px);
                 gap: design-em(4px);
                 overflow: visible;
             }
 
-            .chat-panel.in-dungeon.dock-start:not(.resting) {
+            /*
+             * Off a floor there is no bar to stop at, so the panel takes a
+             * reading measure of its own: 24em (the floor's cap) or 40% of
+             * the window, whichever is less, and never less than the lane.
+             * vw is the viewport, not the canvas box, which on a pillarboxed
+             * window only makes the 40% a little more generous; the 24em cap
+             * binds first at every shipped magnification on a 16:9 screen.
+             */
+            .chat-panel.dock-start:not(.in-dungeon) {
+                width: max(calc(100% - (#{design-em(16px)} - 12px)), min(24em, 40vw));
+            }
+
+            .chat-panel.dock-start:not(.resting),
+            .chat-panel.dock-start.log-folded,
+            .chat-panel.dock-start.resting.idle {
                 height: auto;
+            }
+
+            .chat-panel.dock-start:not(.resting) {
                 min-height: design-em(chrome.$bar-height);
             }
 
-            .chat-panel.in-dungeon.dock-start.log-folded {
-                height: auto;
-            }
-
-            .chat-panel.in-dungeon.dock-start .log-head {
+            .chat-panel.dock-start .log-head {
                 position: absolute;
                 inset: 0 0 auto 0;
                 min-height: 0;
                 pointer-events: none;
             }
 
-            .chat-panel.in-dungeon.dock-start .log-title {
+            .chat-panel.dock-start .log-title {
                 position: absolute;
                 top: 0;
                 left: design-em(14px);
@@ -1599,15 +1188,15 @@ const LOG_STICK_EPSILON_PX = 24;
                 line-height: 1.3;
             }
 
-            /* The fold arrow rides the top edge like the "Log" tab, in the
+            /* The fold arrow rides the top edge like the name tab, in the
                opposite corner (owner 2026-11-04: the arrow and the log's
                scrollbar were "overflowing ontop of each other"). Up there
                it is out of the transcript's box entirely, so the scrollbar
                keeps its whole track and the text its whole measure. The
                head ignores the pointer; the arrow takes it back. */
-            .chat-panel.in-dungeon.dock-start .log-fold {
+            .chat-panel.dock-start .log-fold {
                 position: absolute;
-                /* Half its own height up (its min-height, below), by 'top'
+                /* Half its own height up (its min-height, above), by 'top'
                    rather than a transform: the button's press offset is a
                    transform, which would replace this one mid-click. */
                 top: calc(max(24px, 1.1em) / -2);
@@ -1616,26 +1205,24 @@ const LOG_STICK_EPSILON_PX = 24;
                 font-size: max(12px, 0.72em);
             }
 
-            .chat-panel.in-dungeon.dock-start .chat-log {
+            .chat-panel.dock-start .chat-log {
                 flex: 1 1 auto;
                 min-height: 0;
                 max-height: none;
                 font-size: max(12px, 0.72em);
                 /* The scrollbar's lane is reserved whether or not the log
                    overflows yet, so the lines do not reflow when it appears,
-                   and a short gap keeps the text off it. The arrow no longer
-                   needs room here (it rides the top edge, above). */
+                   and a short gap keeps the text off it. */
                 scrollbar-gutter: stable;
                 padding-inline-end: design-em(6px);
                 @include chrome.game-scrollbar-thin;
             }
 
-            .chat-panel.in-dungeon.dock-start.log-folded .chat-log {
+            .chat-panel.dock-start.log-folded .chat-log {
                 flex: none;
             }
 
-            .chat-panel.in-dungeon.dock-start .input-row {
-                flex: none;
+            .chat-panel.dock-start .input-row {
                 font-size: max(12px, 0.72em);
                 padding-top: design-em(5px);
             }
@@ -1647,14 +1234,16 @@ const LOG_STICK_EPSILON_PX = 24;
 
                 /* The fade itself is motion, so it is opt-out like the rest:
                    with reduced motion the log simply is or is not there. */
-                .chat-log {
+                .chat-log,
+                .log-head {
                     transition:
                         opacity 400ms ease,
                         max-height 400ms ease,
                         visibility 0s;
                 }
 
-                .chat-panel.resting.idle .chat-log {
+                .chat-panel.resting.idle .chat-log,
+                .chat-panel.resting.idle .log-head {
                     transition:
                         opacity 400ms ease,
                         max-height 400ms ease,
@@ -1665,28 +1254,6 @@ const LOG_STICK_EPSILON_PX = 24;
                     from {
                         opacity: 0;
                         transform: translateY(0.2em);
-                    }
-                }
-
-                /* Arrival cue. Reinforcement only — the count badge and the
-                   button's accessible name carry it without motion.
-                   THREE beats, not infinite: motion that starts by itself
-                   and runs past five seconds needs a pause control (WCAG
-                   2.2.2), and a pill that never stops moving is also one a
-                   pointer (and Playwright's actionability check) has to
-                   chase. 3 x 600ms draws the eye and then holds still. */
-                .chat-pill.has-unread {
-                    animation: chat-pill-nudge 600ms ease-in-out 3;
-                }
-
-                @keyframes chat-pill-nudge {
-                    0%,
-                    100% {
-                        transform: none;
-                    }
-
-                    50% {
-                        transform: translateY(-0.1em);
                     }
                 }
             }
@@ -1729,29 +1296,9 @@ export class ChatWidgetComponent {
      */
     protected readonly noPartyReasonId = 'pmd-chat-no-party-reason';
 
-    /** `aria-describedby` target for the move grip, same reasoning. */
-    protected readonly moveHintId = 'pmd-chat-move-hint';
-
     private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
     private readonly logBox = viewChild<ElementRef<HTMLDivElement>>('logBox');
     private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
-    private readonly pillButton = viewChild<ElementRef<HTMLButtonElement>>('pillButton');
-
-    /**
-     * Where the player parked the panel, or null for the stylesheet's own
-     * corner/touch docking. Seeded from localStorage at construction so the
-     * panel renders in the remembered spot rather than jumping there
-     * afterwards; re-clamped against the live viewport on every render and
-     * on resize (`chat-panel-position.ts`).
-     */
-    protected readonly position = signal<ChatPanelPosition | null>(
-        readChatPanelPosition(this.storage()),
-    );
-
-    /** Pointer currently dragging the grip, if any. */
-    private dragPointerId: number | null = null;
-    /** Grab point inside the panel, so the panel does not jump on grab. */
-    private dragOffset: ChatPanelPosition = { x: 0, y: 0 };
 
     /** Current Phaser scene key — the pill is world-scenes-only (WORLD_SCENES). */
     private readonly sceneKey = computed(() => this.scenes.currentScene()?.scene.key ?? null);
@@ -1776,37 +1323,16 @@ export class ChatWidgetComponent {
             !(this.store.dungeonActive() && this.store.cutsceneActive()),
     );
 
-    /** Shut, off a dungeon floor, and nothing said yet: the bare pill. */
-    protected readonly showPill = computed(
-        () => !this.chat.panelOpen() && !this.store.dungeonActive() && this.transcript().length === 0,
-    );
-
     /**
-     * The resting form is the HUD dock's corner item (#3112). Two things keep
-     * it here instead: the panel is open (the composer is untouched by the
-     * dock), or the player dragged the panel somewhere (`position`), in which
-     * case the resting log stays where they put it, as it did before the
-     * dock. The pill has no parked spot, so it always docks.
+     * The panel is the HUD dock's item (#3112) whenever it rests, and on a
+     * desktop while it composes too: there it never leaves the dock's
+     * bottom-left lane, in any scene (owner 2026-11-03 for the floor,
+     * 2026-11-06 for everywhere: "Placement stays bottom-left, the same in
+     * every scene"), so opening it grows its footer into the composer where
+     * it stands. A touch screen's composer is the one exception: it opens in
+     * screen space where the deck leaves it room (the touch queries).
      */
-    protected readonly docked = computed(
-        () =>
-            this.floorDocked() ||
-            (!this.chat.panelOpen() && (this.showPill() || !this.position())),
-    );
-
-    /**
-     * On a floor, off touch, the panel never leaves the dock's start lane,
-     * composing included (owner 2026-11-03: "log and chat should be one
-     * panel, bottom left"): opening it grows its footer into the composer
-     * where it stands, instead of a second panel appearing bottom-right
-     * over the moves. Touch keeps the corner the deck leaves it.
-     */
-    protected readonly floorDocked = computed(
-        () => this.store.dungeonActive() && this.dockSide() === 'start',
-    );
-
-    /** Where the panel is parked, if anywhere: never while it is the floor's dock panel. */
-    protected readonly parkedAt = computed(() => (this.floorDocked() ? null : this.position()));
+    protected readonly docked = computed(() => this.dockSide() === 'start' || !this.chat.panelOpen());
 
     /**
      * Who hears what we say (doc 50 §7a.4):
@@ -2091,28 +1617,6 @@ export class ChatWidgetComponent {
             this.logShown = box;
         });
 
-        // A remembered spot is never trusted as written. The window it was
-        // chosen in may be gone (a smaller monitor, a resized window, a
-        // phone rotated), and a panel parked off-screen takes the only way
-        // into the composer with it. Re-clamping on every render is what
-        // makes "survives a reload" safe to promise.
-        afterRenderEffect(() => {
-            const parked = this.position();
-            const panel = this.panelBox()?.nativeElement;
-            if (!parked || !panel) return;
-            const clamped = clampChatPanelPosition(
-                parked,
-                panel.getBoundingClientRect(),
-                this.viewport(),
-            );
-            // Converges because the guard compares VALUES: a re-clamp of an
-            // already-clamped spot writes nothing, so this cannot loop on
-            // its own signal.
-            if (clamped.x !== parked.x || clamped.y !== parked.y) {
-                untracked(() => this.position.set(clamped));
-            }
-        });
-
         // Track arrivals only: opening history must not re-announce old lines.
         effect(() => {
             const entries = this.chat.entries();
@@ -2260,7 +1764,7 @@ export class ChatWidgetComponent {
                     canvas.tabIndex = -1;
                     canvas.focus({ preventScroll: true });
                 } else {
-                    this.pillButton()?.nativeElement.focus();
+                    this.panelBox()?.nativeElement.focus();
                 }
             });
     }
@@ -2455,130 +1959,6 @@ export class ChatWidgetComponent {
         return `${line} — ${action}`;
     }
 
-    // ─── moving the panel (drag + keyboard, WCAG 2.1.1 / 2.5.7 / 2.5.8) ───
-
-    /**
-     * localStorage, or nothing. Read through a getter rather than captured
-     * once so a jsdom spec that swaps the Storage between tests (the shared
-     * worker's `localStorage.clear()`, `worker-state.setup.ts`) is seen.
-     */
-    private storage(): Storage | null {
-        try {
-            return typeof localStorage === 'undefined' ? null : localStorage;
-        } catch {
-            /* blocked by the browser's storage policy */
-            return null;
-        }
-    }
-
-    /** The box a parked panel is clamped into. */
-    private viewport(): { width: number; height: number } {
-        return { width: window.innerWidth, height: window.innerHeight };
-    }
-
-    /**
-     * Move the panel to a viewport-relative top-left, clamped so it cannot
-     * leave the screen. `persist` is false for the automatic re-clamps
-     * (render, resize): those correct a spot the player did not choose, and
-     * writing them back would let one session on a small window
-     * permanently overwrite the spot picked on a big one.
-     */
-    private movePanelTo(next: ChatPanelPosition, persist = true): void {
-        const panel = this.panelBox()?.nativeElement;
-        if (!panel) return;
-        const clamped = clampChatPanelPosition(
-            next,
-            panel.getBoundingClientRect(),
-            this.viewport(),
-        );
-        this.position.set(clamped);
-        if (persist) writeChatPanelPosition(this.storage(), clamped);
-    }
-
-    /** Where the panel is right now, measured if it has never been moved. */
-    private currentPosition(): ChatPanelPosition | null {
-        const parked = this.position();
-        if (parked) return parked;
-        const rect = this.panelBox()?.nativeElement.getBoundingClientRect();
-        return rect ? { x: rect.left, y: rect.top } : null;
-    }
-
-    protected onGripPointerDown(event: PointerEvent): void {
-        // Primary button / touch / pen only: a right-click on the grip is a
-        // context menu, not a drag.
-        if (event.button !== 0) return;
-        const panel = this.panelBox()?.nativeElement;
-        const grip = event.currentTarget as HTMLElement | null;
-        if (!panel || !grip) return;
-        const rect = panel.getBoundingClientRect();
-        this.dragOffset = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-        this.dragPointerId = event.pointerId;
-        // Capture on the GRIP, so a fast drag that outruns the pointer keeps
-        // delivering moves to us instead of to whatever is underneath.
-        grip.setPointerCapture?.(event.pointerId);
-        event.preventDefault();
-    }
-
-    protected onGripPointerMove(event: PointerEvent): void {
-        if (this.dragPointerId !== event.pointerId) return;
-        event.preventDefault();
-        this.movePanelTo(
-            {
-                x: event.clientX - this.dragOffset.x,
-                y: event.clientY - this.dragOffset.y,
-            },
-            // One write at the end of the gesture, not one per pointermove.
-            false,
-        );
-    }
-
-    protected onGripPointerUp(event: PointerEvent): void {
-        if (this.dragPointerId !== event.pointerId) return;
-        this.dragPointerId = null;
-        (event.currentTarget as HTMLElement | null)?.releasePointerCapture?.(event.pointerId);
-        const parked = this.position();
-        if (parked) writeChatPanelPosition(this.storage(), parked);
-    }
-
-    /**
-     * The keyboard half of the drag. A pointer gesture is not an
-     * alternative to itself (SC 2.1.1), so the grip moves the panel with
-     * the arrow keys while it has focus: Shift for a bigger stride, Home to
-     * give the spot back and return to the stylesheet's own dock.
-     */
-    protected onGripKeydown(event: KeyboardEvent): void {
-        if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-        if (event.key === 'Home') {
-            event.preventDefault();
-            event.stopPropagation();
-            this.position.set(null);
-            writeChatPanelPosition(this.storage(), null);
-            return;
-        }
-        const step = event.shiftKey
-            ? CHAT_PANEL_NUDGE_PX * CHAT_PANEL_NUDGE_FAST_MULTIPLIER
-            : CHAT_PANEL_NUDGE_PX;
-        let dx = 0;
-        let dy = 0;
-        switch (event.key) {
-            case 'ArrowLeft': dx = -step; break;
-            case 'ArrowRight': dx = step; break;
-            case 'ArrowUp': dy = -step; break;
-            case 'ArrowDown': dy = step; break;
-            default: return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        const from = this.currentPosition();
-        if (from) this.movePanelTo({ x: from.x + dx, y: from.y + dy });
-    }
-
-    /** A smaller window must not strand the panel off-screen. */
-    protected onViewportResize(): void {
-        const parked = this.position();
-        if (parked) this.movePanelTo(parked, false);
-    }
-
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
     }
@@ -2607,18 +1987,22 @@ export class ChatWidgetComponent {
     private readonly inputBindings = inject(InputBindingsService);
 
     /**
-     * On a floor the resting log docks bottom-left, beside the HUD's bottom
-     * bar (doc 69 §3 [F]); everywhere else, and on a touch screen (whose
-     * bottom-left is the virtual stick), the corner it always had.
+     * The log docks bottom-left, in every scene: beside the HUD's bottom bar
+     * on a floor (doc 69 §3 [F]) and in the same corner everywhere else
+     * (owner 2026-11-06). A touch screen, whose bottom-left is the virtual
+     * stick, keeps the dock's other corner, which its deck leaves free.
      */
     protected readonly dockSide = computed((): HudDockSide =>
-        this.store.dungeonActive() && !this.touch.isTouchDevice() ? 'start' : 'end',
+        this.touch.isTouchDevice() ? 'end' : 'start',
     );
 
-    /** Folded: the resting dungeon log shows its newest line only. */
+    /**
+     * Folded: the resting log shows its newest line only. One fold for the
+     * one log, so folding it in the square folds it on the floor too (the
+     * floor's L key and the chevron write the same preference).
+     */
     protected readonly logFolded = computed(
         () =>
-            this.store.dungeonActive() &&
             !this.chat.panelOpen() &&
             this.uiSettings.dungeonHudPrefs(this.phoneLayout.phone()).log === 'collapsed',
     );
@@ -2627,8 +2011,14 @@ export class ChatWidgetComponent {
         this.uiSettings.toggleDungeonHudFold('log', this.phoneLayout.phone());
     }
 
-    /** "Battle log (L)", from the bound key. */
+    /**
+     * "Battle log (L)", from the bound key, on a floor, where that key
+     * folds it. Off a floor no key does, so the hint is what the arrow does.
+     */
     protected logFoldHint(): string {
+        if (!this.store.dungeonActive()) {
+            return this.t(this.logFolded() ? 'dungeon.hud.log.expand' : 'dungeon.hud.log.collapse');
+        }
         const label = this.t('dungeon.hud.log.fold');
         const token = this.inputBindings.keysFor(INPUT_ACTIONS.DUNGEON_FOLD_LOG)[0];
         return token

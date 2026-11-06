@@ -335,6 +335,7 @@ import { InputDeviceService } from '../../services/input/input-device.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import type { BossArena } from '../../../shared/lib/dungeon/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { emotePortraitIcon } from '../../../shared/lib/emote/emote-portrait';
 import {
     KECLEON_SPECIES,
     KECLEON_SHOPKEEPER_ID,
@@ -1453,7 +1454,7 @@ export class DungeonScene extends BaseScene {
                 // Portrait reactions (doc 23 §11.1). A key the scene has not
                 // loaded simply falls back to the text.
                 ...(iconKey
-                    ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
+                    ? { icon: emotePortraitIcon(iconKey) }
                     : {}),
             }),
             key => {

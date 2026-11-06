@@ -13,6 +13,7 @@ import {
 import { setCanvasTextScale } from './screen-text-size';
 import { BALANCE } from '../../config/balance.config';
 import { clearInkCache } from './ink-bounds';
+import { EMOTE_PORTRAIT_SOURCE_PX, emotePortraitIcon } from '../emote/emote-portrait';
 
 /**
  * The bubble's geometry and raster, against a scene double (W7a).
@@ -154,8 +155,26 @@ function stubScene(
 
     const created: { style: Record<string, unknown>; text: ReturnType<typeof makeText> }[] = [];
     const textureKeys = new Set(options.textures ?? []);
+    /** Every image the bubble added (a portrait icon), with its drawn size. */
+    const images: { key: string; displayWidth: number; displayHeight: number }[] = [];
     const scene = {
         add: {
+            image: (_x: number, _y: number, key: string) => {
+                const image = {
+                    key,
+                    displayWidth: 0,
+                    displayHeight: 0,
+                    setOrigin: () => image,
+                    setPosition: () => image,
+                    setDisplaySize(width: number, height: number) {
+                        image.displayWidth = width;
+                        image.displayHeight = height;
+                        return image;
+                    },
+                };
+                images.push(image);
+                return image;
+            },
             text: (_x: number, _y: number, value: string, style: Record<string, unknown>) => {
                 const text = makeText();
                 if (options.textHeight) text.height = options.textHeight(value);
@@ -203,7 +222,7 @@ function stubScene(
         tweens: { add: (config: Record<string, unknown>) => void tweens.push(config) },
     };
 
-    return { scene: scene as unknown as Phaser.Scene, draws, tweens, container, created, nineSlices };
+    return { scene: scene as unknown as Phaser.Scene, draws, tweens, container, created, nineSlices, images };
 }
 
 
@@ -1124,5 +1143,61 @@ describe('createSpeechBubble — the ink in the middle of the box (owner 2026-10
         // 'gg 👍 wp': the emoji's ink sets the top, the descenders the bottom.
         const mixed = layoutOf('gg 👍 wp', { top: 1, bottom: 18 });
         expect(mixed.inkMiddle).toBe(mixed.boxMiddle);
+    });
+});
+
+/**
+ * A portrait reaction, a little smaller than its 1:1 (owner 2026-11-06), and
+ * still on a whole or half device pixel per source pixel when the camera
+ * moves under a live bubble (the dungeon's zoom wheel).
+ */
+describe('createSpeechBubble — a portrait icon sized for the live camera', () => {
+    const KEY = 'emote-portrait-0025-Happy';
+    const devicePerSource = (width: number, zoom: number) => (width * zoom) / EMOTE_PORTRAIT_SOURCE_PX;
+
+    it('draws the portrait at the half step under its 1:1, and the box around it', () => {
+        const camera = { zoom: 3, roundPixels: true };
+        const { scene, images } = stubScene({ textures: [KEY], camera });
+        const bubble = createSpeechBubble(scene, 'Happy', {
+            zoom: 3,
+            textSizeWorldPx: 8,
+            reducedMotion: true,
+            icon: emotePortraitIcon(KEY),
+        });
+        expect(images).toHaveLength(1);
+        // 3 device px per source px at 1:1; 2.5 now (17% smaller).
+        expect(devicePerSource(images[0].displayWidth, 3)).toBe(2.5);
+        expect(images[0].displayHeight).toBe(images[0].displayWidth);
+        // The frame still holds it, in whole world px.
+        expect(bubble.metrics().boxW).toBeGreaterThanOrEqual(images[0].displayWidth);
+        expect(Number.isInteger(bubble.metrics().boxW)).toBe(true);
+    });
+
+    it('re-sizes it when the camera zooms under a live bubble', () => {
+        const camera = { zoom: 3, roundPixels: true };
+        const { scene, images } = stubScene({ textures: [KEY], camera });
+        const bubble = createSpeechBubble(scene, 'Happy', {
+            zoom: 3,
+            textSizeWorldPx: 8,
+            reducedMotion: true,
+            icon: emotePortraitIcon(KEY),
+        });
+        const before = bubble.metrics().boxW;
+        camera.zoom = 2;
+        bubble.setPosition(10, 10);
+        // 2 at 1:1, 1.5 now (25% smaller).
+        expect(devicePerSource(images[0].displayWidth, 2)).toBe(1.5);
+        expect(bubble.metrics().boxW).not.toBe(before);
+    });
+
+    it('still takes a plain world-px size', () => {
+        const { scene, images } = stubScene({ textures: [KEY], camera: { zoom: 3, roundPixels: true } });
+        createSpeechBubble(scene, 'Happy', {
+            zoom: 3,
+            textSizeWorldPx: 8,
+            reducedMotion: true,
+            icon: { key: KEY, sizeWorldPx: 16 },
+        });
+        expect(images[0].displayWidth).toBe(16);
     });
 });

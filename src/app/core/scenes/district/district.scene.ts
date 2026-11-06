@@ -41,6 +41,7 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { WorldMapService } from '../../services/world-map/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { emotePortraitIcon } from '../../../shared/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { spriteVariantFor, spriteVariantKey } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
@@ -1805,7 +1806,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                     maxWidthPx: 130,
                     reducedMotion,
                     ...(iconKey
-                        ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
+                        ? { icon: emotePortraitIcon(iconKey) }
                         : {}),
                 }),
             key => {
