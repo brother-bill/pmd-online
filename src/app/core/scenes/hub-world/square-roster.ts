@@ -13,9 +13,9 @@ import type { MapPoint, MapRect } from '../district/district-map';
  * across by the presence field (`presence.fromWire`, the same map that moves
  * a peer between the squares), then nudged to the nearest free ground when
  * that lands on something: a collider (a wall, a counter, a hedge), a
- * keeper's spot, a road's mouth, or a neighbour already stood up. The
- * story still decides who is THERE (`townsfolkPresent`); this decides only
- * where.
+ * keeper's spot, a sleeper's, a road's mouth, or a neighbour already stood
+ * up. The story still decides who is THERE (`townsfolkPresent`); this
+ * decides only where.
  *
  * Phaser-free: `square-roster.spec.ts` stands the cast on a fixture.
  */
@@ -27,14 +27,31 @@ export interface RosterGround {
     readonly stations: readonly MapPoint[];
     /** Road mouths and the gate's strip. */
     readonly exits: readonly MapRect[];
+    /**
+     * Where a sleeper lies: the tree's (`contract.sleeper`) and Jirachi's on
+     * the stone (`v4JirachiStone`), kept clear whether or not it is there
+     * today, so the cast never shifts with the story.
+     */
+    readonly sleepers?: readonly MapPoint[];
 }
 
 /** How far a townsfolk's feet keep from each kind of thing, px. */
 export const ROSTER_CLEARANCE = {
     collider: 6,
     station: 24,
+    /**
+     * A sleeper lies on its side, wider than it stands: Snorlax asleep
+     * reaches 18 px either side of its point, and Jigglypuff, nudged 27 px
+     * from it on v5, stood 2 px inside it (`square-actors.spec.ts`).
+     */
+    sleeper: 32,
     exit: 16,
-    neighbour: 18,
+    /**
+     * Two townsfolk side by side: a Psyduck or a Lotad stands 24 px wide, and
+     * at 18 the v5 nudge stood two pairs inside each other
+     * (`square-actors.spec.ts`).
+     */
+    neighbour: 24,
     edge: 12,
 } as const;
 
@@ -52,6 +69,7 @@ export function rosterSpotFree(p: MapPoint, ground: RosterGround, taken: readonl
     if (ground.colliders.some(rect => grown(rect, c.collider, p))) return false;
     if (ground.exits.some(rect => grown(rect, c.exit, p))) return false;
     if (ground.stations.some(s => Math.hypot(s.x - p.x, s.y - p.y) < c.station)) return false;
+    if (ground.sleepers?.some(s => Math.hypot(s.x - p.x, s.y - p.y) < c.sleeper)) return false;
     return !taken.some(s => Math.hypot(s.x - p.x, s.y - p.y) < c.neighbour);
 }
 

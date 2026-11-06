@@ -116,7 +116,10 @@ const STAGING = {
     approach: 56,
     walkPxPerSec: 80,
     fadeMs: 280,
-    /** Hub NPC layer — above the map's "Above Player" tiles, like every scene. */
+    /**
+     * A dungeon's stage pins the thankers here. An outdoor map's sorts them by
+     * their feet with everything else standing there (`StageFooting`).
+     */
     depth: 40,
 } as const;
 
