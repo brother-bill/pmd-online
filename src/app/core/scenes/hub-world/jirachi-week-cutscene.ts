@@ -17,6 +17,7 @@ import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/spr
 import { BALANCE } from '../../../shared/config/balance.config';
 import { fadeCameraOut } from '../base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
+import { SQUARE_V5_LIGHT_MAP_DEPTH } from './square-v5-layout';
 
 /**
  * Jirachi's Week in the square (doc 68 §2.6): the day-scenes that play the
@@ -331,11 +332,12 @@ async function playDay1(ctx: JirachiWeekContext): Promise<void> {
     await staged.partner?.walkTo({ x: stone.x + 16, y: stone.y + 30 }, 40);
     await heroWalk;
 
-    // The star: a glint high over the stone that drifts DOWN, slowly.
+    // The star: a glint high over the stone that drifts DOWN, slowly. Its
+    // own light, so over the night's light map rather than in it.
     const star = scene.add
         .text(stone.x + 30, stone.y - 110, '✦', { fontSize: '12px', color: '#ffe680' })
         .setOrigin(0.5, 0.5)
-        .setDepth(41);
+        .setDepth(SQUARE_V5_LIGHT_MAP_DEPTH + 0.25);
     if (staged.partner) await director.emote(staged.partner.sprite, '!');
     staged.partner?.face('up');
     staged.hero?.face('up');
