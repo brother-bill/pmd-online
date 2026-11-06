@@ -13,7 +13,7 @@ import type { StoryScript } from '../../../shared/lib/story/story-script';
 import { bounded } from '../base/camera-fade';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
-import type { BeachStage } from './beach-stage';
+import type { BeachOffView, BeachStage } from './beach-stage';
 import type { BeachPair } from './beach-plea-cutscene';
 
 /** Everything the cold open needs from `BeachIntroScene`. */
@@ -24,6 +24,8 @@ export interface BeachIntroContext {
     director: Pick<CutsceneDirector, 'wait' | 'exclaim' | 'emote'>;
     script: StoryScript;
     points: Pick<BeachStage, 'hero' | 'partnerEntry' | 'partnerStop'>;
+    /** Where an off-view mark is on the camera now (`BeachOffView`). */
+    offView: BeachOffView;
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     /**
      * Keep the story box up for the whole of `work` (`StorySayService.hold`):
@@ -200,12 +202,16 @@ export async function playBeachIntro(ctx: BeachIntroContext): Promise<BeachPair 
         });
         if (cancelled || !hero) return null;
         hero.driver.setAsleep(true);
-        const partner = await stage.spawn(script.cast.partner.species, points.partnerEntry, {
+        const partner = await stage.spawn(script.cast.partner.species, ctx.offView(points.partnerEntry), {
             facing: 'left',
             depth: 41,
             variant: spriteVariantFor(script.cast.partner),
         });
         if (cancelled || !partner) return null;
+        // Out of the camera's sight, never just off the art: measured now
+        // that it is drawn, so a wider sprite waits further out.
+        const offstage = () => partner.placeAt(ctx.offView(points.partnerEntry, [partner]));
+        offstage();
 
         ctx.playDuskTheme();
         await ctx.fadeUp();
@@ -215,6 +221,9 @@ export async function playBeachIntro(ctx: BeachIntroContext): Promise<BeachPair 
         if (cancelled) return null;
 
         // ─── 3. The Partner, ambling along the waterline… ───
+        // From the view's edge as it is NOW: a window widened while the
+        // beach faded up shows more of the black past the art.
+        offstage();
         await partner.walkTo({ x: points.hero.x + 130, y: points.partnerEntry.y }, 56);
         if (cancelled) return null;
         partner.faceToward(points.hero);

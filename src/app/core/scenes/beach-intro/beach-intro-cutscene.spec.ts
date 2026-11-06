@@ -4,6 +4,8 @@ import type { StoryLine } from '../../../shared/components/dialog/story-text-dia
 import { StoryScript } from '../../../shared/lib/story/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BEACH_STAGE } from './beach-stage';
+import { centredWorldView, offViewPoint } from '../../../shared/lib/dungeon/cutscene/off-view';
+import { GAME_HEIGHT, MAX_GAME_ASPECT } from '../../components/phaser-game/game-aspect';
 import {
     COLD_OPEN,
     beachIntroAnimations,
@@ -23,10 +25,21 @@ const cast = {
 };
 const script = new StoryScript({ instant: (key: string) => key }, cast);
 
+/** The widest game there is (22:9), where the black past the art is widest. */
+const WIDE_VIEW = centredWorldView(GAME_HEIGHT * MAX_GAME_ASPECT, GAME_HEIGHT, BEACH_STAGE.zoom, {
+    x: BEACH_STAGE.width / 2,
+    y: BEACH_STAGE.height / 2,
+});
+
+/** A sprite drawn wider than the off-view floor, so its own width decides. */
+const WIDE_SPRITE_PX = BALANCE.cutsceneOffView.spriteWidthFloorPx + 40;
+
 function actor(at: { x: number; y: number }) {
-    const sprite = { x: at.x, y: at.y };
+    const sprite = { x: at.x, y: at.y, displayWidth: WIDE_SPRITE_PX };
+    const walksFrom: { x: number; y: number }[] = [];
     return {
         spawnedAt: { ...at },
+        walksFrom,
         sprite,
         shadow: {},
         driver: { setAsleep: vi.fn() },
@@ -35,7 +48,12 @@ function actor(at: { x: number; y: number }) {
         },
         face: vi.fn(),
         faceToward: vi.fn(),
+        placeAt: vi.fn((to: { x: number; y: number }) => {
+            sprite.x = to.x;
+            sprite.y = to.y;
+        }),
         walkTo: vi.fn(async (to: { x: number; y: number }) => {
+            walksFrom.push({ x: sprite.x, y: sprite.y });
             sprite.x = to.x;
             sprite.y = to.y;
         }),
@@ -63,6 +81,7 @@ function harness(spawn?: BeachIntroContext['stage']['spawn']) {
         },
         script,
         points: BEACH_STAGE,
+        offView: (mark, cast = []) => offViewPoint(WIDE_VIEW, mark, cast.map(a => a?.sprite.displayWidth ?? 0)),
         say: vi.fn(async (lines: (string | StoryLine)[]) => {
             said.push(lines as StoryLine[]);
             events.push(`say:${(lines as StoryLine[]).map(line => line.text).join('|')}`);
@@ -115,7 +134,15 @@ describe('playBeachIntro — the cold open', () => {
 
         const [hero, partner] = actors;
         expect(hero.spawnedAt).toEqual(BEACH_STAGE.hero);
-        expect(partner.spawnedAt).toEqual(BEACH_STAGE.partnerEntry);
+        // Off the camera's view, not the art: the 22:9 view shows black
+        // past both ends of the art, and the Partner waits beyond THAT, by
+        // its own drawn width, and walks in from there (owner report
+        // 2026-11-06).
+        const viewRight = WIDE_VIEW.x + WIDE_VIEW.width;
+        expect(partner.spawnedAt.x).toBeGreaterThan(viewRight);
+        expect(partner.spawnedAt.y).toBe(BEACH_STAGE.partnerEntry.y);
+        expect(partner.walksFrom[0].x).toBeGreaterThanOrEqual(viewRight + WIDE_SPRITE_PX);
+        expect(partner.walksFrom[0].y).toBe(BEACH_STAGE.partnerEntry.y);
         // Collapsed on the sand until the Partner's shouting lands.
         expect(hero.driver.setAsleep.mock.calls.map(([asleep]) => asleep)).toEqual([true, false]);
         expect(partner.walkTo).toHaveBeenCalledWith(BEACH_STAGE.partnerStop, expect.any(Number));
