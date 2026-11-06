@@ -5048,6 +5048,40 @@ export const BALANCE = {
             rare: 0.08,
         },
     },
+
+    /**
+     * The evolution scene (owner 2026-11-06, `EvolutionSceneDialogComponent`):
+     * about five seconds from the first line to the reveal. The beats run in
+     * this order and their sum is the animation (`evolutionTimeline`): the
+     * old form in colour, its glow to white, the white pulse between the two
+     * silhouettes, the burst, and the new form's colour back with its
+     * sparkles. Reduced motion holds the old form, then cross-fades.
+     */
+    evolutionScene: {
+        /** The old form in colour under "What? X is evolving!". */
+        introMs: 700,
+        /** It glows to a white silhouette. */
+        glowMs: 700,
+        /** The silhouettes alternate, faster and faster. */
+        pulseMs: 2600,
+        /** The first (slowest) and last (fastest) swap of the pulse. */
+        pulseFirstSwapMs: 420,
+        pulseLastSwapMs: 70,
+        /** The burst of light; the new silhouette stays. */
+        burstMs: 500,
+        /** The new form's colour comes back, with the sparkles and the jingle. */
+        revealMs: 500,
+        /** Reduced motion: the old form held under the first line… */
+        reducedHoldMs: 700,
+        /** …then one cross-fade into the new form. */
+        reducedFadeMs: 600,
+        /**
+         * The longest the scene waits for the two sprites before its clock
+         * starts anyway (a missing one is drawn as a plain orb). Skip works
+         * while it waits.
+         */
+        spriteWaitMs: 1500,
+    },
 } as const;
 
 /**

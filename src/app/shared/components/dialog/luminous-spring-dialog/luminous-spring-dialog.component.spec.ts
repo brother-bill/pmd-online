@@ -9,6 +9,7 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import type { PmdProfile, PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { FakeCollection } from '../../../../core/services/database/database.testing';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { EvolutionSceneService } from '../../../../core/services/evolution/evolution-scene.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { RosterIdentityService } from '../../../../core/services/save/roster-identity.service';
 
@@ -44,6 +45,7 @@ const profile: PmdProfile = {
 describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<LuminousSpringDialogComponent>>;
     let roster: FakeCollection<PmdRosterEntry & Record<string, unknown>>;
+    let playRoster: ReturnType<typeof vi.fn>;
 
     beforeEach(async () => {
         roster = new FakeCollection<PmdRosterEntry & Record<string, unknown>>('id', [
@@ -61,6 +63,7 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
             pmdTownRecords: new FakeCollection('id', []),
         };
         const translate = { instant: (key: string) => key };
+        playRoster = vi.fn(async () => 'watched');
         await TestBed.configureTestingModule({
             imports: [LuminousSpringDialogComponent],
             providers: [
@@ -73,6 +76,7 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
                 { provide: TranslationService, useValue: translate },
                 { provide: DialogService, useValue: { open: vi.fn() } },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
+                { provide: EvolutionSceneService, useValue: { playRoster } },
             ],
         }).compileComponents();
     });
@@ -118,5 +122,15 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
         expect(changes.map(c => c.after)).toEqual([
             expect.objectContaining({ species: 'Charmeleon', ...kept }),
         ]);
+        // The scene plays once the evolution is saved, both forms shiny.
+        expect(playRoster).toHaveBeenCalledTimes(1);
+        expect(playRoster).toHaveBeenCalledWith(
+            expect.objectContaining({ species: 'Charmander', shiny: true }),
+            expect.objectContaining({ species: 'Charmeleon', shiny: true }),
+        );
+        // The row's button left with Charmander: once the scene closes, focus
+        // is back inside the spring (its close button), never on <body>.
+        await settle();
+        expect(document.activeElement).toBe(el.querySelector('[data-pmd-frame-close]'));
     });
 });

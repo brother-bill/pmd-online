@@ -8043,6 +8043,14 @@
             "retry": "もういちど",
             "exit": "メインメニュー",
             "progress": "よみこみの しんちょく"
+        },
+        "evolution": {
+            "label": "しんか",
+            "start": "おや？ {{from}}の ようすが……！",
+            "done": "おめでとう！ {{from}}は {{to}}に しんかした！",
+            "skip": "スキップ",
+            "tapToSkip": "タップで スキップ",
+            "continue": "つぎへ"
         }
     },
     "species": {
