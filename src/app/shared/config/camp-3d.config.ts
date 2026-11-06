@@ -368,7 +368,10 @@ export const CAMP_3D = {
      * the grass. Each ground pickup is one more, like a yard piece. A slot
      * drawn as its model (`MODEL_REGISTRY`) costs one call per mesh of the
      * model in place of its placeholder's one: `Camp3dPropsCounts.modelMeshes`
-     * and `models`.
+     * and `models`. The authored landscape (`CampScenery`) is not in
+     * `sceneryCalls`: a placeholder kind draws nothing, and a standing one
+     * one call per mesh of its model, all its pieces instanced
+     * (`sceneryDrawBudget`).
      */
     houseCalls: 1,
     sceneryCalls: 2,
@@ -392,6 +395,21 @@ export const CAMP_3D = {
     drawBudget: {
         full: { main: 72, shadow: 41, ao: 18 },
         light: { main: 72, shadow: 0, ao: 0 },
+    },
+    /**
+     * What the Forest's authored scenery adds to `drawBudget` once every
+     * `scenery_<kind>` slot stands (`CampScenery`, #3519), held EXACTLY by
+     * the same spec on one-mesh models (a Tripo file is one): one call a
+     * KIND in each pass, however many pieces stand it, because a kind's
+     * pieces are instances of one `InstancedMesh`. Full shows all 15 kinds
+     * (30 pieces) and casts them into the shadow map and GTAO; Light shows
+     * 12 (22 pieces): it drops the small scatter, the grass clumps, ferns
+     * and mushroom clusters, with the grass (`CAMP_3D.scenery.detailFromDensity`).
+     * Measured 2026-11-06; one piece a draw would have been 30 and 22.
+     */
+    sceneryDrawBudget: {
+        full: { main: 15, shadow: 15, ao: 15 },
+        light: { main: 12, shadow: 0, ao: 0 },
     },
     /**
      * The view (`Camp3dViewComponent`, B3D-10): the town's lighting phase
