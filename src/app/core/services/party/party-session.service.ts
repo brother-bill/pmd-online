@@ -136,6 +136,7 @@ import type { KitchenMessage } from '../restaurant/kitchen-transport';
 import { parseKitchenMessage } from '../restaurant/kitchen-transport';
 import { KITCHEN_ACTIONS } from '../../../shared/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/dungeon/progression';
+import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/dungeon/heading';
 import { createRosterStats } from '../../../shared/lib/dungeon/turn-system/entity-stats-factory';
 import {
     deriveConnection,
@@ -281,10 +282,22 @@ export interface PeerPresence {
     floor: number;
     hp: number;
     maxHp: number;
+    /** Scene px in town (1/4-px floats since doc 73), whole tiles in a dungeon. */
     x: number;
     y: number;
+    /**
+     * Px above the ground the receiving scene stands this peer on (doc 73
+     * §2.3), never terrain height. Absent = on the ground; nothing sends it yet.
+     */
+    z?: number;
     /** 8-way facing (Direction8) so ghosts mirror the real rotation. */
     dir?: string;
+    /**
+     * Heading in degrees clockwise from facing down, 0..360 (doc 73 §2.2). A
+     * ghost faces by it when present and by `dir` otherwise (`peerFacing`);
+     * absent on builds from before it.
+     */
+    hd?: number;
     /** 1 while the peer is actively walking — drives the ghost walk anim. */
     mv?: number;
     /** 1 while the peer is watching a scripted cutscene (0 otherwise). */
@@ -419,6 +432,11 @@ interface PresencePayload {
     y: number;
     /** 8-way facing (Direction8) so ghosts mirror the real player's rotation. */
     dir: string;
+    /**
+     * Heading, whole degrees clockwise from facing down (doc 73 §2.2).
+     * `updateLocalStatus` keeps it and `dir` naming the same facing.
+     */
+    hd: number;
     /** 1 while the peer is actively walking — drives the ghost walk anim. */
     mv: number;
     inCutscene: number;
@@ -711,6 +729,7 @@ export class PartySessionService {
         x: 0,
         y: 0,
         dir: 'down',
+        hd: 0,
         mv: 0,
         inCutscene: 0,
         atStairs: 0,
@@ -2294,6 +2313,7 @@ export class PartySessionService {
                 | 'x'
                 | 'y'
                 | 'dir'
+                | 'hd'
                 | 'mv'
                 | 'inCutscene'
                 | 'atk'
@@ -2315,6 +2335,15 @@ export class PartySessionService {
         const next: PresencePayload = { ...this.localStatus };
         for (const [key, value] of Object.entries(patch)) {
             if (value !== undefined) next[key] = value;
+        }
+        // Doc 73 §4: `hd` and `dir` always name one facing. The relay merges
+        // and never deletes, so a `dir`-only patch (the dungeon's, a spawn
+        // facing) must move `hd` too, or a stale heading would outrank it.
+        if (patch.hd !== undefined) {
+            next.hd = quantizeHeading(patch.hd);
+            if (patch.dir === undefined) next.dir = headingToDir8(next.hd);
+        } else if (patch.dir !== undefined && isDirection8(patch.dir)) {
+            next.hd = dir8ToHeading(patch.dir);
         }
         next.accessories = parseAccessoryIds(next.accessories).join(',');
         if (next.location !== 'zone') next.zoneId = '';

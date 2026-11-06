@@ -309,6 +309,7 @@ import { TownRecordsService } from '../../services/town-records/town-records.ser
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
+import { peerFacing, townPose } from '../../../shared/lib/multiplayer/presence-pose';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -2315,9 +2316,8 @@ export class HubWorldScene extends DistrictScene {
             const wire = this.layout.presence.toWire(sprite);
             this.session.updateLocalStatus({
                 location: this.descriptor.presence,
-                x: Math.round(wire.x),
-                y: Math.round(wire.y),
-                dir: this.player.direction,
+                // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
+                ...townPose(wire.x, wire.y, this.player.heading),
                 mv: this.player.isMoving ? 1 : 0,
             });
         }
@@ -2360,7 +2360,8 @@ export class HubWorldScene extends DistrictScene {
                         t: peer.lastSeen,
                         x: peer.x,
                         y: peer.y,
-                        dir: peer.dir as Direction8 | undefined,
+                        // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
+                        dir: peerFacing(peer),
                         mv: peer.mv,
                     };
                     if (
@@ -2450,7 +2451,7 @@ export class HubWorldScene extends DistrictScene {
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(latest.x, latest.y);
             driver.ensureAnimations();
-            const dir = (latest.dir as Direction8) || 'down';
+            const dir = peerFacing(latest) ?? 'down';
             driver.setIdle(dir);
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85);
