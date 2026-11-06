@@ -107,18 +107,6 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
                 --pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);
             }
 
-            /* A touch-only screen draws the slim bar in every shell (owner,
-               2026-11-06: on an iPhone the regular bar took almost a third of
-               the width). A finger drags the content, not the bar, so only
-               the drawn width changes: the control keeps its 24 CSS px hit
-               area, its focus stop and its keyboard and pad driving. A mouse
-               or a hybrid with a fine pointer keeps the regular bar. */
-            @media (hover: none) and (pointer: coarse) {
-                :host {
-                    --pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);
-                }
-            }
-
             :host(.pmd-scroll-shell--gutter) {
                 grid-template-columns: minmax(0, 1fr) var(--pmd-scrollbar-w);
                 column-gap: var(--pmd-scroll-shell-bleed, 0px);
@@ -179,6 +167,34 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
             .pmd-scrollbar:hover .pmd-scrollbar-thumb,
             .pmd-scrollbar:active .pmd-scrollbar-thumb {
                 background: var(--lib-game-scrollbar-thumb-hover, #fff0a6);
+            }
+
+            /* A slim bar has no room for the thumb's inset and side edges:
+               four chrome px of a 6px bar left its gold fill 0.3 screen px
+               wide, and none at a 2x text size (measured 2026-11-06), so the
+               thumb read as a dark line on a dark track. A slim thumb fills
+               the track's inside and keeps its dark edge at the ends only. */
+            :host(.pmd-scroll-shell--thin) .pmd-scrollbar-thumb {
+                inset-inline: 0;
+                border-inline-width: 0;
+            }
+
+            /* A touch-only screen draws the slim bar in every shell (owner,
+               2026-11-06: on an iPhone the regular bar took almost a third of
+               the width). A finger drags the content, not the bar, so only
+               what is drawn changes: the control keeps its 24 CSS px hit
+               area, its focus stop and its keyboard and pad driving. A mouse
+               or a hybrid with a fine pointer keeps the regular bar. Last in
+               the sheet, so its thumb rule wins over the regular one. */
+            @media (hover: none) and (pointer: coarse) {
+                :host {
+                    --pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);
+                }
+
+                .pmd-scrollbar-thumb {
+                    inset-inline: 0;
+                    border-inline-width: 0;
+                }
             }
         `,
     ],

@@ -154,15 +154,34 @@ describe('PmdScrollShellComponent — the game scrollbar look', () => {
     it('draws the slim bar on a touch-only screen, and keeps its hit area', () => {
         // jsdom matches no media query, so read the rule from the stylesheet.
         const source = readFileSync(join(APP_ROOT, 'src/app/shared/components/scrollbar/pmd-scroll-shell.component.ts'), 'utf8');
-        const touch = /@media \(hover: none\) and \(pointer: coarse\) \{\s*:host \{([^}]*)\}\s*\}/.exec(source);
+        const touch = /@media \(hover: none\) and \(pointer: coarse\) \{\s*:host \{([^}]*)\}\s*\.pmd-scrollbar-thumb \{([^}]*)\}\s*\}/.exec(source);
         expect(touch).not.toBeNull();
-        // Only the drawn width: nothing else of the bar changes on a phone.
+        // The slim width, and the slim thumb that fills it…
         expect(touch![1].trim()).toBe('--pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);');
+        expect(touch![2]).toMatch(/inset-inline:\s*0;/);
+        expect(touch![2]).toMatch(/border-inline-width:\s*0;/);
+        // …after the regular thumb rule, which it has to beat at the same specificity.
+        expect(touch!.index).toBeGreaterThan(source.indexOf('.pmd-scrollbar-thumb {'));
         // And no other media block: a mouse or a hybrid keeps the regular bar.
         expect(source.match(/@media/g)).toHaveLength(1);
         // The control's hit area is still at least the target floor around
         // whatever the bar draws.
         expect(source).toMatch(/\.pmd-scrollbar::before \{[^}]*max\(var\(--pmd-scrollbar-w\), var\(--ui-target-min, 24px\)\)/);
+    });
+
+    it('a slim thumb fills the track inside, so its gold still shows at 6px', async () => {
+        // Four chrome px of edge and inset left a 6px bar's thumb no fill.
+        const fixture = TestBed.createComponent(ThinHostComponent);
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+        const region = root.querySelector<HTMLElement>('.region')!;
+        setGeometry(region, 900, 300);
+        fixture.debugElement.query(By.css('.region')).injector.get(PmdDialogScrollDirective).remeasure();
+        fixture.detectChanges();
+        const thumb = getComputedStyle(root.querySelector<HTMLElement>('.pmd-scrollbar-thumb')!);
+        // jsdom keeps logical properties as written, so read them as such.
+        expect(thumb.getPropertyValue('inset-inline')).toBe('0');
+        expect(thumb.getPropertyValue('border-inline-width')).toBe('0');
     });
 
     it('paints thumb and track from the shared tokens, never literals', async () => {
