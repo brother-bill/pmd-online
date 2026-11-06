@@ -169,4 +169,53 @@ describe('PhaserLoopPark', () => {
             expect(loop.callback).toBe(step);
         });
     });
+
+    describe('throttle', () => {
+        it('draws one frame in `every` and steps the rest headless, every frame still updating', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.throttle(game, 3);
+            for (let frame = 0; frame < 9; frame++) loop.callback(1000 + frame * 16, 16);
+            expect(step).toHaveBeenCalledTimes(3);
+            expect(game.headlessStep).toHaveBeenCalledTimes(6);
+            expect(game.headlessStep.mock.contexts[0]).toBe(game);
+            expect(loop.sleep).not.toHaveBeenCalled();
+        });
+
+        it('wake puts the real step back, once', () => {
+            const { game, loop, step } = fakeGame();
+            const park = new PhaserLoopPark();
+            park.throttle(game, 3);
+            park.wake();
+            park.wake();
+            expect(loop.callback).toBe(step);
+        });
+
+        it('leaves a simulated loop alone, and is no throttle under 2', () => {
+            const { game, loop, step } = fakeGame();
+            const view = new PhaserLoopPark();
+            view.simulate(game);
+            const simulated = loop.callback;
+            const club = new PhaserLoopPark();
+            club.throttle(game, 3);
+            expect(loop.callback).toBe(simulated);
+            club.wake();
+            view.wake();
+            expect(loop.callback).toBe(step);
+
+            club.throttle(game, 1);
+            expect(loop.callback).toBe(step);
+        });
+
+        it('hands a simulate taken over it the real step when it wakes first', () => {
+            const { game, loop, step } = fakeGame();
+            const club = new PhaserLoopPark();
+            club.throttle(game, 3);
+            const view = new PhaserLoopPark();
+            view.simulate(game);
+            club.wake();
+            view.wake();
+            expect(loop.callback).toBe(step);
+        });
+    });
 });

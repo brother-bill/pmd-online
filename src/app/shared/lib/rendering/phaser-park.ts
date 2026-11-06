@@ -98,7 +98,36 @@ export class PhaserLoopPark {
         };
     }
 
-    /** Undo the `park` or `simulate` this holds, once. */
+    /**
+     * Keep every scene updating every frame, but DRAW only one frame in
+     * `every` (`Game.headlessStep` for the rest): the Stadium's club behind a
+     * running song on the low-effects path (owner report 2026-11-06), where
+     * the room is backdrop to a highway and its six additive cones were the
+     * GPU's biggest bill. A loop under a `simulate` hold draws nothing
+     * already and is left alone; `every` under 2 is no throttle.
+     *
+     * A `simulate` taken while this holds saves the throttled step as the
+     * game's own, so waking this first hands that hold the real step back.
+     */
+    throttle(game: SimulableGame | null | undefined, every: number): void {
+        const loop = game?.loop;
+        if (!game || !loop || this.release || every < 2 || simulateHolds.has(loop)) return;
+        const own = loop.callback;
+        const headless = game.headlessStep.bind(game);
+        let frame = 0;
+        const throttled: LoopStep = (time, delta) => {
+            if (frame++ % every === 0) own(time, delta);
+            else headless(time, delta);
+        };
+        loop.callback = throttled;
+        this.release = () => {
+            if (loop.callback === throttled) loop.callback = own;
+            const held = simulateHolds.get(loop);
+            if (held?.own === throttled) held.own = own;
+        };
+    }
+
+    /** Undo the `park`, `simulate` or `throttle` this holds, once. */
     wake(): void {
         const release = this.release;
         this.release = null;

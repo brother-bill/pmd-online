@@ -4976,6 +4976,25 @@ export const BALANCE = {
         driftLogEveryBeats: 16,
     },
     /**
+     * What the Stadium's highway costs to draw (owner report 2026-11-06: the
+     * phone got hot during a song). None of these touches judging, which
+     * reads the audio clock at each press's own time (`rhythm-render.ts`).
+     */
+    stadiumRender: {
+        /** How long a receptor stays lit after a press, on the song clock. */
+        receptorLitMs: 90,
+        /** The receptors' beat breath, in this many levels (each under half a device pixel of swell). */
+        beatPulseSteps: 20,
+        /** The song progress bar moves in steps this big, in % (0.25% of the bar is under a device pixel on a phone). */
+        progressStepPct: 0.25,
+        /** Note slots each lane starts with; a denser phrase grows them, nothing shrinks them. */
+        minNoteSlots: 4,
+        /** Low-effects path: the highway draws at most this often, whatever the screen's refresh. */
+        lowEffectsMaxFps: 60,
+        /** Low-effects path: the club behind a running song draws one frame in this many (it still simulates every frame). */
+        lowEffectsClubDrawEvery: 3,
+    },
+    /**
      * Stadium nudges between dancers (doc 72 §6): a shake of a friend's
      * screen from their preview, and a cheer to everyone. Cosmetic only.
      */
