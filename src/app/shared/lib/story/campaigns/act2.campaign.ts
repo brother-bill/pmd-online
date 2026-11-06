@@ -214,7 +214,7 @@ export const ACT2_CAMPAIGN = defineCampaign({
 
         // ─── Movement 2: The Sibling Who Stayed Home ───
         {
-            // A2-2a (E): the café, a cup that moves on its own. Spinda's Café
+            // A2-2a (E): the café, Latias having tea in plain sight. Spinda's Café
             // is in the Guild Grounds (`act2-cafe-cutscene.ts`).
             id: 'act2.cafe-visitor',
             home: { kind: 'district', id: Scenes.DistrictNorth },
