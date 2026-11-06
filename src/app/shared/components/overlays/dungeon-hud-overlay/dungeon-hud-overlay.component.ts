@@ -33,6 +33,7 @@ import {
     logLineSpoken,
     nextHudFocusGroup,
     panelLevelUpIndex,
+    stepInHudGroup,
     type HudFocusGroup,
     type PanelLevelUp,
 } from './hud-focus';
@@ -275,6 +276,24 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             $log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
             /* The bar row: the bar and the Face strip over it. */
             $bar-row: chrome.$bar-height + 56px;
+            /* The party column's right edge (the open panel and its tab),
+               design px from the box's left. */
+            $party-edge: $gutter + $side-width + 26px + 12px;
+            /* What the party column keeps clear at the frame's foot: the
+               bar row, but only where the bar comes in under the column.
+               The overlay publishes the bar's left edge on #game-container
+               (HUD_BAR_INLINE_START_VAR, screen px); past the column's edge
+               the clamp is the whole reserve and this is 0, short of it the
+               clamp is 0 and this is the bar row. No bar on screen (a
+               scene folds it) publishes nothing, which reads as far right. */
+            $bar-under-party: calc(
+                #{$bar-row} + 8px -
+                    clamp(
+                        0px,
+                        (var(--hud-bar-inline-start, 100000px) / var(--ui-scale, 1) - #{$party-edge}) * 1000,
+                        #{$bar-row} + 8px
+                    )
+            );
 
             :host {
                 display: block;
@@ -343,11 +362,17 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 justify-items: start;
             }
 
+            /* Down the whole left side, to 8px over the battle log, or over
+               the bar row where the bar reaches under the column (a narrow
+               box). Integration pass 2026-11-06: it stopped over the bar
+               row even where the bar was far to the right, and the corner
+               it left empty was the busiest party's last teammate's HP. */
             .party-region {
                 grid-area: party;
+                grid-row: 1 / -1;
                 justify-self: start;
                 min-height: 0;
-                max-height: calc(100% - max(0px, #{$log-block} - #{$bar-row} - #{$gutter}));
+                max-height: calc(100% - max(0px, #{$log-block} - #{$gutter} + 8px, #{$bar-under-party}));
                 display: flex;
                 overflow: hidden;
                 /* Room for the panel's drop */
@@ -375,7 +400,12 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 padding: 10px 14px 12px 12px;
                 overflow: hidden auto;
                 @include chrome.game-scrollbar-thin;
-                pointer-events: none;
+                /* It takes the pointer: a long team scrolls under the wheel
+                   or a finger, and the panel is opaque, so nothing under it
+                   was ever a target (integration pass 2026-11-06: at none,
+                   the third teammate's HP was cut off with no way to it). */
+                pointer-events: auto;
+                overscroll-behavior: contain;
                 /* Every meter in the panel (the leader's HP, EXP and belly,
                    each teammate's HP) shares these columns, so the bars
                    start and end at the same x down the whole panel. */
@@ -443,6 +473,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-height: 0;
                 max-height: 100%;
                 overflow: hidden;
+                /* The card shrinks to the slot and scrolls its own list */
+                display: flex;
+                flex-direction: column;
             }
 
             .bar-slot {
@@ -893,7 +926,16 @@ export class DungeonHudOverlayComponent {
         const active = this.document.activeElement as HTMLElement | null;
         const arrow = PAD_ARROWS[action];
         if (arrow) {
-            active?.dispatchEvent(new KeyboardEvent('keydown', { key: arrow, bubbles: true, cancelable: true }));
+            if (!active) return;
+            const event = new KeyboardEvent('keydown', { key: arrow, bubbles: true, cancelable: true });
+            active.dispatchEvent(event);
+            // Nothing answered the arrow (the party panel is buttons, not a
+            // roving widget): step to the next or previous control of the
+            // group, as Tab would. Without it the pad reached the panel's
+            // first button only (integration pass 2026-11-06).
+            if (event.defaultPrevented || this.document.activeElement !== active) return;
+            const forward = arrow === 'ArrowDown' || arrow === 'ArrowRight';
+            stepInHudGroup(active, forward ? 1 : -1)?.focus();
             return;
         }
         if (action === HUD_FOCUS_PAD.CONFIRM) {

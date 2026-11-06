@@ -406,6 +406,29 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(notice()!.classList.contains('shown')).toBe(false);
         });
 
+        it('judges none of a paced view\'s frames, and probes again once the pace is lifted', async () => {
+            const clock = { ms: 0 };
+            vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
+            const api: Record<string, unknown> = {};
+            (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto' });
+            await rig.settle();
+            const probe = api['camp3d'] as { pace(fps: number): boolean };
+            expect(probe.pace(2)).toBe(true);
+            expect(rig.scene().pace).toHaveBeenLastCalledWith(2);
+            // Two frames a second through the probe's window and three watches: Auto keeps its guess.
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 500);
+            drawFor(rig, clock, 3 * GRAPHICS.watchdog.forMs, 500);
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: false });
+            expect(rig.graphics.preset()).toBe('high');
+            expect(rig.el.querySelector('.graphics-notice')!.classList.contains('shown')).toBe(false);
+            // Lifted: Auto begins again, and the probe reads the real rate (20 fps steps down once).
+            expect(probe.pace(0)).toBe(true);
+            expect(rig.scene().paced).toBe(false);
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 50);
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
+        });
+
         it('leaves the watch asleep under a 30 fps cap: that rate is the player\'s choice', async () => {
             const clock = { ms: 0 };
             vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
@@ -452,6 +475,18 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(rig.graphics.mode()).toBe('high');
             probe.setQuality('auto');
             expect(rig.graphics.mode()).toBe('auto');
+        });
+
+        it('paces nothing once the camp has lost its context', async () => {
+            const api: Record<string, unknown> = {};
+            (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const probe = api['camp3d'] as { pace(fps: number): boolean };
+            const scene = rig.scene();
+            scene.options.onContextLost();
+            expect(probe.pace(2)).toBe(false);
+            expect(scene.pace).not.toHaveBeenCalled();
         });
 
         it('installs __pmdTestApi.camp3d with the live state and a bench, and takes it away', async () => {

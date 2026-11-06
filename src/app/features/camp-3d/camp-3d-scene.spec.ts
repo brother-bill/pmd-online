@@ -12,7 +12,7 @@ import { plantedFlower } from '../../shared/lib/home/garden';
 import { EXTERIOR_ID, exteriorSize, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { PmdAssetTextures } from '../../shared/lib/three/pmd-asset-textures';
 import { PmdBillboard } from '../../shared/lib/three/pmd-billboard';
-import { MODEL_REGISTRY, type ModelRow } from '../../shared/config/model-registry';
+import { CAMP_SCENERY_KINDS, MODEL_REGISTRY, sceneryModelId, type ModelRow } from '../../shared/config/model-registry';
 import type { ModelParser } from '../../shared/lib/three/pmd-model-library';
 import { ObjectFrameType } from '../../shared/types/dungeon-object-types';
 import { campTestField, FLAT_VALUE, FLAT_YARD_ORIGIN } from '../../../testing/camp-3d-field';
@@ -571,6 +571,32 @@ describe('Camp3dScene — phone tiers (#3303 step 7)', () => {
         scene.dispose();
     });
 
+    it('keeps the scenery to one draw a kind: every Forest piece shipped adds one call a kind, not one a piece', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const sceneryKinds = CAMP_SCENERY_KINDS.forest.map(kind => sceneryModelId(kind));
+        const fullest = fullestYard();
+        const { scene, three } = build({
+            yard: fullest, frame: fullestFrame, foliage: FULL_FOLIAGE, ground: CAMP_3D.world,
+            models: { registry: registryWith(...sceneryKinds), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await scene.propsSettled();
+        const hidden = (scene as unknown as { hiddenFromAo(): THREE.Object3D[] }).hiddenFromAo();
+        const shown = { full: 30, light: 22 };
+        for (const quality of ['full', 'light'] as const) {
+            scene.setGraphics(graphicsForQuality(quality));
+            await vi.waitFor(() => expect(scene.counts().scenery).toEqual({ placed: 30, shown: shown[quality], models: 30, kinds: 15 }));
+            const budget = CAMP_3D.drawBudget[quality];
+            const scenery = CAMP_3D.sceneryDrawBudget[quality];
+            expect(passes(three, hidden, graphicsForQuality(quality)), quality).toEqual({
+                main: budget.main + scenery.main, shadow: budget.shadow + scenery.shadow, ao: budget.ao + scenery.ao,
+            });
+        }
+        // One call a kind, never one a piece.
+        expect(CAMP_3D.sceneryDrawBudget.full.main).toBe(CAMP_SCENERY_KINDS.forest.length);
+        scene.dispose();
+    });
+
     it('draws the grass on Full only: its share at High, none at Low, back at Full', async () => {
         const { scene, three } = build({ graphics: graphicsForQuality('light') });
         await run(scene, 1);
@@ -713,6 +739,37 @@ describe('Camp3dScene — video settings (#3531)', () => {
         scene.setLimits({ devicePixelRatioCap: 2, fpsCap: 0 });
         for (let n = 13; n <= 24; n++) tick!(at(n));
         expect(scene.frameCount()).toBe(18);
+        scene.dispose();
+    });
+
+    it('holds the draw rate to a probe\'s pace under the player\'s cap, through a new cap, and lifts it', () => {
+        const { scene } = build({ limits: { devicePixelRatioCap: 2, fpsCap: 30 } });
+        scene.start();
+        const at = (n: number) => (1000 / 60) * n;
+        let n = 0;
+        /** The frames drawn over the next second of a 60 Hz display's ticks. */
+        const second = () => {
+            const before = scene.frameCount();
+            for (const end = n + 60; n < end;) tick!(at(++n));
+            return scene.frameCount() - before;
+        };
+        scene.pace(10);
+        expect(scene.paced).toBe(true);
+        // The first tick draws, then one each 100 ms: 11 in the first second, 10 a second after.
+        expect(second()).toBe(11);
+        expect(second()).toBe(10);
+        // A pace above the player's cap draws at the cap.
+        scene.pace(60);
+        expect(second()).toBe(30);
+        // A new cap keeps the pace.
+        scene.pace(10);
+        scene.setLimits({ devicePixelRatioCap: 2, fpsCap: 0 });
+        second();
+        expect(second()).toBe(10);
+        // Lifted, with no cap: every tick.
+        scene.pace(0);
+        expect(scene.paced).toBe(false);
+        expect(second()).toBe(60);
         scene.dispose();
     });
 
