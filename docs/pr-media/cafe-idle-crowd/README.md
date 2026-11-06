@@ -15,3 +15,12 @@ Recorded headlessly against the e2e build (`pnpm run e2e:build`, served by
 Measured in the same run (`__pmdTestApi.cafeCrowd()`, every 3 s): 2–3 guests
 by day (cap 4). Spinda's walk-up point matched her position at every sample.
 After `setHour(23)` the room went 2, 2, then 0–1 (night cap 1).
+
+## The street (Guild Grounds)
+
+- `street-2x.webm`, `street-contact.png` (one frame every 3 s): the café front
+  at the top, the walker placed on the lawn below it. Regulars step out of
+  the café's right-hand door leaf (Spinda keeps the left) and stroll down
+  between the stump table and the tree line, fading out above the Colosseum,
+  or come up the lawn and fade into the door. The lane is checked against
+  the map's colliders and the Colosseum's painting in `cafe-street.spec.ts`.
