@@ -75,7 +75,17 @@ describe('party hub move broadcast', () => {
         await Promise.all(sessions.splice(0).map(session => session.leaveParty()));
         TestBed.resetTestingModule();
         vi.clearAllMocks();
+        vi.useRealTimers();
     });
+    /**
+     * One message a second from the transport peer: every hostile payload
+     * still spends a token of its channel's receive budget
+     * (`BALANCE.partyReceiveBudgets`), so a parse test keeps to an honest pace.
+     */
+    const pace = () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        return () => vi.setSystemTime(Date.now() + 1_000);
+    };
     async function connect(): Promise<PartySessionService> {
         const session = TestBed.runInInjectionContext(() => new PartySessionService());
         sessions.push(session);
@@ -232,8 +242,11 @@ describe('party hub move broadcast', () => {
         receiver.onTableHello = vi.fn();
         receiver.onTableBye = vi.fn();
         receiver.onTableSnapshotRequest = vi.fn();
-        const deliver = (action: string, payload: unknown) =>
+        const tick = pace();
+        const deliver = (action: string, payload: unknown) => {
+            tick();
             rooms[0].actions.get(action)!.onMessage!(payload, { peerId: 'transport-peer' });
+        };
         const hostile = [null, undefined, [], 'tblHello', { tableId: 7 }, { floor: '3' }];
         for (const action of ['stairsVote', 'stairsRdy', 'tblHello', 'tblBye', 'tblSnapReq']) {
             for (const payload of hostile) expect(() => deliver(action, payload)).not.toThrow();
@@ -265,8 +278,11 @@ describe('party hub move broadcast', () => {
         const rooms = partyBus();
         const receiver = await connect();
         receiver.onEmote = vi.fn();
-        const deliver = (payload: unknown) =>
+        const tick = pace();
+        const deliver = (payload: unknown) => {
+            tick();
             rooms[0].actions.get('emote')!.onMessage!(payload, { peerId: 'transport-peer' });
+        };
         for (const payload of [null, [], {}, { move: 42 }, { move: '' }, { move: 'x'.repeat(65) }])
             deliver(payload);
         expect(receiver.onEmote).not.toHaveBeenCalled();

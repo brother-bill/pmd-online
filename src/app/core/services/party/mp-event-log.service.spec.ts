@@ -329,7 +329,11 @@ describe('MpEventLogService — the party room, the world room and floor sync on
     it('stays inside its bound', async () => {
         const h = harness();
         await h.session.joinParty(CODE);
-        for (let i = 0; i < BALANCE.mpEventLogCap + 50; i++) h.deliver('presence', MATE, BOB);
+        // Ten a second: inside presence's receive budget, so every one is admitted and logged.
+        for (let i = 0; i < BALANCE.mpEventLogCap + 50; i++) {
+            vi.setSystemTime(Date.now() + 100);
+            h.deliver('presence', MATE, BOB);
+        }
         expect(h.log.snapshot()).toHaveLength(BALANCE.mpEventLogCap);
         expect(h.log.summary().dropped).toBeGreaterThanOrEqual(50);
     });
