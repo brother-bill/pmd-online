@@ -486,7 +486,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                  moved (storage and residents make the identical move). -->
             @for (key of tabKeys; track key) { @if (tab() === key) {
             <div class="box-area" [class.portrait]="nearDetail()">
-                <div class="box-main">
+                <div class="box-main" [style.--pmd-icon-row]="grid.cellFill()">
                     <!-- The box: the PARTY's slots first, then everyone
                          resting, as ONE grid (owner, 2026-10-12). One tab
                          stop, two-dimensional arrows that cross from the
@@ -711,7 +711,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                48, not residents' 44: the face carries four corner markers
                and a level, and 44 left the portrait under them 26px wide. */
             app-pmd-dialog-frame {
-                --pmd-icon-cell: calc(48px * var(--ui-chrome, 1));
+                --pmd-icon-cell: max(var(--ui-icon-grid-min, 44px), calc(48px * var(--ui-chrome, 1)));
                 --pmd-icon-gap: var(--ui-space-2, 4px);
             }
 
@@ -900,7 +900,10 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                line the window is measured around, and it comes and goes. */
             .box-empty {
                 position: absolute;
-                top: calc(var(--pmd-icon-cell) + 2 * var(--pmd-icon-gap));
+                /* The party row's height: the cell as the grid filled it,
+                   which box-main carries for it (a sibling cannot read the
+                   grid's own --pmd-icon-fill). */
+                top: calc(var(--pmd-icon-row, var(--pmd-icon-cell)) + 2 * var(--pmd-icon-gap));
                 left: 0;
                 right: 0;
                 margin: 0;
@@ -923,10 +926,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 flex-wrap: nowrap;
                 column-gap: var(--pmd-icon-gap);
                 flex: 0 0 auto;
+                /* Centred once the cells stopped growing (appPmdIconGrid). */
+                margin-inline-start: var(--pmd-icon-inset, 0);
             }
 
-            /* A FIXED box, which is what makes the column count measurable.
-               No padding: a gridcell carries tabindex="-1", which the
+            /* A box the grid sizes, counted off its minimum (appPmdIconGrid's
+               markup contract). No padding: a gridcell carries tabindex="-1", which the
                styles.scss ring-clearance floor matches, and the cell never
                takes the ring itself while it holds a widget — the button
                inside it does, and keeps the floor. */
@@ -934,8 +939,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 display: block;
                 flex: 0 0 auto;
                 box-sizing: border-box;
-                width: var(--pmd-icon-cell);
-                height: var(--pmd-icon-cell);
+                /* At least the minimum, and the row shared out once measured
+                   (--pmd-icon-fill, appPmdIconGrid): the column count is taken
+                   off min-width, so the filled width cannot feed back into it. */
+                min-width: var(--pmd-icon-cell);
+                width: var(--pmd-icon-fill, var(--pmd-icon-cell));
+                height: var(--pmd-icon-fill, var(--pmd-icon-cell));
                 padding: 0;
             }
 
@@ -943,6 +952,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                the focus target. It keeps the floor. */
             .cell.empty {
                 width: auto;
+                min-width: 0;
                 height: auto;
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);

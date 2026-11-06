@@ -3,7 +3,7 @@ import { GROUND_TIMBER_TEXTURE, groundTimberReady } from '../district/district-g
 import type { LightingRegistration } from '../../../shared/lib/lighting/lighting.types';
 import { boxViewKey } from '../../../shared/lib/home/box-views';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { homeStyleTrim, roomSurfaces } from '../../../shared/config/home-style.config';
 import type { HomeStyleDef } from '../../../shared/config/home-style.config';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
@@ -23,6 +23,7 @@ import {
     drawsRotatedTexture,
     turnedFrame,
     propDepth,
+    quarterTurnBox,
     worldToCell,
     type RoomOrigin,
 } from '../../../shared/lib/home/furniture-draw';
@@ -656,10 +657,12 @@ export function buildInteriorSet(options: InteriorSetOptions): InteriorSet {
      */
     const depthFor = (def: FurnitureDef, item: PlacedItem, bottomRow: number): number => {
         if (def.layer === 'surface') {
-            const host = surfaceHostAt(room, { x: item.x, y: item.y });
+            const host = surfaceHostAt(room, { x: Math.floor(item.x), y: Math.floor(item.y) });
             const hostDef = host ? getFurnitureDef(host.furnitureId) : undefined;
             if (host && hostDef) {
-                const hostRow = host.y + rotatedFootprint(hostDef, host.rot).h - 1;
+                // The row the host is drawn standing on (`propDrawBox`).
+                const drawn = quarterTurnBox(hostDef, host);
+                const hostRow = drawn.y + drawn.h - 1;
                 return propDepth(DEPTH.surface, hostRow);
             }
         }

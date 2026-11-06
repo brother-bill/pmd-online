@@ -1684,3 +1684,183 @@ describe('poses on load (doc 73 H1)', () => {
         expect(yard.placed[0]).toMatchObject({ x: 1, y: 0 });
     });
 });
+
+describe('Free placement (doc 73 §6, H2)', () => {
+    const rows = (save: FakeSave) => (save.home['rooms'] as { id: string; placed: Record<string, unknown>[] }[])
+        .find(room => room.id === 'main')!.placed;
+
+    it('opens in Snap, says each toggle out loud, and is off again after a close', async () => {
+        const { store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        expect(store.freePlacement()).toBe(false);
+        store.toggleFreePlacement();
+        expect(store.freePlacement()).toBe(true);
+        expect(store.announcement()).toMatchObject({ key: 'story.home.editor.free-on', tone: 'info' });
+        store.toggleFreePlacement();
+        expect(store.announcement()?.key).toBe('story.home.editor.free-off');
+        store.toggleFreePlacement();
+        store.close();
+        expect(store.freePlacement()).toBe(false);
+        await store.openEditor();
+        expect(store.freePlacement()).toBe(false);
+    });
+
+    it('Snap is the editor as it was: whole tiles, quarter-turns, and no heading written', async () => {
+        const { save, store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        store.moveCursor(1, 0);
+        store.rotate();
+        expect(store.cursor()).toEqual({ x: 3, y: 2 });
+        expect(store.announcement()?.key).toBe('story.home.editor.rotated');
+        expect(await store.place()).toBe(true);
+        expect(rows(save)[0]).toMatchObject({ x: 3, y: 2, rot: 1 });
+        expect(rows(save)[0]).not.toHaveProperty('heading');
+    });
+
+    it('nudges the piece in hand one art px a press, and empty hands still browse by tiles', async () => {
+        const { store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.setCursor({ x: 2, y: 2 });
+        store.moveCursor(1, 0);
+        expect(store.cursor()).toEqual({ x: 3, y: 2 });
+        store.select('crate');
+        store.moveCursor(1, 0);
+        store.moveCursor(0, 1);
+        store.moveCursor(0, 1);
+        expect(store.cursor()).toEqual({ x: 3 + BALANCE.homeFreeNudgeTiles, y: 2 + 2 * BALANCE.homeFreeNudgeTiles });
+        expect(store.cursorCell()).toEqual({ x: 3, y: 2 });
+    });
+
+    it('turns 15° a press, names the degrees, and places a float anchor with its heading and rot', async () => {
+        const { save, store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        store.moveCursor(1, 0);
+        for (let press = 0; press < 4; press++) store.rotate();
+        expect(store.heldHeading()).toBe(4 * BALANCE.homeFreeTurnDegrees);
+        expect(store.rot()).toBe(1);
+        expect(store.announcement()).toMatchObject({
+            key: 'story.home.editor.rotated-free',
+            itemKey: 'story.home.furniture.crate',
+            params: { degrees: '60' },
+        });
+        expect(store.validity()?.ok).toBe(true);
+        expect(await store.place()).toBe(true);
+        expect(rows(save)[0]).toMatchObject({ x: 2.0625, y: 2, rot: 1, heading: 60 });
+        expect(store.room()!.placed[0]).toMatchObject({ x: 2.0625, y: 2, rot: 1, heading: 60 });
+    });
+
+    it('skips the headings a piece has no view for: a two-way fence never faces its back', async () => {
+        const { store } = setup(s => stock(s, 'fence'));
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.select('fence');
+        const seen: number[] = [];
+        for (let press = 0; press < 16; press++) {
+            store.rotate();
+            seen.push(store.heldHeading()!);
+            expect(store.rot()).toBeLessThan(2);
+        }
+        expect(seen.slice(0, 9)).toEqual([15, 30, 45, 60, 75, 90, 105, 120, 315]);
+    });
+
+    it('a Snap turn of a free heading lands on the next quarter-turn and drops the heading', async () => {
+        const { save, store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.select('crate');
+        store.setCursor({ x: 2, y: 2 });
+        store.rotate();
+        store.rotate();
+        store.toggleFreePlacement();
+        store.rotate();
+        expect(store.heldHeading()).toBe(90);
+        expect(await store.place()).toBe(true);
+        expect(rows(save)[0]).toMatchObject({ rot: 1 });
+        expect(rows(save)[0]).not.toHaveProperty('heading');
+    });
+
+    it('Snap from between grid lines steps to the next line in the direction pressed', async () => {
+        const { store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.select('crate');
+        store.setCursor({ x: 2.25, y: 3.5 });
+        expect(store.cursor()).toEqual({ x: 2.25, y: 3.5 });
+        // Toggling moves nothing: the piece stays where Free put it.
+        store.toggleFreePlacement();
+        expect(store.cursor()).toEqual({ x: 2.25, y: 3.5 });
+        store.moveCursor(1, 0);
+        store.moveCursor(0, -1);
+        expect(store.cursor()).toEqual({ x: 3, y: 3 });
+        store.moveCursor(-1, 0);
+        expect(store.cursor()).toEqual({ x: 2, y: 3 });
+    });
+
+    it('puts a pointed Free point on the 1/16-tile quantum', async () => {
+        const { store } = setup(s => stock(s, 'crate'));
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.select('crate');
+        store.previewAt({ x: 2.53, y: 3.97 });
+        expect(store.cursor()).toEqual({ x: 2.5, y: 4 });
+        expect(await store.placeAt({ x: 1.71, y: 2.2 })).toBe(true);
+        expect(store.room()!.placed[0]).toMatchObject({ x: 1.6875, y: 2.1875 });
+    });
+
+    it('a lifted free piece keeps its pose until it is moved, and lifts from any cell it covers', async () => {
+        const { save, store } = setup(s => {
+            s.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [
+                { instanceId: 'crate-1', furnitureId: 'crate', x: 2.5, y: 2.25, rot: 0, heading: 30 },
+            ] }] };
+        });
+        await store.openEditor();
+        store.setCursor({ x: 3, y: 3 });
+        expect(store.itemUnderCursor()?.instanceId).toBe('crate-1');
+        expect(store.lift()).toBe(true);
+        expect(store.cursor()).toEqual({ x: 2.5, y: 2.25 });
+        expect(store.heldHeading()).toBe(30);
+        expect(store.heldBox()).toMatchObject({ x: 2.5, y: 2.25 });
+        expect(await store.place()).toBe(true);
+        expect(rows(save)[0]).toMatchObject({ instanceId: 'crate-1', x: 2.5, y: 2.25, rot: 0, heading: 30 });
+    });
+
+    it('leaves the garden on its cells: a flower in hand steps whole tiles and lands on its cell', async () => {
+        const { save, store } = setup(s => stock(s, 'flowers_town_3'));
+        await store.openEditor();
+        store.selectRoom(store.rooms().findIndex(room => room.id === EXTERIOR_ID));
+        store.toggleFreePlacement();
+        store.setCursor({ x: 1, y: 1 });
+        store.select('flowers_town_3');
+        expect(store.fineSteps()).toBe(false);
+        store.moveCursor(1, 0);
+        expect(store.cursor()).toEqual({ x: 2, y: 1 });
+        store.previewAt({ x: 1.6, y: 1.3 });
+        expect(store.heldBox()).toMatchObject({ x: 1, y: 1 });
+        expect(await store.place()).toBe(true);
+        const yard = (save.home['rooms'] as { id: string; placed: Record<string, unknown>[] }[])
+            .find(room => room.id === EXTERIOR_ID)!;
+        expect(yard.placed[0]).toMatchObject({ x: 1, y: 1, rot: 0 });
+        expect(yard.placed[0]).not.toHaveProperty('heading');
+    });
+
+    it('outlines the box the rules test: a bench turned 30° is wider than its quarter-turn', async () => {
+        const { store } = setup(s => stock(s, 'bench'));
+        await store.openEditor();
+        store.toggleFreePlacement();
+        store.select('bench');
+        store.setCursor({ x: 2, y: 2 });
+        store.rotate();
+        store.rotate();
+        const box = store.heldBox()!;
+        expect(box.x).toBe(2);
+        expect(box.w).toBeGreaterThan(2);
+        expect(box.h).toBeGreaterThan(1);
+        expect(box.w * 16 % 1).toBe(0);
+    });
+});

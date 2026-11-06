@@ -5,6 +5,7 @@ import { GATE_EVENTS } from '../../../config/gate-events';
 import { REGIONS, type RegionDef } from '../../../config/regions.config';
 import { CAMPAIGN_ROUTE, routeActStates } from '../../../lib/story/campaigns/campaign-route';
 import type { GateRowContext } from '../dungeon-select-dialog/gate-rows';
+import { requestCounts } from './detail/place-requests';
 import { actDetail, visitDetail } from './detail/route-detail';
 import {
     actRow,
@@ -104,7 +105,7 @@ describe('set out rows', () => {
     });
 
     it('"Has requests" keeps only places with requests, under their region header', () => {
-        const counts = new Map([[TINY.id, { board: 2, taken: 0 }]]);
+        const counts = new Map([[TINY.id, { story: 0, board: 2, taken: 0 }]]);
         const items = freeItems(context({ noticesOnly: true, requestCounts: counts }));
         expect(items.map(entry => [entry.row.kind, entry.depth])).toEqual([
             ['region', 0],
@@ -113,6 +114,25 @@ describe('set out rows', () => {
         expect(items[1].board).toBe(2);
         expect(freeItems(context({ noticesOnly: true }))).toEqual([]);
         expect(storyItems(context({ noticesOnly: true, requestCounts: counts })).filter(e => e.row.kind === 'dungeon')).toHaveLength(1);
+    });
+
+    it('"Has requests" keeps a place whose only request is a story quest, with its own count (both tabs)', () => {
+        const counts = requestCounts([], [], [{ mission: { dungeonId: TINY.id } }]);
+        const free = freeItems(context({ noticesOnly: true, requestCounts: counts }));
+        expect(free.map(entry => [entry.row.kind, entry.depth])).toEqual([
+            ['region', 0],
+            ['dungeon', 1],
+        ]);
+        expect(free[1]).toMatchObject({ story: 1, board: 0 });
+        const story = storyItems(context({ noticesOnly: true, requestCounts: counts })).filter(e => e.row.kind === 'dungeon');
+        expect(story.map(entry => entry.row.kind === 'dungeon' && entry.row.def.id)).toEqual([TINY.id]);
+        expect(story[0].story).toBe(1);
+    });
+
+    it('the filter never keeps a shut place, story quest or not', () => {
+        const shut = DUNGEON_REGISTRY.find(def => def.index > 10)!;
+        const counts = requestCounts([], [], [{ mission: { dungeonId: shut.id } }]);
+        expect(freeItems(context({ noticesOnly: true, requestCounts: counts }))).toEqual([]);
     });
 
     it('Events: dated events, then Trials and the raid, each with its type; the chips narrow it', () => {

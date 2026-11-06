@@ -340,6 +340,7 @@
             "taken": "{{count}} taken",
             "locked": "Locked",
             "beacon": "Story waits",
+            "story": "{{count}} story quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
             "optional": "Optional",
@@ -448,6 +449,7 @@
         "requests": {
             "heading": "Requests for this place",
             "none": "No requests for this place today.",
+            "none_board": "No board notices for this place today.",
             "detail": "B{{floor}}F · difficulty {{stars}}",
             "state": {
                 "taken": "Taken",
@@ -484,6 +486,7 @@
         "list": "World map, {{total}} places",
         "loading": "Loading the map…",
         "node_name": ", {{name}}. {{details}}",
+        "node_requests": "Requests here: {{requests}}",
         "short": {
             "pit": "Pit",
             "raid": "Raid"
@@ -4536,6 +4539,7 @@
                 "move-left": "Move the cursor left",
                 "move-right": "Move the cursor right",
                 "holding": "Holding {{item}}.",
+                "heading": "Facing {{degrees}}°",
                 "save-failed": "Could not save {{item}}. It is still in your hand. Try again.",
                 "saving": "Finishing the previous change. Please wait.",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
@@ -4559,7 +4563,10 @@
                 "moved": "{{item}} moved.",
                 "picked-up": "{{item}} put away.",
                 "rotated": "{{item}} turned.",
+                "rotated-free": "{{item}} turned to {{degrees}}°.",
                 "no-rotation": "{{item}} only faces one way.",
+                "free-on": "Free placement on. Arrows nudge the piece in hand one pixel, and Rotate turns it 15°.",
+                "free-off": "Free placement off. Arrows move a whole square, and Rotate turns a quarter.",
                 "nothing-held": "Nothing in hand.",
                 "nothing-here": "Nothing here to lift or put away.",
                 "none-left": "You have no {{item}} left to place.",
@@ -4590,6 +4597,7 @@
                 },
                 "action": {
                     "rotate": "Rotate",
+                    "free": "Free placement",
                     "place": "Place",
                     "lift": "Lift",
                     "put-away": "Put away",
@@ -8622,6 +8630,7 @@
                 "homeConfirm": "Choose, place or pick up",
                 "homeBack": "Back",
                 "homeRotate": "Rotate",
+                "homeFree": "Free placement on or off",
                 "homePutAway": "Put away",
                 "homeRoomNext": "Next room",
                 "homeUndo": "Undo",

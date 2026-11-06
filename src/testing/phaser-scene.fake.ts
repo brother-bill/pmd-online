@@ -90,7 +90,15 @@ export interface FakeSprite {
     setOrigin(): FakeSprite;
     setRotation(rotation: number): FakeSprite;
     setScale(x?: number, y?: number): FakeSprite;
-    setTint(): FakeSprite;
+    /**
+     * Its four corner tints, as Phaser keeps them (white until tinted): what
+     * the outdoor lighting writes on a body, and what a spec reads back.
+     */
+    tintTopLeft: number;
+    tintTopRight: number;
+    tintBottomLeft: number;
+    tintBottomRight: number;
+    setTint(topLeft?: number, topRight?: number, bottomLeft?: number, bottomRight?: number): FakeSprite;
     /** Phaser 4: how the tint blends (`TintModes`); `setTintFill` is gone. */
     tintMode: number;
     setTintMode(mode: number): FakeSprite;
@@ -318,13 +326,24 @@ function makeSprite(x: number, y: number, texture = '', frame = ''): FakeSprite 
             sprite.scaleY = sy ?? sx;
             return sprite;
         },
-        setTint: () => sprite,
+        tintTopLeft: 0xffffff,
+        tintTopRight: 0xffffff,
+        tintBottomLeft: 0xffffff,
+        tintBottomRight: 0xffffff,
+        // Phaser's own defaults: no argument is white, one colours all four.
+        setTint(topLeft = 0xffffff, topRight = topLeft, bottomLeft = topLeft, bottomRight = topLeft) {
+            sprite.tintTopLeft = topLeft;
+            sprite.tintTopRight = topRight;
+            sprite.tintBottomLeft = bottomLeft;
+            sprite.tintBottomRight = bottomRight;
+            return sprite;
+        },
         tintMode: 0,
         setTintMode(mode) {
             sprite.tintMode = mode;
             return sprite;
         },
-        clearTint: () => sprite,
+        clearTint: () => sprite.setTint(),
         on(event, fn, context) {
             listeners.set(event, [...(listeners.get(event) ?? []), { fn, context }]);
             return sprite;
