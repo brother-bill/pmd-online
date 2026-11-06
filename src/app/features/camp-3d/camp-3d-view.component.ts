@@ -28,10 +28,13 @@ import { Camp3dWalkService, type PlotFacts, type PlotFrame, type PlotSceneSource
 import { GardenService } from '../../core/services/home/garden.service';
 import { InputBindingsService } from '../../core/services/input/input-bindings.service';
 import { SceneService } from '../../core/services/scene/scene.service';
+import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
+import { View3dTouchService } from '../../core/services/touch-device/view-3d-touch.service';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
 import { keyName } from '../../shared/components/dialog/controls-dialog/controls-labels';
 import { View3dCameraToolsComponent, type View3dCameraTool } from '../../shared/components/overlays/view-3d/view-3d-camera-tools.component';
+import { View3dPinchHintComponent } from '../../shared/components/overlays/view-3d/view-3d-pinch-hint.component';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { HOME_3D_WALK } from '../../shared/config/home-3d-walk.config';
 import { INPUT_ACTIONS, type InputAction } from '../../shared/config/input-bindings.config';
@@ -103,7 +106,13 @@ interface CameraButton {
     readonly key: string;
 }
 
-/** Every camera gesture's button twin (WCAG 2.5.7), in reading order; Recenter last, with its words. */
+/**
+ * Every camera gesture's button twin (WCAG 2.5.7), in reading order; Recenter
+ * last, with its words. On a touch device only the turns are drawn
+ * (`TOUCH_COMMANDS`): zoom is a pinch, or the touch deck's L and R (the pad's
+ * LT and RT, a single-pointer way in, 2.5.1), and the recentre is dropped
+ * (owner 2026-11-06). Keys and the pad keep every command everywhere.
+ */
 const CAMERA_BUTTONS: readonly CameraButton[] = [
     { command: 'turnLeft', icon: 'rotate_left', key: 'story.home.view3d.camp.turn-left' },
     { command: 'turnRight', icon: 'rotate_right', key: 'story.home.view3d.camp.turn-right' },
@@ -111,6 +120,9 @@ const CAMERA_BUTTONS: readonly CameraButton[] = [
     { command: 'zoomOut', icon: 'zoom_out', key: 'story.home.view3d.camera.zoom-out' },
     { command: 'recentre', icon: 'recenter', key: 'story.home.view3d.recentre' },
 ];
+
+/** The camera buttons a touch device draws. */
+const TOUCH_COMMANDS: ReadonlySet<Camp3dCameraCommand> = new Set(['turnLeft', 'turnRight']);
 
 /** The keys the walk itself answers to on this canvas, beside the camera's: the plot's directions and W/A/S/D. */
 const WALK_KEY_ACTIONS: readonly InputAction[] = [
@@ -151,6 +163,12 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  * and is not focusable at all: the walk's keys are heard on the window, so
  * focus stays where the player had it and the view traps nothing. Every camera gesture has a named button.
  *
+ * On a touch device (`TouchDeviceService`, owner 2026-11-06: the five
+ * buttons took a quarter of a phone's screen) the strip is compact: the two
+ * turns behind a toggle that folds them away (remembered on the device,
+ * `View3dTouchService`), with a smaller tap floor, and a pinch icon beside
+ * it until the player first pinches. A desktop keeps the full strip.
+ *
  * On the way out everything is disposed, the context force-lost and Phaser
  * woken BEFORE the view reports itself gone (`Camp3dWalkService.attach`),
  * so a caller awaiting `leavePlot` gets a live 2D camp. A lost context, a
@@ -159,11 +177,18 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
  */
 @Component({
     selector: 'app-camp-3d-view',
-    imports: [LibGameButtonDirective, View3dCameraToolsComponent],
+    imports: [LibGameButtonDirective, View3dCameraToolsComponent, View3dPinchHintComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
-            [tools]="cameraButtons()" (pressed)="pressTool($event)" />
+        <div class="stage-corner" [class.touch]="touchDevice()">
+            <app-view-3d-camera-tools class="stage-tools" [label]="t('story.home.view3d.camera.label')"
+                [tools]="cameraButtons()" (pressed)="pressTool($event)"
+                [collapsible]="touchDevice()" [toggleLabel]="t('story.home.view3d.camera.toggle')"
+                [collapsed]="touchPrefs.toolsCollapsed()" (collapsedChange)="touchPrefs.setToolsCollapsed($event)" />
+            @if (touchDevice()) {
+                <app-view-3d-pinch-hint />
+            }
+        </div>
         <canvas
             #canvas
             role="img"
@@ -203,7 +228,9 @@ const WALK_KEY_ACTIONS: readonly InputAction[] = [
         :host { position: relative; display: block; min-width: 0; min-height: 0; overflow: hidden; background: #0a0c14; font-size: max(12px, calc(12px * var(--ui-magnification, 3))); line-height: 1.35; font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif); }
         canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
         /* Top left: the HUD dock holds the bottom right, the hub clock the top right. */
-        .stage-tools { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; }
+        .stage-corner { position: absolute; top: 0.65em; left: 0.65em; z-index: 3; max-width: 45%; display: flex; align-items: center; gap: 0.4em; }
+        /* Touch: a compact strip, a smaller tap floor (still over 2.5.8's 24px), no width cap to wrap it. */
+        .stage-corner.touch { top: 0.4em; left: 0.4em; max-width: none; --view3d-tool-min: 32px; }
         .prompt-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; padding: 0.4em 0.8em; background: var(--hud-panel-bg); color: var(--pmd-gold); border: var(--hud-panel-border); }
         /* A speech bubble: dark text on white, as the 2D camp draws it (well over 4.5:1). */
         .chat-chip { position: absolute; transform: translate(-50%, -100%); pointer-events: none; max-width: 40%; padding: 0.3em 0.65em; background: #fff; color: #101722; border: 2px solid #101722; border-radius: 0.5em; overflow-wrap: anywhere; text-align: center; }
@@ -240,6 +267,9 @@ export class Camp3dViewComponent {
     private readonly createScene = inject(CAMP_3D_SCENE_FACTORY);
     private readonly loadField = inject(CAMP_3D_HEIGHTFIELD);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    /** A phone or tablet: the compact strip, pinch to zoom. */
+    protected readonly touchDevice = inject(TouchDeviceService).isTouchDevice;
+    protected readonly touchPrefs = inject(View3dTouchService);
     private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
     private readonly park = new PhaserLoopPark();
     private readonly autoRun = new GraphicsAutoRun(this.graphics, step => this.onAutoStepDown(step));
@@ -287,7 +317,8 @@ export class Camp3dViewComponent {
     /** The camera buttons, named, with the key each stands for. */
     protected readonly cameraButtons = computed(() => {
         this.bindings.bindings();
-        return CAMERA_BUTTONS.map((button): View3dCameraTool => ({
+        const touch = this.touchDevice();
+        return CAMERA_BUTTONS.filter(button => !touch || TOUCH_COMMANDS.has(button.command)).map((button): View3dCameraTool => ({
             command: button.command,
             icon: button.icon,
             name: this.t(button.key),
@@ -475,7 +506,7 @@ export class Camp3dViewComponent {
             this.interrupt();
             return false;
         }
-        this.controls = new Camp3dControls(this.scene.stageCamera, camp3dCameraRoutes(this.bindings));
+        this.controls = new Camp3dControls(this.scene.stageCamera, camp3dCameraRoutes(this.bindings), () => this.touchPrefs.markPinchLearned());
         // The first frame counts as drawn (the door's curtain lifts) once the
         // house and the yard have their models, never on their 2D-art stand-ins.
         this.walk.holdFirstFrame(this.scene.propsSettled(), HOME_3D_WALK.firstFrameSettleMs);

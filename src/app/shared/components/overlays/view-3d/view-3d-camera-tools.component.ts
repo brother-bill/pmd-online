@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 import { LibGameButtonDirective, LibIconComponent, type LibIconName } from '@singularity/ngx-ui';
+
+let nextToolsId = 0;
 
 /** One camera button: the command it sends, its icon, its name, and the key it stands for. */
 export interface View3dCameraTool {
@@ -30,17 +32,38 @@ export interface View3dCameraTool {
  *   the same words; a labelled one by its visible text (2.5.3). The host is a
  *   named `group`, and each button says its key in `aria-keyshortcuts`.
  *
+ * - **Compact** (`collapsible`, the camp on a touch device, owner
+ *   2026-11-06: the strip took a quarter of a phone's screen): a toggle
+ *   leads the buttons and folds them away, leaving only itself. It is a
+ *   disclosure button (`aria-expanded`, `aria-controls`), named by
+ *   `toggleLabel`, and keeps focus as it folds, so nothing is lost. The
+ *   host owns `collapsed` (two-way), so the fold can outlive the view.
+ *
  * Sizing is in `em` off the host's font size, which the view sets (screen
  * space: `--ui-magnification`; the editor's zoomed full view: its own), and
  * `--view3d-tool-min` is the tap-target floor in real px (2.5.8), 44px by
- * default.
+ * default. A compact strip is given a smaller one by its view (never under
+ * 2.5.8's 24px).
  */
 @Component({
     selector: 'app-view-3d-camera-tools',
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, LibIconComponent],
-    host: { role: 'group', '[attr.aria-label]': 'label()' },
+    host: { role: 'group', '[attr.aria-label]': 'label()', '[class.compact]': 'collapsible()' },
     template: `
+        @if (collapsible()) {
+            <button
+                type="button"
+                libGameBtn variant="secondary" class="tool toggle"
+                [attr.aria-label]="toggleLabel()"
+                [attr.title]="toggleLabel()"
+                [attr.aria-expanded]="!collapsed()"
+                [attr.aria-controls]="toolsId"
+                (click)="collapsed.set(!collapsed())">
+                <lib-icon [name]="collapsed() ? '3d_rotation' : 'chevron_left'" />
+            </button>
+        }
+        <div class="tools" [id]="toolsId" [hidden]="collapsible() && collapsed()">
         @for (tool of tools(); track tool.command) {
             <button
                 type="button"
@@ -57,6 +80,7 @@ export interface View3dCameraTool {
                 }
             </button>
         }
+        </div>
     `,
     styles: [`
         :host {
@@ -75,6 +99,11 @@ export interface View3dCameraTool {
             font-family: var(--ui-font-family, 'Pokemon-MD', sans-serif);
             line-height: 1.2;
         }
+        /* Compact: the frame hugs its buttons. */
+        :host(.compact) { gap: 0.2em; padding: 0.2em; }
+        /* The buttons sit in the host's own row; the wrapper only folds them. */
+        .tools { display: contents; }
+        .tools[hidden] { display: none; }
         /* The button's resting look, as tokens: its states stay the lib's. */
         .tool {
             --lib-game-btn-bg: #142a5c;
@@ -104,6 +133,14 @@ export class View3dCameraToolsComponent {
     /** The group's name ("Camera"). */
     readonly label = input.required<string>();
     readonly tools = input.required<readonly View3dCameraTool[]>();
+    /** Lead with a toggle that folds the buttons away (the compact strip). */
+    readonly collapsible = input(false);
+    /** The toggle's name ("Camera buttons"); its state is `aria-expanded`. */
+    readonly toggleLabel = input('');
+    /** Folded to the toggle alone; only read while `collapsible`. */
+    readonly collapsed = model(false);
+    /** The folded region's id, for the toggle's `aria-controls`. */
+    protected readonly toolsId = `view3d-tools-${nextToolsId++}`;
     /** A button's command, once per press. */
     readonly pressed = output<string>();
 }
