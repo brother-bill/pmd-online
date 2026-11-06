@@ -148,13 +148,14 @@ import {
     animationsForMoves,
 } from '../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
-import { FURNITURE_REGISTRY, getFurnitureDef, rotatedFootprint } from '../../../shared/config/furniture-registry';
+import { FURNITURE_REGISTRY, getFurnitureDef } from '../../../shared/config/furniture-registry';
 import type { FurnitureDef } from '../../../shared/config/furniture-registry';
 import {
     EXTERIOR_ID,
     TENT_ROOM_ID,
     blockedCells,
     exteriorSize,
+    footprintBox,
     itemAt,
     roomDoor,
     slotCap,
@@ -188,7 +189,7 @@ import type { Home3dLotSign, Home3dRoomFrame, Home3dYardFacts, Home3dYardHouse }
 import { buildYardSet, yardPropDepth, yardStructureDepth, yardWalkerDepth } from './yard-set';
 import type { YardSet } from './yard-set';
 import type { ShadowArt } from './placed-props';
-import { SHADOW_SHEET, WALL_FACE_PX } from '../../../shared/lib/home/furniture-draw';
+import { SHADOW_SHEET, WALL_FACE_PX, worldToTile } from '../../../shared/lib/home/furniture-draw';
 import { stillFrameName } from '../../../shared/lib/dungeon/sheets/animated-prop';
 import { TownRecordsService } from '../../services/town-records/town-records.service';
 import { asCrop, CROP_RIPE_STAGE, flowerLook, plantedFlower } from '../../../shared/lib/home/garden';
@@ -632,6 +633,8 @@ export class PlotScene extends DistrictScene {
 
     // ─── the editor cursor + residents (T2b) ───
     private cursorRect?: Phaser.GameObjects.Rectangle;
+    /** A Free press is down on the room: its release places (see the pointer handlers). */
+    private freeDragArmed = false;
     private cursorLabel?: Phaser.GameObjects.Text;
     /** Placement cells, shown only while the editor owns the room. */
     private gridLines?: Phaser.GameObjects.Graphics;
@@ -1549,12 +1552,30 @@ export class PlotScene extends DistrictScene {
         this.holdCanvasTouches(() => this.houseOpen && this.editor.open());
         this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
             if (!this.houseOpen || !this.editor.open() || this.visits.readOnly()) return;
-            this.editor.previewAt(worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY));
+            this.editor.previewAt(this.editorPoint(pointer));
+        });
+        // Free placement (doc 73 §6): the piece follows a held pointer and
+        // goes down where it is let go, so a finger can drag it as well as
+        // tap. The press arms the drag and the release places, through the
+        // same `placeAt` as a Snap tap; a press and release on one spot is
+        // still a tap, and the arrows and the action bar still reach every
+        // point a drag does (WCAG 2.5.7).
+        this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+            if (!this.freeDragArmed) return;
+            this.freeDragArmed = false;
+            if (!this.houseOpen || !this.editor.open() || !this.editor.fineSteps()) return;
+            void this.editor.placeAt(this.editorPoint(pointer)).catch(this.crashReports.reportRejection('PlotScene.placeAt'));
         });
         this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            this.freeDragArmed = false;
             // A tap is input too (WCAG 2.5.7: every gesture has a tap twin)
             if (this.standUpOnInput()) return;
             if (!this.houseOpen || !this.editor.open()) return;
+            if (!this.visits.readOnly() && this.editor.fineSteps()) {
+                this.freeDragArmed = true;
+                this.editor.previewAt(this.editorPoint(pointer));
+                return;
+            }
             const cell = worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
             const room = this.viewRoom();
             if (!room) return;
@@ -4808,8 +4829,12 @@ export class PlotScene extends DistrictScene {
         }
         const cursor = this.cursorCell();
         const held = this.editor.heldDef();
-        const size = held ? rotatedFootprint(held, this.editor.rot()) : { w: 1, h: 1 };
-        const world = cellToWorld(this.houseOrigin, cursor.x, cursor.y);
+        // With a piece in hand the outline is the box the rules test: its
+        // anchor on the quantum and its turned bounds (doc 73 §6), which on
+        // a whole tile and a quarter-turn is the footprint it always was.
+        const box = held ? this.editor.heldBox() : null;
+        const size = box ?? { w: 1, h: 1 };
+        const world = box ? cellToWorld(this.houseOrigin, box.x, box.y) : cellToWorld(this.houseOrigin, cursor.x, cursor.y);
 
         this.cursorRect
             .setPosition(world.x, world.y)
@@ -4838,7 +4863,7 @@ export class PlotScene extends DistrictScene {
             const item = resident ? undefined : itemAt(room, cursor);
             const def = item ? getFurnitureDef(item.furnitureId) : undefined;
             if (item && def) {
-                const footprint = rotatedFootprint(def, item.rot);
+                const footprint = footprintBox(def, item);
                 const itemWorld = cellToWorld(this.houseOrigin, item.x, item.y);
                 this.cursorRect
                     .setPosition(itemWorld.x, itemWorld.y)
@@ -4861,8 +4886,20 @@ export class PlotScene extends DistrictScene {
         return roomInteractionCell(
             this.roomScene && !this.editor.open() ? this.player?.sprite : undefined,
             this.houseOrigin,
-            this.visits.readOnly() ? this.visitCursor : this.editor.cursor(),
+            this.visits.readOnly() ? this.visitCursor : this.editor.cursorCell(),
         );
+    }
+
+    /**
+     * Where the pointer aims the editor: the cell under it in Snap, and in
+     * Free (`fineSteps`) the point itself, half a tile up and left so the
+     * piece's first cell sits under the pointer as a Snap cell does. The
+     * store puts that point on the placement quantum.
+     */
+    private editorPoint(pointer: Phaser.Input.Pointer): { x: number; y: number } {
+        if (!this.editor.fineSteps()) return worldToCell(this.houseOrigin, pointer.worldX, pointer.worldY);
+        const point = worldToTile(this.houseOrigin, pointer.worldX, pointer.worldY);
+        return { x: point.x - 0.5, y: point.y - 0.5 };
     }
 
     /** Chansey's Form 9-C, reachable from the room it is about (doc 22 §7). */
