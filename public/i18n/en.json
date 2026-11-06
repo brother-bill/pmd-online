@@ -13859,6 +13859,10 @@
         "hint": "Press {{prev}} for the previous page and {{next}} for the next page.",
         "description_hint": "Page {{page}} of {{pages}}, {{total}} entries. {{hint}}"
     },
+    "scroll_strip": {
+        "back": "Show earlier items",
+        "on": "Show more items"
+    },
     "dungeon": {
         "log": {
             "article": {

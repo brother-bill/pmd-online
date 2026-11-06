@@ -8991,6 +8991,10 @@
         "hint": "Pulsa {{prev}} para la página anterior y {{next}} para la siguiente.",
         "description_hint": "Página {{page}} de {{pages}}, {{total}} entradas. {{hint}}"
     },
+    "scroll_strip": {
+        "back": "Ver los anteriores",
+        "on": "Ver más"
+    },
     "dungeon": {
         "log": {
             "article": {

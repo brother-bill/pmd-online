@@ -8991,6 +8991,10 @@
         "hint": "{{prev}} で前のページ、{{next}} で次のページに切り替えます。",
         "description_hint": "{{pages}} ページ中 {{page}} ページ目、{{total}} 件。{{hint}}"
     },
+    "scroll_strip": {
+        "back": "前の項目を表示",
+        "on": "次の項目を表示"
+    },
     "dungeon": {
         "log": {
             "article": {
