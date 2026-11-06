@@ -8,8 +8,19 @@ import {
     propDrawBox,
     shadowBox,
 } from '../../shared/lib/home/furniture-draw';
-import { itemAt, roomDoor, surfaceHostAt, type Cell, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
-import { gridToWorld, worldToGrid, type WorldGrid } from '../../shared/lib/three/grid-world';
+import { snapPlacementCoord, type PlacementMode } from '../../shared/lib/home/placement-pose';
+import {
+    footprintSize,
+    itemAt,
+    poseHeading,
+    quarterTurnAnchor,
+    roomDoor,
+    surfaceHostAt,
+    type Cell,
+    type PlacedItem,
+    type RoomLayout,
+} from '../../shared/lib/home/placement';
+import { gridToWorld, headingYaw, turnOnPlan, worldToGrid, type WorldGrid } from '../../shared/lib/three/grid-world';
 import {
     isOutdoorRoom,
     yardMarginBands,
@@ -40,6 +51,13 @@ import {
  *  - `floor` and `rug`: decals flat on the floor, the art's bottom edge on
  *    the footprint's front edge, as the 2D picture's is;
  *  - `wall`: a decal on the wall face, at the height the 2D room hangs it.
+ *
+ * A piece stands at its float anchor and its heading (doc 73 §5, H3). A box
+ * and its contact shadow turn by the TRUE heading, as a model does
+ * (`home3dModelSpots`); a picture with only quarter-turn art (a card, a
+ * turnaround, a decal) shows the nearest quarter-turn, centred on the true
+ * footprint (`quarterTurnAnchor`), as 2D shows it (doc 73 §6). On whole
+ * tiles and quarter-turns every number here is the one it was before.
  *
  * THE YARD IS NOT A ROOM (owner playtest 2026-10-07). It has no wall row, so
  * its ground is every row, 0 included, and it has no face (`outdoors`,
@@ -74,7 +92,21 @@ export interface Home3dCard extends Home3dPieceBase {
     /** On a host's top (`layer: 'surface'`). */
     readonly surface: boolean;
     /** The contact shadow under it (centre x/z, size), or null. */
-    readonly shadow: { readonly x: number; readonly z: number; readonly w: number; readonly d: number } | null;
+    readonly shadow: Home3dContactShadow | null;
+}
+
+/**
+ * A contact shadow on the ground: its centre and size, `w` along x and `d`
+ * along z. `yaw` (a `rotation.y`) turns it with a piece on a heading off the
+ * quarter-turns; absent, it lies square to the grid, as every shadow did
+ * before doc 73.
+ */
+export interface Home3dContactShadow {
+    readonly x: number;
+    readonly z: number;
+    readonly w: number;
+    readonly d: number;
+    readonly yaw?: number;
 }
 
 /** Flat on the floor; `y` is its lift over the floor plane. */
@@ -99,7 +131,7 @@ export interface Home3dWallDecal extends Home3dPieceBase {
  * on its footprint. `w` and `h` are the picture's size, as on every piece;
  * the box itself is `w` wide (the art's width), `depth` deep (the unturned
  * footprint's) and `height` tall, before its turn. It never yaws to the
- * camera — it turns only with the piece's `rot`.
+ * camera — it turns only with the piece's heading.
  */
 export interface Home3dBox extends Home3dPieceBase {
     readonly kind: 'box';
@@ -111,8 +143,13 @@ export interface Home3dBox extends Home3dPieceBase {
     readonly z: number;
     readonly depth: number;
     readonly height: number;
-    /** Quarter turns clockwise on the plan: rot 1 and 3 swap the box's x and z extents. */
+    /** The nearest quarter-turn: what the picture is cut for, and the turn its key names. */
     readonly rot: PlacedItem['rot'];
+    /**
+     * Degrees clockwise on the plan (doc 73 §2.2), what the box turns by:
+     * `rot × 90` on every layout written before doc 73.
+     */
+    readonly heading: number;
     /**
      * The cut, in display px from the picture's top: the top face is rows
      * `[0, top)`, the front `[top, bottom)` — `boxTop`, and the art's height
@@ -126,7 +163,10 @@ export interface Home3dBox extends Home3dPieceBase {
 /** A camera-facing card whose strip view is fixed by placement rotation. */
 export interface Home3dTurnaround extends Omit<Home3dCard, 'kind'> {
     readonly kind: 'turnaround';
+    /** The nearest quarter-turn: the strip view it shows. */
     readonly rot: PlacedItem['rot'];
+    /** Degrees clockwise on the plan (doc 73 §2.2), what its contact shadow turns by. */
+    readonly heading: number;
 }
 
 export type Home3dPiece = Home3dTurnaround | Home3dCard | Home3dBox | Home3dFloorDecal | Home3dWallDecal;
@@ -312,12 +352,11 @@ function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop:
     // The unturned picture: a box turns its faces rather than mirroring or
     // swapping its art, so `flipX` and `rotatedTexture` are the card's.
     const box = propDrawBox(def, { x: item.x, y: item.y, rot: 0 }, ORIGIN);
-    const footprint = rotatedFootprint(def, item.rot);
-    const centre = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h / 2);
+    const centre = footprintCentre(grid, def, item);
     const shared = base(def, item, box);
     const w = shared.w;
     const depth = def.footprint.h * HOME_3D.cellWorld;
-    const turned = item.rot % 2 === 1;
+    const heading = poseHeading(item);
     return {
         ...shared,
         kind: 'box',
@@ -329,9 +368,27 @@ function home3dBox(grid: WorldGrid, def: FurnitureDef, item: PlacedItem, boxTop:
         depth,
         height: boxStandingPx(def, boxTop) * HOME_3D_WORLD_PER_PX,
         rot: item.rot,
+        heading,
         cut: { top: boxTop, bottom: Math.max(boxTop, box.h - box.feet) },
-        shadow: castsShadow(def) ? { x: centre.x, z: centre.z, w: turned ? depth : w, d: turned ? w : depth } : null,
+        shadow: castsShadow(def) ? turnedShadow(centre, w, depth, heading) : null,
     };
+}
+
+/** The middle of a placement's true footprint box (`footprintSize`), on the ground. */
+function footprintCentre(grid: WorldGrid, def: FurnitureDef, item: PlacedItem): { x: number; z: number } {
+    const size = footprintSize(def, item);
+    return gridToWorld(grid, item.x + size.w / 2, item.y + size.h / 2);
+}
+
+/**
+ * A shadow `w` x `d` before its turn, turned `heading` about `centre`. On a
+ * quarter-turn it stays square to the grid, its sides swapped on an odd one,
+ * exactly as before doc 73; any other heading carries a `yaw`.
+ */
+function turnedShadow(centre: { x: number; z: number }, w: number, d: number, heading: number): Home3dContactShadow {
+    if (heading % 90 !== 0) return { x: centre.x, z: centre.z, w, d, yaw: headingYaw(heading) };
+    const turned = (heading / 90) % 2 === 1;
+    return { x: centre.x, z: centre.z, w: turned ? d : w, d: turned ? w : d };
 }
 
 /**
@@ -345,25 +402,30 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
     const grid = homeGrid(room);
     const boxTop = def.layer === 'object' ? boxTopOf(def) : null;
     if (boxTop !== null) return home3dBox(grid, def, item, boxTop);
+    // A picture shows the nearest quarter-turn, centred on the true footprint.
+    const stand: PlacedItem = { ...item, ...quarterTurnAnchor(def, item) };
     if (furniture3dKind(def) === 'turnaround' && def.turnaround) {
         const { sheet, art, feet = 0 } = def.turnaround;
         const footprint = rotatedFootprint(def, item.rot);
-        const at = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h);
+        const at = gridToWorld(grid, stand.x + footprint.w / 2, stand.y + footprint.h);
         const turned = item.rot % 2 === 1;
+        const heading = poseHeading(item);
         return {
             instanceId: item.instanceId, furnitureId: item.furnitureId,
             kind: 'turnaround', sheet, animated: true, flipX: false, tint: def.tint,
             w: (turned ? art.h : art.w) * HOME_3D_WORLD_PER_PX,
             h: (turned ? art.w : art.h) * HOME_3D_WORLD_PER_PX,
             x: at.x, y: -feet * HOME_3D_WORLD_PER_PX, z: at.z,
-            rot: item.rot, surface: false,
-            shadow: castsShadow(def) ? {
-                x: at.x, z: at.z - footprint.h * HOME_3D.cellWorld / 2,
-                w: footprint.w * HOME_3D.cellWorld, d: footprint.h * HOME_3D.cellWorld,
-            } : null,
+            rot: item.rot, heading, surface: false,
+            shadow: castsShadow(def)
+                ? turnedShadow(
+                    { x: at.x, z: at.z - footprint.h * HOME_3D.cellWorld / 2 },
+                    def.footprint.w * HOME_3D.cellWorld, def.footprint.h * HOME_3D.cellWorld, heading,
+                )
+                : null,
         };
     }
-    const box = propDrawBox(def, item, ORIGIN);
+    const box = propDrawBox(def, stand, ORIGIN);
     const shared = base(def, item, box);
     // The contact line: `y` is the art's bottom, `feet` px below the floor
     // the piece touches (`propDrawBox`).
@@ -402,8 +464,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
         const hostBoxTop = hostDef ? boxTopOf(hostDef) : null;
         if (hostDef && hostBoxTop !== null) {
             // A box has a real top: stand on it, on the item's own cell.
-            const footprint = rotatedFootprint(def, item.rot);
-            const cell = gridToWorld(grid, item.x + footprint.w / 2, item.y + footprint.h / 2);
+            const cell = footprintCentre(grid, def, item);
             return {
                 ...shared,
                 kind: 'card',
@@ -433,7 +494,7 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
 
     let shadow: Home3dCard['shadow'] = null;
     if (castsShadow(def)) {
-        const blob = shadowBox(def, item, ORIGIN);
+        const blob = shadowBox(def, stand, ORIGIN);
         const at = ground(grid, blob.x, blob.y);
         const footprint = rotatedFootprint(def, item.rot);
         shadow = {
@@ -487,10 +548,11 @@ export interface Home3dBoxFace {
  *    left to right from outside;
  *  - there is no back.
  *
- * Then the whole box turns `rot` quarters clockwise on the plan (x right,
- * z towards the camera), about its pivot. The light is top-left (doc 31 §3),
- * so a face whose turned normal points along +x is shaded `HOME_3D.boxShade`
- * — at rot 0, the right side.
+ * Then the whole box turns `heading` clockwise on the plan (x right, z
+ * towards the camera), about its pivot (`turnOnPlan`, exact on a
+ * quarter-turn). The light is top-left (doc 31 §3), so a face whose turned
+ * normal points along +x is shaded `HOME_3D.boxShade` — at heading 0, the
+ * right side.
  */
 export function home3dBoxFaces(box: Home3dBox): Home3dBoxFace[] {
     const hx = box.w / 2;
@@ -536,12 +598,9 @@ export function home3dBoxFaces(box: Home3dBox): Home3dBoxFace[] {
         },
     ];
     const turn = ([x, y, z]: [number, number, number]) => {
-        let px = x;
-        let pz = z;
-        // One quarter clockwise on the plan: the front (+z) turns to face -x.
-        for (let i = 0; i < box.rot; i++) [px, pz] = [-pz, px];
-        // Never -0: a spec compares corners exactly.
-        return { x: px + 0, y, z: pz + 0 };
+        // A quarter clockwise on the plan takes the front (+z) to face -x.
+        const turned = turnOnPlan(x, z, box.heading);
+        return { x: turned.x, y, z: turned.z };
     };
     return faces.map(face => {
         const normal = turn(face.normal);
@@ -575,8 +634,13 @@ const EPSILON = 1e-9;
  * hang, as in 2D. Anything else is the floor point's cell, which may be
  * outside the room: the store refuses that out loud (`placeAt`). Null only
  * for a ray that meets neither plane in front of the camera.
+ *
+ * `mode` is doc 73 §6's: `snap` (the default) floors the point to its cell,
+ * as always; `free` keeps it on the placement quantum, a float cell, the
+ * wall's still row 0. Either way it is the same point, so a free cell
+ * floored is the snapped one.
  */
-export function home3dPickCell(room: Home3dRoomShape, ray: Home3dRay): Cell | null {
+export function home3dPickCell(room: Home3dRoomShape, ray: Home3dRay, mode: PlacementMode = 'snap'): Cell | null {
     const shell = home3dShell(room);
     const { origin: o, direction: d } = ray;
     let floor: { x: number; z: number } | null = null;
@@ -584,27 +648,29 @@ export function home3dPickCell(room: Home3dRoomShape, ray: Home3dRay): Cell | nu
         const t = -o.y / d.y;
         if (t > 0) floor = { x: o.x + t * d.x, z: o.z + t * d.z };
     }
-    if (floor && (floor.z >= shell.wallZ || shell.outdoors)) return groundCell(shell.grid, floor.x, floor.z);
+    if (floor && (floor.z >= shell.wallZ || shell.outdoors)) return groundCell(shell.grid, floor.x, floor.z, mode);
     if (Math.abs(d.z) > EPSILON) {
         const t = (shell.wallZ - o.z) / d.z;
         const y = o.y + t * d.y;
         if (t > 0 && y >= 0 && y <= shell.faceHeight) {
-            return { x: Math.floor(worldToGrid(shell.grid, o.x + t * d.x, shell.wallZ).col), y: 0 };
+            return { x: snapPlacementCoord(worldToGrid(shell.grid, o.x + t * d.x, shell.wallZ).col, mode), y: 0 };
         }
     }
-    return floor ? groundCell(shell.grid, floor.x, floor.z) : null;
+    return floor ? groundCell(shell.grid, floor.x, floor.z, mode) : null;
 }
 
-function groundCell(grid: WorldGrid, x: number, z: number): Cell {
+function groundCell(grid: WorldGrid, x: number, z: number, mode: PlacementMode): Cell {
     const at = worldToGrid(grid, x, z);
-    return { x: Math.floor(at.col), y: Math.floor(at.row) };
+    return { x: snapPlacementCoord(at.col, mode), y: snapPlacementCoord(at.row, mode) };
 }
 
 /**
  * Where the cursor's outline goes, in world units: on the floor for a
  * floor cell, on the back wall's face for the wall row (the 2D room draws
  * a wall piece's cell there too). `u` runs along x on both; `v` is z on the
- * floor and height on the wall. A footprint is `w` x `h` cells from `cell`.
+ * floor and height on the wall. A footprint is `w` x `h` cells from `cell`,
+ * a float cell under free placement (doc 73 §6), whose wall row is still
+ * everything above row 1.
  */
 export interface Home3dCursorRect {
     readonly surface: 'floor' | 'wall';
@@ -618,7 +684,7 @@ export function home3dCursorRect(room: Home3dRoomShape, cell: Cell, w: number, h
     const shell = home3dShell(room);
     const from = gridToWorld(shell.grid, cell.x, cell.y);
     const to = gridToWorld(shell.grid, cell.x + Math.max(1, w), cell.y + Math.max(1, h));
-    if (cell.y <= 0 && !shell.outdoors) return { surface: 'wall', u0: from.x, u1: to.x, v0: 0, v1: shell.faceHeight };
+    if (cell.y < 1 && !shell.outdoors) return { surface: 'wall', u0: from.x, u1: to.x, v0: 0, v1: shell.faceHeight };
     return { surface: 'floor', u0: from.x, u1: to.x, v0: from.z, v1: to.z };
 }
 
@@ -643,13 +709,15 @@ export interface Home3dEmptyHandCursor {
  * (`plot.scene.ts`): over a piece it outlines that piece's WHOLE footprint,
  * turned as it stands — the piece `itemAt` finds, which is what Lift and
  * Put away take — and over bare floor the one cell. The registry's rows,
- * as `itemAt`'s are.
+ * as `itemAt`'s are. A float cursor (doc 73 §6) points into the cell it is
+ * in; a piece's outline is its true footprint box (`footprintSize`).
  */
-export function home3dEmptyHandCursor(room: RoomLayout, cell: Cell): Home3dEmptyHandCursor {
+export function home3dEmptyHandCursor(room: RoomLayout, at: Cell): Home3dEmptyHandCursor {
+    const cell = { x: Math.floor(at.x), y: Math.floor(at.y) };
     const item = itemAt(room, cell);
     const def = item ? getFurnitureDef(item.furnitureId) : undefined;
     if (!item || !def) return { rect: home3dCursorRect(room, cell, 1, 1), cells: { ...cell, w: 1, h: 1 }, instanceId: null };
-    const size = rotatedFootprint(def, item.rot);
+    const size = footprintSize(def, item);
     return {
         rect: home3dCursorRect(room, item, size.w, size.h),
         cells: { x: item.x, y: item.y, w: size.w, h: size.h },
@@ -667,7 +735,7 @@ export function home3dPiecesOn(room: RoomLayout, cells: Home3dCells, defs: Home3
     for (const item of room.placed) {
         const def = defs(item.furnitureId);
         if (!def) continue;
-        const size = rotatedFootprint(def, item.rot);
+        const size = footprintSize(def, item);
         if (item.x < cells.x + cells.w && cells.x < item.x + size.w && item.y < cells.y + cells.h && cells.y < item.y + size.h) on.add(item.instanceId);
     }
     return on;

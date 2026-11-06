@@ -3,10 +3,10 @@ import * as THREE from 'three';
 import type { PlotFacts, PlotGardenFrame, PlotPoint } from '../../core/services/home/camp-3d-walk.service';
 import { BALANCE } from '../../shared/config/balance.config';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
-import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../shared/config/furniture-registry';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { flowerLook } from '../../shared/lib/home/garden';
-import type { RoomLayout } from '../../shared/lib/home/placement';
+import { footprintSize, type RoomLayout } from '../../shared/lib/home/placement';
 import type { Home3dDefLookup } from '../home-3d/home-3d-layout';
 import type { CampHeightfield } from './camp-heightfield';
 
@@ -67,7 +67,7 @@ export function camp3dDampMarks(
         const look = flowerLook(item, day);
         const def = look?.damp ? defs(item.furnitureId) : undefined;
         if (!look || !def) continue;
-        const footprint = rotatedFootprint(def, item.rot);
+        const footprint = footprintSize(def, item);
         const at = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
         const px = Math.min(footprint.w * CELL_PX, CELL_PX) * (look.glint ? 1 : BALANCE.flowerDampMarkScale);
         out.push({ instanceId: item.instanceId, x: at.x, y: at.y + DAMP_LIFT, z: at.z, size: px * field.worldPerPx, glint: look.glint });

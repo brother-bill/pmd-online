@@ -60,3 +60,20 @@ export function headingPose(
     if (rot >= def.rotations) return { rot: 0, heading: 0 };
     return { rot, heading: isGardenPiece(def.id) ? rot * 90 : wrapped };
 }
+
+/**
+ * The editor's two ways to place (doc 73 §6, Owner 2026-11-06): `snap`, the
+ * default, on whole cells as the editor always was, and `free`, on the
+ * placement quantum. The garden ignores it: its pieces always snap.
+ */
+export type PlacementMode = 'snap' | 'free';
+
+/**
+ * A pointed coordinate, in tiles, as a mode reads it: the cell it is in
+ * (`snap`), or the 1/16-tile step it is in (`free`). Both floor, so a free
+ * point floored to its cell is the snapped one; `+ 0` keeps -0 out of a key.
+ */
+export function snapPlacementCoord(value: number, mode: PlacementMode): number {
+    if (mode === 'snap') return Math.floor(value) + 0;
+    return Math.floor(value * PLACEMENT_STEPS_PER_TILE) / PLACEMENT_STEPS_PER_TILE + 0;
+}
