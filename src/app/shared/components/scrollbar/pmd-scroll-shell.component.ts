@@ -107,6 +107,18 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
                 --pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);
             }
 
+            /* A touch-only screen draws the slim bar in every shell (owner,
+               2026-11-06: on an iPhone the regular bar took almost a third of
+               the width). A finger drags the content, not the bar, so only
+               the drawn width changes: the control keeps its 24 CSS px hit
+               area, its focus stop and its keyboard and pad driving. A mouse
+               or a hybrid with a fine pointer keeps the regular bar. */
+            @media (hover: none) and (pointer: coarse) {
+                :host {
+                    --pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);
+                }
+            }
+
             :host(.pmd-scroll-shell--gutter) {
                 grid-template-columns: minmax(0, 1fr) var(--pmd-scrollbar-w);
                 column-gap: var(--pmd-scroll-shell-bleed, 0px);

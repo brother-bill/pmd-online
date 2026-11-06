@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from './pmd-scroll-shell.component';
@@ -29,6 +31,9 @@ import { PmdScrollShellComponent } from './pmd-scroll-shell.component';
 class HostComponent {
     readonly enabled = signal(true);
 }
+
+const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
+const APP_ROOT = nodeProcess?.cwd() ?? '';
 
 function setGeometry(el: HTMLElement, scrollHeight: number, clientHeight: number): void {
     Object.defineProperty(el, 'scrollHeight', { configurable: true, value: scrollHeight });
@@ -144,6 +149,20 @@ describe('PmdScrollShellComponent — the game scrollbar look', () => {
         expect(getComputedStyle(shell).getPropertyValue('--pmd-scrollbar-w').trim()).toBe(
             'var(--lib-game-scrollbar-size-thin, 6px)',
         );
+    });
+
+    it('draws the slim bar on a touch-only screen, and keeps its hit area', () => {
+        // jsdom matches no media query, so read the rule from the stylesheet.
+        const source = readFileSync(join(APP_ROOT, 'src/app/shared/components/scrollbar/pmd-scroll-shell.component.ts'), 'utf8');
+        const touch = /@media \(hover: none\) and \(pointer: coarse\) \{\s*:host \{([^}]*)\}\s*\}/.exec(source);
+        expect(touch).not.toBeNull();
+        // Only the drawn width: nothing else of the bar changes on a phone.
+        expect(touch![1].trim()).toBe('--pmd-scrollbar-w: var(--lib-game-scrollbar-size-thin, 6px);');
+        // And no other media block: a mouse or a hybrid keeps the regular bar.
+        expect(source.match(/@media/g)).toHaveLength(1);
+        // The control's hit area is still at least the target floor around
+        // whatever the bar draws.
+        expect(source).toMatch(/\.pmd-scrollbar::before \{[^}]*max\(var\(--pmd-scrollbar-w\), var\(--ui-target-min, 24px\)\)/);
     });
 
     it('paints thumb and track from the shared tokens, never literals', async () => {
