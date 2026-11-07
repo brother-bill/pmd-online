@@ -1637,6 +1637,38 @@ and the machine's **RNG state** at that moment.
 
 ## §14 Ten days, each harder in kind
 
+> **Status 2026-11-06 (owner report: "way too difficult, especially on day
+> one").** The table below is the design; `days.config.ts` is the
+> authority and now carries an early-days ramp. Day 1 orders only the
+> menu's two simplest tier-0 dishes (`orders`), for 3:30 at arrivals ×0.65,
+> with customers 1.75× as patient (`patienceMult`) and a lower takings
+> ladder (`payScale`). The grace comes off over days 2–4. Arrivals climb
+> 0.65 → 0.7 → 0.8 → 0.95 → 1.03 … 1.27. Day 6's rush is 8 groups in 60 s
+> at ×2 queue patience, not 12 in 40 s at ×1.5: the solo crew bot survived
+> the original in 1–9 of the 26–36 runs per layout that reached it. Each
+> mechanic gets a coach mark the first time it happens in a run
+> (`core/scenes/restaurant/modifiers/day-coach.ts`).
+
+> **Status 2026-11-06, later the same day (owner design: "a steak is easy.
+> you put it on the pan, and wait a set amount of time, then its done").**
+> Days 1–4 cook TIMED dishes of their own (`DayDef.dishes`, whatever the
+> menu says). A timed dish is one kitchen-only ingredient straight from its
+> crate into a pan, with three doneness bands by time on the heat and a
+> burn past the last: steak (rare / medium / well done at 6 / 12 / 18 s,
+> burnt at 26 s) and hotcakes (fluffy / golden / crispy at 4 / 8 / 12 s,
+> burnt at 18 s), all in `BALANCE.restaurant.doneness`. A customer's ticket
+> asks for one band (one draw from the state's RNG as the order is taken).
+> A plate served a band off pays half and holds the combo; two off pays
+> nothing and breaks it; the customer eats it either way. Day 1 is steak
+> only, day 2 adds hotcakes, days 3 and 4 add the menu's one and two
+> simplest dishes beside them, and the café's own menu (chopping, stews,
+> juice) starts on day 5. On a day whose stove dishes are all timed, every
+> stove carries a pan. Patience rose to 40 / 30 / 90 s (queue, order,
+> food). Spinda's tutorial shift is the steak too. The pan's food turns
+> color by band, the stove ring marks the three bands, the prompt and the
+> ticket name the band, and a tick sounds at each crossing. A new simple
+> dish is one more row of the same shape (`recipes.config.ts`).
+
 **Rules for the table.** Each day adds **one** mechanic (day 10 adds all of
 them lightly), announced by the day card and the HUD badge. Customer count
 and length rise **mildly** alongside (`arrivalScale` 1.00 → 1.27, 4:00 except
@@ -2597,3 +2629,81 @@ lag, not a sync fault; its tick run served 11.)
 **What would justify a change** is a 2D playtest saying a window is wrong,
 not the 3D view's departure. The places to tune are the rows above, all in
 `BALANCE.restaurant`; the wiki's "Spinda's Café" section reads them live.
+
+## §19 The café art (owner-approved 2026-11-06; built 2026-11-07)
+
+The owner approved the concept in `docs/design/cafe-art/` ("this art looks a
+lot better"): a wood café in the hub's GBA Mystery Dungeon language, one
+29-color palette, 16 px cells. This section is how the game draws it.
+
+**One atlas on the CDN.** `pnpm run build:cafe-art` (`scripts/build-cafe-art.ts`,
+pure in `scripts/assets/cafe-art.ts`) turns the 72 approved PNGs into
+`feature/cafe/v1/cafe-art.{png,json}` (every room piece, each frame extruded a
+pixel), `feature/cafe/v1/facade.png` and `feature/cafe/v1/ui/*.png` (the HUD's
+frames and icons), staged under `docs/design/cafe-art/cdn/` in the CDN's
+layout. It also draws, in the palette, what the concept listed as missing:
+the stove's two ember frames, three frames of pot steam, the mop and bucket
+(and the bucket alone), a brass sconce, the runner's sixteen joins, the wood
+floor's four quadrants, 9×9 ticket icons for the pan, press and table, and
+ticket icons for the steak and the hotcakes (which had no `Dish_*` art).
+Spinda's emblem gets her canon right-eye patch (the PMD portrait). A redraw
+bumps `CAFE_ART_VERSION`, so every upload is a new key and never a purge.
+`validate:content` runs the build's `--check`.
+
+**The room** (`core/scenes/restaurant/room/room-art.ts`, pure, held by
+`room-art.spec.ts`): oak boards (a 32 px repeat by cell parity) and cream
+kitchen tiles (`KITCHEN_FLOOR`, a rect per layout, presentation like
+`LOBBY_ANCHORS`), a brass threshold where open tile meets open board, the
+runner on the `,` path joined by neighbor mask and running out of the door,
+door posts, the back wall two cells tall (row 0 is its wainscot; the plaster
+row with bunting, windows, sconces and the menu is drawn above the grid at
+y = −1), and the furniture feet-on-its-cell and y-sorted with the Pokémon:
+the counter run as joinery (left / middle / right / single) with the board,
+rack, press and bell standing on it, the stove (ember flicker), sink, pass,
+hatch, crates, bin and radio as blocks of their own, round tables and red
+stools. A potted plant stands in a dead corner (`ROOM_PLANTS`, lobby-solid
+like the chef's table) and on the Terrace's lone pillars. Until the atlas is
+in, every piece is a flat rectangle in its palette color and the stations
+keep their primitives.
+
+**The camera** (`room/cafe-camera.ts`): `roomZoom` fits the room between
+`HUD_BANDS` (top 150, bottom 72, rail 192 canvas px), the plaster and front
+wall rows allowed under the bars, so all four launch layouts stay ×4 on
+1920×1080. Where that would draw an art pixel under 2 CSS px (any phone),
+the camera goes **close**: it follows the local chef (the walker in the
+lobby) at the smallest integer zoom that draws an art pixel ≥ 2.5 CSS px
+(×15 on a 390-wide phone held upright, ×7 on its side), holding the chef in
+what the compact bar leaves; the bar's **Glance** shows the whole room while
+it is on. World text re-rasters at every zoom (`setWorldTextZoom`).
+
+**The HUD** (`restaurant-hud.component.ts`, design space): the mockup's
+wood-framed name panel with the emblem, clock with the day ribbon, score
+with coin / tip-jar / flame, the coffee-cup menu button (the solo pause,
+as Esc and START are), cream tickets (dish picture and name, doneness word
+and shaped icon, ingredient pictures ticked, the station chain with the next
+one boxed and named, patience bar + seconds + face), the "Last orders!"
+banner, chef chips (name, held item as picture, host / parked) bottom right
+(the chat's composer has the bottom left). On a phone,
+`restaurant-compact-hud.component.ts` (a canvas sibling, screen space) is
+one bar over the top of the canvas: clock, day, a strip of order chips (dish
+picture, doneness badge, patience ring, a face once impatient; tap for the
+whole ticket), takings, Glance and the menu — never in the deck's corners,
+targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
+(`--pmd-hud-top-reserve`).
+
+**Behavior (decided)**
+
+- The palette (a cleared dungeon) no longer paints the walls and floor; it
+  still picks the customers (that dungeon's townsfolk). The lobby's picker
+  says so: "Customers from" (was "Walls and floor"). Owner, 2026-11-07:
+  keep the picker as that. Room decor will come from the seasonal and
+  holiday themes later, never from the dungeon.
+- The café's dialogs keep the shared `PmdDialogFrame` chrome (the repo's
+  rule); the title card wears the new logo: the emblem and the café's name
+  as live text in the wordmark treatment (cream, red rim, ink edge, wood drop).
+- The facade's name plate hangs under Spinda's emblem across the awning;
+  the special is chalked on a board hung beside the door (the painting has
+  no chalkboard); shut, the painted lit panes are darkened. The street's
+  strollers step out onto the doorstep's right end (one door now, Spinda in it).
+- Table contents (dirty plates, the tab, idle guests' plates) are drawn per
+  table row over the round tops (`customers/table-tops.ts`).

@@ -101,6 +101,10 @@ function fakeRhythm() {
         chart: signal<{ id: string } | null>(null),
         notes: signal([]),
         songMs: signal(0),
+        /** In a stub the drawn clock is the clock (`RhythmService.drawMs`). */
+        get drawMs() {
+            return this.songMs;
+        },
         snapshot: signal(null),
         message: signal(''),
         syncStatus: signal({ kind: 'off' }),

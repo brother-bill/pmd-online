@@ -111,6 +111,13 @@ export const HUB_STATION_ANIMATIONS: readonly string[] = ['Idle'];
 export const CUSTOMER_ANIMATIONS: readonly string[] = ['Idle', 'Walk', 'Eat'];
 
 /**
+ * A Pokémon drawn in the DOM, standing facing the player: the evolution
+ * scene's two forms (`loadSpriteStill`). One sheet, `Idle` (else `Walk`,
+ * `ANIMATION_FALLBACKS`), its first row only.
+ */
+export const SPRITE_STILL_ANIMATIONS: readonly string[] = ['Idle'];
+
+/**
  * Hub bodies that MOVE without a moveset to read: peer ghosts walking the
  * square, the house residents a room's mood sends wandering. Idle and Walk
  * both, because both get played.

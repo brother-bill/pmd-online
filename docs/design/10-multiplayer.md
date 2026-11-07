@@ -373,6 +373,60 @@ This ticket provisions neither.
    that combat round once instead of switching the unfinished round to the
    free-roam movement quota.
 
+### §3.1 Swapping places (owner report 2026-11-06)
+
+A swap is ONE action that uses BOTH turns (PMD's rule). Until 2026-11-06
+the leader walked into its partner, they traded places, and the partner
+then took its own turn as well that round, although it had already moved
+a tile. And in a party, one player walking into another shoved them: the
+host ordered the displaced player a free step they never asked for.
+
+- **The leader and an AI ally (solo, and every recruited ally in a run).**
+  Walking onto the ally's tile trades places (`TurnEngine.commitPlayerMove`).
+  The ally's walk into the leader's old tile WAS its turn. It is recorded in
+  `swappedAllies` and sits out the rest of the round: no step, strike,
+  item, or speed-sub-round step (`processSpeedSubRounds`). The set clears
+  once the round's ally phase has run. In co-op that phase is the world
+  tick after the leader's action committed, so the rule holds across the
+  split. `ally-swap-turn.spec.ts` drives the real run loop. The calm
+  Kecleon shopkeeper keeps his own rule (`shopkeeperSwapped`: he holds
+  still for the turn).
+- **Two players: the swap is MUTUAL.** They swap only when both walk into
+  each other's tile in the same round, and it spends both players' turns.
+  - A teammate player is solid at input (`PlayerEntityAdapter.wireEntityGrid`).
+    A walk into one is refused like a wall. The leader bumps
+    (`DungeonPlayer.bump`, `BALANCE.teammateBump`, no nudge under reduced
+    motion), no turn is spent, and the log says how to swap
+    (`dungeon.log.party.swap-bump`). The walk still goes to the floor host
+    as a `move` intent with `swapOffer`, which never holds the sender's
+    turn gate.
+  - The host (`FloorHost.offerSwap`) keeps it as an offer. When the
+    teammate's own walk back arrives in the same round, it orders the
+    pair as ONE batch: two `peerMoved` events, each marked `swap`, each
+    spending its player's turn the way a step of their own would (a free
+    step out of combat, an action in it). Each client walks its own player
+    on its event (`onSwapped` → `displacePlayerTo`) and closes the prompt
+    the bump left open. Every client applies the same ordered events, so
+    every screen agrees, and nothing is decided anywhere but the host.
+  - **Blocked, with no offer kept:** either player has no action left this
+    round (the teammate already locked a different action, so the walk is a
+    wall); the two are not neighbors or not on one team (an arena); or
+    nobody is standing on the tile.
+  - **An offer lapses** when the round turns over, when its maker steps or
+    spends an action (any other action intent withdraws it), and when a
+    host migrates (offers are host-local, like the buffered spar hits).
+    A lapsed bump just has to be walked again.
+  - **A step onto a teammate's tile is never a shove.** A plain `move` there
+    is a same-tile race and is rejected (`moveRejected`). So is one with
+    `swap: true`, which an older client sends after trading locally.
+    `peerMoved.free`, the old one-sided trade, is still understood when
+    an older host sends it, but no host orders one now. A newer client on
+    an older host is bumped the same way: that host reads the offer as a
+    plain step into an occupied tile and refuses it.
+  - Specs: `floor-sim.spec.ts` ("teammate swap is mutual"),
+    `floor-sync.service.spec.ts` (the client half), `teammate-bump.spec.ts`
+    (input), `parse.spec.ts` (the wire fields).
+
 ## §4 Failure handling
 
 - **Peer drop mid-combat (corrected 2026-09-21 — the old text described a

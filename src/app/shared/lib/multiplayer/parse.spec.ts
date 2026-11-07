@@ -192,6 +192,7 @@ describe('parse gate — floor intents', () => {
     it('passes every intent kind the game actually sends, unchanged', () => {
         const intents: FloorIntent[] = [
             { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swap: true },
+            { kind: 'move', to: { x: 4, y: 9 }, roomIndex: 2, spd: 1, swapOffer: true },
             { kind: 'move', to: { x: 0, y: 0 } },
             { kind: 'attack', direction: 'down', moveName: 'Ember', spd: 1, vfx: [
                 { particleKey: 'fire', attacker: { x: 1, y: 1 }, target: { x: 1, y: 2 } },
@@ -443,6 +444,7 @@ describe('parse gate — floor events', () => {
         const bodies: FloorEventBody[] = [
             { kind: 'intentsSeen', through: { p: 3 } },
             { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0xff, free: true },
+            { kind: 'peerMoved', peerId: 'p', to: { x: 1, y: 2 }, roomIndex: 0, spd: 1, swap: true },
             { kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1 },
             {
                 kind: 'peerActed', peerId: 'p', direction: 'up', moveName: 'Ember', spd: 1,
@@ -1161,6 +1163,7 @@ describe('parse gate — presence', () => {
         x: 12,
         y: 9,
         dir: 'down-left',
+        hd: 45,
         mv: 1,
         inCutscene: 0,
         atStairs: 0,
@@ -1185,9 +1188,20 @@ describe('parse gate — presence', () => {
 
     it('round-trips a full heartbeat unchanged', () => {
         expect(parsePresence(JSON.parse(JSON.stringify(presence)))).toEqual(presence);
-        // A town beat: scene pixels, not tiles.
-        const town = { ...presence, location: 'north', floor: 0, x: 1480, y: 612 };
+        // A town beat: scene pixels, not tiles, on doc 73's 1/4-px quantum.
+        const town = { ...presence, location: 'north', floor: 0, x: 1480.25, y: 612.75 };
         expect(parsePresence(town)).toEqual(town);
+    });
+
+    it('reads the heading hd and the elevation z, and leaves both out for an older peer (doc 73)', () => {
+        const pose = { ...minimal, x: 412.25, y: 96.75, z: 12.5, hd: 225, dir: 'up-right' };
+        expect(parsePresence(pose)).toEqual(pose);
+        // Every heading a sender can write, and 360 as the same facing as 0.
+        for (const hd of [0, 1, 179.5, 359, 360]) expect(parsePresence({ ...minimal, hd })?.hd, String(hd)).toBe(hd);
+        // A pre-doc-73 peer sends neither: no heading assumed, no height.
+        expect(parsePresence(minimal)).not.toHaveProperty('hd');
+        expect(parsePresence(minimal)).not.toHaveProperty('z');
+        expect(parsePresence({ ...minimal, z: -4 })?.z).toBe(-4);
     });
 
     it('carries the party-only dungeon id and place key, and refuses a forged one (doc 69 §8.1)', () => {
@@ -1261,7 +1275,7 @@ describe('parse gate — presence', () => {
         const wrong: Record<string, unknown> = {
             name: 7, species: 25, badge: null, floor: '4', hp: '31', maxHp: null, x: NaN, y: Infinity,
             accessories: ['straw-hat'], rankTier: '2', location: 42, homeOwner: {}, homeRoom: 1,
-            dir: 1, mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
+            dir: 1, hd: '45', z: '2', mv: true, inCutscene: '1', atStairs: null, level: '12', st: ['burn'],
             stg: {}, atk: '30', def: [], spa: null, spd: false, mega: 0, shiny: true, mvs: ['Ember'], rc: 'yes', vf: true, fs: '1',
         };
         for (const [key, value] of Object.entries(wrong)) {
@@ -1293,6 +1307,11 @@ describe('parse gate — presence', () => {
             ['location', 'MainMenu'],
             ['homeOwner', 'x'.repeat(129)],
             ['dir', 'sideways'],
+            ['hd', -1],
+            ['hd', 360.5],
+            ['hd', 1e99],
+            ['z', 1e99],
+            ['z', -1e99],
             ['mv', 2],
             ['inCutscene', -1],
             ['atStairs', 0.5],

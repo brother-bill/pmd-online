@@ -75,29 +75,37 @@ const SETUP = {
  * buses (six), and the service makes 2★. One dish burns where none did:
  * the bot's timing over the new routes, not a cooking rule, moved. The doors
  * close on the same tick.
+ *
+ * Re-pinned by the timed dishes (owner 2026-11-06: "you should have more time
+ * to cook for them"): patience is 40 / 30 / 90 s (queue, order, food) from
+ * 30 / 20 / 60. This menu has no timed dish, so nothing cooks differently;
+ * the patience in every group's state moves the hashes from the first
+ * arrival, and the longer waits feed one more customer: 12 served (11), 1
+ * lost (2), takings 1119 (877), tips 263 (179), ten buses (nine). Still 2★,
+ * still one burn, the same closing tick.
  */
 const GOLDEN = {
     tick: 4860,
-    hash: 2699751806,
+    hash: 2735781252,
     score: {
-        takings: 877,
-        tips: 179,
-        combo: 11,
+        takings: 1119,
+        tips: 263,
+        combo: 10,
         bestCombo: 15,
-        served: 11,
-        lost: 2,
+        served: 12,
+        lost: 1,
         burnt: 1,
-        perDish: { oran_stew: 7, apple_slices: 3, sitrus_sizzle: 1 },
+        perDish: { oran_stew: 8, apple_slices: 3, sitrus_sizzle: 1 },
         stars: 2,
         tally: {
-            species: { Sunflora: 3, Wooloo: 2, Wurmple: 2, Fomantis: 2, Cutiefly: 1 },
+            species: { Sunflora: 3, Wooloo: 2, Wurmple: 3, Fomantis: 2, Cutiefly: 1 },
             strokes: 0,
-            bussed: 9,
+            bussed: 10,
             courses: 0,
             critic: 0,
         },
     },
-    hashes: { 1000: 3549634162, 2000: 3822216287, 3000: 2816328342, 4000: 528607931 },
+    hashes: { 1000: 1184696882, 2000: 3767397429, 3000: 1452565260, 4000: 114523212 },
 };
 
 interface Played {

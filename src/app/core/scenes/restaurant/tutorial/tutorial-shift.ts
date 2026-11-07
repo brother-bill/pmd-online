@@ -6,8 +6,8 @@ import type { PmdRestaurantRecord } from '../../../../shared/lib/economy/restaur
  * Spinda's tutorial shift (doc 45 §5.3, D3) — the café's unlock scene.
  *
  * The gate (Charter + Tiny Woods, or Bronze rank) opens the DOOR; what opens
- * the KITCHEN is this: Spinda asks for a hand with a two-dish, one-minute
- * solo service on the Diner, under the relaxed-patience assist so nobody
+ * the KITCHEN is this: Spinda asks for a hand with a one-dish (the steak),
+ * one-minute solo service on the Diner, under the relaxed-patience assist so nobody
  * walks out on a first shift. Whatever the result, finishing it writes the
  * café's `tutorialDone` and the feature's beat (`square.restaurant`) — the
  * shift is that beat's single writer, so the café never goes grey again.
@@ -24,7 +24,7 @@ export function needsTutorial(record: Pick<PmdRestaurantRecord, 'tutorialDone'>)
     return record.tutorialDone !== true;
 }
 
-/** The shift's setup: one chef (you), the Diner, two dishes, one minute, relaxed patience. */
+/** The shift's setup: one chef (you), the Diner, the steak, one minute, relaxed patience. */
 export function tutorialSetup(
     chef: KitchenChefSeat,
     seed: number,

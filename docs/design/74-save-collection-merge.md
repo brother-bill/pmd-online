@@ -1,0 +1,591 @@
+# 74 — Fifteen save collections into ten, for RxDB 17's free tier
+
+_Provenance: fleet job 5243, 2026-11-06, from the operator's 2026-11-05
+decision (job 5195): rxdb 17's free tier caps open collections at 13,
+pmd-online opens 15 (COL23), and there will be no license-limit patch and no
+premium plugin. Job 5210 closed the audit findings on 16.21.1 with the
+`rxdb>firebase` and `rxdb>ajv` overrides in `pnpm-workspace.yaml`.
+**Status: draft, awaiting operator approval.** No code changes until it is
+approved; the implementation tickets in §8 get filed after that. Line numbers
+were read at `8c8419dd` and will drift._
+
+---
+
+## §0 The decision in five lines
+
+1. The six **local-only** collections become **kinds of rows in one new
+   collection, `pmdLocal`** (v0): `pmdPendingGrants`, `pmdUnlockLedger`,
+   `pmdFurnitureTransfers`, `pmdTrades`, `pmdInstall`, `quizAnswers`. Each
+   row is stored verbatim under its kind's own sub-schema, so today's
+   validation is kept.
+2. The nine collections the game syncs or depends on most stay exactly as
+   they are, at the same versions. No schema bump, no migration strategy, and
+   no change to the cloud blob, pmd-contracts or api-time.
+3. **15 → 10 open collections**, which leaves 3 free under the cap. From then
+   on, a new local-only record is a new `pmdLocal` kind, not a new collection.
+4. Existing saves are **folded** on their first open by the new build, inside
+   `openSaveDatabase` and before `ready`. The fold reads the retired
+   collections' raw storage, writes into `pmdLocal` with insert-if-absent,
+   and deletes each retired storage only after its copy has landed. The
+   retired storage is the only progress marker, so a crash at any point just
+   reruns the fold. It works the same under rxdb 16 and 17, because it never
+   opens a retired collection as an `RxCollection`.
+5. Rollback: an emergency redeploy of a pre-merge build is safe to open and
+   destroys nothing. Its cost is that in-flight local rows are hidden until
+   the merge build comes back and folds again. The rxdb 17 bump only follows
+   once this has shipped.
+
+---
+
+## §1 What the cap actually counts
+
+I checked this in the source of both versions, `node_modules/rxdb` 16.21.1
+and the published 17.6.0 tarball, rather than taking it from the changelog:
+
+- `NON_PREMIUM_COLLECTION_LIMIT` is `16` in 16.21.1 and `13` in 17.6.0
+  (`plugins/utils/utils-premium.js`).
+- It is checked in `RxCollectionBase.prepare()` (`rx-collection.js`)
+  against `OPEN_COLLECTIONS`, a **module-level `Set`**. That makes it one
+  count per JavaScript realm, across every `RxDatabase` in the page.
+  **Moving rows into a second database would not help.** Neither would
+  a second save slot's database, if one were ever open beside the first.
+- In 17.6.0 a collection that finds the set at 13 or more waits up to
+  60 × 30 ms for it to drop, then throws COL23 if it is still above 13. A
+  14th collection can sometimes get in after a 1.8 s stall, and a 15th
+  cannot. **13 is the only number that is safe.**
+- These do **not** count: the database's internal store, the old-version
+  storages that the `migration-schema` plugin opens while it migrates (it
+  calls `storage.createStorageInstance`, not `createRxCollection`), and
+  storages opened by `removeCollectionStorages`. The fold in §5 relies on
+  this.
+- RxDB local documents (`localDocuments: true`) do not count either. They
+  have no schema and no queries, though, and §3 rejects them for that
+  reason.
+- The unit suite runs vitest with `isolate: false`, so `OPEN_COLLECTIONS` is
+  shared by every spec file in a worker. The suite already works around the
+  cap of 16. The second test in `database.migration-recovery.spec.ts`
+  ("two tabs of this build") opens town records only, because two full
+  saves would be past COL23.
+
+Both versions export the helpers this design uses from the `rxdb` entry
+point, with the same signatures: `getAllCollectionDocuments`,
+`removeCollectionStorages`, `getChangedDocumentsSince` and
+`OPEN_COLLECTIONS`. The Dexie table name is also unchanged:
+`rxdb-dexie-<db>--<schemaVersion>--<collection>`.
+
+---
+
+## §2 Today's fifteen
+
+`saveCollections()` (`core/services/database/database.service.ts:720`), typed
+by `DatabaseCollections` (`:686`), schemas in `database.schema.ts`. Doc 09
+§1's table lists fourteen of them; `pmdInstall` came later (#3524).
+
+| # | Collection | Ver. | Key | Rows | In the cloud blob | `resetSave` | `importBlob` | Code that touches it (non-spec) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | `pmdProfile` | 6 | `id` (`main`) | 1 | `profile` | wiped | replaced | SaveService, deed/thank-you readers, 9 files |
+| 2 | `pmdProgress` | 2 | `id` (`main`) | 1 | `progress` | wiped | replaced | DatabaseService, ProgressService, 7 files |
+| 3 | `pmdRoster` | 10 | `id` | ≤ 1,000 | `roster` | wiped | replaced | SaveService, home residents, 7 files |
+| 4 | `pmdBag` | 2 | `itemId` | ~tens | `bag` | wiped | replaced | 9 files |
+| 5 | `pmdStorage` | 3 | `itemId` | ~hundreds | `storage` | wiped | replaced | 7 files |
+| 6 | `pmdMissions` | 0 | `id` | ≤ 8 | `missions` | wiped | replaced | 5 files |
+| 7 | `pmdTownRecords` | 8 | `id` (`main`) | 1 | `townRecords` (opaque) | wiped | replaced | 22 files |
+| 8 | `pmdHome` | 2 | `id` (`main`) | 1 | `home` (opaque) | wiped | replaced | 18 files |
+| 9 | `pmdRunState` | 13 | `id` (activity) | ~few | — | wiped | wiped | DatabaseService only |
+| 10 | `pmdPendingGrants` | 0 | `id` (≤128) | queued + 64 tombstones | — | wiped | skip grants cleared | `PendingGrantStore` |
+| 11 | `pmdUnlockLedger` | 0 | `id` (≤64) | queued + 256 sent | — | wiped | kept | `UnlockLedgerStore` |
+| 12 | `pmdFurnitureTransfers` | 0 | `id` (≤128) | open + 32 tombstones | — | wiped | cleared | `FurnitureTransferJournal` |
+| 13 | `pmdTrades` | 0 | `id` (≤64) | open + 90 days settled | — | wiped | kept | `TradeLedgerService` |
+| 14 | `pmdInstall` | 0 | `id` (`main`) | 1 | — | **kept** | kept | `InstallIdService` |
+| 15 | `quizAnswers` | 1 | `id` (≤100) | ~10 per quiz taken | — | **kept** | kept | written by `PersonalityQuizScene`, **never read** |
+
+Rows 10–15 have four things in common. None of them is in the sync blob.
+All are at version 0 or 1, with identity strategies. Each is reached
+through a single store or service. Each holds either an in-flight journal
+(rows a reload reads to roll something forward) or a device fact. That
+makes them the cheapest to move and the least harmful to get wrong: a cloud
+restore never carried any of them.
+
+---
+
+## §3 Options
+
+| Option | Merge | Open | Free under 13 | Verdict |
+|---|---|---|---|---|
+| **A** | rows 10–15 → `pmdLocal` | **10** | **3** | **Recommended.** It also gives a structural rule: local-only = a `pmdLocal` kind. |
+| B | 10–13 → `pmdLedger`, 14–15 → `pmdDevice` | 11 | 2 | Works. It is two fold targets for one fewer free slot, and the boundary between "ledger" and "device" is a judgment the next feature has to make again. |
+| C | Only enough to reach 13 (e.g. grants + transfers, install + quiz) | 13 | 0 | Rejected. The next new collection is COL23 for every player. |
+| D | A, but drop `quizAnswers` instead of carrying it | 10 | 3 | Possible, since nothing reads it. Deleting player data is the operator's call, though (§9 Q2). Carrying it costs one kind. |
+
+Rejected, with reasons:
+
+- **Merging the synced singletons** (profile, progress, home, town records)
+  into one collection, one document each. It is feasible, but it puts four
+  schemas with their own histories (v6, v2, v2, v8) behind one version
+  number. Every future profile field would then migrate the home too, and
+  the fold would run over the most valuable data in the save instead of
+  the least.
+- **`pmdBag` + `pmdStorage` → one item collection.** It is the hottest
+  write path, 39 files with their specs, and both sides are synced.
+  It removes only one collection.
+- **`pmdRunState` into `pmdLocal`.** It is local-only, but it has 13
+  versions and is still growing. Its frequent bumps would carry every
+  ledger's rows through each migration with it.
+- **A second `RxDatabase` for the local rows.** The cap is per realm (§1),
+  so it would change nothing.
+- **RxDB local documents** for `pmdInstall`/`quizAnswers`. They would not
+  count against the cap, but they have no schema validation, no queries,
+  no `schemaFingerprint`/fixture coverage, and add another plugin. They
+  stay in reserve if headroom is ever needed again.
+- **A license, a patch to the limit, or a premium plugin.** Excluded by the
+  operator (2026-11-05).
+
+---
+
+## §4 The new layout
+
+### §4.1 Every current collection and where it goes
+
+| Today | After | Version after | Change |
+|---|---|---|---|
+| `pmdProfile` | `pmdProfile` | 6 | none |
+| `pmdProgress` | `pmdProgress` | 2 | none |
+| `pmdRoster` | `pmdRoster` | 10 | none |
+| `pmdBag` | `pmdBag` | 2 | none |
+| `pmdStorage` | `pmdStorage` | 3 | none |
+| `pmdMissions` | `pmdMissions` | 0 | none |
+| `pmdTownRecords` | `pmdTownRecords` | 8 | none |
+| `pmdHome` | `pmdHome` | 2 | none |
+| `pmdRunState` | `pmdRunState` | 13 | none |
+| `pmdPendingGrants` | `pmdLocal`, kind `grant` | `pmdLocal` v0 | folded, then retired |
+| `pmdUnlockLedger` | `pmdLocal`, kind `unlock` | `pmdLocal` v0 | folded, then retired |
+| `pmdFurnitureTransfers` | `pmdLocal`, kind `transfer` | `pmdLocal` v0 | folded, then retired |
+| `pmdTrades` | `pmdLocal`, kind `trade` | `pmdLocal` v0 | folded, then retired |
+| `pmdInstall` | `pmdLocal`, kind `install` | `pmdLocal` v0 | folded, then retired |
+| `quizAnswers` | `pmdLocal`, kind `quiz` | `pmdLocal` v0 | folded, then retired |
+
+Ten collections, nine of them untouched. Their stored schema hashes do not
+move, so `generate:save-schema-fixture` records no new previous version for
+any of them, and no returning save runs an RxDB migration on synced data.
+
+### §4.2 `pmdLocal` v0
+
+```ts
+/** Local-only rows (doc 74): never in the sync blob, one kind per former collection. */
+export const pmdLocalSchema = {
+    version: 0,
+    primaryKey: { key: 'key', fields: ['kind', 'ref'], separator: '|' },
+    type: 'object',
+    properties: {
+        key: { type: 'string', maxLength: 150 },
+        /** 'grant' | 'unlock' | 'transfer' | 'trade' | 'install' | 'quiz' | 'orphan' */
+        kind: { type: 'string', maxLength: 16 },
+        /** The row's own id: what its collection used to key it by. */
+        ref: { type: 'string', maxLength: 128 },
+        grant:    { type: 'object', properties: { /* pmdPendingGrantSchema.properties */ },       required: [/* its required */] },
+        unlock:   { type: 'object', properties: { /* pmdUnlockLedgerSchema.properties */ },      required: [/* … */] },
+        transfer: { type: 'object', properties: { /* pmdFurnitureTransferSchema.properties */ }, required: [/* … */] },
+        trade:    { type: 'object', properties: { /* pmdTradeSchema.properties */ },             required: [/* … */] },
+        install:  { type: 'object', properties: { /* pmdInstallSchema.properties */ },           required: [/* … */] },
+        quiz:     { type: 'object', properties: { /* quizAnswerSchema.properties */ },           required: [/* … */] },
+        /** A retired row the fold could not file under its kind (§5.4). Free-form, never read by the game. */
+        orphan:   { type: 'object' },
+    },
+    required: ['key', 'kind', 'ref'],
+    indexes: ['kind'],
+};
+```
+
+- **Each row is stored verbatim under its kind**, with its own `id` included
+  (`ref === row.id`). `doc.toJSON()[kind]` is exactly today's
+  `PmdPendingGrant` / `PmdTrade` / …, so the types in `database.service.ts`
+  stay as they are. Each sub-schema keeps its own `required` list, which
+  ajv enforces on nested objects, so per-kind validation survives the merge.
+  A flat union of every kind's fields would have lost it. It would also
+  have clashed on types (`createdAt` is an ISO string on grants and
+  transfers but epoch ms on trades) and on names (the unlock row's own
+  `kind`).
+- The sub-schemas are written out in `database.schema.ts`, built from the
+  same `properties` objects as the six retired schemas, which become
+  non-exported constants. The retired schemas themselves (version,
+  primaryKey) are no longer needed in code: the fold reads each stored
+  collection's schema from the internal store (§5.2). The spec fixture
+  keeps them (§7.1).
+- `kind` is a closed vocabulary with no `|` in it, so a key splits
+  unambiguously at its first `|` whatever the `ref` contains. The index on
+  `kind` costs nothing at v0. The largest kind is about 300 rows (unlock:
+  queued plus 256 sent), so a scan would have been fine too.
+- Every top-level name was checked against RxDB's reserved document
+  properties (none of `key kind ref grant unlock transfer trade install quiz
+  orphan` is one), and none is in the composite key except `kind`/`ref`.
+
+### §4.3 How the stores read it: `localRows(kind)`
+
+One adapter, `core/services/database/local-rows.ts`, so each of the six
+store or service files changes only where it gets its collection:
+
+```ts
+localRows(collection, 'grant') → {
+    findOne(ref): Promise<LocalRowDoc<'grant'> | null>;
+    find(selector?): Promise<LocalRowDoc<'grant'>[]>;  // { status: 'queued' } → { kind: 'grant', 'grant.status': 'queued' }
+    insert(row): Promise<void>;                         // { key, kind: 'grant', ref: row.id, grant: row }
+    upsert(row): Promise<void>;
+}
+LocalRowDoc<K> = { toJSON(): RowOf<K>; incrementalPatch(p); incrementalModify(fn); remove(); }
+```
+
+`incrementalPatch` becomes an `incrementalModify` of the sub-object, and it
+must behave exactly like the call it replaces, `undefined`-valued keys
+included (`PendingGrantStore` resets a claim with `{ outcome: undefined,
+expectQty: undefined }`). Each store's existing spec proves this, run
+unchanged against the adapter. `FakeCollection` in `database.testing.ts`
+gets the same adapter, so the spec files that seed `pendingGrants`,
+`trades`, `install` … keep their seeds.
+
+### §4.4 The rules that come with it
+
+- **Wiping by kind.** `resetSave` wipes `grant unlock transfer trade` and
+  keeps `install` and `quiz` (what it keeps today). `importBlob` keeps
+  clearing transfers and tutorial-skip grants through their stores, as
+  today. Any wipe of `pmdLocal` names its kinds, so a new kind is never
+  wiped by accident.
+- **Sync.** `pmdLocal` never enters `PmdSaveBlob`. `OPAQUE_EXTRA_COLLECTIONS`
+  (`save.service.ts:178`) does not change.
+- **A new local-only record is a new kind**, which needs a sub-schema and
+  therefore a `pmdLocal` version bump with one strategy. Every strategy
+  switches on `doc.kind` and returns the other kinds untouched. A
+  `pmdLocal` bump migrates every row of every kind, which is a few hundred
+  local rows.
+- **A new synced record** goes on an existing document (a free-form field
+  on `pmdTownRecords` or `pmdHome`, as before), not into a new collection.
+- **The retired names are permanent.** `RETIRED_SAVE_COLLECTIONS` is a
+  constant, and a spec fails if any `saveCollections()` key reuses one. A
+  reused name would be folded into `pmdLocal` on its own first open.
+- **The cap is a spec.** `Object.keys(saveCollections()).length ≤ 13`, plus
+  the largest `OPEN_COLLECTIONS.size` seen during a real
+  `openSaveDatabase` ≤ 13 (§7.3). CLAUDE.md's save-schema bullet gets one
+  line saying so.
+
+---
+
+## §5 How an existing save migrates: the fold
+
+### §5.1 Where it runs
+
+`openSaveDatabase` (`open-save-database.ts:252`) gains a `folds` option,
+which `DatabaseService` fills from `saveCollections`' companion
+`saveFolds()`. The fold runs inside the open lock, **after** `addCollections`
+and the per-collection migrations, so `pmdLocal` is open and current, and
+**before** the function returns. `ready` therefore never resolves on a
+half-folded save, and no game code can write to `pmdLocal` while the fold
+is running.
+
+Each fold is `{ from: 'pmdTrades', into: 'pmdLocal', kind: 'trade', ref:
+row => row.id }`, plus `{ precedence }` (§5.3). The same machinery would
+run an unfold (§6.2), so it should not be written as specific to these six.
+
+### §5.2 Steps, for each retired name in a fixed order
+
+Order: `quizAnswers`, `pmdInstall`, `pmdUnlockLedger`, `pmdFurnitureTransfers`,
+`pmdTrades`, `pmdPendingGrants`. Grants go last, so a failure partway leaves
+the owed items in their own collection longest.
+
+1. `getAllCollectionDocuments(database.internalStore)`, filtered to
+   `data.name === from`. If nothing is found, this name has nothing to fold
+   (a new save, or one already folded), so go on to the next. This
+   internal-store read is the fold's whole cost on every boot after the
+   first.
+2. For each meta document, **lowest schema version first**:
+   `database.storage.createStorageInstance({ collectionName: from, schema:
+   meta.data.schema, … })`, the stored schema rather than a copy from code.
+   That is what the `migration-schema` plugin does for an old version, and
+   it is not an `RxCollection`, so it does not count against the cap. Read
+   every non-deleted document in batches with `getChangedDocumentsSince`,
+   then close the instance. Several versions exist only if a migration was
+   interrupted, for example `quizAnswers` v0 and v1. A higher version's row
+   wins an id collision.
+3. Map each row to `{ kind, ref, [kind]: row }` and validate it against the
+   kind's sub-schema. A row that fails validation becomes an `orphan`
+   instead (§5.4). `bulkInsert` into `pmdLocal`. A 409 means a row with that
+   key is already there, and §5.3 decides between the two.
+4. Only after the writes have resolved:
+   `removeCollectionStorages(database.storage, database.internalStore,
+   database.token, database.name, from, multiInstance, undefined,
+   database.hashFunction)`. This removes every version's storage, then the
+   meta documents, in that order.
+5. **Leave the retired name's migration-status documents alone**
+   (`from-v-N`). `resetFailedMigrations`' own comment explains why: RxDB
+   inserts a missing status doc with no `previous`, and an insert over a
+   *deleted* one is a 409 that its status writer retries forever. A
+   pre-merge build that later opens this save (§6.1) would hit that.
+
+The whole fold is bounded by `SAVE_MIGRATION_TIMEOUT_MS`, like a migration.
+A throw closes the database (`closeOrRelease`) and rejects with
+`SaveDatabaseOpenError`. Its code is `FOLD_FAILED`, and its `collection` is
+the retired name. `DatabaseService` already sends that to Sentry with the
+`save_db.code`/`save_db.collection` tags, and the recovery dialog already
+shows it. A successful fold reports nothing, because Sentry's free tier is
+errors only and one event per returning player would spend the quota.
+
+### §5.3 Conflicts: a fold never moves a row backwards
+
+The first fold of a save never conflicts, because `pmdLocal` was created
+empty in the same open. A conflict needs one of §5.5's other-build cases.
+When one happens, the incoming row replaces the existing one only if it is
+**strictly further along**:
+
+| Kind | Order (low → high) | Equal rank |
+|---|---|---|
+| `grant` | `queued` < `delivering` < `settled` | keep existing |
+| `transfer` | `open` < `settled` | keep existing |
+| `unlock` | `queued` < `sent` | keep existing |
+| `trade` | `escrowing`/`committing` < `escrowed`/`committed` < `done`/`refunded`/`reclaimed`/`void` | keep existing |
+| `install` | — | keep existing: the id already posted to api-time stays the install's id |
+| `quiz` | — | keep existing (same id, same answer) |
+
+So a settled grant can never be made owed again, which is the
+double-payment this ledger exists to prevent.
+
+### §5.4 Orphans: content never blocks the boot
+
+A retired row that does not validate as its kind is stored as `{ kind:
+'orphan', ref: '<from>:<hashString(row)>', orphan: { from, raw, foldedAt } }`.
+It is reported once (`captureMessage`, level warning, fingerprint
+`['save-db-fold-orphan', from]`) and never read by the game. Rows
+written through the ajv-validating storage cannot fail their own schema,
+so this should never happen. The point is the alternative: a fold that
+throws on content fails every boot the same way, which is the boot loop
+`open-save-database.ts`'s header describes. A fold that deletes the row
+would lose a player's owed item without a trace. The `ref` is deterministic,
+so a re-run files the same orphan once.
+
+### §5.5 Crash safety
+
+The fold keeps no progress record of its own. **The retired storage is the
+marker, and it is deleted last.** Unlike a migration, there is no status
+document that could be left in ERROR and replayed (the 2026-09-28 incident).
+
+| The tab dies… | Left on disk | Next boot |
+|---|---|---|
+| before the first read | the pre-merge save + an empty `pmdLocal` | the fold runs from the start |
+| during `bulkInsert` | some or all of that name's rows in `pmdLocal` (Dexie writes a batch in one transaction) | rereads, conflicts are equal rows ("keep existing"), the rest are inserted |
+| after the insert, before the removal | a full copy + the retired storage, intact | the same: every row is an equal conflict, then the removal |
+| during the removal (storage gone, meta doc left) | a meta doc for an empty storage | opens it empty, copies nothing, removes the meta doc |
+| between two retired names | the earlier names folded and gone | continues with the next name |
+
+In every row, `ready` never resolved, so nothing else wrote to `pmdLocal`
+in between. `watchSaveConnection` ignores the Dexie closes the fold causes,
+because no save is open yet ("counts a Dexie close only while a save is
+open", `save-database-closed.spec.ts`).
+
+Other tabs and other builds. These are the cases that make §5.3 necessary:
+
+- **A tab still open on the pre-merge build** while this one folds. The
+  removal is broadcast (`multiInstance`), the old tab's collection closes
+  under it, and it gets the existing "save closed, reload" prompt (#3123).
+  That is the same thing every schema bump already does to an old tab
+  (`database.migration-recovery.spec.ts` test "(a)"). It also has the same
+  window: a write the old tab makes between the fold's read and its removal
+  is lost. The window is milliseconds, and it is the same window RxDB's
+  own migration has.
+- **A pre-merge build booted after the merge** (a service-worker-cached
+  tab, or §6.1's redeploy). It recreates its six collections empty and
+  writes to them. The merge build's next boot finds them again, folds them
+  with §5.3's precedence, and removes them, so nothing written in either
+  build is lost. A re-minted install id loses to the original.
+- **Two tabs of the merge build.** The open lock serializes them. The second
+  finds no retired meta documents and folds nothing (as "two tabs of this
+  build" in the recovery spec shows for migrations).
+
+### §5.6 Permanence
+
+The fold stays in the code. A save last opened before the merge can come
+back months later: on another save slot (each slot's database folds on its
+own first open), or on a laptop that was off. After a save has been folded,
+the fold costs one internal-store read per boot. It never needs to be
+removed for the rxdb 17 bump, because it opens no retired collection
+(§1).
+
+---
+
+## §6 Rollback
+
+### §6.1 Before the rxdb 17 bump (the merge build is on 16.21.1)
+
+**Rule: once the merge has shipped, fixes go forward.** If a pre-merge
+image really has to be redeployed in an emergency:
+
+- **It opens.** It creates its six collections empty (15 on rxdb 16 is under
+  that version's 16). It never asks for `pmdLocal`, so RxDB leaves that
+  storage alone, and nothing is deleted.
+- **While it is live**, players lose access to, but not the data of, their
+  owed grants (they are not offered), unfinished trades and furniture
+  transfers (not rolled forward), and the unlock outbox (paused). Their
+  install id is re-minted, so api-time counts each player who boots it as a
+  new trainer. Quiz answers go to the old collection.
+- **When the merge build returns**, it folds whatever the old build wrote
+  (§5.5). No progress is lost and nothing is paid twice.
+- **One residual risk.** A player who restores from the cloud *on the old
+  build*, with a furniture transfer open, gets back a `transfer` row that
+  the old `importBlob` could not clear. When the merge build returns, it
+  repairs that row against the restored save's numbers, which can move one
+  piece wrongly. It needs a rollback window, a cloud restore and an open
+  transfer at the same time. Accepted, and stated here so nobody finds it
+  later.
+
+### §6.2 Undoing the merge itself
+
+This is not built in advance. If the merge has to be reversed rather than
+fixed, the reversal is a forward build on rxdb 16: an **unfold** using §5's
+machinery the other way, from `pmdLocal` by kind into six collections, then
+removing `pmdLocal`. The same crash-safety argument applies. It only fits
+under 16's cap, so it is only possible before the 17 bump.
+
+### §6.3 After the rxdb 17 bump
+
+17 opens a database whose storage token was written by 16
+(`isDatabaseStateVersionCompatibleWithDatabaseCode`, 17.6.0, accepts
+`16 → 17`), and it does not rewrite the token. 16 refuses a token written by
+17 (DM5). So a rollback from 17 to 16 still opens every save that was
+created under 16. A save **created** under 17 (a new player, or a recovery
+`recreate`) fails with DM5 and lands on the recovery dialog, where a cloud
+restore recreates it under 16. I checked only the token, not the data
+format. The bump ticket must decide whether that degraded path is
+acceptable, and say so.
+
+---
+
+## §7 Tests
+
+### §7.1 The fold round-trip: a 16.x save opened by the new schema
+
+There will be a new `database.fold-round-trip.spec.ts`, beside
+`database.migration-round-trip.spec.ts`, using the same `saveTestStorage`
+and `openSaveDatabase`:
+
+1. **Build a pre-merge save.** Use the 15 collections at their last pre-merge
+   schemas: today's nine from `SAVE_SCHEMA_FIXTURE`, and the six retired
+   ones from a new `retired` section that `generate:save-schema-fixture`
+   reads from git, which is the last committed schema of each export that
+   no longer exists. Open them **in two batches of at most 13** and close
+   each batch, so the spec can build that save under rxdb 17 as well. Insert
+   the round-trip spec's existing samples for all 15. Add, for the six:
+   grants in each status, a trade with numeric `createdAt`/`settledAt`, an
+   unlock `baseline` row, the install row, and two quiz answers.
+2. **Open it** with today's `saveCollections()`/`saveFolds()` through
+   `openSaveDatabase`.
+3. **Assert:**
+   - every retired row reads back through `localRows(kind)` deep-equal to
+     what was inserted;
+   - every surviving collection's rows are unchanged;
+   - no internal-store collection meta document remains for any retired
+     name;
+   - the largest `OPEN_COLLECTIONS.size` seen during the open is ≤ 13;
+   - a second open writes nothing (`pmdLocal` revisions unchanged).
+4. **The interrupted `quizAnswers` case.** Leave both a v0 and a v1 storage
+   behind. The v1 row wins.
+
+The spec does not depend on the rxdb version. On 16.21.1 it is the merge
+ticket's gate, and it must pass **unchanged** on 17 as the bump ticket's
+gate.
+
+### §7.2 Crash and recovery, the counterpart of `database.migration-recovery.spec.ts`
+
+There will be a new `database.fold-recovery.spec.ts`, using a `folds` seam
+that can throw at a named step:
+
+- one test for each row of §5.5's table: throw at that step, reopen, and
+  the result is identical to an uninterrupted fold, with no duplicates and
+  nothing resurrected;
+- a throw is `SaveDatabaseOpenError('FOLD_FAILED', <retired name>)`, the
+  database is closed, and the next open retries and succeeds (no replayed
+  state);
+- a pre-merge tab open during the fold: its next write rejects, as in
+  test "(a)";
+- a pre-merge build's writes after the merge are folded back by §5.3's
+  precedence. That includes a settled grant that stays settled against a
+  queued copy, and an install id that keeps the original;
+- an invalid retired row becomes one orphan and one report, and the boot
+  succeeds;
+- a fold slower than the timeout ends in a reported failure, not a hang.
+
+### §7.3 The cap guard
+
+`save-collection-cap.spec.ts`: `saveCollections()` has at most 13 keys, none
+of them in `RETIRED_SAVE_COLLECTIONS`. Its message names this doc and §4.4's
+rule.
+
+### §7.4 What changes in existing specs
+
+- `database.migration-round-trip.spec.ts`: `SAMPLES` loses the six retired
+  keys and gains `pmdLocal`, one row per kind.
+- `database.schema.spec.ts`: the six "fresh collection at version 0" blocks
+  move to `pmdLocal`'s sub-schemas, with the same assertions.
+- The store specs (`pending-grant`, `unlock-ledger`,
+  `furniture-transfer.journal`, `trade-ledger`, `install-id`) run unchanged
+  against the adapter. They are the proof that §4.3 changes no behavior.
+
+### §7.5 The cross-version check (the bump ticket, not the merge)
+
+§7.1 builds the pre-merge save with whichever rxdb is installed. The bump
+ticket adds a version-crossing check. A test-only `rxdb16` npm alias
+(`npm:rxdb@16.21.1`) writes a real pre-merge save into Dexie over
+`fake-indexeddb`. Neither the alias nor `fake-indexeddb` is in the
+workspace today; both would be new dev dependencies. rxdb 17 then opens and
+folds that save. This is the only check that crosses the two versions'
+storage code, and it can be removed one release after the bump.
+
+### §7.6 e2e
+
+No new browser test. The fold is engine work with no seam beyond
+IndexedDB. The unit suite's Dexie-like storage covers that, and
+`persistence`'s @smoke reload opens a post-merge save on every deploy. Fleet
+jobs cannot run Playwright anyway.
+
+---
+
+## §8 Implementation tickets (to file after approval)
+
+1. **The fold machinery.** Add the `folds` option to `openSaveDatabase`,
+   the `FOLD_FAILED` code, the generic fold (§5.2–§5.5), the `retired`
+   section in `generate:save-schema-fixture`, and §7.2's spec. A toy retired
+   collection is enough to test it. No player-visible change.
+2. **The switch, in one PR.** It cannot be split: half the change means
+   either 16 collections or rows nobody reads.
+   - `pmdLocalSchema`, `localRows` and the `FakeCollection` adapter;
+   - the six stores and services moved onto the adapter;
+   - the six registrations removed, `pmdLocal` and `saveFolds()` added;
+   - `resetSave`'s kind list; `__pmdTestApi`'s trade hooks;
+   - §7.1, §7.3 and §7.4;
+   - doc 09 §1's table and CLAUDE.md's save-schema bullet.
+3. **The rxdb 17 bump.** It can only start after ticket 2 is deployed.
+   - bump `rxdb` to 17.x and delete the `rxdb>firebase` and `rxdb>ajv`
+     overrides with their comment;
+   - re-check the audit: 17.6.0 depends on `ajv` 8.20.0 (≥ 8.18, the
+     patched line) and on `firebase` ^12.10, so whether firebase 12's
+     `@grpc/grpc-js` is clean decides if anything still needs pruning;
+   - add §7.5's spec;
+   - check that every spec opening a real RxDB closes it. With 10
+     collections, two open saves in one vitest worker is 20, past 13;
+   - decide on §6.3's DM5 path;
+   - re-measure `SUITE_MEMORY` if the suite's footprint moves.
+4. **Doc 74's status** goes to "built" with as-landed notes, as the last
+   step of ticket 2 or 3.
+
+---
+
+## §9 Questions for the operator
+
+1. **The grouping.** Option A, one `pmdLocal` with six kinds, 10 open and 3
+   free. Or B, `pmdLedger` + `pmdDevice`, 11 open and 2 free. *Recommend A:*
+   it gives one rule (local-only = a kind) and keeps one more slot free.
+2. **`quizAnswers`.** It is written on every answer and never read. Should
+   it be carried as kind `quiz` (A) or dropped, with its rows deleted at the
+   fold (D)? *Recommend carrying it.* It costs one sub-schema, and deleting
+   player data should be a separate decision. A later ticket can stop
+   writing it if nobody wants the data.
+3. **Rollback stance.** Is §6.1's "fix forward; an emergency redeploy of a
+   pre-merge image is survivable" acceptable? The alternative is shipping
+   the unfold (§6.2) up front as insurance. *Recommend forward-only:* the
+   redeploy path destroys nothing, and the unfold would be dead code unless
+   it is needed.

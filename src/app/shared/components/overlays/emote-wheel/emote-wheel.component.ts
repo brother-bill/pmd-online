@@ -189,8 +189,8 @@ interface Spoke {
                    strip on a portrait phone, which is not a radial menu. */
                 position: fixed;
                 inset: 0;
-                /* Above the virtual gamepad (z-index 50), as the move wheel is. */
-                z-index: 60;
+                /* Above the virtual gamepad (--pmd-z-touch-deck), as the move wheel is. */
+                z-index: var(--pmd-z-wheel);
                 display: grid;
                 place-items: center;
                 background: rgba(0, 0, 0, 0.35);

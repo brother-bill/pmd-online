@@ -75,7 +75,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
             :host {
                 position: fixed;
                 inset: 0;
-                z-index: 900;
+                z-index: var(--pmd-z-full-view);
                 display: block;
             }
             /* The pane's zoom (see the component docblock). A percentage

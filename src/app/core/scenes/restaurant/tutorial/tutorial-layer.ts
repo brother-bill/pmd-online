@@ -5,6 +5,7 @@ import { KITCHEN_KEYS, readKitchenPad } from '../input/kitchen-bindings';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { verbGlyph } from '../stations/prompts';
 import { TutorialCoach, coachKey } from './tutorial-coach';
+import type { CoachStep } from './tutorial-coach';
 
 /**
  * The tutorial shift's layer (R20): Spinda's coach, one step at a time.
@@ -25,31 +26,62 @@ import { TutorialCoach, coachKey } from './tutorial-coach';
  */
 export function createTutorialLayer(context: KitchenLayerContext, store: RestaurantTutorialCoachStore): KitchenLayer {
     const coach = new TutorialCoach();
+    return createCoachCardLayer(context, store, {
+        get current() {
+            return coach.current;
+        },
+        update: state => {
+            coach.update(state, context.grid, context.self);
+        },
+        dismiss: () => coach.dismiss(),
+        line: step => ({
+            key: coachKey(step as CoachStep),
+            params: { interact: verbGlyph(context, 'interact'), work: verbGlyph(context, 'work') },
+        }),
+    });
+}
+
+/** What a coach card shows: one step at a time, read off each applied state. */
+export interface CoachCardSource {
+    /** The step on the card now, or null. */
+    readonly current: string | null;
+    /** Once per applied state. */
+    update(state: KitchenState): void;
+    /** A / E / a tap: this card is read. */
+    dismiss(): void;
+    /** The step's line and its params, resolved when the card goes up. */
+    line(step: string): { key: string; params: Record<string, string> };
+}
+
+/**
+ * The card's plumbing, shared by the tutorial's coach and the run's day
+ * coach (`modifiers/day-coach.ts`): publish the source's step to the store,
+ * and put it away on the pad's A (a rising edge), the keyboard's E or the
+ * card's own tap — each ignored while a dialog or the menu holds input.
+ */
+export function createCoachCardLayer(
+    context: KitchenLayerContext,
+    store: RestaurantTutorialCoachStore,
+    source: CoachCardSource,
+): KitchenLayer {
     let last: KitchenState | undefined;
     // Assume held until seen released: the press that opened the doors.
     let padWasDown = true;
 
     const publish = (): void => {
-        const step = coach.current;
+        const step = source.current;
         if (!step) {
             store.clear();
             return;
         }
-        store.show(
-            {
-                step,
-                key: coachKey(step),
-                params: { interact: verbGlyph(context, 'interact'), work: verbGlyph(context, 'work') },
-            },
-            dismiss,
-        );
+        store.show({ step, ...source.line(step) }, dismiss);
     };
     const dismiss = (): void => {
-        coach.dismiss();
+        source.dismiss();
         publish();
     };
     const onInteractKey = (event?: KeyboardEvent): void => {
-        if (event?.repeat || context.inputCaptured() || !coach.current) return;
+        if (event?.repeat || context.inputCaptured() || !source.current) return;
         dismiss();
     };
     const keyboard = context.scene.input.keyboard;
@@ -59,11 +91,12 @@ export function createTutorialLayer(context: KitchenLayerContext, store: Restaur
         render(state) {
             if (state !== last) {
                 last = state;
-                const before = coach.current;
-                if (coach.update(state, context.grid, context.self) !== before) publish();
+                const before = source.current;
+                source.update(state);
+                if (source.current !== before) publish();
             }
             const padDown = readKitchenPad(activeGamepad()).interact;
-            if (padDown && !padWasDown && coach.current && !context.inputCaptured()) dismiss();
+            if (padDown && !padWasDown && source.current && !context.inputCaptured()) dismiss();
             padWasDown = padDown;
         },
         destroy() {

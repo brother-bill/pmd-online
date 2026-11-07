@@ -23,6 +23,7 @@ import {
     holdFarsightSpecs,
     readWithLeaderDamageNumber,
 } from '../helpers/readable-text';
+import { waitForSceneRevealed } from '../helpers/scene-reveal';
 import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
 
 /**
@@ -300,9 +301,9 @@ const GOLD = 'rgb(255, 215, 106)';
 /**
  * The dungeon HUD keeps the chat's corner clear (layout B of #3114): no HUD
  * box, a region of the overlay or one of the pieces in it, overlaps the
- * button that opens the chat. Since #3112 that button rests in the HUD dock
- * (app-hud-dock), and inside app-chat-widget only when the player parked
- * the log somewhere, so both places are read. Polled until the floor's HUD
+ * footer that opens the chat. Since #3112 the panel rests in the HUD dock
+ * (app-hud-dock), and inside app-chat-widget only while a touch screen's
+ * composer is open, so both places are read. Polled until the floor's HUD
  * and the button have both laid out, then held to no overlap at all.
  *
  * Doc 69 (H1-H10, round 2 of 2026-11-04): the leader block (the status
@@ -335,12 +336,12 @@ async function expectHudClearOfChat(page: Page, where: string, pieces: readonly 
                         const r = el?.getBoundingClientRect();
                         return r && r.width > 0 && r.height > 0 ? r : null;
                     };
-                    // On a floor the way into chat is the log panel's own
-                    // footer, the chat input (2026-11-03); the pill-shaped
-                    // button is the town's resting form.
+                    // The way into chat is the log panel's own footer, the
+                    // chat input, in every scene (2026-11-03 on a floor,
+                    // 2026-11-06 everywhere).
                     const chat = box(
                         document.querySelector(
-                            'app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row, app-hud-dock .dungeon-chat-open, app-chat-widget .dungeon-chat-open',
+                            'app-hud-dock .chat-panel.in-dungeon .input-row, app-chat-widget .chat-panel.in-dungeon .input-row',
                         ),
                     );
                     if (!chat) return 'no chat button on the floor';
@@ -470,11 +471,9 @@ test.describe('desktop, 2560x1440', () => {
         );
         await waitForPlayerControl(page);
         const dock = page.locator('app-hud-dock');
-        // The chat's resting form is the bare pill until a line exists, then
-        // the resting transcript (chat-widget's surface). The shared page
-        // keeps lines an earlier spec said, so either may be the one here.
-        // (A floor's log panel is never the house's form.)
-        await expect(dock.locator('.chat-pill, .chat-panel.in-dock')).toBeVisible();
+        // The chat rests as the one log panel in every scene (owner
+        // 2026-11-06), with its footer, the chat input, always drawn.
+        await expect(dock.locator('.chat-panel.in-dock .input-row')).toBeVisible();
         await expect(dock.getByRole('button', { name: /Decorate/ })).toBeVisible();
         await expect(dock.getByRole('button', { name: /Residents/ })).toBeVisible();
 
@@ -592,17 +591,41 @@ async function measureWorldText(
     line: string,
 ): Promise<void> {
     expectRealDpr(await settledGrid(page, dpr), viewport, dpr);
+    // `waitForChatLayer` is earlier than the reveal: a cold boot (every DPR
+    // case but 1) could send its line while the camera was still at alpha
+    // 0, and then no frame drew any text before the bubble expired.
+    await waitForSceneRevealed(page, `dpr ${dpr}, the square`);
     // Capture in the page on rendered frames. A round trip through CDP can
     // miss the entire resting lifetime of a bubble on a busy software renderer.
+    //
+    // Bounded by the bubble's own lifetime, not a wall clock. The pop-in it
+    // waits out is 120ms of GAME time, and this case runs a second browser
+    // beside the worker's shared page, so on a loaded runner a frame can
+    // take over a second and the game clock is held to 16.7ms a frame
+    // (`game-clock.ts`). A 5s deadline was shorter than that. The bubble
+    // lives at least `chatBubbleMinMs` of the same clock, so while it is
+    // still up, the frame that draws it at rest is still coming.
     const report = await page.evaluate(async text => {
         const api = (window as any).__pmdTestApi;
+        const bubbleUp = (): boolean =>
+            (api.chatBubbles() as { speakerId: string; text: string }[]).some(
+                bubble => bubble.speakerId === 'self' && bubble.text === text,
+            );
         if (!api.sendChat(text)) throw new Error('Chat probe was refused');
-        const deadline = performance.now() + 5_000;
-        while (performance.now() < deadline) {
+        // The bubble goes up in the same task as the send, or not at all
+        // (no visible walker to hang it on).
+        if (!bubbleUp()) throw new Error('The chat line was accepted, but no bubble went up over the walker');
+        let frames = 0;
+        while (bubbleUp()) {
             const frame = await api.worldTextPixelGrid() as GridReport | null;
-            if (frame?.texts.some(label => label.text === text && label.resting)) return frame;
+            frames++;
+            const resting = frame?.texts.filter(label => label.resting) ?? [];
+            // At rest, and beside at least one square label in the same frame.
+            if (resting.some(label => label.text === text) && resting.length > 1) return frame!;
         }
-        throw new Error('No rendered frame contained the resting chat bubble');
+        throw new Error(
+            `The bubble expired after ${frames} rendered frames, none drawing it at rest beside a square label`,
+        );
     }, line);
     expectRealDpr(report, viewport, dpr);
     // Printed for the PR table: these are the measured numbers.

@@ -46,6 +46,7 @@ import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/spr
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
+import { PhaserLoopPark } from '../../../shared/lib/rendering/phaser-park';
 import { AppEvents } from '../../../shared/events';
 import { mountSceneChat } from '../../../shared/lib/chat/scene-chat-layer';
 import type { SceneChatBody, SceneChatLayer } from '../../../shared/lib/chat/scene-chat-layer';
@@ -56,6 +57,7 @@ import { StorySayService } from '../../services/dialog/story-say.service';
 import { StoryStateService } from '../../services/story/story-state.service';
 import { InputDeviceService } from '../../services/input/input-device.service';
 import { MusicService } from '../../services/music/music.service';
+import { RhythmEffectsService } from '../../services/rhythm/rhythm-effects.service';
 import { RhythmService } from '../../services/rhythm/rhythm.service';
 import { SaveService } from '../../services/save/save.service';
 import { BaseScene } from '../base/base.scene';
@@ -72,6 +74,8 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { runDisplayName } from '../../../shared/config/run-display-name';
+import { dir8ToHeading } from '../../../shared/lib/dungeon/heading';
+import { townPose } from '../../../shared/lib/multiplayer/presence-pose';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { TownRunFollow, claimRunStartSlot } from '../district/town-run-follow';
 import type { PeerPresence } from '../../services/party/party-session.service';
@@ -433,6 +437,14 @@ export class ClubScene extends BaseScene {
     private releaseRunStart?: () => void;
     /** Releases `RhythmService.setFloorCompany` — who the results' Again sees here. */
     private releaseFloorCompany?: () => void;
+    private readonly effects = inject(RhythmEffectsService);
+    /**
+     * The room drawn one frame in `lowEffectsClubDrawEvery` while a song
+     * runs over it on the low-effects path (`followDrawRate`). Made on first
+     * use, like every other per-visit hold here.
+     */
+    private drawRate?: PhaserLoopPark;
+    private drawThrottled = false;
     /** The room's Follow / Stay prompt (doc 50 §7a.5), made on first use. */
     private runFollow?: TownRunFollow;
 
@@ -667,6 +679,7 @@ export class ClubScene extends BaseScene {
             }
             this.lastPhase = phase;
         }
+        this.followDrawRate();
 
         this.updatePrompts();
         this.updateStarLobby();
@@ -679,8 +692,29 @@ export class ClubScene extends BaseScene {
         }
     }
 
+    /**
+     * While a song runs on the low-effects path (a phone, or a Low video
+     * verdict: `RhythmEffectsService`), the room is backdrop behind the
+     * highway, and its six additive cones over a full-screen floor were what
+     * made the owner's phone hot (2026-11-06). So it is drawn one frame in
+     * `lowEffectsClubDrawEvery` (20 a second at 60 Hz) and still SIMULATED
+     * every frame: presence, the ghosts, the music hand-back above and the
+     * pad all keep the frame rate. Nothing judged reads the canvas. A desktop
+     * keeps every frame.
+     */
+    private followDrawRate(): void {
+        const throttle = this.rhythm.running() && this.effects.low();
+        if (throttle === this.drawThrottled) return;
+        this.drawThrottled = throttle;
+        this.drawRate ??= new PhaserLoopPark();
+        if (throttle) this.drawRate.throttle(this.game, BALANCE.stadiumRender.lowEffectsClubDrawEvery);
+        else this.drawRate.wake();
+    }
+
     protected override onShutdown(): void {
         ++this.clubVisitId;
+        this.drawRate?.wake();
+        this.drawThrottled = false;
         for (const timer of this.danceTimers) timer.remove();
         this.danceTimers = [];
         for (const entry of this.reflections) this.destroyReflection(entry);
@@ -1714,12 +1748,10 @@ export class ClubScene extends BaseScene {
         if (!this.session.hasCompany()) return;
         this.session.updateLocalStatus({
             location: 'club',
-            x: Math.round(CLUB_WALK.spawnX),
-            y: Math.round(CLUB_WALK.spawnY),
-            // The facing the walker actually spawns at (`buildPlayer`) — a
-            // peer's ghost is idled at `dir` the frame it spawns now, and an
-            // `up` facing hides both hats and the pendant.
-            dir: 'down',
+            // The facing the walker actually spawns at (`buildPlayer`), down
+            // (heading 0) — a peer's ghost is idled at it the frame it spawns
+            // now, and an `up` facing hides both hats and the pendant.
+            ...townPose(CLUB_WALK.spawnX, CLUB_WALK.spawnY, dir8ToHeading('down')),
             mv: 0,
         });
     }
@@ -1749,9 +1781,8 @@ export class ClubScene extends BaseScene {
         if (!sprite) return;
         this.session.updateLocalStatus({
             location: 'club',
-            x: Math.round(sprite.x),
-            y: Math.round(sprite.y),
-            dir: this.player!.direction,
+            // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
+            ...townPose(sprite.x, sprite.y, this.player!.heading),
             mv: this.player!.isMoving ? 1 : 0,
         });
     }

@@ -1,0 +1,653 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { AssetService } from '../../../../../core/services/asset.service';
+import { PATIENCE_SIGNALS } from '../../../../../core/scenes/restaurant/fx/fx-cues';
+import { CAFE_UI_PATH } from '../../../../config/restaurant/cafe-furniture';
+import { RestaurantTutorialCoachComponent } from '../tutorial-coach/restaurant-tutorial-coach.component';
+import { HUD_STAGE_ICONS, hudChefs, hudClock, hudRun, hudScore, hudTickets } from './restaurant-hud.model';
+import type { HudText, HudTicket } from './restaurant-hud.model';
+import { RestaurantHudStore } from './restaurant-hud.store';
+
+/** The bar's height in CSS px — `COMPACT_BAR_CSS_PX` in `cafe-camera.ts` keeps the chef under it. */
+export const COMPACT_HUD_BAR_PX = 56;
+
+/**
+ * The café's HUD on a phone (the owner, 2026-11-06: "will probably be hard
+ * to see most things, need to consolidate there"). Up while the café's
+ * camera is close (`RestaurantHudStore.compact`, set by `CafeCamera`); the
+ * design-space HUD steps aside for it.
+ *
+ * ONE bar over the top of the canvas, either way up — never in the deck's
+ * corners, where the stick and the face buttons are:
+ *
+ * - the clock and the day;
+ * - the orders as a strip of chips (`lib-game-scroll-strip`, a swipe or its
+ *   arrows when they overflow): each the dish's picture, a doneness badge
+ *   whose shape tells the band, and a patience ring with a face once the
+ *   customer is impatient. A tap opens that order's whole ticket under the
+ *   bar — the dish and doneness in words, the ingredients ticked, the
+ *   stations with the next boxed and named, the seconds left — and a second
+ *   tap (or Escape) closes it. Each chip's accessible name says it all;
+ * - the takings;
+ * - **Glance**: the close camera shows the whole room while it is pressed in;
+ * - the coffee-cup menu, the solo pause's (§12).
+ *
+ * The other chefs fold into one row of avatars under the bar's end (their
+ * initial and what they hold), only when there are others.
+ *
+ * A canvas SIBLING (`phaser-game.component.html`, inside the canvas box):
+ * one font size magnified off `--ui-magnification` on the host, every other
+ * length in `em` off it, tap targets a real 44 px.
+ */
+@Component({
+    selector: 'app-restaurant-compact-hud',
+    standalone: true,
+    imports: [LibGameButtonDirective, LibGameScrollStripComponent, LibIconComponent, RestaurantTutorialCoachComponent],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.up]': 'shown()',
+        '[style.--cafe-chip]': 'frameUrl("hud_chip_frame")',
+        '[style.--cafe-ticket]': 'frameUrl("hud_ticket_frame")',
+    },
+    template: `
+        @if (shown()) {
+            <section class="compact" [attr.aria-label]="t({ key: 'story.restaurant.hud.label' })">
+                <div class="bar">
+                    @if (clock().phase !== 'other') {
+                        <p
+                            class="clock"
+                            [class.urgent]="clock().urgent"
+                            role="timer"
+                            [attr.aria-label]="t({ key: 'story.restaurant.hud.clockLabel', params: { seconds: clock().seconds } })"
+                        >
+                            {{ clock().text }}
+                        </p>
+                    }
+                    @if (run(); as r) {
+                        <p class="day" [class.danger]="r.danger">
+                            {{ t({ key: 'story.restaurant.hud.dayNumber', params: { day: r.day } }) }}
+                            <span class="lost">{{ r.lost }}/{{ r.limit }}</span>
+                        </p>
+                    }
+                    <lib-game-scroll-strip
+                        class="orders"
+                        [attr.aria-label]="t({ key: 'story.restaurant.hud.orders' })"
+                        [prevLabel]="t({ key: 'scroll_strip.back' })"
+                        [nextLabel]="t({ key: 'scroll_strip.on' })"
+                    >
+                        @for (ticket of tickets(); track ticket.id) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="order"
+                                [class.impatient]="ticket.stage === 1"
+                                [class.cross]="ticket.stage === 2"
+                                [attr.aria-expanded]="open() === ticket.id"
+                                aria-controls="cafe-compact-ticket"
+                                [attr.aria-label]="ticketLabel(ticket)"
+                                (click)="toggle(ticket.id)"
+                                (keydown.escape)="open.set(null)"
+                            >
+                                <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
+                                    <circle class="ring-track" cx="22" cy="22" r="19" />
+                                    <circle class="ring-fill" cx="22" cy="22" r="19" [attr.stroke-dasharray]="ringDash(ticket.patience)" />
+                                </svg>
+                                @if (ticket.icon; as icon) {
+                                    <img class="dish" [src]="asset(icon)" alt="" />
+                                }
+                                <span class="table" aria-hidden="true">{{ ticket.table }}</span>
+                                @if (ticket.done; as done) {
+                                    <svg class="done" viewBox="0 0 16 16" aria-hidden="true">
+                                        <circle class="done-disc" cx="8" cy="8" r="7" />
+                                        <path [attr.d]="done.icon" [style.fill]="done.colour" />
+                                    </svg>
+                                }
+                                @if (ticket.stage > 0) {
+                                    <img class="face" [src]="ui(faceIcons[ticket.stage])" alt="" />
+                                }
+                            </button>
+                        } @empty {
+                            <span class="none">{{ t({ key: 'story.restaurant.hud.noOrders' }) }}</span>
+                        }
+                    </lib-game-scroll-strip>
+                    <p class="coins">
+                        <img [src]="ui('hud_icon_coin')" alt="" />
+                        <span class="sr-only">{{ t({ key: 'story.restaurant.hud.takings' }) }}</span>
+                        {{ score().takings }}
+                    </p>
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="ghost"
+                        class="tool"
+                        [attr.aria-pressed]="glance()"
+                        [attr.aria-label]="t({ key: 'story.restaurant.hud.glance' })"
+                        [attr.title]="t({ key: 'story.restaurant.hud.glance' })"
+                        (click)="toggleGlance()"
+                    >
+                        <lib-icon name="visibility" />
+                    </button>
+                    @if (pausable()) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="ghost"
+                            class="tool menu"
+                            [attr.aria-label]="t({ key: 'story.restaurant.hud.menu' })"
+                            [attr.title]="t({ key: 'story.restaurant.hud.menu' })"
+                            (click)="openMenu()"
+                        >
+                            <img [src]="ui('hud_button_menu')" alt="" />
+                        </button>
+                    }
+                </div>
+
+                @if (others().length > 0) {
+                    <ul class="avatars" [attr.aria-label]="t({ key: 'story.restaurant.hud.chefs' })">
+                        @for (chef of others(); track chef.index) {
+                            <li [class.parked]="chef.parked" [attr.title]="chef.name">
+                                <span class="initial" aria-hidden="true">{{ chef.name.slice(0, 1) }}</span>
+                                <span class="sr-only">{{ chef.name }}{{ chef.held ? ': ' + t(chef.held) : '' }}</span>
+                                @if (chef.heldIcon; as icon) {
+                                    <img [src]="asset(icon)" alt="" />
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <!-- The station the chef faces, and what a press does there: on a
+                     phone the bar says it, rather than a label over the art
+                     (#1341's review: "Plate rack" over "Plates", "Juice press"
+                     over the chef). Stands aside while a ticket is open. -->
+                @if (facing(); as name) {
+                    @if (!openTicket()) {
+                        <p class="facing" [class.beside-avatars]="others().length > 0">
+                            <span class="facing-name">{{ name }}</span>
+                            @if (facingPrompt(); as prompt) {
+                                <span class="facing-prompt">{{ prompt }}</span>
+                            }
+                        </p>
+                    }
+                }
+
+                @if (openTicket(); as ticket) {
+                    <div id="cafe-compact-ticket" class="ticket" role="region" [attr.aria-label]="ticketLabel(ticket)">
+                        <p class="ticket-dish">
+                            <span class="ticket-table">{{ t({ key: 'story.restaurant.hud.tableShort', params: { table: ticket.table } }) }}</span>
+                            {{ t(ticket.dish) }}
+                            @if (ticket.done; as done) {
+                                <span class="word">· {{ t(done.word) }}</span>
+                            }
+                        </p>
+                        <ul class="steps">
+                            @for (step of ticket.steps; track $index) {
+                                <li [class.done]="step.done">
+                                    @if (step.icon; as icon) {
+                                        <img [src]="asset(icon)" [class.chopped]="step.chopped" alt="" />
+                                    }
+                                    <span>{{ t(step.label) }}</span>
+                                    @if (step.done) {
+                                        <img class="tick" [src]="ui('hud_icon_tick')" alt="" />
+                                    }
+                                </li>
+                            }
+                        </ul>
+                        <ol class="chain">
+                            @for (step of ticket.chain; track step.stage) {
+                                <li [class.done]="step.state === 'done'" [class.next]="step.state === 'next'">
+                                    <img [src]="asset(stageIcons[step.stage])" alt="" />
+                                    @if (step.state === 'next') {
+                                        <span>{{ t(step.label) }}</span>
+                                    }
+                                </li>
+                            }
+                        </ol>
+                        <p class="patience">
+                            <span class="track"><span class="fill" [style.width.%]="ticket.patience"></span></span>
+                            {{ ticket.seconds }}s · {{ t({ key: patience[ticket.stage].word }) }}
+                        </p>
+                    </div>
+                }
+
+                <div class="notices">
+                    @if (clock().phase === 'lastOrders') {
+                        <p class="banner">{{ t({ key: 'story.restaurant.hud.lastOrders' }) }}</p>
+                    }
+                    <app-restaurant-tutorial-coach />
+                </div>
+                @if (clock().phase === 'countdown') {
+                    <p class="countdown" aria-hidden="true">{{ clock().text }}</p>
+                }
+            </section>
+        }
+    `,
+    styles: [
+        `
+            /* A canvas sibling: one font size off --ui-magnification, the
+               rest in em off it (ui-scale.config.ts). Real px only for the
+               44px tap floor and the safe-area insets. */
+            :host {
+                position: absolute;
+                inset: 0;
+                display: block;
+                pointer-events: none;
+                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                line-height: 1.15;
+                color: #282018;
+                image-rendering: pixelated;
+                -webkit-font-smoothing: none;
+                z-index: 2;
+            }
+            img {
+                image-rendering: pixelated;
+            }
+            .sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
+            p {
+                margin: 0;
+            }
+            .bar {
+                box-sizing: border-box;
+                display: flex;
+                align-items: center;
+                gap: 0.35em;
+                height: 56px;
+                padding: 0 calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
+                border-bottom: 8px solid #583818;
+                border-image: var(--cafe-chip) 4 fill / 8px / 0 stretch;
+                background: #f8f0c8;
+                background-clip: padding-box;
+                pointer-events: auto;
+            }
+            .clock {
+                flex: none;
+                font-size: 1.35em;
+                min-width: 2.6em;
+                text-align: center;
+            }
+            .clock.urgent {
+                color: #a83830;
+                text-decoration: underline;
+            }
+            .day {
+                flex: none;
+                padding: 0.1em 0.45em;
+                background: #d85848;
+                color: #f8f0c8;
+                border: 2px solid #282018;
+                white-space: nowrap;
+            }
+            .day .lost {
+                font-size: 0.8em;
+            }
+            .day.danger .lost {
+                text-decoration: underline;
+            }
+            .orders {
+                flex: 1 1 0;
+                min-width: 0;
+                height: 48px;
+                --lib-game-scroll-strip-gap: 4px;
+                --lib-game-scroll-strip-arrow-width: 28px;
+            }
+            .order {
+                position: relative;
+                width: 48px;
+                height: 48px;
+                min-height: 48px;
+                padding: 0;
+                flex: none;
+            }
+            .ring {
+                position: absolute;
+                inset: 2px;
+                width: 44px;
+                height: 44px;
+                transform: rotate(-90deg);
+            }
+            .ring-track {
+                fill: #f8f0c8;
+                stroke: #c8b078;
+                stroke-width: 4;
+            }
+            .ring-fill {
+                fill: none;
+                stroke: #58b858;
+                stroke-width: 4;
+            }
+            .order.impatient .ring-fill {
+                stroke: #e8b030;
+            }
+            .order.cross .ring-fill {
+                stroke: #d85848;
+            }
+            .order .dish {
+                position: absolute;
+                left: 10px;
+                top: 10px;
+                width: 28px;
+                height: 28px;
+            }
+            /* Inside the chip's box: the strip scrolls sideways, so it clips
+               anything past its own height, and a badge lifted 2px above
+               the chip was cut to a sliver over every order (#1341's review). */
+            .order .table {
+                position: absolute;
+                left: 0;
+                top: 0;
+                font-size: 0.75em;
+                padding: 0 2px;
+                background: #282018;
+                color: #f8f0c8;
+            }
+            .order .done {
+                position: absolute;
+                right: 0;
+                bottom: 0;
+                width: 18px;
+                height: 18px;
+            }
+            .done-disc {
+                fill: #282018;
+                stroke: #f8f0c8;
+                stroke-width: 1.5;
+            }
+            .order .face {
+                position: absolute;
+                left: 0;
+                bottom: 0;
+                width: 18px;
+                height: 18px;
+            }
+            .none {
+                font-size: 0.8em;
+                align-self: center;
+            }
+            .coins {
+                flex: none;
+                display: flex;
+                align-items: center;
+                gap: 0.2em;
+            }
+            .coins img {
+                width: 18px;
+                height: 18px;
+            }
+            .tool {
+                flex: none;
+                width: 44px;
+                height: 44px;
+                min-height: 44px;
+                padding: 0;
+            }
+            .menu img {
+                width: 40px;
+                height: 40px;
+            }
+            .avatars {
+                position: absolute;
+                top: 60px;
+                right: calc(6px + env(safe-area-inset-right));
+                display: flex;
+                gap: 4px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+            .avatars li {
+                display: flex;
+                align-items: center;
+                gap: 2px;
+                padding: 2px 6px;
+                background: #f8f0c8;
+                border: 2px solid #282018;
+            }
+            .avatars li.parked {
+                opacity: 0.7;
+            }
+            .avatars img {
+                width: 18px;
+                height: 18px;
+            }
+            .facing {
+                position: absolute;
+                top: 60px;
+                left: calc(6px + env(safe-area-inset-left));
+                box-sizing: border-box;
+                max-width: calc(100% - 12px);
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0 0.5em;
+                padding: 0.1em 0.5em;
+                background: #f8f0c8;
+                border: 2px solid #282018;
+            }
+            .facing.beside-avatars {
+                max-width: 55%;
+            }
+            .facing-prompt {
+                color: #583818;
+            }
+            .ticket {
+                position: absolute;
+                top: 60px;
+                left: calc(6px + env(safe-area-inset-left));
+                box-sizing: border-box;
+                width: min(22em, calc(100% - 12px));
+                max-height: calc(100% - 64px);
+                overflow-y: auto;
+                display: grid;
+                gap: 0.3em;
+                padding: 0 0.3em;
+                border-style: solid;
+                border-color: #d85848 #282018 #282018;
+                border-width: 14px 6px 8px;
+                border-image: var(--cafe-ticket) 7 3 4 3 fill / 14px 6px 8px / 0 round;
+                background: #f8f0c8;
+                background-clip: padding-box;
+                pointer-events: auto;
+                font-size: 0.85em;
+            }
+            .ticket-table {
+                padding: 0 0.3em;
+                background: #282018;
+                color: #f8f0c8;
+            }
+            .steps,
+            .chain {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.25em 0.6em;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+            .steps li,
+            .chain li {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                gap: 0.2em;
+            }
+            .steps img {
+                width: 24px;
+                height: 24px;
+            }
+            .steps img.chopped {
+                background: #f0d898;
+            }
+            .steps .tick {
+                width: 14px;
+                height: 14px;
+            }
+            .chain img {
+                width: 18px;
+                height: 18px;
+            }
+            .chain li:not(.done, .next) img {
+                opacity: 0.55;
+            }
+            .chain li.next {
+                padding: 0 0.2em;
+                border: 2px solid #a83830;
+                background: #f0d898;
+            }
+            .patience {
+                display: flex;
+                align-items: center;
+                gap: 0.4em;
+            }
+            .track {
+                flex: 1;
+                height: 8px;
+                border: 2px solid #282018;
+                background: #f0d898;
+            }
+            .fill {
+                display: block;
+                height: 100%;
+                background: #58b858;
+            }
+            .notices {
+                position: absolute;
+                left: 50%;
+                bottom: calc(6px + env(safe-area-inset-bottom));
+                transform: translateX(-50%);
+                width: max-content;
+                max-width: calc(100% - 12px);
+                display: grid;
+                justify-items: center;
+                gap: 4px;
+            }
+            .banner {
+                padding: 0.1em 0.6em;
+                background: #d85848;
+                color: #f8f0c8;
+                border: 2px solid #282018;
+                box-shadow: inset 0 0 0 2px #e8b030;
+            }
+            .countdown {
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                font-size: 3em;
+                color: #f8f0c8;
+                text-shadow:
+                    3px 3px 0 #282018,
+                    -2px -2px 0 #282018,
+                    2px -2px 0 #282018,
+                    -2px 2px 0 #282018;
+            }
+        `,
+    ],
+})
+export class RestaurantCompactHudComponent {
+    private readonly store = inject(RestaurantHudStore);
+    private readonly trans = inject(TranslationService);
+    private readonly assets = inject(AssetService);
+
+    protected readonly patience = PATIENCE_SIGNALS;
+    protected readonly faceIcons = ['hud_icon_happy', 'hud_icon_okay', 'hud_icon_cross'] as const;
+    protected readonly stageIcons = HUD_STAGE_ICONS;
+    protected readonly glance = this.store.glance;
+    protected readonly facing = this.store.facing;
+    protected readonly facingPrompt = this.store.facingPrompt;
+    /** The ticket open under the bar, by order id. */
+    protected readonly open = signal<number | null>(null);
+
+    protected readonly shown = computed(() => this.store.compact() && this.store.feed() !== null);
+    protected readonly pausable = computed(() => this.store.feed()?.pausable === true);
+    protected readonly clock = computed(() => {
+        const feed = this.store.feed();
+        return feed ? hudClock(feed.state) : { text: '', phase: 'other' as const, urgent: false, seconds: 0 };
+    });
+    protected readonly score = computed(() => {
+        const feed = this.store.feed();
+        return feed ? hudScore(feed.state) : { takings: 0, tips: 0, combo: '×1.0', served: 0 };
+    });
+    protected readonly run = computed(() => {
+        const feed = this.store.feed();
+        return feed ? hudRun(feed.state) : null;
+    });
+    protected readonly tickets = computed(() => {
+        const feed = this.store.feed();
+        return feed ? hudTickets(feed.state, feed.tables) : [];
+    });
+    protected readonly openTicket = computed(() => this.tickets().find(ticket => ticket.id === this.open()) ?? null);
+    protected readonly others = computed(() => {
+        const feed = this.store.feed();
+        return feed ? hudChefs(feed).filter(chef => !chef.self) : [];
+    });
+
+    constructor() {
+        // The deck's HUD dock sits under the bar while it is up (hud-dock reads the reserve on a phone on its side).
+        effect(() => {
+            const root = document.documentElement.style;
+            if (this.shown()) root.setProperty('--pmd-hud-top-reserve', `${COMPACT_HUD_BAR_PX}px`);
+            else root.removeProperty('--pmd-hud-top-reserve');
+        });
+        inject(DestroyRef).onDestroy(() => document.documentElement.style.removeProperty('--pmd-hud-top-reserve'));
+    }
+
+    /** The patience ring's dash: `patience`% of the circle (r 19). */
+    protected ringDash(patience: number): string {
+        const length = 2 * Math.PI * 19;
+        return `${(length * patience) / 100} ${length}`;
+    }
+
+    protected toggle(id: number): void {
+        this.open.update(open => (open === id ? null : id));
+    }
+
+    protected toggleGlance(): void {
+        this.store.toggleGlance();
+    }
+
+    protected openMenu(): void {
+        this.store.requestMenu();
+    }
+
+    protected ticketLabel(ticket: HudTicket): string {
+        return this.t({
+            key: 'story.restaurant.hud.ticketLabel',
+            params: {
+                table: ticket.table,
+                dish: ticket.done
+                    ? this.t({ key: 'story.restaurant.hud.dishDone', params: { dish: this.t(ticket.dish), done: this.t(ticket.done.word) } })
+                    : this.t(ticket.dish),
+                next: this.t(ticket.next),
+                seconds: ticket.seconds,
+                mood: this.t({ key: PATIENCE_SIGNALS[ticket.stage].word }),
+            },
+        });
+    }
+
+    protected asset(path: string): string {
+        return this.assets.getAssetUrl(path);
+    }
+
+    protected ui(name: string): string {
+        return this.assets.getAssetUrl(`${CAFE_UI_PATH}/${name}.png`);
+    }
+
+    protected frameUrl(name: string): string {
+        return `url("${this.ui(name)}")`;
+    }
+
+    protected t(text: HudText): string {
+        const value = this.trans.instant(text.key, text.params);
+        return typeof value === 'string' ? value : text.key;
+    }
+}

@@ -939,70 +939,151 @@ describe('teammate friendly fire (confusion / room-wide moves)', () => {
     });
 });
 
-describe('teammate pass-through swap (doc 10 §4, PMD swap rule)', () => {
-    it('stepping into a teammate emits a paired swap instead of a rejection', () => {
-        const host = new FloorHost(2);
-        let state = seedState(); // HOST at 5,5 — PEER at 6,5
-        const events = host.validate(state, HOST, {
-            kind: 'move',
-            to: { x: 6, y: 5 },
-            roomIndex: 0,
-            swap: true,
-        });
-        const kinds = events.map(e => e.body.kind);
-        expect(kinds).not.toContain('moveRejected');
-        const moves = events.filter(e => e.body.kind === 'peerMoved');
-        expect(moves).toHaveLength(2);
-        expect(moves[0].body).toMatchObject({ peerId: HOST, to: { x: 6, y: 5 } });
-        expect(moves[1].body).toMatchObject({ peerId: PEER, to: { x: 5, y: 5 }, free: true });
+describe('teammate swap is mutual (doc 10 §3.1, owner 2026-11-06)', () => {
+    // HOST stands at 5,5 and PEER at 6,5 — neighbours.
+    const hostIntoPeer = { kind: 'move', to: { x: 6, y: 5 }, roomIndex: 0, swapOffer: true } as const;
+    const peerIntoHost = { kind: 'move', to: { x: 5, y: 5 }, roomIndex: 0, swapOffer: true } as const;
 
-        for (const event of events) state = applyEvent(state, event);
-        expect(state.peers[HOST].pos).toEqual({ x: 6, y: 5 });
-        expect(state.peers[PEER].pos).toEqual({ x: 5, y: 5 });
+    function run(host: FloorHost, state: FloorSimState, from: string, intent: Parameters<FloorHost['validate']>[2]) {
+        const events = host.validate(state, from, intent);
+        return { events, state: events.reduce(applyEvent, state) };
+    }
+
+    it('a one-sided walk into a teammate is a bump: no event, no step, no turn spent', () => {
+        const host = new FloorHost(2);
+        const before = seedCombat(seedState());
+        const { events, state } = run(host, before, HOST, hostIntoPeer);
+        expect(events).toEqual([]);
+        expect(state.peers[HOST]).toEqual(before.peers[HOST]);
+        expect(state.peers[PEER]).toEqual(before.peers[PEER]);
+        expect(roundLaggards(state)).toEqual([HOST, PEER]);
     });
 
-    it('the free reposition never charges the swapped teammate, even in combat', () => {
+    it('both walking into each other in one round is the swap, and it spends BOTH turns', () => {
         const host = new FloorHost(2);
-        // Enemy adjacent to BOTH peers: danger-scoped spending is live
         let state = seedCombat(seedState());
-        const spentBefore = state.peers[PEER].spent;
-        const events = host.validate(state, HOST, {
-            kind: 'move',
-            to: { x: 6, y: 5 },
-            roomIndex: 0,
-            swap: true,
-        });
-        for (const event of events) state = applyEvent(state, event);
-        expect(state.peers[PEER].spent).toBe(spentBefore);
-        expect(state.peers[HOST].spent).toBeGreaterThan(0);
+        state = run(host, state, HOST, hostIntoPeer).state;
+        const { events, state: after } = run(host, state, PEER, peerIntoHost);
+
+        const moves = events.filter(e => e.body.kind === 'peerMoved').map(e => e.body);
+        expect(moves).toEqual([
+            expect.objectContaining({ peerId: PEER, to: { x: 5, y: 5 }, swap: true }),
+            expect.objectContaining({ peerId: HOST, to: { x: 6, y: 5 }, swap: true }),
+        ]);
+        expect(moves.some(body => 'free' in body && body.free)).toBe(false);
+        expect(after.peers[HOST].pos).toEqual({ x: 6, y: 5 });
+        expect(after.peers[PEER].pos).toEqual({ x: 5, y: 5 });
+        // Both were the round's last laggards: the swap closes it
+        expect(events.at(-1)!.body).toEqual({ kind: 'roundAdvanced', round: 1 });
+        expect(after.round).toBe(1);
+    });
+
+    it('the swap spends each turn even when a third player still owes theirs', () => {
+        const host = new FloorHost(2);
+        let state = upsertPeer(seedCombat(seedState()), 'ccc-third', { x: 7, y: 5 }, 0);
+        state = run(host, state, HOST, hostIntoPeer).state;
+        state = run(host, state, PEER, peerIntoHost).state;
+        expect(state.round).toBe(0);
+        expect(state.peers[HOST].spent).toBe(1);
+        expect(state.peers[PEER].spent).toBe(1);
+        expect(roundLaggards(state)).toEqual(['ccc-third']);
+        // …so neither can act again this round: an attack is refused
+        expect(host.validate(state, HOST, { kind: 'wait' })).toEqual([]);
+    });
+
+    it('a mutual swap out of combat is two free steps, the same as two walks', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = run(host, state, HOST, hostIntoPeer).state;
+        state = run(host, state, PEER, peerIntoHost).state;
+        expect(state.peers[HOST].pos).toEqual({ x: 6, y: 5 });
+        expect(state.peers[PEER].pos).toEqual({ x: 5, y: 5 });
+        expect(state.peers[HOST].spent).toBe(0);
+        expect(state.peers[PEER].spent).toBe(0);
+    });
+
+    it('a swap against a player who already locked an action is blocked, and keeps no offer', () => {
+        const host = new FloorHost(2);
+        let state = upsertPeer(seedCombat(seedState()), 'ccc-third', { x: 7, y: 5 }, 0);
+        // PEER locks a wait first
+        state = run(host, state, PEER, { kind: 'wait' }).state;
+        const { events, state: after } = run(host, state, HOST, hostIntoPeer);
+        expect(events).toEqual([]);
+        expect(after.peers[HOST]).toEqual(state.peers[HOST]);
+        expect(after.peers[PEER].pos).toEqual({ x: 6, y: 5 });
+    });
+
+    it('an offer the offerer has since answered with another action is withdrawn', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = run(host, state, HOST, hostIntoPeer).state;
+        // HOST changes their mind and steps away (a free step out of combat)
+        state = run(host, state, HOST, { kind: 'move', to: { x: 4, y: 5 }, roomIndex: 0 }).state;
+        state = run(host, state, HOST, { kind: 'move', to: { x: 5, y: 5 }, roomIndex: 0 }).state;
+        // Back on the old tile, but the offer went with the first step
+        const { events } = run(host, state, PEER, peerIntoHost);
+        expect(events).toEqual([]);
+    });
+
+    it('an offer lasts one round: the walk back after the round turned over is a new bump', () => {
+        const host = new FloorHost(2);
+        let state = seedState();
+        state = run(host, state, HOST, hostIntoPeer).state;
+        // HOST stands still; PEER's two free steps (away and back) are the
+        // free-roam quota of a round, so the world turns over
+        state = run(host, state, PEER, { kind: 'move', to: { x: 7, y: 5 }, roomIndex: 0 }).state;
+        state = run(host, state, PEER, { kind: 'move', to: { x: 6, y: 5 }, roomIndex: 0 }).state;
+        expect(state.round).toBe(1);
+        // Same tiles as the offer, but a round later: a new bump, not a swap
+        expect(run(host, state, PEER, peerIntoHost).events).toEqual([]);
+    });
+
+    it('a step into a teammate is never a shove, whatever the intent claims', () => {
+        const host = new FloorHost(2);
+        const state = seedState();
+        // An older client that traded locally sends swap:true; a plain step
+        // is a same-tile race. Both roll the mover back.
+        for (const intent of [
+            { kind: 'move', to: { x: 6, y: 5 }, roomIndex: 0, swap: true },
+            { kind: 'move', to: { x: 6, y: 5 }, roomIndex: 0 },
+        ] as const) {
+            expect(host.validate(state, HOST, intent).map(e => e.body)).toEqual([
+                { kind: 'moveRejected', peerId: HOST, at: { x: 5, y: 5 }, reason: 'occupied' },
+            ]);
+        }
+    });
+
+    it('offers only stand between neighbours on one team', () => {
+        const host = new FloorHost(2);
+        // Not a neighbour: PEER two tiles off
+        let far = upsertPeer(seedState(), PEER, { x: 7, y: 5 }, 0);
+        far = run(host, far, HOST, { ...hostIntoPeer, to: { x: 7, y: 5 } }).state;
+        expect(run(host, far, PEER, { ...peerIntoHost }).events).toEqual([]);
+        // Nobody standing there
+        expect(run(new FloorHost(2), seedState(), HOST, { ...hostIntoPeer, to: { x: 5, y: 6 } }).events).toEqual([]);
     });
 
     it('swap events replay to identical hashes on independent sims', () => {
         const host = new FloorHost(2);
-        let authoritative = seedState();
+        let authoritative = seedCombat(seedState());
         const log: FloorEvent[] = [];
-        for (const event of host.validate(authoritative, HOST, {
-            kind: 'move',
-            to: { x: 6, y: 5 },
-            roomIndex: 0,
-            swap: true,
-        })) {
-            log.push(event);
-            authoritative = applyEvent(authoritative, event);
+        for (const [from, intent] of [[HOST, hostIntoPeer], [PEER, peerIntoHost]] as const) {
+            for (const event of host.validate(authoritative, from, intent)) {
+                log.push(event);
+                authoritative = applyEvent(authoritative, event);
+            }
         }
-        expect(floorStateHash(replay(log, seedState()))).toBe(floorStateHash(authoritative));
+        expect(log.length).toBeGreaterThan(0);
+        expect(floorStateHash(replay(log, seedCombat(seedState())))).toBe(floorStateHash(authoritative));
+        // …and the wire form survives the parse every client runs
+        expect(log.map(event => parseFloorEvent(event))).toEqual(log);
     });
 
     it('an unseeded mover still gets no events (no-origin edge)', () => {
         const host = new FloorHost(2);
         let state = initialFloorState(2, HOST);
         state = upsertPeer(state, PEER, { x: 6, y: 5 }, 0);
-        const events = host.validate(state, 'ghost-unknown', {
-            kind: 'move',
-            to: { x: 6, y: 5 },
-            roomIndex: 0,
-            swap: true,
-        });
+        const events = host.validate(state, 'ghost-unknown', hostIntoPeer);
         expect(events).toHaveLength(0);
     });
 });
@@ -1180,7 +1261,7 @@ describe('a defeated player leaves the board and leaves the round', () => {
         expect(state.peers[PEER].pos).toEqual({ x: 6, y: 5 });
     });
 
-    it('a live teammate on the tile is still a swap/rejection — the rule only sheds the DEAD', () => {
+    it('a live teammate on the tile is still a rejection — the rule only sheds the DEAD', () => {
         const host = new FloorHost(2);
         const state = seedCombat(seedState());
         expect(

@@ -8,7 +8,7 @@ import type { TickInput } from '../../../../shared/lib/kitchen/kitchen-protocol'
 import { kitchenSoundCues } from './kitchen-sound-cues';
 
 /**
- * The kitchen's nine sounds (doc 45 §5.4, #873): the stand-in table, and
+ * The kitchen's ten sounds (doc 45 §5.4, #873): the stand-in table, and
  * which of them the room makes between two states — off the real Diner, a
  * real press where one is cheap, a hand-edited next state where the machine
  * would take a service to get there.
@@ -44,10 +44,10 @@ const addItem = (s: KitchenState, item: Omit<KitchenItem, 'id'>): number => {
 const cues = (prev: KitchenState, next: KitchenState, self = 0) => kitchenSoundCues(grid(next), prev, next, self);
 
 describe('KITCHEN_SFX (the stand-in table)', () => {
-    it('names nine distinct sounds from the CDN’s battle rip, at the UI mix levels', () => {
+    it('names ten distinct sounds from the CDN’s battle rip, at the UI mix levels', () => {
         const rows = Object.values(KITCHEN_SFX);
-        expect(rows).toHaveLength(9);
-        expect(new Set(rows.map(row => row.key)).size).toBe(9);
+        expect(rows).toHaveLength(10);
+        expect(new Set(rows.map(row => row.key)).size).toBe(10);
         const levels: number[] = Object.values(UI_SFX_VOLUME);
         for (const row of rows) {
             expect(kitchenSfxPath(row.key)).toBe(`sound/battle/${row.key}.ogg`);
@@ -64,7 +64,7 @@ describe('KITCHEN_SFX (the stand-in table)', () => {
             path => `cdn/${path}`,
             key => key === KITCHEN_SFX.chop.key,
         );
-        expect(queued).toHaveLength(8);
+        expect(queued).toHaveLength(Object.keys(KITCHEN_SFX).length - 1);
         expect(queued.map(([key]) => key)).not.toContain(KITCHEN_SFX.chop.key);
         expect(queued).toContainEqual([KITCHEN_SFX.wash.key, `cdn/sound/battle/${KITCHEN_SFX.wash.key}.ogg`]);
     });
@@ -95,6 +95,24 @@ describe('kitchenSoundCues', () => {
         const panItem = next.items[next.cells[pan].holds[0]];
         panItem.contents = [addItem(next, { kind: 'ing', itemId: 'sitrus_berry', via: [], progress: 0 })];
         expect(cues(s, next)).toEqual(['sizzle']);
+    });
+
+    it('ticks as a steak crosses into each doneness band — and not while it sits inside one', () => {
+        const s = quiet();
+        const pan = grid(s).stationAt[at(8, 1)];
+        const panItem = s.items[s.cells[pan].holds[0]];
+        panItem.contents = [addItem(s, { kind: 'ing', itemId: 'steak', via: [], progress: 0 })];
+        const [rare, medium, well] = R.doneness['steak'].bandSeconds.map(sec => sec * R.tickHz);
+        const cooked = (progress: number) => {
+            const next = structuredClone(s);
+            next.items[panItem.id].progress = progress;
+            return next;
+        };
+        expect(cues(cooked(rare - 1), cooked(rare))).toEqual(['doneness']);
+        expect(cues(cooked(rare), cooked(rare + 1))).toEqual([]);
+        expect(cues(cooked(medium - 1), cooked(medium))).toEqual(['doneness']);
+        expect(cues(cooked(well - 1), cooked(well))).toEqual(['doneness']);
+        expect(cues(cooked(well), cooked(medium + 1 + (well - medium) / 2))).toEqual([]);
     });
 
     it('hears another chef’s knife and a held knife, but not this client’s own strokes (those sound on the press)', () => {

@@ -11,14 +11,26 @@
  *
  * The step graph a dish implies (crate → board → vessel → plate) is derived,
  * not declared: see `shared/lib/kitchen/kitchen-recipes.ts`.
+ *
+ * **Timed dishes** (owner 2026-11-06) are the café's simplest: ONE
+ * ingredient, straight from its crate into a pan, and nothing else — what it
+ * becomes is only how long it stays on the heat. Each has three doneness
+ * bands (`doneness`: a steak's rare, medium and well done) and burns past the
+ * last; a customer orders one band, and the ticket says which. The band
+ * times are `BALANCE.restaurant.doneness[id]`. Steak is the first (day 1
+ * cooks nothing else), Hotcakes the second, and a new simple dish is one more
+ * row of this shape: a pan, one ingredient, three band names and a row of
+ * seconds.
  */
+
+import { getItemDef } from './item-registry';
 
 /** Processes an ingredient goes through ON ITS OWN, before it meets a vessel. */
 export type IngredientProcess = 'chop';
 
 /** A single ingredient on the plate, or in a vessel. */
 export interface IngredientStep {
-    /** An `item-registry.ts` id. */
+    /** An `item-registry.ts` id, or a kitchen-only ingredient (`KITCHEN_INGREDIENTS`). */
     item: string;
     /** What happened to it, in order: `[]` raw, `['chop']` chopped. */
     via: readonly IngredientProcess[];
@@ -45,6 +57,39 @@ export interface DishDef {
     basePay: number;
     /** Café level that unlocks it (§1.5). */
     tier: 0 | 1 | 2 | 3;
+    /**
+     * A TIMED dish's three doneness bands, earliest first (the steak's
+     * `rare`, `medium`, `well`): each is a word, `story.restaurant.doneness.<band>`.
+     * Absent on a dish that is simply done or not.
+     */
+    doneness?: readonly [string, string, string];
+    /**
+     * No `Dish_*` icon exists on the CDN yet: the kitchen draws the dish
+     * itself and nothing asks for the file (a 404 per service otherwise).
+     * The steak and the hotcakes wait for the café art redo.
+     */
+    drawn?: true;
+}
+
+/**
+ * Ingredients that exist only in the kitchen — never a bag item, so they have
+ * no `item-registry.ts` row and no CDN texture: the kitchen draws them. The
+ * name is English, as a registry row's `name` is (the HUD's ticket steps and
+ * the crate's label read it the same way).
+ */
+export const KITCHEN_INGREDIENTS: Readonly<Record<string, { name: string }>> = {
+    steak: { name: 'Steak' },
+    batter: { name: 'Hotcake Batter' },
+};
+
+/** Is `item` one of the kitchen's own ingredients (no registry row)? */
+export function isKitchenIngredient(item: string): boolean {
+    return Object.prototype.hasOwnProperty.call(KITCHEN_INGREDIENTS, item);
+}
+
+/** An ingredient's name for a label: its registry row's, the kitchen's own, else the id. */
+export function ingredientName(item: string): string {
+    return getItemDef(item)?.name ?? (isKitchenIngredient(item) ? KITCHEN_INGREDIENTS[item].name : item);
 }
 
 export function isCookedStep(component: DishComponent): component is CookedStep {
@@ -54,8 +99,31 @@ export function isCookedStep(component: DishComponent): component is CookedStep 
 const raw = (item: string): IngredientStep => ({ item, via: [] });
 const chopped = (item: string): IngredientStep => ({ item, via: ['chop'] });
 
-/** The eleven launch dishes — every ingredient already in `item-registry.ts`. */
+/**
+ * The launch dishes — every ingredient already in `item-registry.ts` — and the
+ * timed pan dishes, whose ingredients are the kitchen's own.
+ */
 export const RECIPES: readonly DishDef[] = [
+    {
+        id: 'steak',
+        nameKey: 'story.restaurant.dish.steak',
+        served: 'plate',
+        components: [{ vessel: 'pan', of: [raw('steak')] }],
+        basePay: 40,
+        tier: 0,
+        doneness: ['rare', 'medium', 'well'],
+        drawn: true,
+    },
+    {
+        id: 'hotcakes',
+        nameKey: 'story.restaurant.dish.hotcakes',
+        served: 'plate',
+        components: [{ vessel: 'pan', of: [raw('batter')] }],
+        basePay: 35,
+        tier: 0,
+        doneness: ['fluffy', 'golden', 'crispy'],
+        drawn: true,
+    },
     {
         id: 'apple_slices',
         nameKey: 'story.restaurant.dish.apple_slices',
@@ -162,6 +230,11 @@ export function getDish(id: string): DishDef | undefined {
     return BY_ID.get(id);
 }
 
+/** Is this a timed dish (three doneness bands, `doneness`)? */
+export function isTimedDish(dish: DishDef | undefined): dish is DishDef & { doneness: readonly [string, string, string] } {
+    return dish?.doneness !== undefined;
+}
+
 /** Every ingredient a dish needs, flattened, in declaration order (repeats kept). */
 export function dishIngredients(dish: DishDef): IngredientStep[] {
     return dish.components.flatMap(component =>
@@ -170,12 +243,25 @@ export function dishIngredients(dish: DishDef): IngredientStep[] {
 }
 
 /**
+ * How many things a chef does to make the dish: one per ingredient fetched,
+ * one per process it goes through, one per vessel it cooks in. Apple Slices
+ * is 2, Sitrus Sizzle 3, Dream Juice 4, Oran Stew 5. The early days of a run
+ * order the simplest dishes on the menu first by it (`dayDishes`).
+ */
+export function dishSteps(dish: DishDef): number {
+    const vessels = dish.components.filter(isCookedStep).length;
+    return vessels + dishIngredients(dish).reduce((n, step) => n + 1 + step.via.length, 0);
+}
+
+/**
  * The dish's own icon as an `item/` texture key: `oran_stew` →
  * `Dish_Oran_Stew.None` (2026-10-04). It is a texture, not an item id —
  * before every dish had art, the ticket borrowed an ingredient's icon, so a
- * plate of Oran Stew and an Oran Berry were the same square.
+ * plate of Oran Stew and an Oran Berry were the same square. Null for a
+ * dish the kitchen draws itself (`drawn`).
  */
-export function dishTexture(dish: DishDef): string {
+export function dishTexture(dish: DishDef): string | null {
+    if (dish.drawn) return null;
     const pascal = dish.id
         .split('_')
         .map(word => word.charAt(0).toUpperCase() + word.slice(1))

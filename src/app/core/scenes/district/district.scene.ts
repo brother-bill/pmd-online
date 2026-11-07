@@ -41,6 +41,7 @@ import { HubMenuService } from '../../services/hub-menu/hub-menu.service';
 import { WorldMapService } from '../../services/world-map/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { emotePortraitIcon } from '../../../shared/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../shared/lib/dungeon/dungeon-player/portrait-loader.service';
 import { spriteVariantFor, spriteVariantKey } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
@@ -57,6 +58,8 @@ import {
 } from '../../../shared/config/sprite-animation-sets';
 import { CutsceneDirector } from '../../../shared/lib/dungeon/cutscene/cutscene-director';
 import { CutsceneStage } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
+import { stageGround } from '../../../shared/lib/dungeon/cutscene/stage-ground';
+import type { StageGround } from '../../../shared/lib/dungeon/cutscene/stage-ground';
 import type { RewardSceneStaging } from '../../../shared/lib/story/reward-scene';
 import type { RewardSceneHost } from '../../services/story/reward-scene.service';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../shared/lib/dungeon/cutscene/cutscene-stage';
@@ -127,6 +130,7 @@ import {
     installDistrictViewportFit,
     keepLabelOnMap,
     monDepth,
+    obstacleShapes,
     sortMonByFeet,
 } from './district-plumbing';
 import { refreshWorldTextZoom, gameOf } from '../../../shared/lib/canvas-text/canvas-text';
@@ -143,6 +147,7 @@ import { CAMERA_FADE_EVENTS } from '../base/camera-fade-events';
 import { DungeonRunService } from '../../services/dungeon-run/dungeon-run.service';
 import { RaidScheduleService } from '../../services/raid/raid-schedule.service';
 import { runDisplayName } from '../../../shared/config/run-display-name';
+import { townPose } from '../../../shared/lib/multiplayer/presence-pose';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { Scenes } from '../../../shared/enums/scenes';
 import { TownRunFollow, claimRunStartSlot } from './town-run-follow';
@@ -737,10 +742,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 return;
             }
             this.adoptMap(mounted);
-            const onBaseZoom = (zoom: number): void => {
-                this.baseWorldZoom = zoom;
-                for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
-            };
+            const onBaseZoom = (zoom: number): void => this.setWorldTextZoom(zoom);
             if (this.descriptor.fitViewportWidth) {
                 this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, onBaseZoom);
             } else if (this.letterboxesSmallMap()) {
@@ -1504,7 +1506,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 // one to draw a second coat raced the brother at the next
                 // counter — one of the two Kecleons came up wrong or blank
                 // whenever their loads overlapped (owner report 2026-10-04).
-                { animations: HUB_STATION_ANIMATIONS, shiny: station.shiny, variantId: station.npcVariant },
+                { animations: station.keeperAnimations ?? HUB_STATION_ANIMATIONS, shiny: station.shiny, variantId: station.npcVariant },
             );
             if (!manager || !currentVisit() || !this.scene.isActive()) return;
             const driver = new PMDAnimationDriver(this, manager);
@@ -1801,7 +1803,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                     maxWidthPx: 130,
                     reducedMotion,
                     ...(iconKey
-                        ? { icon: { key: iconKey, sizeWorldPx: BALANCE.emotePortraitWorldPx } }
+                        ? { icon: emotePortraitIcon(iconKey) }
                         : {}),
                 }),
             key => {
@@ -2189,9 +2191,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             location: this.descriptor.presence,
             placeKey: this.descriptor.placeKey ?? '',
             ...this.presenceExtras(),
-            x: Math.round(sprite.x),
-            y: Math.round(sprite.y),
-            dir: this.player.direction,
+            // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
+            ...townPose(sprite.x, sprite.y, this.player.heading),
             mv: this.player.isMoving ? 1 : 0,
         });
     }
@@ -2441,7 +2442,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const session = this.session;
         const visit = this.lightingVisit.current();
         const director = new CutsceneDirector(this);
-        const stage = new CutsceneStage(this, this.pokemonLoader);
+        const stage = new CutsceneStage(this, this.pokemonLoader, this.stageGround(), sortMonByFeet);
         this.sceneDirector = director;
         this.sceneStage = stage;
         const ownsVisit = () => visit() && this.scene.isActive() && this.player === player &&
@@ -2508,6 +2509,24 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 this.restoreCameraFollow();
             }
         }
+    }
+
+    /**
+     * The ground a story's cast walks on (`StageGround`): every obstacle the
+     * walker collides with right now, the map's edges, and the ground the
+     * player is standing on. Read when a scene starts, so a solid stood up
+     * or swapped since the map was read is in it. Undefined before the map
+     * is up, which leaves the stage's walks the straight lines they were.
+     */
+    protected stageGround(): StageGround | undefined {
+        if (!this.obstacles || !this.map) return undefined;
+        const sprite = this.player?.sprite;
+        return stageGround({
+            width: this.map.widthPx,
+            height: this.map.heightPx,
+            colliders: obstacleShapes(this.obstacles.getChildren()),
+            home: sprite ? { x: sprite.x, y: sprite.y } : this.spawnPoint,
+        });
     }
 
     /**
@@ -2596,6 +2615,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected letterboxesSmallMap(): boolean {
         return true;
+    }
+
+    /**
+     * A scene that drives its own camera's zoom (the café's close camera on a
+     * phone) re-rasters every district label at the new one, as a viewport fit does.
+     */
+    protected setWorldTextZoom(zoom: number): void {
+        if (this.baseWorldZoom === zoom) return;
+        this.baseWorldZoom = zoom;
+        for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
     }
 
     /** Crisp world text at this map's fixed zoom. */

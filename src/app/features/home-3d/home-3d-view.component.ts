@@ -32,7 +32,7 @@ import { placeOrbitCamera } from '../../shared/lib/three/orbit-placement';
 import { PhaserLoopPark } from '../../shared/lib/three/phaser-park';
 import { TownLightingService } from '../../core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
-import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D_STAGE } from '../../shared/config/home-3d-stage.config';
 import { HOME_3D_WALK } from '../../shared/config/home-3d-walk.config';
 import { HOME_3D } from '../../shared/config/home-3d.config';
@@ -41,7 +41,7 @@ import { keyName } from '../../shared/components/dialog/controls-dialog/controls
 import { HOME_STYLES, homeStyleTrim, roomSurfaces } from '../../shared/config/home-style.config';
 import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
 import { SheetLoaderService } from '../../shared/lib/dungeon/sheets/sheet-loader.service';
-import type { Cell, PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import { footprintSize, type Cell, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { isOutdoorRoom } from '../../shared/lib/home/yard-ground';
 import { lightingAtTime } from '../../shared/lib/lighting/lighting-clock';
 import { emojiInkSegments, type InkSegment } from '../../shared/lib/canvas-text/ink-bounds';
@@ -447,13 +447,15 @@ export class Home3dViewComponent {
         const cell = this.editor.cursor();
         const def = this.editor.heldDef();
         if (!def) {
-            // A pointer: the whole footprint of the piece it is on (2D's).
-            const { rect, cells, instanceId } = home3dEmptyHandCursor(room, cell);
+            // A pointer: the whole footprint of the piece it is on (2D's),
+            // from the cell a Free cursor's point is in (doc 73 §6).
+            const { rect, cells, instanceId } = home3dEmptyHandCursor(room, { x: Math.floor(cell.x), y: Math.floor(cell.y) });
             return { rect, cells, target: instanceId, valid: true, ghost: null };
         }
         const rot = this.editor.rot() as PlacedItem['rot'];
-        const size = rotatedFootprint(def, rot);
         const candidate: PlacedItem = { instanceId: 'home-3d-ghost', furnitureId: def.id, x: cell.x, y: cell.y, rot, layer: def.layer };
+        // The turned footprint box, at a float cell and heading as at a whole one (doc 73 H3).
+        const size = footprintSize(def, candidate);
         const piece = home3dPiece(room, candidate);
         return {
             rect: home3dCursorRect(room, cell, size.w, size.h),

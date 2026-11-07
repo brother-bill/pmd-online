@@ -1,11 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
-import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { StoryTextDialogComponent } from '../story-text-dialog/story-text-dialog.component';
-import type { StoryTextData } from '../story-text-dialog/story-text-dialog.component';
+import { EvolutionSceneService } from '../../../../core/services/evolution/evolution-scene.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import {
     LUMINOUS_RIBBON_ID,
@@ -154,8 +152,10 @@ interface EvolutionRow {
 export class LuminousSpringDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     private readonly save = inject(SaveService);
-    private readonly dialogService = inject(DialogService);
+    private readonly evolutionScene = inject(EvolutionSceneService);
     private readonly sync = inject(SyncService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
 
     protected readonly rows = signal<EvolutionRow[]>([]);
     protected readonly ribbons = signal(0);
@@ -184,26 +184,33 @@ export class LuminousSpringDialogComponent {
                 return;
             }
         }
-        const fromSpecies = member.species;
         // The spring's two columns (doc 30 §3.3, A5): green while the old
         // form goes, white while the new one arrives. Emitted with no tile,
         // so the hub anchors them on the leader — the dialog knows the
         // roster and not the map, and the spring is where the leader stands.
         emitColumn('evolution-start');
         this.columnTimer = setTimeout(() => emitColumn('evolution-finish'), COLUMN_HOLD_MS);
-        await this.save.applyEvolution(member.id, option.toSpecies, option.toDexNo);
+        // Saved first, played after: a tab closed mid-scene keeps the evolution.
+        const evolved = await this.save.applyEvolution(member.id, option.toSpecies, option.toDexNo);
         this.sync.markDirty();
         await this.refresh();
+        if (!evolved) return;
+        await this.evolutionScene.playRoster(member, evolved);
+        afterNextRender(() => this.refocus(), { injector: this.injector });
+    }
 
-        this.dialogService.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {
-            data: {
-                lines: [
-                    `What…? ${fromSpecies} is evolving!`,
-                    `The spring flares with light…`,
-                    `Congratulations! ${fromSpecies} evolved into ${option.toSpecies}!`,
-                ],
-            },
-        });
+    /**
+     * The button that opened the scene left with the row it evolved, so the
+     * scene's focus restore has nowhere to land: the next evolution, else the
+     * close button, keeps a keyboard or pad player inside the spring. After
+     * a render, so the rows it picks from are the refreshed ones.
+     */
+    private refocus(): void {
+        const host = this.host.nativeElement;
+        if (!host.isConnected) return;
+        const active = host.ownerDocument.activeElement;
+        if (active && active !== host.ownerDocument.body && host.contains(active)) return;
+        (host.querySelector<HTMLElement>('button.action') ?? host.querySelector<HTMLElement>('button'))?.focus();
     }
 
     private async refresh(): Promise<void> {

@@ -6,7 +6,7 @@ import type { WalkPickupFrame } from '../../core/services/home/walk-frame';
 import { CAMP_3D } from '../../shared/config/camp-3d.config';
 import { dressingHasFire } from '../../shared/config/camp-dressing.config';
 import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
-import { getFurnitureDef, rotatedFootprint } from '../../shared/config/furniture-registry';
+import { getFurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { getItemDef } from '../../shared/config/item-registry';
 import { houseModelId, pickupModelId } from '../../shared/config/model-registry';
@@ -14,8 +14,9 @@ import type { GraphicsSettings } from '../../shared/lib/graphics/graphics-settin
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
 import { camp3dPieceModelId } from '../../shared/lib/home/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../shared/lib/home/garden';
-import type { PlacedItem, RoomLayout } from '../../shared/lib/home/placement';
+import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
+import { headingYaw } from '../../shared/lib/three/grid-world';
 import { MODEL_FILE } from '../../shared/lib/three/pmd-model-library';
 import {
     home3dFurnitureArt,
@@ -62,8 +63,13 @@ export interface Camp3dModelSlot {
     readonly x: number;
     readonly y: number;
     readonly z: number;
-    /** Quarter turns clockwise on the plan, the placement's own: a model's front faces +Z at 0. */
+    /** The nearest quarter-turn, the placement's own. */
     readonly rot: PlacedItem['rot'];
+    /**
+     * Degrees clockwise on the plan (doc 73 §2.2), what the model turns by:
+     * a model's front faces +Z at 0, and `rot × 90` is a pre-doc-73 layout's.
+     */
+    readonly heading: number;
 }
 
 /** How a standing model was asked for: its slot, where it stands, and whether it is still wanted. */
@@ -145,16 +151,16 @@ export function camp3dYardPieces(
     return out;
 }
 
-/** A placement's slot, stood on the middle of its turned footprint, on the ground there. */
+/** A placement's slot, stood on the middle of its turned footprint (`footprintSize`, float anchors and all), on the ground there. */
 function yardModelSlot(
     item: PlacedItem, flower: FlowerLook | null, defs: Home3dDefLookup, origin: PlotPoint, field: CampHeightfield,
 ): Camp3dModelSlot | null {
     const id = camp3dPieceModelId(item, flower, defs);
     const def = defs(item.furnitureId);
     if (!id || !def) return null;
-    const footprint = rotatedFootprint(def, item.rot);
+    const footprint = footprintSize(def, item);
     const centre = field.toWorld(origin.x + (item.x + footprint.w / 2) * CELL_PX, origin.y + (item.y + footprint.h / 2) * CELL_PX);
-    return { id, x: centre.x, y: centre.y, z: centre.z, rot: item.rot };
+    return { id, x: centre.x, y: centre.y, z: centre.z, rot: item.rot, heading: poseHeading(item) };
 }
 
 /** The house's facade on the camp: its bottom-centre on the door, world units, and its size. */
@@ -321,7 +327,7 @@ export class Camp3dProps {
             if (model) {
                 this.swapIn(model.id, mesh, standing => {
                     standing.position.set(model.x, model.y, model.z);
-                    standing.rotation.y = -model.rot * (Math.PI / 2);
+                    standing.rotation.y = headingYaw(model.heading);
                     if (flower) standing.userData['flower'] = flower.stage;
                 }, undefined, true);
             }
@@ -732,10 +738,14 @@ export class Camp3dProps {
         const matrix = new THREE.Matrix4();
         const position = new THREE.Vector3();
         const rotation = new THREE.Quaternion();
+        const up = new THREE.Vector3(0, 1, 0);
         const scale = new THREE.Vector3();
         blobs.forEach((blob, index) => {
             const ground = field.heightAt(blob.x / field.worldPerPx, blob.z / field.worldPerPx);
             position.set(blob.x, ground + CAMP_3D.view.shadowLift, blob.z);
+            // A piece on a heading off the quarter-turns turns its blob with it (doc 73).
+            if (blob.yaw === undefined) rotation.identity();
+            else rotation.setFromAxisAngle(up, blob.yaw);
             scale.set(blob.w, 1, blob.d);
             mesh.setMatrixAt(index, matrix.compose(position, rotation, scale));
         });

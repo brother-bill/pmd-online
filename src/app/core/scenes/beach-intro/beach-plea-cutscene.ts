@@ -16,7 +16,7 @@ import { tutorialCast } from '../../../shared/config/tutorial.config';
 import { TUTORIAL_LINES } from '../../../shared/config/tutorial-lines';
 import { spriteVariantFor } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
 import { bounded } from '../base/camera-fade';
-import type { BeachStage } from './beach-stage';
+import type { BeachOffView, BeachStage } from './beach-stage';
 
 /** The plea's choice id, as the story box reports it. */
 export const PLEA_CHOICE_ID = 'tutorial-plea';
@@ -49,6 +49,8 @@ export interface BeachPleaContext {
     director: Pick<CutsceneDirector, 'wait'>;
     script: StoryScript;
     points: Pick<BeachStage, 'hero' | 'partnerStop' | 'exit' | 'parentStop'>;
+    /** Where an off-view mark is on the camera now (`BeachOffView`). */
+    offView: BeachOffView;
     speciesName(species: string): string;
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     hold<T>(work: () => Promise<T>): Promise<T>;
@@ -171,14 +173,16 @@ export async function playBeachPlea(
     let parent: StageActor | null = null;
     if (pair) {
         let late = false;
-        const pending = ctx.stage.spawn(tutorialCast().parent.species, points.exit, { facing: 'right', depth: 42 });
+        const pending = ctx.stage.spawn(tutorialCast().parent.species, ctx.offView(points.exit), { facing: 'right', depth: 42 });
         // A spawn that beats the deadline only after it is too late to act.
         void pending.then(actor => { if (actor && late) ctx.stage.remove(actor); }, () => undefined);
         parent = (await bounded(pending).catch(() => undefined)) ?? null;
         if (!parent) late = true;
         if (parent) {
-            pair.hero.faceToward(points.exit);
-            pair.partner.faceToward(points.exit);
+            // Out of sight for the sprite it turned out to be.
+            parent.placeAt(ctx.offView(points.exit, [parent]));
+            pair.hero.faceToward(parent.position);
+            pair.partner.faceToward(parent.position);
             await bounded(parent.walkTo(points.parentStop, RUN_SPEED));
             parent.faceToward(pair.hero.position);
             pair.hero.faceToward(parent.position);
@@ -295,7 +299,7 @@ export async function leaveBeach(
             const actors = { parent, hero: pair.hero, partner: pair.partner };
             const plan = planBeachExit(
                 { hero: pair.hero.position, partner: pair.partner.position, parent: parent?.position },
-                ctx.points.exit,
+                ctx.offView(ctx.points.exit, [parent, pair.hero, pair.partner]),
                 'go',
             );
             await bounded(setOff(ctx, actors, plan).then(runs => Promise.all(runs)));
@@ -311,7 +315,7 @@ export async function leaveBeach(
         parent?.faceToward(pair.partner.position);
         const plan = planBeachExit(
             { hero: pair.hero.position, partner: pair.partner.position },
-            ctx.points.exit,
+            ctx.offView(ctx.points.exit, [pair.hero, pair.partner]),
             'unanswered',
         );
         await setOff(ctx, { parent: null, hero: pair.hero, partner: pair.partner }, plan);

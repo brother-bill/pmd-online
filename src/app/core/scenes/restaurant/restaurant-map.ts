@@ -1,18 +1,19 @@
 import { Scenes } from '../../../shared/enums/scenes';
 import type { BlueprintDef, CellKind } from '../../../shared/config/restaurant/blueprints';
 import { getBlueprint } from '../../../shared/config/restaurant/blueprints';
-import { blueprintKinds, isWallKind } from '../../../shared/lib/kitchen/kitchen-grid';
-import { DungeonTileSelector } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-tile-selector';
+import { blueprintKinds } from '../../../shared/lib/kitchen/kitchen-grid';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { RESTAURANT_LOBBY_BGM } from '../../../shared/config/music-registry';
-import { getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
-import type { SwatchRef } from '../../../shared/config/swatch-registry';
+import { atlasSwatch, getSwatchDef, swatchRef } from '../../../shared/config/swatch-registry';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { WALKER_BODY_DY } from '../../../shared/class/walker-body';
+import { HUB_NPC_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import type { Direction8 } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { DistrictDescriptor } from '../district/district-descriptor';
 import type { ColliderSpec, MapPoint, MapRect, TiledMapJson } from '../district/district-map';
 import type { DistrictStationDef } from '../district/district-stations';
+import { plantCells } from './room/room-art';
+import type { RoomShape } from './room/room-art';
 
 /**
  * Spinda's Café as a map (doc 45 §4.1/§4.2) — a blueprint turned into the
@@ -53,16 +54,29 @@ export const ROOM_CELL_PX = 16;
 /** Machine units per world px (a cell is `cellUnits`, drawn at `ROOM_CELL_PX`). */
 export const UNITS_PER_PX = BALANCE.restaurant.cellUnits / ROOM_CELL_PX;
 
-/** The palette a room is painted in when nobody has picked one (doc 45 R2: Tiny Woods). */
+/** The dungeon whose townsfolk a room's customers are when nobody has picked one (doc 45 R2: Tiny Woods). */
 export const DEFAULT_PALETTE_DUNGEON = 'tiny-woods';
 
 /**
- * Screen height the room must leave for the DOM HUD (R7's order rail on top,
- * the chef chips along the bottom), in canvas px of the 1920×1080 frame.
- * A layout decision, not a tuning number: it is what makes §4.4's "×4 on
- * 1920×1080" come out of the arithmetic for every launch layout.
+ * Rows drawn ABOVE the grid: the back wall is two cells tall, and the grid's
+ * row 0 is only its lower half (`room/room-art.ts`). Art only — nothing walks
+ * there — but the camera frames it.
  */
-const HUD_RESERVE_PX = 160;
+export const WALL_ROWS_ABOVE = 1;
+
+/**
+ * What the DOM HUD keeps of the 1920×1080 canvas, in canvas px (the
+ * approved HUD mockup, `docs/design/cafe-art/hud-mockup.png`): the clock bar
+ * across the top, the chef chips along the bottom, and the ticket rail down
+ * the left (kept on both sides, so the room stays centred). A layout
+ * decision, not a tuning number: it is what makes §4.4's "×4 on 1920×1080"
+ * come out of the arithmetic for every launch layout.
+ *
+ * The room's two purely decorative rows — the plaster above the grid and
+ * the front wall — may sit under the bars; every row anything stands on, and
+ * the back wall the top counters' prompts are drawn into, may not.
+ */
+export const HUD_BANDS = { top: 150, bottom: 72, side: 192 } as const;
 const CANVAS_W = 1920;
 const CANVAS_H = 1080;
 
@@ -95,6 +109,12 @@ const LOBBY_SOLID: ReadonlySet<CellKind> = new Set<CellKind>([
     'table',
     'stoveSlot',
     'boardSlot',
+    // Furniture too, though no chef ever needs it walkable: the radio's
+    // cabinet and the upgrades a run builds into the counter or the floor.
+    'radio',
+    'hatch',
+    'bell',
+    'mop',
 ]);
 
 /**
@@ -122,25 +142,36 @@ export const LOBBY_ANCHORS: Readonly<
 /** The lobby's walk-up stations, by key. */
 export type RestaurantStationKey = 'chef-table' | 'spinda' | 'records';
 
+/**
+ * The cleared dungeon a run is "from" (doc 45 §4.2). It used to paint the
+ * room's walls and floor in that dungeon's tiles; since the owner-approved
+ * café art (2026-11-06) the room is Spinda's own wood café whatever was
+ * picked, and the dungeon decides who walks in — the customers are its
+ * townsfolk (`DUNGEON_SPAWN_TABLES`).
+ */
 export interface RestaurantPalette {
-    /** The dungeon whose atlas paints the room (doc 45 §4.2). */
     dungeonId: string;
-    wallpaper?: SwatchRef;
-    floor?: SwatchRef;
+}
+
+export function paletteFor(dungeonId: string): RestaurantPalette {
+    return { dungeonId };
 }
 
 /**
- * The swatch pair a cleared dungeon lends the room: the SAME two rows the
- * Wares counter sells (`swatch_<section>_<tileset>`), so a café wall and a
- * home wallpaper from one dungeon are the same art by construction.
+ * The palette as a run's checkpoint records it (`CheckpointMeta.palette`):
+ * the tileset and variant of the dungeon's wall swatch — the SAME row the
+ * Wares counter sells (`swatch_<section>_<tileset>`), floor if it has no
+ * wall — so a saved run finds its dungeon again on Continue
+ * (`restaurant-lobby.ts`). Empty strings for a dungeon with neither.
  */
-export function paletteFor(dungeonId: string): RestaurantPalette {
+export function paletteSwatch(dungeonId: string): { tileset: string; variant: string } {
     const tileset = getDungeonById(dungeonId)?.tileset;
     const ref = (section: 'wall' | 'floor') => {
         const def = tileset ? getSwatchDef(`swatch_${section}_${tileset.toLowerCase()}`) : undefined;
         return def ? swatchRef(def) : undefined;
     };
-    return { dungeonId, wallpaper: ref('wall'), floor: ref('floor') };
+    const swatch = atlasSwatch(ref('wall') ?? ref('floor'));
+    return { tileset: swatch?.tileset ?? '', variant: swatch?.variant ?? '' };
 }
 
 export interface RestaurantLayout {
@@ -187,10 +218,31 @@ export function unitsToWorld(x: number, y: number): MapPoint {
     return { x: x / UNITS_PER_PX, y: y / UNITS_PER_PX - WALKER_BODY_DY };
 }
 
-/** The largest integer zoom that frames the whole room above the HUD (§4.4). */
+/**
+ * The largest integer zoom that frames the whole room between the HUD's
+ * bands (§4.4): every column clear of the ticket rail, and every row but the
+ * two decorative ones clear of the bars (`HUD_BANDS`).
+ */
 export function roomZoom(w: number, h: number): number {
-    const fit = Math.min(CANVAS_W / (w * ROOM_CELL_PX), (CANVAS_H - HUD_RESERVE_PX) / (h * ROOM_CELL_PX));
-    return Math.max(1, Math.floor(fit));
+    for (let zoom = 8; zoom > 1; zoom--) {
+        const cell = ROOM_CELL_PX * zoom;
+        const wide = w * cell <= CANVAS_W - 2 * HUD_BANDS.side;
+        const tall = (h + WALL_ROWS_ABOVE) * cell <= CANVAS_H - HUD_BANDS.top - HUD_BANDS.bottom + (WALL_ROWS_ABOVE + 1) * cell;
+        if (wide && tall) return zoom;
+    }
+    return 1;
+}
+
+/** The room as `room/room-art.ts` draws it. */
+export function roomShape(layout: RestaurantLayout): RoomShape {
+    return {
+        id: layout.blueprint.id,
+        w: layout.w,
+        h: layout.h,
+        kinds: layout.kinds,
+        door: layout.door,
+        doorSide: layout.doorSide,
+    };
 }
 
 const SIDE_DELTA = {
@@ -249,6 +301,10 @@ export function restaurantLayout(blueprintId: string): RestaurantLayout {
         });
     });
     colliders.push({ kind: 'rect', ...chefTable });
+    // The potted plants stand in dining corners nobody needs (`ROOM_PLANTS`).
+    for (const c of plantCells({ id: blueprintId, w })) {
+        colliders.push({ kind: 'rect', x: (c % w) * ROOM_CELL_PX, y: Math.floor(c / w) * ROOM_CELL_PX, w: ROOM_CELL_PX, h: ROOM_CELL_PX });
+    }
 
     // The trigger is the doorway cell, reaching `DOOR_REACH_PX` into the room
     // and along the wall: walking INTO it (the district's intent rule) is
@@ -380,7 +436,9 @@ export function restaurantDescriptor(layout: RestaurantLayout): DistrictDescript
 /**
  * The lobby's walk-up stations. Spinda is `swappable` for the Bellossom
  * reason — she stands on open floor, and a walk-up must never walk through
- * her — and the chef's table is a table with no keeper.
+ * her — and the chef's table is a table with no keeper. Her row is where she
+ * STARTS: between shifts she walks a round and her walk-up goes with her
+ * (`ambience/spinda-rounds.ts`).
  */
 export function restaurantStations(layout: RestaurantLayout): DistrictStationDef<RestaurantStationKey>[] {
     return [
@@ -398,6 +456,8 @@ export function restaurantStations(layout: RestaurantLayout): DistrictStationDef
             npcId: '0327',
             npcName: 'Spinda',
             swappable: true,
+            // She walks her rounds between shifts (`ambience/spinda-rounds.ts`).
+            keeperAnimations: HUB_NPC_ANIMATIONS,
         },
         {
             key: 'records',
@@ -426,42 +486,11 @@ export function recordsBoardWall(layout: RestaurantLayout): number {
     return y * layout.w + x;
 }
 
-/** One cell's wall-or-floor art: the atlas section and its DTEF frame index. */
-export interface RoomTile {
-    section: 'wall' | 'floor';
-    index: number;
-}
-
-/** The dungeon renderer's own 47-rule table — the café does not get a second one. */
-const DTEF = new DungeonTileSelector();
-
-/**
- * The room's walls and floor, autotiled (R21): each cell resolves its
- * 8-neighbour mask to a DTEF frame through `DungeonTileSelector` — exactly
- * how a dungeon floor is drawn — so corners, edges, the inside walls and the
- * doorway join instead of every cell repeating one tile.
- *
- * Two terrains: walls (the outer ring and any `partition`) and floor
- * (everything else — furniture stands ON floor). Past the room's edge is
- * "more of the same": the outer ring reads as a solid wall rather than a
- * rim, and the doorway's floor runs on out into the street.
- */
-export function roomTiles(w: number, h: number, kinds: readonly CellKind[]): RoomTile[] {
-    return kinds.map((kind, c) => {
-        const x = c % w;
-        const y = Math.floor(c / w);
-        const wall = isWallKind(kind);
-        const index = DTEF.getTileIndexFor(x, y, (nx, ny) =>
-            nx < 0 || ny < 0 || nx >= w || ny >= h ? true : isWallKind(kinds[ny * w + nx]) === wall,
-        );
-        return { section: wall ? 'wall' : 'floor', index };
-    });
-}
-
 /** Walkable for the lobby walker — the complement of what `restaurantLayout` makes solid. */
 export function lobbyWalkable(layout: RestaurantLayout, c: number): boolean {
     if (c < 0 || c >= layout.kinds.length) return false;
     if (LOBBY_SOLID.has(layout.kinds[c])) return false;
+    if (plantCells({ id: layout.blueprint.id, w: layout.w }).includes(c)) return false;
     const { x, y } = cellCentre(layout.w, c);
     const t = layout.chefTable;
     return !(x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.h);

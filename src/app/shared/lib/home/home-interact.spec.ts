@@ -256,6 +256,17 @@ describe('seatCell — where a sitter actually lands', () => {
         const bed = resolveHomeInteract(room([at('bed', 2, 1, 1)]), { x: 2, y: 1 }, OWNER)!.target;
         expect(seatCell(bed)).toEqual({ x: 3, y: 2 });
     });
+
+    it('lands on a cell a piece off the grid covers, under its front middle (doc 73 H1)', () => {
+        // A 2×3 bed half a tile right and a quarter down covers columns 2..4
+        // and rows 1..4; the middle of its front edge is x 3.5, y 4.25.
+        const placed = { ...at('bed', 2.5, 1.25), y: 1.25 };
+        const r = room([placed]);
+        // The probe finds it on every cell it overlaps, the partial ones too.
+        expect(resolveHomeInteract(r, { x: 2, y: 1 }, OWNER)?.target.item).toBe(placed);
+        expect(resolveHomeInteract(r, { x: 4, y: 4 }, OWNER)?.target.item).toBe(placed);
+        expect(seatCell(resolveHomeInteract(r, { x: 2, y: 1 }, OWNER)!.target)).toEqual({ x: 3, y: 4 });
+    });
 });
 
 /**

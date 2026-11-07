@@ -19,9 +19,10 @@ import {
 
 /**
  * Spinda's Café from outside (doc 45 §5.2): the front is where the
- * placement said it would be — a 120×80 painting standing on Spinda's post,
- * clear of every townsfolk and prop the map places, with the text, spiral,
- * doorways and smoke over the places the painting drew them — and the
+ * placement said it would be — the approved café art's 107×75 painting
+ * standing on Spinda's post, clear of every townsfolk and prop the map
+ * places, with the name, the chalkboard, the shut panes and the smoke over
+ * the places the painting drew them — and the
  * moving parts (the smoke, the walk-behind fade) behave.
  */
 
@@ -53,30 +54,26 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
 
     describe('the name over the painting hangs on its own plate (owner 2026-10-21: "hard to read")', () => {
         const def = RESTAURANT_FACADE;
-        const { namePlate, namePlateSpiral, namePlateText, namePlateTextMaxWidth, sign } = LAYOUT;
+        const { namePlate, namePlateText, namePlateTextMaxWidth } = LAYOUT;
 
-        it('covers the painted board, centred on it, and stops short of the awning', () => {
-            expect(namePlate.x).toBeLessThanOrEqual(sign.x);
-            expect(namePlate.x + namePlate.w).toBeGreaterThanOrEqual(sign.x + sign.w);
-            expect(namePlate.y).toBeLessThanOrEqual(sign.y);
-            expect(namePlate.y + namePlate.h).toBeGreaterThanOrEqual(sign.y + sign.h);
+        it('hangs under Spinda’s emblem across the awning, clear of her face and of the door', () => {
             expect(namePlate.x + namePlate.w / 2).toBe(ANCHOR.x);
-            expect(namePlate.y + namePlate.h / 2).toBe(sign.y + sign.h / 2);
             // Inside the painting's eaves.
             expect(namePlate.x).toBeGreaterThan(LAYOUT.roof.eavesLeft);
             expect(namePlate.x + namePlate.w).toBeLessThan(LAYOUT.roof.eavesRight);
-            expect(namePlate.y + namePlate.h).toBeLessThanOrEqual(LAYOUT.baseY - 40);
+            // The emblem's face ends 42 px over the ground line; the door's lintel starts 25 px over it.
+            expect(namePlate.y).toBeGreaterThanOrEqual(LAYOUT.baseY - 43);
+            expect(namePlate.y + namePlate.h).toBeLessThanOrEqual(LAYOUT.door.y);
         });
 
         it('letters bigger than the painted board could hold, with more room than it had', () => {
             expect(def.namePlateSizeWorldPx).toBeGreaterThan(def.signSizeWorldPx);
             expect(def.namePlateSizeWorldPx).toBeLessThanOrEqual(namePlate.h - 4);
             expect(namePlateTextMaxWidth).toBeGreaterThan(def.signTextMaxWidth);
-            // The name right of the spiral, inside the plate.
-            expect(namePlateText.x - namePlateTextMaxWidth / 2)
-                .toBeGreaterThanOrEqual(namePlateSpiral.x + def.spiralRadius);
+            // The name centred on the plate, inside it (the emblem above is Spinda's mark; the plate needs no spiral).
+            expect(namePlateText.x).toBe(namePlate.x + namePlate.w / 2);
+            expect(namePlateText.x - namePlateTextMaxWidth / 2).toBeGreaterThanOrEqual(namePlate.x);
             expect(namePlateText.x + namePlateTextMaxWidth / 2).toBeLessThanOrEqual(namePlate.x + namePlate.w);
-            expect(namePlateSpiral.x - def.spiralRadius).toBeGreaterThanOrEqual(namePlate.x);
         });
 
         it('wears the style: its board colour on the plate, its cream on the lettering', () => {
@@ -96,39 +93,36 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
         });
     });
 
-    it('sits the painting’s own features where the painting drew them (facade-v1, #873)', () => {
+    it('sits the painting’s own features where the painting drew them (the approved café art)', () => {
         const x = (p: { x: number }) => p.x - ANCHOR.x;
         const dy = (p: { y: number }) => p.y - LAYOUT.baseY;
         // The painting (origin 0.5, 1 at anchor.x, baseY) covers exactly the eaves and the chimney's cap.
-        expect(LAYOUT.roof.eavesLeft).toBe(ANCHOR.x - RESTAURANT_FACADE_TEXTURE.width / 2);
-        expect(LAYOUT.roof.eavesRight).toBe(ANCHOR.x + RESTAURANT_FACADE_TEXTURE.width / 2);
+        expect(LAYOUT.paintingLeft).toBe(ANCHOR.x - 53);
+        expect(Number.isInteger(LAYOUT.paintingLeft)).toBe(true);
+        expect(LAYOUT.roof.eavesLeft).toBe(LAYOUT.paintingLeft);
+        expect(LAYOUT.roof.eavesRight).toBe(LAYOUT.paintingLeft + RESTAURANT_FACADE_TEXTURE.width - 1);
         expect(dy(LAYOUT.chimney)).toBe(-RESTAURANT_FACADE_TEXTURE.height);
-        // The name on the blank board, the special on the chalkboard, smoke out of the stone chimney.
-        expect(dy(LAYOUT.signText)).toBe(-50);
-        expect({ x: x(LAYOUT.chalkText), y: dy(LAYOUT.chalkText) }).toEqual({ x: -20, y: -20 });
-        expect(RESTAURANT_FACADE.chalkTextMaxWidth).toBe(20);
-        expect({ x: x(LAYOUT.flue), y: dy(LAYOUT.flue) }).toEqual({ x: 42, y: -80 });
-        expect(LAYOUT.chimney.w).toBe(10);
-        // The two painted doorways sit inside the double door's two leaves.
-        const [first, second] = LAYOUT.doorways;
-        expect(first.x).toBeGreaterThanOrEqual(LAYOUT.door.x);
-        expect(first.x + first.w).toBeLessThanOrEqual(LAYOUT.door.x + LAYOUT.door.w);
-        expect(second.x).toBeGreaterThanOrEqual(LAYOUT.secondDoor.x);
-        expect(second.x + second.w).toBeLessThanOrEqual(LAYOUT.secondDoor.x + LAYOUT.secondDoor.w);
-        expect(first.y + first.h).toBeLessThan(LAYOUT.baseY);
+        // The special on the board by the door, smoke out of the brick chimney.
+        expect({ x: x(LAYOUT.chalkText), y: dy(LAYOUT.chalkText) }).toEqual({ x: -18, y: -18 });
+        expect(RESTAURANT_FACADE.chalkTextMaxWidth).toBeLessThanOrEqual(LAYOUT.chalkBoard.w - 2);
+        expect({ x: x(LAYOUT.flue), y: dy(LAYOUT.flue) }).toEqual({ x: 37, y: -75 });
+        // The chalkboard hangs on the wall between the left window and the door frame.
+        expect(LAYOUT.chalkBoard.x).toBeGreaterThan(LAYOUT.windows[0].x + LAYOUT.windows[0].w);
+        expect(LAYOUT.chalkBoard.x + LAYOUT.chalkBoard.w).toBeLessThan(LAYOUT.door.x);
+        // The darkened panes sit inside the painting's two windows (x 13–21 and 88–96 of 107).
+        expect(LAYOUT.panes.map(p => p.x - LAYOUT.paintingLeft)).toEqual([13, 88]);
+        for (const pane of LAYOUT.panes) expect(LAYOUT.baseY - pane.y).toBe(24);
     });
 
-    it('is a double-doored front standing on Spinda’s post, the second leaf to the right', () => {
+    it('is a one-doored front standing on Spinda’s post', () => {
         const width = LAYOUT.roof.eavesRight - LAYOUT.roof.eavesLeft;
         const height = LAYOUT.baseY - LAYOUT.roof.ridgeY;
         expect(width).toBeGreaterThanOrEqual(96);
         expect(width).toBeLessThanOrEqual(128);
         expect(height).toBeGreaterThanOrEqual(56);
-        expect(height).toBeLessThanOrEqual(80);
+        expect(height).toBeLessThanOrEqual(RESTAURANT_FACADE_TEXTURE.height);
         expect(LAYOUT.door.x + LAYOUT.door.w / 2).toBe(ANCHOR.x);
         expect(LAYOUT.door.y + LAYOUT.door.h).toBe(LAYOUT.baseY);
-        expect(LAYOUT.secondDoor.x).toBeGreaterThan(LAYOUT.door.x + LAYOUT.door.w);
-        expect(LAYOUT.secondDoor.y + LAYOUT.secondDoor.h).toBe(LAYOUT.baseY);
     });
 
     it('stands on nobody: no townsfolk, decoration or other marker inside the building', () => {
@@ -274,10 +268,9 @@ describe('café business lighting', () => {
         ]);
         expect(register).toHaveBeenCalledTimes(painted ? 1 : 0);
         if (painted) {
-            // The painting and the chalkboard's ungraded crop; the name has its own plate.
-            expect(f.images).toHaveLength(2);
+            // The painting alone is an image: the name's plate and the chalkboard are drawn, ungraded.
+            expect(f.images).toHaveLength(1);
             expect(register).toHaveBeenCalledWith(f.images[0]);
-            expect(f.images[1].setCrop).toHaveBeenCalledWith(30, 57, 20, 6);
         }
         inside = 0; facade.update(21000); expect(f.texts[2].visible).toBe(false);
         open = false; facade.update(22000);

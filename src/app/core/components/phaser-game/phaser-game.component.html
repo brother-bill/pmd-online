@@ -24,6 +24,12 @@
     @if (uiOverlayReady()) {
         <app-hud-dock />
     }
+    <!-- Spinda's Café on a phone (doc 45 §4.5): its compact bar over the top
+         of the canvas while the café's camera is close. Inside the canvas
+         box, after the dock, so it stacks over the room and beside the dock. -->
+    @if (uiOverlayReady()) {
+        <app-restaurant-compact-hud />
+    }
     <!-- The intro film (doc 40 §3). Declared here so this file stays the
          one place that says what sits above the canvas; the <video> inside
          is built and torn down by TitleVideoService, because it outlives

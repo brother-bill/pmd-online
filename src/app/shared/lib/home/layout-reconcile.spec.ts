@@ -222,4 +222,55 @@ describe('reconcileRooms', () => {
         const empty: RoomLayout[] = [];
         expect(reconcileRooms(empty, 1).rooms).toBe(empty);
     });
+
+    describe('turns (doc 73 H1)', () => {
+        it('writes rot from a heading that disagrees with it, and leaves an agreeing one alone', () => {
+            const agreeing = item('agreeing', 1, 1, { rot: 2, heading: 180 });
+            const wrong = item('wrong', 3, 1, { rot: 0, heading: 270 });
+            const result = reconcileRooms([room([agreeing, wrong])], 1);
+            expect(result.evicted).toEqual([]);
+            expect(result.rooms[0].placed[0]).toBe(agreeing);
+            expect(result.rooms[0].placed[1]).toEqual({ ...wrong, rot: 3 });
+        });
+
+        it('turns a heading with no art to the authored front, heading and rot together', () => {
+            stub('piece', { rotations: 2 });
+            const turned = item('turned', 1, 1, { rot: 1, heading: 180 });
+            const result = reconcileRooms([room([turned])], 1);
+            expect(result.rooms[0].placed[0]).toEqual({ ...turned, rot: 0, heading: 0 });
+        });
+
+        it('drops a heading that is not a number and reads rot as before', () => {
+            stub('piece', { rotations: 2 });
+            const junk = item('junk', 1, 1, { rot: 3, heading: Number.NaN });
+            const { heading: _heading, ...withoutHeading } = junk;
+            const result = reconcileRooms([room([junk])], 1);
+            expect(result.rooms[0].placed[0]).toEqual({ ...withoutHeading, rot: 0 });
+        });
+
+        it('returns a piece with a fractional rot to storage rather than guessing a turn', () => {
+            const fractional = item('fractional', 1, 1, { rot: 1.5 as never });
+            const fine = item('fine', 3, 1);
+            const result = reconcileRooms([room([fractional, fine])], 1);
+            expect(result.evicted).toEqual([fractional]);
+            expect(result.rooms[0].placed).toEqual([fine]);
+            // Even past the piece's last view, where a whole rot would turn to the front.
+            const past = item('past', 1, 1, { rot: 4.5 as never });
+            expect(reconcileRooms([room([past])], 1).evicted).toEqual([past]);
+        });
+
+        it('keeps a fractional rot when a heading names the turn', () => {
+            const named = item('named', 1, 1, { rot: 1.5 as never, heading: 90 });
+            expect(reconcileRooms([room([named])], 1).rooms[0].placed[0]).toEqual({ ...named, rot: 1 });
+        });
+
+        it('lets two pieces off the grid stand flush, and evicts the later of two that overlap', () => {
+            const left = item('left', 1.5, 1);
+            const flush = item('flush', 2.5, 1);
+            const over = item('over', 3.25, 1);
+            const result = reconcileRooms([room([left, flush, over])], 1);
+            expect(result.rooms[0].placed).toEqual([left, flush]);
+            expect(result.evicted).toEqual([over]);
+        });
+    });
 });

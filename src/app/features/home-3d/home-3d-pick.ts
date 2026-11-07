@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import type { Cell, PlacedItem } from '../../shared/lib/home/placement';
+import { snapPlacementCoord, type PlacementMode } from '../../shared/lib/home/placement-pose';
 import { gridToWorld } from '../../shared/lib/three/grid-world';
 import { home3dBoxPixels } from './home-3d-box';
 import { home3dPickCell, home3dShell, type Home3dRoomShape } from './home-3d-layout';
@@ -35,10 +36,13 @@ export class Home3dPicker {
     private readonly point = new THREE.Vector3();
     private readonly hits: THREE.Intersection[] = [];
 
-    /** The floor or wall cell under client point (x, y) on a canvas at `rect`, or null. Pieces are not seen. */
-    pick(camera: THREE.Camera, room: Home3dRoomShape, rect: Home3dViewRect, clientX: number, clientY: number): Cell | null {
+    /**
+     * The floor or wall cell under client point (x, y) on a canvas at `rect`, or null. Pieces are not seen.
+     * `mode` is doc 73 §6's: the cell (`snap`), or a float cell on the placement quantum (`free`).
+     */
+    pick(camera: THREE.Camera, room: Home3dRoomShape, rect: Home3dViewRect, clientX: number, clientY: number, mode: PlacementMode = 'snap'): Cell | null {
         if (!this.aim(camera, rect, clientX, clientY)) return null;
-        return home3dPickCell(room, this.raycaster.ray);
+        return home3dPickCell(room, this.raycaster.ray, mode);
     }
 
     /**
@@ -51,6 +55,10 @@ export class Home3dPicker {
      *
      * So the top of a tall card aims at the card, not at the floor cell
      * behind it, and the gap between a chair's legs is still the floor.
+     *
+     * A piece off the grid (doc 73) is anchored at a float cell: `snap`
+     * answers the cell that anchor is in, which its footprint covers, and
+     * `free` the anchor itself.
      */
     pickPiece(
         camera: THREE.Camera,
@@ -59,6 +67,7 @@ export class Home3dPicker {
         clientX: number,
         clientY: number,
         pieces: ReadonlyMap<string, THREE.Object3D>,
+        mode: PlacementMode = 'snap',
     ): Home3dPick | null {
         if (!this.aim(camera, rect, clientX, clientY)) return null;
         const hits = this.hits;
@@ -76,11 +85,12 @@ export class Home3dPicker {
             const placed = instanceId === null ? undefined : room.placed.find(item => item.instanceId === instanceId);
             if (placed) {
                 hits.length = 0;
-                return { cell: { x: placed.x, y: placed.y }, instanceId: placed.instanceId };
+                const cell = { x: snapPlacementCoord(placed.x, mode), y: snapPlacementCoord(placed.y, mode) };
+                return { cell, instanceId: placed.instanceId };
             }
         }
         hits.length = 0;
-        const cell = home3dPickCell(room, this.raycaster.ray);
+        const cell = home3dPickCell(room, this.raycaster.ray, mode);
         return cell ? { cell, instanceId: null } : null;
     }
 
@@ -98,7 +108,7 @@ export class Home3dPicker {
      */
     project(camera: THREE.Camera, room: Home3dRoomShape, rect: Home3dViewRect, cell: Cell): { x: number; y: number } {
         const shell = home3dShell(room);
-        if (cell.y <= 0 && !shell.outdoors) {
+        if (cell.y < 1 && !shell.outdoors) {
             const at = gridToWorld(shell.grid, cell.x + 0.5, 0);
             this.point.set(at.x, shell.faceHeight / 2, shell.wallZ);
         } else {

@@ -34,6 +34,11 @@ export const INPUT_ACTIONS = {
     HOME_BACK: 'home.back',
     HOME_ROTATE: 'home.rotate',
     /**
+     * Editor: Free placement on or off (doc 73 §6) — fine nudges and 15°
+     * turns for the piece in hand instead of whole tiles and quarter-turns.
+     */
+    HOME_FREE: 'home.free',
+    /**
      * Editor: send a piece back to the storeroom — the one in hand if it was
      * lifted off the floor, else the one under the cursor. Its own action
      * since Enter lifts instead of storing (a placed piece is moved far more
@@ -216,6 +221,15 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.HOME_CONFIRM]: { keys: ['Enter'], buttons: [LibGamepadButton.A] },
     [INPUT_ACTIONS.HOME_BACK]: { keys: ['Escape'], buttons: [LibGamepadButton.B] },
     [INPUT_ACTIONS.HOME_ROTATE]: { keys: ['r'], buttons: [LibGamepadButton.X] },
+    // G for "grid", the key a desktop editor toggles its snap with; nothing
+    // in the editor or its 3D view binds it (the plot's Residents G is not
+    // live while the editor is open). R3 is the one pad button the 2D
+    // editor leaves free: every face button, both shoulder pairs, SELECT,
+    // START and L3 already mean something there. In the 3D view R3 is the
+    // camera's recentre and keeps it, so the docked editor stands its pad
+    // route down there and a pad toggles by the HUD's Free button instead
+    // (a shipped overlap, like the triggers' zoom and paging).
+    [INPUT_ACTIONS.HOME_FREE]: { keys: ['g'], buttons: [LibGamepadButton.R3] },
     // Delete is what a desktop editor stores a selection with. No pad
     // button: every face button, both shoulder pairs, SELECT, START and L3
     // already mean something in the editor and R3 is the 3D camera's
@@ -368,6 +382,7 @@ export const HOME_EDITOR_ACTIONS: readonly InputAction[] = [
     INPUT_ACTIONS.HOME_CONFIRM,
     INPUT_ACTIONS.HOME_BACK,
     INPUT_ACTIONS.HOME_ROTATE,
+    INPUT_ACTIONS.HOME_FREE,
     INPUT_ACTIONS.HOME_PUT_AWAY,
     INPUT_ACTIONS.HOME_ROOM_NEXT,
     INPUT_ACTIONS.HOME_UNDO,

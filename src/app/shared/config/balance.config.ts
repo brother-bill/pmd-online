@@ -865,6 +865,19 @@ export const BALANCE = {
     cutsceneBeatDeadlineMs: 8_000,
 
     /**
+     * How far out of the camera's view a cast member waits to walk on, or
+     * walks to when it walks off (`offViewPoint`, owner report 2026-11-06):
+     * the widest sprite's whole drawn width plus `marginPx`, world px. The
+     * floor stands in for a sprite not drawn yet, and for a walk frame
+     * wider than the idle frame it was measured on (a starter's walk is
+     * 32–48 px wide).
+     */
+    cutsceneOffView: {
+        spriteWidthFloorPx: 64,
+        marginPx: 8,
+    },
+
+    /**
      * A boss cutscene's wait on its assets (owner playtest 2026-11-04: the
      * party stood frozen ~15 s before a Keeper's intro on a slow link).
      */
@@ -1452,6 +1465,14 @@ export const BALANCE = {
      * and why. At 2 the reach is ~2.8 tiles.
      */
     followerCatchUpSpeedMultiplier: 2,
+    /**
+     * The bump of a step into a teammate PLAYER (owner 2026-11-06): a swap
+     * between two players is mutual, so one walking into the other is
+     * refused like a wall, with no turn spent. The leader nudges `px`
+     * toward them and back, `ms` each way. Reduced motion skips the nudge;
+     * the log line still says why.
+     */
+    teammateBump: { px: 5, ms: 70 },
 
     // ─── Combat feel (combat-resolver) ───
     /** Base crit chance before IQ bonuses. */
@@ -3030,6 +3051,23 @@ export const BALANCE = {
     iconGridColumns: 4,
     iconGridRows: 3,
     /**
+     * The most columns an `appPmdIconGrid` row holds, however wide its box
+     * (`fitIconColumns`). Owner, 2026-11-06: a grid that filled its width
+     * with fixed cells put sixteen portraits a row into the register on a
+     * 1440p monitor; six to eight a row on a desktop is the size a portrait
+     * reads at, so a wider box grows the cells instead of adding columns.
+     * The phone's four or five comes from the cells' minimum
+     * (`--ui-icon-grid-min` in styles.scss), not from this.
+     */
+    iconGridMaxColumns: 8,
+    /**
+     * …and how far a capped row's cells may grow: never past the size at
+     * which the grid's box still holds this many rows. A wide, short box
+     * (storage at 1280x720, under its tabs, filter and footer) otherwise
+     * shared its width out into one row of eight cells, a page of eight.
+     */
+    iconGridMinRows: 3,
+    /**
      * How long a yes/no prompt (`DialogService.confirm`) ignores the confirm
      * input after it opens — Enter, Space and the pad's A (`confirm-grace.ts`).
      *
@@ -3419,6 +3457,16 @@ export const BALANCE = {
     homeSlotsByTier: [4, 20, 40, 60, 60],
     /** Exterior (yard) slots per tier — `outdoors` furniture only. */
     homeExteriorSlotsByTier: [4, 4, 8, 8, 12],
+    /**
+     * The editor's Free placement steps (doc 73 §6): one arrow press nudges
+     * the piece in hand this many tiles, and one turn adds this many degrees
+     * clockwise. 1/16 tile is one art px (`CELL_PX` 16) and the placement
+     * quantum (`PLACEMENT_STEPS_PER_TILE`), so a nudge never lands between
+     * two stored values; the turn is a whole number of the wire's 1°.
+     * Snap, the default, steps whole tiles and quarter-turns.
+     */
+    homeFreeNudgeTiles: 1 / 16,
+    homeFreeTurnDegrees: 15,
     /**
      * Home storage limit per tier, in STACKS (doc 57): campsite, cabin,
      * house, extension, yard. Furniture, materials and tools count here, a
@@ -4070,8 +4118,17 @@ export const BALANCE = {
      * bubble, the particle's centre sits this far out from the bubble's edge.
      */
     emoteParticleReachPx: 32,
-    /** Portrait size in world px inside the bubble. The source art is 40×40. */
-    emotePortraitWorldPx: 40,
+    /**
+     * How big a portrait reaction draws against its source's 1:1 on the
+     * screen (owner 2026-11-06: "a bit smaller … roughly 15–25% smaller,
+     * not drastically, and still crisp at pixel scale"). A target, not the
+     * drawn ratio: `emotePortraitWorldPx` snaps it to a whole or half
+     * device pixel per source pixel under the live camera: where the 1:1
+     * draws a source pixel as 3 device px (the square's zoom 3 at render
+     * scale 1) it draws 2.5 (17% off), where it draws 2 it draws 1.5 (25%
+     * off), and where it draws 4 it draws 3 (25% off).
+     */
+    emotePortraitScale: 0.8,
     // ─── Ambient hub chatter (doc 20 §5) ───
     /**
      * How close the player must be to EVERY speaker of an entry before it can
@@ -4576,11 +4633,15 @@ export const BALANCE = {
         townRegulars: ['Bidoof', 'Chatot', 'Marill', 'Azurill', 'Sunflora', 'Loudred'],
         /** Order weight of the daily special against 1 for every other menu dish. */
         specialOrderWeight: 2,
-        /** Patience, seconds, before assists. */
+        /**
+         * Patience, seconds, before assists. Raised 2026-11-06 (owner: "you
+         * should have more time to cook for them") from 30 / 20 / 60: a steak
+         * done well is 18 s on the pan before anyone has walked anywhere.
+         */
         patience: {
-            queue: 30,
-            order: 20,
-            food: 60,
+            queue: 40,
+            order: 30,
+            food: 90,
             /** Added to `food` per dish tier (the highest tier the group ordered). */
             foodPerTier: 15,
         },
@@ -4634,6 +4695,30 @@ export const BALANCE = {
          * than being refused, so a slow fetch costs time, never the dish.
          */
         cookAfterAddSeconds: 2,
+        /**
+         * TIMED dishes (owner 2026-11-06: "you put it on the pan, and wait a
+         * set amount of time, then its done"): one ingredient in a pan, and
+         * what it is depends only on how long it has been on the heat. Seconds
+         * on the stove at which each of the dish's three doneness bands
+         * starts (a steak's rare, medium and well done; before the first it is
+         * still raw and cannot be plated), and when it burns. Keyed by dish
+         * id: a `DishDef` with `doneness` must have a row here
+         * (`recipes.config.spec.ts`). `plate_warmer` and the burn assist
+         * stretch the last band, as they stretch any done window.
+         */
+        doneness: {
+            steak: { bandSeconds: [6, 12, 18], burnSeconds: 26 },
+            hotcakes: { bandSeconds: [4, 8, 12], burnSeconds: 18 },
+        } as Record<string, { bandSeconds: readonly [number, number, number]; burnSeconds: number }>,
+        /**
+         * A timed dish served this many bands off the ticket (index: 0 exact,
+         * 1 a band off, 2 rare for well done) pays this share of its pay AND
+         * tip. Exact keeps the combo climbing, a band off holds it, and two
+         * off breaks it. The customer eats it either way.
+         */
+        donenessPayByMiss: [1, 0.5, 0] as readonly number[],
+        /** How often each band is ordered, against the others (rare, medium, well done). */
+        donenessOrderWeights: [1, 1, 1] as readonly number[],
         /** Ingredients a pot, a pan or the juice press holds. */
         vesselCapacity: 3,
         washSecondsPerPlate: 2,
@@ -4683,8 +4768,12 @@ export const BALANCE = {
             kecleon_knife: { price: 350, level: 1, chopMult: 0.7 },
             /** Wash time per plate × this. */
             big_sink: { price: 250, level: 0, washMult: 0.7 },
-            /** Washes one plate per `washSeconds` at every sink, on her own, beside any chef. */
-            chansey_dishwasher: { price: 600, level: 2, washSeconds: 6 },
+            /**
+             * Washes one plate per `washSeconds` at every sink, on her own, beside
+             * any chef. Level 4 (was 2, 2026-11-06), so level 4 opens something:
+             * the priciest automation is the late reward.
+             */
+            chansey_dishwasher: { price: 600, level: 4, washSeconds: 6 },
             /** Extra clean plates. */
             plate_rack_plus: { price: 150, level: 0, extraPlates: 2 },
             /** A placeable counter on the dining edge: a finished dish on it serves itself after this long. */
@@ -4737,11 +4826,22 @@ export const BALANCE = {
             signMaxChars: 24,
         },
 
+        /**
+         * How long a run's coach mark for a new mechanic stays up (doc 45 §14,
+         * `modifiers/day-coach.ts`) unless it is put away first. Seconds of
+         * service: a paused day holds it. The day's badge keeps the rule.
+         */
+        coachMarkSeconds: 10,
+
         // ── Spinda's tutorial shift (§5.3) — the unlock scene that writes the café's beat ──
         tutorial: {
             blueprintId: 'diner',
-            /** Two dishes: a board-only one and one that fries — crate → board → plate → serve → bus → wash. */
-            menu: ['apple_slices', 'sitrus_sizzle'],
+            /**
+             * One dish, the steak (2026-11-06, as day 1 of a run): crate → pan →
+             * a plate in its band → serve → bus → wash. It was Apple Slices and
+             * a Sitrus Sizzle, which taught a knife day 1 no longer needs.
+             */
+            menu: ['steak'],
             /** One minute of service after the 3-2-1. */
             seconds: 60,
             /** `assist.patience` index: relaxed — nobody walks out on a first shift. */
@@ -4788,6 +4888,50 @@ export const BALANCE = {
         threeStarDaysForPartyHat: 3,
         /** "Survive day 5" — the bow tie's milestone (§16.4). */
         surviveDayForBowTie: 5,
+
+        // ── the idle café (owner 2026-11-06) — ambience outside a shift, never scored ──
+        ambience: {
+            /** Distinct species in one visit's crowd (the shift's own pick, `customerSpecies`, cut down): a phone loads four sheets, not six. */
+            castSize: 4,
+            /** Guests in the room at once, by the hub clock's phase (`LightingPhase`): a few by day, one at night. */
+            maxGuests: { dawn: 2, morning: 3, day: 4, evening: 4, dusk: 3, night: 1 },
+            /** Seconds between one party walking in and the next, before the phase's stretch. */
+            arrivalGapSeconds: [5, 14],
+            /** The gap's stretch by phase: the night is slow as well as thin. */
+            arrivalGapMult: { dawn: 1.5, morning: 1, day: 1, evening: 1, dusk: 1.5, night: 2.5 },
+            /** The first party after walking in (or after a shift), when the room is not already prefilled to its cap. */
+            firstArrivalSeconds: [1, 4],
+            /** Parties already sat down when you walk in, at most — and never past half the phase's cap. */
+            prefillParties: 2,
+            /** A seated party's beats: the order bubble, the wait for the plate, the meal, a moment after. */
+            orderSeconds: [2.5, 4],
+            waitSeconds: [2, 5],
+            eatSeconds: [8, 14],
+            lingerSeconds: [2, 6],
+            /** Chance a seated guest says or emotes something, per second, while nothing else is over their head. */
+            remarkPerSecond: 0.08,
+            /** How long a remark's bubble stays up. */
+            remarkSeconds: 2.5,
+            /** Spinda's rounds behind the counter while nobody is cooking. */
+            spinda: {
+                strollPxPerSecond: 40,
+                /** At a station in the kitchen. */
+                restSeconds: [3, 7],
+                /** At her post in the dining room, where the café's walk-up has always stood. */
+                postSeconds: [6, 12],
+                /** After a stop in the kitchen, the chance her next stop is her post. */
+                homeChance: 0.4,
+                /** She holds still while the walker is this close (world px), so she is never a moving target. */
+                playerNearPx: 72,
+            },
+            /** Guests stepping in and out of the café's front door on the Guild Grounds. */
+            street: {
+                gapSeconds: [7, 18],
+                walkPxPerSecond: 40,
+                /** The fade in at the lane's far end, and out through the door. */
+                fadeMs: 450,
+            },
+        },
     },
     /**
      * Stadium synchronization over the party room (doc 26 §10.6). Every
@@ -4908,6 +5052,25 @@ export const BALANCE = {
         driftLogEveryBeats: 16,
     },
     /**
+     * What the Stadium's highway costs to draw (owner report 2026-11-06: the
+     * phone got hot during a song). None of these touches judging, which
+     * reads the audio clock at each press's own time (`rhythm-render.ts`).
+     */
+    stadiumRender: {
+        /** How long a receptor stays lit after a press, on the song clock. */
+        receptorLitMs: 90,
+        /** The receptors' beat breath, in this many levels (each under half a device pixel of swell). */
+        beatPulseSteps: 20,
+        /** The song progress bar moves in steps this big, in % (0.25% of the bar is under a device pixel on a phone). */
+        progressStepPct: 0.25,
+        /** Note slots each lane starts with; a denser phrase grows them, nothing shrinks them. */
+        minNoteSlots: 4,
+        /** Low-effects path: the highway draws at most this often, whatever the screen's refresh. */
+        lowEffectsMaxFps: 60,
+        /** Low-effects path: the club behind a running song draws one frame in this many (it still simulates every frame). */
+        lowEffectsClubDrawEvery: 3,
+    },
+    /**
      * Stadium nudges between dancers (doc 72 §6): a shake of a friend's
      * screen from their preview, and a cheer to everyone. Cosmetic only.
      */
@@ -4979,6 +5142,40 @@ export const BALANCE = {
             uncommon: 0.2,
             rare: 0.08,
         },
+    },
+
+    /**
+     * The evolution scene (owner 2026-11-06, `EvolutionSceneDialogComponent`):
+     * about five seconds from the first line to the reveal. The beats run in
+     * this order and their sum is the animation (`evolutionTimeline`): the
+     * old form in colour, its glow to white, the white pulse between the two
+     * silhouettes, the burst, and the new form's colour back with its
+     * sparkles. Reduced motion holds the old form, then cross-fades.
+     */
+    evolutionScene: {
+        /** The old form in colour under "What? X is evolving!". */
+        introMs: 700,
+        /** It glows to a white silhouette. */
+        glowMs: 700,
+        /** The silhouettes alternate, faster and faster. */
+        pulseMs: 2600,
+        /** The first (slowest) and last (fastest) swap of the pulse. */
+        pulseFirstSwapMs: 420,
+        pulseLastSwapMs: 70,
+        /** The burst of light; the new silhouette stays. */
+        burstMs: 500,
+        /** The new form's colour comes back, with the sparkles and the jingle. */
+        revealMs: 500,
+        /** Reduced motion: the old form held under the first line… */
+        reducedHoldMs: 700,
+        /** …then one cross-fade into the new form. */
+        reducedFadeMs: 600,
+        /**
+         * The longest the scene waits for the two sprites before its clock
+         * starts anyway (a missing one is drawn as a plain orb). Skip works
+         * while it waits.
+         */
+        spriteWaitMs: 1500,
     },
 } as const;
 

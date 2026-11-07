@@ -63,6 +63,36 @@ export function lightStampTexture(
     return key;
 }
 
+/** The light map each scene draws, while it stands (`worldLightOn`). */
+const sceneMaps = new WeakMap<object, LightMapLayer>();
+
+/** What `worldLightOn` reads off a world sprite: where it stands, its depth and its tint. */
+export interface LitWorldSprite {
+    readonly x: number;
+    readonly y: number;
+    readonly depth: number;
+    readonly tintTopLeft: number;
+}
+
+/**
+ * The light a world sprite is drawn under now, per channel (1 is untouched):
+ * its own tint, which is the outdoor grade `TownLighting` gave it, times the
+ * scene's light map at `at` (its feet, say), when the map is drawn over it.
+ *
+ * Over means a greater depth. At an equal depth the display list decides,
+ * which is how a cutscene's cast, spawned after the night, once drew over it
+ * (owner 2026-11-06), so a tie counts as NOT covered. Two sprites that
+ * resolve equal here look lit alike on screen, short of their own pixels.
+ */
+export function worldLightOn(scene: object, sprite: LitWorldSprite, at: { x: number; y: number } = sprite): Rgb {
+    const tint = sprite.tintTopLeft;
+    const own = { r: ((tint >> 16) & 255) / 255, g: ((tint >> 8) & 255) / 255, b: (tint & 255) / 255 };
+    const map = sceneMaps.get(scene);
+    if (!map?.onScreen() || !(map.depth > sprite.depth)) return own;
+    const light = map.sample(at.x, at.y);
+    return { r: own.r * light.r, g: own.g * light.g, b: own.b * light.b };
+}
+
 /**
  * The light map, drawn (`light-map.ts` is the maths).
  *
@@ -96,6 +126,7 @@ export class LightMapLayer {
 
     constructor(private readonly scene: Phaser.Scene, private readonly opts: LightMapLayerOptions) {
         this.mode = this.build();
+        sceneMaps.set(scene, this);
         scene.events.once(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
         scene.events.once(Phaser.Scenes.Events.DESTROY, this.destroy);
     }
@@ -178,10 +209,20 @@ export class LightMapLayer {
         return this.mode === 'flat' ? lightMapAt(x, y, this.ambient, []) : lightMapAt(x, y, this.ambient, this.lights);
     }
 
+    /** Where the map draws: everything under this depth is in its light. */
+    get depth(): number {
+        return this.opts.depth;
+    }
+
+    /** Is the map on screen now (false by day, and while hidden)? */
+    onScreen(): boolean {
+        return Boolean(this.rt?.visible ?? this.flat?.visible);
+    }
+
     report(): LightMapReport {
         return {
             mode: this.mode,
-            visible: Boolean(this.rt?.visible ?? this.flat?.visible),
+            visible: this.onScreen(),
             ambient: this.ambient,
             lit: this.lights.filter(light => light.level > 0).length,
             redraws: this.redraws,
@@ -202,6 +243,7 @@ export class LightMapLayer {
     readonly destroy = (): void => {
         if (this.dead) return;
         this.dead = true;
+        if (sceneMaps.get(this.scene) === this) sceneMaps.delete(this.scene);
         this.scene.events.off(Phaser.Scenes.Events.SHUTDOWN, this.destroy);
         this.scene.events.off(Phaser.Scenes.Events.DESTROY, this.destroy);
         this.rt?.destroy();

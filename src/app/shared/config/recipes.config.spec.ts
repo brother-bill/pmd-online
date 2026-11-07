@@ -10,33 +10,72 @@ import {
     plateFits,
     vesselFits,
 } from '../lib/kitchen/kitchen-recipes';
+import { BALANCE } from './balance.config';
 import { getItemDef } from './item-registry';
-import { RECIPES, dishIngredients, dishTexture, getDish, isCookedStep } from './recipes.config';
+import {
+    KITCHEN_INGREDIENTS,
+    RECIPES,
+    dishIngredients,
+    dishTexture,
+    getDish,
+    ingredientName,
+    isCookedStep,
+    isKitchenIngredient,
+    isTimedDish,
+} from './recipes.config';
 import { BLUEPRINTS } from './restaurant/blueprints';
 
 /**
- * The dish catalogue (doc 45 §2.5): eleven dishes, every ingredient a real
- * `item-registry.ts` row, every dish cookable on at least one launch layout,
- * and every name keyed in all three language packs.
+ * The dish catalogue (doc 45 §2.5): the eleven launch dishes and the two
+ * timed pan dishes, every ingredient a real `item-registry.ts` row or one of
+ * the kitchen's own, every dish cookable on at least one launch layout, and
+ * every name keyed in all three language packs.
  */
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const I18N = join(nodeProcess?.cwd() ?? '', 'public/i18n');
 
 describe('recipes.config', () => {
-    it('ships the eleven launch dishes with unique ids and keys', () => {
-        expect(RECIPES).toHaveLength(11);
-        expect(new Set(RECIPES.map(d => d.id)).size).toBe(11);
+    it('ships the eleven launch dishes and the two timed ones, with unique ids and keys', () => {
+        expect(RECIPES).toHaveLength(13);
+        expect(new Set(RECIPES.map(d => d.id)).size).toBe(13);
+        expect(RECIPES.filter(isTimedDish).map(d => d.id)).toEqual(['steak', 'hotcakes']);
         for (const dish of RECIPES) {
             expect(dish.nameKey).toBe(`story.restaurant.dish.${dish.id}`);
             expect(getDish(dish.id)).toBe(dish);
         }
     });
 
-    it('names only ingredients the item registry already has', () => {
+    it('names only ingredients the item registry already has, or the kitchen\'s own', () => {
         for (const dish of RECIPES) {
-            for (const step of dishIngredients(dish)) expect(getItemDef(step.item), `${dish.id}: ${step.item}`).toBeDefined();
+            for (const step of dishIngredients(dish)) {
+                expect(getItemDef(step.item) !== undefined || isKitchenIngredient(step.item), `${dish.id}: ${step.item}`).toBe(true);
+            }
         }
+        // The kitchen's own are never a bag item: no registry row shares an id.
+        for (const id of Object.keys(KITCHEN_INGREDIENTS)) expect(getItemDef(id), id).toBeUndefined();
+        expect(ingredientName('steak')).toBe('Steak');
+        expect(ingredientName('apple_red')).toBe('Apple');
+    });
+
+    it('makes every timed dish the template: one ingredient into a pan, three bands, a row of seconds', () => {
+        const rows = BALANCE.restaurant.doneness;
+        for (const dish of RECIPES.filter(isTimedDish)) {
+            expect(dish.components, dish.id).toHaveLength(1);
+            const component = dish.components[0];
+            expect(isCookedStep(component) && component.vessel, dish.id).toBe('pan');
+            expect(isCookedStep(component) && component.of.length, dish.id).toBe(1);
+            expect(dishIngredients(dish).every(step => step.via.length === 0), `${dish.id}: no chopping`).toBe(true);
+            expect(dish.doneness).toHaveLength(3);
+            const row = rows[dish.id];
+            expect(row, `${dish.id}: BALANCE.restaurant.doneness`).toBeDefined();
+            const [rare, medium, well] = row.bandSeconds;
+            expect(0 < rare && rare < medium && medium < well && well < row.burnSeconds, dish.id).toBe(true);
+            // Each band is wide enough to walk to the pan and plate it in.
+            expect(Math.min(medium - rare, well - medium, row.burnSeconds - well), dish.id).toBeGreaterThanOrEqual(4);
+        }
+        // …and no orphan rows of numbers.
+        for (const id of Object.keys(rows)) expect(isTimedDish(getDish(id)), id).toBe(true);
     });
 
     it("gives every dish its own icon, never an ingredient's", () => {
@@ -44,9 +83,12 @@ describe('recipes.config', () => {
         // HEAD-checks each one.
         expect(dishTexture(getDish('apple_slices')!)).toBe('Dish_Apple_Slices.None');
         expect(dishTexture(getDish('wonder_parfait')!)).toBe('Dish_Wonder_Parfait.None');
-        const textures = RECIPES.map(dishTexture);
-        expect(new Set(textures).size).toBe(RECIPES.length);
+        const textured = RECIPES.filter(dish => !dish.drawn);
+        const textures = textured.map(dishTexture);
+        expect(new Set(textures).size).toBe(textured.length);
         for (const texture of textures) expect(texture).toMatch(/^Dish_[A-Z][a-z]+(_[A-Z][a-z]+)*\.None$/);
+        // The timed dishes have no CDN icon yet (the café art redo): nothing asks for one.
+        for (const dish of RECIPES.filter(dish => dish.drawn)) expect(dishTexture(dish), dish.id).toBeNull();
     });
 
     it('serves press dishes in a bottle and everything else on a plate', () => {
@@ -70,6 +112,8 @@ describe('recipes.config', () => {
             leppa_smoothie: [['press'], 40, 2],
             lum_soup: [['stove'], 60, 2],
             wonder_parfait: [['board'], 80, 3],
+            steak: [['stove'], 40, 0],
+            hotcakes: [['stove'], 35, 0],
         };
         for (const dish of RECIPES) {
             const [stations, pay, tier] = table[dish.id];

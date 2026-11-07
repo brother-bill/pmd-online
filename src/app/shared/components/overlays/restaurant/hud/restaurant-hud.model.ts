@@ -1,11 +1,13 @@
 import { BALANCE } from '../../../../config/balance.config';
+import { dishIngredients, dishTexture, getDish, ingredientName, isCookedStep } from '../../../../config/recipes.config';
 import { getItemDef } from '../../../../config/item-registry';
-import { dishIngredients, getDish, isCookedStep } from '../../../../config/recipes.config';
+import { CAFE_UI_PATH } from '../../../../config/restaurant/cafe-furniture';
 import type { DishDef, IngredientStep } from '../../../../config/recipes.config';
 import { dayOf, isCooked, patienceStage } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
 import { dishKeys, ingredientKey, sameMultiset, vesselKey } from '../../../../lib/kitchen/kitchen-recipes';
 import { lostLimit, upgradeRow } from '../../../../lib/kitchen/kitchen-run';
+import { DONENESS_ICONS, donenessCss } from '../../../../config/restaurant/doneness-look';
 
 /**
  * What the café's HUD reads (doc 45 §4.5), derived from the machine's state
@@ -36,6 +38,8 @@ export interface RestaurantHudFeed {
      * the grace. Either way it cooks again when the doors next open.
      */
     watching?: 'spectator' | 'parked';
+    /** The solo pause is there to open (§12): the HUD shows its menu button. */
+    pausable?: boolean;
     /** A party's link to the host (doc 45 §3.4) — the sync chip. Absent solo. */
     sync?: HudSyncFeed;
 }
@@ -70,6 +74,10 @@ export interface HudTicketStep {
     label: HudText;
     /** Something in the kitchen already is this step (§16.3's tick). */
     done: boolean;
+    /** The ingredient's picture (a CDN path), null for one with none; `count` of them. */
+    icon: string | null;
+    count: number;
+    chopped: boolean;
 }
 
 /**
@@ -87,10 +95,26 @@ export interface HudChainStep {
     state: 'done' | 'next' | 'todo';
 }
 
+/** A timed dish's ticket: the band the customer asked for, as a word AND an icon (owner 2026-11-06). */
+export interface HudDoneness {
+    /** "Rare", "Medium", "Well done" — `story.restaurant.doneness.<band>`. */
+    word: HudText;
+    /** 0–2: which band, for the icon's shape (`DONENESS_ICONS`). */
+    band: number;
+    /** The band's colour on the pan and the ring (`DONENESS_LOOKS`), as CSS. */
+    colour: string;
+    /** The icon's 16×16 path: a different shape per band, so it reads without its colour. */
+    icon: string;
+}
+
 export interface HudTicket {
     id: number;
     table: number;
     dish: HudText;
+    /** The dish's picture, a CDN path (`hudDishIcon`); null for a dish with none. */
+    icon: string | null;
+    /** A timed dish: the doneness ordered. Absent for any other dish. */
+    done?: HudDoneness;
     /** What goes in it. */
     steps: HudTicketStep[];
     /** Where it goes, with the next undone station marked (R23). */
@@ -112,6 +136,50 @@ export interface HudChefChip {
     host: boolean;
     parked: boolean;
     held: HudText | null;
+    /** What they hold, as a picture (a CDN path, `hudHeldIcon`); null for empty hands. */
+    heldIcon: string | null;
+}
+
+/**
+ * The café HUD's pixel icons (the approved concept's `hud_icon_*`, and the
+ * three the art build drew to finish the set), by the station they stand for.
+ */
+export const HUD_STAGE_ICONS: Readonly<Record<HudStage, string>> = {
+    crate: `${CAFE_UI_PATH}/hud_icon_crate.png`,
+    board: `${CAFE_UI_PATH}/hud_icon_knife.png`,
+    pot: `${CAFE_UI_PATH}/hud_icon_pot.png`,
+    pan: `${CAFE_UI_PATH}/hud_icon_pan.png`,
+    press: `${CAFE_UI_PATH}/hud_icon_press.png`,
+    plate: `${CAFE_UI_PATH}/hud_icon_plate.png`,
+    table: `${CAFE_UI_PATH}/hud_icon_table.png`,
+};
+
+/** A dish's picture: its `Dish_*` item art, or for a dish the kitchen paints (steak, hotcakes) the art build's own. */
+export function hudDishIcon(dish: DishDef): string {
+    const texture = dishTexture(dish);
+    return texture ? `item/${texture}.png` : `${CAFE_UI_PATH}/dish_${dish.id}.png`;
+}
+
+/** What a chef holds, as a picture: the ingredient's item art, a vessel or plate icon, or the dish it has become. */
+export function hudHeldIcon(state: KitchenState, id: number): string | null {
+    const item = state.items[id];
+    if (!item) return null;
+    switch (item.kind) {
+        case 'ing': {
+            const texture = getItemDef(item.itemId ?? '')?.texture;
+            return texture ? `item/${texture}.png` : null;
+        }
+        case 'dirty':
+            return `${CAFE_UI_PATH}/plate_dirty.png`;
+        case 'plate':
+            return HUD_STAGE_ICONS.plate;
+        case 'pot':
+            return HUD_STAGE_ICONS.pot;
+        case 'pan':
+            return `${CAFE_UI_PATH}/vessel_pan.png`;
+        default:
+            return null;
+    }
 }
 
 /** Run upgrades whose effect has no room fixture, kept visible in the service chip row. */
@@ -192,11 +260,15 @@ function ingredientSteps(state: KitchenState, dish: DishDef): HudTicketStep[] {
         else groups.push({ step, count: 1 });
     }
     return groups.map(({ step, count }) => {
-        const name = getItemDef(step.item)?.name ?? step.item;
+        const name = ingredientName(step.item);
         const item = count > 1 ? `${count}× ${name}` : name;
+        const texture = getItemDef(step.item)?.texture;
         return {
             label: { key: `story.restaurant.hud.step.${step.via.includes('chop') ? 'chopped' : 'raw'}`, params: { item } },
             done: countOf(state, step.item, step.via) >= count,
+            icon: texture ? `item/${texture}.png` : null,
+            count,
+            chopped: step.via.includes('chop'),
         };
     });
 }
@@ -245,7 +317,7 @@ function stageReached(state: KitchenState, dish: DishDef, stage: HudStage): bool
             if (!component || !isCookedStep(component)) return false;
             const keys = component.of.map(step => ingredientKey(step.item, step.via));
             return items.some(item => {
-                const done = (item.kind === stage && isCooked(item)) || ((item.kind === 'mix' || item.kind === 'bottle') && item.vessel === stage);
+                const done = (item.kind === stage && isCooked(item, state)) || ((item.kind === 'mix' || item.kind === 'bottle') && item.vessel === stage);
                 return done && sameMultiset(contentKeys(state, item), keys);
             });
         }
@@ -302,11 +374,24 @@ export function hudTickets(state: KitchenState, tables: readonly number[]): HudT
             const dish = getDish(order.dish);
             const left = group.patienceMax > 0 ? group.patience / group.patienceMax : 1;
             const chain = dish ? ticketChain(state, dish) : [];
+            const words = dish?.doneness;
+            const band = order.done;
+            const done: HudDoneness | undefined =
+                words && band !== undefined && words[band]
+                    ? {
+                          word: { key: `story.restaurant.doneness.${words[band]}` },
+                          band,
+                          colour: donenessCss(order.dish, band),
+                          icon: DONENESS_ICONS[band],
+                      }
+                    : undefined;
             return [
                 {
                     id: order.id,
                     table: tables.indexOf(order.table) + 1,
                     dish: { key: dish?.nameKey ?? order.dish },
+                    icon: dish ? hudDishIcon(dish) : null,
+                    ...(done ? { done } : {}),
                     steps: dish ? ingredientSteps(state, dish) : [],
                     chain,
                     next: chain.find(step => step.state === 'next')?.label ?? { key: 'story.restaurant.station.tag.table' },
@@ -325,7 +410,7 @@ function heldText(state: KitchenState, id: number): HudText | null {
     if (!item) return null;
     switch (item.kind) {
         case 'ing': {
-            const name = getItemDef(item.itemId ?? '')?.name ?? item.itemId ?? '';
+            const name = ingredientName(item.itemId ?? '');
             return item.via?.includes('chop')
                 ? { key: 'story.restaurant.hud.step.chopped', params: { item: name } }
                 : { key: 'story.restaurant.hud.step.raw', params: { item: name } };
@@ -351,6 +436,7 @@ export function hudChefs(feed: RestaurantHudFeed): HudChefChip[] {
         host: index === feed.host,
         parked: chef.parked,
         held: chef.held >= 0 ? heldText(feed.state, chef.held) : null,
+        heldIcon: chef.held >= 0 ? hudHeldIcon(feed.state, chef.held) : null,
     }));
 }
 

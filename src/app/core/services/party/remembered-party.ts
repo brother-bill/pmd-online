@@ -8,8 +8,8 @@ import { normalizeShareCode } from './share-code';
  *
  * Deliberately localStorage and not RxDB: this has to be readable during the
  * very first frames of a boot, before the database opens, and it is worth
- * nothing to any other device. It is shaped like `AudioSettingsService`'s and
- * `chat-panel-position.ts`'s preferences for the same reason.
+ * nothing to any other device. It is shaped like `AudioSettingsService`'s
+ * preferences for the same reason.
  *
  * Nothing here is authoritative about anything. The stored code is a GUESS
  * that a room is still alive — `PartyRejoinService` proves it by finding a

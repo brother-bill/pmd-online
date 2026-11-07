@@ -123,9 +123,11 @@ export interface Camp3dPointer {
  *   right stick flicked past `stickFlick` and let back under `stickRest`
  *   before the next — so a held flick turns once. The triggers zoom only
  *   when `step` is told no list has them for paging.
- * - **Wheel**: zoom. **Two fingers**: pinching zooms. One finger does
- *   nothing: a finger walks with the touch deck, and taps the view's own
- *   buttons, one per command (WCAG 2.5.7).
+ * - **Wheel**: zoom. **Two fingers**: pinching zooms (and tells `onPinch`).
+ *   One finger does nothing: a finger walks with the touch deck, and taps
+ *   the view's own buttons (WCAG 2.5.7): one per command on a desktop, the
+ *   turns alone on a touch device, where the deck's L and R are the pad's
+ *   zoom triggers.
  */
 export class Camp3dControls {
     /** Held zoom keys, by the physical key that holds them (`heldKey`), so a modifier cannot strand one. */
@@ -138,9 +140,14 @@ export class Camp3dControls {
     private readonly touches = new Map<number, { x: number; y: number }>();
     private span = 0;
 
+    /**
+     * @param onPinch told each time a two-finger pinch zooms the camera
+     *   (the view's pinch hint fades on the first).
+     */
     constructor(
         private readonly camera: Camp3dCameraTarget,
         private readonly routes: Camp3dCameraRoutes,
+        private readonly onPinch: () => void = () => undefined,
     ) {}
 
     // ─── keys ───
@@ -235,7 +242,10 @@ export class Camp3dControls {
         this.measure();
         // Spreading two fingers brings the camera in, as on every map app; a
         // fraction of the distance, so a pinch feels alike near and far.
-        if (before > 0 && this.span > 0) this.camera.zoom(this.camera.goal.dist * (before / this.span - 1));
+        if (before > 0 && this.span > 0 && before !== this.span) {
+            this.camera.zoom(this.camera.goal.dist * (before / this.span - 1));
+            this.onPinch();
+        }
     }
 
     pointerUp(event: Pick<Camp3dPointer, 'pointerId'>): void {

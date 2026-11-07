@@ -252,6 +252,22 @@ describe('Camp3dControls (ticket #3303, B3D-10)', () => {
             expect(camera.goal.dist).toBe(pinched);
         });
 
+        it('tells onPinch each time two fingers zoom, never for one finger or the wheel', () => {
+            const camera = new StageSetCamera({ reducedMotion: true });
+            const onPinch = vi.fn();
+            const controls = new Camp3dControls(camera, camp3dCameraRoutes(bindingsOf()), onPinch);
+            controls.wheel(100);
+            controls.pointerDown({ pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 100 });
+            controls.pointerMove({ pointerId: 1, pointerType: 'touch', clientX: 200, clientY: 100 });
+            expect(onPinch).not.toHaveBeenCalled();
+            controls.pointerDown({ pointerId: 2, pointerType: 'touch', clientX: 300, clientY: 100 });
+            // Two fingers down but not yet moved apart: no zoom, nothing to say.
+            controls.pointerMove({ pointerId: 2, pointerType: 'touch', clientX: 300, clientY: 100 });
+            expect(onPinch).not.toHaveBeenCalled();
+            controls.pointerMove({ pointerId: 2, pointerType: 'touch', clientX: 400, clientY: 100 });
+            expect(onPinch).toHaveBeenCalledOnce();
+        });
+
         it('a blur lets every held key go', () => {
             const { camera, controls } = rig();
             controls.keyDown(key('=', { code: 'Equal' }));

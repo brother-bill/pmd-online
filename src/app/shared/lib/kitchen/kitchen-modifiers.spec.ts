@@ -2,7 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import { getBlueprint } from '../../config/restaurant/blueprints';
 import { DAYS } from '../../config/restaurant/days.config';
 import type { KitchenAssists, KitchenItem, KitchenSetup, KitchenState } from './kitchen-machine';
-import { gridOf, initKitchen, outageAt, stepKitchen, vesselStage } from './kitchen-machine';
+import { cookMenu, gridOf, initKitchen, outageAt, stepKitchen, vesselStage } from './kitchen-machine';
 import type { KitchenLayout } from './kitchen-layout';
 import { layoutOf } from './kitchen-layout';
 import { chefScale, offMenuCandidates, shortageItem } from './kitchen-modifiers';
@@ -18,7 +18,9 @@ import { runIdOf } from './kitchen-run';
  *
  * Diner coordinates (x, y), as in `kitchen-machine.spec.ts`: pot (7,1), pan
  * (8,1), boards (13,1)/(14,1), sink (22,1), rack (22,2), bin (22,3), radio
- * (22,10); tables at (3,7), (7,7), (11,7) and (3,9), (7,9), (11,9).
+ * (22,10); tables at (3,7), (7,7), (11,7) and (3,9), (7,9), (11,9). Days 1–4
+ * cook their own timed dishes (`DayDef.dishes`) and every stove carries a
+ * pan on them, so a test about a pot, or the menu's dishes, opens day 5.
  */
 
 const R = BALANCE.restaurant;
@@ -168,7 +170,7 @@ beforeEach(() => {
 });
 
 describe('day 3 — Power Cut: the stoves freeze and resume (§14)', () => {
-    it('freezes a pot on tick N, flickers before, and releases it at N + 400', () => {
+    it('freezes a steak\'s pan on tick N, flickers before, and releases it at N + 400', () => {
         let s = openOn(3);
         const [from, to] = s.run!.today!.outages;
         expect(to - from).toBe(secs(20));
@@ -177,9 +179,12 @@ describe('day 3 — Power Cut: the stoves freeze and resume (§14)', () => {
         expect(outageAt(s, from - secs(5))).toBe('warn');
         expect(outageAt(s, from - secs(5) - 1)).toBeNull();
         stand(s, 0, 7, 2);
-        give(s, 0, { kind: 'ing', itemId: 'oran_berry', via: [], progress: 0 });
+        // Day 3 cooks its timed dishes: the Diner's pot at (7,1) is a pan today.
+        expect(s.items[cellAt(s, 7, 1).holds[0]].kind).toBe('pan');
+        give(s, 0, { kind: 'ing', itemId: 'steak', via: [], progress: 0 });
         s = stepKitchen(s, [ia(0, 7, 1)]);
         const pot = () => s.items[cellAt(s, 7, 1).holds[0]];
+        expect(pot().contents).toHaveLength(1);
         s = run(s, from - 1 - s.tick);
         const before = pot().progress;
         s = stepKitchen(s, []);
@@ -243,9 +248,10 @@ describe('day 7 — Rainy Day: puddles, half speed and the mop (§14)', () => {
 });
 
 describe('day 6 — Lunch Rush (§14)', () => {
+    const RUSH = DAYS[5].mods[0] as { groups: number; queuePatienceMult: number };
     it.each([
-        [1, 8],
-        [4, 14],
+        [1, Math.round(RUSH.groups * chefScale(1))],
+        [4, Math.round(RUSH.groups * chefScale(4))],
     ])('with %i chef(s), inserts %i groups inside the window and a quiet spell after', (chefs, groups) => {
         const roster = [...SOLO, { peer: 'b', species: 'Eevee' }, { peer: 'c', species: 'Eevee' }, { peer: 'd', species: 'Eevee' }]
             .slice(0, chefs);
@@ -261,12 +267,12 @@ describe('day 6 — Lunch Rush (§14)', () => {
         expect(s.schedule.map(a => a.tick)).toEqual([...s.schedule.map(a => a.tick)].sort((a, b) => a - b));
     });
 
-    it('gives a rush group ×1.5 queue patience', () => {
+    it('gives a rush group the day\'s queue patience multiplier', () => {
         let s = openOn(6);
         s.schedule = [{ tick: s.tick + 1, size: 1, species: ['Bidoof'], order: ['apple_slices'], rush: true }];
         for (const t of gridOf(s).tables) s.cells[t].count = 1;
         s = stepKitchen(s, []);
-        expect(s.customers[0]).toMatchObject({ phase: 'queue', rush: true, patienceMax: secs(R.patience.queue * 1.5) });
+        expect(s.customers[0]).toMatchObject({ phase: 'queue', rush: true, patienceMax: secs(R.patience.queue * RUSH.queuePatienceMult) });
     });
 });
 
@@ -375,7 +381,8 @@ describe('day 2 — Picky Eaters (§14)', () => {
         expect(picky.length).toBeLessThan(s.schedule.length);
         for (const a of picky) {
             expect(a.change!.dish).not.toBe(a.order[a.change!.m]);
-            expect(MENU).toContain(a.change!.dish);
+            // Day 2 orders its own dishes, the steak and the hotcakes.
+            expect(cookMenu(s)).toContain(a.change!.dish);
         }
     });
 });
@@ -433,7 +440,7 @@ describe('day 9 — Off the Menu (§14)', () => {
 
 describe('the upgrades that answer the days (§15.1)', () => {
     it('plate warmer: the done window ×1.5 — a pot warns at N + 180 and burns at N + 300', () => {
-        let s = openOn(1, { upgrades: ['plate_warmer'] });
+        let s = openOn(5, { upgrades: ['plate_warmer'] });
         stand(s, 0, 7, 2);
         give(s, 0, { kind: 'ing', itemId: 'oran_berry', via: [], progress: 0 });
         s = stepKitchen(s, [ia(0, 7, 1)]);
@@ -472,7 +479,7 @@ describe('the upgrades that answer the days (§15.1)', () => {
     });
 
     it('serving hatch: a finished dish serves the oldest open order for it after 3 s', () => {
-        let s = openOn(1, { upgrades: ['serving_hatch'], layout: edit([[14, 7, 'W']]) });
+        let s = openOn(5, { upgrades: ['serving_hatch'], layout: edit([[14, 7, 'W']]) });
         seat(s, 3, 7, 'apple_slices', 'ordered');
         seat(s, 7, 7, 'apple_slices', 'ordered');
         stand(s, 0, 14, 6);

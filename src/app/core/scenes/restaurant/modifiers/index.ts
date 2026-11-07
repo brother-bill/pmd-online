@@ -1,4 +1,8 @@
-import type { KitchenLayer, KitchenLayerFactory } from '../kitchen-layers';
+import type { RestaurantTutorialCoachStore } from '../../../../shared/components/overlays/restaurant/tutorial-coach/restaurant-tutorial-coach.store';
+import type { KitchenLayer, KitchenLayerContext, KitchenLayerFactory } from '../kitchen-layers';
+import { createCoachCardLayer } from '../tutorial/tutorial-layer';
+import { DayCoach } from './day-coach';
+import type { DayCoachKind } from './day-coach';
 import { ModifiersView } from './modifiers-view';
 
 /**
@@ -13,3 +17,22 @@ export const createModifiersLayer: KitchenLayerFactory = (context): KitchenLayer
         destroy: () => view.destroy(),
     };
 };
+
+/**
+ * A run's coach marks (`day-coach.ts`): one short card for each mechanic the
+ * day brings new to the run, at the moment it first happens — on the card,
+ * store and dismiss path of Spinda's tutorial coach.
+ */
+export function createDayCoachLayer(context: KitchenLayerContext, store: RestaurantTutorialCoachStore): KitchenLayer {
+    const coach = new DayCoach();
+    return createCoachCardLayer(context, store, {
+        get current() {
+            return coach.current;
+        },
+        update: state => {
+            coach.update(state);
+        },
+        dismiss: () => coach.dismiss(),
+        line: kind => coach.line(kind as DayCoachKind, key => context.storyText(key)),
+    });
+}

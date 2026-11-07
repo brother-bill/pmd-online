@@ -112,7 +112,7 @@ export function hudDockReach(dock: Box, box: Box): number {
                 right: 12px;
                 bottom: 12px;
                 left: 12px;
-                z-index: 45;
+                z-index: var(--pmd-z-dock);
                 display: flex;
                 /* The first item (lowest dockOrder) is the corner; the rest
                    run leftward from it, and a row that runs out of width
@@ -170,9 +170,9 @@ export function hudDockReach(dock: Box, box: Box): number {
                 :host {
                     /* 100% is the canvas strip's height (#game-container is
                        the containing block); --pmd-touch-shoulder-h is the
-                       deck's L / START / R band, which the dock must not
+                       deck's L / ! / START / R band, which the dock must not
                        cover. */
-                    top: calc(100% + var(--pmd-touch-shoulder-h, 62px) + 8px);
+                    top: calc(100% + var(--pmd-touch-shoulder-h, 64px) + 8px);
                     right: 8px;
                     bottom: auto;
                     left: 8px;
@@ -189,7 +189,9 @@ export function hudDockReach(dock: Box, box: Box): number {
 
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 :host {
-                    top: calc(12px + env(safe-area-inset-top));
+                    /* Under a bar another overlay holds across the canvas's
+                       top (the café's compact HUD sets the reserve). */
+                    top: calc(12px + env(safe-area-inset-top) + var(--pmd-hud-top-reserve, 0px));
                     right: calc(12px + env(safe-area-inset-right));
                     bottom: auto;
                     left: calc(12px + env(safe-area-inset-left));

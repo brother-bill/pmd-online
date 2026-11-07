@@ -477,6 +477,15 @@ Built the same day (`set-out-dialog/**`, `overlays/world-map/gate-map.component.
 9. **Detail**: one scroller with a "More below ▾" fade while content waits
    under the fold; tighter banner and tiles. **Footer**: one row, 28px faces,
    Enter's triangle drawn (SVG, vertically centered) with a 6px gap.
+10. **Story quests are requests** (owner report 2026-11-06). A place's open
+   story quests (`availableStoryQuests`, not yet taken) count in
+   `requestCounts` as `story`, apart from the board's and the taken ones: a
+   gold `!N` row chip (its words in `sr-only`, `set_out.row.story`), a gold
+   `!N` pin beside the board's sheet pin on the Map view's region node (the
+   node's name says "Requests here: …"; open places only), and the "Has
+   requests" filter on Story and Free Exploration. In the detail, story
+   quests come first, above "Requests for this place". A quest once taken is
+   a mission doc and counts as taken, never twice.
 
 ### [K] Header
 

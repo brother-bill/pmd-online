@@ -29,12 +29,16 @@ import {
 import type { SwatchDef, SwatchRef } from '../../../shared/config/swatch-registry';
 import { isFlowerRow } from '../../../shared/config/flower-genetics';
 import { initialFlowerState, sanitizeFlowerState } from '../../../shared/lib/home/garden';
+import { headingPose, isGardenPiece, placementCoord, quantizeTile } from '../../../shared/lib/home/placement-pose';
+import { headingToQuarterTurn, normalizeHeading } from '../../../shared/lib/dungeon/heading';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { FlowerState } from '../../../shared/lib/home/garden';
 import { furnitureSetsIn } from '../../../shared/lib/home/furniture-sets';
 import type { FurnitureSetProgress } from '../../../shared/lib/home/furniture-sets';
 import {
     EXTERIOR_ID,
     exteriorSize,
+    footprintBox,
     footprintCells,
     itemAt,
     refusalKey,
@@ -45,6 +49,7 @@ import {
 } from '../../../shared/lib/home/placement';
 import type {
     Cell,
+    FootprintBox,
     PlacedItem,
     PlacementResult,
     RoomLayout,
@@ -219,6 +224,24 @@ export class HomeEditorStore {
     private readonly _rot = signal(0);
     readonly rot = this._rot.asReadonly();
 
+    /**
+     * The piece in hand's free heading in degrees (doc 73 §2.2), or null
+     * when it faces a quarter-turn and `rot` says it all. Set by a Free turn
+     * and by lifting a piece that has one; a Snap turn clears it, so Snap
+     * writes a placement exactly as it did before doc 73.
+     */
+    private readonly _heading = signal<number | null>(null);
+
+    /**
+     * Free placement (doc 73 §6, owner 2026-11-06): arrows nudge the piece
+     * in hand by `BALANCE.homeFreeNudgeTiles`, a turn adds
+     * `BALANCE.homeFreeTurnDegrees`, and the pointer places where it points
+     * rather than on a cell. Snap is the default and is the editor as it
+     * was. Lasts until the editor closes, and is never saved.
+     */
+    private readonly _free = signal(false);
+    readonly freePlacement = this._free.asReadonly();
+
     /** The piece the cursor is carrying, or null when browsing/picking up. */
     private readonly _held = signal<string | null>(null);
 
@@ -244,6 +267,54 @@ export class HomeEditorStore {
     readonly heldDef = computed(() => {
         const id = this._held();
         return id ? getFurnitureDef(id) : undefined;
+    });
+
+    /**
+     * Does the piece in hand move and turn in Free steps right now? Free
+     * placement is on, a piece is held, and it is not a garden piece: beds
+     * and crops always sit on their cell (doc 73 §6, `isGardenPiece`).
+     * Empty hands browse by whole tiles in either mode, because what the
+     * cursor points at then is a cell.
+     */
+    readonly fineSteps = computed(() => {
+        const def = this.heldDef();
+        return this._free() && !!def && !isGardenPiece(def.id);
+    });
+
+    /**
+     * The held piece's heading in whole degrees, for the HUD line that
+     * keeps a free heading visible while 2D draws its nearest quarter-turn
+     * (doc 73 §6). Null with empty hands.
+     */
+    readonly heldHeading = computed<number | null>(() => {
+        if (!this._held()) return null;
+        return this._heading() ?? this._rot() * 90;
+    });
+
+    /** The cell under the cursor: the cursor itself in Snap, the cell its point is in in Free. */
+    readonly cursorCell = computed<Cell>(() => {
+        const cursor = this._cursor();
+        return { x: Math.floor(cursor.x), y: Math.floor(cursor.y) };
+    });
+
+    /**
+     * Where the piece in hand would stand and how much floor it takes: the
+     * candidate's own anchor (a garden piece on its cell, anything else on
+     * the 1/16-tile quantum) and its footprint box at its heading, which is
+     * what the rules test. Null with empty hands. The plot scene draws the
+     * cursor from this, so the outline is the box that is checked.
+     */
+    readonly heldBox = computed<FootprintBox | null>(() => {
+        const def = this.heldDef();
+        if (!def) return null;
+        const cursor = this._cursor();
+        const heading = this._heading();
+        return footprintBox(def, {
+            x: placementCoord(def, cursor.x),
+            y: placementCoord(def, cursor.y),
+            rot: this._rot() as PlacedItem['rot'],
+            ...(heading !== null ? { heading } : {}),
+        });
     });
 
     private readonly _catalogue = signal<CatalogueRow[]>([]);
@@ -326,7 +397,7 @@ export class HomeEditorStore {
     /** The placed piece under the cursor — what Lift or Put away would take. */
     readonly itemUnderCursor = computed<PlacedItem | undefined>(() => {
         const room = this.room();
-        return room ? itemAt(room, this._cursor()) : undefined;
+        return room ? itemAt(room, this.cursorCell()) : undefined;
     });
 
     /** Interior rooms share one cap; the yard has its own (doc 22 §9). */
@@ -384,6 +455,8 @@ export class HomeEditorStore {
         // refusing at the commit. Idempotent, deterministic, and it changes
         // only the usable/locked split — never what the player owns.
         await this.save.normalizeStorageOverflow();
+        // Every session opens in Snap (doc 73 §6): Free is never saved.
+        this._free.set(false);
         this._open.set(true);
         if (this._announcement() === beforeLoad || this._announcement()?.tone !== 'refusal') {
             this.announce('story.home.editor.opened');
@@ -432,7 +505,7 @@ export class HomeEditorStore {
             if (!this.visits.readOnly()) await this.reconcile(home);
             this._activeRoom.set(0);
             this._cursor.set(this.clamp({ x: 1, y: 1 }));
-            this._rot.set(0);
+            this.setTurn(0);
             this._held.set(null);
             this._undo.set(null);
             this.instanceCounter = this.highestCounter() + 1;
@@ -470,9 +543,10 @@ export class HomeEditorStore {
         }
         const corrections = new Map(result.rooms.flatMap(room => room.placed).filter(item =>
             original.some(room => room.placed.some(before =>
-                before.instanceId === item.instanceId && before.rot !== item.rot,
+                before.instanceId === item.instanceId
+                    && (before.rot !== item.rot || before.heading !== item.heading),
             )),
-        ).map(item => [item.instanceId, item.rot]));
+        ).map(item => [item.instanceId, { rot: item.rot, heading: item.heading }]));
         const ambiguous = [...result.evicted.map(item => item.instanceId), ...corrections.keys()]
             .some(id => !persistedIds.has(id) || rawCounts.get(id) !== 1 || hydratedCounts.get(id) !== 1);
         if (ambiguous) {
@@ -513,16 +587,16 @@ export class HomeEditorStore {
                 });
             }
         }
-        // Only accepted rotations change here; refused/pending evictions keep their originals.
+        // Only accepted turns change here; refused/pending evictions keep their originals.
         let changed = false;
         const rooms = savedRooms.map(room => ({
             ...room,
             placed: Array.isArray(room['placed'])
                 ? (room['placed'] as Record<string, unknown>[]).map(item => {
-                    const rot = corrections.get(String(item?.['instanceId']));
-                    if (rot === undefined || rot === item['rot']) return item;
+                    const turn = corrections.get(String(item?.['instanceId']));
+                    if (!turn || (turn.rot === item['rot'] && turn.heading === item['heading'])) return item;
                     changed = true;
-                    return { ...item, rot };
+                    return withTurn(item, turn);
                 })
                 : room['placed'],
         }));
@@ -530,8 +604,10 @@ export class HomeEditorStore {
             await this.save.updateHome({ rooms });
             this._rooms.update(current => current.map(room => ({
                 ...room,
-                placed: room.placed.map(item => corrections.has(item.instanceId)
-                    ? { ...item, rot: corrections.get(item.instanceId)! } : item),
+                placed: room.placed.map(item => {
+                    const turn = corrections.get(item.instanceId);
+                    return turn ? withTurn(item, turn) : item;
+                }),
             })));
             this.repairCommitted();
         }
@@ -569,11 +645,13 @@ export class HomeEditorStore {
             // Every plot commit is already on the server, and the host's
             // house did not change, so there is nothing to publish here.
             this.exitPlot();
+            this._free.set(false);
             this._open.set(false);
             this.announce('story.home.editor.closed');
             return;
         }
         this.putLiftedBack();
+        this._free.set(false);
         this._open.set(false);
         this._held.set(null);
         this._undo.set(null);
@@ -584,24 +662,58 @@ export class HomeEditorStore {
 
     // ─── cursor and selection ───
 
+    /**
+     * Arrow presses, `dx`/`dy` of them (one, from a key): whole tiles in
+     * Snap, nudges (`BALANCE.homeFreeNudgeTiles`) when the piece in hand
+     * moves in Free steps (`fineSteps`).
+     *
+     * Snap from a point between grid lines — a piece lifted where Free put
+     * it, or a cursor Free left there — goes to the next grid line in the
+     * direction pressed, so one press in Snap always lands back on the grid.
+     * On a whole tile that is the tile beside it, which is the editor as it
+     * always was.
+     */
     moveCursor(dx: number, dy: number): void {
         if (this.refuseWhileSaving()) return;
         const before = this._cursor();
-        const next = this.clamp({ x: before.x + dx, y: before.y + dy });
+        const fine = this.fineSteps();
+        const step = (at: number, d: number): number => {
+            if (d === 0) return at;
+            if (fine) return quantizeTile(at + d * BALANCE.homeFreeNudgeTiles);
+            return d > 0 ? Math.floor(at) + d : Math.ceil(at) + d;
+        };
+        const next = this.clamp({ x: step(before.x, dx), y: step(before.y, dy) });
         if (next.x === before.x && next.y === before.y) return;
         this._cursor.set(next);
     }
 
-    /** Touch: tap a cell to move the cursor there (no drag-only ops, 2.5.7). */
+    /**
+     * Touch: tap a cell to move the cursor there (no drag-only ops, 2.5.7).
+     * In Free the scene hands over a point rather than a cell, and it lands
+     * on the placement quantum.
+     */
     setCursor(cell: Cell): void {
         if (this.refuseWhileSaving()) return;
-        this._cursor.set(this.clamp(cell));
+        this._cursor.set(this.clamp(this.onQuantum(cell)));
     }
 
-    /** Hover previews the actual pointed cell, including refused room edges. */
+    /** Hover previews the actual pointed cell (or Free's point), including refused room edges. */
     previewAt(cell: Cell): void {
         if (this._saving() || !this._held()) return;
-        this._cursor.set(cell);
+        this._cursor.set(this.onQuantum(cell));
+    }
+
+    /**
+     * Free placement on or off (doc 73 §6): the editor's key, its pad
+     * button and the HUD's toggle all come here, and so does the line a
+     * screen reader hears. Nothing in hand moves or turns: the next press
+     * steps in the new mode, and a piece already standing between grid
+     * lines stays there until it is moved.
+     */
+    toggleFreePlacement(): void {
+        const on = !this._free();
+        this._free.set(on);
+        this.announce(on ? 'story.home.editor.free-on' : 'story.home.editor.free-off');
     }
 
     selectRoom(index: number): void {
@@ -646,7 +758,7 @@ export class HomeEditorStore {
         // A palette take swaps out a lifted piece: it goes back where it was.
         this.putLiftedBack();
         this._held.set(furnitureId);
-        this._rot.set(0);
+        this.setTurn(0);
         this.announce('story.home.editor.selected', def.nameKey);
     }
 
@@ -701,7 +813,7 @@ export class HomeEditorStore {
         if (!this._held()) return;
         const lifted = this.putLiftedBack();
         this._held.set(null);
-        this._rot.set(0);
+        this.setTurn(0);
         if (lifted) {
             this.announce('story.home.editor.lift-cancelled', getFurnitureDef(lifted.furnitureId)?.nameKey);
             return;
@@ -729,7 +841,7 @@ export class HomeEditorStore {
         if (this._held()) {
             this.putLiftedBack();
             this._held.set(null);
-            this._rot.set(0);
+            this.setTurn(0);
         }
         const room = this.room();
         const target = this.itemUnderCursor();
@@ -748,7 +860,7 @@ export class HomeEditorStore {
         }));
         this._lifted.set({ roomId: room.id, item: target });
         this._held.set(target.furnitureId);
-        this._rot.set(target.rot);
+        this.setTurn(target.rot, target.heading ?? null);
         this._cursor.set({ x: target.x, y: target.y });
         this.announce('story.home.editor.lifted', def?.nameKey);
         return true;
@@ -765,8 +877,37 @@ export class HomeEditorStore {
             this.refuse('story.home.editor.no-rotation', def.nameKey);
             return;
         }
-        this._rot.set(nextRotation(def, this._rot()));
+        if (this.fineSteps()) {
+            const heading = this.nextFreeHeading(def);
+            this.setTurn(headingToQuarterTurn(heading), heading);
+            // The degrees, because 2D draws only the nearest quarter-turn and
+            // the turn would otherwise be invisible as well as unspoken.
+            this.announce('story.home.editor.rotated-free', def.nameKey, { degrees: String(heading) });
+            return;
+        }
+        this.setTurn(nextRotation(def, this._rot()));
         this.announce('story.home.editor.rotated', def.nameKey);
+    }
+
+    /**
+     * The next Free heading clockwise: `BALANCE.homeFreeTurnDegrees` on,
+     * past any heading whose nearest quarter-turn the piece has no art for
+     * (a two-way fence skips its back), because a placement's `rot` must be
+     * one of its `rotations` and `rot` is the heading's quarter-turn.
+     */
+    private nextFreeHeading(def: FurnitureDef): number {
+        let heading = this._heading() ?? this._rot() * 90;
+        for (let turn = 0; turn < 360; turn += BALANCE.homeFreeTurnDegrees) {
+            heading = normalizeHeading(heading + BALANCE.homeFreeTurnDegrees);
+            if (headingToQuarterTurn(heading) < def.rotations) return heading;
+        }
+        return 0;
+    }
+
+    /** The turn in hand: a quarter-turn, and the free heading it rounds from (or none). */
+    private setTurn(rot: number, heading: number | null = null): void {
+        this._rot.set(rot);
+        this._heading.set(heading);
     }
 
     // ─── the four commits ───
@@ -805,7 +946,7 @@ export class HomeEditorStore {
                 this._rooms.set(rooms);
                 this._lifted.set(null);
                 this._held.set(null);
-                this._rot.set(0);
+                this.setTurn(0);
                 this._undo.set({ kind: 'move', from: lifted, instanceId: candidate.instanceId });
                 this.sync.markDirty();
                 if (!this.announceSetCompleted(placedRoom)) {
@@ -882,7 +1023,7 @@ export class HomeEditorStore {
             this.refuse(refusalKey('out-of-bounds'), def.nameKey);
             return false;
         }
-        this._cursor.set(cell);
+        this._cursor.set(this.onQuantum(cell));
         return this.place();
     }
 
@@ -917,7 +1058,7 @@ export class HomeEditorStore {
             }
             this._lifted.set(null);
             this._held.set(null);
-            this._rot.set(0);
+            this.setTurn(0);
             this._undo.set({ kind: 'pick-up', roomId: lifted.roomId, item: lifted.item });
             this.sync.markDirty();
             await this.refreshCatalogue();
@@ -1046,7 +1187,7 @@ export class HomeEditorStore {
             // the room whole: a lifted piece goes back where it stood first.
             if (this.putLiftedBack()) {
                 this._held.set(null);
-                this._rot.set(0);
+                this.setTurn(0);
             }
             // Undoing a place or a pick-up IS a transfer, so those two cases
             // commit through the journalled paths themselves — which also
@@ -1210,6 +1351,7 @@ export class HomeEditorStore {
             this._saving.set(false);
         }
         await this.refreshCatalogue();
+        this._free.set(false);
         this._open.set(true);
         this.announce('story.home.plots.editor.opened', undefined, { team: target.hostName });
         return true;
@@ -1230,7 +1372,7 @@ export class HomeEditorStore {
         this._rooms.set([room]);
         this._activeRoom.set(0);
         this._cursor.set(this.clamp({ x: Math.floor(room.w / 2), y: Math.floor(room.h / 2) }));
-        this._rot.set(0);
+        this.setTurn(0);
         this._held.set(null);
         this._undo.set(null);
         this.instanceCounter = this.highestCounter() + 1;
@@ -1251,7 +1393,7 @@ export class HomeEditorStore {
         this.instanceCounter = stash?.instanceCounter ?? this.instanceCounter;
         this._held.set(null);
         this._undo.set(null);
-        this._rot.set(0);
+        this.setTurn(0);
         void this.refreshCatalogue();
     }
 
@@ -1285,7 +1427,7 @@ export class HomeEditorStore {
             if (lifted) {
                 this._lifted.set(null);
                 this._held.set(null);
-                this._rot.set(0);
+                this.setTurn(0);
                 this._undo.set({ kind: 'move', from: lifted, instanceId: candidate.instanceId });
                 this.announcePlotSaved(saved, 'story.home.editor.moved', def.nameKey);
                 return true;
@@ -1332,7 +1474,7 @@ export class HomeEditorStore {
             this._lifted.set(null);
             if (lifted) {
                 this._held.set(null);
-                this._rot.set(0);
+                this.setTurn(0);
             }
             this._undo.set({ kind: 'pick-up', roomId: lifted?.roomId ?? room.id, item: target });
             await this.refreshCatalogue();
@@ -1354,7 +1496,7 @@ export class HomeEditorStore {
             }
             if (this.putLiftedBack()) {
                 this._held.set(null);
-                this._rot.set(0);
+                this.setTurn(0);
             }
             const id = step.kind === 'move' ? step.instanceId : step.item.instanceId;
             if (step.kind === 'pick-up' && this.ownedCount(step.item.furnitureId) <= 0) {
@@ -1447,7 +1589,7 @@ export class HomeEditorStore {
         this._plot.set({ target, room, version });
         this._lifted.set(null);
         this._held.set(null);
-        this._rot.set(0);
+        this.setTurn(0);
         this._undo.set(null);
         this._rooms.set([room]);
         void this.refreshCatalogue();
@@ -1739,12 +1881,21 @@ export class HomeEditorStore {
             // written by a build that knew a stage or a genotype encoding
             // this one does not.
             const state = sanitizeFlowerState(item.state, def.id);
+            // The pose by the rule every layout reader shares (doc 73 §5,
+            // H1): the anchor on the 1/16-tile quantum, a garden piece on its
+            // cell, and `rot` written from a heading when there is one. A
+            // `rot` with no heading is kept as saved, even a fraction: the
+            // reconcile below refuses that one and returns the piece to
+            // storage, where dropping the row here would lose it on the
+            // next save.
+            const turned = headingPose(def, item.heading);
             placed.push({
                 instanceId: String(item.instanceId ?? `${def.id}-0`),
                 furnitureId: def.id,
-                x: item.x,
-                y: item.y,
-                rot: (item.rot ?? 0) as 0 | 1 | 2 | 3,
+                x: placementCoord(def, item.x),
+                y: placementCoord(def, item.y),
+                rot: turned ? turned.rot : (item.rot ?? 0) as 0 | 1 | 2 | 3,
+                ...(turned ? { heading: turned.heading } : {}),
                 layer: def.layer,
                 ...(state ? { state } : {}),
             });
@@ -1782,9 +1933,9 @@ export class HomeEditorStore {
         return {
             instanceId: `${def.id}-${this.instanceCounter}`,
             furnitureId: def.id,
-            x: cursor.x,
-            y: cursor.y,
-            rot: this._rot() as 0 | 1 | 2 | 3,
+            x: placementCoord(def, cursor.x),
+            y: placementCoord(def, cursor.y),
+            ...this.turnInHand(def),
             layer: def.layer,
             ...(state ? { state } : {}),
         };
@@ -1793,7 +1944,34 @@ export class HomeEditorStore {
     /** A lifted piece at the cursor, in hand's turn — same instance, same state. */
     private movedCandidate(item: PlacedItem): PlacedItem {
         const cursor = this._cursor();
-        return { ...item, x: cursor.x, y: cursor.y, rot: this._rot() as 0 | 1 | 2 | 3 };
+        const def = getFurnitureDef(item.furnitureId);
+        const { heading: _was, ...rest } = item;
+        return {
+            ...rest,
+            x: def ? placementCoord(def, cursor.x) : cursor.x,
+            y: def ? placementCoord(def, cursor.y) : cursor.y,
+            ...(def ? this.turnInHand(def) : { rot: this._rot() as PlacedItem['rot'] }),
+        };
+    }
+
+    /**
+     * The turn a placement is written with: `rot`, and a `heading` only
+     * when the hand has a free one (doc 73 §2.2), read by the same rule as
+     * a stored row (`headingPose`). A quarter-turn writes no heading, so
+     * Snap's rows are exactly the rows every build before doc 73 wrote.
+     */
+    private turnInHand(def: FurnitureDef): Pick<PlacedItem, 'rot' | 'heading'> {
+        const heading = this._heading();
+        const pose = heading === null ? null : headingPose(def, heading);
+        if (!pose || pose.heading % 90 === 0) {
+            return { rot: (pose ? pose.rot : this._rot()) as PlacedItem['rot'] };
+        }
+        return { rot: pose.rot, heading: pose.heading };
+    }
+
+    /** A pointed point on the placement quantum in Free; a cell (already whole) as it is in Snap. */
+    private onQuantum(cell: Cell): Cell {
+        return this.fineSteps() ? { x: quantizeTile(cell.x), y: quantizeTile(cell.y) } : cell;
     }
 
     /**
@@ -1942,6 +2120,17 @@ function withPlacement(rooms: RoomLayout[], placement: Placement): RoomLayout[] 
     return rooms.map(room => room.id === placement.roomId
         ? { ...room, placed: [...room.placed, placement.item] }
         : room);
+}
+
+/** A row with a reconciled turn: its `rot`, and its `heading` set or, when it has none, removed. */
+function withTurn<T extends Record<string, unknown> | PlacedItem>(
+    item: T,
+    turn: Pick<PlacedItem, 'rot' | 'heading'>,
+): T {
+    const { heading: _stale, ...rest } = item as Record<string, unknown>;
+    return (turn.heading === undefined
+        ? { ...rest, rot: turn.rot }
+        : { ...rest, rot: turn.rot, heading: turn.heading }) as T;
 }
 
 /** A wire layout as the lot it is drawn on: sanitised and clamped like any other player's. */

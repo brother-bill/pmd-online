@@ -28,7 +28,10 @@ import {
 } from '../../core/services/fishing/fishing.service';
 import { SaveService } from '../../core/services/save/save.service';
 import { SceneService } from '../../core/services/scene/scene.service';
+import { TouchDeviceService } from '../../core/services/touch-device/touch-device.service';
+import { View3dTouchService } from '../../core/services/touch-device/view-3d-touch.service';
 import { UiSettingsService } from '../../core/services/ui-settings/ui-settings.service';
+import { View3dPinchHintComponent } from '../../shared/components/overlays/view-3d/view-3d-pinch-hint.component';
 import { INPUT_ACTIONS } from '../../shared/config/input-bindings.config';
 import {
     FISHING_3D,
@@ -152,8 +155,9 @@ const SCENE_KEYS = {
  * phase change, never per frame.
  *
  * Input (F3D-3, doc 44 §1.5) — the app's two input worlds, kept apart:
- * - **The chrome** (Cast, Controls, Recentre, the overlay's Log / Rods /
- *   Leave) is `LibGamepadService`'s through the overlay's input claim: the
+ * - **The chrome** (Cast, Controls, Recentre — not on a touch device, where
+ *   a pinch icon stands in its place until the first pinch — the overlay's
+ *   Log / Rods / Leave) is `LibGamepadService`'s through the overlay's input claim: the
  *   d-pad walks focus, A clicks, B leaves.
  * - **The view** polls `activeGamepad()` once a frame and reads only what
  *   the chrome has not bound: the two sticks, the triggers' travel and R3 —
@@ -196,7 +200,7 @@ const SCENE_KEYS = {
  *   says where to find it.
  */
 @Component({
-    imports: [LibGameButtonDirective, LibProgressBarComponent],
+    imports: [LibGameButtonDirective, LibProgressBarComponent, View3dPinchHintComponent],
     selector: 'app-lakeside-view',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -239,9 +243,16 @@ const SCENE_KEYS = {
                     (click)="toggleControls()">
                     {{ t('story.fishing.ui.lake.controls.button') }}
                 </button>
-                <button type="button" libGameBtn variant="secondary" class="stage-button recentre" (click)="camera.recentre()">
-                    {{ t('story.fishing.ui.lake.recentre') }}
-                </button>
+                <!-- A touch device has no Recenter (owner 2026-11-06, as the
+                     camp): the drag and the pinch are the camera, and the
+                     pinch icon says so until the first one. -->
+                @if (touchDevice()) {
+                    <app-view-3d-pinch-hint class="pinch-hint" />
+                } @else {
+                    <button type="button" libGameBtn variant="secondary" class="stage-button recentre" (click)="camera.recentre()">
+                        {{ t('story.fishing.ui.lake.recentre') }}
+                    </button>
+                }
             </div>
             <!-- Always in the DOM, hidden when shut: the canvas's
                  aria-describedby still reads the controls line from it, and
@@ -458,7 +469,13 @@ const SCENE_KEYS = {
                 top: 6px;
                 right: 6px;
                 display: flex;
+                align-items: center;
                 gap: 6px;
+            }
+            /* The pinch icon, sized with the buttons' text beside it. */
+            .pinch-hint {
+                order: -1;
+                font-size: calc(14px * var(--ui-font-scale, 1));
             }
             /* Every button on the scene: sized to its words, never under a
                44 x 44 CSS px target for touch (2.5.8 asks 24). The pane is
@@ -881,7 +898,13 @@ export class LakesideViewComponent {
     protected readonly interrupted = signal(false);
 
     /** The orbit controls are presentation only; the rod is not player-steered. */
-    readonly camera = new LakesideCamera({ reducedMotion: this.uiSettings.reduceMotion() });
+    /** A phone or tablet: no Recenter button, and the pinch hint. */
+    protected readonly touchDevice = inject(TouchDeviceService).isTouchDevice;
+    private readonly touchPrefs = inject(View3dTouchService);
+    readonly camera = new LakesideCamera({
+        reducedMotion: this.uiSettings.reduceMotion(),
+        onPinch: () => this.touchPrefs.markPinchLearned(),
+    });
     protected readonly controlsKey = computed(() => CONTROLS_KEYS[this.inputDevice.device()]);
     protected readonly controlsText = computed(() =>
         this.t(this.controlsKey(), { strike: this.inputDevice.binding(INPUT_ACTIONS.FISHING_STRIKE) }),

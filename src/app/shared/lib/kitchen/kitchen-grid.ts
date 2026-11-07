@@ -1,7 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import type { BlueprintDef, CellKind } from '../../config/restaurant/blueprints';
 import { getBlueprint } from '../../config/restaurant/blueprints';
-import { dishIngredients, getDish } from '../../config/recipes.config';
+import { dishIngredients, getDish, isCookedStep, isTimedDish } from '../../config/recipes.config';
 import type { KitchenLayout } from './kitchen-layout';
 import { layoutHash } from './kitchen-layout';
 
@@ -266,7 +266,7 @@ export function compileKitchenGrid(
 
     const grid: KitchenGrid = {
         blueprint,
-        vessels: layout?.vessels ?? blueprint.vessels,
+        vessels: stoveVessels(layout?.vessels ?? blueprint.vessels, menu),
         w,
         h,
         kinds,
@@ -283,6 +283,25 @@ export function compileKitchenGrid(
     };
     cache.set(key, grid);
     return grid;
+}
+
+/**
+ * The vessel on each stove today. As authored — but when every dish the
+ * kitchen cooks on a stove is a TIMED pan dish (day 1's steaks, day 2's
+ * steaks and hotcakes), every stove carries a pan: a pot nobody can use is
+ * a stove lost, and a steak only needs a pan and time. Derived from the menu
+ * like the crates are, so the layout itself (and what it saves) is untouched.
+ */
+function stoveVessels(authored: Readonly<Record<string, string>>, menu: readonly string[]): Readonly<Record<string, string>> {
+    const stove = menu
+        .map(getDish)
+        .flatMap(dish => (dish ? dish.components.filter(isCookedStep).map(c => ({ dish, vessel: c.vessel })) : []))
+        .filter(({ vessel }) => vessel !== 'press');
+    if (stove.length === 0 || !stove.every(({ dish, vessel }) => vessel === 'pan' && isTimedDish(dish))) return authored;
+    if (!Object.values(authored).includes('pot')) return authored;
+    const out: Record<string, string> = {};
+    for (const [at, vessel] of Object.entries(authored)) out[at] = vessel === 'pot' ? 'pan' : vessel;
+    return out;
 }
 
 /** A table's seats: the seat cells orthogonally beside it, in neighbour order. */

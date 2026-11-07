@@ -88,15 +88,31 @@ const MOVED = [
  * which the bot's routes now use. Positions diverge from the first step. The
  * solo bot serves 12/14/10 dishes instead of 10/11/9; day 2 reaches 3★ and
  * day 3 2★. The plate-rack buy is unchanged: 637 − 150 + 690 + 571 = 1,748.
+ *
+ * Re-pinned by the day-one ramp (owner report 2026-11-06, "way too
+ * difficult, especially on day one"): days 1–3 now bring fewer customers
+ * (arrivals ×0.65, ×0.7, ×0.8 of the curve) over shorter days (3:30, 3:30,
+ * 4:00), and day 1 orders only the menu's two simplest dishes. Fewer
+ * customers come, so the bot serves 7/4/7 dishes where it served 12/14/10.
+ * The star ladder follows the arrival scale; the days score 2★/1★/2★
+ * where they scored 2★/3★/2★. The plate-rack buy is unchanged: 420 − 150 + 161 + 395 = 826.
+ *
+ * Re-pinned by the timed dishes (owner 2026-11-06, "a steak is easy"): day 1
+ * cooks steak and nothing else, day 2 steak and hotcakes, day 3 those two
+ * beside the menu's simplest dish (so day 3's Oran Stew, added in planning,
+ * waits for day 5), every stove carries a pan on those days, and patience is
+ * longer. The bot puts a steak on, takes the next order while it cooks, and
+ * plates it in the ticket's band: 7/7/8 dishes where it served 7/4/7, every
+ * day 2★. The plate-rack buy is unchanged: 521 − 150 + 498 + 507 = 1,376.
  */
 const GOLDEN = {
-    // 637 − 150 (the plate rack) + 690 + 571.
-    till: 1748,
-    hash: 1572101772,
+    // 521 − 150 (the plate rack) + 498 + 507.
+    till: 1376,
+    hash: 507963805,
     ledger: [
-        { day: 1, takings: 637, served: 12, lost: 0, limit: 4, stars: 2, mods: [] },
-        { day: 2, takings: 690, served: 14, lost: 0, limit: 4, stars: 3, mods: ['picky'] },
-        { day: 3, takings: 571, served: 10, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
+        { day: 1, takings: 521, served: 7, lost: 0, limit: 4, stars: 2, mods: [] },
+        { day: 2, takings: 498, served: 7, lost: 0, limit: 4, stars: 2, mods: ['picky'] },
+        { day: 3, takings: 507, served: 8, lost: 0, limit: 4, stars: 2, mods: ['outage'] },
     ],
 };
 
@@ -108,7 +124,7 @@ interface Played {
      *
      * Hashes, not states. The run is 14,601 frames and every tick is a fresh
      * deep copy of the room, so keeping every state kept ~186 MB live for the
-     * whole file. The two-reducer replay's 14,601 allocating ticks then ran
+     * whole file. The two-reducer replay's 13,401 allocating ticks then ran
      * on top of that heap. Measured in full-suite runs, that test used about
      * twice the CPU it needs (915–988ms vs 434–719ms). Its scavenges took up
      * to 2s of wall time, and it timed out at 5s.

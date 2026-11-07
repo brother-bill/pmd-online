@@ -18,12 +18,6 @@ import { DungeonTurnStore } from '../../../lib/dungeon/turn-system/dungeon-turn.
 import { BALANCE } from '../../../config/balance.config';
 import { MIN_UI_MAGNIFICATION } from '../../../config/ui-scale.config';
 import { Scenes } from '../../../enums/scenes';
-import {
-    CHAT_PANEL_NUDGE_FAST_MULTIPLIER,
-    CHAT_PANEL_NUDGE_PX,
-    CHAT_PANEL_POSITION_KEY,
-    readChatPanelPosition,
-} from '../../../lib/chat/chat-panel-position';
 import { ChatWidgetComponent } from './chat-widget.component';
 import { HudDockComponent } from '../hud-dock/hud-dock.component';
 // The widget imports this dialog lazily (it drags the spar lobby in). Loading
@@ -179,7 +173,7 @@ class FakePad {
 })
 class ChatWithDockHost {}
 
-async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } = {}) {
+async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true, touch = false } = {}) {
     const session = new FakeSession();
     const save = new FakeSave();
     const gates = fakeFeatureGates(chatRemembered ? ['chat'] : []);
@@ -217,7 +211,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
                     },
                 },
             },
-            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(false) } },
+            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(touch) } },
         ],
     });
 
@@ -243,10 +237,18 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
         opened,
         dialogOpened,
         sceneNow,
-        pill: () => root.querySelector<HTMLButtonElement>('.chat-pill'),
+        /**
+         * The resting way in: the footer's field, or with no field (world
+         * talk off, Team Talk off) the notice that says why. There is no
+         * separate pill any more (owner 2026-11-06): the panel rests in
+         * every scene and its footer opens the composer where it stands.
+         */
+        pill: () =>
+            root.querySelector<HTMLElement>(
+                '.chat-panel.resting .talk-input, .chat-panel.resting .talk-open',
+            ),
         panel: () => root.querySelector<HTMLElement>('.chat-panel'),
         input: () => root.querySelector<HTMLInputElement>('.talk-input'),
-        grip: () => root.querySelector<HTMLButtonElement>('.drag-grip'),
         rows: () => Array.from(root.querySelectorAll<HTMLButtonElement>('.line')),
         startParty: () => root.querySelector<HTMLButtonElement>('.start-party'),
         /** The element the disabled field points `aria-describedby` at. */
@@ -286,9 +288,10 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openNoParty');
     });
 
-    it('names the pill in words, not in an emoji alone', async () => {
+    it('names the log in words, not in an emoji alone', async () => {
         const ui = await setup();
-        expect(ui.pill()?.textContent).toContain('story.chat.pill');
+        expect(ui.panel()?.querySelector('.log-title')?.textContent).toContain('story.chat.pill');
+        expect(ui.panel()?.getAttribute('aria-label')).toBe('story.chat.title');
     });
 
     it('is not there at all until chat is on the Charter', async () => {
@@ -345,7 +348,9 @@ describe('ChatWidgetComponent — finding chat without being told', () => {
         await ui.dialogOpened;
         ui.detect();
         expect(ui.opened).toHaveLength(1);
-        expect(ui.panel()).toBeNull(); // the panel got out of the dialog's way
+        // The composer got out of the dialog's way; the log rests.
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()?.classList).toContain('resting');
     });
 
     it('offers a Team Talk input the moment you are in a party — no opt-in step', async () => {
@@ -454,7 +459,7 @@ describe('ChatWidgetComponent — solo talks to itself', () => {
         expect(input?.getAttribute('placeholder')).toBe('story.chat.teamtalk.placeholder');
         expect(input?.getAttribute('aria-describedby')).toBeNull();
         expect(ui.startParty()).toBeNull();
-        expect(ui.pill()).toBeNull(); // panel is open; check the label on close
+        expect(ui.pill()).toBeNull(); // composing; check the resting label on close
         ui.press('Escape');
         expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.open');
     });
@@ -568,7 +573,7 @@ describe('ChatWidgetComponent — keyboard round trip (WCAG 2.1.1 / 2.4.3)', () 
     it('Y opens, Esc closes, and focus returns to the game canvas', async () => {
         const ui = await setup();
         ui.press('y');
-        expect(ui.panel()).not.toBeNull();
+        expect(ui.chat.panelOpen()).toBe(true);
 
         // Opening is immediately ready to type.
         await new Promise(resolve => setTimeout(resolve));
@@ -576,7 +581,8 @@ describe('ChatWidgetComponent — keyboard round trip (WCAG 2.1.1 / 2.4.3)', () 
         expect(document.activeElement).toBe(ui.input());
 
         ui.press('Escape');
-        expect(ui.panel()).toBeNull();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.panel()?.classList).toContain('resting');
         await new Promise(resolve => setTimeout(resolve));
         ui.detect();
         expect(document.activeElement).toBe(ui.canvas);
@@ -1140,10 +1146,8 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
 
     /**
      * Every top-level declaration block written against exactly this
-     * selector, concatenated. `.chat-panel` is named twice at the top level
-     * — once sharing a rule with `.chat-pill` — so taking only the first
-     * match reads the wrong four lines; the media-query copies are indented
-     * deeper and are deliberately out of reach here.
+     * selector, concatenated. The media-query copies are indented deeper
+     * and are deliberately out of reach here.
      */
     function rule(selector: string): string {
         const anchor = `\n            ${selector} {`;
@@ -1272,13 +1276,14 @@ describe('ChatWidgetComponent — the rhythm of the transcript', () => {
         // whole viewport back on anything narrower.
         expect(panel).toMatch(/width:\s*min\([\d.]+em,\s*calc\(100dvw - 24px\)\);/);
         expect(em(panel, 'width')).toBeLessThanOrEqual(32);
-        // Load-bearing: a fixed box given left + right + width drops `right`
-        // in LTR, which would fling the panel to the opposite corner from
-        // the pill it replaces.
-        expect(panel).toMatch(/left:\s*auto;/);
+        // Bottom-left (owner 2026-11-06), and load-bearing: a fixed box
+        // given left + right + width drops one inset, so `right` is released.
+        expect(panel).toMatch(/left:\s*12px;/);
+        expect(panel).toMatch(/bottom:\s*12px;/);
+        expect(panel).toMatch(/right:\s*auto;/);
         // Both touch layouts dock off their own insets and must keep doing
         // so — they restate `width: auto` for exactly that reason.
-        expect([...source.matchAll(/width:\s*auto;/g)]).toHaveLength(3);
+        expect([...source.matchAll(/width:\s*auto;/g)]).toHaveLength(2);
     });
 });
 
@@ -1326,25 +1331,27 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
             ui.session.join('QK7PW3');
             ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
             ui.detect();
-            // Nothing said yet: the bare pill, as before.
-            expect(ui.pill()).not.toBeNull();
-            expect(ui.panel()).toBeNull();
+            // Nothing said yet: the same panel, with its empty line and its
+            // footer (there is no separate pill any more, owner 2026-11-06).
+            expect(ui.panel()?.classList.contains('resting')).toBe(true);
+            expect(ui.root.querySelector('.empty')).not.toBeNull();
 
             ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
             ui.detect();
             const panel = ui.panel()!;
-            expect(ui.pill()).toBeNull();
             expect(panel.classList.contains('resting')).toBe(true);
             expect(panel.textContent).toContain('meet at the well');
-            // Read-only, exactly like the dungeon's resting log.
-            expect(ui.input()).toBeNull();
+            // Read-only, exactly like the dungeon's resting log: the footer
+            // field is the way in, and nothing is a tab stop.
+            expect(ui.input()!.readOnly).toBe(true);
+            expect(ui.input()!.getAttribute('tabindex')).toBe('-1');
             for (const row of ui.rows()) expect(row.disabled).toBe(true);
 
-            // ...and it fades the same way, leaving the way back in.
+            // ...and off a floor it fades to its footer, the way back in.
             vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
             ui.detect();
             expect(ui.panel()?.classList.contains('idle')).toBe(true);
-            expect(ui.root.querySelector('.dungeon-chat-open')).not.toBeNull();
+            expect(ui.pill()).not.toBeNull();
         } finally {
             vi.useRealTimers();
         }
@@ -1360,7 +1367,6 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         // log, and a click or the chat key opens the composer from it.
         expect(ui.input()!.readOnly).toBe(true);
         expect(ui.input()!.getAttribute('tabindex')).toBe('-1');
-        expect(ui.grip()).toBeNull();
 
         // The history IS there — that is the point of the resting view.
         expect(panel.textContent).toContain('Pikachu used Thunder Shock!');
@@ -1633,16 +1639,16 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
 });
 
 /**
- * The dungeon's message log is the resting transcript, and on a floor it is
- * one of the dungeon HUD's panels (layout B of #3114): its per-line scrim,
- * radius, frame and type come from the --dhud-* tokens and the chrome
- * partial. The town's resting log is not part of that family and must not
- * change with it.
+ * One look in every scene (owner 2026-11-06: "the chat in the dungeon log
+ * looks much nicer than the black, dark chat log panel in the hub plaza").
+ * The panel is the dungeon HUD's family everywhere: its gradient, frame and
+ * radius come from the --dhud-* tokens and the chrome partial, and the rows
+ * sit on it with no scrims of their own. The dark town panel is gone.
  *
  * Read off the stylesheet Angular actually put in the document, so the
- * question is "which rules match this row", not "does the source say so".
+ * question is "which rules match this element", not "does the source say so".
  */
-describe('ChatWidgetComponent — the dungeon log is a HUD panel', () => {
+describe('ChatWidgetComponent — one HUD panel, in the square and on a floor', () => {
     /** Every style rule in the widget's emitted sheet, media blocks included. */
     function widgetRules(): CSSStyleRule[] {
         const rules: CSSStyleRule[] = [];
@@ -1654,7 +1660,7 @@ describe('ChatWidgetComponent — the dungeon log is a HUD panel', () => {
         };
         for (const sheet of Array.from(document.styleSheets)) {
             const owner = sheet.ownerNode?.textContent ?? '';
-            if (owner.includes('.dungeon-chat-open')) walk(sheet.cssRules);
+            if (owner.includes('.talk-open')) walk(sheet.cssRules);
         }
         expect(rules.length, 'the chat widget emitted no stylesheet').toBeGreaterThan(0);
         return rules;
@@ -1668,22 +1674,57 @@ describe('ChatWidgetComponent — the dungeon log is a HUD panel', () => {
             .join('\n');
     }
 
-    it('paints every resting row on a floor from the --dhud-* tokens', async () => {
+    /** The square, with a peer line in its log. */
+    async function inTheSquare() {
+        const ui = await setup(Scenes.HubWorld);
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+        ui.detect();
+        return ui;
+    }
+
+    function expectHudPanel(panel: HTMLElement): void {
+        const paint = dhudDeclarations(panel);
+        expect(paint).toMatch(/linear-gradient\([^)]*var\(--dhud-panel-top\)[^)]*var\(--dhud-panel-bg\)/);
+        expect(paint).toMatch(/border:[^;]*var\(--dhud-frame-soft\)/);
+        expect(paint).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-text\)/);
+        expect(paint).toMatch(/border-radius:/);
+    }
+
+    it('paints the floor log as a HUD panel, its rows on it with no scrims', async () => {
         const ui = await onAFloor();
         const panel = ui.panel()!;
         expect(panel.classList).toContain('resting');
         expect(panel.classList).toContain('in-dungeon');
+        expectHudPanel(panel);
 
         const combat = panel.querySelector('.message')!;
         const peer = ui.rows().find(row => row.textContent?.includes('on my way'))!;
         expect(combat.textContent).toContain('Pikachu used Thunder Shock!');
         for (const row of [combat, peer]) {
-            const paint = dhudDeclarations(row);
-            expect(paint).toMatch(/background:\s*var\(--dhud-log-bg\)/);
-            expect(paint).toMatch(/inset[^;]*var\(--dhud-frame\)/);
-            expect(paint).toMatch(/(?:^|[;\s])color:\s*var\(--dhud-text\)/);
-            expect(paint).toMatch(/border-radius:/);
+            expect(dhudDeclarations(row)).not.toMatch(/background:/);
         }
+    });
+
+    it('paints the square\'s log with exactly the same panel', async () => {
+        const floor = await onAFloor();
+        const floorPaint = dhudDeclarations(floor.panel()!);
+        TestBed.resetTestingModule();
+
+        const ui = await inTheSquare();
+        const panel = ui.panel()!;
+        expect(panel.classList).toContain('resting');
+        expect(panel.classList).not.toContain('in-dungeon');
+        expectHudPanel(panel);
+        expect(dhudDeclarations(panel)).toBe(floorPaint);
+        // ...and none of the retired dark panel's own fill.
+        const all = widgetRules()
+            .filter(rule => panel.matches(rule.selectorText))
+            .map(rule => rule.style.cssText)
+            .join('\n');
+        expect(all).not.toMatch(/--hud-panel-bg|rgba\(0,\s*0,\s*0,\s*0\.[5-9]/);
     });
 
     it('marks each row with its tone and an aria-hidden glyph, the sentence still its name (H8)', async () => {
@@ -1712,239 +1753,39 @@ describe('ChatWidgetComponent — the dungeon log is a HUD panel', () => {
         expect(css).toMatch(/\.chat-panel\.log-folded[^{]*\.chat-log[^{]*>[^{]*:not\(:last-child\)/);
     });
 
-    it('keeps the town log out of the family', async () => {
-        const ui = await setup(Scenes.HubWorld);
-        ui.session.join('QK7PW3');
-        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+    it('folds in the square too: one fold for the one log', async () => {
+        const ui = await inTheSquare();
+        const fold = ui.root.querySelector<HTMLButtonElement>('button.log-fold')!;
+        expect(fold).not.toBeNull();
+        const was = ui.panel()!.classList.contains('log-folded');
+        fold.click();
         ui.detect();
-        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
-        ui.detect();
-
-        const panel = ui.panel()!;
-        expect(panel.classList).toContain('resting');
-        expect(panel.classList).not.toContain('in-dungeon');
-        expect(ui.rows()).not.toHaveLength(0);
-        for (const row of ui.rows()) expect(dhudDeclarations(row)).toBe('');
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(!was);
     });
 
-    it('drops the family again when the composer opens', async () => {
-        // Composing has its own panel fill, so a row there is a mute toggle
-        // on that panel, not a scrim of its own.
-        const ui = await onAFloor();
+    it('keeps the family while the composer is open', async () => {
+        const ui = await inTheSquare();
         ui.press('t');
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(true);
-        for (const row of ui.rows()) expect(dhudDeclarations(row)).toBe('');
+        expectHudPanel(ui.panel()!);
     });
 
-    it('gives the resting floor log two controls: its fold and its footer', async () => {
-        const ui = await onAFloor();
-        const panel = ui.panel()!;
-        expect(panel.querySelector('.dungeon-chat-open')).toBeNull();
-        expect(panel.querySelector('.close-btn')).toBeNull();
-        const fold = panel.querySelector<HTMLButtonElement>('.log-head .log-fold')!;
-        expect(fold.hasAttribute('libgamebtn')).toBe(true);
-        expect(panel.querySelector('.input-row .quick-btn')).not.toBeNull();
-        expect(panel.querySelector('.input-row .keyboard-toggle')).not.toBeNull();
-        // The panel takes the pointer at rest (the wheel scrolls the log,
-        // never the camera), so its controls are reachable by pointer.
-        const restingRules = widgetRules().filter(rule => panel.matches(rule.selectorText));
-        expect(restingRules.map(rule => rule.style.cssText).join('\n')).toMatch(
-            /pointer-events:\s*auto/,
-        );
-    });
-});
-
-describe('ChatWidgetComponent — the spot the player parked it in', () => {
-    afterEach(() => localStorage.removeItem(CHAT_PANEL_POSITION_KEY));
-
-    /** A pointer event jsdom will construct, carrying a pointerId. */
-    function pointer(type: string, x: number, y: number) {
-        const event = new MouseEvent(type, {
-            bubbles: true,
-            cancelable: true,
-            clientX: x,
-            clientY: y,
-            button: 0,
-        });
-        Object.defineProperty(event, 'pointerId', { value: 7 });
-        return event;
-    }
-
-    /**
-     * The square with a line said, so the log rests as the transcript. Not a
-     * floor: there the log is a HUD panel docked bottom-left, resting and
-     * composing, and has no parking spot (owner 2026-11-03).
-     */
-    async function inTheSquare() {
-        const ui = await setup(Scenes.HubWorld);
-        ui.session.join('QK7PW3');
-        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
-        ui.detect();
-        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
-        ui.detect();
-        return ui;
-    }
-
-    /** The square with the composer up, which is where the grip lives. */
-    async function composing() {
-        const ui = await inTheSquare();
-        ui.press('t');
-        await new Promise(resolve => setTimeout(resolve));
-        ui.detect();
-        return ui;
-    }
-
-    it('restores the remembered spot on the next page load', async () => {
-        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
-        const ui = await inTheSquare();
-
-        const panel = ui.panel()!;
-        expect(panel.classList.contains('placed')).toBe(true);
-        expect(panel.style.left).toBe('220px');
-        expect(panel.style.top).toBe('140px');
-        // Over-constraining a fixed box drops one inset (LTR: `right`), so
-        // both of the stylesheet's docking insets have to be released or
-        // the panel snaps back to the corner it was dragged out of.
-        expect(panel.style.right).toBe('auto');
-        expect(panel.style.bottom).toBe('auto');
-    });
-
-    it('docks by default, setting no inline geometry at all', async () => {
-        // The stylesheet owns the corner anchoring AND both touch docking
-        // media queries; an inline left/top would beat all of them.
-        const ui = await inTheSquare();
-        const panel = ui.panel()!;
-        expect(panel.classList.contains('placed')).toBe(false);
-        expect(panel.style.left).toBe('');
-        expect(panel.style.top).toBe('');
-        expect(panel.style.right).toBe('');
-    });
-
-    it('clamps a spot from a bigger window back on-screen', async () => {
-        // Parked on a 2560x1440 monitor, reopened in this one. jsdom lays
-        // nothing out, so the panel measures 0x0 and the clamp lands on the
-        // far margin — which is exactly the guarantee being tested: on
-        // screen, not where it was written.
-        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 2400, y: 1380 }));
-        const ui = await inTheSquare();
-        await ui.fixture.whenStable();
-        ui.detect();
-
-        const panel = ui.panel()!;
-        expect(parseFloat(panel.style.left)).toBeLessThanOrEqual(window.innerWidth);
-        expect(parseFloat(panel.style.top)).toBeLessThanOrEqual(window.innerHeight);
-        // A correction the player did not ask for is not written back: the
-        // spot they chose on the big screen survives for the big screen.
-        expect(readChatPanelPosition(localStorage)).toEqual({ x: 2400, y: 1380 });
-    });
-
-    it('moves with the arrow keys and remembers where it stopped', async () => {
-        // WCAG 2.2 SC 2.1.1 / 2.5.7: a drag-only affordance is a fail, so
-        // the grip is operable from the keyboard on its own terms.
-        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
-        const ui = await composing();
-        const grip = ui.grip()!;
-        expect(grip.getAttribute('aria-label')).toBe('story.chat.move.label');
-        expect(grip.getAttribute('aria-describedby')).toBeTruthy();
-        expect(
-            ui.root.querySelector(`#${grip.getAttribute('aria-describedby')}`)?.textContent,
-        ).toContain('story.chat.move.hint');
-
-        function nudge(key: string, shiftKey = false) {
-            const event = new KeyboardEvent('keydown', {
-                key,
-                shiftKey,
-                bubbles: true,
-                cancelable: true,
-            });
-            grip.dispatchEvent(event);
-            ui.detect();
-            return event;
+    it('gives the resting log two controls: its fold and its footer', async () => {
+        for (const ui of [await onAFloor(), (TestBed.resetTestingModule(), await inTheSquare())]) {
+            const panel = ui.panel()!;
+            expect(panel.querySelector('.close-btn')).toBeNull();
+            const fold = panel.querySelector<HTMLButtonElement>('.log-head .log-fold')!;
+            expect(fold.hasAttribute('libgamebtn')).toBe(true);
+            expect(panel.querySelector('.input-row .quick-btn')).not.toBeNull();
+            expect(panel.querySelector('.input-row .keyboard-toggle')).not.toBeNull();
+            // The panel takes the pointer at rest (the wheel scrolls the
+            // log, never the camera), so its controls are reachable by pointer.
+            const restingRules = widgetRules().filter(rule => panel.matches(rule.selectorText));
+            expect(restingRules.map(rule => rule.style.cssText).join('\n')).toMatch(
+                /pointer-events:\s*auto/,
+            );
         }
-
-        const left = nudge('ArrowLeft');
-        expect(left.defaultPrevented).toBe(true);
-        expect(ui.panel()!.style.left).toBe(`${220 - CHAT_PANEL_NUDGE_PX}px`);
-
-        nudge('ArrowDown', true);
-        expect(ui.panel()!.style.top).toBe(
-            `${140 + CHAT_PANEL_NUDGE_PX * CHAT_PANEL_NUDGE_FAST_MULTIPLIER}px`,
-        );
-
-        // Persisted as it goes, so a reload keeps the keyboard-chosen spot.
-        expect(readChatPanelPosition(localStorage)).toEqual({
-            x: 220 - CHAT_PANEL_NUDGE_PX,
-            y: 140 + CHAT_PANEL_NUDGE_PX * CHAT_PANEL_NUDGE_FAST_MULTIPLIER,
-        });
-    });
-
-    it('gives the spot back on Home', async () => {
-        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
-        const ui = await composing();
-        ui.grip()!.dispatchEvent(
-            new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }),
-        );
-        ui.detect();
-
-        expect(ui.panel()!.classList.contains('placed')).toBe(false);
-        expect(ui.panel()!.style.left).toBe('');
-        expect(localStorage.getItem(CHAT_PANEL_POSITION_KEY)).toBeNull();
-    });
-
-    it('drags with a pointer and writes the spot once, at the end', async () => {
-        const ui = await composing();
-        const grip = ui.grip()!;
-
-        grip.dispatchEvent(pointer('pointerdown', 100, 100));
-        grip.dispatchEvent(pointer('pointermove', 340, 260));
-        ui.detect();
-        // Moving is live...
-        expect(ui.panel()!.style.left).toBe('240px');
-        expect(ui.panel()!.style.top).toBe('160px');
-        // ...but nothing is stored mid-gesture (one write, not one per
-        // pointermove).
-        expect(localStorage.getItem(CHAT_PANEL_POSITION_KEY)).toBeNull();
-
-        grip.dispatchEvent(pointer('pointerup', 340, 260));
-        expect(readChatPanelPosition(localStorage)).toEqual({ x: 240, y: 160 });
-
-        // A stray move after the gesture ended must not drag the panel
-        // around behind the player's back.
-        grip.dispatchEvent(pointer('pointermove', 600, 600));
-        ui.detect();
-        expect(ui.panel()!.style.left).toBe('240px');
-    });
-
-    it('re-clamps when the window shrinks under it', async () => {
-        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 900, y: 600 }));
-        const ui = await inTheSquare();
-        await ui.fixture.whenStable();
-        ui.detect();
-        expect(ui.panel()!.style.left).toBe('900px');
-
-        const width = window.innerWidth;
-        const height = window.innerHeight;
-        try {
-            Object.defineProperty(window, 'innerWidth', { configurable: true, value: 400 });
-            Object.defineProperty(window, 'innerHeight', { configurable: true, value: 300 });
-            window.dispatchEvent(new Event('resize'));
-            ui.detect();
-            expect(parseFloat(ui.panel()!.style.left)).toBeLessThanOrEqual(400);
-            expect(parseFloat(ui.panel()!.style.top)).toBeLessThanOrEqual(300);
-        } finally {
-            Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
-            Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
-        }
-    });
-
-    it('a floor ignores a parked spot: its log stays docked bottom-left', async () => {
-        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
-        const ui = await onAFloor();
-        const panel = ui.panel()!;
-        expect(panel.closest('app-hud-dock')).not.toBeNull();
-        expect(panel.classList.contains('placed')).toBe(false);
-        expect(panel.style.left).toBe('');
     });
 });
 
@@ -1952,38 +1793,65 @@ describe('ChatWidgetComponent — the spot the player parked it in', () => {
  * #3112: the pill used to be `position: fixed` against the VIEWPORT, so on a
  * window wider than the game it straddled the pillarbox bar, and the house's
  * Decorate dock and the 3D walk view's "2D view" sat on top of it in the
- * same corner. Its resting form is now the HUD dock's corner item; the open
- * composer, and a log the player parked somewhere, stay where they were.
+ * same corner. The panel is the HUD dock's corner item now, bottom-left on
+ * a desktop in every scene, resting and composing (owner 2026-11-06). A
+ * touch screen rests it in the dock's other corner (the stick owns the
+ * bottom-left) and composes in screen space where the deck leaves room.
  */
 
-describe('ChatWidgetComponent — the HUD dock is where it rests', () => {
+describe('ChatWidgetComponent — the HUD dock is where it lives', () => {
     const inDock = (el: Element | null | undefined) => !!el?.closest('app-hud-dock');
     const inWidget = (el: Element | null | undefined) => !!el?.closest('app-chat-widget');
 
-    it('renders the hub pill in the dock, as a lib game button', async () => {
-        const ui = await setup();
-        const pill = ui.pill();
-        expect(inDock(pill)).toBe(true);
-        expect(pill?.classList).toContain('lib-game-btn');
-        expect(pill?.classList).toContain('in-dock');
-        // The live region is the widget's, not the dock's: it must outlive
-        // the pill leaving the dock when the composer opens.
-        expect(inWidget(ui.root.querySelector('[role="status"]'))).toBe(true);
-        expect(ui.root.querySelector('app-hud-dock')?.getAttribute('role')).toBe('group');
+    it('rests in the dock\'s bottom-left lane in the square, the same as on a floor', async () => {
+        for (const scene of [Scenes.HubWorld, Scenes.Dungeon]) {
+            const ui = await setup(scene);
+            if (scene === Scenes.Dungeon) ui.store.startDungeon();
+            ui.detect();
+            const panel = ui.panel()!;
+            expect(inDock(panel), scene).toBe(true);
+            expect(panel.classList, scene).toContain('in-dock');
+            expect(panel.classList, scene).toContain('dock-start');
+            // The live region is the widget's, not the dock's: it must
+            // outlive the panel leaving the dock on a touch composer.
+            expect(inWidget(ui.root.querySelector('[role="status"]'))).toBe(true);
+            expect(ui.root.querySelector('app-hud-dock')?.getAttribute('role')).toBe('group');
+            TestBed.resetTestingModule();
+        }
     });
 
-    it('opens the composer in its own screen-space place and docks again on close', async () => {
+    it('composes where it stands on a desktop, and the panel never leaves the dock', async () => {
         const ui = await setup();
-        ui.pill()?.click();
+        const panel = ui.panel()!;
+        ui.pill()!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()).toBe(panel);
+        expect(inDock(ui.panel())).toBe(true);
+        expect(ui.panel()?.classList).not.toContain('resting');
+
+        ui.press('Escape');
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(inDock(ui.panel())).toBe(true);
+        expect(ui.panel()?.classList).toContain('resting');
+    });
+
+    it('on a touch screen, rests in the dock\'s other corner and composes in screen space', async () => {
+        const ui = await setup();
+        (TestBed.inject(TouchDeviceService) as unknown as { isTouchDevice: ReturnType<typeof signal<boolean>> })
+            .isTouchDevice.set(true);
+        ui.detect();
+        expect(inDock(ui.panel())).toBe(true);
+        expect(ui.panel()?.classList).not.toContain('dock-start');
+
+        ui.pill()!.click();
         ui.detect();
         expect(inWidget(ui.panel())).toBe(true);
         expect(ui.panel()?.classList).not.toContain('in-dock');
-        expect(ui.pill()).toBeNull();
-        // Nothing is left in the dock while the composer is up.
         expect(ui.root.querySelector('app-hud-dock')?.children).toHaveLength(0);
 
         ui.press('Escape');
-        expect(inDock(ui.pill())).toBe(true);
+        expect(inDock(ui.panel())).toBe(true);
     });
 
     it('rests the transcript in the dock once a line exists', async () => {
@@ -1993,22 +1861,162 @@ describe('ChatWidgetComponent — the HUD dock is where it rests', () => {
         const panel = ui.panel();
         expect(panel?.classList).toContain('resting');
         expect(inDock(panel)).toBe(true);
-        expect(panel?.classList).not.toContain('placed');
+        expect(panel?.textContent).toContain('hello there');
+    });
+});
+
+/**
+ * One history (owner 2026-11-06): "Messages carry over between hub and
+ * dungeon (one history, not two), with the same scrollback … unread
+ * handling and system or log lines." The widget is mounted once for the
+ * page and `ChatService` holds the entries, so a scene switch changes what
+ * the log interleaves (a floor's combat lines), never what was said.
+ */
+describe('ChatWidgetComponent — one history across scene switches', () => {
+    /** The square, in a party with Team Ember. */
+    async function inAParty() {
+        const ui = await setup(Scenes.HubWorld);
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        return ui;
+    }
+
+    function enterFloor(ui: Awaited<ReturnType<typeof setup>>): void {
+        ui.sceneNow.set({ scene: { key: Scenes.Dungeon } });
+        ui.store.startDungeon();
+        ui.detect();
+    }
+
+    function backToTheSquare(ui: Awaited<ReturnType<typeof setup>>): void {
+        ui.store.endDungeon();
+        ui.sceneNow.set({ scene: { key: Scenes.HubWorld } });
+        ui.detect();
+    }
+
+    const logText = (ui: Awaited<ReturnType<typeof setup>>) =>
+        [...ui.root.querySelectorAll('[role="log"] .message, [role="log"] .line')].map(
+            el => el.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        );
+
+    it('carries the square\'s lines onto the floor, interleaves the combat log, and brings the chat back', async () => {
+        const ui = await inAParty();
+        const panel = ui.panel()!;
+        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+        expect(ui.chat.sendTeamTalk('on my way')).toBe(true);
+        ui.detect();
+
+        enterFloor(ui);
+        // The same panel: nothing was torn down and rebuilt for the floor.
+        expect(ui.panel()).toBe(panel);
+        expect(ui.panel()!.classList).toContain('in-dungeon');
+        // One arrival per tick, the way they land in play: within one
+        // change detection the transcript has no clock to order them by.
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        ui.session.onChat?.({ k: 't', p: '', t: 'nice hit', ts: 2000, seq: 1 }, 'peer-a');
+        ui.detect();
+        ui.store.addMessage('The foe fainted.');
+        ui.detect();
+        const onTheFloor = logText(ui);
+        expect(onTheFloor).toHaveLength(5);
+        expect(onTheFloor[0]).toContain('meet at the well');
+        expect(onTheFloor[1]).toContain('on my way');
+        expect(onTheFloor[2]).toContain('Thunder Shock');
+        expect(onTheFloor[3]).toContain('nice hit');
+        expect(onTheFloor[4]).toContain('The foe fainted.');
+
+        backToTheSquare(ui);
+        expect(ui.panel()).toBe(panel);
+        expect(ui.panel()!.classList).not.toContain('in-dungeon');
+        // Every chat line survives, the floor's said one included; the
+        // combat lines were the floor's and stay with it.
+        const back = logText(ui);
+        expect(back).toHaveLength(3);
+        expect(back.join('|')).toContain('meet at the well');
+        expect(back.join('|')).toContain('on my way');
+        expect(back.join('|')).toContain('nice hit');
+        expect(back.join('|')).not.toContain('Thunder Shock');
     });
 
-    it('leaves a parked transcript where the player put it, but the pill still docks', async () => {
-        localStorage.setItem(CHAT_PANEL_POSITION_KEY, JSON.stringify({ x: 220, y: 140 }));
-        const ui = await setup();
-        // Nothing said yet: the pill has no parked spot of its own.
-        expect(inDock(ui.pill())).toBe(true);
-
-        expect(ui.chat.sendTeamTalk('hello there')).toBe(true);
+    it('keeps the unread count, and its name on the footer, across the switch', async () => {
+        const ui = await inAParty();
+        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
         ui.detect();
-        const panel = ui.panel()!;
-        expect(inWidget(panel)).toBe(true);
-        expect(panel.classList).toContain('resting');
-        expect(panel.classList).toContain('placed');
-        expect(panel.style.left).toBe('220px');
+        expect(ui.chat.unread()).toBe(1);
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openUnread');
+
+        enterFloor(ui);
+        expect(ui.chat.unread()).toBe(1);
+        expect(ui.root.querySelector('.unread')?.textContent?.trim()).toBe('1');
+        expect(ui.pill()?.getAttribute('aria-label')).toBe('story.chat.openUnread');
+
+        // Reading it on the floor reads it for the square too.
+        ui.press('t');
+        ui.press('Escape');
+        backToTheSquare(ui);
+        expect(ui.chat.unread()).toBe(0);
+        expect(ui.root.querySelector('.unread')).toBeNull();
+    });
+
+    it('keeps a scrolled-back read position when the scene changes under it', async () => {
+        const ui = await inAParty();
+        for (let i = 0; i < 3; i++) {
+            ui.session.onChat?.({ k: 't', p: '', t: `line ${i}`, ts: 1000 + i, seq: i }, 'peer-a');
+        }
+        ui.detect();
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]')!;
+        let scrollTop = 0;
+        Object.defineProperty(log, 'scrollTop', {
+            configurable: true,
+            get: () => scrollTop,
+            set: (value: number) => void (scrollTop = value),
+        });
+        Object.defineProperty(log, 'clientHeight', { configurable: true, value: 100 });
+        Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 300 });
+        log.scrollTop = 20;
+        log.dispatchEvent(new Event('scroll'));
+
+        enterFloor(ui);
+        ui.store.addMessage('A combat line');
+        ui.detect();
+        await ui.fixture.whenStable();
+        // The same element, still where the player left it.
+        expect(ui.root.querySelector('[role="log"]')).toBe(log);
+        expect(log.scrollTop).toBe(20);
+    });
+
+    it('a speaker muted in the square stays muted on the floor', async () => {
+        const ui = await inAParty();
+        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+        ui.detect();
+        ui.press('t');
+        ui.detect();
+        ui.rows().find(row => row.textContent?.includes('meet at the well'))!.click();
+        ui.press('Escape');
+        expect(ui.chat.isMuted('Team Ember')).toBe(true);
+
+        enterFloor(ui);
+        ui.session.onChat?.({ k: 't', p: '', t: 'can you hear me', ts: 2000, seq: 1 }, 'peer-a');
+        ui.detect();
+        expect(logText(ui).join('|')).not.toContain('can you hear me');
+    });
+
+    it('announces a peer line politely in either scene, and never a combat line', async () => {
+        const ui = await inAParty();
+        const status = () => ui.root.querySelector('[role="status"]')?.textContent ?? '';
+        ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+        ui.detect();
+        expect(status()).toContain('meet at the well');
+
+        enterFloor(ui);
+        ui.store.addMessage('Pikachu used Thunder Shock!');
+        ui.detect();
+        expect(status()).not.toContain('Thunder Shock');
+        ui.session.onChat?.({ k: 't', p: '', t: 'nice hit', ts: 2000, seq: 1 }, 'peer-a');
+        ui.detect();
+        expect(status()).toContain('nice hit');
+        expect(ui.root.querySelectorAll('[role="status"]')).toHaveLength(1);
     });
 });
 
@@ -2025,7 +2033,6 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
         expect(input.getAttribute('tabindex')).toBe('-1');
         expect(panel.querySelector('.log-head .log-fold')).not.toBeNull();
         expect(panel.querySelector('.close-btn')).toBeNull();
-        expect(panel.querySelector('.dungeon-chat-open')).toBeNull();
         // The keyboard and send controls are small icons named in words.
         expect(panel.querySelector('.keyboard-toggle')!.getAttribute('aria-label')).toBe('story.chat.keyboard.title');
         expect(panel.querySelector('.keyboard-toggle')!.textContent!.trim()).toBe('');
@@ -2065,8 +2072,8 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
         expect(getComputedStyle(panel).pointerEvents).toBe('auto');
         const sheet = Array.from(document.styleSheets)
             .map(s => s.ownerNode?.textContent ?? '')
-            .find(text => text.includes('.dungeon-chat-open'))!;
-        expect(sheet).toMatch(/\.chat-panel\.in-dungeon[^{]*\.chat-log[^{]*\{[^}]*scrollbar-width:\s*thin/);
+            .find(text => text.includes('.talk-open'))!;
+        expect(sheet).toMatch(/\.chat-log[^{]*\{[^}]*scrollbar-width:\s*thin/);
     });
 });
 
@@ -2090,7 +2097,7 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
     };
 
     it('grows past its floor up to where the bar starts, in em, never under the floor', () => {
-        const panel = rule('.chat-panel.in-dungeon.dock-start');
+        const panel = rule('.chat-panel.dock-start');
         // The floor is the lane (100% less the margin), the old width; the
         // grown width reads the bar's published start, less the panel's own
         // 16 design px inset and a 16 design px gutter (32 design px is
@@ -2106,14 +2113,40 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
     });
 
     it('keeps the fold arrow out of the transcript, on the panel top edge', () => {
-        const fold = rule('.chat-panel.in-dungeon.dock-start .log-fold');
+        const fold = rule('.chat-panel.dock-start .log-fold');
         expect(fold).toMatch(/top:\s*calc\(max\(24px, 1\.1em\) \/ -2\);/);
         // Not a transform: the button press offset is one, and would undo it.
         expect(fold).not.toMatch(/transform:/);
         expect(fold).toMatch(/pointer-events:\s*auto;/);
-        const log = rule('.chat-panel.in-dungeon.dock-start .chat-log');
+        const log = rule('.chat-panel.dock-start .chat-log');
         expect(log).toMatch(/scrollbar-gutter:\s*stable;/);
         // No arrow-sized hole beside the text any more.
         expect(log).not.toMatch(/padding-inline-end:\s*max\(24px/);
+    });
+});
+
+describe('ChatWidgetComponent — the café on a touch screen (#1341’s review)', () => {
+    it('rests as its icon alone, which opens the composer, and only there', async () => {
+        const ui = await setup(Scenes.Restaurant, { touch: true });
+        const icon = () => ui.root.querySelector<HTMLButtonElement>('app-hud-dock button.chat-icon');
+        expect(icon()).not.toBeNull();
+        expect(ui.root.querySelector('.chat-panel')).toBeNull();
+        expect(icon()!.getAttribute('aria-label')).toBe('story.chat.openNoParty');
+        expect(icon()!.getAttribute('tabindex')).toBe('-1');
+        icon()!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(icon()).toBeNull();
+        expect(ui.panel()).not.toBeNull();
+    });
+
+    it('keeps the whole resting panel in the café on a desktop, and in the town on a touch screen', async () => {
+        const desk = await setup(Scenes.Restaurant);
+        expect(desk.root.querySelector('button.chat-icon')).toBeNull();
+        expect(desk.pill()).not.toBeNull();
+        TestBed.resetTestingModule();
+        const town = await setup(Scenes.HubWorld, { touch: true });
+        expect(town.root.querySelector('button.chat-icon')).toBeNull();
+        expect(town.pill()).not.toBeNull();
     });
 });

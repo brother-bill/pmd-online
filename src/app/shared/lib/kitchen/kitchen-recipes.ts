@@ -5,7 +5,7 @@ import type {
     IngredientStep,
     VesselKind,
 } from '../../config/recipes.config';
-import { dishIngredients, getDish, isCookedStep } from '../../config/recipes.config';
+import { RECIPES, dishIngredients, getDish, isCookedStep, isTimedDish } from '../../config/recipes.config';
 import type { KitchenGrid, StationKind } from './kitchen-grid';
 
 /**
@@ -138,7 +138,7 @@ export function chopTicks(item: string, appliances: readonly string[]): number {
     return Math.max(1, Math.round(seconds * mult * r.tickHz));
 }
 
-/** Ticks a vessel takes to finish `count` ingredients. */
+/** Ticks a vessel takes to finish `count` ingredients (a timed dish: `donenessTicks`). */
 export function cookTicks(vessel: VesselKind, count: number): number {
     const r = BALANCE.restaurant;
     const seconds =
@@ -169,6 +169,61 @@ export function dishVessels(dish: DishDef): ('pot' | 'pan')[] {
     return [...out];
 }
 
+// ─── timed dishes: doneness by time on the heat ───
+
+/** A timed dish's bands as ticks on the stove: when each starts, and when it burns (`null`: never). */
+export interface DonenessTicks {
+    /** Ticks at which rare / medium / well done (or the dish's own three) start. */
+    bands: readonly [number, number, number];
+    burn: number | null;
+}
+
+/**
+ * The timed dish a vessel holding `keys` is cooking, if any — the one dish
+ * whose single cooked component is exactly this. Searched over every
+ * recipe, not a menu: a steak in a pan is a steak whatever is on the menu.
+ */
+export function timedDishIn(vessel: VesselKind, keys: readonly string[]): DishDef | null {
+    if (keys.length === 0) return null;
+    for (const dish of RECIPES) {
+        if (!isTimedDish(dish) || dish.components.length !== 1) continue;
+        const component = dish.components[0];
+        if (!isCookedStep(component) || component.vessel !== vessel) continue;
+        if (sameMultiset(component.of.map(stepKey), keys)) return dish;
+    }
+    return null;
+}
+
+/**
+ * A timed dish's bands in ticks (`BALANCE.restaurant.doneness`). The burn
+ * assist and the plate warmer stretch the LAST band — the window a cook is
+ * aiming for when the ticket says well done is the one that burns — and a
+ * `burnMult` of 0 (the assist off) never burns.
+ */
+export function donenessTicks(dishId: string, burnMult: number): DonenessTicks | null {
+    const row = BALANCE.restaurant.doneness[dishId];
+    if (!row) return null;
+    const hz = BALANCE.restaurant.tickHz;
+    const bands = row.bandSeconds.map(seconds => Math.round(seconds * hz)) as unknown as [number, number, number];
+    if (burnMult === 0) return { bands, burn: null };
+    const last = Math.max(1, Math.round((row.burnSeconds - row.bandSeconds[2]) * burnMult * hz));
+    return { bands, burn: bands[2] + last };
+}
+
+/** The band `progress` ticks on the heat is in: -1 still raw, 0–2 a band, 3 burnt. */
+export function donenessBand(ticks: DonenessTicks, progress: number): -1 | 0 | 1 | 2 | 3 {
+    if (ticks.burn !== null && progress >= ticks.burn) return 3;
+    if (progress >= ticks.bands[2]) return 2;
+    if (progress >= ticks.bands[1]) return 1;
+    if (progress >= ticks.bands[0]) return 0;
+    return -1;
+}
+
+/** How far a served band is from the ordered one: 0 exact, 1 a band off, 2 the far end. */
+export function donenessMiss(ordered: number, served: number): 0 | 1 | 2 {
+    return Math.min(2, Math.abs(ordered - served)) as 0 | 1 | 2;
+}
+
 /** Minimum work a dish takes, in seconds, with one chef and no walking (star estimates). */
 export function dishMinWorkSeconds(dish: DishDef): number {
     const hz = BALANCE.restaurant.tickHz;
@@ -176,8 +231,11 @@ export function dishMinWorkSeconds(dish: DishDef): number {
     for (const step of dishIngredients(dish)) {
         if (step.via.includes('chop')) ticks += chopTicks(step.item, []);
     }
+    const timed = isTimedDish(dish) ? donenessTicks(dish.id, 1) : null;
     for (const component of dish.components) {
-        if (isCookedStep(component)) ticks += cookTicks(component.vessel, component.of.length);
+        if (!isCookedStep(component)) continue;
+        // A timed dish is plateable from its first band on.
+        ticks += timed ? timed.bands[0] : cookTicks(component.vessel, component.of.length);
     }
     return ticks / hz;
 }

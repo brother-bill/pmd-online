@@ -9,6 +9,7 @@ import { STAGE_SET_CAMERA } from '../../shared/config/stage-set-camera.config';
 import { campTestField } from '../../../testing/camp-3d-field';
 import { campFrame, destroyCamp3dView, renderCamp3dView, type Camp3dViewRig } from '../../../testing/camp-3d-view-harness';
 import { keyEchoTranslation } from '../../../testing/fakes/translation';
+import { View3dTouchService } from '../../core/services/touch-device/view-3d-touch.service';
 
 /**
  * The camp's 3D view (ticket #3303, B3D-10): its mount in place over a
@@ -225,6 +226,15 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(camera.stop).toBe(start);
         });
 
+        it('a desktop keeps the whole strip: no fold toggle, no pinch hint', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const commands = [...rig.el.querySelectorAll('.stage-tools button')].map(button => button.getAttribute('data-command'));
+            expect(commands).toEqual(['turnLeft', 'turnRight', 'zoomIn', 'zoomOut', 'recentre']);
+            expect(rig.el.querySelector('.stage-tools button.toggle')).toBeNull();
+            expect(rig.el.querySelector('app-view-3d-pinch-hint')).toBeNull();
+        });
+
         it('a camera key turns the camera; nothing does while a dialog is up', async () => {
             rig = await renderCamp3dView({ translation: keyEchoTranslation() });
             await rig.settle();
@@ -250,6 +260,64 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             rig.graphics.setLimit('fpsCap', 30);
             TestBed.tick();
             expect(rig.scene().setLimits).toHaveBeenLastCalledWith({ ...DEFAULT_GRAPHICS_LIMITS, fpsCap: 30 });
+        });
+    });
+
+    describe('on a touch device (owner 2026-11-06)', () => {
+        const touchEvent = (type: string, id: number, x: number) => {
+            const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 100 });
+            Object.defineProperty(event, 'pointerId', { value: id });
+            Object.defineProperty(event, 'pointerType', { value: 'touch' });
+            return event;
+        };
+
+        it('draws only the turns, behind a fold toggle, and the pinch hint; keys still zoom and recentre', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
+            await rig.settle();
+            const toggle = rig.el.querySelector<HTMLButtonElement>('.stage-tools button.toggle')!;
+            expect(toggle.getAttribute('aria-label')).toBe('story.home.view3d.camera.toggle');
+            expect(toggle.getAttribute('aria-expanded')).toBe('true');
+            const commands = [...rig.el.querySelectorAll('.stage-tools button[data-command]')].map(button => button.getAttribute('data-command'));
+            expect(commands).toEqual(['turnLeft', 'turnRight']);
+            expect(rig.el.querySelector('app-view-3d-pinch-hint .hint')).not.toBeNull();
+            expect(rig.el.querySelector('.stage-corner')?.classList.contains('touch')).toBe(true);
+            // A keyboard on a tablet keeps every camera key.
+            const camera = rig.scene().stageCamera;
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '.', code: 'Period', bubbles: true, cancelable: true }));
+            expect(camera.stop).toBe(start + 1);
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', bubbles: true, cancelable: true }));
+            expect(camera.stop).toBe(start);
+        });
+
+        it('the fold is remembered on the device for the next camp', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
+            await rig.settle();
+            rig.el.querySelector<HTMLButtonElement>('.stage-tools button.toggle')!.click();
+            rig.fixture.detectChanges();
+            expect([...rig.el.querySelectorAll('.stage-tools button')].filter(button => !button.closest('[hidden]'))).toHaveLength(1);
+            destroyCamp3dView(rig);
+            TestBed.resetTestingModule();
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
+            await rig.settle();
+            const toggle = rig.el.querySelector<HTMLButtonElement>('.stage-tools button.toggle')!;
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+            expect(rig.el.querySelector<HTMLElement>('.stage-tools .tools')!.hidden).toBe(true);
+        });
+
+        it('a pinch on the canvas zooms and the hint goes', async () => {
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), touch: true });
+            await rig.settle();
+            const camera = rig.scene().stageCamera;
+            const canvas = rig.el.querySelector('canvas')!;
+            const from = camera.goal.dist;
+            canvas.dispatchEvent(touchEvent('pointerdown', 1, 100));
+            canvas.dispatchEvent(touchEvent('pointerdown', 2, 200));
+            canvas.dispatchEvent(touchEvent('pointermove', 2, 300));
+            expect(camera.goal.dist).toBeLessThan(from);
+            TestBed.tick();
+            rig.fixture.detectChanges();
+            expect(rig.el.querySelector('app-view-3d-pinch-hint .hint')?.classList.contains('fading')).toBe(true);
+            expect(TestBed.inject(View3dTouchService).pinchLearned()).toBe(true);
         });
     });
 
@@ -406,6 +474,29 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(notice()!.classList.contains('shown')).toBe(false);
         });
 
+        it('judges none of a paced view\'s frames, and probes again once the pace is lifted', async () => {
+            const clock = { ms: 0 };
+            vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
+            const api: Record<string, unknown> = {};
+            (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
+            rig = await renderCamp3dView({ translation: keyEchoTranslation(), graphicsMode: 'auto' });
+            await rig.settle();
+            const probe = api['camp3d'] as { pace(fps: number): boolean };
+            expect(probe.pace(2)).toBe(true);
+            expect(rig.scene().pace).toHaveBeenLastCalledWith(2);
+            // Two frames a second through the probe's window and three watches: Auto keeps its guess.
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 500);
+            drawFor(rig, clock, 3 * GRAPHICS.watchdog.forMs, 500);
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'high', probed: false });
+            expect(rig.graphics.preset()).toBe('high');
+            expect(rig.el.querySelector('.graphics-notice')!.classList.contains('shown')).toBe(false);
+            // Lifted: Auto begins again, and the probe reads the real rate (20 fps steps down once).
+            expect(probe.pace(0)).toBe(true);
+            expect(rig.scene().paced).toBe(false);
+            drawAt(rig, clock, GRAPHICS.probe.toFrame, 50);
+            expect(rig.graphics.autoVerdict()).toEqual({ preset: 'medium', probed: true });
+        });
+
         it('leaves the watch asleep under a 30 fps cap: that rate is the player\'s choice', async () => {
             const clock = { ms: 0 };
             vi.spyOn(performance, 'now').mockImplementation(() => clock.ms);
@@ -452,6 +543,18 @@ describe('Camp3dViewComponent (ticket #3303, B3D-10)', () => {
             expect(rig.graphics.mode()).toBe('high');
             probe.setQuality('auto');
             expect(rig.graphics.mode()).toBe('auto');
+        });
+
+        it('paces nothing once the camp has lost its context', async () => {
+            const api: Record<string, unknown> = {};
+            (window as unknown as { __pmdTestApi?: unknown }).__pmdTestApi = api;
+            rig = await renderCamp3dView({ translation: keyEchoTranslation() });
+            await rig.settle();
+            const probe = api['camp3d'] as { pace(fps: number): boolean };
+            const scene = rig.scene();
+            scene.options.onContextLost();
+            expect(probe.pace(2)).toBe(false);
+            expect(scene.pace).not.toHaveBeenCalled();
         });
 
         it('installs __pmdTestApi.camp3d with the live state and a bench, and takes it away', async () => {

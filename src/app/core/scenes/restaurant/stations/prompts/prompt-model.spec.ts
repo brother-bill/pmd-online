@@ -8,7 +8,7 @@ import type { KitchenState } from '../../../../../shared/lib/kitchen/kitchen-mac
 import { padGlyph } from '../../../../services/input/input-device.service';
 import { TOUCH_PAD_ID } from '../../input/kitchen-bindings';
 import { promptGlyph } from './prompt-glyphs';
-import { boardNotches, stationPrompt, stoveArcs } from './prompt-model';
+import { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 
 /**
  * §16.3's glyph table and §16.2's stove arcs, on the Diner: board (13,1),
@@ -144,6 +144,40 @@ describe('station prompts (§16.3)', () => {
         // The burn assist off: nothing burns, so the ring is the cook alone.
         s.assists = { ...s.assists, burn: 2 };
         expect(stoveArcs(s, pot)).toEqual({ done: 1, warn: 1, at: 0 });
+    });
+
+    it('a steak\'s ring is its bands, and the stove says the band it is in (owner 2026-11-06)', () => {
+        const s = kitchen();
+        const grid = gridOf(s);
+        const pan = s.items[s.cells[grid.stationAt[at(8, 1)]].holds[0]];
+        pan.contents = [put(s, 13, 1, 'steak')];
+        s.cells[grid.stationAt[at(13, 1)]].holds = [];
+        const row = R.doneness['steak'];
+        const [rare, medium, well] = row.bandSeconds.map(sec => sec * R.tickHz);
+        const burn = row.burnSeconds * R.tickHz;
+        expect(stoveBands(s, pan)).toEqual({ dish: 'steak', bands: [rare / burn, medium / burn, well / burn], burns: true, at: 0, band: -1 });
+        // Not a pot's three arcs: a timed dish draws its bands instead.
+        expect(stoveBands(s, s.items[s.cells[grid.stationAt[at(7, 1)]].holds[0]])).toBeNull();
+        // Raw: still cooking, no word yet.
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: null, mark: null, word: 'cooking' });
+        pan.progress = medium;
+        expect(stoveBands(s, pan)?.band).toBe(1);
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toEqual({ verb: 'interact', mark: '✓', word: 'take', band: 'medium' });
+        pan.progress = well;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)?.band).toBe('well');
+        // A plate in hand: plate it up, at this band.
+        const plate = s.nextId++;
+        s.items[plate] = { id: plate, kind: 'plate', contents: [], progress: 0 };
+        s.chefs[0].held = plate;
+        expect(stationPrompt(s, grid, at(8, 1), 0, 'hold', false)).toMatchObject({ word: 'plate', band: 'well' });
+        // The plated steak keeps its band's word.
+        const mix = s.nextId++;
+        s.items[mix] = { id: mix, kind: 'mix', vessel: 'pan', contents: [...pan.contents], progress: 0, done: 0 };
+        s.items[plate].contents = [mix];
+        expect(platedBandWord(s, s.items[plate])).toBe('rare');
+        // With the burn assist off, the ring ends a band past well done and never burns.
+        s.assists = { ...s.assists, burn: 2 };
+        expect(stoveBands(s, pan)?.burns).toBe(false);
     });
 });
 

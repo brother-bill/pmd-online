@@ -428,8 +428,15 @@ export type StrikeRefusal = (typeof STRIKE_REFUSALS)[number];
 
 export type FloorIntent =
     /** roomIndex: sender-computed room at `to` (0xFF corridor). spd: the
-     *  sender's live actions-per-round allowance (travel speed, 1..2). */
-    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean }
+     *  sender's live actions-per-round allowance (travel speed, 1..2).
+     *  `swap`: the sender traded places with the calm shopkeeper on `to`.
+     *  `swapOffer`: the sender walked into the TEAMMATE on `to` and bumped
+     *  (owner 2026-11-06) — not a step, and no action spent. The host keeps
+     *  it as an offer, and when that teammate walks back into the sender in
+     *  the same round it orders the mutual swap, spending both turns
+     *  (`FloorHost`, doc 10 §3.1). An older host reads it as a plain step
+     *  into an occupied tile and refuses it, which is the same bump. */
+    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean; swapOffer?: boolean }
     /**
      * One of our strikes, sent at its hit frame with the geometry it just
      * resolved (doc 51 §1). The first strike of a turn IS the turn: it spends
@@ -729,7 +736,14 @@ export interface IntentEnvelope {
 export type FloorEventBody =
     /** Highest contiguous intent received from each sender. */
     | { kind: 'intentsSeen'; through: Record<string, number> }
-    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean }
+    /**
+     * `free`: a reposition that spends nothing — what an older host sent the
+     * player a teammate walked through. No host orders one any more.
+     * `swap`: one half of a MUTUAL swap the host matched (doc 10 §3.1):
+     * neither client moved on its own, so the mover's client walks this
+     * step when it arrives, and it spends that player's turn like any step.
+     */
+    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean; swap?: boolean }
     /** `followUp`: a later strike of a turn already spent (see the `attack` intent). */
     | ({
           kind: 'peerActed';

@@ -309,6 +309,7 @@ import { TownRecordsService } from '../../services/town-records/town-records.ser
 import { DailyCycleService } from '../../services/daily/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../shared/config/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
+import { peerFacing, townPose } from '../../../shared/lib/multiplayer/presence-pose';
 import type { RunStartPayload } from '../../../shared/lib/multiplayer/protocol';
 import { followRunIn } from '../district/town-run-follow';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
@@ -2315,9 +2316,8 @@ export class HubWorldScene extends DistrictScene {
             const wire = this.layout.presence.toWire(sprite);
             this.session.updateLocalStatus({
                 location: this.descriptor.presence,
-                x: Math.round(wire.x),
-                y: Math.round(wire.y),
-                dir: this.player.direction,
+                // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
+                ...townPose(wire.x, wire.y, this.player.heading),
                 mv: this.player.isMoving ? 1 : 0,
             });
         }
@@ -2360,7 +2360,8 @@ export class HubWorldScene extends DistrictScene {
                         t: peer.lastSeen,
                         x: peer.x,
                         y: peer.y,
-                        dir: peer.dir as Direction8 | undefined,
+                        // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
+                        dir: peerFacing(peer),
                         mv: peer.mv,
                     };
                     if (
@@ -2450,7 +2451,7 @@ export class HubWorldScene extends DistrictScene {
             const driver = new PMDAnimationDriver(this, manager);
             const sprites = driver.initSprites(latest.x, latest.y);
             driver.ensureAnimations();
-            const dir = (latest.dir as Direction8) || 'down';
+            const dir = peerFacing(latest) ?? 'down';
             driver.setIdle(dir);
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85);
@@ -3326,7 +3327,8 @@ export class HubWorldScene extends DistrictScene {
                     script,
                     speciesName: s => this.storyState.speciesName(s),
                     say: lines => this.sayStory(lines),
-                    stone: () => this.crossroadsStone(),
+                    stone: () => ({ ...this.layout.jirachiStone }),
+                    southRoad: () => this.southRoadLanding(),
                     npcAt: key => this.stationNpcAt(key),
                     setStationNpcVisible: (key, visible) => this.setStationNpcVisible(key, visible),
                     setPlayerVisible: v => this.setPlayerVisible(v),
@@ -3461,10 +3463,10 @@ export class HubWorldScene extends DistrictScene {
         await this.changeScene();
     }
 
-    /** The crossroads stone on the live layout (`SQUARE_POIS` 'crossroads'), else the visitor's rim. */
-    private crossroadsStone(): StagePoint {
-        const poi = this.layout.pois.find(candidate => candidate.id === 'crossroads');
-        const point = poi ?? this.layout.visitorPoint;
+    /** Where coming up the south road lands, on the live layout: the Week's day 5 starts Whiscash there. */
+    private southRoadLanding(): StagePoint {
+        const road = this.layout.roads.find(candidate => candidate.name === 'south');
+        const point = road?.returnSpawn ?? this.descriptor.spawnDefault;
         return { x: point.x, y: point.y };
     }
 
@@ -3542,12 +3544,12 @@ export class HubWorldScene extends DistrictScene {
                 if (!wanted) return;
             }
             if (this.jirachiSleeper) return;
-            const stone = this.crossroadsStone();
+            const stone = this.layout.jirachiStone;
             const sleeper = await SquareSleeper.mount(
                 this,
-                // A step south of the stone's centre, so the visitor on its
-                // north rim and the stone's own prompt keep their places.
-                { species: String(JIRACHI.dexNo).padStart(4, '0'), x: stone.x, y: stone.y + 6, facing: 'down' },
+                // Its own spot on the stone, clear of the visitor, the keepers
+                // and the townsfolk (`SquareLayout.jirachiStone`).
+                { species: String(JIRACHI.dexNo).padStart(4, '0'), x: stone.x, y: stone.y, facing: 'down' },
                 {
                     load: (spriteId, species, animations) =>
                         this.pokemonLoader.loadPokemon(this, spriteId, species, { animations }),

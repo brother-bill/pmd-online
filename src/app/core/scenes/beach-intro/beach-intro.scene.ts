@@ -35,7 +35,8 @@ import { DistrictLighting } from '../district/district-lighting';
 import type { LightingClock } from '../district/district-lighting';
 import { mountPaintedWater } from '../district/district-painted-water';
 import type { PixelBuffer } from '../district/district-water-mask';
-import { BEACH_BACKDROP_KEY, BEACH_STAGE, paintPlaceholderBeach } from './beach-stage';
+import { BEACH_BACKDROP_KEY, BEACH_STAGE, beachCoverRect, paintPlaceholderBeach } from './beach-stage';
+import { offViewPoint } from '../../../shared/lib/dungeon/cutscene/off-view';
 import { beachIntroAnimations, playBeachIntro, type BeachIntroContext } from './beach-intro-cutscene';
 import {
     beachPleaAnimations,
@@ -127,10 +128,19 @@ export class BeachIntroScene extends BaseScene {
         camera.setBackgroundColor('#000000');
         camera.setZoom(zoom);
         camera.centerOn(width / 2, height / 2);
+        // A resize keeps the camera's scroll, so the stage would slide off
+        // centre and the black past one end of the art would grow; the ways
+        // on and off are read off the view (`offView`), which stays honest
+        // only while the stage sits in the middle of it.
+        const recentre = () => this.cameras.main?.centerOn(width / 2, height / 2);
+        this.scale.on('resize', recentre);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off('resize', recentre));
 
-        // The cover goes up first, so nothing below is ever seen unlit.
+        // The cover goes up first, so nothing below is ever seen unlit. It
+        // spans the widest view, not just the art (`beachCoverRect`).
+        const shade = beachCoverRect(BEACH_STAGE);
         this.cover = this.add
-            .rectangle(-16, -16, width + 32, height + 32, 0x000000)
+            .rectangle(shade.x, shade.y, shade.width, shade.height, 0x000000)
             .setOrigin(0)
             .setDepth(DEPTH.cover);
 
@@ -383,6 +393,11 @@ export class BeachIntroScene extends BaseScene {
                 emote: (...args) => guarded(() => director.emote(...args)) },
             script,
             points: BEACH_STAGE,
+            offView: (mark, actors = []) => offViewPoint(
+                this.cameras.main.worldView,
+                mark,
+                actors.map(actor => actor?.sprite.displayWidth ?? 0),
+            ),
             speciesName: species => this.storyState.speciesName(species),
             say: lines => guarded(() => narrative.say(lines, { disableClose: true, backdropClass: 'cdk-overlay-transparent-backdrop' })),
             hold: work => guarded(() => narrative.hold(work)),

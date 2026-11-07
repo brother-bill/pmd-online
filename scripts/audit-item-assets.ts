@@ -55,7 +55,8 @@ const itemTextures = [
         ...[...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
     ].map(m => m[1])),
     ...rankBadgeImages(),
-    ...RECIPES.map(dishTexture),
+    // A drawn dish (the steak, the hotcakes) has no CDN icon to check.
+    ...RECIPES.map(dishTexture).filter((texture): texture is string => texture !== null),
 ];
 
 /** Every `artBadge(glyph, image)` row in the rank ladder — an `item/` image each. */

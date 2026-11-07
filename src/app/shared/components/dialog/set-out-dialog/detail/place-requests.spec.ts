@@ -2,7 +2,15 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../config/dungeon-registry';
-import { hasNotices, placeRequests, requestCounts, requestTitle, takenMissions } from './place-requests';
+import {
+    hasNotices,
+    placeRequests,
+    regionRequestCounts,
+    requestCounts,
+    requestCountsSpoken,
+    requestTitle,
+    takenMissions,
+} from './place-requests';
 
 /**
  * Requests for this place (doc 69 §4 [P] 5, ticket G4) and the counts the
@@ -48,11 +56,58 @@ describe('place requests (G4)', () => {
 
     it('counts per place; a claimed doc is neither taken nor on the board', () => {
         const counts = requestCounts(board, docs);
-        expect(counts.get(TINY)).toEqual({ board: 1, taken: 2 });
-        expect(counts.get(OTHER)).toEqual({ board: 1, taken: 0 });
+        expect(counts.get(TINY)).toEqual({ story: 0, board: 1, taken: 2 });
+        expect(counts.get(OTHER)).toEqual({ story: 0, board: 1, taken: 0 });
         expect(hasNotices(counts, TINY)).toBe(true);
         expect(hasNotices(counts, 'nowhere')).toBe(false);
         expect(takenMissions(docs).map(entry => entry.docId)).toEqual(['b1', 'story-x']);
+    });
+
+    describe('story quests count as requests (owner 2026-11-06)', () => {
+        const quest = (dungeonId: string) => ({ mission: { dungeonId } });
+
+        it('a story-only place has requests, counted as story', () => {
+            const counts = requestCounts([], [], [quest(TINY)]);
+            expect(counts.get(TINY)).toEqual({ story: 1, board: 0, taken: 0 });
+            expect(hasNotices(counts, TINY)).toBe(true);
+            expect(hasNotices(counts, OTHER)).toBe(false);
+        });
+
+        it('a board-only place counts no story', () => {
+            const counts = requestCounts([mission('b3', OTHER)], [], [quest(TINY)]);
+            expect(counts.get(OTHER)).toEqual({ story: 0, board: 1, taken: 0 });
+            expect(hasNotices(counts, OTHER)).toBe(true);
+        });
+
+        it('a mixed place keeps each kind apart', () => {
+            const counts = requestCounts(board, docs, [quest(TINY), quest(TINY)]);
+            expect(counts.get(TINY)).toEqual({ story: 2, board: 1, taken: 2 });
+            expect(counts.get(OTHER)).toEqual({ story: 0, board: 1, taken: 0 });
+        });
+
+        it('says the counts story first, and nothing for none', () => {
+            expect(requestCountsSpoken(t, { story: 2, board: 1, taken: 2 })).toBe(
+                [
+                    t('set_out.row.story', { count: 2 }),
+                    t('set_out.row.board', { count: 1 }),
+                    t('set_out.row.taken', { count: 2 }),
+                ].join(', '),
+            );
+            expect(requestCountsSpoken(t, { story: 1, board: 0, taken: 0 })).toBe(t('set_out.row.story', { count: 1 }));
+            expect(requestCountsSpoken(t, null)).toBe('');
+        });
+
+        it('a map node sums its open places only, and has no pin without requests', () => {
+            const counts = requestCounts(board, docs, [quest(TINY), quest(OTHER)]);
+            expect(regionRequestCounts(counts, [TINY, OTHER], () => true)).toEqual({ story: 2, board: 2, taken: 2 });
+            expect(regionRequestCounts(counts, [TINY, OTHER], id => id === OTHER)).toEqual({
+                story: 1,
+                board: 1,
+                taken: 0,
+            });
+            expect(regionRequestCounts(counts, [TINY], () => false)).toBeNull();
+            expect(regionRequestCounts(counts, ['nowhere'], () => true)).toBeNull();
+        });
     });
 
     it('an unknown mission type falls back to the client name', () => {

@@ -569,3 +569,170 @@ same floor shows it over the crater.
    are visible at both sizes. Found, not fixed: with three teammates (or a
    job list) at 1920 the rail still gives way at its bottom edge, which is
    the shell's documented order (the tracker first, then the last cards).
+
+## After: the whole revamped HUD (integration pass, 2026-11-06)
+
+Every piece of doc 69 is in (the party panel, the floor pill and banner,
+the minimap, the requests card, the Face strip, the bottom bar, the log in
+the bottom-left corner), so this pass captures the finished HUD over the
+full matrix, reviews it three times against the owner's bar and fixes what
+it found. `after-final/` holds the shots, taken with the script's `final`
+mode on the e2e build, served by `pnpm run e2e:serve` (GET and HEAD only:
+the bare `http-server --proxy` this README used to name loops on the
+game's POSTs, see the app's CLAUDE.md):
+
+```bash
+pnpm run e2e:build && pnpm run e2e:serve &
+node scripts/capture-dungeon-hud.cjs http://localhost:4201 docs/review/3114-dungeon-hud/after-final final
+# PMD_CAPTURE_ONLY=desktop | phone | focus | boss re-takes one part
+```
+
+`after-final/capture.log` is the final run's log: each shot's boxes for the
+party panel, its tab, the pill, the banner, the map, the requests card, the
+Face strip, the bar, the log and (where there is one) the chat button, with
+an `[overlap]` or `[clipped]` line for any two that meet or any box that
+leaves the viewport. The focus walk logs each focused control, whether a
+ring is painted on it, and a `[pad]` line if the pad reaches fewer controls
+than Tab. The final run has none of those lines.
+
+### Shot table
+
+Every matrix shot carries two to four statuses beside the weather, two
+accepted jobs and the floor clock's last wind warning ("It's getting
+windy…"), raised through the real clock right before the shot.
+
+| file | what |
+|---|---|
+| `final-{1920,2560}-{bright,dark}-solo.png` | solo: Poison and Confusion, the floor's own weather (Hail on Frosty Forest, Sandstorm on Dark Crater) |
+| `final-{1920,2560}-{bright,dark}-ally.png` | Snorunt as an AI ally, plus Reflect |
+| `final-{1920,2560}-{bright,dark}-party.png` | the ally and two staged peers (Mika 31/44, Jo 9/40), plus Light Screen: four statuses and the weather |
+| `final-phone-{bright,dark}-{solo,ally,party}.png` | the same three teams on a 390x844 portrait phone (`isMobile`, `hasTouch`); the party panel starts collapsed there |
+| `final-phone-boss-folded.png` | the `hudFolded` state: Frosty Forest's boss floor (seed 2960) on the phone, Articuno's greeting up, the party panel, map, requests and bar folded (opacity 0, logged), the pill left |
+| `final-{1920,2560}-boss.png` | the same greeting on a desktop: the boss camera frames Articuno and the hero between the party panel, the requests card and the story box |
+| `final-1920-{solo,party}[-collapsed]-focus-key-N.png` | the party panel's crop with focus on its Nth control, by keyboard: F6 to the party group, then Tab |
+| `final-1920-{solo,party}[-collapsed]-focus-pad-N.png` | the same by pad: R3 steps the groups, the d-pad moves within one (an emulated standard pad, `FAKE_PAD`) |
+| `pass1/` | three pass-1 shots of what the fixes changed (below) |
+| `capture.log` | the final run's geometry and focus log |
+
+The staged peers read "offline": `stagePeer` draws a presence, not a
+connection. Teammates staged before a floor make it sync and wait on their
+turn clocks, so the party shots stage them after the floor starts, and each
+floor of the party gets its own page.
+
+### Review log
+
+The bar, from the ticket: nothing clipped or overlapping, the chat button
+never covered, aligned edges and consistent frames, no bare text on the
+map, AA on every text color, status chips readable in grayscale, and a
+visible focus ring on every rail button by keyboard and pad.
+
+1. **Pass 1** (`pass1/`, first full run)
+   - Found: with peers on another floor (no floor sync) the party panel had
+     no state line at all: the co-op branch drew its round banner only while
+     syncing (`pass1/final-1920-bright-party.png`, which opens on the
+     chips). Fixed: that case draws solo's line from the local engine
+     (Exploring, In combat or Down), one line tall.
+   - Found: at 1920x1080 the busiest party (an ally, two peers, four
+     statuses, the weather) cut Jo's card off below the seal: no HP. The
+     panel is a scroll region (headless Chromium draws no scrollbars, so
+     no shot shows one), but it was `pointer-events: none`, so neither a
+     wheel nor a finger could scroll it. Fixed in three parts: the panel
+     takes the pointer (it is opaque, so nothing under it was ever a
+     target) and contains its overscroll; a peer's guild seal moved from a
+     row of its own to the name row (fixed in pass 2, below); the column
+     reaches the log (fixed in pass 2).
+   - Found: every weather chip drew the sun, Hail and Sandstorm included
+     (`pass1/final-1920-dark-solo.png`). Fixed: one drawing a sky
+     (`WEATHER_ICONS` in `leader-panel/weather-name.ts`): sun, cloud, rain,
+     hail (snow too), sand streaks, fog bands. The word still names it.
+   - Found: on the phone the requests card was cut off at its slot's
+     edge, frame and all, by the Face strip's row
+     (`pass1/final-phone-bright-party.png`). Fixed: the card shrinks to
+     its slot and scrolls its own list, which takes the pointer, so its
+     frame stays whole.
+   - Found: on the phone the collapsed party column stopped above the bar
+     row and lost both peers' faces, though held upright the bar is only
+     Bag and Menu at the right edge (same shot). Fixed in pass 2.
+   - Found by the focus walk: every party control painted the gold ring
+     (the `game-focus-ring()` inset ring, 3px `--pmd-gold` outline) by
+     keyboard, but the pad reached only the first one, Status: the d-pad
+     sends arrow keys, and the party panel is buttons, not a roving
+     widget, so nothing answered them (`[pad]` in that run's log: 1 of 2
+     solo, 1 of 5 in the party). Fixed: an arrow nobody answered steps to
+     the group's next or previous control in Tab order
+     (`stepInHudGroup`). A roving toolbar still answers its own.
+   - Looked for, not found: no HUD box met another or left the viewport at
+     any size (the geometry log); no bare text on the map (every label is
+     on a panel of the family); the bottom corners line up (log and bar
+     tops 908 and bottoms 1064 at 1920, 1241 and 1422 at 2560). On a
+     desktop floor there is no chat button: the log's own input row is the
+     way into chat (doc 69 §3 [F]), and nothing covers it.
+2. **Pass 2** (rebuilt, recaptured)
+   - Found: the state line, back in the party panel, took the room the
+     seal's row had given, so Jo's HP was below the fold again at 1920.
+     The column still stopped above the whole bar row, though on a
+     desktop the bar starts right of the log, and the corner under the
+     panel was empty down to the log (80px at 1920). Fixed: the party
+     column spans the grid's full height and keeps clear of the bar row
+     only where the bar's left edge, which the overlay already publishes
+     (`--hud-bar-inline-start`), comes in under it. Otherwise it stops 8px
+     over the log. That also gives the portrait phone its full-height
+     column (it replaced a portrait-only rule added in pass 1).
+   - Checked: the pad now reaches every party control the keyboard does
+     (2 of 2 solo, 5 of 5 in the party, 3 of 3 collapsed), each with the
+     ring (`*-focus-pad-N.png`).
+3. **Pass 3** (final shots, `capture.log`)
+   - The busiest party fits at 1920x1080 with Jo's low HP showing (red,
+     and cut into notches, so it reads low in grayscale too), and the
+     panel ends 27px over the log. Both floors, both desktop sizes and the
+     phone: no overlap, nothing leaves the viewport, the frames are one
+     family, and the pad and keyboard walks match.
+   - AA: no text color was added or changed in this pass. Every text pair
+     on the panel, header, chip and log fills is already held to 4.5:1 over
+     a white floor in `ui-colours.config.spec.ts` (doc 69 §6.3). Status
+     chips read in grayscale by their word and their icon; the weather chip
+     is dashed; HP states differ by solid, hatched or notched fills.
+   - Not fixed, outside the HUD folder (proposed as tickets in the job's
+     handoff):
+     - The log's top row is cut through mid-line under its "LOG" tab on
+       every floor (the chat widget's transcript scrolls under the tab).
+     - The Face strip draws a "Z" key cap on a touch phone until the first
+       tap: `InputDeviceService` starts as `keyboard`.
+     - On the phone the requests card has room for one row; folding it by
+       default there (as the party panel and log already are) is a
+       `DungeonHudPrefs` default in `UiSettingsService`.
+   - Noted, left as it is: at 2560x1440 the log ends 146px short of the
+     bar (16px at 1920), because the log is sized in screen space and the
+     bar in design space. Nothing meets and both corners share their top
+     and bottom lines. On the phone the busiest party's collapsed column
+     still scrolls for Jo's face: the canvas strip is 180px tall.
+
+### Before and after
+
+The before shots are the HUD as shipped before #3114 (`current-*`, the
+baseline, solo with Poison on the bright floor). No phone shot of that HUD
+was taken, so the phone's before is the earliest phone capture in this
+folder, the #3114 shell under the restyled log rows.
+
+| size | before | after |
+|---|---|---|
+| 1920x1080 | `current-1920-bright.png` | `after-final/final-1920-bright-solo.png` |
+| 2560x1440 | `current-2560-bright.png` | `after-final/final-2560-bright-solo.png` |
+| 390x844 | `after-log/log-phone.png` (#3114 shell) | `after-final/final-phone-bright-solo.png` |
+
+### What changed in code
+
+- `party-sidebar.component.ts`: the local state line for a party off this
+  floor (`#localState`, shared with solo); the guild seal is a glyph on
+  the name row (a filled rosette or a dashed ring, its word in a
+  `title` and for a screen reader, and printed in the Co-op status
+  screen); the weather chip's drawing by sky.
+- `dungeon-hud-overlay.component.ts`: the party panel takes the pointer and
+  scrolls; the party column spans the grid and gives way to the log, and to
+  the bar row only where the bar reaches under it; the requests slot is a
+  flex column; the pad's arrow falls back to `stepInHudGroup`.
+- `dungeon-mission-tracker.component.ts`: the card shrinks to its slot and
+  its list scrolls.
+- `hud-focus.ts`: `stepInHudGroup`. `hud-icon.component.ts`: five weather
+  drawings. `leader-panel/weather-name.ts`: `WEATHER_ICONS`.
+- No token, color, key or locale row changed.

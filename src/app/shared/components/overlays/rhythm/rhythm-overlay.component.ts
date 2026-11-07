@@ -25,6 +25,7 @@ import type {
     RhythmRoomRun,
     RhythmRowStatus,
 } from '../../../../core/services/rhythm/rhythm-session.service';
+import { RhythmEffectsService } from '../../../../core/services/rhythm/rhythm-effects.service';
 import {
     RhythmService,
     type RhythmPhase,
@@ -42,6 +43,7 @@ import { prefersReducedMotion } from '../../../lib/motion/reduced-motion';
 import { comboMultiplier } from '../../../lib/minigames/rhythm/rhythm-scoring';
 import { laneForKey, nudgeForKey, type RhythmPadNudge } from '../../../lib/minigames/rhythm/rhythm-input';
 import type { RhythmNudgeAct, RhythmNudgeReceived } from '../../../lib/minigames/rhythm/rhythm-nudge';
+import { beatPulseLevel, quantize } from '../../../lib/minigames/rhythm/rhythm-render';
 import { lobbyAllReady } from '../../../lib/minigames/rhythm/rhythm-sync';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import type { RhythmResult } from '../../../lib/minigames/rhythm/rhythm-scoring';
@@ -404,6 +406,7 @@ function rowGone(status: RhythmRowStatus): boolean {
             <div
                 class="rhythm"
                 [class.reduced]="reducedMotion"
+                [class.low-fx]="lowEffects()"
                 role="group"
                 [attr.aria-label]="t('story.rhythm.ui.title')"
             >
@@ -500,7 +503,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                             aria-hidden="true"
                             [attr.title]="t('story.rhythm.ui.songProgress')"
                         >
-                            <div class="progress-fill" [style.width.%]="progressPct()"></div>
+                            <div class="progress-fill" [style.transform]="progressFill()"></div>
                         </div>
                         <div class="topbar-end">
                             <p class="clock" appAutoScrollLine aria-hidden="true">
@@ -551,7 +554,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                                     [rows]="boardRows()"
                                     [hits]="rhythm.peerHits()"
                                     [notes]="rhythm.chart()?.notes ?? []"
-                                    [songMs]="rhythm.songMs()"
+                                    [songMs]="rhythm.drawMs()"
                                     [reduced]="reducedMotion"
                                     [partyMate]="rhythm.isPartyMate"
                                     [target]="nudgeTarget()"
@@ -569,7 +572,7 @@ function rowGone(status: RhythmRowStatus): boolean {
                                 [attr.data-tier]="comboTier()"
                                 aria-hidden="true"
                             >
-                                <p class="combo-num">{{ snapshot()?.combo ?? 0 }}</p>
+                                <p class="combo-num" [attr.data-glow]="snapshot()?.combo ?? 0">{{ snapshot()?.combo ?? 0 }}</p>
                                 <p class="side-label">{{ t('story.rhythm.ui.comboWord') }}</p>
                                 <p class="mult">
                                     {{ t('story.rhythm.ui.multiplier', { mult: multiplier() }) }}
@@ -586,8 +589,9 @@ function rowGone(status: RhythmRowStatus): boolean {
                                 [trouble]="musicTrouble()"
                                 [title]="songName()"
                                 [credit]="rhythm.chart()?.credit ?? ''"
-                                [beatPhase]="beatPhase()"
+                                [beatPulse]="beatPulse()"
                                 [reduced]="reducedMotion"
+                                [lowEffects]="lowEffects()"
                                 (tapLane)="tap($event.event, $event.lane)"
                                 (retry)="rhythm.retryAudio()"
                             />
@@ -877,8 +881,11 @@ function rowGone(status: RhythmRowStatus): boolean {
                 background: rgba(255, 255, 255, 0.15);
                 overflow: hidden;
             }
+            /* Drawn by scaleX, never width: a width is a layout per frame. */
             .progress-fill {
+                width: 100%;
                 height: 100%;
+                transform-origin: left center;
                 /* Gold, the app's accent, rather than a gradient that appears
                    nowhere else. 8.6:1 against the track it sits in (1.4.11). */
                 background: var(--pmd-gold, #ffd76a);
@@ -1100,20 +1107,32 @@ function rowGone(status: RhythmRowStatus): boolean {
                 color: var(--rh-tier, #fff);
             }
             /* One breath per 1.2s — under a flash a second, and an opacity
-               swell rather than an on/off blink (2.3.1). */
-            .combo-tower[data-tier='3'] .combo-num,
-            .combo-tower[data-tier='4'] .combo-num {
+               swell rather than an on/off blink (2.3.1). The glow is a copy
+               of the numeral (data-glow) wearing only the blurred shadow,
+               and only its OPACITY animates: the compositor fades a layer
+               rasterised once, where animating the text-shadow itself
+               repainted the numeral every frame (owner report 2026-11-06). */
+            .combo-num {
+                position: relative;
+            }
+            .combo-tower[data-tier='3'] .combo-num::after,
+            .combo-tower[data-tier='4'] .combo-num::after {
+                content: attr(data-glow);
+                position: absolute;
+                inset: 0;
+                color: transparent;
+                text-shadow: 0 0 22px var(--rh-tier);
+                opacity: 0;
+                pointer-events: none;
                 animation: combo-breath 1200ms ease-in-out infinite;
             }
             @keyframes combo-breath {
                 0%,
                 100% {
-                    text-shadow: var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85));
+                    opacity: 0;
                 }
                 50% {
-                    text-shadow:
-                        var(--hud-text-shadow, 1px 1px 0 rgba(0, 0, 0, 0.85)),
-                        0 0 22px currentColor;
+                    opacity: 1;
                 }
             }
 
@@ -1420,10 +1439,13 @@ function rowGone(status: RhythmRowStatus): boolean {
             /* Decorative motion only; the highway's are its own. */
             .rhythm.reduced .combo-num {
                 text-shadow: none;
-                animation: none;
+            }
+            .rhythm.reduced .combo-num::after,
+            .rhythm.low-fx .combo-num::after {
+                display: none;
             }
             @media (prefers-reduced-motion: reduce) {
-                .combo-num {
+                .combo-num::after {
                     animation: none !important;
                 }
             }
@@ -1452,6 +1474,8 @@ export class RhythmOverlayComponent {
 
     protected readonly lanes = RHYTHM_LANES;
     protected readonly reducedMotion = prefersReducedMotion();
+    /** The lower-effects path: touch, or a Low video verdict (`RhythmEffectsService`). */
+    protected readonly lowEffects = inject(RhythmEffectsService).low;
     /** For the hint's pad glyph — the table is `padGlyph`'s, not ours. */
     protected readonly PAD = LibGamepadButton;
     protected readonly padGlyph = padGlyph;
@@ -1459,9 +1483,28 @@ export class RhythmOverlayComponent {
     protected readonly snapshot = this.rhythm.snapshot;
     protected readonly result = this.rhythm.result;
 
+    /**
+     * Each lane's last press, on the song clock. A receptor is lit for
+     * `receptorLitMs` of SONG time after it (`litLanes`), so the song clock
+     * is the overlay's only timer while a run is up, and a lit receptor goes
+     * out on a frame that was being drawn anyway, not in a task of its own.
+     */
+    private readonly pressedAt = signal<ReadonlyMap<RhythmLane, number>>(new Map());
     /** Lanes lit this frame, so the receptor answers a press. */
-    protected readonly litLanes = signal<ReadonlySet<RhythmLane>>(new Set());
-    private readonly litTimers = new Map<RhythmLane, ReturnType<typeof setTimeout>>();
+    protected readonly litLanes = computed<ReadonlySet<RhythmLane>>(
+        () => {
+            const now = this.rhythm.drawMs();
+            const lit = new Set<RhythmLane>();
+            // Either side of the press: the drawn clock can be a frame
+            // behind the one the press was read on, and a song started
+            // again from its count-in is a long way from any old press.
+            for (const [lane, at] of this.pressedAt()) {
+                if (Math.abs(now - at) < BALANCE.stadiumRender.receptorLitMs) lit.add(lane);
+            }
+            return lit;
+        },
+        { equal: sameMembers },
+    );
 
     /**
      * The judgement currently popping, as a one-element list.
@@ -1482,17 +1525,21 @@ export class RhythmOverlayComponent {
     private readonly _announcement = signal('');
     protected readonly announcement = this._announcement.asReadonly();
 
-    /** How far through the song, 0..100. */
+    /** How far through the song, 0..100, in steps under a device pixel of the bar. */
     protected readonly progressPct = computed(() => {
         const duration = this.rhythm.chart()?.durationMs ?? 0;
         if (duration <= 0) return 0;
-        return Math.max(0, Math.min(100, (this.rhythm.songMs() / duration) * 100));
+        const pct = Math.max(0, Math.min(100, (this.rhythm.drawMs() / duration) * 100));
+        return quantize(pct, BALANCE.stadiumRender.progressStepPct);
     });
+
+    /** The bar's fill, as the transform that draws it. */
+    protected readonly progressFill = computed(() => `scaleX(${(this.progressPct() / 100).toFixed(4)})`);
 
     /** Whole seconds of song left — the answer to "how long is this?". */
     protected readonly secondsLeft = computed(() => {
         const duration = this.rhythm.chart()?.durationMs ?? 0;
-        return Math.max(0, Math.ceil((duration - Math.max(0, this.rhythm.songMs())) / 1000));
+        return Math.max(0, Math.ceil((duration - Math.max(0, this.rhythm.drawMs())) / 1000));
     });
 
     /** The multiplier the combo is currently earning, e.g. `1.5`. */
@@ -1701,13 +1748,19 @@ export class RhythmOverlayComponent {
         if (targets.length === 0 || this.inputDevice.device() !== 'gamepad') return null;
         return targets[this.targetIndex() % targets.length] ?? null;
     });
-    /** Friends still on shake cooldown — read each frame, off the song clock. */
-    protected readonly nudgeCooling = computed<ReadonlySet<string>>(() => {
-        this.rhythm.songMs();
-        return new Set(this.nudgeTargets().filter(id => this.rhythm.nudgeWaitMs('shake', id) > 0));
-    });
+    /**
+     * Friends still on shake cooldown — read each drawn frame, off the song
+     * clock. Equal by members, so the previews re-render when one cools.
+     */
+    protected readonly nudgeCooling = computed<ReadonlySet<string>>(
+        () => {
+            this.rhythm.drawMs();
+            return new Set(this.nudgeTargets().filter(id => this.rhythm.nudgeWaitMs('shake', id) > 0));
+        },
+        { equal: sameMembers },
+    );
     protected readonly cheerCooling = computed(() => {
-        this.rhythm.songMs();
+        this.rhythm.drawMs();
         return this.rhythm.nudgeWaitMs('cheer') > 0;
     });
     /** The last shake we sent, for its "Sent!" mark on that preview. */
@@ -2275,21 +2328,21 @@ export class RhythmOverlayComponent {
     }
 
     /**
-     * 0..1 through the current beat, from the chart's grid (doc 72): the
-     * receptors breathe on it, so the highway visibly keeps the song's time.
+     * The receptors' breath, from where the song is in the chart's beat grid
+     * (doc 72), so the highway visibly keeps the song's time: 1 on the beat,
+     * 0 by its middle, in `beatPulseSteps` levels; 0 under reduced motion.
      */
-    protected beatPhase(): number {
+    protected readonly beatPulse = computed(() => {
+        if (this.reducedMotion) return 0;
         const chart = this.rhythm.chart();
         const beatMs = chart?.beatMs ?? (chart?.bpm ? 60_000 / chart.bpm : 0);
         if (!beatMs) return 0;
-        const at = (this.rhythm.songMs() - (chart?.offsetMs ?? 0)) / beatMs;
-        return at - Math.floor(at);
-    }
+        const at = (this.rhythm.drawMs() - (chart?.offsetMs ?? 0)) / beatMs;
+        return beatPulseLevel(at - Math.floor(at), BALANCE.stadiumRender.beatPulseSteps);
+    });
 
     /** Seconds left in the count-in, as a whole number the player can read. */
-    protected countdown(): number {
-        return Math.max(0, Math.ceil(-this.rhythm.songMs() / 1000));
-    }
+    protected readonly countdown = computed(() => Math.max(0, Math.ceil(-this.rhythm.drawMs() / 1000)));
 
     /**
      * The results' Again. With anybody else still in the club it reopens the
@@ -2384,21 +2437,19 @@ export class RhythmOverlayComponent {
         this.light(lane);
     }
 
-    /** Flash a receptor for one beat-ish, so a press is visibly acknowledged. */
+    /** Light a receptor for a moment of song time, so a press is visibly acknowledged. */
     private light(lane: RhythmLane): void {
-        const next = new Set(this.litLanes());
-        next.add(lane);
-        this.litLanes.set(next);
-        clearTimeout(this.litTimers.get(lane));
-        this.litTimers.set(
-            lane,
-            setTimeout(() => {
-                const cleared = new Set(this.litLanes());
-                cleared.delete(lane);
-                this.litLanes.set(cleared);
-            }, 90),
-        );
+        const next = new Map(this.pressedAt());
+        next.set(lane, this.rhythm.songMs());
+        this.pressedAt.set(next);
     }
+}
+
+/** Two sets with the same members: a per-frame read that changed nothing is not a change. */
+function sameMembers<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
+    if (a.size !== b.size) return false;
+    for (const member of a) if (!b.has(member)) return false;
+    return true;
 }
 
 /** The live-region line for the lobby panel changing to `mode`, or null. */

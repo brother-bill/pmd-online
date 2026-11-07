@@ -2530,6 +2530,14 @@ export class TestApiService {
                 return true;
             },
             /**
+             * Every station `openHubStation` knows (the pond aside, which is
+             * not a dialog), so a spec that walks all of them cannot miss
+             * one added later (`activation-keys.spec.ts`).
+             */
+            hubStationKeys: () => Object.keys(HUB_STATION_DIALOGS),
+            /** Close every open CDK dialog, as a scene handoff does. */
+            closeDialogs: () => this.dialogs.closeAll(),
+            /**
              * Open the road sign's Visit dialog (doc 22 §6) without walking
              * to it, so directory/offline-face e2e is DOM-only.
              */
@@ -2746,6 +2754,10 @@ export class TestApiService {
                 select: (furnitureId: string | null) => this.homeEditor.select(furnitureId),
                 cursor: (x: number, y: number) => this.homeEditor.setCursor({ x, y }),
                 rotate: () => this.homeEditor.rotate(),
+                /** Free placement on or off (doc 73 §6), as G / R3 / the HUD toggle do. */
+                free: () => this.homeEditor.toggleFreePlacement(),
+                /** One arrow press: a tile in Snap, a nudge with a piece in hand in Free. */
+                move: (dx: number, dy: number) => this.homeEditor.moveCursor(dx, dy),
                 place: () => this.homeEditor.place(),
                 /** Enter / pad A with empty hands: carry the piece under the cursor. */
                 lift: () => this.homeEditor.lift(),
@@ -2767,6 +2779,9 @@ export class TestApiService {
                     roomId: this.homeEditor.room()?.id ?? null,
                     placed: (this.homeEditor.room()?.placed ?? []).map(p => ({ ...p })),
                     held: this.homeEditor.heldDef()?.id ?? null,
+                    free: this.homeEditor.freePlacement(),
+                    cursor: { ...this.homeEditor.cursor() },
+                    heading: this.homeEditor.heldHeading(),
                     announcement: this.homeEditor.announcement()?.key ?? null,
                     /** The two surfaces, in whichever shape they are in. */
                     wallpaper: this.homeEditor.room()?.wallpaper ?? null,
@@ -2894,6 +2909,20 @@ export class TestApiService {
                     debugRestaurantState?: () => unknown;
                 };
                 return scene?.debugRestaurantState?.() ?? null;
+            },
+
+            /**
+             * The café while nobody is cooking (owner 2026-11-06): how many idle
+             * guests are in the room and where Spinda (and so her walk-up)
+             * stands now. Null when the café is not the live scene.
+             *
+             *   __pmdTestApi.cafeCrowd() // { guests: 2, spinda: { x: 280, y: 40 } }
+             */
+            cafeCrowd: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugCafeCrowd?: () => unknown;
+                };
+                return scene?.debugCafeCrowd?.() ?? null;
             },
 
             /**
@@ -3029,6 +3058,32 @@ export class TestApiService {
                     debugTutorialLength?: (seconds: number) => boolean;
                 };
                 return scene?.debugTutorialLength?.(seconds) ?? false;
+            },
+
+            /**
+             * Walk into the café again in another layout (`diner`, `open`,
+             * `split`, `terrace`) — the lobby, no service — for a probe that
+             * looks at every room (`RestaurantScene.debugEnterLayout`). False
+             * outside the café, mid-service or for an unknown layout.
+             */
+            restaurantRoom: (blueprintId: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugEnterLayout?: (id: string) => boolean;
+                };
+                return scene?.debugEnterLayout?.(blueprintId) ?? false;
+            },
+
+            /**
+             * The café's camera (`room/cafe-camera.ts`): `room` (the whole
+             * room between the HUD's bars) or `close` (a phone: following the
+             * chef), its zoom and how many CSS px an art pixel draws at. Null
+             * outside the café.
+             */
+            restaurantCamera: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugCafeCamera?: () => unknown;
+                };
+                return scene?.debugCafeCamera?.() ?? null;
             },
 
             /**

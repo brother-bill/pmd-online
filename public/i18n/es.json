@@ -2850,6 +2850,7 @@
                 "move-left": "Mover el cursor a la izquierda",
                 "move-right": "Mover el cursor a la derecha",
                 "holding": "Tienes {{item}} en la mano.",
+                "heading": "Orientación: {{degrees}}°",
                 "save-failed": "No se pudo guardar {{item}}. Sigue en tu mano. Inténtalo de nuevo.",
                 "saving": "Terminando el cambio anterior. Espera un momento.",
                 "empty-hands": "No tienes nada en la mano. Elige algo de la paleta.",
@@ -2873,7 +2874,10 @@
                 "moved": "{{item}}: movido.",
                 "picked-up": "{{item}}: guardado.",
                 "rotated": "{{item}}: girado.",
+                "rotated-free": "{{item}}: girado a {{degrees}}°.",
                 "no-rotation": "{{item}} solo puede mirar hacia un lado.",
+                "free-on": "Colocación libre activada. Las flechas mueven la pieza un píxel y Girar la gira 15°.",
+                "free-off": "Colocación libre desactivada. Las flechas mueven una casilla entera y Girar gira un cuarto de vuelta.",
                 "nothing-held": "No tienes nada en la mano.",
                 "nothing-here": "Aquí no hay nada que levantar ni guardar.",
                 "none-left": "No te quedan más {{item}} para colocar.",
@@ -2904,6 +2908,7 @@
                 },
                 "action": {
                     "rotate": "Girar",
+                    "free": "Colocación libre",
                     "place": "Colocar",
                     "lift": "Levantar",
                     "put-away": "Guardar",
@@ -3656,7 +3661,9 @@
                 "camera": {
                     "label": "Cámara",
                     "zoom-in": "Acercar",
-                    "zoom-out": "Alejar"
+                    "zoom-out": "Alejar",
+                    "pinch-hint": "Pellizca para el zoom",
+                    "toggle": "Botones de cámara"
                 },
                 "lot-description": "Parcela {{slot}} en tres dimensiones, {{w}} por {{h}} casillas. Su cartel dice «{{sign}}». Muebles: {{pieces}}.",
                 "lot-sold": "Vendida",
@@ -3847,7 +3854,7 @@
                     "controls": {
                         "keyboard": "Pulsa {{strike}} para lanzar y vuelve a pulsarlo en cuanto se hunda el flotador para engancharlo. Después MANTÉN {{strike}} para subir la franja verde y suéltalo para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: las flechas o WASD la giran, Q y E hacen zoom y R la centra. También puedes arrastrar con el ratón y usar la rueda.",
                         "gamepad": "Pulsa {{strike}} para lanzar y vuelve a pulsarlo en cuanto se hunda el flotador para engancharlo. Después MANTÉN {{strike}} para subir la franja verde y suéltalo para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: cualquier stick la gira, LT y RT hacen zoom y R3 la centra.",
-                        "touch": "Toca Lanzar para echar el sedal y vuelve a tocar el botón en cuanto se hunda el flotador para engancharlo. Después MANTÉN pulsado el botón (o el lago) para subir la franja verde y suelta para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: arrastra el lago para girarla, pellizca para el zoom y Centrar la devuelve a su sitio.",
+                        "touch": "Toca Lanzar para echar el sedal y vuelve a tocar el botón en cuanto se hunda el flotador para engancharlo. Después MANTÉN pulsado el botón (o el lago) para subir la franja verde y suelta para bajarla: mantén el pez dentro hasta llenar el medidor. Cámara: arrastra el lago para girarla y pellizca para el zoom.",
                         "button": "Controles",
                         "title": "Controles",
                         "close": "Cerrar"
@@ -4032,11 +4039,7 @@
             "emptyWorldTalk": "Aún no hay mensajes. Todos los que están aquí ven lo que dices.",
             "emptyWorldPartyTalk": "Aún no hay mensajes. Todos los que están aquí y tu grupo ven lo que dices.",
             "openWorldTalk": "Abrir el chat: todos los que están aquí ven lo que dices",
-            "startParty": "Jugar juntos…",
-            "move": {
-                "label": "Mover el panel de chat",
-                "hint": "Arrastra para mover el panel de chat, o usa las teclas de flecha mientras este tirador tiene el foco. Mantén Mayús para moverlo más lejos; pulsa Inicio para devolverlo a su esquina habitual."
-            }
+            "startParty": "Jugar juntos…"
         },
         "party": {
             "full": "El equipo {{code}} está lleno: ya tiene {{max}} jugadores. Inténtalo de nuevo cuando alguien salga.",
@@ -5903,7 +5906,9 @@
                 "aspear_sorbet": "Sorbete de Perasi",
                 "leppa_smoothie": "Batido de Zanama",
                 "lum_soup": "Sopa curalotodo Ziuela",
-                "wonder_parfait": "Parfait maravilla"
+                "wonder_parfait": "Parfait maravilla",
+                "steak": "Filete",
+                "hotcakes": "Tortitas"
             },
             "blueprint": {
                 "open": "Cocina abierta",
@@ -5924,7 +5929,7 @@
             "day": {
                 "1": {
                     "title": "Día de apertura",
-                    "rule": "Un servicio normal: cocinar, servir, fregar y repetir."
+                    "rule": "Un primer turno tranquilo: solo filete, poco hecho, al punto o muy hecho, para clientes que esperan con paciencia."
                 },
                 "2": {
                     "title": "Comensales exigentes",
@@ -6058,7 +6063,24 @@
                     "cross": "¡La mesa {{table}} está a punto de irse!",
                     "stormed": "La mesa {{table}} se fue enfadada.",
                     "stormedQueue": "Un cliente de la cola se cansó y se fue.",
-                    "turnedAway": "La cola está llena: {{count}} se quedan en la puerta."
+                    "turnedAway": "La cola está llena: {{count}} se quedan en la puerta.",
+                    "orderDone": "La mesa {{table}} pide {{dish}}, {{done}}.",
+                    "changedDone": "La mesa {{table}} cambia su pedido a {{dish}}, {{done}}.",
+                    "servedMiss": "La mesa {{table}} recibe {{dish}}, pero no {{done}} como pidió, y paga {{amount}} Poké."
+                }
+            },
+            "ambience": {
+                "remark": {
+                    "smell": "¡Qué bien huele!",
+                    "hungry": "Qué hambre...",
+                    "dots": "...",
+                    "yum": "¡Ñam!",
+                    "mmm": "¡Mmm!",
+                    "tasty": "¡Delicioso!",
+                    "cozy": "Qué acogedor.",
+                    "again": "¡Hay que volver!",
+                    "happy": "¡Jeje!",
+                    "wow": "¡Guau!"
                 }
             },
             "station": {
@@ -6135,9 +6157,9 @@
                     "ready": "{{n}} de {{m}} chefs listos."
                 },
                 "layout": "Distribución",
-                "palette": "Paredes y suelo",
-                "palettePrev": "Paredes y suelo anteriores",
-                "paletteNext": "Paredes y suelo siguientes",
+                "palette": "Clientes de",
+                "palettePrev": "Clientes anteriores",
+                "paletteNext": "Clientes siguientes",
                 "assists": "Ayudas",
                 "assistsNote": "Las ayudas son para todos los chefs y nunca reducen la paga.",
                 "assist": {
@@ -6186,7 +6208,7 @@
                 "close": "Cerrar",
                 "problem": {
                     "layout": "Elige una distribución.",
-                    "palette": "Elige paredes y suelo.",
+                    "palette": "Elige de dónde vienen los clientes.",
                     "menuShort": "Elige al menos tres platos.",
                     "menuLong": "Un menú tiene como máximo cinco platos.",
                     "uncookable": "Esta distribución no puede cocinar todos los platos del menú.",
@@ -6272,7 +6294,13 @@
                     "parkedNext": "Te desconectaste: vuelves a la cocina cuando se vuelvan a abrir las puertas."
                 },
                 "labelNamed": "{{name}}: servicio del café",
-                "dayNumber": "Día {{day}}"
+                "dayNumber": "Día {{day}}",
+                "dishDone": "{{dish}}, {{done}}",
+                "tableShort": "M{{table}}",
+                "menu": "Menú (pausa)",
+                "glance": "Ver toda la sala",
+                "showOrder": "Pedido de la mesa {{table}}",
+                "ordersShort": "Pedidos"
             },
             "results": {
                 "title": "Fin del servicio: {{layout}}",
@@ -6303,14 +6331,15 @@
                 "waitHost": "Cerrar",
                 "plan": "Planear el día {{day}}",
                 "saveLeave": "Guardar y salir",
-                "leave": "Salir del café"
+                "leave": "Salir del café",
+                "unlocked": "Nuevo en este nivel: {{list}}."
             },
             "tutorial": {
                 "resultsTitle": "Tu primer turno",
                 "done": "¡Gracias, Spinda!",
                 "pitch": {
                     "0": "¡Oh! Una cara nueva, y justo a tiempo. Viene la hora de comer y hoy estoy torpísima.",
-                    "1": "Un minuto, dos platos: Rodajas de manzana y Salteado de Zidra. Toma el pedido, coge de las cajas, pica en la tabla (el Salteado se fríe en la sartén del fogón), emplata y sirve.",
+                    "1": "Un minuto, un plato: filete. Toma el pedido, coge un filete de su caja y ponlo en la sartén del fogón. Luego emplátalo cuando esté como dice el ticket: poco hecho, al punto o muy hecho.",
                     "2": "Y cuando terminen, trae el plato y friégalo: ¡sin platos limpios no hay servicio!"
                 },
                 "title": "¿Ayudas a Spinda?",
@@ -6332,7 +6361,8 @@
                     "wash": "A fregar: deja los platos sucios en el fregadero con {{interact}} y friega con {{work}}.",
                     "hintKeys": "Intro o un clic para ocultar",
                     "hintPad": "Ⓐ para ocultar",
-                    "hintTouch": "Un toque para ocultar"
+                    "hintTouch": "Un toque para ocultar",
+                    "band": "Se está haciendo. El anillo marca Poco hecho, Al punto y Muy hecho, con un tic en cada uno. Coge un plato y pulsa {{interact}} sobre la sartén cuando coincida con el ticket."
                 }
             },
             "spinda": {
@@ -6460,7 +6490,11 @@
                 "badge": "Regla de hoy: {{title}}",
                 "powerOut": "¡Apagón!",
                 "rushSoon": "Se está formando una multitud…",
-                "rush": "¡Hora punta!"
+                "rush": "¡Hora punta!",
+                "orders1": "Hoy se pide: {{dish}}.",
+                "orders2": "Hoy se pide: {{dish}} y {{dish2}}.",
+                "orders3": "Hoy se pide: {{dish}}, {{dish2}} y {{dish3}}.",
+                "orders4": "Hoy se pide: {{dish}}, {{dish2}}, {{dish3}} y {{dish4}}."
             },
             "pause": {
                 "title": "En pausa",
@@ -6678,7 +6712,8 @@
                     "on": "Sí",
                     "off": "No",
                     "note": "Son solo tuyas: no cambian nada para los demás cocineros."
-                }
+                },
+                "doneness": "Fogón {{stove}}: {{dish}}, ahora {{done}}."
             },
             "sign": {
                 "heading": "El letrero",
@@ -6699,6 +6734,26 @@
                     "control": "El letrero no puede mostrar algunos de esos caracteres.",
                     "filtered": "Spinda no va a pintar eso en su letrero. Prueba otro nombre."
                 }
+            },
+            "coach": {
+                "picky": "¡Un cliente quisquilloso! Cuando cambie su pedido, prepara el plato nuevo. El anterior aún puede servir a otra mesa que lo haya pedido.",
+                "outage": "Las luces parpadean: los fogones están a punto de apagarse. Ollas y sartenes se detienen hasta que vuelva la luz; la tabla y la prensa siguen funcionando.",
+                "critic": "¡Ha llegado el crítico! Paga cinco veces más, pero perderlo cuenta como dos clientes perdidos. Atiéndelo primero.",
+                "courses": "Esta mesa quiere un segundo plato: volverán a llamarte después de comer. Es un plato más que fregar.",
+                "rush": "¡Hay una multitud en la puerta! Cocina por adelantado mientras puedas. Tras la avalancha llega la calma.",
+                "spills": "¡Un charco! Los cocineros que lo pisan van a media velocidad. Friégalo o espera a que se seque.",
+                "shortage": "Hoy hay poco {{item}}: su caja muestra cuántos quedan. Pelipper trae más a mitad del servicio.",
+                "offMenu": "Alguien quiere un plato que no está en el menú: paga el doble si lo cocinas. Si no, pedirá algo del menú.",
+                "timedFirst": "¡{{dish}}! Ponlo en la sartén y mira el anillo: {{b0}}, luego {{b1}}, luego {{b2}}, con un tic en cada uno. Con un plato en la mano, retíralo en la franja que pide el ticket. Si tarda demasiado, se quema.",
+                "timedNext": "Nuevo hoy: {{dish}}. La misma sartén, el mismo anillo, sus propias franjas: {{b0}}, {{b1}}, {{b2}}. El ticket dice cuál."
+            },
+            "doneness": {
+                "rare": "Poco hecho",
+                "medium": "Al punto",
+                "well": "Muy hecho",
+                "fluffy": "Esponjosas",
+                "golden": "Doradas",
+                "crispy": "Crujientes"
             }
         },
         "rescue_code": {
@@ -6793,6 +6848,7 @@
                 "homeConfirm": "Elegir, colocar o recoger",
                 "homeBack": "Atrás",
                 "homeRotate": "Girar",
+                "homeFree": "Activar o desactivar la colocación libre",
                 "homePutAway": "Guardar",
                 "homeRoomNext": "Siguiente habitación",
                 "homeUndo": "Deshacer",
@@ -8027,6 +8083,14 @@
             "retry": "Reintentar",
             "exit": "Menú principal",
             "progress": "Progreso de carga"
+        },
+        "evolution": {
+            "label": "Evolución",
+            "start": "¿Qué? ¡{{from}} está evolucionando!",
+            "done": "¡Enhorabuena! ¡{{from}} ha evolucionado a {{to}}!",
+            "skip": "Saltar",
+            "tapToSkip": "Toca para saltar",
+            "continue": "Continuar"
         }
     },
     "species": {
@@ -8967,6 +9031,10 @@
         "hint": "Pulsa {{prev}} para la página anterior y {{next}} para la siguiente.",
         "description_hint": "Página {{page}} de {{pages}}, {{total}} entradas. {{hint}}"
     },
+    "scroll_strip": {
+        "back": "Ver los anteriores",
+        "on": "Ver más"
+    },
     "dungeon": {
         "log": {
             "article": {
@@ -9492,6 +9560,7 @@
                 "lost-item-race": "¡Un compañero se llevó ese objeto antes que tú!",
                 "lost-tile-race": "¡Un compañero llegó antes!",
                 "swapped": "¡Te cambiaste de sitio con un compañero!",
+                "swap-bump": "{{name}} te bloquea el paso. Para cambiar de sitio, caminad el uno hacia el otro en el mismo turno.",
                 "peer-item-hit": "¡{{name}} te golpeó con {{item}}!",
                 "peer-item-landed": "¡{{item}} surtió efecto!",
                 "peer-friendly-fire": "¡{{name}} te alcanzó con su {{move}}!",
@@ -9734,13 +9803,34 @@
         },
         "graphics": {
             "hint": "Para jugar con fluidez, activa la aceleración por hardware (gráfica) en los ajustes de tu navegador",
+            "hintNoGpu": "Tu navegador no deja que el juego use el chip gráfico, así que puede ir a tirones",
             "dialog": {
                 "title": "Activa la aceleración gráfica",
+                "titleNoGpu": "Chip gráfico sin usar",
                 "body": "PMD Online se dibuja con tu tarjeta gráfica. Si la aceleración por hardware (gráfica) está desactivada en tu navegador, el juego puede ir a tirones o lento.",
                 "bodySoftware": "Parece que tu navegador está dibujando el juego sin tu tarjeta gráfica, así que probablemente irá lento. Activar la aceleración por hardware (gráfica) debería solucionarlo.",
+                "bodyIos": "Tu navegador no deja que PMD Online use el chip gráfico de tu iPhone o iPad, así que el juego probablemente irá lento. En iOS la aceleración gráfica siempre está activada, y todos los navegadores de iOS usan el motor de Safari, así que estas soluciones sirven en cualquiera de ellos.",
+                "bodySafari": "Safari no deja que PMD Online use el chip gráfico de tu Mac, así que el juego probablemente irá lento. Safari siempre usa aceleración gráfica, así que no hay nada que activar, pero una de estas opciones suele arreglarlo.",
+                "bodyAndroid": "Tu navegador no deja que PMD Online use el chip gráfico de tu móvil, así que el juego probablemente irá lento. Los navegadores de Android no tienen un interruptor para esto, pero una de estas opciones suele arreglarlo.",
                 "howTo": "Cómo activarla:",
-                "chrome": "Chrome o Edge: Configuración → Sistema → «Usar aceleración gráfica cuando esté disponible» y reinicia el navegador.",
-                "firefox": "Firefox: Ajustes → General → Rendimiento → «Usar la configuración de rendimiento recomendada» (o «Usar aceleración por hardware cuando esté disponible») y reinicia Firefox.",
+                "howToFix": "Qué probar:",
+                "steps": {
+                    "iosLockdown": "El modo de aislamiento desactiva los gráficos que necesita el juego. En Safari, toca el menú de la página (aA) → Ajustes del sitio web y desactiva el modo de aislamiento para este sitio, o desactívalo en Ajustes → Privacidad y seguridad → Modo de aislamiento.",
+                    "iosLowPower": "Desactiva el modo de bajo consumo (Ajustes → Batería): hace que el juego vaya más lento.",
+                    "iosUpdate": "Actualiza iOS (Ajustes → General → Actualización de software) y reinicia tu iPhone o iPad.",
+                    "iosFeatureFlags": "¿Sigue lento? Ajustes → Apps → Safari → Avanzado → Feature Flags (en iOS 17 o anterior empieza en Ajustes → Safari): comprueba que las opciones de WebGL están activadas, o toca Restablecer todo a los valores por defecto.",
+                    "macLockdown": "El modo de aislamiento desactiva los gráficos que necesita el juego. En Safari → Ajustes → Sitios web → Modo de aislamiento, desactívalo para este sitio, o desactívalo en Ajustes del Sistema → Privacidad y seguridad.",
+                    "macLowPower": "Desactiva el modo de bajo consumo (Ajustes del Sistema → Batería) o conecta el cargador: hace que el juego vaya más lento.",
+                    "macUpdate": "Actualiza macOS (Ajustes del Sistema → General → Actualización de software) para tener el Safari más reciente.",
+                    "macFeatureFlags": "¿Sigue lento? Safari → Ajustes → Avanzado → marca «Mostrar funciones para desarrolladores web» y, en la pestaña Feature Flags, comprueba que las opciones de WebGL están activadas, o haz clic en Restablecer todo a los valores por defecto.",
+                    "androidBatterySaver": "Desactiva el ahorro de batería (Ajustes → Batería): hace que el chip gráfico vaya más lento.",
+                    "androidUpdate": "Actualiza tu navegador y Android System WebView en Play Store, y reinicia el móvil.",
+                    "androidBrowser": "¿Sigue lento? Abre el juego en Chrome y, si alguna vez cambiaste chrome://flags, ábrelo y toca Restablecer todo.",
+                    "chrome": "Chrome: Configuración → Sistema → activa «Usar aceleración gráfica cuando esté disponible» y pulsa Volver a iniciar.",
+                    "edge": "Edge: Configuración → Sistema y rendimiento → activa «Usar aceleración de gráficos cuando esté disponible» y pulsa Reiniciar.",
+                    "firefox": "Firefox: Ajustes → General → Rendimiento → «Usar la configuración de rendimiento recomendada» (o «Usar aceleración por hardware cuando esté disponible») y reinicia Firefox.",
+                    "desktopDriver": "¿Ya está activada? Actualiza el controlador de la tarjeta gráfica y el navegador, y reinicia el ordenador."
+                },
                 "ok": "Entendido"
             }
         }

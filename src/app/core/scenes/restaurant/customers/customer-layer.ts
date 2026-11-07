@@ -1,14 +1,9 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { dishTexture, getDish } from '../../../../shared/config/recipes.config';
+import { getDish } from '../../../../shared/config/recipes.config';
 import { CUSTOMER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { createSpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
-import type { SpeechBubble } from '../../../../shared/lib/canvas-text/speech-bubble';
 import { chatBubbleAnchor } from '../../../../shared/lib/chat/bubble-anchor';
-import { overheadStackFor, type OverheadStack } from '../../../../shared/lib/chat/overhead-stack';
 import { CutsceneStage, stageDirection } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { StageActor } from '../../../../shared/lib/dungeon/cutscene/cutscene-stage';
-import type { Direction8 } from '../../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
 import type { PokemonLoaderService } from '../../../../shared/lib/dungeon/dungeon-player/pokemon-loader.service';
 import type { CustomerMember, CustomerState, KitchenState } from '../../../../shared/lib/kitchen/kitchen-machine';
 import type { AssetService } from '../../../services/asset.service';
@@ -18,7 +13,10 @@ import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { cellCentre, unitsToWorld } from '../restaurant-map';
 import { bubbleSignature, bubblesFor, customerEvents, patienceFor } from './customer-cues';
 import type { BubbleCue, PatienceCue } from './customer-cues';
+import { CustomerBubbles, dishIconKey, loadDishIcons } from './customer-bubbles';
+import { poseCustomer, seatFacing, type CustomerBody } from './customer-pose';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
+import { TABLE_TOP_LIFT, TableTops } from './table-tops';
 
 /**
  * The two services this layer needs that `KitchenLayerContext` does not
@@ -33,22 +31,10 @@ interface SceneServices {
     assetService?: AssetService;
 }
 
-/**
- * Bubble text, world px — snapped by `worldTextRaster`; ×4 on a desktop room.
- * The café's floor (`kitchen-text.ts`): the 6 this was rastered to 8 at zoom
- * 4 but to 6 on a denser canvas.
- */
-const BUBBLE_TEXT_PX = KITCHEN_TEXT_PX.label;
-const BUBBLE_MAX_W = 64;
-/** A dish icon beside its order bubble, world px. */
-const ICON_PX = 10;
-const ICON_GAP = 1;
 /** Over every body (the actor band sorts inside 25–30), under the walk-up prompt. */
 const METER_DEPTH = DISTRICT_DEPTHS.stationLabel + 2;
-const BUBBLE_DEPTH = DISTRICT_DEPTHS.stationLabel + 4;
 const POP_DEPTH = DISTRICT_DEPTHS.stationLabel + 6;
 /** Plates and coins on a table top: over the table, under every body that stands in front of it. */
-const TABLE_DEPTH = DISTRICT_DEPTHS.prop + 0.5;
 
 const METER_BAR_W = 12;
 const METER_BAR_H = 2;
@@ -60,21 +46,6 @@ const INK = 0x1d1f3e;
 
 const COIN_POP_MS = 900;
 const DIRTY_PLATES_DRAWN = 4;
-
-interface CustomerBody {
-    actor: StageActor;
-    facing: Direction8;
-    mode: 'idle' | 'walk' | 'eat';
-}
-
-interface BubbleView {
-    signature: string;
-    bubble: SpeechBubble;
-    stack: OverheadStack;
-    /** Order bubbles: the dish's item texture, once it is in the scene. */
-    iconKey?: string;
-    icon?: Phaser.GameObjects.Image;
-}
 
 /** A member's identity across ticks: its group and its seat in the group. */
 const memberKey = (group: number, index: number) => `${group}:${index}`;
@@ -111,10 +82,10 @@ export class CustomerLayer implements KitchenLayer {
     private readonly assets?: AssetService;
     private readonly bodies = new Map<string, CustomerBody>();
     private readonly spawning = new Set<string>();
-    private readonly bubbles = new Map<string, BubbleView>();
+    private readonly bubbles: CustomerBubbles;
     private readonly pops = new Set<Phaser.GameObjects.GameObject>();
     private readonly meters: Phaser.GameObjects.Graphics;
-    private readonly tables: Phaser.GameObjects.Graphics;
+    private readonly tables: TableTops;
     private preloaded = false;
     /**
      * The cast's managers are in. Spawning waits for it, so every actor of a
@@ -131,8 +102,12 @@ export class CustomerLayer implements KitchenLayer {
         const services = context.scene as unknown as SceneServices;
         if (services.pokemonLoader) this.stage = new CutsceneStage(this.scene, services.pokemonLoader);
         this.assets = services.assetService;
+        this.bubbles = new CustomerBubbles(this.scene, {
+            zoom: () => this.scene.cameras.main?.zoom ?? this.context.layout.zoom,
+            reducedMotion: this.context.reducedMotion,
+        });
         this.meters = this.scene.add.graphics().setDepth(METER_DEPTH);
-        this.tables = this.scene.add.graphics().setDepth(TABLE_DEPTH);
+        this.tables = new TableTops(this.scene);
     }
 
     render(state: KitchenState, prev: KitchenState, alpha: number): void {
@@ -154,6 +129,9 @@ export class CustomerLayer implements KitchenLayer {
         const before = new Map(prev.customers.map(group => [group.id, group]));
         const live = new Set<string>();
         const liveBubbles = new Set<string>();
+        // In the phone's Glance two bubbles over neighbouring stools ran into
+        // one another; the bar's chips carry every order there.
+        const glance = this.context.glance();
         for (const group of state.customers) {
             const was = before.get(group.id);
             const cues = bubblesFor(group, state.orders);
@@ -164,9 +142,9 @@ export class CustomerLayer implements KitchenLayer {
                 if (!body) return;
                 this.place(body, group, member, was?.members[index] ?? member, alpha);
                 const cue = cues[index];
-                if (cue) {
+                if (cue && !glance) {
                     liveBubbles.add(key);
-                    this.showBubble(key, cue, body);
+                    this.bubbles.show(key, this.bubbleContent(cue), body.actor.sprite);
                 }
             });
         }
@@ -175,16 +153,14 @@ export class CustomerLayer implements KitchenLayer {
             this.stage?.remove(body.actor);
             this.bodies.delete(key);
         }
-        for (const key of this.bubbles.keys()) {
-            if (!liveBubbles.has(key)) this.dropBubble(key);
-        }
+        this.bubbles.sweep(liveBubbles);
         this.drawMeters(state);
         this.drawTables(state);
     }
 
     destroy(): void {
         this.destroyed = true;
-        for (const key of [...this.bubbles.keys()]) this.dropBubble(key);
+        this.bubbles.destroy();
         for (const pop of this.pops) pop.destroy();
         this.pops.clear();
         this.stage?.destroyAll();
@@ -203,25 +179,11 @@ export class CustomerLayer implements KitchenLayer {
      */
     private async preload(state: KitchenState): Promise<void> {
         const species = [...new Set(state.schedule.flatMap(arrival => arrival.species))];
-        this.loadDishIcons(state.menu);
+        loadDishIcons(this.scene, this.assets, state.menu);
         await this.stage
             ?.ensureLoaded(species.map(name => ({ species: name, animations: CUSTOMER_ANIMATIONS })))
             .catch(() => undefined);
         this.castReady = true;
-    }
-
-    private loadDishIcons(menu: readonly string[]): void {
-        const assets = this.assets;
-        if (!assets) return;
-        let queued = false;
-        for (const id of menu) {
-            const key = iconTextureOf(id);
-            if (!key || this.scene.textures.exists(key)) continue;
-            this.scene.load.image(key, assets.getAssetUrl(`item/${key}.png`));
-            queued = true;
-        }
-        // A missing icon leaves the bubble as its name alone — never an empty frame.
-        if (queued) this.scene.load.start();
     }
 
     // ─── bodies ───
@@ -278,68 +240,19 @@ export class CustomerLayer implements KitchenLayer {
         if (moving) facing = stageDirection(dx, dy);
         else if (to.seat >= 0 && group.table >= 0 && to.path.length === 0) {
             // Seated: face the table they are eating at.
-            const seat = cellCentre(this.context.layout.w, to.seat);
-            const table = cellCentre(this.context.layout.w, this.context.grid.stations[group.table].c);
-            facing = stageDirection(table.x - seat.x, table.y - seat.y);
+            facing = seatFacing(this.context.layout.w, to.seat, this.context.grid.stations[group.table].c);
         }
-        const mode: CustomerBody['mode'] = moving ? 'walk' : group.phase === 'eating' ? 'eat' : 'idle';
-        const driver = body.actor.driver;
-        if (mode === 'eat') {
-            // `Eat` plays once; start it again whenever it finishes, so a
-            // meal is a loop — and a sheet without one sits in `Idle` (§4.3).
-            if (body.mode !== 'eat' || facing !== body.facing || !sprite.anims.isPlaying) {
-                driver.playNamed('Eat', facing);
-            }
-        } else if (mode !== body.mode || facing !== body.facing) {
-            if (mode === 'walk') driver.playWalk(facing);
-            else driver.setIdle(facing);
-        }
-        body.mode = mode;
-        body.facing = facing;
-        body.actor.direction = facing;
+        poseCustomer(body, moving ? 'walk' : group.phase === 'eating' ? 'eat' : 'idle', facing);
     }
 
     // ─── bubbles ───
 
-    private showBubble(key: string, cue: BubbleCue, body: CustomerBody): void {
-        const signature = bubbleSignature(cue);
-        let view = this.bubbles.get(key);
-        if (view && view.signature !== signature) {
-            // A changed order (a picky eater, a sold-out re-order) is a NEW
-            // bubble, so it pops again rather than quietly swapping text.
-            this.dropBubble(key);
-            view = undefined;
-        }
-        if (!view) {
-            view = this.createBubble(signature, cue, body);
-            this.bubbles.set(key, view);
-        }
-        view.stack.show(view.bubble, view.bubble.extent().height);
-        const { x, y } = view.stack.position(view.bubble);
-        view.bubble.setPosition(x, y);
-        if (view.iconKey && !view.icon && this.scene.textures.exists(view.iconKey)) {
-            view.icon = this.scene.add
-                .image(0, 0, view.iconKey)
-                .setDisplaySize(ICON_PX, ICON_PX)
-                .setOrigin(1, 0.5)
-                .setDepth(BUBBLE_DEPTH + 0.5);
-        }
-        if (view.icon) {
-            const box = view.bubble.metrics();
-            view.icon.setPosition(Math.floor(box.x - box.boxW / 2 - ICON_GAP), Math.floor(box.y - 4 - box.boxH / 2));
-        }
-    }
-
-    private createBubble(signature: string, cue: BubbleCue, body: CustomerBody): BubbleView {
-        const text = this.bubbleText(cue);
-        const bubble = createSpeechBubble(this.scene, text, {
-            zoom: this.scene.cameras.main?.zoom ?? this.context.layout.zoom,
-            textSizeWorldPx: BUBBLE_TEXT_PX,
-            maxWidthPx: BUBBLE_MAX_W,
-            depth: BUBBLE_DEPTH,
-            reducedMotion: this.context.reducedMotion,
-        });
-        return { signature, bubble, stack: overheadStackFor(body.actor.sprite), iconKey: cue.kind === 'order' ? iconTextureOf(cue.dish) : undefined };
+    private bubbleContent(cue: BubbleCue): { signature: string; text: () => string; iconKey?: string } {
+        return {
+            signature: bubbleSignature(cue),
+            text: () => this.bubbleText(cue),
+            iconKey: cue.kind === 'order' ? dishIconKey(cue.dish) : undefined,
+        };
     }
 
     /**
@@ -356,18 +269,11 @@ export class CustomerLayer implements KitchenLayer {
                 return t('story.restaurant.customer.bubble.cross');
             case 'order': {
                 const dish = getDish(cue.dish);
-                return dish ? t(dish.nameKey) : cue.dish;
+                const name = dish ? t(dish.nameKey) : cue.dish;
+                // A steak says how it is wanted, as the ticket does.
+                return cue.done ? t('story.restaurant.hud.dishDone', { dish: name, done: t(cue.done) }) : name;
             }
         }
-    }
-
-    private dropBubble(key: string): void {
-        const view = this.bubbles.get(key);
-        if (!view) return;
-        this.bubbles.delete(key);
-        view.stack.remove(view.bubble);
-        view.bubble.destroy();
-        view.icon?.destroy();
     }
 
     // ─── meters, tables, coins ───
@@ -388,7 +294,7 @@ export class CustomerLayer implements KitchenLayer {
     private meterAnchor(group: CustomerState): { x: number; y: number } | null {
         if (group.table >= 0) {
             const at = cellCentre(this.context.layout.w, this.context.grid.stations[group.table].c);
-            return { x: at.x, y: at.y - 5 };
+            return { x: at.x, y: at.y - 5 - TABLE_TOP_LIFT };
         }
         const lead = this.bodies.get(memberKey(group.id, 0));
         if (!lead || !lead.actor.sprite.visible) return null;
@@ -398,13 +304,14 @@ export class CustomerLayer implements KitchenLayer {
 
     /** Dirty plates on every table (the machine's `count`), and the tab while a group eats. */
     private drawTables(state: KitchenState): void {
-        const g = this.tables;
-        g.clear();
+        this.tables.clear();
         const { grid, layout } = this.context;
         for (const t of grid.tables) {
             const cell = state.cells[t];
             if (!cell) continue;
-            const at = cellCentre(layout.w, grid.stations[t].c);
+            const g = this.tables.at(grid.stations[t].c, layout.w);
+            const centre = cellCentre(layout.w, grid.stations[t].c);
+            const at = { x: centre.x, y: centre.y - TABLE_TOP_LIFT };
             const plates = Math.min(DIRTY_PLATES_DRAWN, cell.count);
             for (let i = 0; i < plates; i++) {
                 const y = at.y + 3 - i * 1.5;
@@ -416,7 +323,9 @@ export class CustomerLayer implements KitchenLayer {
         }
         for (const group of state.customers) {
             if (group.phase !== 'eating' || group.table < 0) continue;
-            const at = cellCentre(layout.w, grid.stations[group.table].c);
+            const g = this.tables.at(grid.stations[group.table].c, layout.w);
+            const centre = cellCentre(layout.w, grid.stations[group.table].c);
+            const at = { x: centre.x, y: centre.y - TABLE_TOP_LIFT };
             g.fillStyle(0xf2c14e, 1).lineStyle(0.5, 0x7a5a1a, 1);
             for (const [dx, dy] of [[4, 3], [5.5, 1.5]] as const) {
                 g.fillCircle(at.x + dx, at.y + dy, 1.6);
@@ -454,12 +363,6 @@ export class CustomerLayer implements KitchenLayer {
             onComplete: done,
         });
     }
-}
-
-/** A dish's icon as an item texture key — the ticket's icon (§2.5). */
-function iconTextureOf(dishId: string): string | undefined {
-    const dish = getDish(dishId);
-    return dish ? dishTexture(dish) : undefined;
 }
 
 /**

@@ -5,6 +5,7 @@ import {
     cafeLevel,
     emptyRestaurantRecord,
     healRestaurantRecord,
+    levelUnlocks,
     payRun,
     payStaleBanks,
     renameCafe,
@@ -170,5 +171,22 @@ describe('restaurant records (doc 45 §7.3, §16.4)', () => {
         expect(unlockedDishes(fresh)).toContain('apple_slices');
         expect(unlockedDishes(fresh)).not.toContain('wonder_parfait');
         expect(unlockedDishes({ ...fresh, dishes: ['wonder_parfait'] })).toContain('wonder_parfait');
+    });
+});
+
+describe('levelUnlocks — what a café level opens (§1.5, §15.1)', () => {
+    it('names the tier\'s dishes, the layouts and the upgrades that unlock at the level', () => {
+        const one = levelUnlocks(1);
+        expect(one).toContain('story.restaurant.dish.gummi_salad');
+        expect(one).toContain('story.restaurant.upgrade.kecleon_knife.name');
+        expect(one).not.toContain('story.restaurant.dish.apple_slices');
+        expect(levelUnlocks(3)).toContain('story.restaurant.blueprint.split');
+        expect(levelUnlocks(3)).toContain('story.restaurant.dish.wonder_parfait');
+    });
+
+    it('opens something at every level up to the full shop (§15.1: level 5)', () => {
+        for (let level = 1; level <= 5; level++) {
+            expect(levelUnlocks(level).length, `level ${level}`).toBeGreaterThan(0);
+        }
     });
 });

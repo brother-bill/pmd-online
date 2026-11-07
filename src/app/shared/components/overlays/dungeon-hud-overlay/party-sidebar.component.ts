@@ -31,6 +31,7 @@ import {
 import { RegisteredSealComponent } from '../../registered-seal/registered-seal.component';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
+import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../config/registry.config';
 import { locationLabelFor } from '../../../lib/multiplayer/location-label';
 import { parsePresenceStatuses } from '../../../lib/multiplayer/party-status';
 import { statusNameKey } from '../../../lib/status/status-name';
@@ -44,10 +45,10 @@ import { BufferedActionIndicatorComponent } from './buffered-action-indicator.co
 import { DungeonHudMeterComponent, hudMeterTone } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../config/balance.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { HudIconComponent } from './hud-icon.component';
+import { HudIconComponent, type HudIconName } from './hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../../lib/dungeon/turn-system';
-import { weatherNameKey } from './leader-panel/weather-name';
+import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
 
 /**
  * Party presence sidebar (doc 10 §2): teammates' name, rank badge, species,
@@ -106,12 +107,7 @@ import { weatherNameKey } from './leader-panel/weather-name';
              action, and the Status panel's button. -->
         <aside class="sidebar status-panel" [attr.aria-label]="t('story.party.sidebar.solo')">
             <div class="state-row">
-                <div class="turn-banner" role="status" [class.roam]="!soloInCombat()" [class.down]="selfDown()">
-                    <span class="banner-text">
-                        <app-hud-icon class="state-icon" [name]="selfDown() ? 'down' : soloInCombat() ? 'combat' : 'explore'" />
-                        <span class="state-word">{{ t(selfDown() ? 'dungeon.hud.state.down' : soloInCombat() ? 'dungeon.hud.state.combat' : 'dungeon.hud.state.exploring') }}</span>
-                    </span>
-                </div>
+                <ng-container [ngTemplateOutlet]="localState" />
                 <ng-container [ngTemplateOutlet]="statusEntry" />
             </div>
             <ng-container [ngTemplateOutlet]="conditions" />
@@ -221,6 +217,15 @@ import { weatherNameKey } from './leader-panel/weather-name';
             <!-- Beside the clock it is waiting on: what is queued for our
                  next prompt, and the one-press way to take it back -->
             <app-buffered-action />
+            } @else if (store.dungeonActive()) {
+            <!-- A party whose teammates are on other floors or in town: no
+                 floor sync, so no round, but the panel still says what is
+                 going on here, from the local engine as solo does
+                 (integration pass 2026-11-06: it said nothing at all). -->
+            <div class="state-row">
+                <ng-container [ngTemplateOutlet]="localState" />
+            </div>
+            <app-buffered-action />
             }
             @if (floorSync.hostId() === session.selfId) {
             <!-- The panel lists no teammates, so when WE referee the floor
@@ -250,6 +255,17 @@ import { weatherNameKey } from './leader-panel/weather-name';
         </aside>
         }
 
+        <!-- Exploring / In combat / Down from the local engine (enemy within
+             DANGER_RANGE_TILES): solo, and a party not sharing this floor. -->
+        <ng-template #localState>
+            <div class="turn-banner local" role="status" [class.roam]="!soloInCombat()" [class.down]="selfDown()">
+                <span class="banner-text">
+                    <app-hud-icon class="state-icon" [name]="selfDown() ? 'down' : soloInCombat() ? 'combat' : 'explore'" />
+                    <span class="state-word">{{ t(selfDown() ? 'dungeon.hud.state.down' : soloInCombat() ? 'dungeon.hud.state.combat' : 'dungeon.hud.state.exploring') }}</span>
+                </span>
+            </div>
+        </ng-template>
+
         <!--
             The floor's weather and the leader's conditions (moved here from
             the bottom bar's leader block, owner 2026-11-03): each a chip
@@ -259,7 +275,7 @@ import { weatherNameKey } from './leader-panel/weather-name';
             @if (store.dungeonActive() && (weather() || leaderStatuses().length > 0)) {
             <ul class="conditions" [attr.aria-label]="t('dungeon.hud.conditions')">
                 @if (weather(); as sky) {
-                <li class="chip weather-chip"><app-hud-icon name="weather" />{{ t(weatherKey(sky)) }}</li>
+                <li class="chip weather-chip"><app-hud-icon [name]="weatherIconFor(sky)" />{{ t(weatherKey(sky)) }}</li>
                 } @for (status of leaderStatuses(); track status.type) {
                 <li class="chip status-chip">
                     <span class="status-icon"><img [src]="statusIconUrl(status.type)" alt="" /></span
@@ -388,7 +404,15 @@ import { weatherNameKey } from './leader-panel/weather-name';
                     <span class="sr-only">{{ mark.label }}. </span>
                     }
                     <app-rank-badge [rank]="rankBadge(peer)" />
+                    <!-- Guild seal (doc 28 §2): the rosette's SHAPE on the
+                         name row (filled for registered, a dashed ring for
+                         not), its word for a screen reader here and printed
+                         in the Co-op status screen. Its own row of the card
+                         cost the third teammate's HP at 1920x1080
+                         (integration pass 2026-11-06). -->
+                    <app-registered-seal class="seal" [registered]="peer.vf === 1" [glyphOnly]="true" [attr.title]="sealLabel(peer)" />
                     <span class="peer-label" [id]="'dhud-card-' + peer.peerId">{{ peer.name }}</span>
+                    <span class="sr-only">, {{ sealLabel(peer) }}</span>
                     @if (peer.level) {
                     <span class="level-pill">{{ t('dungeon.hud.level', { level: peer.level }) }}</span>
                     }
@@ -458,8 +482,6 @@ import { weatherNameKey } from './leader-panel/weather-name';
                         @if (peer.inCutscene) { · {{ t('story.party.in-scene') }} }
                     </span>
                     }
-                    <!-- Guild seal (doc 28 §2): glyph AND word, both states -->
-                    <app-registered-seal class="seal" [registered]="peer.vf === 1" />
                     <!-- Measured round trip, compact. The short form is for
                          the eye; a screen reader gets the whole sentence,
                          so "measuring" can never be heard as 0 ms. -->
@@ -629,6 +651,12 @@ import { weatherNameKey } from './leader-panel/weather-name';
                fight starting or ending never resizes the panel. */
             .mp .turn-banner {
                 min-height: calc(2 * 1.3 * 12px * var(--ui-font-scale, 1));
+            }
+
+            /* ...except the local line of a party off this floor: no round
+               comes or goes there, so it is solo's one line. */
+            .mp .turn-banner.local {
+                min-height: calc(1.3 * 12px * var(--ui-font-scale, 1));
             }
 
             /* "In combat" is one phrase: never broken over two lines. */
@@ -935,11 +963,9 @@ import { weatherNameKey } from './leader-panel/weather-name';
                 line-height: 1;
             }
 
-            /* Two rows: where they are with the ping beside it, then the
-               seal. The seal's word and the ping's fixed width do not share
-               one row of a 260px rail (three wrapped fragments, #3114 pass
-               2), and the ping beside the where keeps the card two rows. A
-               long place wraps in its own column rather than being cut. */
+            /* One row: where they are, the ping beside it (the seal is on
+               the name row). A long place wraps in its own column rather
+               than being cut. */
             .peer-detail {
                 display: grid;
                 grid-template-columns: minmax(0, 1fr) auto;
@@ -958,9 +984,8 @@ import { weatherNameKey } from './leader-panel/weather-name';
                 overflow-wrap: anywhere;
             }
 
-            .peer-detail .seal {
-                grid-row: 2;
-                grid-column: 1 / -1;
+            .peer-name .seal {
+                flex: none;
             }
 
             /* A fixed minimum width and same-width digits: the round trip
@@ -1143,6 +1168,15 @@ export class PartySidebarComponent implements OnDestroy {
 
     /** The leader's conditions, for the conditions row. */
     protected readonly leaderStatuses = computed(() => this.store.playerEntity()?.statuses ?? []);
+
+    /** "Registered" / "Unregistered", the seal's word (doc 28 §2). */
+    protected sealLabel(peer: PeerPresence): string {
+        return this.t(peer.vf === 1 ? REGISTERED_LABEL_KEY : UNREGISTERED_LABEL_KEY);
+    }
+
+    protected weatherIconFor(type: WeatherType): HudIconName {
+        return weatherIcon(type);
+    }
 
     protected weatherKey(type: WeatherType): string {
         return weatherNameKey(type);

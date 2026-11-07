@@ -340,6 +340,7 @@
             "taken": "{{count}} taken",
             "locked": "Locked",
             "beacon": "Story waits",
+            "story": "{{count}} story quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
             "optional": "Optional",
@@ -448,6 +449,7 @@
         "requests": {
             "heading": "Requests for this place",
             "none": "No requests for this place today.",
+            "none_board": "No board notices for this place today.",
             "detail": "B{{floor}}F · difficulty {{stars}}",
             "state": {
                 "taken": "Taken",
@@ -484,6 +486,7 @@
         "list": "World map, {{total}} places",
         "loading": "Loading the map…",
         "node_name": ", {{name}}. {{details}}",
+        "node_requests": "Requests here: {{requests}}",
         "short": {
             "pit": "Pit",
             "raid": "Raid"
@@ -2366,27 +2369,28 @@
                 }
             },
             "cafe": {
-                "cup": {
-                    "1": "Spinda's Café, morning. On the counter, a cup slides a little to the left, all by itself."
+                "open": {
+                    "1": "Morning at Spinda's Café. There's a customer at the outside table, and Spinda can't stop staring at her."
                 },
                 "spinda": {
-                    "1": "There it goes again. I've poured that cup four times.",
-                    "2": "Four times! Nobody drinks it. It just… goes empty. Politely.",
-                    "3": "Well! That's the politest ghost I've ever served."
+                    "1": "Psst! Over here! Do you see who that is? A legendary Pokémon, at MY café!",
+                    "2": "She's on her fourth cup. I keep topping it up so she'll stay. Is that weird? Don't answer that.",
+                    "3": "She said my tea was really good. I'm putting that on the sign."
                 },
-                "voice": {
-                    "1": "A voice, from right beside the cup, from nobody: \"Sorry. It's very good tea.\"",
-                    "2": "\"Have you been into the cold room? The gray place, where things forget? Has anyone here?\"",
-                    "3": "\"My brother went into one. On the Northern Range. He told me to stay home, where it's safe.\"",
-                    "4": "\"I stayed home. I'm very bad at it.\"",
-                    "5": "\"If you're strong enough to go where he went, find me where the ground falls away. I'll be waiting.\""
+                "latias": {
+                    "1": "I can hear you, you know. It is really good tea, though.",
+                    "2": "Wait, you two are explorers, aren't you? Can I ask you something? It's about my brother.",
+                    "3": "A few days ago, the top of the Northern Range went gray. Like all the color drained out of it. Then it went silent. No wind, no birds, nothing.",
+                    "4": "My brother flew up there to see what was wrong. He told me to stay home where it's safe. He hasn't come back.",
+                    "5": "Then you know it's bad. I'm going up there, whatever he said. Will you come with me?",
+                    "6": "Meet me at Pitfall Valley. I want to see how strong you are before we go anywhere near that mountain."
                 },
                 "partner": {
-                    "1": "Who said that?",
-                    "2": "Where the ground falls away… Pitfall Valley. Let's go."
+                    "1": "Of course. What happened?",
+                    "2": "Her brother's in trouble up there. Let's go to Pitfall Valley."
                 },
                 "hero": {
-                    "1": "…We have."
+                    "1": "We've seen places go gray like that."
                 }
             },
             "rascal": {
@@ -4536,6 +4540,7 @@
                 "move-left": "Move the cursor left",
                 "move-right": "Move the cursor right",
                 "holding": "Holding {{item}}.",
+                "heading": "Facing {{degrees}}°",
                 "save-failed": "Could not save {{item}}. It is still in your hand. Try again.",
                 "saving": "Finishing the previous change. Please wait.",
                 "empty-hands": "Nothing in hand. Pick something from the palette.",
@@ -4559,7 +4564,10 @@
                 "moved": "{{item}} moved.",
                 "picked-up": "{{item}} put away.",
                 "rotated": "{{item}} turned.",
+                "rotated-free": "{{item}} turned to {{degrees}}°.",
                 "no-rotation": "{{item}} only faces one way.",
+                "free-on": "Free placement on. Arrows nudge the piece in hand one pixel, and Rotate turns it 15°.",
+                "free-off": "Free placement off. Arrows move a whole square, and Rotate turns a quarter.",
                 "nothing-held": "Nothing in hand.",
                 "nothing-here": "Nothing here to lift or put away.",
                 "none-left": "You have no {{item}} left to place.",
@@ -4590,6 +4598,7 @@
                 },
                 "action": {
                     "rotate": "Rotate",
+                    "free": "Free placement",
                     "place": "Place",
                     "lift": "Lift",
                     "put-away": "Put away",
@@ -5338,7 +5347,9 @@
                 "camera": {
                     "label": "Camera",
                     "zoom-in": "Zoom in",
-                    "zoom-out": "Zoom out"
+                    "zoom-out": "Zoom out",
+                    "pinch-hint": "Pinch to zoom",
+                    "toggle": "Camera buttons"
                 },
                 "lot-description": "Plot {{slot}} in three dimensions, {{w}} by {{h}} squares. Its sign reads “{{sign}}”. Furniture: {{pieces}}.",
                 "lot-sold": "Sold",
@@ -5529,7 +5540,7 @@
                     "controls": {
                         "keyboard": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: arrows or WASD turn it, Q and E zoom, and R recenters. You can also drag with the mouse and scroll to zoom.",
                         "gamepad": "Press {{strike}} to cast, then press it again the moment the bobber dips to hook the fish. Then HOLD {{strike}} to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: either stick turns it, LT and RT zoom, and R3 recenters.",
-                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it, pinch to zoom, and Recenter puts it back.",
+                        "touch": "Tap Cast to throw your line, then tap the button again the moment the bobber dips to hook the fish. Then HOLD the button (or anywhere on the lake) to lift the green band and let go to drop it: keep the fish inside the band until the meter fills. Camera: drag the lake to turn it and pinch to zoom.",
                         "button": "Controls",
                         "title": "Controls",
                         "close": "Close"
@@ -5704,7 +5715,7 @@
             "hint": "Press {{key}} to open chat.",
             "hintToggle": "Press {{key}} to open or close chat.",
             "hintToggleEnter": "Press {{key}} or Enter to chat, {{key}} or Esc to close.",
-            "hintTouch": "Tap the chat bubble any time.",
+            "hintTouch": "Tap the chat box at the bottom of the log any time.",
             "solo": "You are talking to yourself. Start a party to be heard.",
             "soloHint": "You are talking to yourself. Start a party to be heard. Others join from Play Together: share your 6-character party code, or enter a friend's under “Join with code”.",
             "openNoParty": "Open chat: you are talking to yourself",
@@ -5714,11 +5725,7 @@
             "emptyWorldTalk": "No messages yet. Everyone standing here sees what you say.",
             "emptyWorldPartyTalk": "No messages yet. Everyone standing here and your party see what you say.",
             "openWorldTalk": "Open chat: everyone here can see what you say",
-            "startParty": "Play Together…",
-            "move": {
-                "label": "Move chat panel",
-                "hint": "Drag to move the chat panel, or use the arrow keys while this handle has focus. Hold Shift to move further; press Home to return it to its usual corner."
-            }
+            "startParty": "Play Together…"
         },
         "party": {
             "full": "Party {{code}} is full. It already has {{max}} players. Try again when someone leaves.",
@@ -7713,7 +7720,9 @@
                 "aspear_sorbet": "Aspear Sorbet",
                 "leppa_smoothie": "Leppa Smoothie",
                 "lum_soup": "Lum Cure-All Soup",
-                "wonder_parfait": "Wonder Parfait"
+                "wonder_parfait": "Wonder Parfait",
+                "steak": "Steak",
+                "hotcakes": "Hotcakes"
             },
             "blueprint": {
                 "open": "Open Kitchen",
@@ -7734,7 +7743,7 @@
             "day": {
                 "1": {
                     "title": "Opening Day",
-                    "rule": "A plain service: cook, serve, wash, repeat."
+                    "rule": "A gentle first shift: steak and nothing else, cooked rare, medium or well done, for customers who wait patiently."
                 },
                 "2": {
                     "title": "Picky Eaters",
@@ -7868,7 +7877,24 @@
                     "cross": "Table {{table}} is about to walk out!",
                     "stormed": "Table {{table}} stormed off.",
                     "stormedQueue": "A customer in the queue gave up and left.",
-                    "turnedAway": "The queue is full: {{count}} turned away at the door."
+                    "turnedAway": "The queue is full: {{count}} turned away at the door.",
+                    "orderDone": "Table {{table}} orders {{dish}}, {{done}}.",
+                    "changedDone": "Table {{table}} changed their order to {{dish}}, {{done}}.",
+                    "servedMiss": "Table {{table}} is served {{dish}}, but not {{done}} as they asked, and pays {{amount}} Poké."
+                }
+            },
+            "ambience": {
+                "remark": {
+                    "smell": "Smells good!",
+                    "hungry": "So hungry...",
+                    "dots": "...",
+                    "yum": "Yum!",
+                    "mmm": "Mmm!",
+                    "tasty": "Delicious!",
+                    "cozy": "So cozy.",
+                    "again": "Let's come back!",
+                    "happy": "Hehe!",
+                    "wow": "Wow!"
                 }
             },
             "station": {
@@ -7945,9 +7971,9 @@
                     "ready": "{{n}} of {{m}} chefs ready."
                 },
                 "layout": "Layout",
-                "palette": "Walls and floor",
-                "palettePrev": "Previous walls and floor",
-                "paletteNext": "Next walls and floor",
+                "palette": "Customers from",
+                "palettePrev": "Previous customers",
+                "paletteNext": "Next customers",
                 "assists": "Assists",
                 "assistsNote": "Assists are shared by every chef and never reduce pay.",
                 "assist": {
@@ -7996,7 +8022,7 @@
                 "close": "Close",
                 "problem": {
                     "layout": "Pick a layout.",
-                    "palette": "Pick walls and a floor.",
+                    "palette": "Pick where the customers come from.",
                     "menuShort": "Pick at least three dishes.",
                     "menuLong": "A menu holds at most five dishes.",
                     "uncookable": "This layout can't cook every dish on the menu.",
@@ -8082,7 +8108,13 @@
                     "parkedNext": "You dropped out. You're back in the kitchen when the doors next open."
                 },
                 "labelNamed": "{{name}}: café service",
-                "dayNumber": "Day {{day}}"
+                "dayNumber": "Day {{day}}",
+                "dishDone": "{{dish}}, {{done}}",
+                "tableShort": "T{{table}}",
+                "menu": "Menu (pause)",
+                "glance": "See the whole room",
+                "showOrder": "Table {{table}}'s order",
+                "ordersShort": "Orders"
             },
             "results": {
                 "title": "Service over: {{layout}}",
@@ -8113,14 +8145,15 @@
                 "waitHost": "Close",
                 "plan": "Plan day {{day}}",
                 "saveLeave": "Save & leave",
-                "leave": "Leave the café"
+                "leave": "Leave the café",
+                "unlocked": "New at this level: {{list}}."
             },
             "tutorial": {
                 "resultsTitle": "Your first shift",
                 "done": "Thanks, Spinda!",
                 "pitch": {
                     "0": "Oh! A new face, and just in time. The lunch crowd is on its way and I'm all thumbs today.",
-                    "1": "One minute, two dishes: Apple Slices and a Sitrus Sizzle. Take the order, fetch from the crates, chop at the board (the Sizzle fries in the pan on the stove), plate it, serve it.",
+                    "1": "One minute, one dish: steak. Take the order, fetch a steak from its crate and put it in the pan on the stove. Then plate it when it's as done as the ticket says: rare, medium or well done.",
                     "2": "And when they're done, bring the plate back and wash it. No clean plates, no service!"
                 },
                 "title": "Help Spinda?",
@@ -8142,7 +8175,8 @@
                     "wash": "Wash up: put dirty plates in the sink with {{interact}}, then wash with {{work}}.",
                     "hintKeys": "Enter or a click to hide",
                     "hintPad": "Ⓐ to hide",
-                    "hintTouch": "Tap to hide"
+                    "hintTouch": "Tap to hide",
+                    "band": "It's cooking. The ring marks Rare, Medium and Well done, with a tick at each. Grab a plate, then press {{interact}} on the pan when it matches the ticket."
                 }
             },
             "spinda": {
@@ -8270,7 +8304,11 @@
                 "badge": "Today's rule: {{title}}",
                 "powerOut": "Power cut!",
                 "rushSoon": "A crowd is gathering…",
-                "rush": "Rush!"
+                "rush": "Rush!",
+                "orders1": "On order today: {{dish}}.",
+                "orders2": "On order today: {{dish}} and {{dish2}}.",
+                "orders3": "On order today: {{dish}}, {{dish2}} and {{dish3}}.",
+                "orders4": "On order today: {{dish}}, {{dish2}}, {{dish3}} and {{dish4}}."
             },
             "pause": {
                 "title": "Paused",
@@ -8488,7 +8526,8 @@
                     "on": "On",
                     "off": "Off",
                     "note": "These are yours alone: they change nothing for the other chefs."
-                }
+                },
+                "doneness": "Stove {{stove}}: the {{dish}} is now {{done}}."
             },
             "sign": {
                 "heading": "The sign",
@@ -8509,6 +8548,26 @@
                     "control": "The sign can't show some of those characters.",
                     "filtered": "Spinda won't paint that on her sign. Try another name."
                 }
+            },
+            "coach": {
+                "picky": "A picky eater! When their ticket changes, cook the new dish. The old one can still serve another table that ordered it.",
+                "outage": "The lights are flickering: the stoves are about to go out. Pots and pans pause until the power is back; the board and the press still work.",
+                "critic": "The critic is here! Five times the pay, but losing them counts as two lost customers. Serve them first.",
+                "courses": "This table wants a second course: they will wave again after eating. That is one more plate to wash.",
+                "rush": "A crowd is at the door! Cook ahead while you can. A quiet spell follows the rush.",
+                "spills": "A puddle! Chefs on it move at half speed. Mop it up, or wait for it to dry.",
+                "shortage": "{{item}} is rationed today: its crate shows how many are left. Pelipper brings more mid-service.",
+                "offMenu": "Someone wants a dish that is not on the menu: double pay if you cook it. Leave it and they will order from the menu.",
+                "timedFirst": "{{dish}}! Put it in a pan and watch the ring: {{b0}}, then {{b1}}, then {{b2}}, with a tick at each. With a plate in hand, take it off in the band the ticket asks for. Too long and it burns.",
+                "timedNext": "New today: {{dish}}. Same pan, same ring, its own bands: {{b0}}, {{b1}}, {{b2}}. The ticket says which."
+            },
+            "doneness": {
+                "rare": "Rare",
+                "medium": "Medium",
+                "well": "Well done",
+                "fluffy": "Fluffy",
+                "golden": "Golden",
+                "crispy": "Crispy"
             }
         },
         "rescue_code": {
@@ -8626,6 +8685,7 @@
                 "homeConfirm": "Choose, place or pick up",
                 "homeBack": "Back",
                 "homeRotate": "Rotate",
+                "homeFree": "Free placement on or off",
                 "homePutAway": "Put away",
                 "homeRoomNext": "Next room",
                 "homeUndo": "Undo",
@@ -13774,6 +13834,14 @@
                     "2": "We'd like a holiday. Forty of us would like a holiday. The rest are being difficult."
                 }
             }
+        },
+        "evolution": {
+            "label": "Evolution",
+            "start": "What? {{from}} is evolving!",
+            "done": "Congratulations! {{from}} evolved into {{to}}!",
+            "skip": "Skip",
+            "tapToSkip": "Tap to skip",
+            "continue": "Continue"
         }
     },
     "species": {
@@ -13830,6 +13898,10 @@
         "next_page": "Next page",
         "hint": "Press {{prev}} for the previous page and {{next}} for the next page.",
         "description_hint": "Page {{page}} of {{pages}}, {{total}} entries. {{hint}}"
+    },
+    "scroll_strip": {
+        "back": "Show earlier items",
+        "on": "Show more items"
     },
     "dungeon": {
         "log": {
@@ -14356,6 +14428,7 @@
                 "lost-item-race": "A teammate snatched that item first!",
                 "lost-tile-race": "A teammate got there first!",
                 "swapped": "You swapped places with a teammate!",
+                "swap-bump": "{{name}} is in the way. To swap places, both walk into each other on the same turn.",
                 "peer-item-hit": "{{name}} hit you with the {{item}}!",
                 "peer-item-landed": "The {{item}} took effect!",
                 "peer-friendly-fire": "{{name}}'s {{move}} caught you in the blast!",
@@ -14708,13 +14781,34 @@
         },
         "graphics": {
             "hint": "For smooth play, turn on hardware (graphics) acceleration in your browser settings",
+            "hintNoGpu": "Your browser isn't letting the game use the graphics chip, so it may stutter",
             "dialog": {
                 "title": "Turn on graphics acceleration",
+                "titleNoGpu": "Graphics chip not in use",
                 "body": "PMD Online is drawn by your graphics card. If hardware (graphics) acceleration is turned off in your browser, the game can stutter or run slowly.",
                 "bodySoftware": "Your browser seems to be drawing the game without your graphics card, so it will likely run slowly. Turning on hardware (graphics) acceleration should fix that.",
+                "bodyIos": "Your browser isn't letting PMD Online use your iPhone or iPad's graphics chip, so the game will likely run slowly. Graphics acceleration is always on in iOS, and every iOS browser runs on Safari's engine, so these fixes work in any of them.",
+                "bodySafari": "Safari isn't letting PMD Online use your Mac's graphics chip, so the game will likely run slowly. Safari always uses graphics acceleration, so there is nothing to switch on, but one of these usually brings it back.",
+                "bodyAndroid": "Your browser isn't letting PMD Online use your phone's graphics chip, so the game will likely run slowly. Android browsers have no switch for it, but one of these usually brings it back.",
                 "howTo": "How to turn it on:",
-                "chrome": "Chrome or Edge: Settings → System → \"Use graphics acceleration when available\", then relaunch the browser.",
-                "firefox": "Firefox: Settings → General → Performance → \"Use recommended performance settings\" (or \"Use hardware acceleration when available\"), then restart Firefox.",
+                "howToFix": "Things to try:",
+                "steps": {
+                    "iosLockdown": "Lockdown Mode switches off the graphics the game needs. In Safari, tap the page menu (aA) → Website Settings and turn Lockdown Mode off for this site, or turn it off in Settings → Privacy & Security → Lockdown Mode.",
+                    "iosLowPower": "Turn off Low Power Mode (Settings → Battery): it slows the game down.",
+                    "iosUpdate": "Update iOS (Settings → General → Software Update), then restart your iPhone or iPad.",
+                    "iosFeatureFlags": "Still slow? Settings → Apps → Safari → Advanced → Feature Flags (on iOS 17 and older it starts at Settings → Safari): make sure the WebGL flags are on, or tap Reset All to Defaults.",
+                    "macLockdown": "Lockdown Mode switches off the graphics the game needs. In Safari → Settings → Websites → Lockdown Mode, turn it off for this site, or turn it off in System Settings → Privacy & Security.",
+                    "macLowPower": "Turn off Low Power Mode (System Settings → Battery) or plug in: it slows the game down.",
+                    "macUpdate": "Update macOS (System Settings → General → Software Update) to get the newest Safari.",
+                    "macFeatureFlags": "Still slow? Safari → Settings → Advanced → tick \"Show features for web developers\", then in the Feature Flags tab make sure the WebGL flags are on, or click Reset All to Defaults.",
+                    "androidBatterySaver": "Turn off Battery Saver (Settings → Battery): it slows the graphics chip down.",
+                    "androidUpdate": "Update your browser and Android System WebView in the Play Store, then restart your phone.",
+                    "androidBrowser": "Still slow? Open the game in Chrome, and if you have ever changed chrome://flags, open it and tap Reset all.",
+                    "chrome": "Chrome: Settings → System → turn on \"Use graphics acceleration when available\", then Relaunch.",
+                    "edge": "Edge: Settings → System and performance → turn on \"Use graphics acceleration when available\", then Restart.",
+                    "firefox": "Firefox: Settings → General → Performance → \"Use recommended performance settings\" (or \"Use hardware acceleration when available\"), then restart Firefox.",
+                    "desktopDriver": "Already on? Update your graphics driver and your browser, then restart the computer."
+                },
                 "ok": "Got it"
             }
         }

@@ -8,6 +8,7 @@ import type { SpriteVariant } from '../lib/dungeon/dungeon-player/sprite-variant
 import type { Direction8, IntendedSpritePolicy } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { PMDAnimationDriver } from '../lib/dungeon/dungeon-player/pmd-animation-driver';
 import { angleToDir8 } from '../lib/dungeon/grid-util';
+import { dir8ToHeading, headingFromVelocity } from '../lib/dungeon/heading';
 import { getPMDMove } from '../lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padVector } from '../lib/input/gamepad-poll';
@@ -41,6 +42,8 @@ export class HubWorldPlayer {
     private pokemonManager!: PokemonSpriteManager;
     private animationDriver!: PMDAnimationDriver;
     private currentDirection: Direction8 = 'down';
+    /** Degrees clockwise from facing down (doc 73 §2.2): the free facing `currentDirection` snaps. */
+    private currentHeading = 0;
     private velocity = { x: 0, y: 0 };
     private readonly WALK_SPEED = BALANCE.walkerWalkPxPerSecond;
     private readonly RUN_SPEED = BALANCE.walkerRunPxPerSecond;
@@ -238,6 +241,14 @@ export class HubWorldPlayer {
         return this.currentDirection;
     }
 
+    /**
+     * The facing before the 8-way snap (doc 73 §2.2), from the last velocity
+     * that moved us: presence sends it as `hd` so a ghost can turn freely.
+     */
+    public get heading(): number {
+        return this.currentHeading;
+    }
+
     /** Walking right now? Presence broadcasts carry it so ghosts animate exactly. */
     public get isMoving(): boolean {
         return this.velocity.x !== 0 || this.velocity.y !== 0;
@@ -337,6 +348,7 @@ export class HubWorldPlayer {
     /** Cutscene staging: face a direction while input is locked. */
     public face(direction: Direction8): void {
         this.currentDirection = direction;
+        this.currentHeading = dir8ToHeading(direction);
         this.animationDriver?.setIdle(direction);
     }
 
@@ -346,6 +358,7 @@ export class HubWorldPlayer {
 
         // Nearest octant, equal 45° arcs (see angleToDir8 for why not sign-per-axis)
         this.currentDirection = angleToDir8(Math.atan2(y, x));
+        this.currentHeading = headingFromVelocity(x, y) ?? this.currentHeading;
     }
 
     private playWalk() {

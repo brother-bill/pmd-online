@@ -12,7 +12,11 @@ import { tutorialSetup } from './tutorial-shift';
  * day did not go away" — it was a HUD banner drawn for the whole shift. Now
  * the card is one step read off the machine, closed by the state moving on
  * or by A / E / a tap, and never shown twice; and the shift walks the
- * pan once (`pan` → `frying` → `panDone`).
+ * pan once (`pan` → `frying` → `panDone`) — for a timed dish, the shift's
+ * steak since 2026-11-06, `pan` → `band` → `panDone`.
+ *
+ * The coach reads any menu, so the board and fry steps are walked on the
+ * shift's old two dishes (`OLD_MENU`); the steak walk is the shift as it is.
  *
  * On the Diner: board (13,1), pan (8,1), crates along row 1, rack by the sink.
  */
@@ -21,9 +25,13 @@ const W = 24;
 const at = (x: number, y: number) => y * W + x;
 const R = BALANCE.restaurant;
 
-function shift(): KitchenState {
+/** The tutorial shift's menu until 2026-11-06: a board dish and a fried one. */
+const OLD_MENU = ['apple_slices', 'sitrus_sizzle'];
+
+function shift(menu?: readonly string[]): KitchenState {
     const s = initKitchen({
         ...tutorialSetup({ peer: 'me', species: '0025' }, 7, []),
+        ...(menu ? { menu } : {}),
         countdownSeconds: 0,
     });
     s.schedule = [];
@@ -56,7 +64,7 @@ describe('the coach reads the next step off the kitchen', () => {
     });
 
     it('order → crate → board → chop, for the board dish', () => {
-        const s = shift();
+        const s = shift(OLD_MENU);
         const grid = gridOf(s);
         expect(coachStep(s, grid, 0)).toBe('order');
         order(s, 'apple_slices');
@@ -72,7 +80,7 @@ describe('the coach reads the next step off the kitchen', () => {
     });
 
     it('walks the pan: a chopped Sitrus is for the pan, then it fries, then the done window', () => {
-        const s = shift();
+        const s = shift(OLD_MENU);
         const grid = gridOf(s);
         order(s, 'sitrus_sizzle');
         const berry = ing(s, 'sitrus_berry', true);
@@ -100,8 +108,36 @@ describe('the coach reads the next step off the kitchen', () => {
         expect(coachStep(s, grid, 0)).toBe('serve');
     });
 
-    it('a raw Sitrus goes to the board first — the pan will not take it', () => {
+    it('the shift\'s steak: crate → pan → the bands → plate it → serve, and no knife', () => {
+        expect(BALANCE.restaurant.tutorial.menu).toEqual(['steak']);
         const s = shift();
+        const grid = gridOf(s);
+        expect(coachStep(s, grid, 0)).toBe('order');
+        order(s, 'steak');
+        expect(coachStep(s, grid, 0)).toBe('crate');
+        const steak = ing(s, 'steak');
+        s.chefs[0].held = steak;
+        expect(coachStep(s, grid, 0)).toBe('pan');
+        s.chefs[0].held = -1;
+        pan(s).contents = [steak];
+        // Raw, then in a band: either way the card is the bands, not "take it off now".
+        expect(coachStep(s, grid, 0)).toBe('band');
+        pan(s).progress = R.doneness['steak'].bandSeconds[1] * R.tickHz;
+        expect(coachStep(s, grid, 0)).toBe('band');
+        const plate = s.nextId++;
+        s.items[plate] = { id: plate, kind: 'plate', contents: [], progress: 0 };
+        s.chefs[0].held = plate;
+        expect(coachStep(s, grid, 0)).toBe('panDone');
+        const mix = s.nextId++;
+        s.items[mix] = { id: mix, kind: 'mix', vessel: 'pan', contents: [steak], progress: 0, done: 1 };
+        s.items[plate].contents = [mix];
+        pan(s).contents = [];
+        pan(s).progress = 0;
+        expect(coachStep(s, grid, 0)).toBe('serve');
+    });
+
+    it('a raw Sitrus goes to the board first — the pan will not take it', () => {
+        const s = shift(OLD_MENU);
         s.chefs[0].held = ing(s, 'sitrus_berry');
         expect(coachStep(s, gridOf(s), 0)).toBe('board');
     });

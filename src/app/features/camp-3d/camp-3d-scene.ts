@@ -120,6 +120,11 @@ export interface Camp3dCounts extends Camp3dPropsCounts {
     readonly snowflakes: number;
 }
 
+/** The draw rate the frame cap holds: the lower of the player's cap and a probe's pace, 0 for neither. */
+function drawFps(fpsCap: number, paceFps: number): number {
+    return fpsCap > 0 && paceFps > 0 ? Math.min(fpsCap, paceFps) : fpsCap || paceFps;
+}
+
 /** The JS heap in use, where the browser tells (Chromium's `performance.memory`); null elsewhere. */
 function heapBytes(): number | null {
     const memory = (performance as Performance & { memory?: { usedJSHeapSize?: unknown } }).memory;
@@ -229,6 +234,8 @@ export class Camp3dScene {
     private graphics: GraphicsSettings;
     private limits: GraphicsLimits;
     private readonly frameCap = new GraphicsFrameCap();
+    /** The probe's draw-rate ceiling (`pace`), fps; 0 is none. */
+    private paceFps = 0;
     private post: CampPost | null = null;
     private postLoading = false;
     private reducedMotion: boolean;
@@ -426,8 +433,28 @@ export class Camp3dScene {
     setLimits(limits: GraphicsLimits): void {
         if (this.disposed) return;
         this.limits = limits;
-        this.frameCap.setFps(limits.fpsCap);
+        this.frameCap.setFps(drawFps(limits.fpsCap, this.paceFps));
         if (this.lastSize) this.resize(...this.lastSize);
+    }
+
+    /**
+     * Draw at most `fps` frames a second, under the player's own cap; 0 (or
+     * anything not a positive number) lifts it. The e2e seam's
+     * (`__pmdTestApi.camp3d.pace`), never a player's: on CI's software
+     * rasteriser every camp frame is a quarter of a second of both CPUs,
+     * and a walk that waited on Phaser frames and round trips beside it
+     * paid for each one (doc 67 §9.2). Phaser's loop is its own, so the
+     * walker keeps stepping at the display's rate whatever this is.
+     */
+    pace(fps: number): void {
+        if (this.disposed) return;
+        this.paceFps = Number.isFinite(fps) && fps > 0 ? fps : 0;
+        this.frameCap.setFps(drawFps(this.limits.fpsCap, this.paceFps));
+    }
+
+    /** Is a probe's pace (`pace`) holding the draw rate down? */
+    get paced(): boolean {
+        return this.paceFps > 0;
     }
 
     get currentLimits(): GraphicsLimits {

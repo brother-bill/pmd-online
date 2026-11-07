@@ -65,6 +65,13 @@ export class PlayerEntityAdapter implements DungeonEntity {
     private promptEngine?: TurnEngineContext;
     /** One refused-step line per prompt, however long the key is held. */
     private stepRefusalShown = false;
+    /**
+     * Scene-owned: the leader walked into a standing teammate PLAYER and
+     * bumped (owner 2026-11-06). A swap between two players is mutual, so
+     * the step is refused like a wall and no turn is spent; the scene sends
+     * the swap offer and prints the line. Once per press, at an open prompt.
+     */
+    onTeammateBump?: (teammate: DungeonEntity, at: GridPosition) => void;
     /** Engine-owned confusion roll, asked at commit time (doc 07 §1). */
     private confusionRedirect?: ConfusionRedirect;
     /** Scene-owned: may the leader swing now (doc 55 §4.4)? Unset = always. */
@@ -195,8 +202,18 @@ export class PlayerEntityAdapter implements DungeonEntity {
             // body is solid, and the step is refused this frame exactly as a
             // step into an enemy is — the leader waits for them to land.
             // A calm shopkeeper swaps the same way (owner 2026-10-05).
+            // A teammate PLAYER is solid too (owner 2026-11-06): a swap
+            // between two players is mutual, and a one-sided walk into one
+            // is a bump (`onBodyBlocked` below), never a shove.
             if (isCalmShopkeeper(entity)) return false;
-            return !entity.isAlly || entity.midStep === true;
+            return !entity.isAlly || entity.midStep === true || entity.isRemotePeer === true;
+        };
+        this.player.onBodyBlocked = (x, y) => {
+            const teammate = entityGrid.getAt({ x, y });
+            if (!this.promptActive || !teammate?.isRemotePeer || !teammate.isAlly) return;
+            if (teammate.midStep || teammate.stats.hp <= 0) return;
+            this.player.bump(x - this.position.x, y - this.position.y);
+            this.onTeammateBump?.(teammate, { x, y });
         };
         // Ingrain (doc 30 §1.1, G4c) or a hold (immobilized): the engine's
         // `canMoveTo` never sees the leader's step, so the block is asked at
@@ -615,5 +632,7 @@ export class PlayerEntityAdapter implements DungeonEntity {
         this.player.tileOccupiedCheck = undefined;
         this.player.movementRooted = undefined;
         this.player.onRootedStep = undefined;
+        this.player.onBodyBlocked = undefined;
+        this.onTeammateBump = undefined;
     }
 }

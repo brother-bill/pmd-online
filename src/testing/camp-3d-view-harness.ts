@@ -13,6 +13,7 @@ import { InputBindingsService } from '../app/core/services/input/input-bindings.
 import { SceneService } from '../app/core/services/scene/scene.service';
 import { TownLightingService } from '../app/core/services/town-lighting/town-lighting.service';
 import { UiSettingsService } from '../app/core/services/ui-settings/ui-settings.service';
+import { TouchDeviceService } from '../app/core/services/touch-device/touch-device.service';
 import type { Camp3dBench, Camp3dScene, Camp3dSceneOptions } from '../app/features/camp-3d/camp-3d-scene';
 import { CAMP_3D_HEIGHTFIELD, CAMP_3D_SCENE_FACTORY, Camp3dViewComponent } from '../app/features/camp-3d/camp-3d-view.component';
 import type { CampHeightfield } from '../app/features/camp-3d/camp-heightfield';
@@ -43,6 +44,9 @@ export class FakeCamp3dScene {
     readonly resize: Mock<(width: number, height: number, dpr: number) => void> = vi.fn();
     readonly setGraphics: Mock<(settings: GraphicsSettings) => void> = vi.fn();
     readonly setLimits: Mock<(limits: GraphicsLimits) => void> = vi.fn();
+    /** A probe's draw-rate ceiling, as the real scene keeps it (`Camp3dScene.pace`). */
+    readonly pace: Mock<(fps: number) => void> = vi.fn((fps: number) => { this.paceFps = fps > 0 ? fps : 0; });
+    private paceFps = 0;
     /** The GPU string the context tells: Auto's first input. A hardware GPU unless a spec says otherwise, so Auto benches as it does on a player's device. */
     readonly gpuRenderer: Mock<() => string> = vi.fn(() => this.gpu);
     readonly setReducedMotion: Mock<(on: boolean) => void> = vi.fn();
@@ -59,6 +63,9 @@ export class FakeCamp3dScene {
     currentLimits: GraphicsLimits = DEFAULT_GRAPHICS_LIMITS;
     modelStats = (): PmdModelLibraryStats => ({ tier: this.currentGraphics.modelTier, files: [] });
     frameCount = () => 7;
+    get paced(): boolean {
+        return this.paceFps > 0;
+    }
     cameraState = () => ({ x: 0, y: 4, z: 6 });
     counts = () => ({ actors: 1, actorsShown: 1 });
 
@@ -138,6 +145,8 @@ export interface Camp3dViewOptions {
     readonly graphicsMode?: GraphicsChoicePreset | 'auto';
     /** The GPU string the fake context tells; absent, a hardware GPU. */
     readonly gpu?: string;
+    /** A phone or tablet (`TouchDeviceService`); absent, a desktop. */
+    readonly touch?: boolean;
 }
 
 /** Configure TestBed and create the view (not yet rendered: call `settle`). */
@@ -177,6 +186,7 @@ export async function renderCamp3dView(options: Camp3dViewOptions): Promise<Camp
             { provide: SheetLoaderService, useValue: { get: () => undefined } },
             { provide: TranslationService, useValue: options.translation },
             { provide: UiSettingsService, useValue: { reduceMotion: signal(false) } },
+            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(options.touch ?? false) } },
             { provide: TownLightingService, useValue: { now: () => at, profile: () => ({}) } },
             { provide: CAMP_3D_SCENE_FACTORY, useValue: createScene },
             { provide: CAMP_3D_HEIGHTFIELD, useValue: loadField },

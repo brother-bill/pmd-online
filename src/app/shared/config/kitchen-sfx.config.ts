@@ -2,9 +2,10 @@ import { UI_SFX_VOLUME } from './ui-sfx.config';
 import type { UiSfxKey, UiSfxLoader } from './ui-sfx.config';
 
 /**
- * The café kitchen's nine sounds (doc 45 §5.4): chop, sizzle, boil bubble,
- * pour, plate clink, wash, the order bell and a customer's happy / cross
- * chirp.
+ * The café kitchen's ten sounds (doc 45 §5.4): chop, sizzle, boil bubble,
+ * pour, plate clink, wash, the order bell, a customer's happy / cross
+ * chirp, and the doneness tick of a timed dish crossing into its next band
+ * (2026-11-06, the same rip's `DUN_Metronome`).
  *
  * STAND-INS, by the owner's call (#873, 2026-09-27): every one is an
  * existing one-shot from the CDN's PMDO sound rip under `sound/battle/`
@@ -38,6 +39,8 @@ export const KITCHEN_SFX = {
     customerHappy: { key: '_UNK_DUN_Twinkle', volume: UI_SFX_VOLUME.menuNav },
     /** A customer gone cross, or storming off. */
     customerCross: { key: 'EVT_Emote_Complain_2', volume: UI_SFX_VOLUME.menuNav },
+    /** A timed dish (a steak) crossing into its next doneness band: rare, medium, well done — and burnt. */
+    doneness: { key: 'DUN_Metronome', volume: UI_SFX_VOLUME.textConfirm },
 } as const satisfies Record<string, { key: string; volume: number }>;
 
 /** A kitchen sound by what it is (`chop`, `orderBell` …). */

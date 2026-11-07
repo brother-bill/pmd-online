@@ -1,9 +1,15 @@
 import { TownLightingService } from '../../services/town-lighting/town-lighting.service';
-import { ACT2_CAFE_DEX_NOS, CAFE_STATION, CAFE_VISITOR_BEAT, playCafeVisitor } from './act2-cafe-cutscene';
+import {
+    ACT2_CAFE_DEX_NOS,
+    CAFE_STATION,
+    CAFE_VISITOR_BEAT,
+    cafeVisitorAnimations,
+    playCafeVisitor,
+} from './act2-cafe-cutscene';
 import { ACT3_SOUL_DEW_DEX_NOS, SOUL_DEW_BEAT, playSoulDew } from './act3-soul-dew-cutscene';
 import { LATIAS_HOME_CHOICE_ID } from '../dungeon/keeper-scenes.act2';
 import { ColosseumGateService } from '../../services/colosseum/colosseum-gate.service';
-import { lightingAtTime } from '../../../shared/lib/lighting/lighting-clock';
+import { lightingAtTime, lightingPhaseAtTime } from '../../../shared/lib/lighting/lighting-clock';
 import { GUILD_GROUNDS_LIGHTING, GUILD_GROUNDS_OPENINGS, GuildOpeningLight } from './guild-grounds-lighting';
 import { districtArtVisit } from './district-lighting';
 import { acquireGlowTexture } from '../../../shared/lib/lighting/lighting-textures';
@@ -19,6 +25,7 @@ import { LampLightLayer } from '../../../shared/lib/lighting/lamp-light-layer';
 import type { LampLightReport } from '../../../shared/lib/lighting/lamp-light-layer';
 import { CLUB_MARQUEE, ClubMarquee } from './club-marquee';
 import { RESTAURANT_FACADE_TEXTURE, RestaurantFacade, picnicBaskets } from './restaurant-facade';
+import { CafeStreetCrowd } from './cafe-street-crowd';
 import { COLOSSEUM_BUILDING_TEXTURE, ColosseumBuilding, standsBehindColosseum, underColosseum } from './colosseum-building';
 import { RestaurantRecordsService } from '../../services/restaurant/restaurant-records.service';
 import { cafeFacadeStyle } from '../../../shared/lib/economy/restaurant-rewards';
@@ -122,6 +129,8 @@ export class GuildGroundsScene extends DistrictScene {
     private marquee?: ClubMarquee;
     /** Spinda's Café, from outside (doc 45 §5.2). */
     private cafe?: RestaurantFacade;
+    /** Pokémon strolling in and out of the café's door (owner 2026-11-06). */
+    private cafeStreet?: CafeStreetCrowd;
     /** Marowak's Colosseum, from outside (doc 64 §7): only while the arena is open. */
     private arena?: ColosseumBuilding;
     private lamps?: LampLightLayer;
@@ -175,6 +184,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.ambientNpcs = undefined;
         this.marquee = undefined;
         this.cafe = undefined;
+        this.cafeStreet = undefined;
         this.arena = undefined;
         this.lamps = undefined;
         this.selectOpen = false;
@@ -349,21 +359,42 @@ export class GuildGroundsScene extends DistrictScene {
         try {
             const script = await this.buildStoryScript();
             if (!script || !this.scene.isActive()) return;
-            await this.runStoryScene(script, [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo], () =>
-                playCafeVisitor({
-                    scene: this,
-                    director: this.sceneDirector!,
-                    script,
-                    speciesName: species => this.storyState.speciesName(species),
-                    say: lines => this.sayStory(lines),
-                    cafeAt: () => this.stationAt(CAFE_STATION),
-                    restoreCamera: () => this.restoreCameraFollow(),
-                }),
+            await this.runStoryScene(
+                script,
+                [...ACT2_CAFE_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                () =>
+                    playCafeVisitor({
+                        scene: this,
+                        director: this.sceneDirector!,
+                        stage: this.sceneStage!,
+                        script,
+                        speciesName: species => this.storyState.speciesName(species),
+                        say: lines => this.sayStory(lines),
+                        cafeAt: () => this.stationAt(CAFE_STATION),
+                        cafeTableAt: () => this.cafeTableAt(),
+                        restoreCamera: () => this.restoreCameraFollow(),
+                    }),
+                cafeVisitorAnimations(),
             );
             await this.recordStoryBeat(due, CAFE_VISITOR_BEAT);
         } catch (error) {
             this.crashReports.reportRejection('guild-grounds/cafe-visitor')(error);
         }
+    }
+
+    /**
+     * The café's lawn table nearest its door: one of the picnic ground's two
+     * `stump_table` points, which `createSetDressing` also dresses as the
+     * café's seating. Where A2-2a seats Latias.
+     */
+    private cafeTableAt(): MapPoint | null {
+        const door = this.stationAt(CAFE_STATION);
+        const tables = this.map.stations.filter(station => station.name === 'stump_table');
+        if (!door || tables.length === 0) return null;
+        const nearest = tables.reduce((best, table) =>
+            Math.hypot(table.x - door.x, table.y - door.y) < Math.hypot(best.x - door.x, best.y - door.y) ? table : best,
+        );
+        return { x: nearest.x, y: nearest.y };
     }
 
     // ─── the stations (doc 32 §3) ───
@@ -455,7 +486,19 @@ export class GuildGroundsScene extends DistrictScene {
                 if (name) cafe.rename(name);
             })
             .catch(() => undefined);
-        const tick = (time: number): void => this.cafe?.update(time);
+        // The street outside: a regular stepping out now and then, or going in.
+        this.cafeStreet = new CafeStreetCrowd({
+            scene: this,
+            loader: this.pokemonLoader,
+            anchor,
+            phase: () => lightingPhaseAtTime(this.groundsClock.now(), this.facadeProfile),
+            open: () => this.featureGates.remembered().restaurant,
+            quiet: () => this.cutsceneActive,
+        });
+        const tick = (time: number, delta: number): void => {
+            this.cafe?.update(time);
+            this.cafeStreet?.update(delta);
+        };
         this.events.on('update', tick);
         this.events.once('shutdown', () => this.events.off('update', tick));
     }
@@ -1012,6 +1055,8 @@ export class GuildGroundsScene extends DistrictScene {
         this.marquee = undefined;
         this.cafe?.destroy();
         this.cafe = undefined;
+        this.cafeStreet?.destroy();
+        this.cafeStreet = undefined;
         this.arena?.destroy();
         this.arena = undefined;
         this.decorations?.destroy();
