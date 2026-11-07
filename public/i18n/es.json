@@ -6968,7 +6968,9 @@
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
             "online": "En línea",
-            "wiki": "Wiki"
+            "wiki": "Wiki",
+            "back": "Atrás",
+            "close": "Cerrar"
         },
         "zosma": {
             "menu": "Zosma",
