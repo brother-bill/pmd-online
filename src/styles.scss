@@ -422,7 +422,8 @@ app-full-view {
 // The owner's trade, noted in the audit: bigger text and targets mean more
 // scrolling in the dense dialogs. ui-scale.config.spec.ts holds every pane
 // stylesheet's small font sizes to the floor; e2e/tests/ui-scale-probe.spec.ts
-// opens every station at 360x640 on a touch screen and measures both.
+// opens every station at 360x640 on a touch screen and measures both. The
+// guideline, for a new dialog: docs/ui-accessibility.md, "Phone floors".
 :root,
 .overlay-wrapper {
     --lib-game-btn-touch-target: 0px;
@@ -435,6 +436,10 @@ app-full-view {
         --ui-target-min: calc(44 * var(--ui-real-px));
         --lib-game-btn-touch-target: var(--ui-target-min);
         --lib-game-range-min-height: var(--ui-target-min);
+        // ngx-ui's scroll strip sizes its paging arrows itself (min-width 0,
+        // 1.75em wide: 30px on a 360px phone), past the button floor. Its
+        // width token takes the floor instead; the em resolves on the arrow.
+        --lib-game-scroll-strip-arrow-width: max(1.75em, var(--ui-target-min));
     }
 
     // A disclosure's summary ("Table rules") is a target too. Zero

@@ -481,7 +481,7 @@ interface BoardRow {
             .notices {
                 flex: none;
                 min-width: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             /* The header's own bottom margin already parts it from the body;

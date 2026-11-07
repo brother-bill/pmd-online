@@ -1722,7 +1722,8 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
             '@media (pointer: coarse) { .pmd-dialog-pane, app-full-view { ' +
                 `--ui-target-min: calc(${UI_TOUCH_TARGET_PX} * var(--ui-real-px)); ` +
                 '--lib-game-btn-touch-target: var(--ui-target-min); ' +
-                '--lib-game-range-min-height: var(--ui-target-min); }',
+                '--lib-game-range-min-height: var(--ui-target-min); ' +
+                '--lib-game-scroll-strip-arrow-width: max(1.75em, var(--ui-target-min)); }',
         );
         // The context default is still SC 2.5.8's, so a mouse sees no change.
         expect(css).toContain('--ui-target-min: calc(24 * var(--ui-real-px));');
