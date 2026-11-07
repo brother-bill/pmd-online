@@ -5,6 +5,7 @@ import {
     DestroyRef,
     ElementRef,
     Injector,
+    afterRenderEffect,
     computed,
     effect,
     inject,
@@ -49,6 +50,8 @@ import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { rankBadgeView } from '../../../config/rank.config';
 import type { RankBadgeView } from '../../../config/rank.config';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
+import { PmdBandSheetDirective } from '../../../directives/band-sheet.directive';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { sceneEscOpensMenu, sceneHasHubMenu } from '../../../config/scene-registry';
 import { DEFAULT_TEAM_NAME } from '../../../lib/team/team-name';
 
@@ -194,6 +197,21 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * 1920x1080 px, font sizes multiplied by `--ui-font-scale`, and heights
  * expressed as a share of `--ui-box-h` — never `dvh`, which is what the old
  * `.menu-scroll` cap reached for.
+ *
+ * ## On a phone held upright, a sheet under the canvas
+ *
+ * There the canvas is a 16:9 strip about 200px tall, and the centered panel
+ * inside it had 23px rows and ~10px text over a band of empty deck (hub UI
+ * audit 2026-11-06). So on a portrait touch screen (`sheet`) the same panel
+ * is drawn out of the overlay by `PmdBandSheetDirective`, as a sheet in the
+ * band under the deck's L / START / R row (styles in pmd-menu-panel.scss):
+ * screen space, 44px rows, nothing under 14px. Everything above still holds,
+ * since only the DOM moves and the view stays this component's. Two things
+ * are the sheet's own: it scrolls (the cursor row is kept in view), and it
+ * has a Back / Close button, because the deck's B is under it. The backdrop
+ * stays over the canvas, so a tap on the game still closes the menu, and
+ * START, still uncovered, toggles it as ever. Landscape and desktop keep the
+ * centered panel.
  */
 @Component({
     selector: 'app-hub-menu',
@@ -210,12 +228,25 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         PmdCursorRailComponent,
         RankBadgeComponent,
         AutoScrollOverflowDirective,
+        PmdBandSheetDirective,
     ],
     template: `
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="closeMenu()"></div>
-        <div class="ground-menu lib-game-focus-strong">
+        <!-- In place over the canvas, or on a portrait phone a sheet in the
+             band under it (PmdBandSheetDirective; the class docblock). -->
+        <ng-template [appPmdBandSheet]="sheet()">
+        <div #panel class="ground-menu lib-game-focus-strong" [class.sheet]="sheet()">
+            @if (sheet()) {
+            <!-- The deck's B is under the sheet, so the sheet carries its
+                 own way out: Back on a sub-page, Close on the main page. -->
+            <button type="button" libGameBtn variant="secondary"
+                class="sheet-dismiss"
+                (click)="dismissSheet($event)">
+                {{ t(menuState() === 'main' ? 'story.hub_menu.close' : 'story.hub_menu.back') }}
+            </button>
+            }
             @switch (menuState()) { @case ('main') {
             <div class="menu-title">
                 {{ teamName() }}
@@ -403,12 +434,24 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             <div class="menu-info">{{ infoText() }}</div>
             }
         </div>
+        </ng-template>
         }
     `,
     styleUrls: ['../pmd-menu-panel.scss'],
     styles: [
         `
             /* Hub-only additions over the shared pmd-menu-panel rules */
+
+            /* Opaque, unlike the dungeon's panel: the town's world labels,
+               walk-up prompts and chat bubbles are canvas text, and through
+               a 0.9 fill they read across the rows (hub UI audit
+               2026-11-06: a townsfolk line over Moves at 1440x900). The
+               floor under the ground menu is tiles, which a 0.9 fill hides
+               well enough; a sentence is not. */
+            .ground-menu {
+                background: var(--pmd-menu-panel-solid-bg);
+            }
+
             .menu-title {
                 display: flex;
                 justify-content: space-between;
@@ -474,6 +517,56 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             .item-name {
                 min-width: 0;
                 white-space: nowrap;
+            }
+
+            /* The sheet (portrait phone; the shared sheet rules are in
+               pmd-menu-panel.scss). The Bag's window takes what the band
+               leaves after the title and the info slot, and still has to be
+               DEFINITE for pageSize auto, which a flex basis of 0 in a
+               column of definite height is. Three rows at least: under that
+               the sheet scrolls rather than the window shrinking to one. */
+            .ground-menu.sheet .pane {
+                flex: 1 1 0;
+                height: auto;
+                min-height: calc(3 * 44px);
+            }
+
+            .ground-menu.sheet .pane.short {
+                flex: none;
+                min-height: 0;
+            }
+
+            /* The rail's chevrons are the only way to page a windowed list
+               by touch, so in the sheet they are 44px targets, and its
+               counter is no smaller than the rows' 14px floor. The rail
+               sizes both off two inherited multipliers (its own styles), so
+               the sheet sets those rather than reaching inside it: a font
+               scale 7/6 of the sheet's (12px x 7/6 = 14px) and a chrome
+               factor that brings its 24px chevron box to 44. */
+            .ground-menu.sheet app-pmd-cursor-rail {
+                --ui-font-scale: calc(max(1, var(--ui-magnification, 1)) * 7 / 6);
+                --ui-chrome: max(1, calc(44 / (24 * var(--ui-font-scale))));
+            }
+
+            .ground-menu.sheet .rank-line {
+                font-size: calc(14px * var(--ui-font-scale, 1));
+            }
+
+            /* Back / Close, top right of the sheet, over the title row's
+               end: the title reserves its width, and is as tall as it. */
+            .ground-menu.sheet .menu-title {
+                box-sizing: border-box;
+                min-height: 44px;
+                align-items: center;
+                padding-right: calc(24px + 5em);
+            }
+
+            .sheet-dismiss {
+                position: absolute;
+                top: 8px;
+                right: 12px;
+                min-height: 44px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
             }
 
             /* The rail sits inside the panel's own padding, not the list's. */
@@ -547,6 +640,14 @@ export class HubMenuComponent {
     }
 
     protected readonly menuState = signal<MenuState>('closed');
+    /**
+     * A portrait phone: the panel is a sheet in the band under the canvas
+     * rather than a box inside the 16:9 strip (hub UI audit 2026-11-06: rows
+     * 23px tall, ~10px text). Landscape and desktop keep the centered panel.
+     */
+    protected readonly sheet = inject(TouchDeviceService).isPortraitTouch;
+    /** The panel, wherever it is drawn: the sheet scrolls its cursor row into view. */
+    private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
     protected readonly selectedIndex = signal(0);
     protected readonly teamName = signal(DEFAULT_TEAM_NAME);
     /** The badge the rank line draws, from the one ladder (doc 04 §Badges). */
@@ -629,6 +730,19 @@ export class HubMenuComponent {
     constructor() {
         // The Phaser town scene reads this to pause walking/interactions
         effect(() => this.hubMenu.setOpen(this.menuState() !== 'closed'));
+
+        // The sheet scrolls where the centered panel never had to: the band
+        // under a 360x640 canvas is shorter than the main page with Skip,
+        // and the Team page with a full party. A pad or keyboard cursor
+        // that walked off its edge would be a cursor nobody can see.
+        afterRenderEffect(() => {
+            this.selectedIndex();
+            this.menuState();
+            const panel = this.panel()?.nativeElement;
+            if (!panel || !this.sheet()) return;
+            const row = panel.querySelector<HTMLElement>('.menu-item.selected');
+            row?.scrollIntoView?.({ block: 'nearest' });
+        });
 
         // A scene handoff drops the menu. It used to fall with the component
         // (the old switch case destroyed it on every scene change) and the
@@ -960,6 +1074,19 @@ export class HubMenuComponent {
     protected closeMenu(): void {
         this.menuState.set('closed');
         this.playSound('menuCancel');
+    }
+
+    /**
+     * The sheet's own Back / Close: what B does, for a thumb the sheet covers
+     * B from. The button gives its focus straight back: this menu's cursor is
+     * a value, never DOM focus (class docblock), and a button that kept focus
+     * after Back drew the focus ring beside the cursor's, two "you are here"
+     * marks on one page.
+     */
+    protected dismissSheet(event: Event): void {
+        (event.currentTarget as HTMLElement | null)?.blur();
+        if (this.menuState() === 'main') this.closeMenu();
+        else this.goBack();
     }
 
     protected getItemName(itemId: string): string {

@@ -204,6 +204,9 @@
     // 0.9 is the floor for AA: composited over pure white it is still dark
     // enough for every text colour the menus use (menu-panel.layout.spec).
     --pmd-menu-panel-bg: rgba(16, 24, 48, 0.9);
+    // The same navy, solid: the hub's Tab menu, where the town's canvas text
+    // (world labels, chat bubbles) read through the 0.9 fill.
+    --pmd-menu-panel-solid-bg: rgb(16, 24, 48);
     // A native <select>'s open list (see "Native select popups" below). It
     // has to be OPAQUE: the popup is drawn by the browser outside the page,
     // over nothing, so a translucent value shows whatever the OS puts there.
