@@ -330,6 +330,9 @@ app-full-view {
 app-full-view {
     --ui-target-min: calc(24 * var(--ui-real-px));
     --ui-target-comfort: calc(40 * var(--ui-real-px));
+    // ngx-ui's choice row (libGameChoice): a 44 real-px tap target. Authored
+    // 44px would be 132 on a desktop pane at zoom 3.
+    --lib-game-choice-min-height: calc(44 * var(--ui-real-px));
     --ui-space-1: calc(2px * var(--ui-chrome));
     --ui-space-2: calc(4px * var(--ui-chrome));
     --ui-space-3: calc(6px * var(--ui-chrome));
