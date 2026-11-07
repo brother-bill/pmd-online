@@ -18,6 +18,7 @@ import {
     type LoadingText,
 } from '../../../../core/services/scene/scene-loading.service';
 import { RegionIconComponent } from '../../region-icon/region-icon.component';
+import { BALANCE } from '../../../config/balance.config';
 
 const PAD = {
     select: 'loadingCurtainSelect',
@@ -42,6 +43,12 @@ const PAD = {
  * screen-reader-only prefix. On screen the place shows once, on the card;
  * the status line under it says only "Loading…" (owner playtest
  * 2026-11-04: "West Camp" over "West Camp. Loading…" read twice).
+ *
+ * The card's words are in the game's face, stated here: nothing above the
+ * curtain sets a font, so it drew in the browser's serif (hub UI audit
+ * 2026-11-06). On a lift they go first, in the opening share of the fade
+ * (`BALANCE.sceneLoading.cardLiftShare`), so the place's name is gone before the scene shows
+ * through rather than hanging over it and its HUD.
  */
 @Component({
     selector: 'app-scene-loading-curtain',
@@ -55,7 +62,8 @@ const PAD = {
                 [class.revealing]="curtain.revealing"
                 (animationend)="coverEnded($event, curtain.visit)"
                 [style.--curtain-cover-ms]="curtain.coverMs + 'ms'"
-                [style.--curtain-fade-ms]="curtain.fadeMs + 'ms'">
+                [style.--curtain-fade-ms]="curtain.fadeMs + 'ms'"
+                [style.--curtain-card-lift-ms]="curtain.fadeMs * cardLiftShare + 'ms'">
                 @if (title(); as text) {
                     <div class="card" aria-hidden="true">
                         @if (text.regionId) {
@@ -123,6 +131,7 @@ const PAD = {
                 pointer-events: none;
                 text-align: center;
                 opacity: 1;
+                font-family: var(--ui-font-family);
             }
 
             /* A door: the room being left fades out under it. Declared
@@ -133,6 +142,13 @@ const PAD = {
 
             .curtain.revealing {
                 animation: curtain-lift var(--curtain-fade-ms) ease-out forwards;
+            }
+
+            /* The words leave first: gone by the time the black has lifted
+               a third, so no name hangs over the scene coming up. */
+            .curtain.revealing .card,
+            .curtain.revealing .status {
+                animation: curtain-lift var(--curtain-card-lift-ms) ease-in forwards;
             }
 
             .card {
@@ -213,6 +229,7 @@ export class SceneLoadingCurtainComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly first = viewChild<ElementRef<HTMLButtonElement>>('first');
     private readonly exitButton = viewChild<ElementRef<HTMLButtonElement>>('exit');
+    protected readonly cardLiftShare = BALANCE.sceneLoading.cardLiftShare;
 
     /** The cover fade reached black on screen: a 3D view may go behind it now (`whenCoverPainted`). */
     protected coverEnded(event: AnimationEvent, visit: number): void {

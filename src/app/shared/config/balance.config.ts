@@ -999,9 +999,21 @@ export const BALANCE = {
          * needs the tap, barely notices.
          */
         gatePromptDelayMs: 350,
-        /** Prompt blink period; steady at full alpha under reduced motion. */
-        blinkMs: 800,
-        blinkMinAlpha: 0.25,
+        /**
+         * The front door's prompt (`front-door-prompt.ts`): one slow pulse,
+         * steady at full alpha under reduced motion. It used to blink down
+         * to 0.25 every 800ms, which over the boot's night blue is 2.2:1
+         * (hub UI audit 2026-11-06). At `pulseMinAlpha` the white line still
+         * reads at 4.5:1 or better on its outline over any background.
+         */
+        pulseMs: 2000,
+        pulseMinAlpha: 0.75,
+        /**
+         * The prompt's on-screen floor in CSS px, above every other label's
+         * `canvasTextMinCssPx`: the one line a player must read to get in.
+         * A desktop draws it bigger than this already.
+         */
+        promptMinCssPx: 20,
         /** The "Skip ▸" hint appears this long into the film, not at 0. */
         skipHintDelayMs: 1000,
     },
@@ -2068,6 +2080,12 @@ export const BALANCE = {
         coverMs: 200,
         fadeInMs: 300,
         reducedFadeMs: 80,
+        /**
+         * The share of a lift the card's words take to fade out, so the
+         * place's name is gone before the scene shows through instead of
+         * hanging over it and its HUD (hub UI audit 2026-11-06).
+         */
+        cardLiftShare: 1 / 3,
     },
 
     /** Minimum black title hold; asset loading consumes this time, never adds to it. */

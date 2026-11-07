@@ -9779,29 +9779,29 @@
     "title": {
         "game": "PMD Online",
         "byline": "por {{author}} y amigos",
-        "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
+        "footer": "Proyecto de fans · Pokémon © Nintendo / Creatures / GAME FREAK",
         "boot": {
-            "assets": "Loading…",
-            "text": "Reading the guidebook…",
-            "font": "Setting the type…",
-            "music": "Tuning the instruments…",
-            "video": "Threading the film…",
-            "ready": "Ready"
+            "assets": "Cargando…",
+            "text": "Leyendo la guía…",
+            "font": "Preparando las letras…",
+            "music": "Afinando los instrumentos…",
+            "video": "Preparando la película…",
+            "ready": "Listo"
         },
         "gate": {
-            "keyboard": "Press any key",
-            "gamepad": "Press START",
-            "touch": "Tap to begin"
+            "keyboard": "Pulsa cualquier tecla",
+            "gamepad": "Pulsa START",
+            "touch": "Toca para comenzar"
         },
         "intro": {
-            "skip": "Skip",
-            "skip_aria": "Skip the intro: press Enter, Escape, the A or START button, or tap the screen",
-            "aria": "Opening film"
+            "skip": "Saltar",
+            "skip_aria": "Saltar la introducción: pulsa Intro, Esc, el botón A o START, o toca la pantalla",
+            "aria": "Película de apertura"
         },
         "prompt": {
-            "keyboard": "Press Enter",
-            "gamepad": "Press START",
-            "touch": "Tap to start"
+            "keyboard": "Pulsa Intro",
+            "gamepad": "Pulsa START",
+            "touch": "Toca para empezar"
         },
         "graphics": {
             "hint": "Para jugar con fluidez, activa la aceleración por hardware (gráfica) en los ajustes de tu navegador",
