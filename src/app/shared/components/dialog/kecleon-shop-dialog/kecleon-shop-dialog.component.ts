@@ -271,6 +271,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 class="tabs"
                 [class.shelves]="kind === 'wares'"
                 pmdDialogHeader
+                [overflow]="kind === 'wares' && phone() ? 'scroll' : 'wrap'"
                 [tabs]="tabs"
                 [selected]="tab()"
                 (selectedChange)="switchTab($event)"
@@ -552,12 +553,17 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 margin-bottom: var(--ui-space-4);
             }
 
-            /* Eleven shelves do not fit on one line, and a tab must never
+            /* Fourteen shelves do not fit on one line, and a tab must never
                shrink below its label — shrinking is what stops a wrap from
                happening. The strip already wraps; these are the "do not
                shrink" and "a point smaller" halves, handed to it as custom
                properties (which inherit through emulated encapsulation)
-               rather than reached for with ::ng-deep. */
+               rather than reached for with ::ng-deep.
+               On a phone the wrap took three or four rows (~130 px of a
+               390 px-wide screen's dialog, hub UI audit 2026-11-06), so
+               there the strip scrolls in ONE row instead (overflow, bound
+               above); a desktop keeps its two wrapped rows, every shelf in
+               sight. */
             .tabs.shelves {
                 --pmd-tab-flex: 1 0 auto;
                 --pmd-tab-font-size: calc(11px * var(--ui-font-scale, 1));
@@ -1019,12 +1025,15 @@ export class KecleonShopDialogComponent {
     protected readonly shopRefresh = inject(ShopRefreshService);
     private readonly daily = inject(DailyCycleService);
 
+    private readonly media = inject(PmdPointerMediaService);
     /**
      * Tall and narrow: the info pane moves out of the footer and sits above
      * the shelf instead. Not a second pane — the footer's goes in the same
      * breath (see the template).
      */
-    protected readonly nearDetail = inject(PmdPointerMediaService).portraitDetail;
+    protected readonly nearDetail = this.media.portraitDetail;
+    /** A phone either way up: the Wares shelves scroll in one row there. */
+    protected readonly phone = this.media.phone;
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
     /**

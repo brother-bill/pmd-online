@@ -10,8 +10,13 @@ import {
     input,
     output,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
-import { LibGameButtonDirective, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import {
+    LibGameButtonDirective,
+    LibGameScrollStripComponent,
+    LibGamepadService,
+    LibSoundFxService,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -163,11 +168,24 @@ const FOCUSABLE_SELECTOR = [
  * the strip's "first focusable in the panel" would be row one, and focusing
  * a roving row MOVES the list's cursor there.
  *
+ * ## Too many tabs for one line: `overflow="scroll"`
+ *
+ * By default a strip WRAPS, so every tab is on screen. That stops being a
+ * kindness when the rows outnumber what they introduce: the Wares counter's
+ * fourteen shelves took four rows (~130 px) of a 390 px-wide phone's dialog
+ * (hub UI audit 2026-11-06). `overflow="scroll"` puts the tablist in ngx-ui's
+ * `lib-game-scroll-strip` instead: one row, a native sideways swipe, paging
+ * arrows at either end for a pointer, and focus (an arrow key, a shoulder, a
+ * d-pad walk) scrolling the selected tab into view, so the keyboard and the
+ * pad need nothing new. The arrows are not tab stops and are hidden from
+ * assistive tech (the tablist already reaches every tab). The tablist stays
+ * one element with its own keydown, so nothing above changes.
+ *
  * The `?debug` asset gallery still does not use this; it is not a game
  * surface.
  */
 @Component({
-    imports: [LibGameButtonDirective, InputGlyphComponent],
+    imports: [LibGameButtonDirective, LibGameScrollStripComponent, InputGlyphComponent, NgTemplateOutlet],
     selector: 'app-pmd-tab-strip',
     standalone: true,
     exportAs: 'pmdTabStrip',
@@ -181,9 +199,30 @@ const FOCUSABLE_SELECTOR = [
             @if (cue()) {
             <app-input-glyph class="cue" [keys]="prevKeys()" [buttons]="prevButtons()" />
             }
+            @if (scrolls()) {
+            <lib-game-scroll-strip
+                class="scroller"
+                [prevLabel]="t('scroll_strip.back')"
+                [nextLabel]="t('scroll_strip.on')">
+                <ng-container [ngTemplateOutlet]="tablist" />
+            </lib-game-scroll-strip>
+            } @else {
+            <ng-container [ngTemplateOutlet]="tablist" />
+            }
+            @if (cue()) {
+            <app-input-glyph class="cue" [keys]="nextKeys()" [buttons]="nextButtons()" />
+            }
+        </div>
+        @if (cue()) {
+        <p class="sr-only" [id]="hintId">{{ hint() }}</p>
+        }
+        <!-- ONE tablist, placed in the scroll strip or straight in the row
+             (overflow), so its roles, ids and keydown never fork. -->
+        <ng-template #tablist>
             <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- a tablist composite: keydown is delegated from its focused tabs -->
             <div
                 class="strip"
+                [class.scrolls]="scrolls()"
                 role="tablist"
                 data-pmd-arrow-owner
                 [class.vertical]="vertical()"
@@ -219,13 +258,7 @@ const FOCUSABLE_SELECTOR = [
                 </button>
                 }
             </div>
-            @if (cue()) {
-            <app-input-glyph class="cue" [keys]="nextKeys()" [buttons]="nextButtons()" />
-            }
-        </div>
-        @if (cue()) {
-        <p class="sr-only" [id]="hintId">{{ hint() }}</p>
-        }
+        </ng-template>
     `,
     styles: [
         `
@@ -246,6 +279,29 @@ const FOCUSABLE_SELECTOR = [
                 flex: 1 1 auto;
                 min-width: 0;
                 gap: var(--ui-space-2, 4px);
+            }
+
+            /* overflow="scroll": the strip grows into the row as the
+               wrapping one does, and the tablist inside it keeps one line
+               at its tabs' own widths (the scroll strip measures that width
+               against its box to decide whether to show its arrows). The
+               padding keeps the focus ring of a tab at either end clear of
+               the scroller's clip. */
+            .scroller {
+                flex: 1 1 auto;
+                min-width: 0;
+                --lib-game-scroll-strip-gap: 0;
+                --lib-game-scroll-strip-padding: var(--ui-space-1, 2px);
+            }
+
+            .strip.scrolls {
+                flex: none;
+                flex-wrap: nowrap;
+                padding-block: var(--ui-space-1, 2px);
+            }
+
+            .strip.scrolls .tab {
+                flex: none;
             }
 
             /*
@@ -422,6 +478,14 @@ export class PmdTabStripComponent<K extends string = string> {
     readonly orientation = input<'horizontal' | 'vertical'>('horizontal');
     protected readonly vertical = computed(() => this.orientation() === 'vertical');
     /**
+     * `wrap` (the default) lays a long strip out over as many rows as it
+     * needs; `scroll` keeps it to one row that scrolls sideways, with paging
+     * arrows (see "Too many tabs for one line"). Horizontal strips only: a
+     * rail already has a line per tab.
+     */
+    readonly overflow = input<'wrap' | 'scroll'>('wrap');
+    protected readonly scrolls = computed(() => this.overflow() === 'scroll' && !this.vertical());
+    /**
      * Who the strip answers to: a CDK dialog (the default — only the dialog
      * the pad is driving) or an overlay that owns input while it is up (any
      * time no dialog is open over it). See "Outside a dialog" above.
@@ -467,6 +531,12 @@ export class PmdTabStripComponent<K extends string = string> {
     protected readonly prevButtons = computed(() => this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_PREV));
     protected readonly nextKeys = computed(() => this.bindings.keysFor(INPUT_ACTIONS.DIALOG_TAB_NEXT));
     protected readonly nextButtons = computed(() => this.bindings.buttonsFor(INPUT_ACTIONS.DIALOG_TAB_NEXT));
+
+    /** A key from the shared packs, for the scroll strip's arrow tooltips. */
+    protected t(key: string): string {
+        const value = this.trans.instant(key);
+        return typeof value === 'string' ? value : key;
+    }
 
     protected readonly hint = computed(() => {
         const shortcut = this.cue();

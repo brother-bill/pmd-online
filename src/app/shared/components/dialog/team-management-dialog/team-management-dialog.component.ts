@@ -485,8 +485,11 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                  switch would keep its roving tabindex on a cell the filter
                  moved (storage and residents make the identical move). -->
             @for (key of tabKeys; track key) { @if (tab() === key) {
-            <div class="box-area" [class.portrait]="nearDetail()">
-                <div class="box-main" [style.--pmd-icon-row]="grid.cellFill()">
+            <div
+                class="box-area"
+                [class.portrait]="nearDetail()"
+                [style.--pmd-icon-row]="grid.cellFill()">
+                <div class="box-main">
                     <!-- The box: the PARTY's slots first, then everyone
                          resting, as ONE grid (owner, 2026-10-12). One tab
                          stop, two-dimensional arrows that cross from the
@@ -587,7 +590,14 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                      would be the torrent doc 29 §4 rules out. Beside the box
                      on a wide screen, under it on a portrait phone, where
                      the footer is a phone's length away. -->
-                <section class="detail" role="note" [attr.aria-label]="t('story.register.detail.label')">
+                <!-- Lifted by the rows the page left empty, in portrait. Bound
+                     HERE, after the grid: an element before it would read
+                     the grid's rows before its required input is set. -->
+                <section
+                    class="detail"
+                    role="note"
+                    [attr.aria-label]="t('story.register.detail.label')"
+                    [style.--pmd-box-unused-rows]="nearDetail() ? unusedRows(grid) : 0">
                     @if (cursorMember(); as m) {
                     <div class="detail-head">
                         <span class="detail-portrait" aria-hidden="true">
@@ -1058,6 +1068,19 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 padding: var(--ui-space-3) 0 0;
                 border-left: 0;
                 border-top: 1px solid rgba(255, 255, 255, 0.2);
+                /* Up against the box's last row (hub UI audit 2026-11-06: a
+                   short roster left ~200px between the box and the details
+                   on a 390x844 phone). The box keeps the whole height it
+                   measured its window in, so the pane is moved by the rows
+                   that page did not fill, never resized: a relative offset
+                   changes nothing the grid measures, and a full page moves
+                   it by nothing. What is left under the pane is the space
+                   the rows would have taken. */
+                position: relative;
+                top: calc(
+                    -1 * var(--pmd-box-unused-rows, 0) *
+                        (var(--pmd-icon-row, var(--pmd-icon-cell)) + var(--pmd-icon-gap))
+                );
             }
 
             .box-area.portrait .detail-row,
@@ -1292,6 +1315,15 @@ export class TeamManagementDialogComponent {
      * it (`PmdPointerMediaService.portraitDetail`, storage's rule).
      */
     protected readonly nearDetail = inject(PmdPointerMediaService).portraitDetail;
+
+    /**
+     * Rows of the measured window this page leaves empty (a roster shorter
+     * than a page, or its last page): what the portrait detail pane is
+     * lifted by, so it follows the box's last row.
+     */
+    protected unusedRows(grid: PmdIconGridDirective<BoxCell>): number {
+        return Math.max(0, grid.rowsPerPage() - grid.rows().length);
+    }
 
     protected readonly maxLevel = MAX_LEVEL;
     /** Registration filters, also used to rebuild the grid on a change. */

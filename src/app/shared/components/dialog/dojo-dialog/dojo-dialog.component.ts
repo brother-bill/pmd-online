@@ -20,7 +20,8 @@ import type { DojoBout } from '../../../config/dojo.config';
 import { TownRecordsService } from '../../../../core/services/town-records/town-records.service';
 import type { PmdDojoRecord } from '../../../lib/economy/dojo-tickets';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibInfoTipComponent } from '@singularity/ngx-ui';
+import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 
 type DojoTab = 'mazes' | 'spar' | 'belts';
 
@@ -70,6 +71,21 @@ export type DojoChoice = DojoBoutChoice;
  * (§3.2): a row that cannot take focus breaks the cursor's "index n is row
  * n", and the belt it wants is exactly what a planning player reads. It
  * carries `aria-disabled` and `fight()` guards the press.
+ *
+ * ## A short screen keeps three rows (hub UI audit 2026-11-06)
+ *
+ * Over the ladder sit two paragraphs, the Open mat toggle with its sentence
+ * and the tickets line. On an 844x390 phone those filled the pane and the
+ * window settled on ONE row ("Page 1 / 7"). On a short screen
+ * (`UI_SHORT_SCREEN_QUERY`) they fold into one line: the Open mat toggle,
+ * the tickets, and an ngx-ui info tip holding the two paragraphs and the
+ * Open mat sentence. A screen reader still hears all three as the tip's
+ * description, and the toggle states itself (✓ and `aria-pressed`). The
+ * frame then takes the full height it may and the ladder's pane takes what
+ * the line leaves, and its rows sit a little tighter, so the window
+ * measures three rows down to a 640x360 phone rather than the 52dvh cap's
+ * one or two. A tall screen, a phone held upright included, is
+ * unchanged.
  */
 @Component({
     selector: 'app-dojo-dialog',
@@ -82,7 +98,11 @@ export type DojoChoice = DojoBoutChoice;
         PmdCursorRowDirective,
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
+        LibInfoTipComponent,
     ],
+    host: {
+        '[class.short]': 'short()',
+    },
     template: `
         <!-- The ladder windows its rows and nothing scrolls; the reading
              tabs are prose and the body owns them (doc 29 §7b). -->
@@ -101,19 +121,28 @@ export type DojoChoice = DojoBoutChoice;
 
             <div
                 class="tab-panel"
+                [class.ladder-tab]="tab() === 'mazes'"
                 role="tabpanel"
                 [id]="strip.panelId(tab())"
                 [attr.aria-labelledby]="strip.tabId(tab())">
                 @if (tab() === 'mazes') {
+                @if (!short()) {
                 <p class="lede">{{ t('story.dojo.mazes.lede') }}</p>
                 <!-- Level sync is stated HERE as well as in the pre-bout
                      brief: a rule that only appears at the door is one the
                      player cannot plan a team around. -->
                 <p class="lede">{{ t('story.dojo.mazes.sync-lede') }}</p>
+                }
+                <!-- On a short screen, ONE line: the toggle, the tickets and
+                     the info tip the prose folded into (see the class doc).
+                     Elsewhere this wrapper is display: contents and the two
+                     lines stack as they always did. -->
+                <div class="mazes-bar" [class.compact]="short()">
                 <!-- Open mat: the same fights with the cap switched off, for
                      a player who wants their build tested rather than
                      levelled down. aria-pressed (not colour) carries the
-                     state, and the consequence is spelled out beside it. -->
+                     state, and the consequence is spelled out beside it (in
+                     the info tip, on a short screen). -->
                 <p class="open-mat">
                     <button
                         type="button"
@@ -122,17 +151,24 @@ export type DojoChoice = DojoBoutChoice;
                         (click)="toggleOpenMat()">
                         {{ openMat() ? '✓ ' : '' }}{{ t('story.dojo.mazes.open-mat') }}
                     </button>
-                    <span class="open-mat-note">
-                        {{
-                            openMat()
-                                ? t('story.dojo.mazes.open-mat-on')
-                                : t('story.dojo.mazes.open-mat-off')
-                        }}
-                    </span>
+                    @if (!short()) {
+                    <span class="open-mat-note">{{ openMatNote() }}</span>
+                    }
                 </p>
                 <p class="tickets" role="status" aria-live="polite">
                     {{ t('story.dojo.mazes.tickets', { tickets: tickets(), remaining: remaining() }) }}
                 </p>
+                @if (short()) {
+                <!-- The spaces between the paragraphs are for the tip's
+                     DESCRIPTION, which is read from the closed (hidden)
+                     bubble's text, where display: block parts nothing. -->
+                <lib-info-tip class="about" [label]="t('story.dojo.mazes.about')">
+                    <span class="tip-para">{{ t('story.dojo.mazes.lede') }}</span>&ngsp;
+                    <span class="tip-para">{{ t('story.dojo.mazes.sync-lede') }}</span>&ngsp;
+                    <span class="tip-para">{{ openMatNote() }}</span>
+                </lib-info-tip>
+                }
+                </div>
                 <div class="pane">
                     <ul
                         class="rows ladder"
@@ -288,6 +324,85 @@ export type DojoChoice = DojoBoutChoice;
                 opacity: 0.8;
             }
 
+            /* A tall screen: no box of its own, so the toggle and the
+               tickets stack exactly as they did before the short layout. */
+            .mazes-bar {
+                display: contents;
+            }
+
+            /* A short screen: the toggle, the tickets and the info tip on
+               one line. The tickets take the slack and wrap rather than
+               clip if a language runs long. */
+            .mazes-bar.compact {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin: 0 0 4px;
+            }
+
+            /* The toggle a size slimmer, down to the target floor: 5px is
+               as close as the focus ring (painted 5px in) allows, and a
+               stated line box rather than the button's own. */
+            .mazes-bar.compact .open-mat .tiny {
+                padding: 5px 8px;
+                min-height: var(--ui-target-min, 24px);
+                line-height: 1.1;
+            }
+
+            /* The header's own bottom margin already parts it from the body;
+               on a short screen the strip's extra 8px goes to the ladder. */
+            :host(.short) .tabs {
+                margin-bottom: 0;
+            }
+
+            .mazes-bar.compact .open-mat,
+            .mazes-bar.compact .tickets {
+                margin: 0;
+            }
+
+            .mazes-bar.compact .tickets {
+                flex: 1 1 auto;
+                min-width: 0;
+                line-height: 1.2;
+            }
+
+            .mazes-bar.compact .about {
+                flex: none;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            /* The info tip's paragraphs. They render in its bubble, outside
+               this pane, but keep this component's style scope. */
+            .tip-para {
+                display: block;
+            }
+
+            .tip-para + .tip-para {
+                margin-top: 0.5em;
+            }
+
+            /* A short screen: the frame takes the full height it may, and
+               the ladder's pane takes whatever the one line above leaves
+               instead of its 300px box capped at 52dvh (a measured window
+               needs a definite box, and a flex share of a definite frame is
+               one). The floor is one row's stride (see .rows.ladder .row),
+               so the rail can never push the last row out. */
+            :host(.short) app-pmd-dialog-frame {
+                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
+            :host(.short) .tab-panel.ladder-tab {
+                flex: 1 1 auto;
+                min-height: 0;
+            }
+
+            :host(.short) .tab-panel.ladder-tab .pane {
+                flex: 1 1 0;
+                height: auto;
+                max-height: none;
+                min-height: calc(39px * var(--ui-font-scale, 1));
+            }
+
             .rows {
                 list-style: none;
                 margin: 0 0 10px;
@@ -329,6 +444,17 @@ export type DojoChoice = DojoBoutChoice;
                 min-height: calc(39px * var(--ui-font-scale, 1));
                 padding: 3px 4px;
                 margin-bottom: 4px;
+            }
+
+            /* A short screen tightens the stride, so a 640x360 phone (the
+               shortest landscape the audit checks) holds three rows:
+
+                 row     max(32, 24) + 4 padding + 1 rule  = 37
+                 stride  37 + 2 margin                     = 39 */
+            :host(.short) .rows.ladder .row {
+                min-height: calc(37px * var(--ui-font-scale, 1));
+                padding: 2px 4px;
+                margin-bottom: 2px;
             }
 
             .rows.ladder .row.pmd-cursor-active {
@@ -416,6 +542,9 @@ export class DojoDialogComponent {
      * hatch for "I want to see what my build actually does".
      */
     protected readonly openMat = signal(false);
+
+    /** A short screen: the prose over the ladder folds into an info tip. */
+    protected readonly short = inject(PmdPointerMediaService).shortScreen;
 
     /**
      * Mouse hover moves the cursor; a TAP does not (doc 29 §3.4). A phantom
@@ -516,6 +645,13 @@ export class DojoDialogComponent {
             .map(ruleset => this.t(`story.dojo.ruleset.${ruleset.id}`));
         if (opened.length === 0) return this.t('story.dojo.belts.opens-nothing');
         return this.t('story.dojo.belts.opens', { rulesets: opened.join(', ') });
+    }
+
+    /** What Open mat does in its current state, in words. */
+    protected openMatNote(): string {
+        return this.openMat()
+            ? this.t('story.dojo.mazes.open-mat-on')
+            : this.t('story.dojo.mazes.open-mat-off');
     }
 
     protected toggleOpenMat(): void {
