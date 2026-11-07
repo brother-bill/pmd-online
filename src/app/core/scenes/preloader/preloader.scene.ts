@@ -43,12 +43,13 @@ import {
     shouldShowTitle,
 } from '../../boot/boot-sequence';
 import type { BootProgress, BootStep } from '../../boot/boot-sequence';
-import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
+import { addWorldText, WORLD_TEXT_RESIZED } from '../../../shared/lib/canvas-text/canvas-text';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { claimCanvasTouches } from '../../../shared/lib/input/virtual-pad';
 import { BootWatchService } from '../../services/boot-watch/boot-watch.service';
+import { addFrontDoorPrompt, frontDoorPromptText, gateLayout, pulseFrontDoorPrompt } from '../title/front-door-prompt';
 import { capQueuedFileTimeouts, retryBootFiles } from '../../boot/boot-file-retry';
 import type { BootFileLoader } from '../../boot/boot-file-retry';
 
@@ -74,6 +75,10 @@ const FRAME_RING = 7;
 const FILL_PAD = 4;
 const STATUS_Y = 812;
 const GATE_Y = 900;
+/** The gate's line, world px; a phone raises it to `promptMinCssPx` on screen. */
+const GATE_TEXT_PX = 48;
+/** The least space between the status line and the gate's, once both have grown. */
+const GATE_GAP = 12;
 
 /** The menus' panel fill (menu-overlay's rgba(36, 36, 36, 0.9)). */
 const PANEL_FILL = 0x242424;
@@ -531,7 +536,7 @@ export class PreloaderScene extends Scene {
     }
 
     /**
-     * The blinking "press anything". Keyboard, pointer and pad all count —
+     * The pulsing "press anything" (`front-door-prompt.ts`). Keyboard, pointer and pad all count —
      * the wording follows whichever device the player last actually used,
      * because "Press START" on a phone is a dead end.
      */
@@ -540,26 +545,13 @@ export class PreloaderScene extends Scene {
         // words wait a moment: where autoplay is allowed (desktop) playback
         // starts within a frame or two and the prompt is cleared before it
         // would ever have been seen, instead of flashing "press anything".
-        const prompt = addReadableWorldText(this, 1, this.cameras.main.centerX, GATE_Y, this.gateText(), 48, {
-            color: '#ffffff',
-            align: 'center',
-        })
-            .setOrigin(0.5)
-            .setAlpha(0);
+        const prompt = addFrontDoorPrompt(this, this.cameras.main.centerX, GATE_Y, this.gateText(), GATE_TEXT_PX).setAlpha(0);
         this.gatePrompt = prompt;
+        this.keepGateUnderStatus(prompt);
         this.time.delayedCall(BALANCE.titleSequence.gatePromptDelayMs, () => {
             if (this.gatePrompt !== prompt) return;
             this.status?.setText(String(this.trans.instant('title.boot.ready')));
-            prompt.setAlpha(1);
-            if (prefersReducedMotion()) return;
-            this.tweens.add({
-                targets: prompt,
-                alpha: { from: 1, to: BALANCE.titleSequence.blinkMinAlpha },
-                duration: BALANCE.titleSequence.blinkMs / 2,
-                yoyo: true,
-                repeat: -1,
-                ease: 'Sine.easeInOut',
-            });
+            pulseFrontDoorPrompt(this, prompt);
         });
 
         const fire = () => {
@@ -578,17 +570,41 @@ export class PreloaderScene extends Scene {
         // one on this boot path (see gamepad-poll.ts).
     }
 
+    /**
+     * A phone raises both the status line and the prompt (each to its own
+     * readable floor), and at their authored centres the prompt's outline
+     * ran into "Ready" on a 360-wide screen (`gateLayout`).
+     */
+    private keepGateUnderStatus(prompt: Phaser.GameObjects.Text): void {
+        const status = this.status;
+        const place = (): void => {
+            if (!prompt.active) return;
+            const at = gateLayout({
+                gateY: GATE_Y,
+                statusY: STATUS_Y,
+                statusHeight: status?.active ? status.displayHeight : 0,
+                promptHeight: prompt.displayHeight,
+                screenHeight: this.cameras.main.height,
+                gap: GATE_GAP,
+            });
+            prompt.setY(at.promptY);
+            status?.setVisible(at.statusShown);
+        };
+        prompt.on(WORLD_TEXT_RESIZED, place);
+        status?.on(WORLD_TEXT_RESIZED, place);
+        prompt.once(Phaser.GameObjects.Events.DESTROY, () => {
+            status?.off(WORLD_TEXT_RESIZED, place);
+            if (status?.active) status.setVisible(true);
+        });
+        place();
+    }
+
     private gateText(): string {
-        // Before the first tap the input service still defaults to keyboard.
-        // A phone must already say "Tap", not ask for a key it does not have.
-        if (this.inputDevice.device() === 'keyboard' && window.matchMedia?.('(pointer: coarse)').matches) {
-            return String(this.trans.instant('title.gate.touch'));
-        }
-        return this.inputDevice.choose(
-            String(this.trans.instant('title.gate.keyboard')),
-            String(this.trans.instant('title.gate.gamepad')),
-            String(this.trans.instant('title.gate.touch')),
-        );
+        return frontDoorPromptText(this.inputDevice, {
+            keyboard: String(this.trans.instant('title.gate.keyboard')),
+            gamepad: String(this.trans.instant('title.gate.gamepad')),
+            touch: String(this.trans.instant('title.gate.touch')),
+        });
     }
 
     private enter(videoPlaying: boolean): void {
