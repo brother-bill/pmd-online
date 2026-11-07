@@ -276,11 +276,17 @@ describe('PartyDialogComponent — the code field', () => {
         ui.fixture.detectChanges();
     }
 
-    it('keeps its label and keyboard behaviour, with no length cap', async () => {
+    it('is labelled by visible text, keeps its keyboard behaviour, with no length cap', async () => {
         const ui = await setup();
         const input = ui.root.querySelector<HTMLInputElement>('input.code-input')!;
-        expect(input.getAttribute('aria-label')).toBe('Party code');
-        expect(input.closest('label')?.querySelector('.join-label')?.textContent).toBe('Join with code');
+        // Named by its VISIBLE label (for/id), with no aria-label over it,
+        // and the expected shape shown as a placeholder.
+        expect(input.hasAttribute('aria-label')).toBe(false);
+        const label = ui.root.querySelector<HTMLLabelElement>(`label[for="${input.id}"]`);
+        expect(input.id).not.toBe('');
+        expect(label?.textContent?.trim()).toBe('Party code');
+        expect(input.labels?.[0]).toBe(label);
+        expect(input.placeholder).toBe('e.g. QK7PW3');
         expect(input.getAttribute('autocapitalize')).toBe('characters');
         expect(input.hasAttribute('maxlength')).toBe(false);
     });

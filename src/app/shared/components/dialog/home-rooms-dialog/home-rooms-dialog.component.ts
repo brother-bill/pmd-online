@@ -18,7 +18,7 @@ export interface HomeRoomsData {
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.home.room.travel')">
-            <h2 class="title">{{ t('story.home.room.travel') }}</h2>
+            <h2 class="title" pmdDialogHeader>{{ t('story.home.room.travel') }}</h2>
             @for (room of data.rooms; track room.id) {
                 <button type="button" libGameBtn variant="secondary"
                     [disabled]="room.id === data.currentId" (click)="ref.close(room.id)">
@@ -32,7 +32,7 @@ export interface HomeRoomsData {
     `,
     styles: [`
         app-pmd-dialog-frame { width: 320px; }
-        h2.title { margin: 0 0 8px; font-size: calc(16px * var(--ui-font-scale, 1)); }
+        h2.title { margin: 0; font-size: calc(16px * var(--ui-font-scale, 1)); }
         button { margin: 4px 0; padding: 8px 12px;
             font-size: calc(12px * var(--ui-font-scale, 1)); line-height: 1.3; }
     `],
