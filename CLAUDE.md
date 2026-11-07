@@ -245,10 +245,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     own namespace, and puts a real STUN/TURN server (UDP and TCP,
     `helpers/turn-server.ts`) on the topology's "internet". The app gets
     those servers through `__pmdTestApi.useIceServers` with policy `all`,
-    so ICE picks the route itself. Each row asserts the type of the pair
-    ICE nominated, as both pages hold it (the controlled page may go on
-    sending on another pair that passed its checks), and that the party
-    works (seats sync). Rows: same LAN, cone NAT,
+    so ICE picks the route itself. Each row asserts the selected pair
+    type and that the party works (seats sync). Rows: same LAN, cone NAT,
     symmetric NAT, UDP blocked (TURN over TCP), 150 ms RTT, 2% and 10%
     loss, and a link drop. A row the app cannot pass today carries
     `knownGap` (`test.fail`), and no row does today: `link-drop-cleanup`
