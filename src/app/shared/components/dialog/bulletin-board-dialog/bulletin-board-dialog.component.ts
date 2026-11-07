@@ -70,7 +70,9 @@ import { missionBoardView } from '../../../lib/missions/mission-status';
 import { claimRewardScene } from '../../../lib/missions/claim-reward-scene';
 import { RewardSceneService } from '../../../../core/services/story/reward-scene.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
+import { NgTemplateOutlet } from '@angular/common';
+import { PmdPointerMediaService } from '../../hover-detail/pmd-pointer-media.service';
 import { PmdDialogScrollDirective } from '../pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../scrollbar/pmd-scroll-shell.component';
 
@@ -187,6 +189,22 @@ interface BoardRow {
  * from the directive's host binding, never a literal in this source, which
  * is what `dialog-scroll-ownership.spec.ts` audits.
  *
+ * ## A short screen folds the notes away (hub UI audit 2026-11-06)
+ *
+ * On an 844x390 phone the notes took their whole half of the panel, the
+ * second one was cut mid-line at the cap, and ONE posting showed ("Page 1 /
+ * 8"). On a short screen (`UI_SHORT_SCREEN_QUERY`) the notes sit behind
+ * ngx-ui's disclosure on a native details element, "📌 Notices (3)", the
+ * list takes the panel, and its rows sit a little tighter, so three show
+ * down to a 640x360 phone. It starts OPEN when this visit carries
+ * something the story counts as shown: the wrongness posting (its beat is
+ * "displayed", and its cancellation has a button) or a `once` notice,
+ * which this visit marks seen. Open, the notes keep their cap and scroll as
+ * they do on a tall screen. The summary carries a tabindex, so the pad's
+ * dialog walk stops on it (the Zosma row's "What is Zosma?" does the same),
+ * and Enter, Space, a tap or the pad's confirm toggles it. A tall screen, a
+ * phone held upright included, is unchanged.
+ *
  * There is no footer Close: the frame's header X is the one Close (#3392),
  * and B and Escape still close the board.
  */
@@ -203,7 +221,12 @@ interface BoardRow {
         AutoScrollOverflowDirective,
         PmdDialogScrollDirective,
         PmdScrollShellComponent,
+        LibDisclosureDirective,
+        NgTemplateOutlet,
     ],
+    host: {
+        '[class.short]': 'short()',
+    },
     template: `
         <app-pmd-dialog-frame label="Bulletin board" scroll="none">
             <h2 class="title" pmdDialogHeader>Bulletin Board</h2>
@@ -234,44 +257,22 @@ interface BoardRow {
                  idiom, so the custom bar is the keyboard and pad stop and a
                  reduced-motion player can still scroll them. -->
             @if (tab() === 'daily') {
-            <app-pmd-scroll-shell class="stacked-section">
-            <div
-                class="notes"
-                role="region"
-                aria-label="Announcements"
-                appAutoScrollOverflow
-                autoScrollAxis="y"
-                appPmdDialogScroll>
-                <!-- Trade Post opening notice (doc 24 §5): the town learns about
-                     the counter from the board, and regulation 7-C is stated where
-                     everyone reads it. -->
-                <div class="post-notice" role="note">
-                    <span class="pin" aria-hidden="true">📮</span>
-                    <span class="note-body">{{ postNotice }}</span>
-                </div>
-                @if (wrongnessNote(); as note) {
-                <div class="wrongness-note" role="note">
+            @if (short()) {
+            <!-- A short screen: the notes behind one summary line, so the
+                 list keeps the panel (see "A short screen folds the notes
+                 away"). [open] is the START state only: it changes once, as
+                 the visit's notes resolve, and the player's own toggle is
+                 never overridden after that. -->
+            <details libDisclosure class="notices" [open]="noticesStartOpen()">
+                <summary tabindex="0">
                     <span class="pin" aria-hidden="true">📌</span>
-                    <div class="note-body wrongness-body">
-                        <span>{{ note }}</span>
-                        @if (wrongnessCancellationReady()) {
-                            <button type="button" libGameBtn variant="secondary" class="wrongness-talk" [disabled]="wrongnessReadRequested()"
-                                (click)="readWrongness()">{{ wrongnessTalkLabel }}</button>
-                        }
-                    </div>
-                </div>
-                }
-                <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
-                     never an acceptable mission — town-feature announcements
-                     ride here (board-notices.ts). -->
-                @for (note of boardNotices(); track note.id) {
-                <div class="wrongness-note" role="note">
-                    <span class="pin" aria-hidden="true">📌</span>
-                    <span class="note-body">{{ note.text }}</span>
-                </div>
-                }
-            </div>
-            </app-pmd-scroll-shell>
+                    {{ t('story.board.notices', { count: noticeCount() }) }}
+                </summary>
+                <ng-container [ngTemplateOutlet]="notes" />
+            </details>
+            } @else {
+            <ng-container [ngTemplateOutlet]="notes" />
+            }
             }
             <!-- ONE list for all five tabs. A posting is two stated lines and
                  one button, so this is a cursor list and not a grid (doc 29
@@ -330,6 +331,48 @@ interface BoardRow {
             <p class="notice" role="status">{{ notice() }}</p>
             }
         </app-pmd-dialog-frame>
+        <!-- The notes, in the panel or inside the short screen's
+             disclosure: one copy of the markup either way. -->
+        <ng-template #notes>
+            <app-pmd-scroll-shell class="stacked-section">
+            <div
+                class="notes"
+                role="region"
+                aria-label="Announcements"
+                appAutoScrollOverflow
+                autoScrollAxis="y"
+                appPmdDialogScroll>
+                <!-- Trade Post opening notice (doc 24 §5): the town learns about
+                     the counter from the board, and regulation 7-C is stated where
+                     everyone reads it. -->
+                <div class="post-notice" role="note">
+                    <span class="pin" aria-hidden="true">📮</span>
+                    <span class="note-body">{{ postNotice }}</span>
+                </div>
+                @if (wrongnessNote(); as note) {
+                <div class="wrongness-note" role="note">
+                    <span class="pin" aria-hidden="true">📌</span>
+                    <div class="note-body wrongness-body">
+                        <span>{{ note }}</span>
+                        @if (wrongnessCancellationReady()) {
+                            <button type="button" libGameBtn variant="secondary" class="wrongness-talk" [disabled]="wrongnessReadRequested()"
+                                (click)="readWrongness()">{{ wrongnessTalkLabel }}</button>
+                        }
+                    </div>
+                </div>
+                }
+                <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
+                     never an acceptable mission — town-feature announcements
+                     ride here (board-notices.ts). -->
+                @for (note of boardNotices(); track note.id) {
+                <div class="wrongness-note" role="note">
+                    <span class="pin" aria-hidden="true">📌</span>
+                    <span class="note-body">{{ note.text }}</span>
+                </div>
+                }
+            </div>
+            </app-pmd-scroll-shell>
+        </ng-template>
     `,
     styles: [
         `
@@ -430,6 +473,39 @@ interface BoardRow {
                 min-height: calc(38px * var(--ui-font-scale, 1) + 4px);
             }
 
+            /* The short screen's disclosure: content-sized, so closed it is
+               one summary line and the list takes the rest. Open, its notes
+               keep a cap of their own, because inside a content-sized
+               details the stack's 50% resolves against nothing: the same
+               half of the panel, as a share of the frame's height cap. */
+            .notices {
+                flex: none;
+                min-width: 0;
+                font-size: calc(11px * var(--ui-font-scale, 1));
+            }
+
+            /* The header's own bottom margin already parts it from the body;
+               on a short screen the strip's extra space goes to the list. */
+            :host(.short) .tabs {
+                margin-bottom: 0;
+            }
+
+            .notices > summary {
+                min-height: var(--ui-target-min, 24px);
+                padding: 2px 4px;
+                line-height: 1.3;
+            }
+
+            .notices .pin {
+                margin-inline-end: var(--ui-space-2, 4px);
+            }
+
+            .notices > .stacked-section {
+                display: block;
+                margin-top: var(--ui-space-3, 6px);
+                max-height: calc(40dvh * var(--ui-dialog-zoom-inv, 0.3333));
+            }
+
             /* The last note owes no margin: the panel's gap is the space
                between the notes and the list. */
             .notes > :last-child {
@@ -526,6 +602,23 @@ interface BoardRow {
                 padding: 6px 8px;
                 margin-bottom: 4px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            /* A short screen tightens the stride, so a 640x360 phone holds
+               three postings under the folded notes:
+
+                 row     max(22, 24) + 6 padding + 2 border = 32
+                 stride  32 + 3 margin                      = 35
+
+               The window's one-row floor (.window) follows it. */
+            :host(.short) .mission {
+                min-height: calc(32px * var(--ui-font-scale, 1));
+                padding: 3px 8px;
+                margin-bottom: 3px;
+            }
+
+            :host(.short) .window {
+                min-height: calc(32px * var(--ui-font-scale, 1) + 3px);
             }
 
             /* The cursor's row, so the window's position reads without
@@ -1004,7 +1097,27 @@ export class BulletinBoardDialogComponent {
         this.trans.instant('story.square.post.board-notice'),
     );
     /** Generic board notices this visit (board-notices.ts), resolved. */
-    protected readonly boardNotices = signal<{ id: string; text: string }[]>([]);
+    protected readonly boardNotices = signal<{ id: string; text: string; once: boolean }[]>([]);
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    /** A short screen: the notes fold behind a disclosure. */
+    protected readonly short = inject(PmdPointerMediaService).shortScreen;
+    /** How many notes the disclosure's summary counts: the Trade Post's, the wrongness posting, the rest. */
+    protected readonly noticeCount = computed(
+        () => 1 + (this.wrongnessNote() === null ? 0 : 1) + this.boardNotices().length,
+    );
+    /**
+     * Whether the disclosure starts open: when this visit shows something
+     * the story counts as seen (the wrongness posting, a `once` notice), it
+     * is shown, not folded away.
+     */
+    protected readonly noticesStartOpen = computed(
+        () => this.wrongnessNote() !== null || this.boardNotices().some(note => note.once),
+    );
 
     constructor() {
         const subscription = this.dialogRef.closed?.subscribe(() => this.closed.set(true));
@@ -1078,6 +1191,7 @@ export class BulletinBoardDialogComponent {
             active.map(n => ({
                 id: n.id,
                 text: this.trans.instant(`${n.keyBase}.notice`),
+                once: n.once === true,
             })),
         );
         for (const notice of active.filter(n => n.once)) {
