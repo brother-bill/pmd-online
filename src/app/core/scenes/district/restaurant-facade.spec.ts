@@ -54,7 +54,7 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
 
     describe('the name over the painting hangs on its own plate (owner 2026-10-21: "hard to read")', () => {
         const def = RESTAURANT_FACADE;
-        const { namePlate, namePlateSpiral, namePlateText, namePlateTextMaxWidth } = LAYOUT;
+        const { namePlate, namePlateText, namePlateTextMaxWidth } = LAYOUT;
 
         it('hangs under Spinda’s emblem across the awning, clear of her face and of the door', () => {
             expect(namePlate.x + namePlate.w / 2).toBe(ANCHOR.x);
@@ -70,11 +70,10 @@ describe('Spinda’s Café facade (doc 45 §5.2)', () => {
             expect(def.namePlateSizeWorldPx).toBeGreaterThan(def.signSizeWorldPx);
             expect(def.namePlateSizeWorldPx).toBeLessThanOrEqual(namePlate.h - 4);
             expect(namePlateTextMaxWidth).toBeGreaterThan(def.signTextMaxWidth);
-            // The name right of the spiral, inside the plate.
-            expect(namePlateText.x - namePlateTextMaxWidth / 2)
-                .toBeGreaterThanOrEqual(namePlateSpiral.x + def.spiralRadius);
+            // The name centred on the plate, inside it (the emblem above is Spinda's mark; the plate needs no spiral).
+            expect(namePlateText.x).toBe(namePlate.x + namePlate.w / 2);
+            expect(namePlateText.x - namePlateTextMaxWidth / 2).toBeGreaterThanOrEqual(namePlate.x);
             expect(namePlateText.x + namePlateTextMaxWidth / 2).toBeLessThanOrEqual(namePlate.x + namePlate.w);
-            expect(namePlateSpiral.x - def.spiralRadius).toBeGreaterThanOrEqual(namePlate.x);
         });
 
         it('wears the style: its board colour on the plate, its cream on the lettering', () => {
