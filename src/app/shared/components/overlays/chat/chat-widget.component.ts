@@ -841,6 +841,13 @@ const LOG_STICK_EPSILON_PX = 24;
                 padding: 0;
                 pointer-events: auto;
                 --hud-icon-size: 24px;
+                /* The panel's own chrome, so the icon reads over the café's
+                   cream wall as the panel did (the secondary button alone is
+                   a 10% white wash, invisible there). */
+                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                background: var(--dhud-panel-bg);
+                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
+                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
             }
             .chat-icon .unread {
                 position: absolute;

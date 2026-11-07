@@ -75,8 +75,8 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room in the portrait
     const layout = restaurantLayout(id);
     const boxes = [
         { name: '360×640', w: 360, h: 304 },
-        { name: '390×844', w: 390, h: 494 },
-        { name: '430×932', w: 430, h: 564 },
+        { name: '390×844', w: 390, h: 495 },
+        { name: '430×932', w: 430, h: 565 },
         { name: 'an iPad upright', w: 820, h: 790 },
     ];
 

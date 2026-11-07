@@ -1285,6 +1285,7 @@ export class RestaurantScene extends DistrictScene {
             submit: intent => this.submitIntent(intent),
             inputCaptured: () => this.isUiCaptured(),
             compact: () => this.hud.compact(),
+            glance: () => this.hud.compact() && this.hud.glance(),
             announceFacing: name => this.hud.setFacing(name),
             announcePrompt: prompt => this.hud.setFacingPrompt(prompt),
         };

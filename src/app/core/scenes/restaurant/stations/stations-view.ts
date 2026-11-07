@@ -780,6 +780,9 @@ export class StationsView {
     }
 
     private count(text: string, x: number, y: number): void {
+        // The plates and the dirty stack still show; their "×4" at Glance's
+        // zoom spread over the stations beside them.
+        if (this.ctx.glance()) return;
         this.counts.take(text, x, y, UI_DEPTH + 1);
     }
 

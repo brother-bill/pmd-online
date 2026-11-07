@@ -95,9 +95,9 @@ describe('gameWidthForViewport', () => {
  */
 describe('gameWidthForBox', () => {
     it.each([
-        { box: [390, 494], width: 852, why: 'iPhone 13 upright, the deck at its controls' },
+        { box: [390, 495], width: 850, why: 'iPhone 13 upright, the deck at its controls' },
         { box: [360, 304], width: 1278, why: 'a 360x640 phone upright' },
-        { box: [430, 564], width: 824, why: 'a 430x932 phone upright' },
+        { box: [430, 565], width: 822, why: 'a 430x932 phone upright' },
         { box: [820, 790], width: 1122, why: 'an iPad upright' },
         { box: [300, 900], width: 608, why: 'a box taller than 9:16 keeps 9:16' },
         { box: [2000, 400], width: 2640, why: 'wider than 22:9 is clamped like any game' },

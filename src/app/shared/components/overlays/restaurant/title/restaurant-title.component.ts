@@ -41,8 +41,8 @@ import { CAFE_UI_PATH } from '../../../../config/restaurant/cafe-furniture';
                              CDN is down): Spinda's spotted face in vectors, never
                              the browser's broken-image box. -->
                         <svg class="emblem" viewBox="0 0 32 31" aria-hidden="true" focusable="false" data-testid="cafe-emblem-fallback">
-                            <circle cx="16" cy="16" r="14.5" fill="#f8f0c8" stroke="#583818" stroke-width="2" />
-                            <circle cx="16" cy="16" r="12" fill="none" stroke="#d85848" stroke-width="1.5" />
+                            <circle cx="16" cy="15.5" r="14.25" fill="#f8f0c8" stroke="#583818" stroke-width="2" />
+                            <circle cx="16" cy="15.5" r="11.75" fill="none" stroke="#d85848" stroke-width="1.5" />
                             <ellipse cx="11" cy="11" rx="3.5" ry="3" fill="#d85848" />
                             <ellipse cx="21.5" cy="19.5" rx="4" ry="3.5" fill="#d85848" />
                             <ellipse cx="12.5" cy="21" rx="2" ry="1.8" fill="#d85848" />

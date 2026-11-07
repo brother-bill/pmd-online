@@ -129,6 +129,9 @@ export class CustomerLayer implements KitchenLayer {
         const before = new Map(prev.customers.map(group => [group.id, group]));
         const live = new Set<string>();
         const liveBubbles = new Set<string>();
+        // In the phone's Glance two bubbles over neighbouring stools ran into
+        // one another; the bar's chips carry every order there.
+        const glance = this.context.glance();
         for (const group of state.customers) {
             const was = before.get(group.id);
             const cues = bubblesFor(group, state.orders);
@@ -139,7 +142,7 @@ export class CustomerLayer implements KitchenLayer {
                 if (!body) return;
                 this.place(body, group, member, was?.members[index] ?? member, alpha);
                 const cue = cues[index];
-                if (cue) {
+                if (cue && !glance) {
                     liveBubbles.add(key);
                     this.bubbles.show(key, this.bubbleContent(cue), body.actor.sprite);
                 }

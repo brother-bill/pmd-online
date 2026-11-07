@@ -432,7 +432,6 @@ export const COMPACT_HUD_BAR_PX = 56;
                 padding: 0.1em 0.5em;
                 background: #f8f0c8;
                 border: 2px solid #282018;
-                font-size: 0.85em;
             }
             .facing.beside-avatars {
                 max-width: 55%;

@@ -56,6 +56,12 @@ export interface KitchenLayerContext {
      * station's name goes to the compact bar instead (`announceFacing`).
      */
     compact: () => boolean;
+    /**
+     * The phone's Glance is on: the whole room at the zoom that fits it, where
+     * a bubble or a count raised to a legible size covers its neighbours'
+     * (the bar's chips list every order), so those stand down too.
+     */
+    glance: () => boolean;
     /** The name of the station the local chef faces, for the compact bar; null = none. */
     announceFacing: (name: string | null) => void;
     /** What a press would do there (`stations/prompts/`), for the compact bar; null = nothing. */
