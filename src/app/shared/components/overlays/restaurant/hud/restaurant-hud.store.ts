@@ -27,9 +27,32 @@ export class RestaurantHudStore {
     /** The compact bar's Glance is on: the close camera shows the whole room. */
     readonly glance = this._glance.asReadonly();
 
+    private readonly _facing = signal<string | null>(null);
+    /**
+     * The station the local chef faces, by name, while the bar is up: on a
+     * phone the bar says it rather than a label over the art, which a phone's
+     * text size would spread over its neighbours and the chef.
+     */
+    readonly facing = this._facing.asReadonly();
+    private readonly _facingPrompt = signal<string | null>(null);
+    /** What a press would do at that station ("[A] Take", "✓ Plate up"), beside its name. */
+    readonly facingPrompt = this._facingPrompt.asReadonly();
+
     setCompact(compact: boolean): void {
         this._compact.set(compact);
-        if (!compact) this._glance.set(false);
+        if (!compact) {
+            this._glance.set(false);
+            this._facing.set(null);
+            this._facingPrompt.set(null);
+        }
+    }
+
+    setFacing(name: string | null): void {
+        this._facing.set(name);
+    }
+
+    setFacingPrompt(prompt: string | null): void {
+        this._facingPrompt.set(prompt);
     }
 
     toggleGlance(): void {
@@ -58,5 +81,7 @@ export class RestaurantHudStore {
     clear(): void {
         this._feed.set(null);
         this._glance.set(false);
+        this._facing.set(null);
+        this._facingPrompt.set(null);
     }
 }

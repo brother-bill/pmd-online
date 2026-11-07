@@ -76,6 +76,7 @@ export interface PromptsInput {
 export class StationPrompts {
     private readonly g: Phaser.GameObjects.Graphics;
     private readonly label: Phaser.GameObjects.Text;
+    private announced: string | null = null;
 
     constructor(private readonly ctx: KitchenLayerContext) {
         this.g = ctx.scene.add.graphics().setDepth(UI_DEPTH + 0.5);
@@ -186,6 +187,7 @@ export class StationPrompts {
         const prompt = stationPrompt(state, this.ctx.grid, input.target, this.ctx.self, input.mode, input.gripping);
         if (!prompt || this.ctx.inputCaptured()) {
             this.label.setVisible(false);
+            this.announce(null);
             return;
         }
         const parts: string[] = [];
@@ -194,14 +196,26 @@ export class StationPrompts {
         if (prompt.word) parts.push(this.ctx.storyText(`story.restaurant.prompt.${prompt.word}`));
         if (prompt.band) parts.push(`· ${this.ctx.storyText(`story.restaurant.doneness.${prompt.band}`)}`);
         if (prompt.notches) parts.push(`${prompt.notches.done}/${prompt.notches.need}`);
+        const text = parts.join(' ');
+        // On a phone the compact bar says it, beside the station's name: a
+        // label over the block there covers the chef and the art around it.
+        const compact = this.ctx.compact();
+        this.announce(compact ? text : null);
         const { x } = this.centre(input.target);
         // Above the station's name label (the stations view's, on the cell's top edge, one label tall).
         const top = Math.floor(input.target / this.ctx.grid.w) * PX - TOP_RISE - 1 - KITCHEN_TEXT_PX.label;
         this.label
-            .setText(parts.join(' '))
+            .setText(text)
             .setColor(prompt.mark ? MARK_COLOUR[prompt.mark] : '#ffffff')
             .setPosition(x, top)
-            .setVisible(true);
+            .setVisible(!compact);
+    }
+
+    /** Tell the compact bar, only on a change. */
+    private announce(prompt: string | null): void {
+        if (prompt === this.announced) return;
+        this.announced = prompt;
+        this.ctx.announcePrompt(prompt);
     }
 
     private glyph(verb: 'interact' | 'work'): string {
@@ -215,6 +229,7 @@ export class StationPrompts {
     }
 
     destroy(): void {
+        this.announce(null);
         this.g.destroy();
         this.label.destroy();
     }

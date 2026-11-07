@@ -158,6 +158,21 @@ export const COMPACT_HUD_BAR_PX = 56;
                     </ul>
                 }
 
+                <!-- The station the chef faces, and what a press does there: on a
+                     phone the bar says it, rather than a label over the art
+                     (#1341's review: "Plate rack" over "Plates", "Juice press"
+                     over the chef). Stands aside while a ticket is open. -->
+                @if (facing(); as name) {
+                    @if (!openTicket()) {
+                        <p class="facing" [class.beside-avatars]="others().length > 0">
+                            <span class="facing-name">{{ name }}</span>
+                            @if (facingPrompt(); as prompt) {
+                                <span class="facing-prompt">{{ prompt }}</span>
+                            }
+                        </p>
+                    }
+                }
+
                 @if (openTicket(); as ticket) {
                     <div id="cafe-compact-ticket" class="ticket" role="region" [attr.aria-label]="ticketLabel(ticket)">
                         <p class="ticket-dish">
@@ -323,10 +338,13 @@ export const COMPACT_HUD_BAR_PX = 56;
                 width: 28px;
                 height: 28px;
             }
+            /* Inside the chip's box: the strip scrolls sideways, so it clips
+               anything past its own height, and a badge lifted 2px above
+               the chip was cut to a sliver over every order (#1341's review). */
             .order .table {
                 position: absolute;
-                left: 1px;
-                top: -2px;
+                left: 0;
+                top: 0;
                 font-size: 0.75em;
                 padding: 0 2px;
                 background: #282018;
@@ -400,6 +418,27 @@ export const COMPACT_HUD_BAR_PX = 56;
             .avatars img {
                 width: 18px;
                 height: 18px;
+            }
+            .facing {
+                position: absolute;
+                top: 60px;
+                left: calc(6px + env(safe-area-inset-left));
+                box-sizing: border-box;
+                max-width: calc(100% - 12px);
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 0 0.5em;
+                padding: 0.1em 0.5em;
+                background: #f8f0c8;
+                border: 2px solid #282018;
+                font-size: 0.85em;
+            }
+            .facing.beside-avatars {
+                max-width: 55%;
+            }
+            .facing-prompt {
+                color: #583818;
             }
             .ticket {
                 position: absolute;
@@ -524,6 +563,8 @@ export class RestaurantCompactHudComponent {
     protected readonly faceIcons = ['hud_icon_happy', 'hud_icon_okay', 'hud_icon_cross'] as const;
     protected readonly stageIcons = HUD_STAGE_ICONS;
     protected readonly glance = this.store.glance;
+    protected readonly facing = this.store.facing;
+    protected readonly facingPrompt = this.store.facingPrompt;
     /** The ticket open under the bar, by order id. */
     protected readonly open = signal<number | null>(null);
 

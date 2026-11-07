@@ -158,6 +158,8 @@ export class StationsView {
     private readonly nameLabel: Phaser.GameObjects.Text;
     /** Station index → its always-on tag on the block's front (R23). */
     private readonly tags = new Map<number, { text: Phaser.GameObjects.Text; tag: StationTag; colour: string }>();
+    /** What the compact bar was last told the chef faces (told only on a change). */
+    private announced: string | null = null;
     private lastBonk = -1;
     private bonkCell = -1;
     private bonkUntil = 0;
@@ -191,7 +193,10 @@ export class StationsView {
     private drawTag(state: KitchenState, station: StationDef, at: number, lit: boolean): void {
         const tag = stationTag(state, station, at);
         const shown = this.tags.get(at);
-        if (!tag) {
+        // On a phone a tag raised to a legible size is two or three cells
+        // wide: "Plate rack" ran over "Plates" and the room's edge cut "Bin"
+        // (#1341's review). The compact bar names the faced station instead.
+        if (!tag || this.ctx.compact()) {
             shown?.text.setVisible(false);
             return;
         }
@@ -418,19 +423,29 @@ export class StationsView {
         }
 
         const live = state.phase !== 'ended' && state.phase !== 'countdown';
+        const compact = this.ctx.compact();
+        let facing: string | null = null;
         if (live && target >= 0 && isStationCell(grid, target)) {
             const x = (target % grid.w) * PX;
             const y = Math.floor(target / grid.w) * PX;
             this.ui.lineStyle(1, COLOURS.target, 0.95);
             this.corners(x, y);
             const at = grid.stationAt[target];
-            // Over the block's top, which stands `TOP_RISE` above its cell.
+            facing = this.stationName(state, grid.stations[at], at);
+            // Over the block's top, which stands `TOP_RISE` above its cell —
+            // except on a phone, where the label would cover the chef at the
+            // block and its neighbours' art: the compact bar says it there.
             this.nameLabel
-                .setText(this.stationName(state, grid.stations[at], at))
+                .setText(facing)
                 .setPosition(x + PX / 2, y - TOP_RISE - 1)
-                .setVisible(true);
+                .setVisible(!compact);
         } else {
             this.nameLabel.setVisible(false);
+        }
+        const announced = compact ? facing : null;
+        if (announced !== this.announced) {
+            this.announced = announced;
+            this.ctx.announceFacing(announced);
         }
 
         if (now < this.bonkUntil && this.bonkCell >= 0) {
@@ -808,6 +823,7 @@ export class StationsView {
     }
 
     destroy(): void {
+        if (this.announced !== null) this.ctx.announceFacing(null);
         this.ui.destroy();
         this.nameLabel.destroy();
         for (const { text } of this.tags.values()) text.destroy();

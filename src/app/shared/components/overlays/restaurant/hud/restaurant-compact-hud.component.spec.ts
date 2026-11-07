@@ -94,4 +94,29 @@ describe('RestaurantCompactHudComponent', () => {
         fixture.detectChanges();
         expect(host.querySelector('button.menu')).toBeNull();
     });
+
+    it('names the faced station and what a press does there, under the bar, and stands aside for an open ticket', () => {
+        const { fixture, host, store } = render(true);
+        expect(host.querySelector('.facing')).toBeNull();
+        store.setFacing('Juice press');
+        store.setFacingPrompt('[A] Take');
+        fixture.detectChanges();
+        expect(host.querySelector('.facing-name')?.textContent?.trim()).toBe('Juice press');
+        expect(host.querySelector('.facing-prompt')?.textContent?.trim()).toBe('[A] Take');
+        host.querySelector<HTMLButtonElement>('button.order')!.click();
+        fixture.detectChanges();
+        expect(host.querySelector('.facing')).toBeNull();
+        // Leaving the phone view forgets it.
+        store.setCompact(false);
+        expect(store.facing()).toBeNull();
+        expect(store.facingPrompt()).toBeNull();
+    });
+
+    it('keeps each order’s table badge inside its chip, which the scrolling strip clips to', () => {
+        const { host } = render(true);
+        const badge = host.querySelector<HTMLElement>('button.order .table')!;
+        expect(getComputedStyle(badge).position).toBe('absolute');
+        expect(getComputedStyle(badge).top).toBe('0px');
+        expect(getComputedStyle(badge).left).toBe('0px');
+    });
 });
