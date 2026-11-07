@@ -78,14 +78,13 @@ export async function useTurnRelay(page: Page, relay: TurnRelay): Promise<void> 
     );
 }
 
-/**
- * The candidate pair ICE selected on each connected peer connection of this
- * page, read from `getStats()`. Needs `recordPeerConnections` in the page.
- */
+/** One end of a candidate pair, read from `getStats()`. */
 export interface CandidateReadout {
     /** host, srflx, prflx or relay */
     type: string;
     address: string;
+    /** Withheld with the address on an mDNS host candidate. */
+    port: number | null;
     /** For a relay candidate, how the page reaches its TURN server: udp, tcp or tls. */
     relayProtocol: string | null;
 }
@@ -93,6 +92,20 @@ export interface CandidateReadout {
 export interface SelectedPair {
     local: CandidateReadout;
     remote: CandidateReadout;
+}
+
+/** One connected peer connection's ICE, as `getStats()` reports it. */
+export interface IceReadout {
+    /**
+     * `controlling` or `controlled`. The controlling side nominates the pair
+     * both sides settle on; the controlled side may keep sending on another
+     * pair that passed its checks until it has found the nominated one
+     * writable itself.
+     */
+    role: string;
+    selected: SelectedPair;
+    /** The pairs nominated on this connection whose checks succeeded. */
+    nominated: SelectedPair[];
 }
 
 /** An init script: remember every RTCPeerConnection that sets a local description. */
@@ -105,23 +118,40 @@ export function recordPeerConnections(): void {
     } as typeof setLocal;
 }
 
-export const selectedPairs = (page: Page): Promise<SelectedPair[]> =>
+/**
+ * Each connected peer connection's ICE role, selected pair and nominated
+ * pairs on this page. Needs `recordPeerConnections` in the page.
+ */
+export const iceReadouts = (page: Page): Promise<IceReadout[]> =>
     page.evaluate(async () => {
-        interface Side { type: string; address: string; relayProtocol: string | null }
-        const out: { local: Side; remote: Side }[] = [];
+        interface Side { type: string; address: string; port: number | null; relayProtocol: string | null }
+        interface Pair { local: Side; remote: Side }
+        const out: { role: string; selected: Pair; nominated: Pair[] }[] = [];
         for (const pc of ((window as any).__e2ePeerConnections ?? []) as RTCPeerConnection[]) {
             if (pc.connectionState !== 'connected') continue;
             const stats = [...(await pc.getStats()).values()] as any[];
             const byId = new Map(stats.map(entry => [entry.id, entry]));
             const transport = stats.find(entry => entry.type === 'transport' && entry.selectedCandidatePairId);
-            const pair = transport && byId.get(transport.selectedCandidatePairId);
-            if (!pair) continue;
+            const selected = transport && byId.get(transport.selectedCandidatePairId);
+            if (!selected) continue;
             const side = (id: string): Side => ({
                 type: String(byId.get(id)?.candidateType),
                 address: String(byId.get(id)?.address ?? '(withheld)'),
+                port: byId.get(id)?.port ?? null,
                 relayProtocol: byId.get(id)?.relayProtocol ?? null,
             });
-            out.push({ local: side(pair.localCandidateId), remote: side(pair.remoteCandidateId) });
+            const pair = (entry: any): Pair => ({ local: side(entry.localCandidateId), remote: side(entry.remoteCandidateId) });
+            out.push({
+                role: String(transport.iceRole),
+                selected: pair(selected),
+                nominated: stats
+                    .filter(entry => entry.type === 'candidate-pair' && entry.transportId === transport.id && entry.nominated && entry.state === 'succeeded')
+                    .map(pair),
+            });
         }
         return out;
     });
+
+/** The candidate pair ICE selected on each connected peer connection of this page. */
+export const selectedPairs = async (page: Page): Promise<SelectedPair[]> =>
+    (await iceReadouts(page)).map(readout => readout.selected);
