@@ -1970,7 +1970,7 @@ export class RestaurantScene extends DistrictScene {
     /** `__pmdTestApi.restaurantRoom(id)`: the lobby again, in another layout. */
     debugEnterLayout(blueprintId: string): boolean {
         if (this.inService || !getBlueprint(blueprintId)) return false;
-        this.scene.restart({ blueprintId, paletteDungeon: this.palette.dungeonId } satisfies RestaurantSceneData);
+        this.restartVisit({ blueprintId, paletteDungeon: this.palette.dungeonId } satisfies RestaurantSceneData);
         return true;
     }
 

@@ -63,7 +63,7 @@
         "emit:icon-manifest": "node --experimental-strip-types scripts/emit-sheet-manifest.ts icon",
         "sync:sprite-coverage": "node --experimental-strip-types scripts/sync-sprite-coverage.ts",
         "generate:portrait-forms": "node --experimental-strip-types scripts/generate-portrait-forms.ts",
-        "audit:items": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-item-assets.ts",
+        "audit:items": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-item-assets.ts",
         "audit:placeholders": "node --experimental-strip-types scripts/audit-placeholder-art.ts",
         "score:redraw-candidates": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/score-redraw-candidates.ts",
         "audit:furniture-projection": "pnpm run check:libraries:scripts && node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audit-furniture-projection.ts",
