@@ -117,4 +117,25 @@ describe('SceneLoadingCurtainComponent', () => {
         loading.begin('ClubScene', { title: { place: { key: 'story.loading.place.club' } } });
         expect(render().querySelector('.card app-region-icon')).toBeNull();
     });
+
+    it("draws the card in the game's face, not the browser's serif (hub UI audit 2026-11-06)", () => {
+        loading.begin('HubWorldScene', { title: { place: { key: 'story.loading.place.hub' } } });
+        const curtain = render().querySelector<HTMLElement>('.curtain')!;
+        expect(getComputedStyle(curtain).fontFamily).toContain('--ui-font-family');
+    });
+
+    it('takes the words off in the opening share of the lift, so no name hangs over the scene', async () => {
+        loading.begin('HubWorldScene', { title: { place: { key: 'story.loading.place.hub' } } });
+        const fixture = TestBed.createComponent(SceneLoadingCurtainComponent);
+        fixture.detectChanges();
+        void loading.arrive('HubWorldScene');
+        await vi.advanceTimersByTimeAsync(0);
+        fixture.detectChanges();
+        const curtain = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.curtain')!;
+        expect(curtain.classList.contains('revealing')).toBe(true);
+        const fade = BALANCE.sceneLoading.fadeInMs;
+        expect(curtain.style.getPropertyValue('--curtain-fade-ms')).toBe(`${fade}ms`);
+        expect(curtain.style.getPropertyValue('--curtain-card-lift-ms')).toBe(`${fade * BALANCE.sceneLoading.cardLiftShare}ms`);
+        expect(BALANCE.sceneLoading.cardLiftShare).toBeLessThan(1);
+    });
 });
