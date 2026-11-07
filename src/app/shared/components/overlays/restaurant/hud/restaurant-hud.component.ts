@@ -121,6 +121,7 @@ import type { HudText } from './restaurant-hud.model';
                     </dl>
                     @if (f.pausable) {
                         <button
+                            type="button"
                             libGameBtn
                             variant="ghost"
                             class="menu"

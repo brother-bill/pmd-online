@@ -78,6 +78,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                     >
                         @for (ticket of tickets(); track ticket.id) {
                             <button
+                                type="button"
                                 libGameBtn
                                 variant="secondary"
                                 class="order"
@@ -117,6 +118,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                         {{ score().takings }}
                     </p>
                     <button
+                        type="button"
                         libGameBtn
                         variant="ghost"
                         class="tool"
@@ -129,6 +131,7 @@ export const COMPACT_HUD_BAR_PX = 56;
                     </button>
                     @if (pausable()) {
                         <button
+                            type="button"
                             libGameBtn
                             variant="ghost"
                             class="tool menu"

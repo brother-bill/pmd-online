@@ -13,9 +13,9 @@ import type { MapPoint } from './district-map';
  * ## The lane
  *
  * One fixed walk, in px from the café's station anchor (Spinda's post in
- * the doorway, `restaurant` on `north.json`): out of the painting's RIGHT
- * door leaf, so nobody walks through Spinda in the left one, across the step
- * below her, down past `restaurant-door` (where a player leaving the café
+ * the doorway, `restaurant` on `north.json`): out of the door onto the right
+ * end of its doorstep (the approved café art's facade has one door, and
+ * Spinda stands in it), across the step below her, down past `restaurant-door` (where a player leaving the café
  * stands) and on down the open strip of lawn between the picnic ground's
  * stump table and the east hedge, to where it fades. `cafe-street.spec.ts`
  * floods the walker's 16×16 body along every pixel of it against the map's
@@ -24,8 +24,8 @@ import type { MapPoint } from './district-map';
  * the arena is open and so is not in that fixture.
  */
 export const CAFE_STREET_LANE: readonly MapPoint[] = [
-    // The right door leaf (`RESTAURANT_FACADE.secondDoorDx`), on the step.
-    { x: 24, y: 4 },
+    // Out of the door, onto the right end of the doorstep (the painting's step runs ±10 px).
+    { x: 10, y: 4 },
     // Below Spinda's feet, before the jar's corner (808,152) starts.
     { x: 0, y: 10 },
     // `restaurant-door`'s line, down to just past it.

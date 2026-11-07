@@ -50,10 +50,12 @@ describe('the café street', () => {
         }
     });
 
-    it('starts in the right door leaf, clear of Spinda in the left, and passes the walk-out marker', () => {
-        expect(CAFE_STREET_LANE[0].x).toBe(RESTAURANT_FACADE.secondDoorDx);
+    it('starts on the doorstep beside Spinda, under the painting’s one door, and passes the walk-out marker', () => {
+        // On the step's right end: past the door's edge, so it steps out beside Spinda, not through her.
+        expect(CAFE_STREET_LANE[0].x).toBeGreaterThan(RESTAURANT_FACADE.doorWidth / 2);
+        expect(CAFE_STREET_LANE[0].x).toBeLessThanOrEqual(10);
         const post = marker('restaurant');
-        expect(Math.abs(lane[0].x - post.x)).toBeGreaterThanOrEqual(16);
+        expect(Math.abs(lane[0].x - post.x)).toBeGreaterThanOrEqual(8);
         const door = marker('restaurant-door');
         expect(lane.some(p => p.x === door.x && p.y === door.y)).toBe(true);
     });
