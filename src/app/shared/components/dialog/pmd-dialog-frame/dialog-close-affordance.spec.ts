@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
@@ -38,13 +38,100 @@ class FramedDialogComponent {
 
 // Specs are bundled for the browser but execute in Node, so reach process
 // via globalThis — a bare `process` fails the bundle step.
+const APP_ROOT = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
 const FRAME_SOURCE = readFileSync(
-    join(
-        (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '',
-        'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts',
-    ),
+    join(APP_ROOT, 'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts'),
     'utf8',
 );
+
+/**
+ * The frames whose header row is EMPTY on purpose, because no X ever shows
+ * there: each is opened with `disableClose`, and `openedIn` is the file that
+ * says so (the audit below reads it there). A frame binding a literal
+ * `[closable]="false"` needs no entry. Nothing else goes on this list: a
+ * closable dialog titles itself in the header.
+ */
+const NO_X_FRAMES: Record<string, { component: string; openedIn: string }> = {
+    'src/app/shared/components/dialog/dungeon-defeat-dialog/dungeon-defeat-dialog.component.ts': {
+        component: 'DungeonDefeatDialogComponent',
+        openedIn: 'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-result-overlay.component.ts',
+    },
+    'src/app/shared/components/dialog/spar-result-dialog/spar-result-dialog.component.ts': {
+        component: 'SparResultDialogComponent',
+        openedIn: 'src/app/core/scenes/dungeon/dungeon.scene.ts',
+    },
+    'src/app/shared/components/dialog/save-database-failure-dialog/save-database-failure-dialog.component.ts': {
+        component: 'SaveDatabaseFailureDialogComponent',
+        openedIn: 'src/app/core/services/database/save-database-failure-host.service.ts',
+    },
+    'src/app/shared/components/dialog/save-conflict-dialog/save-conflict-dialog.component.ts': {
+        component: 'SaveConflictDialogComponent',
+        openedIn: 'src/app/core/services/sync/save-conflict-host.service.ts',
+    },
+};
+
+/** Every non-spec component source (and template file) under src/app. */
+function templateSources(dir: string): string[] {
+    const out: string[] = [];
+    for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) out.push(...templateSources(full));
+        else if (/\.(ts|html)$/.test(entry) && !entry.endsWith('.spec.ts')) out.push(full);
+    }
+    return out;
+}
+
+interface FrameUse {
+    /** The opening tag's attributes. */
+    readonly attrs: string;
+    /** Whether a DIRECT child of the frame, outside any control-flow block, is `pmdDialogHeader`. */
+    readonly projectsHeader: boolean;
+}
+
+const VOID_ELEMENTS = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'wbr']);
+
+/**
+ * Each `<app-pmd-dialog-frame>` in a template, read with just enough of a
+ * parser to tell a header that projects from one that does not: the slot
+ * selects only the frame's top-level nodes, so a `pmdDialogHeader` nested in
+ * a wrapper `<div>` (or an `@if` with siblings) lands in the BODY and leaves
+ * the header row to the X alone. Interpolations and quoted attribute values
+ * are blanked first, so the only braces left are control-flow blocks.
+ */
+function frameUses(template: string): FrameUse[] {
+    const text = template
+        .replace(/<!--[\s\S]*?-->/g, m => ' '.repeat(m.length))
+        .replace(/\{\{[\s\S]*?\}\}/g, m => ' '.repeat(m.length))
+        .replace(/"[^"]*"/g, m => `"${' '.repeat(m.length - 2)}"`);
+    const uses: FrameUse[] = [];
+    const open = /<app-pmd-dialog-frame\b([^>]*)>/g;
+    for (let m = open.exec(text); m; m = open.exec(text)) {
+        const attrs = template.slice(m.index, m.index + m[0].length);
+        const token = /<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>|([{}])/g;
+        token.lastIndex = m.index + m[0].length;
+        let depth = 0;
+        let blocks = 0;
+        let projectsHeader = false;
+        for (let t = token.exec(text); t; t = token.exec(text)) {
+            if (t[5] === '{') blocks++;
+            else if (t[5] === '}') blocks--;
+            else if (t[1]) {
+                if (depth === 0 && t[2] === 'app-pmd-dialog-frame') break;
+                depth--;
+            } else {
+                if (depth === 0 && blocks === 0 && /\bpmdDialogHeader\b/.test(t[3])) projectsHeader = true;
+                if (!t[4] && !VOID_ELEMENTS.has(t[2].toLowerCase())) depth++;
+            }
+        }
+        uses.push({ attrs, projectsHeader });
+    }
+    return uses;
+}
+
+function inlineTemplates(source: string, file: string): string[] {
+    if (file.endsWith('.html')) return [source];
+    return [...source.matchAll(/template:\s*`([\s\S]*?)`/g)].map(m => m[1]);
+}
 
 const translation = { provide: TranslationService, useValue: { instant: enInstant } };
 
@@ -245,5 +332,75 @@ describe('dialog frame: the header X', () => {
                 else delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;
             }
         });
+    });
+});
+
+describe('dialog frame: a header row never holds only the X', () => {
+    /*
+     * Hub UI audit 2026-11-06: the Persian Bank, Play Together, the Quiz
+     * Tent's confirm and four more titled themselves in the BODY, so the
+     * frame drew a header band holding nothing but the X (~70px on a
+     * phone, which pushed the bank's deeds below the fold on a landscape
+     * one) and the title sat under it. A closable frame passes `title` or
+     * projects its heading as a top-level `[pmdDialogHeader]` child.
+     */
+    const uses = templateSources(join(APP_ROOT, 'src/app')).flatMap(file => {
+        const source = readFileSync(file, 'utf8');
+        if (!source.includes('<app-pmd-dialog-frame')) return [];
+        const name = relative(APP_ROOT, file);
+        return inlineTemplates(source, file).flatMap(t => frameUses(t).map(use => ({ file: name, ...use })));
+    });
+
+    it('finds the frames it audits', () => {
+        // A parser that found nothing would pass everything.
+        expect(uses.length).toBeGreaterThan(60);
+        expect(uses.filter(use => use.projectsHeader).length).toBeGreaterThan(40);
+    });
+
+    it('titles every closable frame in its header', () => {
+        const xOnly = uses
+            .filter(use => !use.projectsHeader)
+            .filter(use => !/(?:^|\s)\[?title\]?=/.test(use.attrs))
+            .filter(use => !/\[closable\]="false"/.test(use.attrs))
+            .filter(use => !(use.file in NO_X_FRAMES))
+            .map(use => use.file);
+        expect(xOnly, 'pass `title`, or move the heading into a top-level [pmdDialogHeader] child').toEqual([]);
+    });
+
+    it('lists only frames that really have no X, and that still exist', () => {
+        for (const [file, { component, openedIn }] of Object.entries(NO_X_FRAMES)) {
+            const own = uses.filter(use => use.file === file);
+            expect(own.length, `${file} no longer draws a frame`).toBeGreaterThan(0);
+            expect(
+                own.every(use => !use.projectsHeader && !/(?:^|\s)\[?title\]?=/.test(use.attrs)),
+                `${file} has a header now; take it off NO_X_FRAMES`,
+            ).toBe(true);
+            const opener = readFileSync(join(APP_ROOT, openedIn), 'utf8');
+            expect(
+                new RegExp(`${component},\\s*\\{[^}]*disableClose:\\s*true`).test(opener),
+                `${openedIn} must open ${component} with disableClose, or it shows an X over an empty header`,
+            ).toBe(true);
+        }
+    });
+
+    it('reads a nested or block-wrapped heading as NOT projected', () => {
+        const nested = frameUses(`
+            <app-pmd-dialog-frame label="x">
+                <div class="content"><h2 class="title" pmdDialogHeader>T</h2></div>
+            </app-pmd-dialog-frame>`);
+        const blocked = frameUses(`
+            <app-pmd-dialog-frame label="x">
+                @if (a) { <h2 pmdDialogHeader>{{ t('a') }}</h2> <p>b</p> }
+            </app-pmd-dialog-frame>`);
+        const direct = frameUses(`
+            @switch (k) { @case ('a') {
+            <app-pmd-dialog-frame [label]="t('x')">
+                <input class="i" /><h2 class="title" pmdDialogHeader>{{ t('x') }}</h2>
+                @if (n) { <p>{{ n }}</p> }
+            </app-pmd-dialog-frame>
+            } }`);
+        expect(nested.map(u => u.projectsHeader)).toEqual([false]);
+        expect(blocked.map(u => u.projectsHeader)).toEqual([false]);
+        expect(direct.map(u => u.projectsHeader)).toEqual([true]);
     });
 });

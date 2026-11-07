@@ -90,7 +90,7 @@ const KEYS_PER_ROW = 8;
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, Grid, GridRow, GridCell, GridCellWidget],
     template: `
         <app-pmd-dialog-frame label="Rescue codes">
-            <h2 class="title">Rescue codes</h2>
+            <h2 class="title" pmdDialogHeader>Rescue codes</h2>
 
             @if (data.show; as handout) {
             <section class="handout" aria-labelledby="pmd-rescue-handout-title">
@@ -323,7 +323,7 @@ const KEYS_PER_ROW = 8;
             }
 
             .title {
-                margin: 0 0 6px;
+                margin: 0;
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
