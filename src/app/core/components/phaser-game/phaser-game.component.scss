@@ -88,6 +88,31 @@
         flex: 1;
         min-height: 0;
     }
+
+    /* The portrait fill (game-aspect.ts, PORTRAIT_FILL_SCENES): the café
+       takes the screen the deck does not need. The deck shrinks to its
+       controls and the canvas box takes the rest; PhaserGameComponent sizes
+       the game to that box (gameWidthForBox) and mirrors its aspect into
+       --pmd-game-aspect, so everything that docks under the canvas at
+       100vw / that aspect follows it down. The deck keeps a band under its
+       shoulder row for the HUD dock, which the café fills with the chat's
+       44px icon (--pmd-touch-dock-reserve, read by app-touch-controls). */
+    :host(.portrait-fill) {
+        --pmd-touch-dock-reserve: 52px;
+    }
+
+    :host(.portrait-fill) #game-container {
+        flex: 1 1 0;
+        min-height: 0;
+        height: auto;
+        /* Not overflow: hidden — the HUD dock hangs below this box, over
+           the deck, positioned against it. */
+        aspect-ratio: auto;
+    }
+
+    :host(.portrait-fill) app-touch-controls {
+        flex: none;
+    }
 }
 
 /* Touch devices, landscape: the game aspect matches the device aspect, so

@@ -1,3 +1,5 @@
+import { Scenes } from '../../../shared/enums/scenes';
+
 /**
  * The Phaser game's internal width for a viewport (owner playtest
  * 2026-10-27, #3112: "the grey bars should be avoided if possible unless we
@@ -21,6 +23,15 @@
  *
  * The result is even, and mirrored into `--pmd-game-aspect` by
  * `PhaserGameComponent` for the container CSS.
+ *
+ * **The portrait fill** is the one exception (#1341's review: the café on an
+ * upright phone drew in the top quarter of the screen over an empty band of
+ * deck). A scene in `PORTRAIT_FILL_SCENES` gets, on an upright touch screen,
+ * the whole of the screen the deck does not need: the deck shrinks to its
+ * controls, the canvas box takes the rest, and the game's width follows that
+ * box (`gameWidthForBox`), so the game is NARROWER than 16:9 there. Only a
+ * scene that lays itself out against its own camera and draws nothing at a
+ * fixed screen x may join: the café does (`room/cafe-camera.ts`).
  */
 
 /** The game's internal height, the same on every screen. */
@@ -45,5 +56,22 @@ export function gameWidthForViewport(viewportWidth: number, viewportHeight: numb
     // A zero-sized or not-yet-laid-out window gives NaN or Infinity; neither
     // is a shape, so it gets the design canvas.
     const aspect = Number.isFinite(raw) ? Math.min(Math.max(raw, MIN_GAME_ASPECT), MAX_GAME_ASPECT) : MIN_GAME_ASPECT;
+    return Math.round((GAME_HEIGHT * aspect) / 2) * 2;
+}
+
+/** The scenes that fill an upright touch screen above the deck (the portrait fill, above). */
+export const PORTRAIT_FILL_SCENES: ReadonlySet<string> = new Set<string>([Scenes.Restaurant]);
+
+/** The narrowest game the portrait fill draws: 9:16, a box taller than that keeps it and centres. */
+export const MIN_FILL_ASPECT = 9 / 16;
+
+/**
+ * The game's internal width for a canvas box of this size (the portrait
+ * fill): the box's own aspect, from `MIN_FILL_ASPECT` up to
+ * `MAX_GAME_ASPECT`, even. A box not laid out yet gets the design canvas.
+ */
+export function gameWidthForBox(boxWidth: number, boxHeight: number): number {
+    const raw = boxWidth / boxHeight;
+    const aspect = Number.isFinite(raw) && raw > 0 ? Math.min(Math.max(raw, MIN_FILL_ASPECT), MAX_GAME_ASPECT) : MIN_GAME_ASPECT;
     return Math.round((GAME_HEIGHT * aspect) / 2) * 2;
 }

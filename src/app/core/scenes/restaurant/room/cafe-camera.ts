@@ -63,7 +63,11 @@ export function cafeFrame(input: CafeFrameInput): CafeFrame {
     const roomArt = input.roomZoom * cssPerGame;
     const drawnH = (input.rows + WALL_ROWS_ABOVE) * ROOM_CELL_PX;
     const fitZoom = Math.max(1, Math.floor(Math.min(input.gameW / (input.cols * ROOM_CELL_PX), input.gameH / drawnH)));
-    if (roomArt >= ROOM_MIN_ART_CSS_PX) return { mode: 'room', zoom: input.roomZoom, fitZoom, artCssPx: roomArt };
+    // The room whole needs its zoom to fit the game's WIDTH too: an upright
+    // tablet's portrait fill (game-aspect.ts) is narrower than 16:9, and the
+    // layout's zoom is sized for the 1920-wide design canvas.
+    const fitsWide = input.cols * ROOM_CELL_PX * input.roomZoom <= input.gameW;
+    if (roomArt >= ROOM_MIN_ART_CSS_PX && fitsWide) return { mode: 'room', zoom: input.roomZoom, fitZoom, artCssPx: roomArt };
     const zoom = Math.max(input.roomZoom, Math.ceil(CLOSE_ART_CSS_PX / cssPerGame - 1e-9));
     return { mode: 'close', zoom, fitZoom, artCssPx: zoom * cssPerGame };
 }

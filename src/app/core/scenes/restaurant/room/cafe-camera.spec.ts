@@ -1,4 +1,4 @@
-import { gameWidthForViewport, GAME_HEIGHT } from '../../../components/phaser-game/game-aspect';
+import { gameWidthForBox, gameWidthForViewport, GAME_HEIGHT } from '../../../components/phaser-game/game-aspect';
 import { BLUEPRINTS } from '../../../../shared/config/restaurant/blueprints';
 import { restaurantLayout } from '../restaurant-map';
 import { CLOSE_ART_CSS_PX, ROOM_MIN_ART_CSS_PX, cafeFrame, closeCentre } from './cafe-camera';
@@ -61,6 +61,42 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room’s camera', id
             expect(frame.zoom, screen.name).toBe(4);
             expect(frame.artCssPx, screen.name).toBeGreaterThanOrEqual(ROOM_MIN_ART_CSS_PX);
         }
+    });
+});
+
+/**
+ * The portrait fill (#1341's review): upright, the café's canvas is the
+ * screen above the deck's controls, not a 16:9 strip, and the game is that
+ * box's shape (`gameWidthForBox`). The boxes are the ones measured in the
+ * e2e build at each phone size (the deck at its controls, the chat's icon
+ * band under its shoulder row).
+ */
+describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room in the portrait fill', id => {
+    const layout = restaurantLayout(id);
+    const boxes = [
+        { name: '360×640', w: 360, h: 304 },
+        { name: '390×844', w: 390, h: 494 },
+        { name: '430×932', w: 430, h: 564 },
+        { name: 'an iPad upright', w: 820, h: 790 },
+    ];
+
+    it.each(boxes.map(b => [b.name, b] as const))('goes close at ≥ 2.5 CSS px an art pixel, and shows more of the room (%s)', (_name, box) => {
+        const gameW = gameWidthForBox(box.w, box.h);
+        const frame = cafeFrame({ cssW: box.w, cssH: box.h, gameW, gameH: GAME_HEIGHT, roomZoom: layout.zoom, cols: layout.w, rows: layout.h });
+        expect(frame.mode).toBe('close');
+        expect(frame.artCssPx).toBeGreaterThanOrEqual(CLOSE_ART_CSS_PX);
+        expect(frame.fitZoom * layout.w * 16).toBeLessThanOrEqual(gameW);
+        // Rows of the room the close view shows, against the old strip's.
+        const rows = GAME_HEIGHT / frame.zoom / 16;
+        const strip = canvasOf({ name: box.name, w: box.w, h: box.w * 2, touch: true });
+        const stripFrame = cafeFrame({ ...strip, roomZoom: layout.zoom, cols: layout.w, rows: layout.h });
+        expect(rows).toBeGreaterThan(GAME_HEIGHT / stripFrame.zoom / 16);
+    });
+
+    it('never frames the room whole at a zoom wider than the game', () => {
+        // The layout's ×4 is for a 1920-wide game; an upright tablet's fill is ~1100 wide.
+        const frame = cafeFrame({ cssW: 820, cssH: 790, gameW: gameWidthForBox(820, 790), gameH: GAME_HEIGHT, roomZoom: layout.zoom, cols: layout.w, rows: layout.h });
+        expect(frame.mode === 'room' ? layout.w * 16 * frame.zoom : 0).toBeLessThanOrEqual(gameWidthForBox(820, 790));
     });
 });
 

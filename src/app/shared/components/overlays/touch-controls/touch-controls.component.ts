@@ -278,14 +278,19 @@ import {
 
                 .start { min-width: 72px; }
 
-                /* Clusters anchor to the bottom of the deck, where thumbs rest */
+                /* Clusters anchor to the bottom of the deck, where thumbs rest.
+                   --pmd-touch-dock-reserve is the HUD dock's band under the
+                   shoulder row: 0 while the deck has the whole screen under
+                   the canvas, and set by phaser-game.component.scss when a
+                   scene shrinks the deck to its controls (the portrait fill),
+                   so the dock never lands on the face buttons. */
                 .main-row {
                     flex: 1;
                     min-height: 0;
                     display: flex;
                     justify-content: space-between;
                     align-items: flex-end;
-                    padding-top: 12px;
+                    padding-top: calc(12px + var(--pmd-touch-dock-reserve, 0px));
                 }
 
                 /* The whole left of the stick row is the stick's zone; the

@@ -173,7 +173,7 @@ class FakePad {
 })
 class ChatWithDockHost {}
 
-async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } = {}) {
+async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true, touch = false } = {}) {
     const session = new FakeSession();
     const save = new FakeSave();
     const gates = fakeFeatureGates(chatRemembered ? ['chat'] : []);
@@ -211,7 +211,7 @@ async function setup(scene: string = Scenes.HubWorld, { chatRemembered = true } 
                     },
                 },
             },
-            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(false) } },
+            { provide: TouchDeviceService, useValue: { isTouchDevice: signal(touch) } },
         ],
     });
 
@@ -2122,5 +2122,31 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
         expect(log).toMatch(/scrollbar-gutter:\s*stable;/);
         // No arrow-sized hole beside the text any more.
         expect(log).not.toMatch(/padding-inline-end:\s*max\(24px/);
+    });
+});
+
+describe('ChatWidgetComponent — the café on a touch screen (#1341’s review)', () => {
+    it('rests as its icon alone, which opens the composer, and only there', async () => {
+        const ui = await setup(Scenes.Restaurant, { touch: true });
+        const icon = () => ui.root.querySelector<HTMLButtonElement>('app-hud-dock button.chat-icon');
+        expect(icon()).not.toBeNull();
+        expect(ui.root.querySelector('.chat-panel')).toBeNull();
+        expect(icon()!.getAttribute('aria-label')).toBe('story.chat.openNoParty');
+        expect(icon()!.getAttribute('tabindex')).toBe('-1');
+        icon()!.click();
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(icon()).toBeNull();
+        expect(ui.panel()).not.toBeNull();
+    });
+
+    it('keeps the whole resting panel in the café on a desktop, and in the town on a touch screen', async () => {
+        const desk = await setup(Scenes.Restaurant);
+        expect(desk.root.querySelector('button.chat-icon')).toBeNull();
+        expect(desk.pill()).not.toBeNull();
+        TestBed.resetTestingModule();
+        const town = await setup(Scenes.HubWorld, { touch: true });
+        expect(town.root.querySelector('button.chat-icon')).toBeNull();
+        expect(town.pill()).not.toBeNull();
     });
 });

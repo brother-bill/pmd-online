@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_HEIGHT, MAX_GAME_ASPECT, MIN_GAME_ASPECT, gameWidthForViewport } from './game-aspect';
+import { Scenes } from '../../../shared/enums/scenes';
+import {
+    GAME_HEIGHT,
+    MAX_GAME_ASPECT,
+    MIN_FILL_ASPECT,
+    MIN_GAME_ASPECT,
+    PORTRAIT_FILL_SCENES,
+    gameWidthForBox,
+    gameWidthForViewport,
+} from './game-aspect';
 
 /**
  * The game's width per viewport (#3112): a desktop window wider than 16:9
@@ -77,5 +86,39 @@ describe('gameWidthForViewport', () => {
         expect(gameWidthForViewport(0, 0, false)).toBe(1920);
         expect(gameWidthForViewport(1280, 0, false)).toBe(1920);
         expect(gameWidthForViewport(0, 0, true)).toBe(1920);
+    });
+});
+
+/**
+ * The portrait fill (#1341's review): the café on an upright phone takes the
+ * screen above the deck, and the game's width follows that box.
+ */
+describe('gameWidthForBox', () => {
+    it.each([
+        { box: [390, 494], width: 852, why: 'iPhone 13 upright, the deck at its controls' },
+        { box: [360, 304], width: 1278, why: 'a 360x640 phone upright' },
+        { box: [430, 564], width: 824, why: 'a 430x932 phone upright' },
+        { box: [820, 790], width: 1122, why: 'an iPad upright' },
+        { box: [300, 900], width: 608, why: 'a box taller than 9:16 keeps 9:16' },
+        { box: [2000, 400], width: 2640, why: 'wider than 22:9 is clamped like any game' },
+        { box: [390, 0], width: 1920, why: 'a box not laid out yet: the design canvas' },
+        { box: [0, 0], width: 1920, why: 'nothing at all: the design canvas' },
+    ])('$box.0x$box.1 → $width ($why)', ({ box: [w, h], width }) => {
+        expect(gameWidthForBox(w, h)).toBe(width);
+    });
+
+    it('is even and inside its clamp for any box', () => {
+        for (let w = 100; w <= 3000; w += 71) {
+            for (let h = 100; h <= 2000; h += 67) {
+                const width = gameWidthForBox(w, h);
+                expect(width % 2).toBe(0);
+                expect(width).toBeGreaterThanOrEqual(Math.round(GAME_HEIGHT * MIN_FILL_ASPECT) - 2);
+                expect(width).toBeLessThanOrEqual(Math.round(GAME_HEIGHT * MAX_GAME_ASPECT) + 2);
+            }
+        }
+    });
+
+    it('is the café alone: every other scene keeps its wide game on an upright phone', () => {
+        expect([...PORTRAIT_FILL_SCENES]).toEqual([Scenes.Restaurant]);
     });
 });

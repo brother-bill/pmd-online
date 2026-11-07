@@ -4,14 +4,16 @@ import { SparArenaEntryService } from '../../services/party/spar-arena-entry.ser
 import { PartyInviteService } from '../../services/party/party-invite.service';
 import { TradePromptService } from '../../services/trade/trade-prompt.service';
 import { PartyRejoinService } from '../../services/party/party-rejoin.service';
-import type { AfterViewInit, ElementRef, OnDestroy, OnInit, Signal } from '@angular/core';
+import type { AfterViewInit, OnDestroy, OnInit, Signal } from '@angular/core';
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     computed,
     effect,
     inject,
     isDevMode,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { BootScene } from '../../scenes';
@@ -31,7 +33,8 @@ import { AssetService } from '../../services/asset.service';
 import { AudioSettingsService } from '../../services/audio-settings/audio-settings.service';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { TouchDeviceService } from '../../services/touch-device/touch-device.service';
-import { GAME_HEIGHT, gameWidthForViewport } from './game-aspect';
+import { GAME_HEIGHT, PORTRAIT_FILL_SCENES, gameWidthForBox, gameWidthForViewport } from './game-aspect';
+import { TOUCH_DEVICE_QUERY } from '../../services/touch-device/touch-device.service';
 import { DungeonMoveWheelComponent } from '../../../shared/components/overlays/dungeon-hud-overlay/dungeon-move-wheel.component';
 import { TouchControlsComponent } from '../../../shared/components/overlays/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../../shared/components/overlays/chat/chat-widget.component';
@@ -99,6 +102,9 @@ import { DungeonTurnStore } from '../../../shared/lib/dungeon/turn-system/dungeo
         IssueReportShortcutComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.portrait-fill]': 'portraitFill()',
+    },
 })
 export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     protected readonly touchDevice = inject(TouchDeviceService);
@@ -154,6 +160,20 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
     /** The intro film's layer (doc 40 §3) — above the canvas, below nothing. */
     protected readonly introLayer = viewChild<ElementRef<HTMLDivElement>>('introLayer');
+
+    /**
+     * The scene up now fills an upright touch screen above the deck
+     * (`PORTRAIT_FILL_SCENES`, game-aspect.ts). The host class is all the CSS
+     * reads, and only inside its portrait touch query, so a desktop and a
+     * phone on its side never notice it.
+     */
+    protected readonly portraitFill = computed(() =>
+        PORTRAIT_FILL_SCENES.has(this.sceneService.currentScene()?.scene.key ?? ''),
+    );
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly portraitTouch = window.matchMedia(`${TOUCH_DEVICE_QUERY} and (orientation: portrait)`);
+    /** Watches the canvas box, which is what the portrait fill sizes the game from. */
+    private boxObserver?: ResizeObserver;
 
     //  https://newdocs.phaser.io/docs/3.70.0/Phaser.Types.Core.GameConfig
     private config: Phaser.Types.Core.GameConfig = {
@@ -259,6 +279,35 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.uiOverlayReady = computed(
             () => !!this.sceneService.currentScene() && translationReady() && fontReady() && borderReady(),
         );
+
+        // Into or out of a portrait-fill scene: the box changes shape with the
+        // host class, so re-fit once Angular has applied it.
+        effect(() => {
+            this.portraitFill();
+            untracked(() => requestAnimationFrame(() => this.refit()));
+        });
+    }
+
+    /**
+     * Re-fit the game's internal width to the screen. Normally the viewport's
+     * shape (game-aspect.ts); in a portrait-fill scene on an upright touch
+     * screen, the canvas box's own, which the CSS sizes to what the deck
+     * leaves. The container mirrors the game's ACTUAL width, so a change
+     * under the threshold cannot leave FIT a sliver of band.
+     */
+    private refit(): void {
+        if (!this.game) return;
+        const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
+        const fill = this.portraitFill() && this.portraitTouch.matches && !!box && box.clientHeight > 0;
+        const width = fill
+            ? gameWidthForBox(box.clientWidth, box.clientHeight)
+            : gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
+        // The fill's box is the canvas itself, so it is matched closely; the
+        // viewport's shape keeps its old 8 px of slack.
+        if (Math.abs(this.game.scale.gameSize.width - width) >= (fill ? 2 : 8)) {
+            this.game.scale.setGameSize(width, GAME_HEIGHT);
+        }
+        setGameAspect(this.game.scale.gameSize.width);
     }
 
     /** Rotation, browser-chrome show-hide and a desktop window resize
@@ -266,16 +315,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
      *  filling it. */
     private readonly onViewportResize = () => {
         clearTimeout(this.resizeDebounce);
-        this.resizeDebounce = window.setTimeout(() => {
-            if (!this.game) return;
-            const width = gameWidthForViewport(window.innerWidth, window.innerHeight, this.touchDevice.isTouchDevice());
-            if (Math.abs(this.game.scale.gameSize.width - width) >= 8) {
-                this.game.scale.setGameSize(width, GAME_HEIGHT);
-            }
-            // The container mirrors the game's ACTUAL width, so a change
-            // under the 8px threshold cannot leave FIT a sliver of band.
-            setGameAspect(this.game.scale.gameSize.width);
-        }, 150);
+        this.resizeDebounce = window.setTimeout(() => this.refit(), 150);
     };
     private resizeDebounce = 0;
     private releaseKeyboardScope?: () => void;
@@ -286,6 +326,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
 
     ngOnDestroy() {
         window.removeEventListener('resize', this.onViewportResize);
+        this.boxObserver?.disconnect();
         this.releaseKeyboardScope?.();
         this.restoreGameClock?.();
         this.restoreTweenClock?.();
@@ -308,6 +349,15 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     ngAfterViewInit() {
         const layer = this.introLayer()?.nativeElement;
         if (layer) this.titleVideo.attach(layer);
+        // The portrait fill's box moves with the deck (a chat composer, the
+        // browser's bars), not only with the window: follow the box itself.
+        const box = this.host.nativeElement.querySelector<HTMLElement>('#game-container');
+        if (box && typeof ResizeObserver !== 'undefined') {
+            this.boxObserver = new ResizeObserver(() => {
+                if (this.portraitFill() && this.portraitTouch.matches) this.onViewportResize();
+            });
+            this.boxObserver.observe(box);
+        }
     }
 
     ngOnInit() {
