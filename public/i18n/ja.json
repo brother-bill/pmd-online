@@ -6157,9 +6157,9 @@
                     "ready": "{{m}}人中{{n}}人のシェフが準備OK。"
                 },
                 "layout": "レイアウト",
-                "palette": "壁と床",
-                "palettePrev": "前の壁と床",
-                "paletteNext": "次の壁と床",
+                "palette": "お客さんの ふるさと",
+                "palettePrev": "前の お客さん",
+                "paletteNext": "次の お客さん",
                 "assists": "アシスト",
                 "assistsNote": "アシストは全シェフ共通で、報酬は減りません。",
                 "assist": {
@@ -6208,7 +6208,7 @@
                 "close": "閉じる",
                 "problem": {
                     "layout": "レイアウトを選んでください。",
-                    "palette": "壁と床を選んでください。",
+                    "palette": "お客さんの ふるさとを 選んでください。",
                     "menuShort": "料理を3品以上選んでください。",
                     "menuLong": "メニューは5品までです。",
                     "uncookable": "このレイアウトではメニューの料理をすべて作れません。",
@@ -6295,7 +6295,12 @@
                 },
                 "labelNamed": "{{name}}：カフェの えいぎょう",
                 "dayNumber": "{{day}}にちめ",
-                "dishDone": "{{dish}}（{{done}}）"
+                "dishDone": "{{dish}}（{{done}}）",
+                "tableShort": "{{table}}番",
+                "menu": "メニュー（ポーズ）",
+                "glance": "へや ぜんたいを 見る",
+                "showOrder": "{{table}}番テーブルの ちゅうもん",
+                "ordersShort": "ちゅうもん"
             },
             "results": {
                 "title": "営業終了：{{layout}}",

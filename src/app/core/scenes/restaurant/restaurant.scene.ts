@@ -9,31 +9,19 @@ import type { DistrictDescriptor } from '../district/district-descriptor';
 import { districtCacheKey } from '../district/district-descriptor';
 import type { MapPoint } from '../district/district-map';
 import { TableProp } from '../hub-world/table-prop';
-import { INTERIOR_DEPTHS, propKey } from '../plot/interior-set';
-import { getFurnitureDef } from '../../../shared/config/furniture-registry';
+import { INTERIOR_DEPTHS } from '../plot/interior-set';
+import { districtPropDepth } from '../district/district-plumbing';
 import { queueKitchenSfx } from '../../../shared/config/kitchen-sfx.config';
 import {
-    CAFE_ART_TEXTURES,
-    CAFE_FURNITURE,
-    CAFE_FURNITURE_IDS,
-    CAFE_STATION_ART,
-    CAFE_STATION_STRIPS,
-    CAFE_STRIP_TEXTURES,
-    cafeCounterArt,
+    CAFE_ATLAS,
+    CAFE_CHEF_TABLE,
+    CAFE_STOVE_FPS,
+    CAFE_STOVE_FRAMES,
+    CAFE_SURFACE_LIFT,
 } from '../../../shared/config/restaurant/cafe-furniture';
-import { atlasSwatch } from '../../../shared/config/swatch-registry';
-import type { SwatchRef } from '../../../shared/config/swatch-registry';
 import { DUNGEON_SPAWN_TABLES } from '../../../shared/config/dungeon-spawn-tables.generated';
 import type { CellKind } from '../../../shared/config/restaurant/blueprints';
-import { DEFAULT_BLUEPRINT_ID } from '../../../shared/config/restaurant/blueprints';
-import { DungeonLoaderService } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-loader.service';
-import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
-import {
-    animatedPropHandle,
-    cellPhase,
-    ensureAnimatedProp,
-    playAnimatedProp,
-} from '../../../shared/lib/dungeon/sheets/animated-prop';
+import { DEFAULT_BLUEPRINT_ID, getBlueprint } from '../../../shared/config/restaurant/blueprints';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { activeGamepad, padButtonPressed, padVector } from '../../../shared/lib/input/gamepad-poll';
 import { LibGamepadButton } from '@singularity/ngx-ui';
@@ -132,15 +120,22 @@ import {
     DEFAULT_PALETTE_DUNGEON,
     ROOM_CELL_PX,
     paletteFor,
+    paletteSwatch,
     restaurantDescriptor,
     restaurantLayout,
     restaurantMap,
     nearestLobbyCell,
     recordsBoardWall,
     restaurantStations,
-    roomTiles,
+    roomShape,
+    cellCentre,
     standOnCell,
+    WALL_ROWS_ABOVE,
 } from './restaurant-map';
+import { recordsPlaque, roomArt, thresholdRules } from './room/room-art';
+import type { RoomBand, RoomPiece } from './room/room-art';
+import { CafeCamera } from './room/cafe-camera';
+import { playCafeLoop } from './room/cafe-anim';
 import type { RestaurantLayout, RestaurantPalette, RestaurantStationKey } from './restaurant-map';
 import { ServerClock } from '../../services/clock/server-clock.service';
 
@@ -154,7 +149,7 @@ export interface RestaurantSceneData {
     from?: string;
     /** Layout to stand in (R3's lobby picks it). Default: the Diner. */
     blueprintId?: string;
-    /** Dungeon whose walls and floor paint the room. Default: Tiny Woods. */
+    /** Dungeon whose townsfolk come in as customers. Default: Tiny Woods. */
     paletteDungeon?: string;
     /**
      * A service the lobby dealt for a DIFFERENT room than the one on screen
@@ -246,56 +241,73 @@ function hashOf(state: KitchenState): number {
 }
 
 /**
- * The blueprint's static cells, as flat colour — what the room IS before
- * anything is on its counters. R4's `stations/` layer draws the real station
- * art over these; until it lands they are what makes the Diner read as a
- * kitchen and a dining room rather than a floor with walls.
+ * The room's stand-ins while the café atlas is not in (a first visit's
+ * first frames, an offline CDN): each piece's footprint in the art's own
+ * palette (`docs/design/cafe-art/style-guide.md`), keyed by its frame's
+ * name or that name's first word — so the Diner still reads as a tiled
+ * kitchen behind a counter and a boarded dining room, not a void.
  */
-const CELL_FILL: Partial<Record<CellKind, { fill: number; edge: number }>> = {
-    counter: { fill: 0xb88a5a, edge: 0x6e4a2a },
-    stoveSlot: { fill: 0xb88a5a, edge: 0x6e4a2a },
-    boardSlot: { fill: 0xb88a5a, edge: 0x6e4a2a },
-    pass: { fill: 0xc9a06a, edge: 0x6e4a2a },
-    crate: { fill: 0x9a6b3e, edge: 0x4f3219 },
-    stove: { fill: 0x3d3f46, edge: 0x1d1e22 },
-    board: { fill: 0xe0c89a, edge: 0x6e4a2a },
-    rack: { fill: 0xd7dde2, edge: 0x6c747a },
-    sink: { fill: 0x7fa6c2, edge: 0x3b5566 },
-    bin: { fill: 0x55605a, edge: 0x2a302c },
-    press: { fill: 0xe6b64a, edge: 0x7a5a1a },
-    table: { fill: 0x8d6e4a, edge: 0x53381f },
+const FLAT_FILL: Readonly<Record<string, number>> = {
+    floor: 0xd09858,
+    floor_kitchen: 0xf0d898,
+    rug: 0xa83830,
+    wall: 0x583818,
+    wall_back: 0xf8f0c8,
+    counter: 0xa87038,
+    station_stove: 0x384050,
+    station_sink: 0x98a8b8,
+    station_pass: 0xd85848,
+    station_hatch: 0xd85848,
+    station_bin: 0x805020,
+    station_radio: 0xa87038,
+    crate: 0x805020,
+    table: 0xf0d898,
+    stool: 0xa83830,
+    door: 0xa83830,
+    plant: 0x308848,
 };
-const WALL_FLAT = 0x6b5a48;
-/** `interior-set.ts`'s flat floor and void, for a room whose atlas is not in yet. */
-const FLOOR_FLAT = 0xd9b06a;
-const VOID_COLOUR = 0x0a0c14;
+const FLAT_EDGE = 0x282018;
+/** Round the room: the HUD mockup's dark walnut, so the bars and the room's edge are one backdrop. */
+const VOID_COLOUR = 0x241c16;
+
+/** Where each non-standing band of the room draws (props y-sort with the Pokémon instead). */
+const ROOM_BAND_DEPTH: Readonly<Record<Exclude<RoomBand, 'prop'>, number>> = {
+    floor: INTERIOR_DEPTHS.floorSkin,
+    threshold: INTERIOR_DEPTHS.threshold,
+    rug: INTERIOR_DEPTHS.floorSkin + 0.75,
+    wall: INTERIOR_DEPTHS.wallSkin,
+    decor: INTERIOR_DEPTHS.wallSkin + 0.5,
+};
+
+/** The door's warm spill on the boards (the style guide's flame brass, faint). */
+const DOOR_LIGHT = { colour: 0xf8e070, alpha: 0.22 } as const;
 
 /**
- * A café tablecloth (§16.4) over a table cell: a palette choice on the
- * block the room already draws, with a hem so it reads as cloth on wood.
+ * A café tablecloth (§16.4) over a round table's top, centred on (`cx`,
+ * `cy`): a palette choice laid on the approved table, with a hem so it reads
+ * as cloth on wood. The top is 17×9 world px (`table_flower`, 19×20).
  */
-function drawTablecloth(g: Phaser.GameObjects.Graphics, x: number, y: number, cloth: CafeCosmeticDef): void {
+function drawTablecloth(g: Phaser.GameObjects.Graphics, cx: number, cy: number, cloth: CafeCosmeticDef): void {
     const [base, mark] = cloth.colours;
-    const inset = 1.5;
-    const size = ROOM_CELL_PX - inset * 2;
-    g.fillStyle(base, 1).fillRect(x + inset, y + inset, size, size);
+    const rx = 8;
+    const ry = 4.5;
+    g.fillStyle(base, 1).fillEllipse(cx, cy, rx * 2, ry * 2);
     if (cloth.pattern === 'check') {
-        const step = size / 4;
-        for (let i = 0; i < 4; i++) {
-            for (let j = 0; j < 4; j++) {
-                if ((i + j) % 2 === 0) g.fillStyle(mark, 0.8).fillRect(x + inset + i * step, y + inset + j * step, step, step);
+        for (let i = -3; i <= 2; i++) {
+            for (let j = -2; j <= 1; j++) {
+                const x = cx + i * 2.5;
+                const y = cy + j * 2.5;
+                const inside = ((x + 1.25 - cx) / rx) ** 2 + ((y + 1.25 - cy) / ry) ** 2 < 0.8;
+                if ((i + j) % 2 === 0 && inside) g.fillStyle(mark, 0.8).fillRect(x, y, 2.5, 2.5);
             }
         }
     } else if (cloth.pattern === 'berry') {
-        for (const [dx, dy] of [[4, 4], [11, 5], [6, 11], [12, 12]] as const) {
-            g.fillStyle(mark, 1).fillCircle(x + dx, y + dy, 1.4);
+        for (const [dx, dy] of [[-4, -1], [3, -2], [-1, 2], [5, 1]] as const) {
+            g.fillStyle(mark, 1).fillCircle(cx + dx, cy + dy, 1.2);
         }
     }
-    g.lineStyle(1, mark, 1).strokeRect(x + inset + 0.5, y + inset + 0.5, size - 1, size - 1);
+    g.lineStyle(1, mark, 1).strokeEllipse(cx, cy, rx * 2, ry * 2);
 }
-const PATH_TINT = { colour: 0x5a3a28, alpha: 0.18 };
-const SEAT_COLOUR = 0x7a5536;
-const DOORMAT_COLOUR = 0x3a2c20;
 
 /**
  * Spinda's Café (doc 45 §4.1) — one scene, two modes.
@@ -341,8 +353,6 @@ export class RestaurantScene extends DistrictScene {
         return false;
     }
 
-    private readonly dungeonLoader = inject(DungeonLoaderService);
-    private readonly sheetLoader = inject(SheetLoaderService);
     private readonly hud = inject(RestaurantHudStore);
     private readonly records = inject(RestaurantRecordsService);
     private readonly serverClock = inject(ServerClock);
@@ -373,8 +383,9 @@ export class RestaurantScene extends DistrictScene {
     private titleRef?: DialogRef<unknown, RestaurantTitleComponent>;
 
     private roomObjects: Phaser.GameObjects.GameObject[] = [];
-    private recordsBoard?: Phaser.GameObjects.Graphics;
-    private chefTable?: TableProp;
+    private recordsBoard?: Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
+    private chefTable?: TableProp | Phaser.GameObjects.Image;
+    private cafeCamera?: CafeCamera;
 
     /** The running service, if any. */
     private kitchen?: KitchenLink;
@@ -465,14 +476,12 @@ export class RestaurantScene extends DistrictScene {
         this.pendingWatch = visit.pendingWatch;
     }
 
-    /** The café's furniture is the plot's catalogue, under the same keys. */
+    /** The café's art is its own atlas, outside the map's namespace (`CAFE_ATLAS`). */
     protected override extraTexturePrefixes(): readonly string[] {
-        return ['furniture-'];
+        return [CAFE_ATLAS.key];
     }
 
     protected override onDistrictPreload(): void {
-        // The stove's animated strip is an `objects/` atlas (404-tolerant).
-        this.sheetLoader.preloadManifests(this, ['objects']);
         // The kitchen's ten sounds (doc 45 §5.4), into the game-wide audio cache.
         queueKitchenSfx(
             this.load,
@@ -482,10 +491,10 @@ export class RestaurantScene extends DistrictScene {
     }
 
     protected override resetVisitState(): void {
-        this.sheetLoader.initFromCache(this, ['objects']);
         this.roomObjects = [];
         this.recordsBoard = undefined;
         this.chefTable = undefined;
+        this.cafeCamera = undefined;
         this.kitchen = undefined;
         this.view = undefined;
         this.layers = [];
@@ -558,19 +567,38 @@ export class RestaurantScene extends DistrictScene {
             return;
         }
         if (station.key !== 'chef-table') return;
-        this.chefTable = new TableProp(this, point.x, point.y);
+        this.chefTable?.destroy();
+        // The approved chef's table (a ledger on a runner, two cells), feet on
+        // its cells' bottom edge; the hub's drawn table until the atlas is in.
+        if (this.textures.exists(CAFE_ATLAS.key)) {
+            const feetY = point.y + ROOM_CELL_PX / 2;
+            this.chefTable = this.add
+                .image(point.x, feetY, CAFE_ATLAS.key, CAFE_CHEF_TABLE.frame)
+                .setOrigin(0.5, 1)
+                .setDepth(districtPropDepth(feetY));
+        } else {
+            this.chefTable = new TableProp(this, point.x, point.y);
+        }
     }
 
     /**
-     * The records board (§16.5) on the wall beside its walk-up: a cork panel
-     * in a wooden frame with a gold cup pinned to it, from primitives like
-     * the rest of the room's flat art.
+     * The records board (§16.5) on the wall beside its walk-up: the approved
+     * brass plaque with its gold cup, or until the atlas is in a cork panel in
+     * a wooden frame with a cup pinned to it, from primitives.
      */
     private drawRecordsBoard(): void {
         const cell = recordsBoardWall(this.layout);
         const x = (cell % this.layout.w) * ROOM_CELL_PX;
         const y = Math.floor(cell / this.layout.w) * ROOM_CELL_PX;
         this.recordsBoard?.destroy();
+        if (this.textures.exists(CAFE_ATLAS.key)) {
+            const plaque = recordsPlaque(this.layout.w, cell);
+            this.recordsBoard = this.add
+                .image(plaque.x, plaque.y, CAFE_ATLAS.key, plaque.frame)
+                .setOrigin(plaque.originX, plaque.originY)
+                .setDepth(ROOM_BAND_DEPTH.decor);
+            return;
+        }
         const g = this.add.graphics().setDepth(INTERIOR_DEPTHS.wallSkin + 0.5);
         g.fillStyle(0x6e4a2a, 1).fillRect(x + 1, y + 2, ROOM_CELL_PX - 2, ROOM_CELL_PX - 4);
         g.fillStyle(0xc9985a, 1).fillRect(x + 2, y + 3, ROOM_CELL_PX - 4, ROOM_CELL_PX - 6);
@@ -596,8 +624,7 @@ export class RestaurantScene extends DistrictScene {
         // The palette's atlas and the furniture sheets LAST and un-awaited:
         // the room is complete in flat colour, and each is a real download
         // (the plot's `loadSwatchAtlases` rule). Each redraws in place when it lands.
-        this.loadFurniture();
-        void this.loadPalette();
+        this.loadCafeArt();
     }
 
     protected override async onDistrictReady(): Promise<void> {
@@ -610,6 +637,7 @@ export class RestaurantScene extends DistrictScene {
         const tick = (_time: number, delta: number) => {
             this.tickService();
             this.ambience?.update(delta, this.roomMode());
+            this.cafeCamera?.update();
         };
         this.events.on('update', tick);
         this.events.once('shutdown', () => {
@@ -696,36 +724,39 @@ export class RestaurantScene extends DistrictScene {
     // ─── the room ───
 
     /**
-     * Fixed camera framing the whole room (§4.4): the district camera
-     * follows the walker inside its bounds, so bounds exactly one viewport
-     * big, centred on the room, pin it — the room sits in the middle of the
-     * screen whatever the walker does.
+     * The camera (§4.4, and the phone brief of 2026-11-06): the whole room
+     * framed between the HUD's bands wherever that is legible, or on a
+     * small screen a closer camera that follows the local chef
+     * (`room/cafe-camera.ts`). Re-decided when the canvas changes size.
      */
     private frameRoom(): void {
-        const camera = this.cameras.main;
-        const viewW = camera.width / this.layout.zoom;
-        const viewH = camera.height / this.layout.zoom;
-        const roomW = this.layout.w * ROOM_CELL_PX;
-        const roomH = this.layout.h * ROOM_CELL_PX;
-        camera.setBounds(
-            (roomW - Math.max(viewW, roomW)) / 2,
-            (roomH - Math.max(viewH, roomH)) / 2,
-            Math.max(viewW, roomW),
-            Math.max(viewH, roomH),
-        );
+        this.cafeCamera ??= new CafeCamera({
+            scene: this,
+            layout: this.layout,
+            target: () => this.cameraTarget(),
+            glance: () => this.hud.glance(),
+            onZoom: zoom => this.setWorldTextZoom(zoom),
+            onCompact: compact => this.hud.setCompact(compact),
+        });
+        this.cafeCamera.reframe();
+    }
+
+    /** Who the close camera follows: the local chef on shift, the walker in the lobby. */
+    private cameraTarget(): MapPoint | null {
+        if (this.kitchen && this.view) {
+            const at = this.view.bodyAt(this.kitchen.self);
+            if (at) return at;
+        }
+        const sprite = this.player?.sprite;
+        return sprite?.visible ? { x: sprite.x, y: sprite.y } : null;
     }
 
     /**
-     * Walls and floor, AUTOTILED (R21): `roomTiles` resolves every cell's
-     * 8-neighbour mask to its DTEF frame through the dungeon renderer's own
-     * rule, drawn from the palette's atlas — so the outer walls, the inside
-     * walls, the corners and the doorway join the way a dungeon's do. Until
-     * that atlas lands the same cells are flat colour.
-     *
-     * Then the furniture: each station, table and seat is a real object
-     * sheet from the home catalogue (`cafe-furniture.ts`), feet on its cell,
-     * with the flat block as its stand-in until the sheet is in; and on each
-     * kitchen station's counter block, its appliance (`station-art.ts`, R23).
+     * The room in the approved café art (`room/room-art.ts`): floors, the
+     * runner, walls, the plaster row above the grid, and every piece of
+     * furniture feet-on-its-cell, y-sorted with the Pokémon. Until the café
+     * atlas is in, the same cells are flat colour in the art's own palette and
+     * each station shows its primitive (`station-art.ts`).
      */
     private drawRoom(): void {
         for (const object of this.roomObjects) object.destroy();
@@ -733,193 +764,100 @@ export class RestaurantScene extends DistrictScene {
         const { w, h } = this.layout;
         const kinds = this.roomKinds ?? this.layout.kinds;
         const px = ROOM_CELL_PX;
+        const shape = { ...roomShape(this.layout), kinds };
+        const atlas = this.textures.exists(CAFE_ATLAS.key);
 
-        // The void beyond the walls, so the Grounds never show through.
+        // The dark round the room, past any view's edge (a phone's close
+        // camera can look beyond a wall), so the Grounds never show through.
+        const top = -WALL_ROWS_ABOVE * px;
         this.roomObjects.push(
             this.add
-                .rectangle((w * px) / 2, (h * px) / 2, w * px + 64, h * px + 64, VOID_COLOUR)
+                .rectangle((w * px) / 2, (top + h * px) / 2, w * px * 4, (h * px - top) * 4, VOID_COLOUR)
                 .setDepth(INTERIOR_DEPTHS.floorSkin - 1),
         );
-        roomTiles(w, h, kinds).forEach((tile, c) => {
-            const x = (c % w) * px;
-            const y = Math.floor(c / w) * px;
-            const swatch = tile.section === 'wall' ? this.palette.wallpaper : this.palette.floor;
-            const frame = this.atlasFrame(swatch, tile.section, tile.index);
-            const depth = tile.section === 'wall' ? INTERIOR_DEPTHS.wallSkin : INTERIOR_DEPTHS.floorSkin;
-            this.roomObjects.push(
-                frame
-                    ? this.add.image(x, y, frame.key, frame.frame).setOrigin(0).setDisplaySize(px, px).setDepth(depth)
-                    : this.add
-                          .rectangle(x, y, px, px, tile.section === 'wall' ? WALL_FLAT : FLOOR_FLAT)
-                          .setOrigin(0)
-                          .setDepth(depth),
-            );
-        });
-
         // The tablecloth is this player's own choice at Spinda's shop (§16.4).
         const cloth = cafeStyle(this.records.record()).cloth;
         this.drawnCloth = cloth.id;
-        const blocks = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer);
-        const cloths = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer + 0.5);
-        // Each kitchen station's appliance, on its counter block (R23) — over every sheet, under the cloths.
-        const appliances = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer + 0.25);
-        this.roomObjects.push(blocks, cloths, appliances);
-        kinds.forEach((kind, c) => {
-            const x = (c % w) * px;
-            const y = Math.floor(c / w) * px;
-            if (kind === 'path') {
-                blocks.fillStyle(PATH_TINT.colour, PATH_TINT.alpha).fillRect(x, y + 3, px, px - 6);
-                return;
+        const flat = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorSkin);
+        const rules = this.add.graphics().setDepth(INTERIOR_DEPTHS.threshold);
+        this.roomObjects.push(flat, rules);
+        for (const rule of thresholdRules(shape, kinds)) rules.fillStyle(rule.colour, 1).fillRect(rule.x, rule.y, rule.w, rule.h);
+        this.drawDoorLight(rules);
+
+        for (const piece of roomArt(shape, kinds)) {
+            if (!atlas) {
+                this.drawFlatPiece(flat, piece);
+                continue;
             }
-            const art = CAFE_FURNITURE[kind];
-            const counterArt = cafeCounterArt(kinds, c, w);
-            const def = art && getFurnitureDef(art.furniture);
-            const prop = def ? { texture: propKey(def), w: art!.w, h: art!.h } : undefined;
-            const base = counterArt && this.textures.exists(counterArt.texture) ? counterArt : prop;
-            const sprite = base !== undefined && this.textures.exists(base.texture);
-            if (base && sprite) {
-                this.roomObjects.push(
-                    this.add
-                        .image(x + px / 2, y + px, base.texture)
-                        .setOrigin(0.5, 1)
-                        .setDisplaySize(base.w, base.h)
-                        // Lower rows over upper ones, so a table's overhang sits behind the row below.
-                        .setDepth(INTERIOR_DEPTHS.floorLayer + (c / w) * 0.001),
-                );
-            } else {
-                this.drawFlatPiece(blocks, kind, x, y);
-            }
-            const stationSheet = this.drawStationSheet(kind, c, x, y);
-            if (stationSheet) this.roomObjects.push(stationSheet);
-            else drawStationArt(appliances, kind, x, y);
-            // Over the table's top, which on the stump stands a quarter cell up.
-            if (kind === 'table' && cloth.pattern) drawTablecloth(cloths, x, sprite ? y - 4 : y, cloth);
-        });
+            const object = this.addRoomPiece(piece);
+            this.roomObjects.push(object);
+        }
+        // Each kitchen station's appliance primitive, while the atlas is not in (R23).
+        if (!atlas) {
+            const appliances = this.add.graphics().setDepth(INTERIOR_DEPTHS.floorLayer + 0.25);
+            this.roomObjects.push(appliances);
+            kinds.forEach((kind, c) => drawStationArt(appliances, kind, (c % w) * px, Math.floor(c / w) * px));
+        }
+        // Over each table's top (its round top's middle is 6 px above the cell's).
+        if (cloth.pattern) {
+            kinds.forEach((kind, c) => {
+                if (kind !== 'table') return;
+                const g = this.add.graphics().setDepth(districtPropDepth((Math.floor(c / w) + 1) * px) + 0.0002);
+                drawTablecloth(g, (c % w) * px + px / 2, Math.floor(c / w) * px + px / 2 - CAFE_SURFACE_LIFT, cloth);
+                this.roomObjects.push(g);
+            });
+        }
     }
 
-    /**
-     * A kitchen station's published sheet on its counter block, feet on the
-     * cell's bottom edge: a still `Cafe_*` image, or the stove's animated
-     * strip. Null while neither is in, and the primitive stands in.
-     */
-    private drawStationSheet(
-        kind: CellKind,
-        c: number,
-        x: number,
-        y: number,
-    ): Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | null {
-        const { w } = this.layout;
-        const px = ROOM_CELL_PX;
-        const depth = INTERIOR_DEPTHS.floorLayer + (c / w) * 0.001 + 0.0001;
-        const still = CAFE_STATION_ART[kind];
-        if (still && this.textures.exists(still.texture)) {
-            return this.add
-                .image(x + px / 2, y + px, still.texture)
-                .setOrigin(0.5, 1)
-                .setDisplaySize(still.w, still.h)
-                .setDepth(depth);
+    /** One piece of the room, from the café atlas, at its band (or y-sorted, for a prop). */
+    private addRoomPiece(piece: RoomPiece): Phaser.GameObjects.Image | Phaser.GameObjects.Sprite {
+        // An appliance standing on a counter sorts with the counter's row, a hair above the block.
+        const feetY = piece.feetY ?? piece.y;
+        const depth = piece.band === 'prop' ? districtPropDepth(feetY) + (piece.y < feetY ? 0.0001 : 0) : ROOM_BAND_DEPTH[piece.band];
+        if (piece.frame === CAFE_STOVE_FRAMES[0]) {
+            const sprite = this.add.sprite(piece.x, piece.y, CAFE_ATLAS.key, piece.frame).setOrigin(piece.originX, piece.originY).setDepth(depth);
+            playCafeLoop(this, sprite, CAFE_STOVE_FRAMES, CAFE_STOVE_FPS, piece.cell);
+            return sprite;
         }
-        const strip = CAFE_STATION_STRIPS[kind];
-        const handle = strip && animatedPropHandle(this, this.sheetLoader, strip.texture);
-        if (!strip || !handle) return null;
-        const sprite = this.add
-            .sprite(x + px / 2, y + px, handle.texture, handle.stillFrame)
-            .setOrigin(0.5, 1)
-            .setDisplaySize(strip.w, strip.h)
-            .setDepth(depth);
-        // Phased by cell, so a row of stoves does not flicker in lockstep.
-        playAnimatedProp(sprite, handle, {
-            phase: cellPhase(c % w, Math.floor(c / w)),
-            reducedMotion: prefersReducedMotion(),
-        });
-        return sprite;
+        return this.add.image(piece.x, piece.y, CAFE_ATLAS.key, piece.frame).setOrigin(piece.originX, piece.originY).setDepth(depth);
     }
 
-    /** A piece's flat stand-in while its object sheet is still loading (or has none). */
-    private drawFlatPiece(g: Phaser.GameObjects.Graphics, kind: CellKind, x: number, y: number): void {
-        const px = ROOM_CELL_PX;
-        if (kind === 'door') {
-            g.fillStyle(DOORMAT_COLOUR, 1).fillRect(x, y + 2, px, px - 4);
-            return;
-        }
-        if (kind === 'seat') {
-            g.fillStyle(SEAT_COLOUR, 1).fillCircle(x + 8, y + 8, 4.5);
-            return;
-        }
-        const fill = CELL_FILL[kind];
+    /** The warm spill inside the door, on the boards, under everything that stands. */
+    private drawDoorLight(g: Phaser.GameObjects.Graphics): void {
+        const { x, y } = cellCentre(this.layout.w, this.layout.door);
+        const [dx, dy] = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] }[this.layout.doorSide];
+        g.fillStyle(DOOR_LIGHT.colour, DOOR_LIGHT.alpha);
+        g.fillEllipse(x + dx * ROOM_CELL_PX, y + dy * ROOM_CELL_PX, dx ? 30 : 22, dy ? 30 : 22);
+    }
+
+    /** A piece's flat stand-in while the café atlas is still loading (or never came). */
+    private drawFlatPiece(g: Phaser.GameObjects.Graphics, piece: RoomPiece): void {
+        // The plaster row's bunting, windows and menu and the door's posts are detail, not footprint.
+        if (piece.band === 'decor') return;
+        const fill = FLAT_FILL[piece.frame.replace(/_\d+$/, '')] ?? FLAT_FILL[piece.frame.split('_')[0]];
         if (!fill) return;
-        g.fillStyle(fill.fill, 1).fillRect(x, y, px, px);
-        // A highlight edge along the top, the §4.5 primitive idiom, so a
-        // row of counters reads as a row of counters and not one slab.
-        g.lineStyle(1, fill.edge, 1).strokeRect(x + 0.5, y + 0.5, px - 1, px - 1);
-        g.fillStyle(0xffffff, 0.18).fillRect(x + 1, y + 1, px - 2, 2);
-    }
-
-    /** One DTEF frame of a swatch's atlas, if the atlas is in and has it. */
-    private atlasFrame(
-        ref: SwatchRef | undefined,
-        section: 'wall' | 'floor',
-        index: number,
-    ): { key: string; frame: string } | null {
-        const atlas = atlasSwatch(ref);
-        if (!atlas) return null;
-        const key = this.dungeonLoader.atlasKey(atlas.tileset);
-        if (!this.textures.exists(key)) return null;
-        const frame = `tileset_${atlas.variant}_${section}_${index}`;
-        return this.textures.get(key).has(frame) ? { key, frame } : null;
+        const x = piece.x - piece.w * piece.originX;
+        const y = piece.y - piece.h * piece.originY;
+        g.fillStyle(fill, 1).fillRect(x, y, piece.w, piece.h);
+        if (piece.band === 'prop') g.lineStyle(1, FLAT_EDGE, 1).strokeRect(x + 0.5, y + 0.5, piece.w - 1, piece.h - 1);
     }
 
     /**
-     * Queue the café's furniture sheets (`objects/<Name>.png`, under the home
-     * editor's own texture keys, so a room already visited costs nothing)
-     * and redraw once they land. Un-awaited, like the palette.
+     * Queue the café atlas (one PNG and its frames, `CAFE_ATLAS`) and redraw
+     * once it lands. Un-awaited: the room is complete in flat colour first.
+     * A miss (an offline CDN) keeps the stand-ins; nothing retries.
      */
-    private loadFurniture(): void {
-        let queued = false;
-        for (const id of CAFE_FURNITURE_IDS) {
-            const def = getFurnitureDef(id);
-            if (!def?.baseTexture || def.animated || this.textures.exists(propKey(def))) continue;
-            this.load.image(propKey(def), this.assetService.getAssetUrl(`objects/${def.baseTexture}.png`));
-            queued = true;
-        }
-        for (const texture of CAFE_ART_TEXTURES) {
-            if (this.textures.exists(texture)) continue;
-            this.load.image(texture, this.assetService.getAssetUrl(`objects/${texture}.png`));
-            queued = true;
-        }
-        void this.loadStationStrips();
-        if (!queued) return;
+    private loadCafeArt(): void {
+        if (this.textures.exists(CAFE_ATLAS.key)) return;
+        this.load.atlas(CAFE_ATLAS.key, this.assetService.getAssetUrl(CAFE_ATLAS.image), this.assetService.getAssetUrl(CAFE_ATLAS.json));
         this.load.once(Phaser.Loader.Events.COMPLETE, () => {
-            if (this.scene.isActive()) this.drawRoom();
+            if (!this.scene.isActive() || !this.textures.exists(CAFE_ATLAS.key)) return;
+            this.drawRoom();
+            this.drawRecordsBoard();
+            const station = this.districtStations().find(row => row.key === 'chef-table');
+            if (station && this.chefTable) this.decorateStation(station, this.stationPoint(station));
         });
         this.load.start();
-    }
-
-    /**
-     * The animated station strips (the stove), as atlases through the sheet
-     * loader at their `ANIMATED_OBJECTS` rate, then a redraw. A miss (no
-     * manifest, a 404) is remembered by the loader and keeps the primitive.
-     */
-    private async loadStationStrips(): Promise<void> {
-        let loaded = false;
-        for (const key of CAFE_STRIP_TEXTURES) {
-            if (this.sheetLoader.isLoaded('objects', key)) continue;
-            // A scene that left while one strip was in flight must not queue the next.
-            if (!this.scene.isActive()) return;
-            loaded = (await ensureAnimatedProp(this, this.sheetLoader, key)) || loaded;
-        }
-        if (loaded && this.scene.isActive()) this.drawRoom();
-    }
-
-    /** Fetch the palette's atlas (one per dungeon) and redraw in it when it lands. */
-    private async loadPalette(): Promise<void> {
-        const tileset = atlasSwatch(this.palette.wallpaper ?? this.palette.floor)?.tileset;
-        if (!tileset) return;
-        if (this.textures.exists(this.dungeonLoader.atlasKey(tileset))) return;
-        if (this.dungeonLoader.get(tileset)?.state === 'error') return;
-        const loaded = await this.dungeonLoader.load(this, tileset).catch(() => undefined);
-        if (!loaded || !this.scene.isActive()) return;
-        this.drawRoom();
     }
 
     // ─── the walk-ups ───
@@ -1346,6 +1284,10 @@ export class RestaurantScene extends DistrictScene {
             storyText: (key, params) => this.storyText(key, params),
             submit: intent => this.submitIntent(intent),
             inputCaptured: () => this.isUiCaptured(),
+            compact: () => this.hud.compact(),
+            glance: () => this.hud.compact() && this.hud.glance(),
+            announceFacing: name => this.hud.setFacing(name),
+            announcePrompt: prompt => this.hud.setFacingPrompt(prompt),
         };
     }
 
@@ -1446,6 +1388,8 @@ export class RestaurantScene extends DistrictScene {
             host: kitchen.hostIndex,
             tutorial: this.tutorialShift,
             watching: kitchen.watching ?? undefined,
+            // The HUD's menu button is the solo pause's, as Esc and START are (§12).
+            pausable: kitchen.solo,
             // The sync chip (doc 39 §2.12) is a party's: solo has nobody to be out of step with.
             sync: kitchen.solo || !stats
                 ? undefined
@@ -1652,10 +1596,9 @@ export class RestaurantScene extends DistrictScene {
 
     /** What a checkpoint saved from this room knows that the machine does not: when, the palette, our name. */
     private checkpointMeta(): CheckpointMeta {
-        const swatch = atlasSwatch(this.palette.wallpaper ?? this.palette.floor);
         return {
             savedAt: Date.now(),
-            palette: { tileset: swatch?.tileset ?? '', variant: swatch?.variant ?? '' },
+            palette: paletteSwatch(this.palette.dungeonId),
             names: { [this.session.selfId]: this.storyText('story.restaurant.hud.you') },
         };
     }
@@ -1711,7 +1654,7 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /**
-     * Esc / START / the deck's START open the solo pause (§12) — never over
+     * Esc / START / the deck's START / the HUD's menu button open the solo pause (§12) — never over
      * a dialog, never in the frame after one closed on that same Escape, and
      * never over the results (the doors are already shut). Solo only: a
      * party's room cannot stop for one chef (§12).
@@ -1725,12 +1668,14 @@ export class RestaurantScene extends DistrictScene {
         // JustDown left over from the Escape that closed a dialog would
         // otherwise open the pause the frame after.
         const escPressed = this.pauseKey ? Phaser.Input.Keyboard.JustDown(this.pauseKey) : false;
+        // The HUD's coffee-cup button (taken every frame, like Escape, so a stale press never fires later).
+        const menuPressed = this.hud.takeMenuRequest();
         const now = performance.now();
         if (this.holdRunner || this.dialogBusy || this.isUiCaptured()) {
             this.pauseClosedAt = now;
             return;
         }
-        if (!startPressed && !escPressed) return;
+        if (!startPressed && !escPressed && !menuPressed) return;
         if (!kitchen.solo || kitchen.ended || now - this.pauseClosedAt < 250) return;
         void this.openPause(kitchen);
     }
@@ -2026,6 +1971,20 @@ export class RestaurantScene extends DistrictScene {
      * same service on the same clock, only shorter: the café's e2e waits
      * the shift out on the real clock and needs no full minute of it.
      */
+    /** `__pmdTestApi.restaurantRoom(id)`: the lobby again, in another layout. */
+    debugEnterLayout(blueprintId: string): boolean {
+        if (this.inService || !getBlueprint(blueprintId)) return false;
+        this.restartVisit({ blueprintId, paletteDungeon: this.palette.dungeonId } satisfies RestaurantSceneData);
+        return true;
+    }
+
+    /** `__pmdTestApi.restaurantCamera()`: the camera's mode and zoom (`CafeCamera`). */
+    debugCafeCamera(): { mode: 'room' | 'close'; zoom: number; artCssPx: number; glance: boolean } | null {
+        const frame = this.cafeCamera?.current;
+        if (!frame) return null;
+        return { mode: frame.mode, zoom: this.cameras.main.zoom, artCssPx: frame.artCssPx, glance: this.hud.glance() };
+    }
+
     debugTutorialLength(seconds: number): boolean {
         if (!Number.isFinite(seconds) || seconds <= 0) return false;
         this.debugTutorialSeconds = Math.round(seconds);
@@ -2086,6 +2045,8 @@ export class RestaurantScene extends DistrictScene {
         this.ambience?.destroy();
         this.ambience = undefined;
         this.hud.clear();
+        // The store outlives the café: the next room decides its camera afresh.
+        this.hud.setCompact(false);
         this.planning.clear();
         this.records.showRunSign(undefined);
         this.detachPlanning?.();

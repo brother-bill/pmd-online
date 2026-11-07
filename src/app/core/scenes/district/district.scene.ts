@@ -742,10 +742,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 return;
             }
             this.adoptMap(mounted);
-            const onBaseZoom = (zoom: number): void => {
-                this.baseWorldZoom = zoom;
-                for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
-            };
+            const onBaseZoom = (zoom: number): void => this.setWorldTextZoom(zoom);
             if (this.descriptor.fitViewportWidth) {
                 this.releaseViewportFit = installDistrictViewportFit(this, this.descriptor.zoom, this.map.widthPx, onBaseZoom);
             } else if (this.letterboxesSmallMap()) {
@@ -2618,6 +2615,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected letterboxesSmallMap(): boolean {
         return true;
+    }
+
+    /**
+     * A scene that drives its own camera's zoom (the café's close camera on a
+     * phone) re-rasters every district label at the new one, as a viewport fit does.
+     */
+    protected setWorldTextZoom(zoom: number): void {
+        if (this.baseWorldZoom === zoom) return;
+        this.baseWorldZoom = zoom;
+        for (const label of this.districtLabels) refreshWorldTextZoom(label, zoom, gameOf(this));
     }
 
     /** Crisp world text at this map's fixed zoom. */

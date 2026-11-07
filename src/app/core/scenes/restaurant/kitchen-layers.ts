@@ -49,6 +49,23 @@ export interface KitchenLayerContext {
     submit: (intent: KitchenIntent) => void;
     /** Is a dialog / the Tab menu holding input right now? */
     inputCaptured: () => boolean;
+    /**
+     * The phone's compact view is up (`CafeCamera`'s close mode, Glance
+     * included): world labels raised to a phone's legible size are wider
+     * than their cells, so the stations' tags stand down and the faced
+     * station's name goes to the compact bar instead (`announceFacing`).
+     */
+    compact: () => boolean;
+    /**
+     * The phone's Glance is on: the whole room at the zoom that fits it, where
+     * a bubble or a count raised to a legible size covers its neighbours'
+     * (the bar's chips list every order), so those stand down too.
+     */
+    glance: () => boolean;
+    /** The name of the station the local chef faces, for the compact bar; null = none. */
+    announceFacing: (name: string | null) => void;
+    /** What a press would do there (`stations/prompts/`), for the compact bar; null = nothing. */
+    announcePrompt: (prompt: string | null) => void;
 }
 
 export interface KitchenLayer {

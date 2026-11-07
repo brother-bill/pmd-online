@@ -16,6 +16,7 @@ import type { BubbleCue, PatienceCue } from './customer-cues';
 import { CustomerBubbles, dishIconKey, loadDishIcons } from './customer-bubbles';
 import { poseCustomer, seatFacing, type CustomerBody } from './customer-pose';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
+import { TABLE_TOP_LIFT, TableTops } from './table-tops';
 
 /**
  * The two services this layer needs that `KitchenLayerContext` does not
@@ -34,7 +35,6 @@ interface SceneServices {
 const METER_DEPTH = DISTRICT_DEPTHS.stationLabel + 2;
 const POP_DEPTH = DISTRICT_DEPTHS.stationLabel + 6;
 /** Plates and coins on a table top: over the table, under every body that stands in front of it. */
-export const TABLE_DEPTH = DISTRICT_DEPTHS.prop + 0.5;
 
 const METER_BAR_W = 12;
 const METER_BAR_H = 2;
@@ -85,7 +85,7 @@ export class CustomerLayer implements KitchenLayer {
     private readonly bubbles: CustomerBubbles;
     private readonly pops = new Set<Phaser.GameObjects.GameObject>();
     private readonly meters: Phaser.GameObjects.Graphics;
-    private readonly tables: Phaser.GameObjects.Graphics;
+    private readonly tables: TableTops;
     private preloaded = false;
     /**
      * The cast's managers are in. Spawning waits for it, so every actor of a
@@ -107,7 +107,7 @@ export class CustomerLayer implements KitchenLayer {
             reducedMotion: this.context.reducedMotion,
         });
         this.meters = this.scene.add.graphics().setDepth(METER_DEPTH);
-        this.tables = this.scene.add.graphics().setDepth(TABLE_DEPTH);
+        this.tables = new TableTops(this.scene);
     }
 
     render(state: KitchenState, prev: KitchenState, alpha: number): void {
@@ -129,6 +129,9 @@ export class CustomerLayer implements KitchenLayer {
         const before = new Map(prev.customers.map(group => [group.id, group]));
         const live = new Set<string>();
         const liveBubbles = new Set<string>();
+        // In the phone's Glance two bubbles over neighbouring stools ran into
+        // one another; the bar's chips carry every order there.
+        const glance = this.context.glance();
         for (const group of state.customers) {
             const was = before.get(group.id);
             const cues = bubblesFor(group, state.orders);
@@ -139,7 +142,7 @@ export class CustomerLayer implements KitchenLayer {
                 if (!body) return;
                 this.place(body, group, member, was?.members[index] ?? member, alpha);
                 const cue = cues[index];
-                if (cue) {
+                if (cue && !glance) {
                     liveBubbles.add(key);
                     this.bubbles.show(key, this.bubbleContent(cue), body.actor.sprite);
                 }
@@ -291,7 +294,7 @@ export class CustomerLayer implements KitchenLayer {
     private meterAnchor(group: CustomerState): { x: number; y: number } | null {
         if (group.table >= 0) {
             const at = cellCentre(this.context.layout.w, this.context.grid.stations[group.table].c);
-            return { x: at.x, y: at.y - 5 };
+            return { x: at.x, y: at.y - 5 - TABLE_TOP_LIFT };
         }
         const lead = this.bodies.get(memberKey(group.id, 0));
         if (!lead || !lead.actor.sprite.visible) return null;
@@ -301,13 +304,14 @@ export class CustomerLayer implements KitchenLayer {
 
     /** Dirty plates on every table (the machine's `count`), and the tab while a group eats. */
     private drawTables(state: KitchenState): void {
-        const g = this.tables;
-        g.clear();
+        this.tables.clear();
         const { grid, layout } = this.context;
         for (const t of grid.tables) {
             const cell = state.cells[t];
             if (!cell) continue;
-            const at = cellCentre(layout.w, grid.stations[t].c);
+            const g = this.tables.at(grid.stations[t].c, layout.w);
+            const centre = cellCentre(layout.w, grid.stations[t].c);
+            const at = { x: centre.x, y: centre.y - TABLE_TOP_LIFT };
             const plates = Math.min(DIRTY_PLATES_DRAWN, cell.count);
             for (let i = 0; i < plates; i++) {
                 const y = at.y + 3 - i * 1.5;
@@ -319,7 +323,9 @@ export class CustomerLayer implements KitchenLayer {
         }
         for (const group of state.customers) {
             if (group.phase !== 'eating' || group.table < 0) continue;
-            const at = cellCentre(layout.w, grid.stations[group.table].c);
+            const g = this.tables.at(grid.stations[group.table].c, layout.w);
+            const centre = cellCentre(layout.w, grid.stations[group.table].c);
+            const at = { x: centre.x, y: centre.y - TABLE_TOP_LIFT };
             g.fillStyle(0xf2c14e, 1).lineStyle(0.5, 0x7a5a1a, 1);
             for (const [dx, dy] of [[4, 3], [5.5, 1.5]] as const) {
                 g.fillCircle(at.x + dx, at.y + dy, 1.6);

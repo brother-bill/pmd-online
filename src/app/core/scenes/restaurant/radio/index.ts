@@ -14,6 +14,7 @@ import type { PlayOptions } from '../../../services/music/music.service';
 import { DISTRICT_DEPTHS, districtActorDepth } from '../../district/district-plumbing';
 import type { KitchenLayer, KitchenLayerContext } from '../kitchen-layers';
 import { ROOM_CELL_PX } from '../restaurant-map';
+import { CAFE_ATLAS } from '../../../../shared/config/restaurant/cafe-furniture';
 import { RESTAURANT_LOST_STING, RESTAURANT_LOST_STING_SECONDS, radioTitleKey, radioTrack } from './radio-track';
 
 export {
@@ -63,6 +64,8 @@ const NOTE = 0xffd54f;
 /** How far a note bobs, world px, and how long one bob takes. */
 const NOTE_BOB_PX = 1.5;
 const NOTE_BOB_MS = 900;
+/** How far up the café art's radio set (on its counter) stands over the drawn box's place. */
+const RADIO_SET_LIFT = 7;
 
 export function createRadioLayer(context: KitchenLayerContext, music: RadioMusic): KitchenLayer {
     return new RadioLayer(context, music);
@@ -209,13 +212,24 @@ class RadioLayer implements KitchenLayer {
         this.box.setPosition(x, y).setDepth(depth);
         this.dial.setPosition(x, y).setDepth(depth + 0.01);
         for (const note of this.notes) note.setDepth(DISTRICT_DEPTHS.ghostLabel - 1);
-        this.label.setPosition(x + ROOM_CELL_PX / 2, y - 7);
+        this.label.setPosition(x + ROOM_CELL_PX / 2, y - 7 - this.lift());
         this.drawBox();
         this.setVisible(true);
     }
 
+    /**
+     * The room draws the radio's own cabinet from the café atlas
+     * (`station_radio`: the set on a counter, its top 4 px over the cell),
+     * so then only the dial, the notes and the title are this layer's —
+     * lifted onto the set. Without the atlas the box is drawn here.
+     */
+    private lift(): number {
+        return this.scene.textures.exists(CAFE_ATLAS.key) ? RADIO_SET_LIFT : 0;
+    }
+
     private drawBox(): void {
         const g = this.box.clear();
+        if (this.lift() > 0) return;
         g.fillStyle(BOX_FILL, 1).fillRoundedRect(2, 4, 12, 10, 2);
         g.lineStyle(1, BOX_EDGE, 1).strokeRoundedRect(2.5, 4.5, 11, 9, 2);
         // The §4.5 highlight edge, as every counter carries.
@@ -233,8 +247,8 @@ class RadioLayer implements KitchenLayer {
         this.dialAt = at;
         const stops = radio ? radio.playlist.length + 1 : 1;
         const angle = -Math.PI / 2 + (at / stops) * Math.PI * 2;
-        const cx = 11;
-        const cy = 9.5;
+        const cx = this.lift() > 0 ? 12 : 11;
+        const cy = 9.5 - this.lift();
         const g = this.dial.clear();
         g.fillStyle(DIAL, 1).fillCircle(cx, cy, 2);
         g.lineStyle(1, GRILLE, 1).lineBetween(cx, cy, cx + Math.cos(angle) * 2, cy + Math.sin(angle) * 2);
@@ -256,7 +270,7 @@ class RadioLayer implements KitchenLayer {
         const t = this.context.reducedMotion ? 0 : this.scene.time.now / NOTE_BOB_MS;
         this.notes.forEach((note, i) => {
             const phase = t * Math.PI * 2 + i * Math.PI;
-            note.setPosition(x + 5 + i * 6, y + 2 - i * 2 + Math.sin(phase) * NOTE_BOB_PX);
+            note.setPosition(x + 5 + i * 6, y + 2 - this.lift() - i * 2 + Math.sin(phase) * NOTE_BOB_PX);
         });
     }
 

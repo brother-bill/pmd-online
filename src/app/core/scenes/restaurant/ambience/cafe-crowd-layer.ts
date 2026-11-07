@@ -9,7 +9,7 @@ import { sortMonByFeet } from '../../district/district-plumbing';
 import { customerLooks } from '../cosmetics/customer-looks';
 import { CustomerBubbles, dishIconKey, loadDishIcons } from '../customers/customer-bubbles';
 import type { BubbleContent } from '../customers/customer-bubbles';
-import { TABLE_DEPTH } from '../customers/customer-layer';
+import { TABLE_TOP_LIFT, TableTops } from '../customers/table-tops';
 import { poseCustomer, seatFacing, type CustomerBody } from '../customers/customer-pose';
 import type { RestaurantLayout } from '../restaurant-map';
 import { cellCentre, unitsToWorld } from '../restaurant-map';
@@ -73,7 +73,7 @@ export class CafeCrowdLayer {
     private readonly crowd: CafeCrowd;
     private readonly stage?: CutsceneStage;
     private readonly bubbles: CustomerBubbles;
-    private readonly plates: Phaser.GameObjects.Graphics;
+    private readonly plates: TableTops;
     private readonly bodies = new Map<string, CustomerBody>();
     private readonly spawning = new Set<string>();
     /** Each guest's position one tick back, for interpolating between ticks as the shift does. */
@@ -91,7 +91,7 @@ export class CafeCrowdLayer {
             zoom: () => this.scene.cameras.main?.zoom ?? deps.layout.zoom,
             reducedMotion: deps.reducedMotion,
         });
-        this.plates = this.scene.add.graphics().setDepth(TABLE_DEPTH);
+        this.plates = new TableTops(this.scene);
         this.crowd = new CafeCrowd(deps.room, {
             rng: deps.rng,
             phase: deps.phase,
@@ -229,10 +229,12 @@ export class CafeCrowdLayer {
         const signature = settled.map(party => `${party.id}${party.beat}`).join(',');
         if (signature === this.platesDrawn) return;
         this.platesDrawn = signature;
-        const g = this.plates.clear();
+        this.plates.clear();
         const { layout, room } = this.deps;
         for (const party of settled) {
-            const table = cellCentre(layout.w, room.grid.stations[party.table].c);
+            const g = this.plates.at(room.grid.stations[party.table].c, layout.w);
+            const centre = cellCentre(layout.w, room.grid.stations[party.table].c);
+            const table = { x: centre.x, y: centre.y - TABLE_TOP_LIFT };
             for (const guest of party.members) {
                 const seat = cellCentre(layout.w, guest.seat);
                 // On the table's edge nearest the seat.

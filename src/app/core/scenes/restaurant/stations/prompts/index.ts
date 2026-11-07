@@ -11,6 +11,7 @@ import type { PromptVerb, StationPrompt } from './prompt-model';
 import { boardNotches, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 import type { StoveBands } from './prompt-model';
 import { KITCHEN_TEXT_PX } from '../../kitchen-text';
+import { CAFE_SURFACE_LIFT } from '../../../../../shared/config/restaurant/cafe-furniture';
 import { DONENESS_LOOKS } from '../../../../../shared/config/restaurant/doneness-look';
 
 export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
@@ -42,6 +43,8 @@ export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
  */
 
 const PX = ROOM_CELL_PX;
+/** A station block's top stands this far above its cell (a counter is 16×20). */
+const TOP_RISE = 4;
 const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
 const RING_R = 7;
 
@@ -73,6 +76,7 @@ export interface PromptsInput {
 export class StationPrompts {
     private readonly g: Phaser.GameObjects.Graphics;
     private readonly label: Phaser.GameObjects.Text;
+    private announced: string | null = null;
 
     constructor(private readonly ctx: KitchenLayerContext) {
         this.g = ctx.scene.add.graphics().setDepth(UI_DEPTH + 0.5);
@@ -183,6 +187,7 @@ export class StationPrompts {
         const prompt = stationPrompt(state, this.ctx.grid, input.target, this.ctx.self, input.mode, input.gripping);
         if (!prompt || this.ctx.inputCaptured()) {
             this.label.setVisible(false);
+            this.announce(null);
             return;
         }
         const parts: string[] = [];
@@ -191,26 +196,40 @@ export class StationPrompts {
         if (prompt.word) parts.push(this.ctx.storyText(`story.restaurant.prompt.${prompt.word}`));
         if (prompt.band) parts.push(`· ${this.ctx.storyText(`story.restaurant.doneness.${prompt.band}`)}`);
         if (prompt.notches) parts.push(`${prompt.notches.done}/${prompt.notches.need}`);
+        const text = parts.join(' ');
+        // On a phone the compact bar says it, beside the station's name: a
+        // label over the block there covers the chef and the art around it.
+        const compact = this.ctx.compact();
+        this.announce(compact ? text : null);
         const { x } = this.centre(input.target);
         // Above the station's name label (the stations view's, on the cell's top edge, one label tall).
-        const top = Math.floor(input.target / this.ctx.grid.w) * PX - 1 - KITCHEN_TEXT_PX.label;
+        const top = Math.floor(input.target / this.ctx.grid.w) * PX - TOP_RISE - 1 - KITCHEN_TEXT_PX.label;
         this.label
-            .setText(parts.join(' '))
+            .setText(text)
             .setColor(prompt.mark ? MARK_COLOUR[prompt.mark] : '#ffffff')
             .setPosition(x, top)
-            .setVisible(true);
+            .setVisible(!compact);
+    }
+
+    /** Tell the compact bar, only on a change. */
+    private announce(prompt: string | null): void {
+        if (prompt === this.announced) return;
+        this.announced = prompt;
+        this.ctx.announcePrompt(prompt);
     }
 
     private glyph(verb: 'interact' | 'work'): string {
         return verbGlyph(this.ctx, verb);
     }
 
+    /** The middle of the station block's top, where its token and ring are (`CAFE_SURFACE_LIFT`). */
     private centre(c: number): { x: number; y: number } {
         const w = this.ctx.grid.w;
-        return { x: (c % w) * PX + PX / 2, y: Math.floor(c / w) * PX + PX / 2 };
+        return { x: (c % w) * PX + PX / 2, y: Math.floor(c / w) * PX + PX / 2 - CAFE_SURFACE_LIFT };
     }
 
     destroy(): void {
+        this.announce(null);
         this.g.destroy();
         this.label.destroy();
     }

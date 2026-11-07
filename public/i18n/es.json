@@ -6157,9 +6157,9 @@
                     "ready": "{{n}} de {{m}} chefs listos."
                 },
                 "layout": "Distribución",
-                "palette": "Paredes y suelo",
-                "palettePrev": "Paredes y suelo anteriores",
-                "paletteNext": "Paredes y suelo siguientes",
+                "palette": "Clientes de",
+                "palettePrev": "Clientes anteriores",
+                "paletteNext": "Clientes siguientes",
                 "assists": "Ayudas",
                 "assistsNote": "Las ayudas son para todos los chefs y nunca reducen la paga.",
                 "assist": {
@@ -6208,7 +6208,7 @@
                 "close": "Cerrar",
                 "problem": {
                     "layout": "Elige una distribución.",
-                    "palette": "Elige paredes y suelo.",
+                    "palette": "Elige de dónde vienen los clientes.",
                     "menuShort": "Elige al menos tres platos.",
                     "menuLong": "Un menú tiene como máximo cinco platos.",
                     "uncookable": "Esta distribución no puede cocinar todos los platos del menú.",
@@ -6295,7 +6295,12 @@
                 },
                 "labelNamed": "{{name}}: servicio del café",
                 "dayNumber": "Día {{day}}",
-                "dishDone": "{{dish}}, {{done}}"
+                "dishDone": "{{dish}}, {{done}}",
+                "tableShort": "M{{table}}",
+                "menu": "Menú (pausa)",
+                "glance": "Ver toda la sala",
+                "showOrder": "Pedido de la mesa {{table}}",
+                "ordersShort": "Pedidos"
             },
             "results": {
                 "title": "Fin del servicio: {{layout}}",

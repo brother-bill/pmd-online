@@ -32,13 +32,15 @@ export class ImagePool {
         depth: number,
         originX = 0.5,
         originY = 0.5,
+        /** A frame of `texture` (an atlas, the café's); its whole image when absent. */
+        frame?: string,
     ): Phaser.GameObjects.Image {
         let image = this.all[this.used];
         if (!image) {
-            image = this.scene.add.image(x, y, texture);
+            image = this.scene.add.image(x, y, texture, frame);
             this.all.push(image);
-        } else if (image.texture.key !== texture) {
-            image.setTexture(texture);
+        } else if (image.texture.key !== texture || (frame !== undefined && image.frame.name !== frame)) {
+            image.setTexture(texture, frame);
         }
         this.used += 1;
         image

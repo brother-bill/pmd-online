@@ -7971,9 +7971,9 @@
                     "ready": "{{n}} of {{m}} chefs ready."
                 },
                 "layout": "Layout",
-                "palette": "Walls and floor",
-                "palettePrev": "Previous walls and floor",
-                "paletteNext": "Next walls and floor",
+                "palette": "Customers from",
+                "palettePrev": "Previous customers",
+                "paletteNext": "Next customers",
                 "assists": "Assists",
                 "assistsNote": "Assists are shared by every chef and never reduce pay.",
                 "assist": {
@@ -8022,7 +8022,7 @@
                 "close": "Close",
                 "problem": {
                     "layout": "Pick a layout.",
-                    "palette": "Pick walls and a floor.",
+                    "palette": "Pick where the customers come from.",
                     "menuShort": "Pick at least three dishes.",
                     "menuLong": "A menu holds at most five dishes.",
                     "uncookable": "This layout can't cook every dish on the menu.",
@@ -8109,7 +8109,12 @@
                 },
                 "labelNamed": "{{name}}: café service",
                 "dayNumber": "Day {{day}}",
-                "dishDone": "{{dish}}, {{done}}"
+                "dishDone": "{{dish}}, {{done}}",
+                "tableShort": "T{{table}}",
+                "menu": "Menu (pause)",
+                "glance": "See the whole room",
+                "showOrder": "Table {{table}}'s order",
+                "ordersShort": "Orders"
             },
             "results": {
                 "title": "Service over: {{layout}}",

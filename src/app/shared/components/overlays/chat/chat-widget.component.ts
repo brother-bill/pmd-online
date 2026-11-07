@@ -53,6 +53,7 @@ import { domOwnsKey } from '../../../lib/input/scope-phaser-keyboard';
  * came back to chat).
  */
 import { sceneClaimsEnter, WORLD_SCENES } from '../../../config/scene-registry';
+import { Scenes } from '../../../enums/scenes';
 import { rankBadgeView } from '../../../config/rank.config';
 import { RankBadgeComponent } from '../../rank-badge/rank-badge.component';
 import { HudDockItemDirective } from '../hud-dock/hud-dock-item.directive';
@@ -434,7 +435,25 @@ const LOG_STICK_EPSILON_PX = 24;
         @if (visible()) {
         @if (docked()) {
         <ng-template appHudDockItem [dockOrder]="0" [dockSide]="dockSide()">
+            @if (iconOnly()) {
+            <!-- The café on a touch screen (#1341's review): the resting
+                 panel covered the kitchen's counters on a phone on its side,
+                 so it rests as its icon. The same way in as the footer's
+                 field: a tap opens the composer, T / Y as ever, no tab stop. -->
+            <button type="button" libGameBtn variant="secondary" class="chat-icon"
+                tabindex="-1"
+                [attr.aria-keyshortcuts]="shortcutLabel()"
+                [attr.aria-label]="pillLabel()"
+                [attr.title]="pillTitle()"
+                (click)="openPanel()">
+                <app-hud-icon name="chat" />
+                @if (chat.unread() > 0) {
+                <span class="unread" aria-hidden="true">{{ chat.unread() }}</span>
+                }
+            </button>
+            } @else {
             <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: true }" />
+            }
         </ng-template>
         } @else {
         <ng-container [ngTemplateOutlet]="surface" [ngTemplateOutletContext]="{ $implicit: false }" />
@@ -807,6 +826,33 @@ const LOG_STICK_EPSILON_PX = 24;
 
             .chat-panel .icon-btn.lib-game-btn {
                 padding: 0.15em;
+            }
+
+            /* The café's resting icon on a touch screen: the 44px tap floor,
+               the icon at the footer's size, the unread count on its corner. */
+            .chat-icon.lib-game-btn {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 44px;
+                height: 44px;
+                min-height: 44px;
+                padding: 0;
+                pointer-events: auto;
+                --hud-icon-size: 24px;
+                /* The panel's own chrome, so the icon reads over the café's
+                   cream wall as the panel did (the secondary button alone is
+                   a 10% white wash, invisible there). */
+                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+                background: var(--dhud-panel-bg);
+                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
+                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+            }
+            .chat-icon .unread {
+                position: absolute;
+                top: -0.5em;
+                right: -0.5em;
             }
 
             /* Unread lines while the panel is shut: a gold count at the end
@@ -1333,6 +1379,17 @@ export class ChatWidgetComponent {
      * screen space where the deck leaves it room (the touch queries).
      */
     protected readonly docked = computed(() => this.dockSide() === 'start' || !this.chat.panelOpen());
+
+    /**
+     * Resting as its icon alone: the café on a touch screen. Its rooms fill
+     * a phone edge to edge, and the resting panel (Quick Chat, the field,
+     * two buttons) covered the kitchen's plates and sink on a phone on its
+     * side and took a band of the deck upright (#1341's review). Opening it
+     * composes in screen space as everywhere else on touch.
+     */
+    protected readonly iconOnly = computed(
+        () => this.touch.isTouchDevice() && this.sceneKey() === Scenes.Restaurant && !this.chat.panelOpen(),
+    );
 
     /**
      * Who hears what we say (doc 50 §7a.4):
