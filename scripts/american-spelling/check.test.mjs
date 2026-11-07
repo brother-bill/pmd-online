@@ -136,9 +136,13 @@ test('prose string literals: a string with a space is prose; ids, holes and comm
     assert.equal(fixed(ts, stringLiteralRanges).split('\n')[3], 'const note = `Leveling uses ${greyStone(colour)} one curve`;');
 });
 
-test('readerFor guards en.json, templates, the wiki and hand-written Markdown, and nothing else', () => {
+test('readerFor guards en.json, templates, the wiki, the Story Dev script, the attribution ledger and hand-written Markdown, and nothing else', () => {
     assert.equal(readerFor('public/i18n/en.json'), i18nValueRanges);
     assert.equal(readerFor('public/i18n/es.json'), undefined);
+    assert.equal(readerFor('public/asset-attribution/manual.json'), i18nValueRanges);
+    assert.equal(readerFor('public/zone-ambience/waterfall-lake.json'), undefined);
+    assert.equal(readerFor('src/app/shared/lib/story-dev/story-script-catalog.ts'), stringLiteralRanges);
+    assert.equal(readerFor('src/app/shared/lib/story-dev/story-dev-catalog.ts'), stringLiteralRanges);
     assert.equal(readerFor('src/app/features/wiki/wiki.component.html'), templateRanges);
     assert.equal(readerFor('src/app/features/wiki/wiki.content.ts'), stringLiteralRanges);
     assert.equal(readerFor('src/app/shared/x.component.ts'), inlineTemplateRanges);

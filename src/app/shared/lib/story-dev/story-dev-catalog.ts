@@ -431,7 +431,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.map': {
         chapter: 'A3-7e',
         title: 'The map',
-        scene: 'Square entry after Kyurem with the eight dungeons cleared, over grey; the act card.',
+        scene: 'Square entry after Kyurem with the eight dungeons cleared, over gray; the act card.',
     },
     'act3.epilogue.charizard-letter': {
         chapter: '§10.1',

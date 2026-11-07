@@ -372,7 +372,7 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     const out: ScriptEntry[] = [stage(`${keeper} arrives (${spec.mood}).`)];
     const present = (spec.cast ?? []).filter(member => member.present).map(member => member.name ?? member.species);
     if (present.length) out.push(stage(`With ${present.join(' and ')}.`));
-    if (spec.wash === 'graypatch') out.push(stage('The arena is grey (a graypatch).'));
+    if (spec.wash === 'graypatch') out.push(stage('The arena is gray (a graypatch).'));
     out.push(...keeperBlock(spec, spec.intro, keeper));
     const ask = (asked: KeeperChoice): ScriptEntry =>
         asked.skipWhen
@@ -384,7 +384,7 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     out.push(...keeperBlock(spec, spec.challenge, keeper));
     if (spec.pass) out.push(stage('No fight.'));
     else if (spec.intro.length || spec.challenge.length) out.push(stage('The fight.'));
-    if (spec.wash === 'graypatch') out.push(stage('The grey lifts off the arena.'));
+    if (spec.wash === 'graypatch') out.push(stage('The gray lifts off the arena.'));
     out.push(...keeperBlock(spec, spec.outro, keeper));
     if (spec.outroChoice) out.push(ask(spec.outroChoice));
     if (spec.reward) out.push(narrator(spec.reward.key));
@@ -601,7 +601,7 @@ const ACT1_OPENING: ScriptSection = {
                 child(room.childMemory),
                 hero(room.hero),
                 child(room.childHome),
-                stage('The colour comes back.'),
+                stage('The color comes back.'),
                 partner(room.partnerHome),
             ],
         },
@@ -779,7 +779,7 @@ const SQUARE: ScriptSection = {
                 as('Whiscash')('story.square.pond.unlock.2'),
                 stage('Whiscash looks at the spring.'),
                 as('Whiscash')('story.square.pond.unlock.3'),
-                stage('The rod changes hands, and the water remembers its colour.'),
+                stage('The rod changes hands, and the water remembers its color.'),
                 as('Whiscash')('story.square.pond.unlock.4'),
                 as('Whiscash')('story.square.pond.unlock.5'),
             ],
@@ -868,7 +868,7 @@ const ACT1_KEEPERS: ScriptSection = {
             title: 'The first graypatch',
             where: 'Mt. Thunder floor 3: an injected gray room; the line plays once the team walks out of it.',
             beatId: 'act1.first-graypatch',
-            entries: [stage('A room with no colour and no sound.'), partner('story.act1.graypatch.1')],
+            entries: [stage('A room with no color and no sound.'), partner('story.act1.graypatch.1')],
         },
         {
             id: 'zapdos',
@@ -944,7 +944,7 @@ const ACT1_KEEPERS: ScriptSection = {
         {
             id: 'wrongness-cancelled',
             title: 'The board cancels the job',
-            where: 'The job board, a later visit: the same note, cancelled, with a button to talk to the Partner.',
+            where: 'The job board, a later visit: the same note, canceled, with a button to talk to the Partner.',
             beatId: 'act1.wrongness-1',
             entries: [
                 choice('wrongness-talk', 'story.act1.wrongness1.cancel', {
@@ -1050,7 +1050,7 @@ const ACT1_KEEPERS: ScriptSection = {
                 as('Lugia')('story.act1.lugia.aftermath.3'),
                 as('Lugia')('story.act1.lugia.aftermath.4'),
                 as('Lugia')('story.act1.lugia.aftermath.5'),
-                stage('The graypatch heals: colour floods back into the sea.'),
+                stage('The graypatch heals: color floods back into the sea.'),
                 partner('story.act1.lugia.aftermath.6'),
                 narrator('story.act1.lugia.reward.1'),
             ],
@@ -1714,10 +1714,10 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-nib',
             title: 'Nib',
-            where: 'The square, the morning after Chime, told over black and grey (A3-4a, key scene). No music.',
+            where: 'The square, the morning after Chime, told over black and gray (A3-4a, key scene). No music.',
             beatId: 'act3.nib',
             entries: [
-                stage('Black, a graypatch grey through it.'),
+                stage('Black, a graypatch gray through it.'),
                 ...t3(A3.nib.open),
                 ...t3(A3.nib.shelf),
                 ...t3(A3.nib.sit),
@@ -1828,10 +1828,10 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-map',
             title: 'The map',
-            where: 'The square entry after Kyurem, with the eight required dungeons cleared; over black and graypatch grey (A3-7e, key scene). Then the act card.',
+            where: 'The square entry after Kyurem, with the eight required dungeons cleared; over black and graypatch gray (A3-7e, key scene). Then the act card.',
             beatId: 'act3.map',
             entries: [
-                stage('Black, grey; wind only.'),
+                stage('Black, gray; wind only.'),
                 ...n3(N.map.open),
                 ...n3(N.map.hold),
                 stage('Silenced mid-sentence: the same box again, the nameplate ▯▯▯.'),

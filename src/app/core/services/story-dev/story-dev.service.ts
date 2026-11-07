@@ -85,7 +85,7 @@ export const STORY_DEV_REFUSALS: Readonly<Record<StoryDevRefusal, string>> = {
     'no-point': 'That story point is not on the line.',
     travel: 'The save is written, but the scene did not come up in time. Use the banner to try again.',
     failed: 'The jump threw before the scene could play it; the console and the crash report say where. Use the banner to try again.',
-    cancelled: 'Cancelled before the scene came up. The save is written as the point; Retry goes there again.',
+    cancelled: 'Canceled before the scene came up. The save is written as the point; Retry goes there again.',
 };
 
 /** A long action under way, as the panel's and the banner's strip show it. */

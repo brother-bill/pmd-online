@@ -469,7 +469,7 @@ export class StoryDevDialogComponent {
     /** Cancel on the strip: the action under way ends at its next poll. */
     protected cancel(): void {
         this.dev.cancel();
-        this.status.set('Cancelling at the next step…');
+        this.status.set('Canceling at the next step…');
     }
 
     protected selectTab(tab: StoryDevTab): void {

@@ -10,9 +10,11 @@
  * What it reads (`readerFor`): the English pack's VALUES (`public/i18n/en.json`,
  * never a key), the text and the human-facing attributes of every component
  * template under `src/` (an `.html` file or an inline `template:`), the prose
- * string literals of the public wiki (`PROSE_SOURCES`), and every hand-written
- * Markdown file: docs, patch notes, READMEs, and `THIRD_PARTY_NOTICES.md`,
- * which the Credits screen is generated from.
+ * string literals of the public wiki and the Story Dev reader's script
+ * (`PROSE_SOURCES`), the values of the attribution ledger the wiki offers as a
+ * download (`JSON_PROSE`), and every hand-written Markdown file: docs, patch
+ * notes, READMEs, and `THIRD_PARTY_NOTICES.md`, which the Credits screen is
+ * generated from.
  *
  * What it does not read yet: code. Identifiers, comments, CSS classes, i18n
  * keys and the API's own fields (`catalogue_version`, `behaviour`, `judgement`
@@ -219,8 +221,18 @@ export function inlineTemplateRanges(text) {
  */
 const GENERATED = new Set(['AGENTS.md']);
 
-/** TypeScript whose string literals are player-facing prose: the public wiki's text. */
-const PROSE_SOURCES = new Set(['src/app/features/wiki/wiki.content.ts']);
+/**
+ * TypeScript whose string literals are prose a person reads: the public wiki's
+ * text, and the stage directions and scene notes the Story Dev reader shows.
+ */
+const PROSE_SOURCES = new Set([
+    'src/app/features/wiki/wiki.content.ts',
+    'src/app/shared/lib/story-dev/story-dev-catalog.ts',
+    'src/app/shared/lib/story-dev/story-script-catalog.ts',
+]);
+
+/** JSON whose string values are prose: the attribution ledger the wiki links as a download. */
+const JSON_PROSE = new Set(['public/asset-attribution/manual.json']);
 
 /**
  * The prose in a TypeScript file: every string literal with a space in it
@@ -283,7 +295,7 @@ export function readerFor(path) {
     const posix = path.split(sep).join('/');
     const name = posix.slice(posix.lastIndexOf('/') + 1);
     if (GENERATED.has(posix)) return undefined;
-    if (posix === 'public/i18n/en.json') return i18nValueRanges;
+    if (posix === 'public/i18n/en.json' || JSON_PROSE.has(posix)) return i18nValueRanges;
     if (posix.startsWith('src/') && name.endsWith('.html')) return templateRanges;
     if (PROSE_SOURCES.has(posix)) return stringLiteralRanges;
     if (posix.startsWith('src/') && name.endsWith('.ts') && !name.endsWith('.spec.ts')) return inlineTemplateRanges;

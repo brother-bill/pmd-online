@@ -95,7 +95,7 @@ export const WORLD_MAP_NODES: readonly WorldMapNodeDef[] = [
         label: 'above',
         emblemKey: 'the-sealed-coast',
         spur: [60, 66],
-        terrain: 'grey shore, a sealed door in the cliff',
+        terrain: 'gray shore, a sealed door in the cliff',
     },
     {
         id: 'the-spine-of-the-sky',
