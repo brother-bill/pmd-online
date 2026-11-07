@@ -161,13 +161,17 @@ export function formatTownTime(instant: Date, lang: string): string {
             .phase {
                 color: var(--dhud-text-dim);
             }
-            /* A touch landscape screen docks the HUD dock (the chat pill
+            /* A touch landscape screen docks the HUD dock (the chat panel
                first) in this same top-right corner (hud-dock.component.ts),
-               so the clock sits under it, by the reach the dock publishes.
-               That is screen px; over --ui-scale it is design px. */
+               so the clock stands LEFT of it, by the inline reach the dock
+               publishes. It used to sit under it, by the block reach, and
+               on a phone the chat panel (44px controls, a log that grows
+               with each line) pushed it down onto the deck's R (hub audit
+               2026-11-06). Beside the row, the panel's height is not the
+               clock's business. Screen px; over --ui-scale, design px. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 .hub-clock {
-                    top: calc(var(--hub-clock-edge) + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
+                    right: calc(var(--hub-clock-edge) + var(--hud-dock-inline-size, 0px) / var(--ui-scale, 1));
                 }
             }
         `,

@@ -1,0 +1,146 @@
+/**
+ * Where a bottom-docked panel may sit while the touch deck is showing: the
+ * story box (hub UI audit 2026-11-06, an iPhone held upright). The box was
+ * pinned to the bottom of the screen, on top of the stick and the face
+ * buttons, A included, which is the button that reads a line on. In
+ * landscape it ran across the translucent deck's corners and over START.
+ *
+ * `app-touch-controls` measures its controls (their real client rects, never
+ * the numbers its stylesheet is authored in) and `storyBandInsets` turns
+ * them into four insets from the viewport's edges, published on `:root` as
+ * `STORY_INSET_VARS`. styles.scss pads the story box's overlay wrapper by
+ * them, and the box caps its width and height to what is left.
+ *
+ * - **Portrait**: the deck is an opaque panel under the canvas, its
+ *   shoulder row (L, !, START, R) on top and the stick and face diamond
+ *   resting at the bottom, where thumbs are. The box goes in the band
+ *   between them, under the HUD dock (the chat bar) when there is room for
+ *   it there, otherwise under the shoulder row alone, covering the chat.
+ *   When the deck has no band at all (the café's portrait fill shrinks it
+ *   to its controls) the box goes over the canvas, above the shoulder row.
+ * - **Landscape**: the controls float in the corners and along the bottom
+ *   edge. The box keeps to the middle column, clear of the stick and L on
+ *   the left and the diamond and R on the right (the same inset each side,
+ *   so it stays centred), and sits above START and !.
+ *
+ * Every number is a CSS px in client coordinates, the page's own (screen
+ * space: the overlay wrapper is not zoomed).
+ */
+
+/** A client rect, `DOMRect`'s edges. */
+export interface DeckRect {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+}
+
+/** The deck's controls as laid out, one rect each; null when not drawn. */
+export interface TouchDeckControls {
+    readonly orientation: 'portrait' | 'landscape';
+    readonly viewport: { readonly width: number; readonly height: number };
+    readonly shoulderL: DeckRect | null;
+    readonly report: DeckRect | null;
+    readonly start: DeckRect | null;
+    readonly shoulderR: DeckRect | null;
+    /** The stick's base where it RESTS, not where a finger has planted it. */
+    readonly stick: DeckRect | null;
+    /** The face-button diamond (Y, X, B, A). */
+    readonly faces: DeckRect | null;
+}
+
+/** Distances from each viewport edge the panel must keep inside, px. */
+export interface StoryInsets {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+}
+
+/** The custom properties `StoryInsets` is published as, on `:root`. */
+export const STORY_INSET_VARS = {
+    top: '--pmd-story-inset-top',
+    right: '--pmd-story-inset-right',
+    bottom: '--pmd-story-inset-bottom',
+    left: '--pmd-story-inset-left',
+} as const satisfies Record<keyof StoryInsets, string>;
+
+export const TOUCH_DECK_BAND = {
+    /** Between the box and whatever it sits under or beside. */
+    gap: 8,
+    /**
+     * The shortest band, inset to inset, a box is put in: the compact box
+     * showing one line (~66px on a phone), plus what the pane adds around it
+     * inside the band, the 12px margin under it and the dialog container's
+     * 6px ring clearance above and below (24 design px, ~31 on a phone at
+     * its 1.3 magnification). A longer line grows the box to the band and
+     * scrolls past it, as the compact box does at its height cap; a band
+     * shorter than one line is not used, and the next placement is tried.
+     */
+    minBandHeight: 100,
+} as const;
+
+function present(rects: readonly (DeckRect | null | undefined)[]): DeckRect[] {
+    return rects.filter((r): r is DeckRect => !!r && r.right > r.left && r.bottom > r.top);
+}
+
+/**
+ * The insets for `deck`, or null when it draws nothing to keep clear of.
+ * `above`: other panels the box should sit under when there is room (the
+ * HUD dock, which in portrait hangs under the shoulder row).
+ */
+export function storyBandInsets(deck: TouchDeckControls, above: readonly (DeckRect | null)[] = []): StoryInsets | null {
+    const { width, height } = deck.viewport;
+    const { gap, minBandHeight } = TOUCH_DECK_BAND;
+    if (deck.orientation === 'landscape') {
+        const left = present([deck.shoulderL, deck.stick]);
+        const right = present([deck.shoulderR, deck.faces]);
+        const bottom = present([deck.report, deck.start]);
+        if (left.length + right.length + bottom.length === 0) return null;
+        const side = Math.max(
+            0,
+            ...left.map(r => r.right + gap),
+            ...right.map(r => width - r.left + gap),
+        );
+        const floor = Math.min(height, ...bottom.map(r => r.top));
+        // Under the HUD dock along the top, when it reaches into the column.
+        const ceiling = Math.max(
+            0,
+            ...present(above)
+                .filter(r => r.bottom < floor && r.right > side && r.left < width - side)
+                .map(r => r.bottom + gap),
+        );
+        return { top: ceiling, right: side, bottom: height - floor, left: side };
+    }
+    const row = present([deck.shoulderL, deck.report, deck.start, deck.shoulderR]);
+    const thumbs = present([deck.stick, deck.faces]);
+    if (row.length + thumbs.length === 0) return null;
+    const rowTop = Math.min(height, ...row.map(r => r.top));
+    const rowBottom = Math.max(0, ...row.map(r => r.bottom));
+    const floor = Math.min(height, ...thumbs.map(r => r.top));
+    const underRow = rowBottom + gap;
+    const underDock = Math.max(underRow, ...present(above).filter(r => r.top >= rowTop && r.bottom < floor).map(r => r.bottom + gap));
+    for (const top of [underDock, underRow]) {
+        if (floor - top >= minBandHeight) return { top, right: 0, bottom: height - floor, left: 0 };
+    }
+    // No band in the deck: over the canvas, above the shoulder row.
+    return { top: 0, right: 0, bottom: height - Math.min(rowTop, floor), left: 0 };
+}
+
+/** Write `insets` onto `root` (null clears them). Only what changed is written. */
+export function publishStoryInsets(root: HTMLElement, insets: StoryInsets | null): void {
+    for (const edge of Object.keys(STORY_INSET_VARS) as (keyof StoryInsets)[]) {
+        const name = STORY_INSET_VARS[edge];
+        const value = insets ? `${Math.ceil(insets[edge])}px` : '';
+        if (root.style.getPropertyValue(name) === value) continue;
+        if (value) root.style.setProperty(name, value);
+        else root.style.removeProperty(name);
+    }
+}
+
+/** The insets published on `root`, or null while none are (no deck on screen). */
+export function readStoryInsets(root: HTMLElement): StoryInsets | null {
+    const read = (edge: keyof StoryInsets) => parseFloat(root.style.getPropertyValue(STORY_INSET_VARS[edge]));
+    const insets = { top: read('top'), right: read('right'), bottom: read('bottom'), left: read('left') };
+    return Object.values(insets).every(Number.isFinite) ? insets : null;
+}

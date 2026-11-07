@@ -118,7 +118,7 @@
 /* Touch devices, landscape: the game aspect matches the device aspect, so
    filling the viewport fills it with CANVAS — no letterbox bands. The
    virtual controls float over the game (see touch-controls landscape
-   styles, extra-transparent). */
+   styles: a see-through fill and a paired outline). */
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
     #game-container {
         width: 100%;

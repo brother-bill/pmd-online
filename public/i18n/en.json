@@ -8806,7 +8806,9 @@
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
             "online": "Online",
-            "wiki": "Wiki"
+            "wiki": "Wiki",
+            "back": "Back",
+            "close": "Close"
         },
         "zosma": {
             "menu": "Zosma",

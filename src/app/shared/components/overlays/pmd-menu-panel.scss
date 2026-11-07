@@ -53,6 +53,74 @@
     pointer-events: auto;
 }
 
+/* The panel as a SHEET in the band under a portrait phone's canvas
+   (PmdBandSheetDirective puts it in the CDK overlay container; the hub menu
+   is the one that asks today). That is SCREEN space, a canvas sibling's
+   context: no transform magnifies it, so --ui-font-scale is set here to the
+   magnification itself (ui-scale.config.ts: font scale x geometric scale ==
+   --ui-magnification, and the geometric scale is 1), and every
+   calc(Npx * var(--ui-font-scale, 1)) above keeps meaning what it means in
+   design space. Floored at 1: nothing in a sheet draws under its authored
+   px.
+
+   The top edge is the canvas strip's height (100vw over the game's aspect,
+   the chat dock's recipe) plus the deck's L / START / R row, which stays
+   uncovered so START still closes the menu. The rows are 44px tap targets
+   (SC 2.5.5's size, real px because a finger is) and no text is under 14px,
+   the floor the audit asked for (hub UI audit 2026-11-06). The sheet
+   scrolls when a page is taller than the band (a 360x640 phone, the main
+   page with Skip).
+
+   The strong focus ring's two tokens (brand.config.json's game block, on
+   :root) divide by --ui-scale to stay 2.5 real px through design space's
+   transform. Nothing transforms a sheet, so there they came out at ~7px
+   and took the cursor rail's chevrons with them (the clearance they set
+   was half the button): restated here as what they mean in real px. */
+.ground-menu.sheet {
+    --ui-font-scale: max(1, var(--ui-magnification, 1));
+    --lib-game-ring-strong-width: 3px;
+    --lib-game-ring-strong-frame: 2px;
+    position: fixed;
+    top: calc(100vw / var(--pmd-game-aspect, 1.78) + var(--pmd-touch-shoulder-h, 64px));
+    right: 0;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    width: auto;
+    /* A tablet held upright: a 768px band does not need a 768px menu. */
+    max-width: 640px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+.ground-menu.sheet > * {
+    flex: none;
+}
+
+.ground-menu.sheet .menu-title {
+    font-size: calc(18px * var(--ui-font-scale, 1));
+}
+
+.ground-menu.sheet .menu-item {
+    box-sizing: border-box;
+    min-height: 44px;
+    font-size: calc(16px * var(--ui-font-scale, 1));
+}
+
+.ground-menu.sheet .capacity,
+.ground-menu.sheet .item-count {
+    font-size: calc(14px * var(--ui-font-scale, 1));
+}
+
+.ground-menu.sheet .menu-info {
+    font-size: calc(14px * var(--ui-font-scale, 1));
+    height: calc(4 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
 /* Base title row; the hub menu adds its flex layout locally */
 .menu-title {
     font-size: calc(16px * var(--ui-font-scale, 1));
