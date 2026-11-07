@@ -28,21 +28,31 @@ Rows: same LAN, cone NAT, symmetric NAT, UDP blocked (TURN over TCP),
 
 ## What a row asserts
 
-- **The pair ICE nominated, as both pages hold it** (`settledPairs`), is of
-  the row's expected type: direct (srflx/prflx at 203.0.113.x) over a cone
-  NAT, a relay end over a symmetric NAT, a TURN/TCP relay with UDP blocked.
-  That pair is the controlling page's selected pair, which it must have
-  nominated, and the same pair (ends swapped) among the controlled page's
-  nominated pairs whose checks succeeded (`iceReadouts`).
-- **Not each page's own selection.** The controlled page may go on sending
-  on another pair that passed its checks after the controlling page
-  nominated a better one. rtt-150 went red that way in singularity run
-  42256351626: B on srflx -> srflx while A still sent to B's relay, both
-  pages connected. When a page is sending on something other than the
-  agreed pair, the row's `[webrtc-matrix]` line says so
-  (`sending on: ...`).
+- **The pair the session uses** (`settledPairs`) is of the row's expected
+  type: direct (srflx/prflx at 203.0.113.x) over a cone NAT, host on one
+  LAN, a relay end over a symmetric NAT, a TURN/TCP relay with UDP blocked.
+  "Uses" means both pages send on it: each page's transport
+  `selectedCandidatePairId`, the two the same pair seen from both ends
+  (`mirrors`), on two reads a second apart. It is read again until it holds
+  or 15 s pass, because the first pair to pass its checks is selected at
+  once and Chromium moves to a better one when that one's checks pass.
+- **Not a nominated pair** (#1347 asserted on the controlling page's pair
+  and its nominated mirror): Chromium marks several pairs nominated, so a
+  nomination does not say what carries the traffic.
+- **Not one page's selection either.** In rtt-150 of singularity run
+  42256351626, B sent srflx -> srflx while A sent to B's relay, both pages
+  connected. Pages that are not on one pair fail the row and say so.
+- **On a red row, both pages' whole pair tables are logged**
+  (`[webrtc-matrix]` lines): each pair's state, whether it is nominated,
+  the bytes it sent and received, and which one the page sends on. That
+  tells a direct pair whose checks failed (the topology or the app) from one
+  that passed but was not chosen (Chromium's selection).
 - **The party works**: the players see each other and a Dojo seat taken on
   one screen shows on the other, which crosses the data channel.
+
+The summary's `state (failed)` line is the failure report's own heading
+(`reportState`), not a connection state: each page's connections are listed
+under it with their connection and ICE state.
 
 A row the app cannot pass today carries `knownGap` (`test.fail`). No row
 does today: `link-drop-cleanup` did until Trystero 0.26, whose shared peer

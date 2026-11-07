@@ -94,18 +94,25 @@ export interface SelectedPair {
     remote: CandidateReadout;
 }
 
+/** One candidate pair of a connection, with what its checks and traffic say. */
+export interface PairReadout extends SelectedPair {
+    /** `frozen`, `waiting`, `in-progress`, `succeeded` or `failed`. */
+    state: string;
+    nominated: boolean;
+    /** The pair the transport sends on now (`selectedCandidatePairId`). */
+    selected: boolean;
+    bytesSent: number;
+    bytesReceived: number;
+}
+
 /** One connected peer connection's ICE, as `getStats()` reports it. */
 export interface IceReadout {
-    /**
-     * `controlling` or `controlled`. The controlling side nominates the pair
-     * both sides settle on; the controlled side may keep sending on another
-     * pair that passed its checks until it has found the nominated one
-     * writable itself.
-     */
+    /** `controlling` or `controlled`: which page nominates. For the record only. */
     role: string;
+    /** The pair this page sends on now. */
     selected: SelectedPair;
-    /** The pairs nominated on this connection whose checks succeeded. */
-    nominated: SelectedPair[];
+    /** Every candidate pair of the transport, for a failure's report. */
+    pairs: PairReadout[];
 }
 
 /** An init script: remember every RTCPeerConnection that sets a local description. */
@@ -119,14 +126,15 @@ export function recordPeerConnections(): void {
 }
 
 /**
- * Each connected peer connection's ICE role, selected pair and nominated
+ * Each connected peer connection's ICE role, selected pair and candidate
  * pairs on this page. Needs `recordPeerConnections` in the page.
  */
 export const iceReadouts = (page: Page): Promise<IceReadout[]> =>
     page.evaluate(async () => {
         interface Side { type: string; address: string; port: number | null; relayProtocol: string | null }
         interface Pair { local: Side; remote: Side }
-        const out: { role: string; selected: Pair; nominated: Pair[] }[] = [];
+        interface Row extends Pair { state: string; nominated: boolean; selected: boolean; bytesSent: number; bytesReceived: number }
+        const out: { role: string; selected: Pair; pairs: Row[] }[] = [];
         for (const pc of ((window as any).__e2ePeerConnections ?? []) as RTCPeerConnection[]) {
             if (pc.connectionState !== 'connected') continue;
             const stats = [...(await pc.getStats()).values()] as any[];
@@ -144,9 +152,16 @@ export const iceReadouts = (page: Page): Promise<IceReadout[]> =>
             out.push({
                 role: String(transport.iceRole),
                 selected: pair(selected),
-                nominated: stats
-                    .filter(entry => entry.type === 'candidate-pair' && entry.transportId === transport.id && entry.nominated && entry.state === 'succeeded')
-                    .map(pair),
+                pairs: stats
+                    .filter(entry => entry.type === 'candidate-pair' && entry.transportId === transport.id)
+                    .map(entry => ({
+                        ...pair(entry),
+                        state: String(entry.state),
+                        nominated: entry.nominated === true,
+                        selected: entry.id === selected.id,
+                        bytesSent: Number(entry.bytesSent ?? 0),
+                        bytesReceived: Number(entry.bytesReceived ?? 0),
+                    })),
             });
         }
         return out;

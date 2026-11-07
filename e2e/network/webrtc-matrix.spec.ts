@@ -6,7 +6,7 @@ import { localSignalling, type LocalSignalling } from '../helpers/nostr-relay';
 import {
     iceReadouts, recordPeerConnections, type CandidateReadout, type IceReadout, type SelectedPair,
 } from '../helpers/turn-relay';
-import { Timeline, recordConnectionStates, reportErrors, reportState, type RowDiagnostics } from './diagnostics';
+import { Timeline, log, recordConnectionStates, reportErrors, reportState, type RowDiagnostics } from './diagnostics';
 import { startHttpBridge, type HttpBridge } from './http-bridge';
 import {
     HTTP_PROXY_PORT, PUBLIC_SERVICES_IP, Topology, requireNetworkLab,
@@ -17,10 +17,10 @@ import EN from '../../public/i18n/en.json';
 /**
  * The WebRTC network matrix (@network): two real browsers form a party
  * over each of a set of real network topologies, and the test asserts both
- * WHICH candidate pair ICE nominated (from `getStats()`, as both pages hold
- * it: `settledPairs`) and that the party then works: the two players see
- * each other and a Dojo seat taken on one screen appears on the other,
- * which crosses the data channel.
+ * WHICH candidate pair the session uses (from `getStats()`: the pair both
+ * pages send on, `settledPairs`) and that the party then works: the two
+ * players see each other and a Dojo seat taken on one screen appears on the
+ * other, which crosses the data channel.
  *
  * Nothing in the app or the browser is mocked. The topologies are Linux
  * network namespaces with veths, bridges, nftables NAT and `tc netem`
@@ -281,77 +281,84 @@ async function readIce(player: Player): Promise<IceReadout> {
 }
 
 /**
- * Whether two pages' readouts name the same candidate. A srflx or relay
- * candidate reads the same on both pages. A host candidate is a prflx on the
- * far page, at its NAT's mapping when there is one, so the two cannot be
+ * Whether two pages' readouts name the same candidate. A relay candidate,
+ * or a srflx one through a NAT that keeps its mapping, reads the same on
+ * both pages. A host or srflx candidate is a prflx on the far page when the
+ * far page learned it from a check, at whatever mapping its NAT gave that
+ * destination (a symmetric NAT gives each its own port), so those cannot be
  * compared and match. Otherwise the port decides, and the address too when
  * both pages report it (an mDNS host's is withheld).
  */
 function sameCandidate(x: CandidateReadout, y: CandidateReadout): boolean {
     const types = [x.type, y.type];
-    if (types.includes('host') && types.includes('prflx')) return true;
+    if (types.includes('prflx') && (types.includes('host') || types.includes('srflx'))) return true;
     const known = (address: string) => address !== '' && address !== '(withheld)';
     return x.port !== null && x.port === y.port && (!known(x.address) || !known(y.address) || x.address === y.address);
 }
 
-const samePair = (pair: SelectedPair, other: SelectedPair) =>
-    sameCandidate(pair.local, other.local) && sameCandidate(pair.remote, other.remote);
-
 /** The same pair seen from the other page: its two ends swapped. */
-const mirrors = (pair: SelectedPair, other: SelectedPair) => samePair(pair, { local: other.remote, remote: other.local });
+const mirrors = (pair: SelectedPair, other: SelectedPair) =>
+    sameCandidate(pair.local, other.remote) && sameCandidate(pair.remote, other.local);
 
-interface Agreement {
-    /** The pair ICE nominated, as A and as B hold it. */
-    agreed: [SelectedPair, SelectedPair];
-    /** What each page is sending on right now. */
-    selected: [SelectedPair, SelectedPair];
+/** The pages' selections, [A, B]. */
+type Selections = [SelectedPair, SelectedPair];
+
+const sameSelections = (x: Selections, y: Selections) =>
+    describe(x[0]) === describe(y[0]) && describe(x[1]) === describe(y[1]);
+
+/** Two reads of the pair in use, this far apart, before it counts as settled. */
+const SETTLE_READ_MS = 1_000;
+
+function pairTable(name: string, ice: IceReadout): string[] {
+    const end = (c: CandidateReadout) => `${c.type}${c.relayProtocol ? `/${c.relayProtocol}` : ''} ${c.address}:${c.port ?? '?'}`;
+    return [
+        `${name} (${ice.role}) sends on ${describe(ice.selected)}; its candidate pairs:`,
+        ...ice.pairs.map(pair => `${name}:   ${pair.selected ? '*' : ' '} ${end(pair.local)} -> ${end(pair.remote)} `
+            + `${pair.state}${pair.nominated ? ', nominated' : ''}, sent ${pair.bytesSent} B, received ${pair.bytesReceived} B`),
+    ];
 }
 
 /**
- * The pair both pages agree on. The controlling side nominates its selected
- * pair; the controlled side holds that same pair among its nominated ones
- * once its own checks on it pass. Until it switches to it, the controlled
- * side may go on sending on another pair that passed its checks, so its own
- * selection is not what ICE chose: rtt-150 in run 42256351626 went red with
- * B on srflx -> srflx (A's mapping) while A still sent to B's relay, both
- * pages connected, when its expectation was held to each page's selection.
- */
-async function agreedPairs(a: Player, b: Player): Promise<Agreement> {
-    const sides = [{ player: a, ice: await readIce(a) }, { player: b, ice: await readIce(b) }];
-    const selected: [SelectedPair, SelectedPair] = [sides[0].ice.selected, sides[1].ice.selected];
-    const roles = `A ${sides[0].ice.role}, B ${sides[1].ice.role}`;
-    const controlling = sides.filter(side => side.ice.role === 'controlling');
-    expect(controlling, `exactly one page is ICE-controlling (${roles})`).toHaveLength(1);
-    const lead = controlling[0];
-    const follower = sides.find(side => side !== lead)!;
-    const nominated = lead.ice.selected;
-    expect(lead.ice.nominated.some(pair => samePair(pair, nominated)),
-        `${lead.player.name} (controlling) has not nominated its selected pair ${describe(nominated)}`).toBe(true);
-    const held = follower.ice.nominated.find(pair => mirrors(pair, nominated));
-    expect(held, `${follower.player.name} holds no nominated pair matching ${lead.player.name}'s ${describe(nominated)} `
-        + `(nominated there: ${follower.ice.nominated.map(describe).join('; ') || 'none'})`).toBeDefined();
-    return { agreed: lead === sides[0] ? [nominated, held!] : [held!, nominated], selected };
-}
-
-/**
- * The pair ICE settles on. The first pair to pass its checks is selected
- * at once, and Chromium switches to a better one when that one's checks
- * pass (a TURN/TCP pair can win the first race on a busy host while the
- * srflx checks are still in flight), so the row's expectation is held to
- * the nominated pair as both pages hold it (`agreedPairs`) within the
- * expect timeout. The settled pair is logged, and each page's own
- * selection when it is not that pair.
+ * The pair the session uses, held to the row's expectation. Each page
+ * sends on its transport's selected pair, and the row needs the two pages
+ * on the SAME pair, seen from both ends (`mirrors`), on two reads
+ * `SETTLE_READ_MS` apart, and that pair of the row's type, within the expect
+ * timeout. Not a nominated pair: Chromium marks several pairs nominated, and
+ * a relay pair that won the first race can be among them while the pages
+ * send elsewhere (run 42391798804, after #1347 asserted on one). Not one
+ * page's selection either: a page can send on a pair the other is not using
+ * (rtt-150, run 42256351626: B on srflx -> srflx while A sent to B's relay).
+ *
+ * The first selection to pass its checks wins at once, and Chromium moves
+ * to a better pair when that one's checks pass (a TURN/TCP pair can win the
+ * first race on a busy host), so the expectation is read again until it
+ * holds or the timeout ends. When it ends, both pages' whole pair tables
+ * are logged: what each sent on, and what each pair's checks and bytes said.
  */
 async function settledPairs(a: Player, b: Player, row: Row): Promise<void> {
-    let settled: Agreement | null = null;
-    await expect(async () => {
-        settled = await agreedPairs(a, b);
-        row.expectPair(...settled.agreed);
-    }).toPass({ timeout: 15_000 });
-    const { agreed, selected } = settled!;
-    const line = (pairs: SelectedPair[]) => `A ${describe(pairs[0])}; B ${describe(pairs[1])}`;
-    const note = line(agreed) === line(selected) ? line(agreed) : `${line(agreed)} (sending on: ${line(selected)})`;
-    console.log(`[webrtc-matrix] ${test.info().title.split(':')[0]}: ${note}`);
+    const rowName = test.info().title.split(':')[0];
+    let first: Selections | null = null;
+    let previous: Selections | null = null;
+    let last: [IceReadout, IceReadout] | null = null;
+    try {
+        await expect(async () => {
+            last = [await readIce(a), await readIce(b)];
+            const now: Selections = [last[0].selected, last[1].selected];
+            first ??= now;
+            const before = previous;
+            previous = now;
+            expect(mirrors(now[0], now[1]), `A and B are not sending on one pair: A ${describe(now[0])}; B ${describe(now[1])}`).toBe(true);
+            expect(before !== null && sameSelections(before, now), `A and B's pair has not held for ${SETTLE_READ_MS / 1000}s`).toBe(true);
+            row.expectPair(...now);
+        }).toPass({ timeout: 15_000, intervals: [SETTLE_READ_MS] });
+    } catch (error) {
+        if (last) for (const line of [...pairTable('A', last[0]), ...pairTable('B', last[1])]) log(rowName, line);
+        throw error;
+    }
+    const line = (pairs: Selections) => `A ${describe(pairs[0])}; B ${describe(pairs[1])}`;
+    const settled = previous!;
+    const note = sameSelections(first!, settled) ? line(settled) : `${line(settled)} (first selected: ${line(first!)})`;
+    log(rowName, note);
     test.info().annotations.push({ type: 'ice-pair', description: note });
 }
 
