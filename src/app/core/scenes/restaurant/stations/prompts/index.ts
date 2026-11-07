@@ -11,6 +11,7 @@ import type { PromptVerb, StationPrompt } from './prompt-model';
 import { boardNotches, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
 import type { StoveBands } from './prompt-model';
 import { KITCHEN_TEXT_PX } from '../../kitchen-text';
+import { CAFE_SURFACE_LIFT } from '../../../../../shared/config/restaurant/cafe-furniture';
 import { DONENESS_LOOKS } from '../../../../../shared/config/restaurant/doneness-look';
 
 export { boardNotches, platedBandWord, stationPrompt, stoveArcs, stoveBands } from './prompt-model';
@@ -42,6 +43,8 @@ export type { StationPrompt, StoveArcs, StoveBands } from './prompt-model';
  */
 
 const PX = ROOM_CELL_PX;
+/** A station block's top stands this far above its cell (a counter is 16×20). */
+const TOP_RISE = 4;
 const UI_DEPTH = DISTRICT_DEPTHS.stationLabel - 1;
 const RING_R = 7;
 
@@ -193,7 +196,7 @@ export class StationPrompts {
         if (prompt.notches) parts.push(`${prompt.notches.done}/${prompt.notches.need}`);
         const { x } = this.centre(input.target);
         // Above the station's name label (the stations view's, on the cell's top edge, one label tall).
-        const top = Math.floor(input.target / this.ctx.grid.w) * PX - 1 - KITCHEN_TEXT_PX.label;
+        const top = Math.floor(input.target / this.ctx.grid.w) * PX - TOP_RISE - 1 - KITCHEN_TEXT_PX.label;
         this.label
             .setText(parts.join(' '))
             .setColor(prompt.mark ? MARK_COLOUR[prompt.mark] : '#ffffff')
@@ -205,9 +208,10 @@ export class StationPrompts {
         return verbGlyph(this.ctx, verb);
     }
 
+    /** The middle of the station block's top, where its token and ring are (`CAFE_SURFACE_LIFT`). */
     private centre(c: number): { x: number; y: number } {
         const w = this.ctx.grid.w;
-        return { x: (c % w) * PX + PX / 2, y: Math.floor(c / w) * PX + PX / 2 };
+        return { x: (c % w) * PX + PX / 2, y: Math.floor(c / w) * PX + PX / 2 - CAFE_SURFACE_LIFT };
     }
 
     destroy(): void {

@@ -3061,6 +3061,32 @@ export class TestApiService {
             },
 
             /**
+             * Walk into the café again in another layout (`diner`, `open`,
+             * `split`, `terrace`) — the lobby, no service — for a probe that
+             * looks at every room (`RestaurantScene.debugEnterLayout`). False
+             * outside the café, mid-service or for an unknown layout.
+             */
+            restaurantRoom: (blueprintId: string) => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugEnterLayout?: (id: string) => boolean;
+                };
+                return scene?.debugEnterLayout?.(blueprintId) ?? false;
+            },
+
+            /**
+             * The café's camera (`room/cafe-camera.ts`): `room` (the whole
+             * room between the HUD's bars) or `close` (a phone: following the
+             * chef), its zoom and how many CSS px an art pixel draws at. Null
+             * outside the café.
+             */
+            restaurantCamera: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    debugCafeCamera?: () => unknown;
+                };
+                return scene?.debugCafeCamera?.() ?? null;
+            },
+
+            /**
              * Let the crew bot cook this client's chef (`KitchenAutopilot`):
              * every service from now on, the running one included, until
              * `restaurantBot(false)`. In a party, turn it on on EVERY client

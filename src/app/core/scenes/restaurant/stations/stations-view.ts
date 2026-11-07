@@ -22,13 +22,24 @@ import { stationTag, stationTagKey } from './station-tags';
 import { whereItGoes } from './where-it-goes';
 import type { StationTag } from './station-tags';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
-import { CAFE_VESSEL_ART } from '../../../../shared/config/restaurant/cafe-furniture';
+import {
+    CAFE_ATLAS,
+    CAFE_CRATE_ICON,
+    CAFE_STEAM_FPS,
+    CAFE_STEAM_FRAMES,
+    CAFE_SURFACE_LIFT,
+    CAFE_VESSEL_ART,
+} from '../../../../shared/config/restaurant/cafe-furniture';
+import type { CafeFrame } from '../../../../shared/config/restaurant/cafe-furniture';
+import { playCafeLoop } from '../room/cafe-anim';
 
 /**
  * Every station, drawn from the machine's state (doc 45 §2.2, §4.5, §6.3).
  *
- * The room stands each station on a counter block (`cafe-furniture.ts`)
- * with its appliance drawn on top (`station-art.ts`); this layer prints the
+ * The room draws each station in the café art (`cafe-furniture.ts`,
+ * `room/room-art.ts`) — a counter block with its appliance on top, or a
+ * block of its own — and everything a station holds stands on that block's
+ * TOP (`CAFE_SURFACE_LIFT` above the cell's middle); this layer prints the
  * station's always-on tag on the block's front ("Pan", "Board", "Plates" —
  * `station-tags.ts`, R23), and then, once a frame, what every station HOLDS
  * and how far along it is:
@@ -88,6 +99,8 @@ const TAG_LIT = '#ffd54f';
 const FOOD_TEXTURE_PX = 32;
 /** A token sits this far above the depth of the row it is on (above the static block). */
 const ON_ROW = 0.001;
+/** How far a station block's top stands above its own cell (a counter is 16×20: 4 px). */
+const TOP_RISE = 4;
 
 const COLOURS = {
     flame: 0xff8a2a,
@@ -149,6 +162,9 @@ export class StationsView {
     private bonkCell = -1;
     private bonkUntil = 0;
     private lastReach = -1;
+    /** Steam wisps over cooking pots, reused frame to frame. */
+    private readonly steamPool: Phaser.GameObjects.Sprite[] = [];
+    private steamUsed = 0;
 
     constructor(private readonly ctx: KitchenLayerContext) {
         const { scene } = ctx;
@@ -220,10 +236,12 @@ export class StationsView {
         if (this.crateIcons.has(station.c) || station.crate === '') return;
         const texture = itemTexture(station.crate);
         if (!texture || !this.ctx.scene.textures.exists(texture)) return;
-        const { x, y } = this.centre(station.c);
+        // In the crate's open top (the approved `crate_empty`, 16×18).
+        const { x } = this.centre(station.c);
+        const bottom = (Math.floor(station.c / this.ctx.grid.w) + 1) * PX;
         const icon = this.ctx.scene.add
-            .image(x, y - 1, texture)
-            .setDisplaySize(12, 12)
+            .image(x, bottom - CAFE_CRATE_ICON.rise, texture)
+            .setDisplaySize(CAFE_CRATE_ICON.size, CAFE_CRATE_ICON.size)
             .setDepth(this.rowDepth(station.c) + ON_ROW);
         this.crateIcons.set(station.c, icon);
     }
@@ -243,6 +261,7 @@ export class StationsView {
         this.images.begin();
         this.counts.begin();
         this.glyphs.begin();
+        this.steamUsed = 0;
 
         const grid = this.ctx.grid;
         const lit = new Set(whereItGoes(state, grid, this.ctx.self));
@@ -257,12 +276,15 @@ export class StationsView {
         this.images.end();
         this.counts.end();
         this.glyphs.end();
+        for (let i = this.steamUsed; i < this.steamPool.length; i++) {
+            if (this.steamPool[i].visible) this.steamPool[i].setVisible(false);
+        }
     }
 
     private drawStation(state: KitchenState, station: StationDef, at: number): void {
         const cell = state.cells[at];
         if (!cell) return;
-        const { x, y } = this.centre(station.c);
+        const { x, y } = this.surface(station.c);
         const depth = this.rowDepth(station.c) + ON_ROW;
         const g = this.rowGraphics(station.c);
         switch (station.kind) {
@@ -331,6 +353,8 @@ export class StationsView {
         const stage = vesselStage(state, vessel);
         if (stage === 'cooking' || stage === 'done' || stage === 'warning') this.drawFlame(g, x, y + 6, state.tick);
         this.drawToken(state, vessel, x, y, 12, depth, g);
+        // Steam off a pot while it cooks (the concept's missing animation).
+        if (vessel.kind === 'pot' && (stage === 'cooking' || stage === 'done')) this.steam(x, y - 9, depth);
         // The ring — cooking, the done window, the warning — is R13's `prompts/` (§16.2).
         switch (stage) {
             case 'cooking':
@@ -400,16 +424,17 @@ export class StationsView {
             this.ui.lineStyle(1, COLOURS.target, 0.95);
             this.corners(x, y);
             const at = grid.stationAt[target];
+            // Over the block's top, which stands `TOP_RISE` above its cell.
             this.nameLabel
                 .setText(this.stationName(state, grid.stations[at], at))
-                .setPosition(x + PX / 2, y - 1)
+                .setPosition(x + PX / 2, y - TOP_RISE - 1)
                 .setVisible(true);
         } else {
             this.nameLabel.setVisible(false);
         }
 
         if (now < this.bonkUntil && this.bonkCell >= 0) {
-            const { x, y } = this.centre(this.bonkCell);
+            const { x, y } = this.surface(this.bonkCell);
             this.ui.lineStyle(2, COLOURS.bonk, 1);
             this.ui.lineBetween(x - 4, y - 4, x + 4, y + 4).lineBetween(x + 4, y - 4, x - 4, y + 4);
         }
@@ -435,7 +460,7 @@ export class StationsView {
             this.corners(x, y);
             if (c === target) continue;
             const cx = x + PX / 2;
-            const tip = y - 2 + bob;
+            const tip = y - TOP_RISE - 2 + bob;
             this.ui.fillStyle(COLOURS.goesEdge, 1).fillTriangle(cx - 4, tip - 5, cx + 4, tip - 5, cx, tip + 0.5);
             this.ui.fillStyle(COLOURS.goes, 1).fillTriangle(cx - 3, tip - 4.5, cx + 3, tip - 4.5, cx, tip - 0.5);
         }
@@ -443,7 +468,7 @@ export class StationsView {
 
     /** The immediate answer to a press, before the machine has had its say (§3.5). */
     private playReach(cell: number): void {
-        const { x, y } = this.centre(cell);
+        const { x, y } = this.surface(cell);
         const ring = this.ctx.scene.add.circle(x, y, 4).setStrokeStyle(1.5, COLOURS.target, 1).setDepth(UI_DEPTH);
         if (this.ctx.reducedMotion) {
             this.ctx.scene.time.delayedCall(150, () => ring.destroy());
@@ -554,7 +579,9 @@ export class StationsView {
             case 'pan': {
                 const burnt = item.burnt === true;
                 const filled = (item.contents ?? []).length > 0;
-                if (item.kind === 'pot') {
+                if (item.kind === 'pot' && !burnt && this.drawCafeVessel(CAFE_VESSEL_ART.pot, x, y, depth)) {
+                    // The approved copper stock pot; what is in it shows as pips over its rim.
+                } else if (item.kind === 'pot') {
                     // Side on and copper: ears, a rim, a deep body.
                     g.fillStyle(COLOURS.potEar, 1).fillRect(x - 7.5, y - 2, 2.5, 2).fillRect(x + 5, y - 2, 2.5, 2);
                     g.fillStyle(burnt ? COLOURS.char : COLOURS.pot, 1).fillRoundedRect(x - 5, y - 3, 10, 8, 2);
@@ -655,24 +682,29 @@ export class StationsView {
         g.fillStyle(fallbackColour(item.itemId), 1).fillCircle(x, y, size * 0.35);
     }
 
-    private drawCafeVessel(
-        art: { texture: string; w: number; h: number },
-        x: number,
-        y: number,
-        depth: number,
-    ): boolean {
-        if (!this.ctx.scene.textures.exists(art.texture)) return false;
-        this.images.takeSized(art.texture, x, y, art.w, art.h, depth + 0.0001);
+    /** A café vessel or plate from the atlas, at its own size; false while the atlas is not in. */
+    private drawCafeVessel(art: CafeFrame, x: number, y: number, depth: number): boolean {
+        if (!this.ctx.scene.textures.exists(CAFE_ATLAS.key)) return false;
+        this.images.takeSized(CAFE_ATLAS.key, x, y, art.w, art.h, depth + 0.0001, 0.5, 0.5, art.frame);
         return true;
     }
 
-    private drawCafePlate(
-        art: { texture: string; w: number; h: number },
-        x: number,
-        y: number,
-        depth: number,
-    ): boolean {
+    private drawCafePlate(art: CafeFrame, x: number, y: number, depth: number): boolean {
         return this.drawCafeVessel(art, x, y, depth);
+    }
+
+    /** One wisp of steam, looping, pooled like the tokens. */
+    private steam(x: number, y: number, depth: number): void {
+        if (!this.ctx.scene.textures.exists(CAFE_ATLAS.key)) return;
+        let sprite = this.steamPool[this.steamUsed];
+        if (!sprite) {
+            sprite = this.ctx.scene.add.sprite(x, y, CAFE_ATLAS.key, CAFE_STEAM_FRAMES[0]);
+            playCafeLoop(this.ctx.scene, sprite, CAFE_STEAM_FRAMES, CAFE_STEAM_FPS, this.steamPool.length);
+            this.steamPool.push(sprite);
+        }
+        this.steamUsed += 1;
+        sprite.setPosition(x, y).setVisible(true);
+        if (sprite.depth !== depth + 0.0004) sprite.setDepth(depth + 0.0004);
     }
 
     private drawPlate(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number): void {
@@ -687,16 +719,10 @@ export class StationsView {
         count: number,
         depth?: number,
     ): void {
-        if (depth !== undefined && this.ctx.scene.textures.exists(CAFE_VESSEL_ART.plateDirty.texture)) {
+        if (depth !== undefined && this.ctx.scene.textures.exists(CAFE_ATLAS.key)) {
+            const art = CAFE_VESSEL_ART.plateDirty;
             for (let i = 0; i < Math.min(count, 4); i++) {
-                this.images.takeSized(
-                    CAFE_VESSEL_ART.plateDirty.texture,
-                    x,
-                    y + 2 - i * 1.5,
-                    CAFE_VESSEL_ART.plateDirty.w,
-                    CAFE_VESSEL_ART.plateDirty.h,
-                    depth + 0.0001 + i * 0.00001,
-                );
+                this.images.takeSized(CAFE_ATLAS.key, x, y + 2 - i * 1.5, art.w, art.h, depth + 0.0001 + i * 0.00001, 0.5, 0.5, art.frame);
             }
             return;
         }
@@ -760,6 +786,12 @@ export class StationsView {
         return { x: (c % w) * PX + PX / 2, y: Math.floor(c / w) * PX + PX / 2 };
     }
 
+    /** The middle of a station block's TOP, where what it holds stands. */
+    private surface(c: number): { x: number; y: number } {
+        const { x, y } = this.centre(c);
+        return { x, y: y - CAFE_SURFACE_LIFT };
+    }
+
     /** A station's contents sort with the row it stands on — its bottom edge is its feet. */
     private rowDepth(c: number): number {
         return districtPropDepth((Math.floor(c / this.ctx.grid.w) + 1) * PX);
@@ -789,5 +821,7 @@ export class StationsView {
         this.images.destroy();
         this.counts.destroy();
         this.glyphs.destroy();
+        for (const sprite of this.steamPool) sprite.destroy();
+        this.steamPool.length = 0;
     }
 }

@@ -1,5 +1,7 @@
 import { BALANCE } from '../../../../config/balance.config';
-import { dishIngredients, getDish, ingredientName, isCookedStep } from '../../../../config/recipes.config';
+import { dishIngredients, dishTexture, getDish, ingredientName, isCookedStep } from '../../../../config/recipes.config';
+import { getItemDef } from '../../../../config/item-registry';
+import { CAFE_UI_PATH } from '../../../../config/restaurant/cafe-furniture';
 import type { DishDef, IngredientStep } from '../../../../config/recipes.config';
 import { dayOf, isCooked, patienceStage } from '../../../../lib/kitchen/kitchen-machine';
 import type { KitchenItem, KitchenState } from '../../../../lib/kitchen/kitchen-machine';
@@ -36,6 +38,8 @@ export interface RestaurantHudFeed {
      * the grace. Either way it cooks again when the doors next open.
      */
     watching?: 'spectator' | 'parked';
+    /** The solo pause is there to open (§12): the HUD shows its menu button. */
+    pausable?: boolean;
     /** A party's link to the host (doc 45 §3.4) — the sync chip. Absent solo. */
     sync?: HudSyncFeed;
 }
@@ -103,6 +107,8 @@ export interface HudTicket {
     id: number;
     table: number;
     dish: HudText;
+    /** The dish's picture, a CDN path (`hudDishIcon`); null for a dish with none. */
+    icon: string | null;
     /** A timed dish: the doneness ordered. Absent for any other dish. */
     done?: HudDoneness;
     /** What goes in it. */
@@ -126,6 +132,50 @@ export interface HudChefChip {
     host: boolean;
     parked: boolean;
     held: HudText | null;
+    /** What they hold, as a picture (a CDN path, `hudHeldIcon`); null for empty hands. */
+    heldIcon: string | null;
+}
+
+/**
+ * The café HUD's pixel icons (the approved concept's `hud_icon_*`, and the
+ * three the art build drew to finish the set), by the station they stand for.
+ */
+export const HUD_STAGE_ICONS: Readonly<Record<HudStage, string>> = {
+    crate: `${CAFE_UI_PATH}/hud_icon_crate.png`,
+    board: `${CAFE_UI_PATH}/hud_icon_knife.png`,
+    pot: `${CAFE_UI_PATH}/hud_icon_pot.png`,
+    pan: `${CAFE_UI_PATH}/hud_icon_pan.png`,
+    press: `${CAFE_UI_PATH}/hud_icon_press.png`,
+    plate: `${CAFE_UI_PATH}/hud_icon_plate.png`,
+    table: `${CAFE_UI_PATH}/hud_icon_table.png`,
+};
+
+/** A dish's picture: its `Dish_*` item art, or for a dish the kitchen paints (steak, hotcakes) the art build's own. */
+export function hudDishIcon(dish: DishDef): string {
+    const texture = dishTexture(dish);
+    return texture ? `item/${texture}.png` : `${CAFE_UI_PATH}/dish_${dish.id}.png`;
+}
+
+/** What a chef holds, as a picture: the ingredient's item art, a vessel or plate icon, or the dish it has become. */
+export function hudHeldIcon(state: KitchenState, id: number): string | null {
+    const item = state.items[id];
+    if (!item) return null;
+    switch (item.kind) {
+        case 'ing': {
+            const texture = getItemDef(item.itemId ?? '')?.texture;
+            return texture ? `item/${texture}.png` : null;
+        }
+        case 'dirty':
+            return `${CAFE_UI_PATH}/plate_dirty.png`;
+        case 'plate':
+            return HUD_STAGE_ICONS.plate;
+        case 'pot':
+            return HUD_STAGE_ICONS.pot;
+        case 'pan':
+            return `${CAFE_UI_PATH}/vessel_pan.png`;
+        default:
+            return null;
+    }
 }
 
 /** Run upgrades whose effect has no room fixture, kept visible in the service chip row. */
@@ -332,6 +382,7 @@ export function hudTickets(state: KitchenState, tables: readonly number[]): HudT
                     id: order.id,
                     table: tables.indexOf(order.table) + 1,
                     dish: { key: dish?.nameKey ?? order.dish },
+                    icon: dish ? hudDishIcon(dish) : null,
                     ...(done ? { done } : {}),
                     steps: dish ? ingredientSteps(state, dish) : [],
                     chain,
@@ -377,6 +428,7 @@ export function hudChefs(feed: RestaurantHudFeed): HudChefChip[] {
         host: index === feed.host,
         parked: chef.parked,
         held: chef.held >= 0 ? heldText(feed.state, chef.held) : null,
+        heldIcon: chef.held >= 0 ? hudHeldIcon(feed.state, chef.held) : null,
     }));
 }
 

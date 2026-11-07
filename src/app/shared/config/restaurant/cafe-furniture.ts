@@ -1,158 +1,136 @@
 import type { CellKind } from './blueprints';
 
 /**
- * What each café cell is drawn WITH (doc 45 §4.2, R21): a real object sheet
- * from the home catalogue (`furniture-registry.ts` — `objects/<Name>.png`,
- * the same art the home editor places), never a primitive.
+ * What each café cell is drawn WITH (doc 45 §4.2): the owner-approved café
+ * set (2026-11-06, `docs/design/cafe-art/`), one atlas on the CDN built by
+ * `pnpm run build:cafe-art`. Every piece is native 16 px a cell, the room's
+ * own `ROOM_CELL_PX`, so nothing is drawn at anything but its own size.
  *
- * The home object dump has no kitchen in it — no range, board, basin, rack,
- * press, bin, pass, pot or pan (R23 looked through all 93 sheets). So every
- * kitchen station stands on the COUNTER block it is built into and remains
- * marked `standIn` here. Published `Cafe_*` station sheets and the stove's
- * animated strip are separate art for the restaurant renderer; the primitive
- * in `stations/` is their load-time fallback, plus its always-on tag
- * ("Board", "Pan") on the block's front.
+ * Anchoring is `placed-props.ts`'s: a piece stands centred on its cell with
+ * its FEET on the cell's bottom edge, and any extra height overhangs upward
+ * (a counter's 4 px of top, a stove's pipe). Nothing in a run is wider than
+ * its cell; only the dining table (19 px) tucks over the stools beside it.
  *
- * The `standIn` rows retain the counter fallback for sheets that have not
- * landed. They are not home-furniture placeholders: the separate station art
- * table below binds a published `Cafe_*` sheet without adding an unrelated
- * item to the home catalogue.
- *
- * Kinds with no row (the radio, the mop) are drawn by their own layers;
- * walls, floor and the aisle are the room's autotiled tiles.
+ * Until the atlas is in (a first visit, an offline CDN) the room draws the
+ * flat stand-ins `restaurant.scene.ts` keeps, and the stations their
+ * primitives (`stations/station-art.ts`).
  */
-export interface CafeFurnitureArt {
-    /** `FURNITURE_REGISTRY` id; its `baseTexture` is the sheet. */
-    furniture: string;
-    /**
-     * Drawn size in world px, centred on the cell with its feet on the
-     * cell's bottom edge (`placed-props.ts`'s anchoring): taller art
-     * overhangs upward, and the tables' extra width tucks over their seats.
-     */
-    w: number;
-    h: number;
-    /** Not the piece's own art: a counter block with the appliance drawn on it by `stations/` (#688). */
-    standIn?: true;
-}
 
-/** A published kitchen sheet, drawn in the café's world-pixel space. */
-export interface CafeObjectArt {
-    /** Exact key in `objects/manifest.json`, including its suffix. */
-    texture: string;
-    /** Display size, independent of the sheet's authored canvas. */
+/** The atlas: texture key and CDN paths (`feature/cafe/<version>/`). */
+export const CAFE_ATLAS = {
+    key: 'cafe-art-v1',
+    image: 'feature/cafe/v1/cafe-art.png',
+    json: 'feature/cafe/v1/cafe-art.json',
+} as const;
+
+/** The HUD's frames and icons, as single images for the DOM (`ui/<name>.png`). */
+export const CAFE_UI_PATH = 'feature/cafe/v1/ui';
+
+export type CafeCounterVariant = 'left' | 'middle' | 'right' | 'single';
+
+/** One atlas frame and its size in world px (the art's own: 1 art px = 1 world px). */
+export interface CafeFrame {
+    frame: string;
     w: number;
     h: number;
 }
 
-export type CafeCounterVariant = 'left' | 'middle' | 'right';
+/**
+ * Cell kinds built into the counter run: plain counters, the two upgrade
+ * slots, and the stations that are a counter with an appliance standing on
+ * it (`CAFE_COUNTER_ITEMS`). They join as ONE piece of joinery — a finished
+ * left end, middles, a finished right end — and the appliance stands on top.
+ * The stove, sink, pass and hatch are blocks of their own and break a run.
+ */
+export const CAFE_COUNTER_RUN: ReadonlySet<CellKind> = new Set<CellKind>([
+    'counter',
+    'stoveSlot',
+    'boardSlot',
+    'board',
+    'rack',
+    'press',
+    'bell',
+]);
 
-/** A one-cell piece drawn in its own cell. */
-const CELL = { w: 16, h: 16 } as const;
-/** The counter block: counters, and every kitchen station built into the counter run. */
-const COUNTER = { furniture: 'block_blank', ...CELL } as const;
-
-export const CAFE_FURNITURE: Readonly<Partial<Record<CellKind, CafeFurnitureArt>>> = {
-    // Reviewed doc-42 sheets; retain the café's existing cell geometry.
-    table: { furniture: 'table', w: 24, h: 24 },
-    seat: { furniture: 'chair_wood', w: 16, h: 24 },
-    crate: { furniture: 'crate', ...CELL },
-    counter: COUNTER,
-    // A counter until the upgrade is installed (the grid resolves it in a service).
-    stoveSlot: COUNTER,
-    boardSlot: COUNTER,
-    door: { furniture: 'tile_shop', ...CELL },
-    // The kitchen: a counter block each, the appliance drawn on it (#688).
-    stove: { ...COUNTER, standIn: true },
-    board: { ...COUNTER, standIn: true },
-    sink: { ...COUNTER, standIn: true },
-    rack: { ...COUNTER, standIn: true },
-    press: { ...COUNTER, standIn: true },
-    bin: { ...COUNTER, standIn: true },
-    pass: { ...COUNTER, standIn: true },
-    hatch: { ...COUNTER, standIn: true },
-    bell: { ...COUNTER, standIn: true },
+export const CAFE_COUNTER_ART: Readonly<Record<CafeCounterVariant, CafeFrame>> = {
+    left: { frame: 'counter_left', w: 16, h: 20 },
+    middle: { frame: 'counter_middle', w: 16, h: 20 },
+    right: { frame: 'counter_right', w: 16, h: 20 },
+    single: { frame: 'counter_single', w: 16, h: 20 },
 };
 
 /**
- * The painted kitchen pieces are station art, not home-furniture rows. A
- * station still stands on the catalogue counter block, but these sheets own
- * what the player sees on that block once they have loaded.
+ * What stands on a counter-run station, feet `CAFE_COUNTER_ITEM_RISE` px up
+ * the block (on its top, just behind the front edge — measured off the
+ * approved `station_*` composites, where every item sits there).
  */
-export const CAFE_STATION_ART: Readonly<Partial<Record<CellKind, CafeObjectArt>>> = {
-    board: { texture: 'Cafe_Chopping_Board.None', w: 16, h: 16 },
-    sink: { texture: 'Cafe_Sink.None', w: 32, h: 16 },
-    rack: { texture: 'Cafe_Drying_Rack.None', w: 16, h: 16 },
-    press: { texture: 'Cafe_Juice_Press.None', w: 16, h: 32 },
-    bin: { texture: 'Cafe_Bin.None', w: 16, h: 16 },
-    pass: { texture: 'Cafe_Serving_Pass.None', w: 32, h: 16 },
+export const CAFE_COUNTER_ITEMS: Readonly<Partial<Record<CellKind, CafeFrame>>> = {
+    board: { frame: 'item_board', w: 16, h: 11 },
+    rack: { frame: 'item_rack', w: 16, h: 14 },
+    press: { frame: 'item_press', w: 15, h: 19 },
+    bell: { frame: 'item_bell', w: 14, h: 13 },
 };
+
+/** How far above the cell's bottom edge a counter item's feet stand. */
+export const CAFE_COUNTER_ITEM_RISE = 10;
 
 /**
- * Station art that is an ANIMATED `objects/` strip (doc 30 §3.2). Apart from
- * `CAFE_STATION_ART` because it loads apart: a strip is an atlas through
- * `SheetLoaderService`, played at its `ANIMATED_OBJECTS` rate, and a plain
- * `load.image` of it would paint every frame side by side on one counter.
- *
- * The stove is the home catalogue's `stove` sheet at the café's 2/3 scale
- * (48² authored, 32² drawn): its chimney stands a cell above the station and
- * its body overhangs the neighbouring cells, as the sink's does.
+ * The counter top's middle, px above the cell's centre: where whatever a
+ * counter-run station, a stove or the pass holds is drawn (the block is
+ * 16×20 — an 11 px top over a 9 px front — so its top's middle is 6 px
+ * above the middle of the cell it stands in).
  */
-export const CAFE_STATION_STRIPS: Readonly<Partial<Record<CellKind, CafeObjectArt>>> = {
-    stove: { texture: 'Stove_Iron.4', w: 32, h: 32 },
+export const CAFE_SURFACE_LIFT = 6;
+
+/** Pieces of their own, one per cell kind. */
+export const CAFE_PIECES: Readonly<Partial<Record<CellKind, CafeFrame>>> = {
+    stove: { frame: 'station_stove', w: 16, h: 28 },
+    sink: { frame: 'station_sink', w: 16, h: 23 },
+    pass: { frame: 'station_pass', w: 16, h: 20 },
+    hatch: { frame: 'station_hatch', w: 16, h: 26 },
+    bin: { frame: 'station_bin', w: 12, h: 14 },
+    crate: { frame: 'crate_empty', w: 16, h: 18 },
+    radio: { frame: 'station_radio', w: 16, h: 20 },
+    mop: { frame: 'station_mop', w: 16, h: 24 },
+    table: { frame: 'table_flower', w: 19, h: 20 },
+    seat: { frame: 'stool', w: 12, h: 14 },
+    door: { frame: 'door_mat', w: 16, h: 16 },
 };
 
-/** Every animated café strip the scene may load, kept beside the binding. */
-export const CAFE_STRIP_TEXTURES: readonly string[] = [
-    ...new Set(Object.values(CAFE_STATION_STRIPS).map(art => art!.texture)),
-];
+/** The stove's ember flicker: `station_stove`, then the two the build drew. */
+export const CAFE_STOVE_FRAMES: readonly string[] = ['station_stove', 'station_stove_1', 'station_stove_2'];
+export const CAFE_STOVE_FPS = 4;
 
-/** Counter tiles and vessel/plate art used by the restaurant renderer. */
-export const CAFE_COUNTER_ART: Readonly<Record<CafeCounterVariant, CafeObjectArt>> = {
-    left: { texture: 'Cafe_Counter_Left.None', w: 16, h: 16 },
-    middle: { texture: 'Cafe_Counter_Middle.None', w: 16, h: 16 },
-    right: { texture: 'Cafe_Counter_Right.None', w: 16, h: 16 },
-};
+/** Steam off a pot while it cooks, three frames rising. */
+export const CAFE_STEAM_FRAMES: readonly string[] = ['steam_0', 'steam_1', 'steam_2'];
+export const CAFE_STEAM_FPS = 5;
+
+/** The open top of a crate, where its ingredient's icon sits: centre px above the cell's bottom. */
+export const CAFE_CRATE_ICON = { rise: 12, size: 11 } as const;
 
 export const CAFE_VESSEL_ART = {
-    pan: { texture: 'Cafe_Pan.None', w: 12, h: 12 },
-    plateClean: { texture: 'Cafe_Plate_Clean.None', w: 12, h: 12 },
-    plateDirty: { texture: 'Cafe_Plate_Dirty.None', w: 11, h: 11 },
-    plateStack: { texture: 'Cafe_Plate_Stack.None', w: 12, h: 12 },
-} as const satisfies Readonly<Record<string, CafeObjectArt>>;
+    pot: { frame: 'vessel_pot', w: 13, h: 11 },
+    pan: { frame: 'vessel_pan', w: 11, h: 9 },
+    plateClean: { frame: 'plate_clean', w: 14, h: 13 },
+    plateDirty: { frame: 'plate_dirty', w: 14, h: 13 },
+    plateStack: { frame: 'plate_stack', w: 14, h: 17 },
+} as const satisfies Readonly<Record<string, CafeFrame>>;
 
-/** Every static café sheet this scene may queue, kept beside the bindings. */
-export const CAFE_ART_TEXTURES: readonly string[] = [
-    ...new Set([
-        ...Object.values(CAFE_STATION_ART).map(art => art!.texture),
-        ...Object.values(CAFE_COUNTER_ART).map(art => art.texture),
-        ...Object.values(CAFE_VESSEL_ART).map(art => art.texture),
-    ]),
-];
-
-/** Cell kinds that sit on the counter run and use a left/middle/right tile. */
-function isCounterCell(kind: CellKind | undefined): boolean {
-    return CAFE_FURNITURE[kind ?? 'wall']?.furniture === COUNTER.furniture;
-}
+/** The lobby's chef's table (two cells) and the records board's plaque. */
+export const CAFE_CHEF_TABLE: CafeFrame = { frame: 'chef_table', w: 32, h: 18 };
+export const CAFE_RECORDS_PLAQUE: CafeFrame = { frame: 'records_plaque', w: 12, h: 14 };
+export const CAFE_PLANT: CafeFrame = { frame: 'plant', w: 18, h: 23 };
 
 /**
- * Pick the end variant for a counter cell. Layouts are authored as runs, so
- * an interior cell gets the seamless middle tile and each exposed end gets
- * its finished side. An isolated counter uses the middle tile as the only
- * published variant without two finished ends.
+ * The counter-run piece for a cell, or undefined for a cell outside the run.
+ * Layouts are authored as horizontal runs, so an interior cell is a middle,
+ * each exposed end its finished side, and a lone counter the single block.
  */
-export function cafeCounterArt(
-    kinds: readonly CellKind[],
-    cell: number,
-    width: number,
-): CafeObjectArt | undefined {
-    if (!isCounterCell(kinds[cell])) return undefined;
-    const left = cell > 0 && cell % width > 0 && isCounterCell(kinds[cell - 1]);
-    const right = cell + 1 < kinds.length && cell % width < width - 1 && isCounterCell(kinds[cell + 1]);
-    const variant: CafeCounterVariant = !left && right ? 'left' : left && !right ? 'right' : 'middle';
+export function cafeCounterArt(kinds: readonly CellKind[], cell: number, width: number): CafeFrame | undefined {
+    if (!CAFE_COUNTER_RUN.has(kinds[cell])) return undefined;
+    const x = cell % width;
+    const left = x > 0 && CAFE_COUNTER_RUN.has(kinds[cell - 1]);
+    const right = x < width - 1 && CAFE_COUNTER_RUN.has(kinds[cell + 1]);
+    const variant: CafeCounterVariant = left && right ? 'middle' : left ? 'right' : right ? 'left' : 'single';
     return CAFE_COUNTER_ART[variant];
 }
-
-/** Every furniture id the café draws — what the scene loads. */
-export const CAFE_FURNITURE_IDS: readonly string[] = [
-    ...new Set(Object.values(CAFE_FURNITURE).map(art => art!.furniture)),
-];
