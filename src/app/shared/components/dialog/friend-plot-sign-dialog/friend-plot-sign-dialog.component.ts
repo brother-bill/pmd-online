@@ -143,7 +143,7 @@ type SignView =
             font-size: calc(12px * var(--ui-font-scale, 1));
             line-height: 1.3;
         }
-        .minor { color: rgba(255, 255, 255, 0.72); font-size: calc(11px * var(--ui-font-scale, 1)); }
+        .minor { color: rgba(255, 255, 255, 0.72); font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); }
         .action {
             display: block;
             margin: 4px 0;
@@ -155,7 +155,7 @@ type SignView =
         .notice {
             margin: 4px 0 0;
             min-height: calc(13px * var(--ui-font-scale, 1));
-            font-size: calc(11px * var(--ui-font-scale, 1));
+            font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             line-height: 1.2;
             color: var(--pmd-info);
         }

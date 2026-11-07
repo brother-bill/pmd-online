@@ -537,7 +537,7 @@ import {
 
             .nav-hint {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
             }
 
@@ -635,9 +635,10 @@ import {
                capitals fill about 0.6 of it, so at the row's size the name
                stood half again as tall as English and Español. 0.8em brings
                it to their height. (font-size-adjust cannot do it: Chromium
-               does not apply it to a system fallback font.) */
+               does not apply it to a system fallback font.) On a phone the
+               text floor holds it at 12px, a little over their height. */
             .language-option:lang(ja) .language-name {
-                font-size: 0.8em;
+                font-size: max(var(--ui-text-floor, 0px), 0.8em);
             }
 
             /* Longer words: as many equal columns as fit, at least two. */
@@ -647,12 +648,12 @@ import {
 
             /* Hints hold the 12px phone floor: the pane's zoom drops toward 1
                on a narrow phone, and 10px of design type read at 10.8px on a
-               360px screen. --ui-real-px is one screen px in the pane, so
-               the floor is 12 real px; on desktop the zoom is larger and
-               10px wins, as before. */
+               360px screen. --ui-text-floor is 12 real px on a phone-sized
+               screen and 0 elsewhere (styles.scss "Phone floors"), so on
+               desktop 10px wins, as before. */
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(calc(10px * var(--ui-font-scale, 1)), calc(12 * var(--ui-real-px, 0px)));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
@@ -699,7 +700,7 @@ import {
                role already names the account section's notice line. */
             .language-pending {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(calc(10px * var(--ui-font-scale, 1)), calc(12 * var(--ui-real-px, 0px)));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 

@@ -177,22 +177,22 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 padding: 0 4px;
                 border: 1px solid rgba(255, 255, 255, 0.4);
                 border-radius: 3px;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .marker {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.85;
             }
 
             .where {
                 margin: 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .invite-status {
                 margin: 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 color: var(--pmd-info);
             }
 

@@ -114,7 +114,7 @@ export const moveCategoryKey = (category: MoveDetails['category']): string =>
         `
             :host {
                 display: block;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 

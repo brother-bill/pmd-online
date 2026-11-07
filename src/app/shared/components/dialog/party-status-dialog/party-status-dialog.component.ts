@@ -252,7 +252,7 @@ let nextDialogId = 0;
             }
 
             .note {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.75;
             }
 
@@ -369,13 +369,13 @@ let nextDialogId = 0;
             }
 
             .you {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 color: white;
                 opacity: 0.8;
             }
 
             .host {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 color: white;
             }
 
@@ -388,7 +388,7 @@ let nextDialogId = 0;
             .conditions,
             .link {
                 margin: 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .detail .seal {

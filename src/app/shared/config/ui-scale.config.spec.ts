@@ -22,6 +22,8 @@ import {
     UI_SCALE_PREF_STEP,
     UI_SCALE_PREF_STEPS,
     UI_SCALE_VARS,
+    UI_TEXT_FLOOR_PX,
+    UI_TOUCH_TARGET_PX,
     ICON_GRID_PORTRAIT_PX,
     ICON_GRID_PORTRAIT_UPSCALE,
     clampUiScalePref,
@@ -1706,6 +1708,125 @@ describe('UI chrome sizing — text scales, chrome does not balloon', () => {
                 `--ui-icon-grid-min: max( var(--ui-icon-cell), calc(${art} * var(--ui-real-px) + 2 * var(--lib-game-ring-clearance)) );`,
             );
         });
+    });
+});
+
+describe('UI phone floors — a finger\'s target and the smallest text, in a pane (hub audit 2026-11-06)', () => {
+    /** styles.scss without its comments, on one line, so a rule reads as one string. */
+    const css = read('src/styles.scss')
+        .replace(/\/\/[^\n]*/g, '')
+        .replace(/\s+/g, ' ');
+
+    it('raises --ui-target-min to a finger in a pane on a coarse pointer, and leaves the mouse at 24', () => {
+        expect(css).toContain(
+            '@media (pointer: coarse) { .pmd-dialog-pane, app-full-view { ' +
+                `--ui-target-min: calc(${UI_TOUCH_TARGET_PX} * var(--ui-real-px)); ` +
+                '--lib-game-btn-touch-target: var(--ui-target-min); ' +
+                '--lib-game-range-min-height: var(--ui-target-min); ' +
+                '--lib-game-scroll-strip-arrow-width: max(1.75em, var(--ui-target-min)); }',
+        );
+        // The context default is still SC 2.5.8's, so a mouse sees no change.
+        expect(css).toContain('--ui-target-min: calc(24 * var(--ui-real-px));');
+    });
+
+    it('turns ngx-ui\'s button floor and the text floor off outside the panes', () => {
+        // Design space and the siblings are sized to their own box; neither
+        // floor is theirs (the audit measured dialogs).
+        expect(css).toContain(':root, .overlay-wrapper { --lib-game-btn-touch-target: 0px; --ui-text-floor: 0px; }');
+    });
+
+    it('floors pane text on a phone-sized screen, by the one phone query', () => {
+        expect(css).toContain(
+            `@media ${UI_PHONE_LAYOUT_QUERY} { .pmd-dialog-pane, app-full-view { ` +
+                `--ui-text-floor: calc(${UI_TEXT_FLOOR_PX} * var(--ui-real-px)); } }`,
+        );
+    });
+
+    it('floors the native controls a pane holds besides the game\'s own', () => {
+        // Text fields and selects beside the native-control rule they extend,
+        // at its weight and after it, or they would lose to it.
+        const native = css.indexOf("input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { line-height: 1.4;");
+        const touch = css.indexOf('min-height: max(calc(1.4em + 10px), var(--ui-target-min));');
+        expect(native).toBeGreaterThan(-1);
+        expect(touch).toBeGreaterThan(native);
+        expect(css).toMatch(/:where\(\.pmd-dialog-pane, app-full-view\) :where\(summary\) \{ min-height: var\(--ui-target-min\);/);
+        expect(css).toMatch(/:where\(label:has\(input\[type='checkbox'\], input\[type='radio'\], \+ input\[type='checkbox'\], \+ input\[type='radio'\]\)\) \{ min-width: var\(--ui-target-min\); min-height: var\(--ui-target-min\);/);
+    });
+
+    it('states the game button\'s min-height as a length, which the touch floor\'s max() can compare', () => {
+        // `max(0, 44px)` is invalid CSS: a bare 0 there dropped the floor
+        // from every button while the tokens all looked right.
+        expect(read('src/generated-colors.scss')).toContain("'--lib-game-btn-min-height': 0px,");
+        expect(JSON.parse(read('src/brand.config.json')).game.button.minHeight).toBe('0px');
+    });
+
+    it('needs no floor for text authored at 12px and up, from a 360px phone', () => {
+        // The sweep below floors what is under 12 authored px; 12 itself
+        // draws 12.96 at a 360px phone's pane zoom, and more on any wider one.
+        expect(12 * uiMagnificationFloor(360)).toBeGreaterThanOrEqual(UI_TEXT_FLOOR_PX);
+    });
+
+    /**
+     * Every component that renders inside a dialog pane or the full view:
+     * the dialogs, the shared pieces they are built from, and the overlays
+     * a pane or the full view hosts. A new dialog under `dialog/` is swept
+     * without being listed.
+     */
+    const PANE_STYLE_ROOTS = [
+        'src/app/shared/components/dialog',
+        'src/app/shared/components/cursor-list',
+        'src/app/shared/components/menu',
+        'src/app/shared/components/input-glyph',
+        'src/app/shared/components/item-icon',
+        'src/app/shared/components/type-chip',
+        'src/app/shared/components/type-icon',
+        'src/app/shared/components/move-details',
+        'src/app/shared/components/rank-badge',
+        'src/app/shared/components/region-icon',
+        'src/app/shared/components/registered-seal',
+        'src/app/shared/components/species-art-note',
+        'src/app/shared/components/pokemon-icon',
+        'src/app/shared/components/restaurant-lobby',
+        'src/app/shared/components/scrollbar',
+        'src/app/shared/components/overlays/pond',
+        'src/app/shared/components/overlays/full-view',
+        'src/app/shared/components/overlays/restaurant/day-card',
+        'src/app/shared/components/overlays/restaurant/planning',
+        'src/app/shared/components/overlays/restaurant/spinda-shop',
+        'src/app/shared/components/overlays/restaurant/title',
+    ];
+
+    /** A font size that draws under the floor at a phone's pane zoom unless floored. */
+    const underFloor = (value: string) => {
+        const px = /^calc\((\d+(?:\.\d+)?)px \* var\(--ui-font-scale, 1\)\)$/.exec(value) ?? /^(\d+(?:\.\d+)?)px$/.exec(value);
+        if (px) return Number(px[1]) < 12;
+        if (/^0?\.\d+em$/.test(value)) return true;
+        // The tab strip's size is an adopter's token (the Wares counter sets 11px).
+        return value.startsWith('var(--pmd-tab-font-size,');
+    };
+
+    it('floors every small font size in a pane stylesheet at --ui-text-floor', () => {
+        const files = PANE_STYLE_ROOTS.flatMap(root =>
+            readdirSync(join(APP_ROOT, root), { recursive: true })
+                .map(String)
+                .filter(name => /\.(ts|scss)$/.test(name) && !name.endsWith('.spec.ts'))
+                .map(name => join(root, name)),
+        );
+        expect(files.length, 'pane stylesheets found').toBeGreaterThan(100);
+        const offenders: string[] = [];
+        let floored = 0;
+        for (const file of files) {
+            for (const [, value] of read(file).matchAll(/(?<![-\w])font-size:\s*([^;{}]+);/g)) {
+                const size = value.trim();
+                if (size.startsWith('max(var(--ui-text-floor, 0px), ')) {
+                    floored++;
+                    continue;
+                }
+                if (underFloor(size)) offenders.push(`${file}: font-size: ${size}`);
+            }
+        }
+        expect(offenders, 'wrap it: max(var(--ui-text-floor, 0px), <size>)').toEqual([]);
+        expect(floored, 'the sweep found the floored sizes').toBeGreaterThan(250);
     });
 });
 

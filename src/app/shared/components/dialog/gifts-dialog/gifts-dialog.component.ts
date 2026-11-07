@@ -231,7 +231,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
 
             .hint {
                 margin: 8px 0 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.8;
             }
 
@@ -279,7 +279,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
                 padding: 0 6px;
                 border: 1px solid rgba(255, 255, 255, 0.5);
                 border-radius: 8px;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.5;
             }
 
@@ -324,7 +324,7 @@ const EMPTY_DRAFT: ReplyDraft = { text: '', error: null, sent: false };
             .reply-error,
             .reply-sent {
                 margin: 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.45;
             }
 

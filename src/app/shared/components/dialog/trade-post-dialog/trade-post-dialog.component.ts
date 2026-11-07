@@ -216,6 +216,7 @@ function resolveItemId(text: string): string {
                             <th scope="col" [attr.aria-sort]="ariaSort(columnSort)">
                                 <button
                                     type="button"
+                                    libGameBtn variant="ghost"
                                     class="sort"
                                     [attr.aria-label]="
                                         t('story.market.sort.action', {
@@ -726,14 +727,14 @@ function resolveItemId(text: string): string {
                 display: flex;
                 gap: 4px;
                 align-items: center;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .control select,
             .control input,
             .price-form input {
                 font: inherit;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 background: rgba(255, 255, 255, 0.1);
                 color: inherit;
                 border: 1px solid rgba(255, 255, 255, 0.35);
@@ -744,7 +745,7 @@ function resolveItemId(text: string): string {
             .grid {
                 width: 100%;
                 border-collapse: collapse;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .grid th,
@@ -759,13 +760,13 @@ function resolveItemId(text: string): string {
                 text-align: right;
             }
 
+            /* A ghost game button: no fill or edge at rest, the lib's hover
+               and focus, and a finger's target on a touch screen. */
             .sort {
-                background: none;
-                border: none;
                 color: inherit;
                 font: inherit;
+                border-width: 0;
                 padding: 6px;
-                cursor: pointer;
                 text-decoration: underline dotted;
             }
 
@@ -849,7 +850,7 @@ function resolveItemId(text: string): string {
             }
 
             .pane .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 padding: 6px 10px;
                 white-space: nowrap;
@@ -867,7 +868,7 @@ function resolveItemId(text: string): string {
             .detail,
             .hint,
             .page-label {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -884,7 +885,7 @@ function resolveItemId(text: string): string {
 
             .note {
                 margin: 0 0 6px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
                 line-height: 1.4;
             }
@@ -915,7 +916,7 @@ function resolveItemId(text: string): string {
 
             .muted {
                 opacity: 0.7;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             .footer {
@@ -928,18 +929,18 @@ function resolveItemId(text: string): string {
             .notice {
                 margin: 0;
                 min-height: calc(14px * var(--ui-font-scale, 1));
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
             .delayed {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold-bright, #ffd54f);
             }
 
             .action {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
             }
 

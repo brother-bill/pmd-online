@@ -386,6 +386,88 @@ app-full-view {
     @include brand.declare-tokens();
 }
 
+// ── Phone floors: a finger's target, a phone's smallest text ───────────────
+//
+// The hub audit of 2026-11-06 (360x640 and 390x844, every station): a pane
+// zooms by its magnification, which a phone floors at 0.96-1.3
+// (uiMagnificationFloor), so the shared primitives came out a cursor's size
+// under a finger (tabs 27px tall, an Accept button 43x26, the rail's chevron
+// 26px square) and secondary text at 7.6-11.9px (a shop's price tags at 9.7,
+// the register's LEAD tag at 7.6). Both floors are stated once, here, in real
+// px divided by the zoom like --ui-target-min, and only in the contexts that
+// need them: a dialog pane and the full view. Design space (the HUD) and the
+// canvas siblings keep their own sizing; the HUD dock's chat has its own
+// text floor (--pmd-hud-text-floor, above), and the rest is laid out to the
+// box it has.
+//
+//   --ui-target-min     on a COARSE pointer, 44 CSS px (UI_TOUCH_TARGET_PX)
+//                       instead of 24: every control that already floors at
+//                       it (tabs, the rail's chevrons, the dialog's X, a
+//                       casino chip, ngx-ui's info tip, the icon-grid cells'
+//                       min sizes) gets a finger's target with no change of
+//                       its own. A mouse keeps 24, so a dense desktop layout
+//                       is untouched. The same block floors ngx-ui's range
+//                       and, below, a summary and a checkbox's or radio's
+//                       label; text fields and selects are floored beside
+//                       the native-control rule further down.
+//   --lib-game-btn-touch-target  ngx-ui's coarse-pointer floor on every game
+//                       button (_game-button.scss "Touch"): the same 44 in a
+//                       pane, 0 (off) in design space and on the siblings.
+//   --ui-text-floor     on a PHONE-SIZED screen (UI_PHONE_LAYOUT_QUERY), 12
+//                       CSS px (UI_TEXT_FLOOR_PX); 0 everywhere else, so a
+//                       desktop is untouched. A pane's small text floors
+//                       against it: `max(var(--ui-text-floor, 0px),
+//                       calc(10px * var(--ui-font-scale, 1)))`.
+//
+// The owner's trade, noted in the audit: bigger text and targets mean more
+// scrolling in the dense dialogs. ui-scale.config.spec.ts holds every pane
+// stylesheet's small font sizes to the floor; e2e/tests/ui-scale-probe.spec.ts
+// opens every station at 360x640 on a touch screen and measures both. The
+// guideline, for a new dialog: docs/ui-accessibility.md, "Phone floors".
+:root,
+.overlay-wrapper {
+    --lib-game-btn-touch-target: 0px;
+    --ui-text-floor: 0px;
+}
+
+@media (pointer: coarse) {
+    .pmd-dialog-pane,
+    app-full-view {
+        --ui-target-min: calc(44 * var(--ui-real-px));
+        --lib-game-btn-touch-target: var(--ui-target-min);
+        --lib-game-range-min-height: var(--ui-target-min);
+        // ngx-ui's scroll strip sizes its paging arrows itself (min-width 0,
+        // 1.75em wide: 30px on a 360px phone), past the button floor. Its
+        // width token takes the floor instead; the em resolves on the arrow.
+        --lib-game-scroll-strip-arrow-width: max(1.75em, var(--ui-target-min));
+    }
+
+    // A disclosure's summary ("Table rules") is a target too. Zero
+    // specificity, like the ring clearance, so a component that sized one on
+    // purpose still wins. Text fields and selects are floored beside the
+    // native-control rule below, which they would otherwise lose to.
+    :where(.pmd-dialog-pane, app-full-view) :where(summary) {
+        min-height: var(--ui-target-min);
+        align-content: center;
+    }
+
+    // A checkbox or radio is tapped through its label (the box itself is a
+    // 1.1em glyph): the label that wraps it, or the one right before it.
+    :where(.pmd-dialog-pane, app-full-view)
+        :where(label:has(input[type='checkbox'], input[type='radio'], + input[type='checkbox'], + input[type='radio'])) {
+        min-width: var(--ui-target-min);
+        min-height: var(--ui-target-min);
+        align-content: center;
+    }
+}
+
+@media (max-height: 500px), (max-width: 500px) {
+    .pmd-dialog-pane,
+    app-full-view {
+        --ui-text-floor: calc(12 * var(--ui-real-px));
+    }
+}
+
 // The one dialog heading. 23 dialogs write `<h2 class="title" pmdDialogHeader>`
 // verbatim (the frame's own `title` input covers the plain case; these are the
 // ones whose header slot also holds tabs, money rows or a subtitle), so the
@@ -581,6 +663,8 @@ app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
 // (the row menu's and hover card's rule) and every other length in em.
 lib-info-tip {
     --lib-info-tip-glyph-color: var(--pmd-info);
+    // The "i" is a letter the player reads: the phone text floor holds it.
+    --lib-info-tip-glyph-font-size: max(var(--ui-text-floor, 0px), 0.8em);
 }
 
 .lib-info-tip-overlay {
@@ -772,6 +856,17 @@ select,
 textarea {
     line-height: 1.4;
     min-height: calc(1.4em + 10px);
+}
+
+// …and a finger's target in a pane on a touch screen ("Phone floors" above):
+// the same selectors at the same weight, later, so this wins over the floor
+// it extends. A checkbox or radio is not here: its <label> is the target.
+@media (pointer: coarse) {
+    :where(.pmd-dialog-pane, app-full-view) input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    :where(.pmd-dialog-pane, app-full-view) select,
+    :where(.pmd-dialog-pane, app-full-view) textarea {
+        min-height: max(calc(1.4em + 10px), var(--ui-target-min));
+    }
 }
 
 // Native select popups (owner, 2026-10-21, Kangaskhan's "Show" filter: "the

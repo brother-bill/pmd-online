@@ -106,13 +106,13 @@ type Step = 'member' | 'page' | 'move' | 'forget';
 
             .hint {
                 margin: 0 0 10px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.8;
             }
 
             .notice {
                 margin: 8px 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold);
             }
 
@@ -125,7 +125,7 @@ type Step = 'member' | 'page' | 'move' | 'forget';
                 align-items: center;
                 justify-content: space-between;
                 gap: 12px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .purse {

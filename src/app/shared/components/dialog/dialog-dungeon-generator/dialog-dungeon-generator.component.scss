@@ -83,7 +83,7 @@
 
         .coordinates {
             position: absolute;
-            font-size: 6px;
+            font-size: max(var(--ui-text-floor, 0px), 6px);
             color: rgba(255, 255, 255, 0.5);
             pointer-events: none;
             z-index: 1;

@@ -123,7 +123,7 @@ export interface LevelSyncData {
 
             .bout {
                 margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
             }
 
@@ -136,7 +136,7 @@ export interface LevelSyncData {
 
             .lede {
                 margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
             }
 
@@ -174,7 +174,7 @@ export interface LevelSyncData {
             }
 
             .row-detail {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.8;
             }
 

@@ -237,7 +237,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .blurb,
             .hint {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
@@ -279,7 +279,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .team-text,
             .seat-state {
                 opacity: 0.75;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 margin-left: 4px;
             }
 
@@ -298,7 +298,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             .rules dt {
                 opacity: 0.75;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .rules dd {
@@ -306,13 +306,13 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
 
             .lib-game-btn.tiny {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px;
             }
 
             .tickets {
                 margin: 4px 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .start {
@@ -326,7 +326,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .notice {
                 margin: 0;
                 min-height: calc(14px * var(--ui-font-scale, 1));
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
         `,

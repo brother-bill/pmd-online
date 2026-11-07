@@ -224,7 +224,7 @@ interface CastNames {
             color: var(--pmd-warn);
         }
         .tag {
-            font-size: 11px;
+            font-size: max(var(--ui-text-floor, 0px), 11px);
             color: var(--pmd-info);
             border: 1px solid currentColor;
             border-radius: 3px;

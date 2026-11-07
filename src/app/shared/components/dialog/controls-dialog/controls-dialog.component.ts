@@ -218,7 +218,7 @@ interface ControlsSection {
 
             .hint {
                 margin: 0 0 10px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.85;
             }
@@ -272,7 +272,7 @@ interface ControlsSection {
                 display: flex;
                 flex-wrap: wrap;
                 column-gap: 12px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.85;
             }
@@ -295,7 +295,7 @@ interface ControlsSection {
 
             .notice {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
