@@ -260,7 +260,6 @@ const FLAT_FILL: Readonly<Record<string, number>> = {
     station_hatch: 0xd85848,
     station_bin: 0x805020,
     station_radio: 0xa87038,
-    station_mop: 0x98a8b8,
     crate: 0x805020,
     table: 0xf0d898,
     stool: 0xa83830,
@@ -833,6 +832,8 @@ export class RestaurantScene extends DistrictScene {
 
     /** A piece's flat stand-in while the café atlas is still loading (or never came). */
     private drawFlatPiece(g: Phaser.GameObjects.Graphics, piece: RoomPiece): void {
+        // The plaster row's bunting, windows and menu and the door's posts are detail, not footprint.
+        if (piece.band === 'decor') return;
         const fill = FLAT_FILL[piece.frame.replace(/_\d+$/, '')] ?? FLAT_FILL[piece.frame.split('_')[0]];
         if (!fill) return;
         const x = piece.x - piece.w * piece.originX;
