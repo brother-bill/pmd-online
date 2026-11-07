@@ -762,6 +762,29 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(box().compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
+    it('lifts the portrait detail pane by the rows a short page leaves empty (hub UI audit 2026-11-06)', async () => {
+        const unused = () =>
+            pane().querySelector<HTMLElement>('.detail')!.style.getPropertyValue('--pmd-box-unused-rows');
+        // Beside the box, the pane is never moved.
+        expect(unused()).toBe('0');
+        media.set(PORTRAIT_DETAIL_QUERY, true);
+        tick();
+        // The Registered tab holds one Pokémon, so its page is the party's
+        // row and one more cell: most of the measured window is empty, and
+        // the pane comes up by exactly those rows.
+        const tabs = [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        tabs[0].focus();
+        tabs[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        await settle();
+        const rendered = boxRows().length;
+        expect(rendered).toBeLessThan(BALANCE.iconGridRows);
+        expect(unused()).toBe(String(BALANCE.iconGridRows - rendered));
+        // Back beside the box (the phone rotated): no lift.
+        media.set(PORTRAIT_DETAIL_QUERY, false);
+        tick();
+        expect(unused()).toBe('0');
+    });
+
     it('hangs the hover card on the box, off the same cursor as the pane', () => {
         // The card itself (timers, the top layer) is fenced in the directive's
         // own spec and storage's; what this dialog owes it is the detail.

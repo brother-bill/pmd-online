@@ -42,6 +42,7 @@ type Side = 'buy' | 'sell' | 'trade';
             [selected]="tab()"
             (selectedChange)="pick($event)"
             [orientation]="vertical() ? 'vertical' : 'horizontal'"
+            [overflow]="overflow()"
             ariaLabel="Counters" />
         <div
             class="panel"
@@ -61,6 +62,7 @@ class HostComponent {
     ];
     readonly tab = signal<Side>('buy');
     readonly vertical = signal(false);
+    readonly overflow = signal<'wrap' | 'scroll'>('wrap');
     readonly picks: Side[] = [];
 
     pick(next: Side): void {
@@ -309,6 +311,49 @@ describe('PmdTabStripComponent', () => {
         expect(tab.gridTemplateColumns).toContain('minmax(0, max-content)');
         expect(tab.justifyContent).toBe('center');
         expect(tab.alignItems).toBe('start');
+    });
+
+    it('overflow="scroll": the one tablist in ngx-ui\'s scroll strip, its keys unchanged (hub UI audit 2026-11-06)', async () => {
+        const host = fixture.nativeElement as HTMLElement;
+        // Wrapping is the default: no scroller at all.
+        expect(host.querySelector('lib-game-scroll-strip')).toBeNull();
+        fixture.componentInstance.overflow.set('scroll');
+        await settle();
+        const scroller = host.querySelector('lib-game-scroll-strip')!;
+        expect(scroller).not.toBeNull();
+        // Still ONE tablist, now inside the scroller, kept to one line.
+        const lists = host.querySelectorAll('[role="tablist"]');
+        expect(lists).toHaveLength(1);
+        expect(scroller.contains(lists[0])).toBe(true);
+        expect(lists[0].classList).toContain('scrolls');
+        expect(getComputedStyle(lists[0]).flexWrap).toBe('nowrap');
+        // The cues still flank it, outside the scroller.
+        expect(scroller.querySelector('app-input-glyph')).toBeNull();
+        // The paging arrows are a pointer's shortcut only: not a stop, not
+        // announced, and their tooltips come from the packs.
+        const arrows = [...scroller.querySelectorAll<HTMLButtonElement>('.lib-game-scroll-strip__arrow')];
+        expect(arrows).toHaveLength(2);
+        for (const arrow of arrows) {
+            expect(arrow.getAttribute('tabindex')).toBe('-1');
+            expect(arrow.getAttribute('aria-hidden')).toBe('true');
+        }
+        expect(scroller.querySelector('[data-lib-scroll-strip-prev]')!.getAttribute('title')).toBe(
+            enText('scroll_strip.back'),
+        );
+        expect(scroller.querySelector('[data-lib-scroll-strip-next]')!.getAttribute('title')).toBe(
+            enText('scroll_strip.on'),
+        );
+        // The strip's own arrows keep cycling and keep focus on the tab
+        // (which is what scrolls it into view).
+        tabs()[0].focus();
+        tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        await settle();
+        expect(fixture.componentInstance.tab()).toBe('sell');
+        expect(document.activeElement).toBe(tabs()[1]);
+        // A rail has a line per tab already, and never scrolls.
+        fixture.componentInstance.vertical.set(true);
+        await settle();
+        expect(host.querySelector('lib-game-scroll-strip')).toBeNull();
     });
 
     it('labels the cue for the device in hand, and flips it live', async () => {

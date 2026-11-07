@@ -382,6 +382,17 @@ export const UI_PHONE_MAX_SHORT_SIDE_PX = 500;
 export const UI_PHONE_LAYOUT_QUERY =
     `(max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px), (max-width: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`;
 
+/**
+ * The SHORT half of `UI_PHONE_LAYOUT_QUERY` alone: a phone held sideways, or
+ * a window that short. Where a dialog's height, not its width, is what runs
+ * out, so a dialog that stacks prose over a windowed list folds the prose
+ * away here (the dojo's intro behind an info tip, the bulletin board's
+ * notices behind a disclosure: hub UI audit 2026-11-06, where an 844x390
+ * phone showed one ladder row and one posting). A phone held upright is not
+ * short, and keeps the prose.
+ */
+export const UI_SHORT_SCREEN_QUERY = `(max-height: ${UI_PHONE_MAX_SHORT_SIDE_PX}px)`;
+
 /** `UI_PHONE_LAYOUT_QUERY` as arithmetic, for code that stages a screen it is not on. */
 export function isPhoneLayout(viewportWidth: number, viewportHeight: number): boolean {
     return viewportHeight <= UI_PHONE_MAX_SHORT_SIDE_PX || viewportWidth <= UI_PHONE_MAX_SHORT_SIDE_PX;

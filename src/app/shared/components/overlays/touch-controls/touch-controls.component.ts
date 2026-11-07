@@ -64,6 +64,7 @@ import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
                 type="button"
                 class="pill shoulder-l"
                 [attr.aria-label]="aria.l"
+                [class.pressed]="held().has(BTN.LT)"
                 (pointerdown)="press($event, BTN.LT)"
                 (pointerup)="release($event, BTN.LT)"
                 (pointercancel)="release($event, BTN.LT)"
@@ -87,6 +88,7 @@ import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
                 type="button"
                 class="pill start"
                 [attr.aria-label]="aria.start"
+                [class.pressed]="held().has(BTN.START)"
                 (pointerdown)="press($event, BTN.START)"
                 (pointerup)="release($event, BTN.START)"
                 (pointercancel)="release($event, BTN.START)"
@@ -98,6 +100,7 @@ import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
                 type="button"
                 class="pill shoulder-r"
                 [attr.aria-label]="aria.r"
+                [class.pressed]="held().has(BTN.RT)"
                 (pointerdown)="press($event, BTN.RT)"
                 (pointerup)="release($event, BTN.RT)"
                 (pointercancel)="release($event, BTN.RT)"
@@ -142,6 +145,7 @@ import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
                         [class]="'face face-' + btn.key"
                         [style.grid-area]="btn.key"
                         [attr.aria-label]="btn.aria"
+                        [class.pressed]="held().has(btn.index)"
                         (pointerdown)="press($event, btn.index)"
                         (pointerup)="release($event, btn.index)"
                         (pointercancel)="release($event, btn.index)"
@@ -337,17 +341,44 @@ import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
                     display: contents;
                 }
 
-                /* The canvas fills the whole landscape screen now, so these
-                   sit over live game — ghost-faint until touched */
+                /*
+                 * The canvas fills the whole landscape screen, so these sit
+                 * over live game. Every control is drawn ONE way (hub audit
+                 * 2026-11-06: at opacity 0.22 L, START, the stick and the
+                 * diamond were nearly invisible while ! was solid): the same
+                 * see-through fill, so the scene still shows through, and a
+                 * PAIRED outline, a light ring with a dark halo outside it.
+                 * No scene can sink both: where the light ring falls under
+                 * 3:1 against what is behind it (a bright scene), the dark
+                 * halo is past 3:1, and the other way round
+                 * (touch-controls.component.spec.ts sweeps it, WCAG 1.4.11).
+                 * No element opacity anywhere, since that would thin the
+                 * outline with the fill. Held down, the fill goes solid.
+                 */
                 button,
                 .stick-base {
                     pointer-events: auto;
-                    opacity: 0.22;
+                    background: rgba(20, 20, 28, 0.45);
+                    border-color: rgba(255, 255, 255, 0.92);
+                    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.9);
+                    color: #fff;
+                    text-shadow: 0 1px 2px #000;
                 }
 
+                /* The face colours, solid. B and X are lighter than the
+                   portrait deck's: a ring has to be light enough that its
+                   own 3:1 band meets the halo's (relative luminance past
+                   ~0.45), or a mid-dark scene sinks both. */
+                .face-a { border-color: rgb(110, 220, 130); }
+                .face-b { border-color: rgb(255, 150, 150); }
+                .face-x { border-color: rgb(140, 185, 255); }
+                .face-y { border-color: rgb(235, 210, 110); }
+
                 button:active,
+                button.pressed,
                 .stick-base.planted {
-                    opacity: 0.8;
+                    background: rgb(60, 60, 78);
+                    border-color: #fff;
                 }
 
                 /* One 24px edge gap + hardware inset per side; every fixed
@@ -405,7 +436,6 @@ import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
                     position: fixed;
                     right: calc(50% + 50px);
                     bottom: calc(8px + env(safe-area-inset-bottom));
-                    opacity: 1;
                 }
 
                 .start {
@@ -467,6 +497,12 @@ export class TouchControlsComponent {
     private readonly stickTouches = new Set<number>();
     private menuDpad: number | null = null;
     private readonly heldButtons = new Set<number>();
+    /**
+     * The buttons held down, for the pressed look. It follows what the
+     * virtual pad holds rather than `:active` alone, which a touch whose
+     * touchstart the deck cancels is not guaranteed to set.
+     */
+    protected readonly held = signal<ReadonlySet<number>>(new Set());
 
     constructor() {
         setVirtualPadEnabled(true);
@@ -664,6 +700,7 @@ export class TouchControlsComponent {
     private setButton(button: number, pressed: boolean): void {
         if (pressed) this.heldButtons.add(button);
         else this.heldButtons.delete(button);
+        this.held.set(new Set(this.heldButtons));
         setPadButton(button, pressed);
         this.gamepad.setVirtualButton(button, pressed);
     }

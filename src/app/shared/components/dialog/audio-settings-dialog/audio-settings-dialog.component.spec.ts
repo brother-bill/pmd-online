@@ -84,6 +84,14 @@ function configureSettings(
     });
 }
 
+
+/** A control's label text as a screen reader names it: aria-hidden parts left out. */
+function nameFromLabel(input: HTMLInputElement): string | undefined {
+    const label = input.labels?.[0]?.cloneNode(true) as HTMLElement | undefined;
+    label?.querySelectorAll('[aria-hidden="true"]').forEach(node => node.remove());
+    return label?.textContent?.replace(/\s+/g, ' ').trim();
+}
+
 describe('Settings Always daytime', () => {
     let events: Subject<{ type: string; action: string }>;
     let registerAction: ReturnType<typeof vi.fn>;
@@ -112,18 +120,22 @@ describe('Settings Always daytime', () => {
 
     it('exposes the native name, hint and live checked state beside reduced motion', () => {
         expect(box.type).toBe('checkbox');
-        expect(box.labels?.[0].textContent?.trim()).toBe('Always daytime');
+        // The row (an ngx-ui choice label) also holds the On/Off state,
+        // aria-hidden, so it is left out of the name as a reader leaves it.
+        expect(nameFromLabel(box)).toBe('Always daytime');
+        expect(box.labels?.[0].classList).toContain('lib-game-choice');
+        expect(box.classList).toContain('lib-game-checkbox');
         expect(box.getAttribute('role')).toBeNull();
         expect(box.getAttribute('aria-checked')).toBeNull();
         expect(box.tabIndex).toBe(0);
         expect(document.getElementById(box.getAttribute('aria-describedby')!)?.textContent?.trim())
             .toBe(strings['daytimeHint']);
-        expect(box.closest('.row')?.previousElementSibling?.id).toBe('reduce-motion-hint');
+        expect(box.closest('label')?.previousElementSibling?.id).toBe('reduce-motion-hint');
         expect(box.checked).toBe(false);
         settings.setAlwaysDaytime(true);
         TestBed.tick();
         expect(box.checked).toBe(true);
-        expect(box.closest('.row')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('On');
+        expect(box.closest('label')?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe('On');
     });
 
     it('activates with Enter and leaves Space uncancelled through Phaser keyboard capture', () => {
@@ -311,7 +323,8 @@ describe('Settings Language', () => {
         expect(document.getElementById(group.getAttribute('aria-describedby')!)?.textContent?.trim())
             .toBe(languageStrings['hint']);
         expect(new Set(radios().map(radio => radio.name)).size).toBe(1);
-        expect(group.closest('.row')?.previousElementSibling?.id).toBe('always-daytime-hint');
+        expect(group.closest('.choice-group')?.previousElementSibling?.id).toBe('always-daytime-hint');
+        expect(radios().every(radio => radio.classList.contains('lib-game-radio'))).toBe(true);
     });
 
     it('offers "Read battle log aloud" (doc 69 §6.1, H8): Important by default, a native radio group, persisted once picked', async () => {

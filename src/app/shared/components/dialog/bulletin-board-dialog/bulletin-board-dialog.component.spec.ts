@@ -25,6 +25,10 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { StoryStateService } from '../../../../core/services/story/story-state.service';
 import { ProgressionService } from '../../../../core/services/progression/progression.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
+import { MediaMatcher } from '@angular/cdk/layout';
+import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
+import { UI_SHORT_SCREEN_QUERY } from '../../../config/ui-scale.config';
+import { getTownFeature } from '../../../config/town-features';
 
 // The board closes itself over the EventBus to reopen the expedition review,
 // and the bus extends Phaser's emitter — slow under jsdom and needing a
@@ -263,6 +267,71 @@ describe('BulletinBoardDialogComponent', () => {
      * must stay OUT of the list: a wrapped note among windowed rows is
      * exactly the variable-height row that makes one measured stride a lie.
      */
+    /**
+     * A short screen (hub UI audit 2026-11-06: one posting showed on an
+     * 844x390 phone): the notes fold behind one disclosure so the list
+     * takes the panel, and open by themselves only when this visit shows
+     * something the story counts as seen.
+     */
+    describe('on a short screen', () => {
+        let media: FakeMediaMatcher;
+
+        beforeEach(() => {
+            media = new FakeMediaMatcher({ [UI_SHORT_SCREEN_QUERY]: true });
+            TestBed.overrideProvider(MediaMatcher, { useValue: media });
+        });
+
+        function withBeats(beats: Record<string, boolean>): void {
+            const before = PROFILE.story.beats;
+            PROFILE.story.beats = beats;
+            onTestFinished(() => {
+                PROFILE.story.beats = before;
+            });
+        }
+
+        it('folds the notes behind a closed disclosure over the list', async () => {
+            // The charter notice is a standing one, not `once`.
+            withBeats({ 'act1.guild-induction': true });
+            const el = await render();
+            const details = el.querySelector<HTMLDetailsElement>('details.notices')!;
+            expect(details).not.toBeNull();
+            expect(details.hasAttribute('libdisclosure')).toBe(true);
+            expect(details.open).toBe(false);
+            // The notes live inside it, the list beside it, in the panel.
+            expect(details.querySelector('.notes .post-notice')).not.toBeNull();
+            const summary = details.querySelector<HTMLElement>(':scope > summary')!;
+            // A pad stop: the dialog walk only lands on what has a tabindex.
+            expect(summary.getAttribute('tabindex')).toBe('0');
+            expect(summary.textContent).toContain('story.board.notices');
+            expect(el.querySelector('.tab-panel > .pane .missions')).not.toBeNull();
+            expect(el.classList).toContain('short');
+        });
+
+        it('counts every note in the summary', async () => {
+            withBeats({ 'act1.guild-induction': true });
+            const el = await render();
+            const component = fixture.componentInstance as unknown as { noticeCount(): number };
+            // The Trade Post notice and the charter's.
+            expect(component.noticeCount()).toBe(2);
+            expect(el.querySelectorAll('details.notices [role="note"]')).toHaveLength(2);
+        });
+
+        it("starts open on the visit that shows a once-only notice (it is marked seen as it shows)", async () => {
+            withBeats({ [getTownFeature('pond').beat]: true });
+            const el = await render();
+            expect(el.querySelector<HTMLDetailsElement>('details.notices')!.open).toBe(true);
+        });
+
+        it('is the plain stack again once the screen is tall', async () => {
+            const el = await render();
+            expect(el.querySelector('details.notices')).not.toBeNull();
+            media.set(UI_SHORT_SCREEN_QUERY, false);
+            fixture.detectChanges();
+            expect(el.querySelector('details.notices')).toBeNull();
+            expect(el.querySelector('.tab-panel > app-pmd-scroll-shell .notes')).not.toBeNull();
+        });
+    });
+
     it('keeps the pinned notes outside the windowed list', async () => {
         const el = await render();
         expect(el.querySelector('.notes')).not.toBeNull();
