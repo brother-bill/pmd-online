@@ -784,7 +784,7 @@ export class RestaurantScene extends DistrictScene {
         for (const rule of thresholdRules(shape, kinds)) rules.fillStyle(rule.colour, 1).fillRect(rule.x, rule.y, rule.w, rule.h);
         this.drawDoorLight(rules);
 
-        for (const piece of roomArt(shape, kinds, recordsBoardWall(this.layout))) {
+        for (const piece of roomArt(shape, kinds)) {
             if (!atlas) {
                 this.drawFlatPiece(flat, piece);
                 continue;

@@ -94,16 +94,25 @@ export const KITCHEN_FLOOR: Readonly<Record<string, { x0: number; y0: number; x1
 };
 
 /**
- * A potted plant per layout, in a dining corner nobody needs (§ the concept's
- * "in a dining corner, not on a walk cell"): never the path, a walk-up, the
- * arrival, a chef's spawn or the queue — `room-art.spec.ts` holds that. The
- * lobby walker meets it as it meets a table (`restaurantLayout`).
+ * A potted plant per layout, on a cell nobody needs (§ the concept's "in a
+ * dining corner, not on a walk cell"): never the path, a walk-up, the
+ * arrival, a chef's spawn or the queue, and never where it would overlap a
+ * seat, a table, the runner or the doorway — not with its leaves, which rise
+ * 7 px into the cell above, and not under a customer, who rises into the
+ * cell above theirs (`decor-clearance.ts`, held by `room-art.spec.ts` for
+ * every layout). The lobby walker meets it as it meets a table
+ * (`restaurantLayout`).
+ *
+ * The Diner's and the Split's corner plant (1, 6) sat with its leaves over
+ * the counter or partition above and beside the first stool, so it moved to
+ * the dining room's free end, left of the chef's table. The Terrace has no
+ * free cell: its edge is tables, its middle the working kitchen, and its
+ * pillars are walls between table stacks.
  */
 export const ROOM_PLANTS: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
-    diner: [[1, 6]],
+    diner: [[14, 10]],
     open: [[1, 5]],
-    split: [[1, 6]],
-    // The Terrace's corners are its tables; its plants stand on its pillars (`roomArt`).
+    split: [[14, 10]],
     terrace: [],
 };
 
@@ -150,12 +159,7 @@ function tile(frame: string, c: number, w: number, band: RoomBand, x = (c % w) *
  * The room's pieces. `kinds` is the grid the room is drawn in: the layout's
  * own, or in a service the machine's resolved one (a slot that became a stove).
  */
-export function roomArt(
-    shape: RoomShape,
-    kinds: readonly CellKind[] = shape.kinds,
-    /** The wall cell the records plaque hangs on (`recordsBoardWall`): a pillar keeps its wall top for it. */
-    plaqueWall = -1,
-): RoomPiece[] {
+export function roomArt(shape: RoomShape, kinds: readonly CellKind[] = shape.kinds): RoomPiece[] {
     const { w, h } = shape;
     const pieces: RoomPiece[] = [];
     const at = (x: number, y: number): CellKind | undefined =>
@@ -186,15 +190,12 @@ export function roomArt(
             }
             return;
         }
-        if (kind === 'wall' && c !== plaqueWall && !isWallKind(at(x - 1, y)) && !isWallKind(at(x + 1, y))
-            && !isWallKind(at(x, y - 1)) && !isWallKind(at(x, y + 1))) {
-            // A lone pillar inside the room (the Terrace's, between its tables): a potted plant on the boards.
-            pieces.push(tile(isKitchenFloor(shape, c) ? 'floor_kitchen' : woodFrame(x, y), c, w, 'floor'));
-            pieces.push(standing(CAFE_PLANT, c, w));
-            return;
-        }
         if (isWallKind(kind)) {
-            // A partition, or a wall standing inside the room: the walls' dark top.
+            // A partition, or a wall standing inside the room (the Terrace's
+            // pillars between its tables): the walls' dark top. A pillar no
+            // longer carries a plant: the plant's leaves rose over the stool
+            // above it and the customer on the stool below rose into them
+            // (#1341's review), so the plants stand on free cells instead.
             const across = isWallKind(at(x - 1, y) ?? 'floor') || isWallKind(at(x + 1, y) ?? 'floor');
             pieces.push(tile(across ? 'wall_bottom' : 'wall_corner', c, w, 'wall'));
             return;

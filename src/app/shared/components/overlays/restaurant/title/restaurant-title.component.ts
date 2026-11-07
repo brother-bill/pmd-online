@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { RestaurantRecordsService } from '../../../../../core/services/restaurant/restaurant-records.service';
@@ -36,7 +36,22 @@ import { CAFE_UI_PATH } from '../../../../config/restaurant/cafe-furniture';
         <app-pmd-dialog-frame [label]="cafeName()">
             <div class="logo" pmdDialogHeader>
                 <div class="mark">
-                    <img class="emblem" [src]="emblem" alt="" />
+                    @if (emblemFailed()) {
+                        <!-- The emblem's own file has not reached the CDN (or the
+                             CDN is down): Spinda's spotted face in vectors, never
+                             the browser's broken-image box. -->
+                        <svg class="emblem" viewBox="0 0 32 31" aria-hidden="true" focusable="false" data-testid="cafe-emblem-fallback">
+                            <circle cx="16" cy="16" r="14.5" fill="#f8f0c8" stroke="#583818" stroke-width="2" />
+                            <circle cx="16" cy="16" r="12" fill="none" stroke="#d85848" stroke-width="1.5" />
+                            <ellipse cx="11" cy="11" rx="3.5" ry="3" fill="#d85848" />
+                            <ellipse cx="21.5" cy="19.5" rx="4" ry="3.5" fill="#d85848" />
+                            <ellipse cx="12.5" cy="21" rx="2" ry="1.8" fill="#d85848" />
+                            <circle cx="13" cy="15" r="1.2" fill="#282018" />
+                            <circle cx="19" cy="15" r="1.2" fill="#282018" />
+                        </svg>
+                    } @else {
+                        <img class="emblem" [src]="emblem" alt="" (error)="emblemFailed.set(true)" />
+                    }
                     <h2 class="logotype">{{ cafeName() }}</h2>
                 </div>
                 <p class="tagline">{{ t('story.restaurant.title.tagline') }}</p>
@@ -148,6 +163,8 @@ export class RestaurantTitleComponent {
     protected readonly rows = titleOptions(this.data);
     /** Spinda's emblem, the café art's (`CAFE_UI_PATH`); the wordmark beside it is live text. */
     protected readonly emblem = inject(AssetService).getAssetUrl(`${CAFE_UI_PATH}/emblem_32.png`);
+    /** The emblem's image failed to load: the card draws its vector stand-in instead. */
+    protected readonly emblemFailed = signal(false);
 
     /** The logotype is the café's own name (R18) — Spinda's until the player hangs another. */
     protected cafeName(): string {

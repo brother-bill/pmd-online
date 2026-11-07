@@ -3,6 +3,7 @@ import { BLUEPRINTS } from '../../../../shared/config/restaurant/blueprints';
 import { LOBBY_ANCHORS, recordsBoardWall, restaurantLayout, roomShape, lobbyWalkable } from '../restaurant-map';
 import { KITCHEN_FLOOR, ROOM_PLANTS, backWallDecor, isKitchenFloor, plantCells, roomArt, thresholdRules } from './room-art';
 import type { RoomPiece } from './room-art';
+import { DECOR_FRAMES, decorClashes } from './decor-clearance';
 
 /**
  * The owner's art bar for the café (2026-11-06: "no clipped sprites,
@@ -20,7 +21,7 @@ const WIDE = new Set(['table', 'table_flower', 'plant', 'wall_bunting']);
 describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room in the café art', id => {
     const layout = restaurantLayout(id);
     const shape = roomShape(layout);
-    const pieces = roomArt(shape, layout.kinds, recordsBoardWall(layout));
+    const pieces = roomArt(shape, layout.kinds);
     const at = (c: number) => pieces.filter(p => p.cell === c);
 
     it('draws only frames the atlas has, at the size the atlas has them', () => {
@@ -140,17 +141,73 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room in the café ar
 });
 
 describe('the Terrace’s pillars', () => {
-    it('stand a plant on each lone pillar, and keep the wall top on the one the records plaque hangs from', () => {
+    it('are walls between the table stacks: the walls’ dark top, no plant on them', () => {
         const layout = restaurantLayout('terrace');
-        const pieces = roomArt(roomShape(layout), layout.kinds, recordsBoardWall(layout));
-        const plaque = recordsBoardWall(layout);
-        expect(pieces.some(p => p.cell === plaque && p.frame === 'wall_corner')).toBe(true);
+        const pieces = roomArt(roomShape(layout), layout.kinds);
         const pillars = layout.kinds.flatMap((kind, c) => {
             const x = c % layout.w;
             const y = Math.floor(c / layout.w);
-            return kind === 'wall' && x > 0 && y > 0 && x < layout.w - 1 && y < layout.h - 1 && c !== plaque ? [c] : [];
+            return kind === 'wall' && x > 0 && y > 0 && x < layout.w - 1 && y < layout.h - 1 ? [c] : [];
         });
         expect(pillars.length).toBeGreaterThan(0);
-        for (const c of pillars) expect(pieces.some(p => p.cell === c && p.frame === 'plant'), `pillar ${c}`).toBe(true);
+        // The records plaque hangs on one of them, on the same top.
+        expect(pillars).toContain(recordsBoardWall(layout));
+        for (const c of pillars) {
+            expect(pieces.some(p => p.cell === c && p.frame === 'wall_corner'), `pillar ${c}`).toBe(true);
+            expect(pieces.some(p => p.cell === c && p.frame === 'plant'), `pillar ${c}`).toBe(false);
+        }
+    });
+});
+
+describe('the café’s decor (#1341’s review: plants on stools, customers over the radio)', () => {
+    describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
+        const layout = restaurantLayout(id);
+        const shape = roomShape(layout);
+        const room = {
+            w: layout.w,
+            h: layout.h,
+            kinds: layout.kinds,
+            door: layout.door,
+            queue: layout.blueprint.queue.map(([x, y]) => y * layout.w + x),
+        };
+
+        it('stands every plant and the radio clear of every seat, table, runner, queue and door cell', () => {
+            const pieces = roomArt(shape, layout.kinds);
+            expect(pieces.filter(p => DECOR_FRAMES.has(p.frame)).length, 'the radio at least').toBeGreaterThan(0);
+            expect(decorClashes(room, pieces)).toEqual([]);
+        });
+
+        it('still holds once every upgrade is in (a slot that became a stove)', () => {
+            const kinds = layout.kinds.map(k => (k === 'stoveSlot' ? 'stove' : k === 'boardSlot' ? 'board' : k));
+            expect(decorClashes(room, roomArt(shape, kinds))).toEqual([]);
+        });
+    });
+
+    it('catches each way decor can break the bar', () => {
+        // The Terrace's old radio over the queue, and a plant on a pillar between two stools.
+        const layout = restaurantLayout('terrace');
+        const w = layout.w;
+        const room = { w, h: layout.h, kinds: layout.kinds, door: layout.door, queue: layout.blueprint.queue.map(([x, y]) => y * w + x) };
+        const piece = (frame: string, x: number, y: number, pw: number, ph: number): RoomPiece => ({
+            frame,
+            x: x * PX + PX / 2,
+            y: (y + 1) * PX,
+            originX: 0.5,
+            originY: 1,
+            band: 'prop',
+            feetY: (y + 1) * PX,
+            cell: y * w + x,
+            w: pw,
+            h: ph,
+        });
+        const stool = piece('stool', 2, 3, 12, 14);
+        const whys = (p: RoomPiece) => decorClashes(room, [p, stool]).map(c => c.why);
+        expect(whys(piece('station_radio', 12, 11, 16, 20))).toContain('a customer standing in front of it rises over it');
+        expect(whys(piece('plant', 2, 4, 18, 23)).some(why => why.startsWith('reaches up into'))).toBe(true);
+        expect(whys(piece('plant', 2, 4, 18, 23)).some(why => why.startsWith('overlaps stool'))).toBe(true);
+        expect(whys(piece('plant', 11, 12, 18, 23))).toContain('stands in the door lane');
+        expect(whys(piece('plant', 3, 1, 18, 23))).toContain('a customer sits or queues beside it');
+        expect(whys(piece('plant', 12, 12, 18, 23))).toContain('stands on a seat, a table, the runner, the door or the queue');
+        expect(whys(piece('plant', 10, 9, 18, 23))).toEqual([]);
     });
 });
