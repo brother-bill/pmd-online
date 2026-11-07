@@ -7,6 +7,8 @@ import { PmdDialogFrameComponent } from '../../../dialog/pmd-dialog-frame/pmd-di
 import { titleOptions } from './restaurant-title.model';
 import type { RestaurantTitleChoice, RestaurantTitleData } from './restaurant-title.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { AssetService } from '../../../../../core/services/asset.service';
+import { CAFE_UI_PATH } from '../../../../config/restaurant/cafe-furniture';
 
 /**
  * Spinda's Café's title card (doc 45 §13.1, §16.5) — what walking in shows:
@@ -19,8 +21,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * standing in the café — the chef's table and Spinda are still there to walk
  * up to. Closes with the `RestaurantTitleChoice`, or undefined.
  *
- * The logotype is crisp DOM text in the Stadium marquee's treatment — gold
- * face, a hard dark edge and a drop — never a raster.
+ * The logo is the approved café art's (2026-11-06, `facade-logo.png`):
+ * Spinda's emblem beside the café's name, and the name crisp DOM text in the
+ * art's wordmark treatment — a cream face, a Spinda-red rim, an ink edge and
+ * a dark-wood drop — never a raster, so R18's own names and every language
+ * letter in it.
  */
 @Component({
     selector: 'app-restaurant-title',
@@ -30,7 +35,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     template: `
         <app-pmd-dialog-frame [label]="cafeName()">
             <div class="logo" pmdDialogHeader>
-                <h2 class="logotype">{{ cafeName() }}</h2>
+                <div class="mark">
+                    <img class="emblem" [src]="emblem" alt="" />
+                    <h2 class="logotype">{{ cafeName() }}</h2>
+                </div>
                 <p class="tagline">{{ t('story.restaurant.title.tagline') }}</p>
             </div>
             <div class="menu" role="group" [attr.aria-label]="t('story.restaurant.title.menu')">
@@ -65,19 +73,38 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 text-align: center;
                 padding: 4px 0 8px;
             }
+            .mark {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+            }
+            /* The emblem at x2 of its 32 px art, pixel-crisp. */
+            .emblem {
+                width: 64px;
+                height: 62px;
+                flex: none;
+                image-rendering: pixelated;
+            }
+            /* The wordmark: cream face, Spinda-red rim, ink edge, dark-wood drop. */
             .logotype {
                 margin: 0;
                 font-size: 30px;
                 line-height: 1.1;
                 letter-spacing: 2px;
                 overflow-wrap: anywhere;
-                color: var(--pmd-gold, #f8d030);
+                text-align: left;
+                color: #f8f0c8;
                 text-shadow:
-                    -2px 0 0 #3a2410,
-                    2px 0 0 #3a2410,
-                    0 -2px 0 #3a2410,
-                    0 2px 0 #3a2410,
-                    3px 4px 0 rgba(0, 0, 0, 0.55);
+                    -2px 0 0 #d85848,
+                    2px 0 0 #d85848,
+                    0 -2px 0 #d85848,
+                    0 2px 0 #d85848,
+                    -3px 0 0 #282018,
+                    3px 0 0 #282018,
+                    0 -3px 0 #282018,
+                    0 3px 0 #282018,
+                    3px 5px 0 #583818;
             }
             .tagline {
                 margin: 6px 0 0;
@@ -119,6 +146,8 @@ export class RestaurantTitleComponent {
     private readonly records = inject(RestaurantRecordsService);
 
     protected readonly rows = titleOptions(this.data);
+    /** Spinda's emblem, the café art's (`CAFE_UI_PATH`); the wordmark beside it is live text. */
+    protected readonly emblem = inject(AssetService).getAssetUrl(`${CAFE_UI_PATH}/emblem_32.png`);
 
     /** The logotype is the café's own name (R18) — Spinda's until the player hangs another. */
     protected cafeName(): string {

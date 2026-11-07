@@ -8,24 +8,27 @@ import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
 /**
  * Spinda's Café, from OUTSIDE (doc 45 §5.2).
  *
- * The operator's painting (doc 45 §5.4, facade-v1, owner-approved 2026-09-27)
- * — `feature/district/restaurant-facade.png`, 120×80 — standing on the
- * Spinda station's anchor: a cream plaster café under a red tile gable, a
- * stone chimney on the right shoulder, a blank cream signboard, a striped
- * awning, two arched windows, a chalkboard left of the doors and both doors
- * open. It is fitted to the shapes' own layout (`facadeLayout`): origin
- * (0.5, 1) at (anchor.x, baseY), the eaves −60…+60, the chimney's top at
- * baseY − 80. Over it the facade still draws what the painting cannot know:
- * the café's NAME on the blank board (R18 renames it), Spinda's spiral at
- * the board's end, today's special on the chalkboard, the warm pool on the
- * lawn while open, and — shut — the two doorways filled in, since the
- * painting's doors stand open.
+ * The owner-approved café art (2026-11-06, `docs/design/cafe-art/`
+ * `facade-logo.png`) — `feature/cafe/v1/facade.png`, 107×75, not the 120×80
+ * of facade-v1 — standing on the Spinda station's anchor: a cream half-timbered
+ * café under a red tile gable, Spinda's emblem in the gable, a brick chimney
+ * on the right shoulder, a red-and-cream awning, two lit windows with window
+ * boxes, potted plants and ONE wooden door over the doorstep. It is fitted
+ * to the shapes' own layout (`facadeLayout`): its left edge on the whole
+ * pixel 53 left of the anchor (`paintingLeft` — an odd width centred on a
+ * whole pixel would straddle half pixels and smear at the town's zoom), its
+ * foot on baseY, the eaves ±53, the chimney's top at baseY − 75.
+ * Over it the facade still draws what the painting cannot know: the café's
+ * NAME on a plate hung under the emblem (R18 renames it, and the owner asked
+ * for it big enough to read, 2026-10-21), today's special on a chalkboard
+ * by the door, the warm pool on the lawn while open, and — shut — the lit
+ * windows darkened, since the painting's windows glow.
  *
  * The scene preloads the texture (`RESTAURANT_FACADE_TEXTURE`). If it never
- * arrives (a 404, an offline CDN), `drawFront()` draws the v1 stand-in from
+ * arrives (a 404, an offline CDN), `drawFront()` draws a stand-in from
  * Phaser shapes instead — the `ClubMarquee` idiom: a roof, a chimney, a
- * striped awning, a sign, two windows, two doors and a chalk board over them
- * — and nothing outside this file has to know which one is drawn.
+ * striped awning, a sign, two windows, the door and a chalk board — and
+ * nothing outside this file has to know which one is drawn.
  *
  * The doc drew the menu board as an A-frame on the grass. The grass here is
  * PMDO's picnic ground — a painted jar right of the door, townsfolk left of
@@ -61,35 +64,31 @@ import { WALKER_FEET_DY, districtPropDepth } from './district-plumbing';
  */
 
 export const RESTAURANT_FACADE = {
-    /** The front's ground line, px below the anchor (Spinda's post, in the doorway). */
+    /** The front's ground line, px below the anchor (Spinda's post, on the doorstep). */
     baseDy: 2,
-    /** Half the front's width: the painting's 120 px less the roof's overhang, wide enough for a double door. */
-    halfWidth: 56,
-    /** Ground floor: from the ground line up to the eaves (room for the menu board over the door). */
-    wallHeight: 48,
-    /** The roof, overhanging the wall a little either side. */
-    roofHeight: 24,
-    roofOverhang: 4,
+    /** Half the front's width: the painting's 107 px less the roof's overhang. */
+    halfWidth: 50,
+    /** Ground floor: from the ground line up to the eaves (the painting's awning starts there). */
+    wallHeight: 38,
+    /** The roof, overhanging the wall a little either side; its ridge is the painting's, 73 px up. */
+    roofHeight: 35,
+    roofOverhang: 3,
     /** The chimney, on the roof's right shoulder (x offset from the anchor) — the painting's, so smoke leaves its cap. */
-    chimneyDx: 42,
-    chimneyWidth: 10,
-    chimneyHeight: 14,
+    chimneyDx: 37,
+    chimneyWidth: 9,
+    chimneyHeight: 8,
     /** The awning over the whole frontage. */
     awningHeight: 7,
     awningStripes: 8,
-    /**
-     * The double door — the door over Spinda's post and its other leaf to the
-     * right, both into the one café, as the painting has them — and two windows.
-     */
-    doorWidth: 20,
-    doorHeight: 26,
-    secondDoorDx: 24,
-    windowLeftDx: -38,
-    windowRightDx: 46,
-    windowWidth: 16,
-    windowHeight: 12,
+    /** The one door, over Spinda's post as the painting has it, and two windows. */
+    doorWidth: 14,
+    doorHeight: 25,
+    windowLeftDx: -36.5,
+    windowRightDx: 38.5,
+    windowWidth: 12,
+    windowHeight: 10,
     /** Window sill above the ground line. */
-    windowDy: 12,
+    windowDy: 14,
     /** The sign board: the painting's blank board, centred on the anchor, its middle `signDy` over the ground line. */
     signWidth: 60,
     signHeight: 10,
@@ -115,8 +114,15 @@ export const RESTAURANT_FACADE = {
      * covers it and the gable trim round it and stops short of the awning.
      */
     namePlateWidth: 84,
-    namePlateHeight: 18,
+    namePlateHeight: 17,
     namePlateSizeWorldPx: 13,
+    /**
+     * Over the PAINTING the plate's middle stands this far over the ground
+     * line: under Spinda's emblem, across the awning's top — the logo's own
+     * arrangement (the emblem over the wordmark, `facade-logo.png`) — clear
+     * of her face and of the door's lintel.
+     */
+    namePlateDy: 34,
     /** Room for the spiral at the plate's left end, and a margin at its right. */
     namePlateSpiralInset: 4,
     namePlatePadding: 3,
@@ -125,19 +131,25 @@ export const RESTAURANT_FACADE = {
     boardGap: 3,
     boardHeight: 10,
     boardSizeWorldPx: 6,
-    /** The painting's chalkboard, left of the doors: its centre from (anchor.x, baseY), and how wide the special may letter. */
-    chalkDx: -20,
-    chalkDy: 20,
-    chalkTextMaxWidth: 20,
     /**
-     * The painting's two open doorways, filled in while the café is shut:
-     * each one's left edge from the anchor, their width, and their top and
-     * bottom above the ground line (the steps below stay painted).
+     * The chalkboard by the door, on the wall between the left window and the
+     * door frame (the painting has none, so the facade hangs one): its centre
+     * from (anchor.x, baseY), its size, and how wide the special may letter.
      */
-    doorwayDxs: [-7, 16],
-    doorwayWidth: 14,
-    doorwayTopDy: 23,
-    doorwayBottomDy: 6,
+    chalkDx: -18,
+    chalkDy: 18,
+    chalkBoardWidth: 16,
+    chalkBoardHeight: 9,
+    chalkTextMaxWidth: 14,
+    /**
+     * The painting's lit window panes, darkened while the café is shut (its
+     * windows are painted glowing): each one's left edge from the anchor,
+     * and its top above the ground line.
+     */
+    paneDxs: [-40, 35],
+    paneWidth: 9,
+    paneTopDy: 24,
+    paneHeight: 7,
     /** The warm pool on the grass in front of the open door. */
     poolDy: 8,
     poolWidth: 48,
@@ -178,31 +190,21 @@ export const RESTAURANT_FACADE = {
     occludeStep: 0.08,
 } as const;
 
-/** The painting (doc 45 §5.4): Phaser texture key and CDN path. The scene preloads it; the facade draws it when it landed. */
+/** The painting (the approved café art): Phaser texture key and CDN path. The scene preloads it; the facade draws it when it landed. */
 export const RESTAURANT_FACADE_TEXTURE = {
-    key: 'restaurant-facade',
-    path: 'feature/district/restaurant-facade.png',
-    width: 120,
-    height: 80,
+    key: 'restaurant-facade-v2',
+    path: 'feature/cafe/v1/facade.png',
+    width: 107,
+    height: 75,
 } as const;
 
-/** Native 120×80 image coordinates, inspected on restaurant-facade.png.
- * Bound panes/doorways individually so plaster, sign and chalkboard never emit. */
+/**
+ * The painting's lighting profile. Its windows are painted lit, so there is
+ * no dark glass for `acquireWindowTexture` to bloom: open, the pool on the
+ * lawn is the café's light; shut, `drawMarks` darkens the panes.
+ */
 export const RESTAURANT_FACADE_LIGHTING = {
-    windows: [
-        // Four panes per arch. The dark edge seeds include the blue glass via
-        // the bounded rim, without flooding the wooden crossbars between panes.
-        { x: 16, y: 59, opening: { x: 14, y: 59, width: 3, height: 5 }, maxPixels: 15 },
-        { x: 18, y: 61, opening: { x: 18, y: 59, width: 4, height: 5 }, maxPixels: 20 },
-        { x: 14, y: 70, opening: { x: 14, y: 66, width: 3, height: 5 }, maxPixels: 15 },
-        { x: 18, y: 68, opening: { x: 18, y: 66, width: 4, height: 5 }, maxPixels: 20 },
-        { x: 100, y: 61, opening: { x: 100, y: 59, width: 3, height: 5 }, maxPixels: 15 },
-        { x: 106, y: 61, opening: { x: 104, y: 59, width: 3, height: 5 }, maxPixels: 15 },
-        { x: 102, y: 69, opening: { x: 100, y: 66, width: 3, height: 5 }, maxPixels: 15 },
-        { x: 104, y: 70, opening: { x: 104, y: 66, width: 3, height: 5 }, maxPixels: 15 },
-        { x: 60, y: 64, opening: { x: 53, y: 57, width: 14, height: 17 }, maxPixels: 238 },
-        { x: 82, y: 64, opening: { x: 76, y: 57, width: 14, height: 17 }, maxPixels: 238 },
-    ] satisfies readonly WindowSeed[],
+    windows: [] satisfies readonly WindowSeed[],
     pool: { x: 0, y: RESTAURANT_FACADE.poolDy, width: RESTAURANT_FACADE.poolWidth, height: RESTAURANT_FACADE.poolHeight },
 } as const;
 
@@ -217,6 +219,8 @@ interface Rect {
 export interface FacadeLayout {
     /** The ground line the whole building sorts on. */
     baseY: number;
+    /** The painting's left edge, a whole pixel: it is drawn from there, origin (0, 1). */
+    paintingLeft: number;
     wall: Rect;
     /** Roof trapezoid: the eaves (bottom) are wider than the ridge (top). */
     roof: { eavesY: number; ridgeY: number; eavesLeft: number; eavesRight: number; ridgeLeft: number; ridgeRight: number };
@@ -225,8 +229,6 @@ export interface FacadeLayout {
     flue: MapPoint;
     awning: Rect;
     door: Rect;
-    /** The double door's right leaf; `door` is the one over the anchor. */
-    secondDoor: Rect;
     windows: [Rect, Rect];
     sign: Rect;
     signText: MapPoint;
@@ -238,10 +240,11 @@ export interface FacadeLayout {
     namePlateTextMaxWidth: number;
     board: Rect;
     boardText: MapPoint;
-    /** The painting's chalkboard, where the special goes when the painting is drawn. */
+    /** The chalkboard hung by the door over the painting, and where the special letters on it. */
+    chalkBoard: Rect;
     chalkText: MapPoint;
-    /** The painting's two open doorways (filled in while shut). */
-    doorways: [Rect, Rect];
+    /** The painting's lit window panes (darkened while shut). */
+    panes: [Rect, Rect];
     pool: Rect;
     busyText: MapPoint;
     /** The whole building's bounds, smoke included — what the cull and the fade test. */
@@ -275,7 +278,6 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         w: def.doorWidth,
         h: def.doorHeight,
     };
-    const secondDoor = { ...door, x: door.x + def.secondDoorDx };
     const windowAt = (dx: number): Rect => ({
         x: anchor.x + dx - def.windowWidth / 2,
         y: baseY - def.windowDy - def.windowHeight,
@@ -291,7 +293,7 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
     const spiral = { x: sign.x + def.spiralRadius + 3, y: sign.y + sign.h / 2 };
     const namePlate = {
         x: anchor.x - def.namePlateWidth / 2,
-        y: sign.y + sign.h / 2 - def.namePlateHeight / 2,
+        y: baseY - def.namePlateDy - def.namePlateHeight / 2,
         w: def.namePlateWidth,
         h: def.namePlateHeight,
     };
@@ -301,12 +303,14 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
     };
     const nameLeft = namePlateSpiral.x + def.spiralRadius + def.namePlatePadding;
     const nameRight = namePlate.x + namePlate.w - def.namePlatePadding;
-    const doorwayAt = (dx: number): Rect => ({
-        x: anchor.x + dx,
-        y: baseY - def.doorwayTopDy,
-        w: def.doorwayWidth,
-        h: def.doorwayTopDy - def.doorwayBottomDy,
-    });
+    const paneAt = (dx: number): Rect => ({ x: anchor.x + dx, y: baseY - def.paneTopDy, w: def.paneWidth, h: def.paneHeight });
+    const chalkText = { x: anchor.x + def.chalkDx, y: baseY - def.chalkDy };
+    const chalkBoard = {
+        x: chalkText.x - def.chalkBoardWidth / 2,
+        y: chalkText.y - def.chalkBoardHeight / 2,
+        w: def.chalkBoardWidth,
+        h: def.chalkBoardHeight,
+    };
     const board = {
         x: left + def.boardInset,
         y: eavesY + def.awningHeight + def.boardGap,
@@ -330,13 +334,13 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
     const boundsRight = roof.eavesRight;
     return {
         baseY,
+        paintingLeft: anchor.x - Math.floor(RESTAURANT_FACADE_TEXTURE.width / 2),
         wall,
         roof,
         chimney,
         flue,
         awning,
         door,
-        secondDoor,
         windows: [windowAt(def.windowLeftDx), windowAt(def.windowRightDx)],
         sign,
         // Centred on the board right of the spiral.
@@ -348,8 +352,9 @@ export function facadeLayout(anchor: MapPoint, def = RESTAURANT_FACADE): FacadeL
         namePlateTextMaxWidth: nameRight - nameLeft,
         board,
         boardText: { x: board.x + board.w / 2, y: board.y + board.h / 2 },
-        chalkText: { x: anchor.x + def.chalkDx, y: baseY - def.chalkDy },
-        doorways: [doorwayAt(def.doorwayDxs[0]), doorwayAt(def.doorwayDxs[1])],
+        chalkBoard,
+        chalkText,
+        panes: [paneAt(def.paneDxs[0]), paneAt(def.paneDxs[1])],
         pool,
         busyText,
         bounds: { x: boundsLeft, y: top, w: boundsRight - boundsLeft, h: bottom - top },
@@ -491,11 +496,9 @@ export class RestaurantFacade {
     private readonly front: Phaser.GameObjects.Graphics;
     /** The painting, when its texture landed; absent = the shapes are the building. */
     private readonly painting?: Phaser.GameObjects.Image;
-    /** Keep the chalkboard behind the special readable at night. */
-    private readonly readableArt: Phaser.GameObjects.Image[] = [];
     /** Over the painting: the plate the name hangs on (ungraded, like the chalkboard crop). */
     private readonly namePlate?: Phaser.GameObjects.Graphics;
-    /** Over the painting: the spiral, and the doorways while shut. */
+    /** Over the painting: the spiral, the chalkboard while open, the dark panes while shut. */
     private readonly marks?: Phaser.GameObjects.Graphics;
     private readonly smoke: Phaser.GameObjects.Graphics;
     private readonly texts: Phaser.GameObjects.Text[] = [];
@@ -525,23 +528,13 @@ export class RestaurantFacade {
         this.drawPool();
         if (scene.textures.exists(RESTAURANT_FACADE_TEXTURE.key)) {
             this.painting = scene.add
-                .image(anchor.x, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
-                .setOrigin(0.5, 1)
+                .image(this.layout.paintingLeft, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
+                .setOrigin(0, 1)
                 .setDepth(depth + 0.0001);
             this.marks = scene.add.graphics().setDepth(depth + 0.00015);
-            // Only the building joins the grade. A crop preserves the original
-            // backing colour behind the chalk text, with no new texture; the
-            // name has its own plate, which is never graded either.
-            const left = anchor.x - RESTAURANT_FACADE_TEXTURE.width / 2;
-            const top = this.layout.baseY - RESTAURANT_FACADE_TEXTURE.height;
-            const chalk = {
-                x: this.layout.chalkText.x - def.chalkTextMaxWidth / 2,
-                y: this.layout.chalkText.y - def.boardSizeWorldPx / 2,
-                w: def.chalkTextMaxWidth, h: def.boardSizeWorldPx,
-            };
-            this.readableArt.push(scene.add.image(anchor.x, this.layout.baseY, RESTAURANT_FACADE_TEXTURE.key)
-                .setOrigin(0.5, 1).setCrop(chalk.x - left, chalk.y - top, chalk.w, chalk.h)
-                .setDepth(depth + 0.00012));
+            // Only the building joins the grade: the name's plate and the
+            // chalkboard (`marks`) are drawn over it and never graded, so the
+            // lettering on them stays readable at night.
             this.namePlate = scene.add.graphics().setDepth(depth + 0.00012);
             this.drawNamePlate();
             this.artRegistration = opts.registerArt?.(this.painting);
@@ -578,7 +571,7 @@ export class RestaurantFacade {
             );
             this.boardText = board;
             board?.setVisible(this.open);
-            // The painted chalkboard is ~20 px across: the special is squeezed onto it.
+            // The chalkboard by the door is 14 px across inside: the special is squeezed onto it.
             if (board && this.painting) fitWidth(board, board.scaleX, def.chalkTextMaxWidth);
         }
         this.busyText = text(this.layout.busyText, ' ', def.busySizeWorldPx, def.busyTextColour);
@@ -691,7 +684,6 @@ export class RestaurantFacade {
         this.spill.destroy();
         this.front.destroy();
         this.painting?.destroy();
-        for (const art of this.readableArt) art.destroy();
         this.namePlate?.destroy();
         this.marks?.destroy();
         this.smoke.destroy();
@@ -726,7 +718,6 @@ export class RestaurantFacade {
         this.spill.setAlpha(this.frontAlpha);
         this.front.setAlpha(this.frontAlpha);
         this.painting?.setAlpha(this.frontAlpha);
-        for (const art of this.readableArt) art.setAlpha(this.frontAlpha);
         this.namePlate?.setAlpha(this.frontAlpha);
         this.marks?.setAlpha(this.frontAlpha);
         this.smoke.setAlpha(this.frontAlpha);
@@ -753,20 +744,31 @@ export class RestaurantFacade {
             .strokeCircle(spiral.x + 1, spiral.y, def.spiralRadius / 2);
     }
 
-    /** Over the painting, drawn ONCE: the spiral, and the doorways shut while the café is. */
+    /**
+     * Over the painting, drawn once per open/shut: the spiral on the name's
+     * plate; open, the chalkboard by the door when there is a special to
+     * chalk on it; shut, the painting's glowing panes darkened.
+     */
     private drawMarks(): void {
         const g = this.marks;
         if (!g) return;
         this.drawSpiral(g);
-        if (this.open) return;
-        for (const doorway of this.layout.doorways) {
-            g.fillStyle(this.def.doorColour, 1).fillRect(doorway.x, doorway.y, doorway.w, doorway.h);
+        if (this.open) {
+            if (!this.opts.special) return;
+            const board = this.layout.chalkBoard;
+            g.fillStyle(this.def.roofEdgeColour, 1).fillRect(board.x - 1, board.y - 1, board.w + 2, board.h + 2);
+            g.fillStyle(this.def.frameColour, 1).fillRect(board.x, board.y, board.w, board.h);
+            g.fillStyle(this.def.boardColour, 1).fillRect(board.x + 1, board.y + 1, board.w - 2, board.h - 2);
+            return;
+        }
+        for (const pane of this.layout.panes) {
+            g.fillStyle(this.def.windowDarkColour, 1).fillRect(pane.x, pane.y, pane.w, pane.h);
         }
     }
 
     /** The stand-in building, drawn ONCE when the painting did not load. Everything per-frame is on `smoke`. */
     private drawFront(): void {
-        const { wall, roof, chimney, awning, door, secondDoor, windows, sign, board } = this.layout;
+        const { wall, roof, chimney, awning, door, windows, sign, board } = this.layout;
         const def = this.def;
         const g = this.front;
         const open = this.open;
@@ -814,7 +816,7 @@ export class RestaurantFacade {
             );
             g.fillStyle(colour(def.frameColour), 1).fillRect(pane.x + pane.w / 2 - 0.5, pane.y, 1, pane.h);
         }
-        for (const entry of [door, secondDoor]) {
+        for (const entry of [door]) {
             g.fillStyle(colour(def.frameColour), 1).fillRect(entry.x - 2, entry.y - 2, entry.w + 4, entry.h + 2);
             g.fillStyle(open ? def.doorwayLitColour : colour(def.doorColour), 1).fillRect(entry.x, entry.y, entry.w, entry.h);
         }
