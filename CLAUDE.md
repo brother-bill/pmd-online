@@ -853,7 +853,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - *screen space, zoomed* — CDK panes (`.pmd-dialog-pane`) and the full
     view (`app-full-view`): the box carries `zoom: var(--ui-magnification)`,
     so author real px, `--ui-font-scale` is 1, and viewport units inside a
-    pane multiply by `--ui-dialog-zoom-inv`.
+    pane multiply by `--ui-dialog-zoom-inv`. A dialog's room is not the
+    viewport: its wrapper pads a gutter plus `env(safe-area-inset-*)`
+    (`--pmd-overlay-gutter-*`, styles.scss), so a dialog that sizes or caps
+    itself against the screen reads `--pmd-dialog-room-w/h` (96dvw x 92dvh
+    within that gutter), never a bare `9Ndvw`/`9Ndvh` (#3749).
   - *screen space, canvas siblings* — every other `<app-*>` in
     `phaser-game.component.html` and `app.component.html` (banners, toasts,
     wheels, the touch deck). NOTHING scales them, so `--ui-font-scale` is an

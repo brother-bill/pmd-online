@@ -345,8 +345,21 @@ export const UI_REFLOW_WIDTH = 320;
  * `PmdDialogFrameComponent`'s `max-width`, stated here because the floor is
  * derived from it. Keep the two in step: the frame's cap is what decides how
  * much of the screen the reflow budget above is measured against.
+ *
+ * The cap is `--pmd-dialog-room-w` (styles.scss): this share, or less where
+ * the overlay gutter and a notch take more. Its side gutter is
+ * `min(UI_OVERLAY_GUTTER_PX, 2dvw)` precisely so that it never does on a
+ * screen narrow enough for the floor to bind: below 800px wide the gutter IS
+ * this share's 2% margin, and a phone held upright has no side inset.
  */
 export const UI_DIALOG_WIDTH_FRACTION = 0.96;
+
+/**
+ * The CDK dialog wrapper's gutter, real px a side (`--pmd-overlay-gutter-*`
+ * in styles.scss, plus that side's `env(safe-area-inset-*)`). Left and right
+ * are `min(16px, 2dvw)`, see `UI_DIALOG_WIDTH_FRACTION`.
+ */
+export const UI_OVERLAY_GUTTER_PX = 16;
 
 /**
  * The share of the viewport HEIGHT a dialog may occupy — the `92dvh` in
@@ -356,8 +369,10 @@ export const UI_DIALOG_WIDTH_FRACTION = 0.96;
  * the pane zoom it is the height a dialog has to lay out in, in authored px:
  * 0.92 x 1080 / 3 = 331 on a 1080p screen (and on every 16:9 screen at
  * least that — 383 at 1440p, 469 at 4K, see `UI_OVERSIZE_TRACKING`), and
- * ~276 on an 844x390 landscape phone at the 1.3 floor. A dialog whose
- * content scales with the height it is given reads it through
+ * ~276 on an 844x390 landscape phone at the 1.3 floor (less the home
+ * indicator's inset on a notched one: the cap is `--pmd-dialog-room-h`, this
+ * share or the height the overlay gutter leaves, whichever is smaller). A
+ * dialog whose content scales with the height it is given reads it through
  * `uiDialogHeightCap()` rather than restating the 92.
  */
 export const UI_DIALOG_HEIGHT_FRACTION = 0.92;
@@ -403,12 +418,13 @@ export const UI_PHONE_STORY_BOX_FRACTION = 0.35;
 
 /**
  * `share` of the frame's height cap as a CSS length, for use INSIDE a
- * dialog pane: the same `92dvh x --ui-dialog-zoom-inv` expression the frame
- * caps itself with, so it is authored px and follows the real viewport.
+ * dialog pane: the same `--pmd-dialog-room-h x --ui-dialog-zoom-inv`
+ * expression the frame caps itself with, so it is authored px and follows
+ * the real viewport, gutter and safe area included.
  */
 export function uiDialogHeightCap(share = 1): string {
     const inverse = (1 / UI_DESIGN_FONT_SCALE).toFixed(4);
-    return `calc(${UI_DIALOG_HEIGHT_FRACTION * 100}dvh * var(--ui-dialog-zoom-inv, ${inverse}) * ${share})`;
+    return `calc(var(--pmd-dialog-room-h, ${UI_DIALOG_HEIGHT_FRACTION * 100}dvh) * var(--ui-dialog-zoom-inv, ${inverse}) * ${share})`;
 }
 
 /**

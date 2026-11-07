@@ -1,6 +1,8 @@
 :host {
-    width: 100vw;
-    height: 100vh;
+    // All the room a dialog gets: the viewport inside the overlay gutter and
+    // safe area (styles.scss). An unscaled pane, so no zoom to undo.
+    width: var(--pmd-dialog-room-w, 100vw);
+    height: var(--pmd-dialog-room-h, 100vh);
     display: block;
     background: #fff;
     border-radius: 8px;

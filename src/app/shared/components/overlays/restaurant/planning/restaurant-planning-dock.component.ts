@@ -142,10 +142,12 @@ export class RestaurantPlanningDockComponent {
     protected openPanel(): void {
         if (this.ref || !this.planning.active()) return;
         // Docked on the right with no backdrop: the room stays in view, and
-        // a tap on it reaches the layout editor's layer.
+        // a tap on it reaches the layout editor's layer. No offset of its
+        // own: the dialog wrapper's gutter (styles.scss) already holds it
+        // 16px and the safe area off the top and right edges.
         const ref = this.dialogs.open(RestaurantPlanningComponent, {
             hasBackdrop: false,
-            positionStrategy: this.overlay.position().global().right('12px').top('12px'),
+            positionStrategy: this.overlay.position().global().right('0').top('0'),
             ariaLabel: this.t('story.restaurant.planning.title'),
         });
         this.ref = ref;

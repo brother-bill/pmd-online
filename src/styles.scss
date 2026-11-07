@@ -595,18 +595,66 @@ lib-info-tip {
     --lib-info-tip-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
 }
 
+// ── The dialog gutter ──────────────────────────────────────────────────────
+//
 // Notched/home-indicator devices: dialogs center inside the SAFE viewport,
 // not the physical one — the iPhone home bar was covering bottom buttons
-// ("Pick a partner" in landscape). env() is 0 everywhere else, so this is
-// inert on desktop.
-.cdk-global-overlay-wrapper {
+// ("Pick a partner" in landscape). Each side is a 16px gutter, so a
+// full-width pane never sits flush with the screen edge, plus that side's
+// safe-area inset (0 everywhere but notched hardware). Left and right are
+// min(16px, 2dvw): 2dvw is the frame's own 96dvw margin, and on a phone held
+// upright a full 16px a side would take width the dialog's 320 authored px
+// of reflow is measured against (`uiMagnificationFloor`), shrinking its text
+// to pay for the gutter. From 800px wide the two are the same 16px.
+//
+// --pmd-dialog-room-w/h is the box that leaves a dialog, in REAL px: the
+// frame's 96dvw x 92dvh caps, never more than the gutters allow. A dialog
+// that caps or sizes itself against the viewport reads these instead of a
+// bare 96dvw/92dvh (inside a zoomed pane, x --ui-dialog-zoom-inv, like any
+// viewport length there), so a notch never pushes it past the gutter.
+// Declared on :root: they hold no context-dependent var(), so they resolve
+// the same wherever they are read.
+:root {
+    --pmd-overlay-gutter-top: calc(16px + env(safe-area-inset-top, 0px));
+    --pmd-overlay-gutter-right: calc(min(16px, 2dvw) + env(safe-area-inset-right, 0px));
+    --pmd-overlay-gutter-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    --pmd-overlay-gutter-left: calc(min(16px, 2dvw) + env(safe-area-inset-left, 0px));
+    --pmd-dialog-room-w: min(96dvw, 100dvw - var(--pmd-overlay-gutter-left) - var(--pmd-overlay-gutter-right));
+    --pmd-dialog-room-h: min(92dvh, 100dvh - var(--pmd-overlay-gutter-top) - var(--pmd-overlay-gutter-bottom));
+}
+
+// The wrapper every CDK dialog opens in. The selector's weight is the fix,
+// not decoration: the CDK opens the wrapper as a popover and injects its
+// overlay styles at RUNTIME, after this sheet, so its
+// `.cdk-overlay-popover { padding: 0 }` beat a plain
+// `.cdk-global-overlay-wrapper` rule at the same specificity and no dialog
+// ever got this padding. Dialogs only (a wrapper holding a
+// cdk-dialog-container): nothing else here opens a global overlay. The story
+// box pads to the touch deck's band instead (below), so it is left out.
+.cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > cdk-dialog-container):not(:has(app-story-text-dialog)) {
     box-sizing: border-box;
-    // 16px gutter on every side: full-width panes never sit flush with the
-    // canvas edge, plus the notch/home-bar insets on mobile hardware.
-    padding: calc(16px + env(safe-area-inset-top, 0px))
-        calc(16px + env(safe-area-inset-right, 0px))
-        calc(16px + env(safe-area-inset-bottom, 0px))
-        calc(16px + env(safe-area-inset-left, 0px));
+    padding: var(--pmd-overlay-gutter-top) var(--pmd-overlay-gutter-right) var(--pmd-overlay-gutter-bottom)
+        var(--pmd-overlay-gutter-left);
+
+    // The container carries the pane's 6px ring clearance (it is a
+    // [tabindex] in the pane, see the clearance rule above), so a frame at
+    // its cap makes the container 12 authored px wider and taller than the
+    // room the gutter leaves. Sized to its content (not the CDK's
+    // `width: 100%` of the pane, which held it to the room and let the frame
+    // overflow it) and centred, that invisible clearance spills evenly into
+    // the gutter and the frame sits exactly inside it; before, it spilled to
+    // the right and the bottom only, pushing the frame 7px off centre on a
+    // phone. A pane with room to spare is content-sized either way, so this
+    // moves nothing there.
+    > .cdk-overlay-pane {
+        justify-content: center;
+        align-items: center;
+
+        > cdk-dialog-container {
+            flex: none;
+            width: auto;
+        }
+    }
 }
 
 // PMD convention: scripted dialogue boxes sit at the BOTTOM of the screen
@@ -619,10 +667,10 @@ lib-info-tip {
 // (touch-deck-band.ts, from the controls' real rects), and the wrapper pads
 // to it, so the box sits in the empty middle of the portrait deck and in
 // the middle column in landscape. Unset (no deck: a desktop), each side is
-// the safe-area inset alone: the gutter above never reached this wrapper,
-// because the CDK opens it as a popover and the prebuilt
-// `.cdk-overlay-popover { padding: 0 }` comes later at the same specificity,
-// and the box has always sat on its own 12px margin. --pmd-story-room-h
+// the safe-area inset alone, not the dialog gutter above (which leaves this
+// wrapper out): the box has always sat on its own 12px margin. This rule
+// still beats the CDK's runtime `.cdk-overlay-popover { padding: 0 }`,
+// because the :has() argument's type selector outweighs it. --pmd-story-room-h
 // is the height left for the box itself, which it caps itself to
 // (story-text-dialog).
 .cdk-global-overlay-wrapper:has(app-story-text-dialog) {

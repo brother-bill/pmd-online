@@ -11,6 +11,7 @@ import {
     UI_DIALOG_HEIGHT_FRACTION,
     UI_FALLBACK_LINE_HEIGHT,
     UI_FONT_LINE_HEIGHT,
+    UI_OVERLAY_GUTTER_PX,
     UI_OVERSIZE_TRACKING,
     UI_PHONE_LAYOUT_QUERY,
     UI_PHONE_MAX_SHORT_SIDE_PX,
@@ -435,6 +436,37 @@ describe('UI magnification — the player preference', () => {
 });
 
 const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
+
+/**
+ * A selector's specificity as [ids, classes, types], for the selector shapes
+ * styles.scss writes: `:is()`/`:not()`/`:has()` count their weightiest
+ * argument, `:where()` counts nothing, and any other pseudo-class one class.
+ */
+function specificity(selector: string): [number, number, number] {
+    const total: [number, number, number] = [0, 0, 0];
+    let rest = selector;
+    // Innermost functional pseudo-classes first, replaced by a neutral token.
+    const fn = /:(is|not|has|where)\(([^()]*)\)/;
+    for (let m = fn.exec(rest); m; m = fn.exec(rest)) {
+        if (m[1] !== 'where') {
+            const args = m[2].split(',').map(a => specificity(a.replace(/^\s*[>+~]/, '')));
+            const max = args.reduce((a, b) => (compareSpecificity(a, b) >= 0 ? a : b));
+            total[0] += max[0];
+            total[1] += max[1];
+            total[2] += max[2];
+        }
+        rest = rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length);
+    }
+    total[0] += (rest.match(/#[\w-]+/g) ?? []).length;
+    total[1] += (rest.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) ?? []).length;
+    total[2] += (rest.replace(/\[[^\]]*\]/g, '').match(/(^|[\s>+~])[a-z][\w-]*/gi) ?? []).length;
+    return total;
+}
+
+function compareSpecificity(a: readonly number[], b: readonly number[]): number {
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+}
 
 const DIALOG_DIR = 'src/app/shared/components/dialog';
 
@@ -1489,19 +1521,21 @@ describe('UI magnification — the formulas behind the retired browser probes', 
 
     it('caps every dialog frame at the real viewport, whatever width it asks for', () => {
         // mobile-dialogs.spec: a 440px dialog x the 1.3 pane zoom rendered at
-        // 572 CSS px on a 390px phone. The cap is `96dvw x --ui-dialog-zoom-inv`
-        // on the frame, and 'undoes the pane zoom exactly' above is what turns
-        // that into 96% of the real viewport at every magnification.
+        // 572 CSS px on a 390px phone. The cap is `--pmd-dialog-room-w x
+        // --ui-dialog-zoom-inv` on the frame (96dvw, or less inside the
+        // overlay gutter and a notch: the gutter test below), and 'undoes the
+        // pane zoom exactly' above is what turns that into real px at every
+        // magnification.
         const frame = read(
             'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts',
         );
         const width = new RegExp(
-            `max-width:\\s*calc\\(${UI_DIALOG_WIDTH_FRACTION * 100}dvw \\* var\\(--ui-dialog-zoom-inv, ([\\d.]+)\\)\\)`,
+            `max-width:\\s*calc\\(var\\(--pmd-dialog-room-w, ${UI_DIALOG_WIDTH_FRACTION * 100}dvw\\) \\* var\\(--ui-dialog-zoom-inv, ([\\d.]+)\\)\\)`,
         ).exec(frame);
         expect(width, 'frame :host max-width cap').not.toBeNull();
         expect(frame).toMatch(
             new RegExp(
-                `max-height:\\s*calc\\(${UI_DIALOG_HEIGHT_FRACTION * 100}dvh \\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`,
+                `max-height:\\s*calc\\(var\\(--pmd-dialog-room-h, ${UI_DIALOG_HEIGHT_FRACTION * 100}dvh\\) \\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`,
             ),
         );
         // The pre-measurement fallback is the design size's own inverse.
@@ -1518,6 +1552,62 @@ describe('UI magnification — the formulas behind the retired browser probes', 
             }
         }
         expect(wide).toEqual([]);
+    });
+
+    it('pads every dialog wrapper with the gutter and the safe area, over the CDK popover reset', () => {
+        // Ticket #3749: the 16px gutter and env(safe-area-inset-*) padding
+        // never reached a dialog. The CDK opens the wrapper as a popover and
+        // injects `.cdk-overlay-popover { padding: 0 }` at runtime, AFTER
+        // styles.scss, so a rule at (0,1,0) lost to it on order. Whatever
+        // pads the wrapper has to outweigh it. The browser half (the computed
+        // padding at 390x844 under simulated insets) is ui-scale-probe's
+        // portrait phone.
+        const css = read('src/styles.scss').replace(/\/\/.*$/gm, '');
+        const rules = [...css.matchAll(/(^|\n)([^{}\n][^{}]*?)\{([^{}]*)/g)].map(m => ({
+            selector: m[2].trim(),
+            body: m[3],
+        }));
+        const gutter = rules.filter(r => /padding:\s*var\(--pmd-overlay-gutter-top\)/.test(r.body));
+        expect(gutter.map(r => r.selector), 'one rule pads the dialog wrapper').toHaveLength(1);
+        const popoverReset = specificity('.cdk-overlay-popover');
+        expect(compareSpecificity(specificity(gutter[0].selector), popoverReset)).toBeGreaterThan(0);
+        expect(gutter[0].selector).toMatch(/^\.cdk-global-overlay-wrapper/);
+        // The story box pads to the touch deck's band instead, and still
+        // outweighs the reset on its own.
+        expect(gutter[0].selector).toContain(':not(:has(app-story-text-dialog))');
+        const story = rules.find(r => r.selector === '.cdk-global-overlay-wrapper:has(app-story-text-dialog)');
+        expect(story, 'the story wrapper rule').toBeDefined();
+        expect(compareSpecificity(specificity(story!.selector), popoverReset)).toBeGreaterThan(0);
+
+        // The gutter itself: 16px plus the side's inset; left and right are
+        // capped at the frame's own margin, so a phone held upright keeps the
+        // 320 authored px the magnification floor is derived from.
+        const root = rules.find(r => r.selector === ':root' && r.body.includes('--pmd-overlay-gutter-top'));
+        expect(root, ':root declares the gutter').toBeDefined();
+        const decl = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(root!.body)?.[1].trim();
+        const sideMargin = Math.round(((1 - UI_DIALOG_WIDTH_FRACTION) / 2) * 1e4) / 100;
+        for (const side of ['top', 'bottom']) {
+            expect(decl(`--pmd-overlay-gutter-${side}`)).toBe(
+                `calc(${UI_OVERLAY_GUTTER_PX}px + env(safe-area-inset-${side}, 0px))`,
+            );
+        }
+        for (const side of ['left', 'right']) {
+            expect(decl(`--pmd-overlay-gutter-${side}`)).toBe(
+                `calc(min(${UI_OVERLAY_GUTTER_PX}px, ${sideMargin}dvw) + env(safe-area-inset-${side}, 0px))`,
+            );
+        }
+        // …and the room it leaves is the frame's cap, never more than the
+        // two fractions the reflow and height budgets are measured against.
+        expect(decl('--pmd-dialog-room-w')).toBe(
+            `min(${UI_DIALOG_WIDTH_FRACTION * 100}dvw, 100dvw - var(--pmd-overlay-gutter-left) - var(--pmd-overlay-gutter-right))`,
+        );
+        expect(decl('--pmd-dialog-room-h')).toBe(
+            `min(${UI_DIALOG_HEIGHT_FRACTION * 100}dvh, 100dvh - var(--pmd-overlay-gutter-top) - var(--pmd-overlay-gutter-bottom))`,
+        );
+        // Below 800px wide the side gutter IS the 96dvw cap's margin, so the
+        // floor's arithmetic (UI_DIALOG_WIDTH_FRACTION x width) still holds
+        // wherever the floor binds (under 434px).
+        expect((2 * UI_OVERLAY_GUTTER_PX) / (1 - UI_DIALOG_WIDTH_FRACTION)).toBeCloseTo(800, 6);
     });
 
     it('lays the main menu out as one flex column the two panels cannot overlap in', () => {
