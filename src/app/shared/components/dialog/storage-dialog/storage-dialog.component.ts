@@ -598,7 +598,7 @@ interface StorageCell {
                 margin-bottom: var(--ui-space-3);
                 min-width: 0;
                 gap: var(--ui-space-3);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
 
@@ -612,7 +612,7 @@ interface StorageCell {
                 border-radius: var(--ui-radius-sm);
                 color: inherit;
                 font: inherit;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
 
@@ -676,7 +676,7 @@ interface StorageCell {
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -743,7 +743,7 @@ interface StorageCell {
                 padding: 0 1px;
                 background: rgba(0, 0, 0, 0.65);
                 border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1.1;
                 color: #ffe082;
             }
@@ -755,12 +755,12 @@ interface StorageCell {
                 position: absolute;
                 left: 0;
                 top: 0;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
 
             .usage {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 color: var(--pmd-info);
             }
@@ -794,7 +794,7 @@ interface StorageCell {
 
             .elsewhere {
                 margin: 0 0 var(--ui-space-2);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
             }
@@ -866,14 +866,14 @@ interface StorageCell {
 
             .panel-sub {
                 margin: var(--ui-space-1) 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.85;
             }
 
             .panel-desc {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 opacity: 0.85;
             }
@@ -886,13 +886,13 @@ interface StorageCell {
 
             .notice {
                 margin: var(--ui-space-4) 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
             }
 
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated, because this is screen space: 'normal' is
                    re-resolved AND re-rounded to whole device pixels at every
                    used font size (ui-scale.config.ts). */
@@ -933,7 +933,7 @@ interface StorageCell {
                 min-width: 0;
                 height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 opacity: 0.85;
             }
@@ -953,7 +953,7 @@ interface StorageCell {
             .deposit-bag {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
 
@@ -992,7 +992,7 @@ interface StorageCell {
 
             .qty-max {
                 opacity: 0.7;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
         `,
     ],

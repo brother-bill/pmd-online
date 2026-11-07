@@ -179,7 +179,7 @@ let nextId = 0;
                 margin: 0 0 0.25em;
                 padding: 0.15em 0.7em 0.3em;
                 border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-                font-size: 0.85em;
+                font-size: max(var(--ui-text-floor, 0px), 0.85em);
                 color: var(--pmd-gold-bright, #ffd54f);
                 overflow-wrap: anywhere;
             }
@@ -221,7 +221,7 @@ let nextId = 0;
             }
 
             .item-hint {
-                font-size: 0.72em;
+                font-size: max(var(--ui-text-floor, 0px), 0.72em);
                 line-height: 1.35;
                 color: var(--pmd-info);
                 overflow-wrap: anywhere;

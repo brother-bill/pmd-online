@@ -171,7 +171,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
 
             .group-title {
                 margin: var(--ui-space-3) 0 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 font-weight: normal;
                 opacity: 0.75;
             }
@@ -183,7 +183,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
 
             .quiet {
                 margin: 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.65;
             }
 
@@ -253,7 +253,7 @@ const SOURCE_KEY: Record<ModifierSource, string> = {
 
             .turns {
                 flex: none;
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 color: var(--pmd-gold-bright);
             }
 

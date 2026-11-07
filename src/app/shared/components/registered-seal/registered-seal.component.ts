@@ -69,7 +69,7 @@ import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../config/regis
                 /* Unsealed is deliberately muted-but-readable: it is an
                    absence of a credential, not an error. */
                 color: rgba(255, 255, 255, 0.55);
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 white-space: nowrap;
             }

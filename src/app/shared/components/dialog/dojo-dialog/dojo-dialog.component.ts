@@ -255,7 +255,7 @@ export type DojoChoice = DojoBoutChoice;
 
             .lede {
                 margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
             }
 
@@ -266,7 +266,7 @@ export type DojoChoice = DojoBoutChoice;
 
             .tickets {
                 margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -278,13 +278,13 @@ export type DojoChoice = DojoBoutChoice;
             }
 
             .open-mat .tiny {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 8px;
                 flex: none;
             }
 
             .open-mat-note {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.8;
             }
 
@@ -365,12 +365,12 @@ export type DojoChoice = DojoBoutChoice;
             }
 
             .row-detail {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.8;
             }
 
             .rows.ladder .action {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 padding: 6px 10px;
                 white-space: nowrap;
@@ -389,7 +389,7 @@ export type DojoChoice = DojoBoutChoice;
             }
 
             .locked {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.75;
             }
         `,

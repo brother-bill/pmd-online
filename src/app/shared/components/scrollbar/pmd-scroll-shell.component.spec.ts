@@ -164,9 +164,10 @@ describe('PmdScrollShellComponent — the game scrollbar look', () => {
         expect(touch!.index).toBeGreaterThan(source.indexOf('.pmd-scrollbar-thumb {'));
         // And no other media block: a mouse or a hybrid keeps the regular bar.
         expect(source.match(/@media/g)).toHaveLength(1);
-        // The control's hit area is still at least the target floor around
-        // whatever the bar draws.
-        expect(source).toMatch(/\.pmd-scrollbar::before \{[^}]*max\(var\(--pmd-scrollbar-w\), var\(--ui-target-min, 24px\)\)/);
+        // The control's hit area is still at least AA's 24 real px around
+        // whatever the bar draws, and no wider on a touch screen, where
+        // --ui-target-min is 44 and would reach over the list beside it.
+        expect(source).toMatch(/\.pmd-scrollbar::before \{[^}]*max\(var\(--pmd-scrollbar-w\), calc\(24 \* var\(--ui-real-px, 1px\)\)\)/);
     });
 
     it('a slim thumb fills the track inside, so its gold still shows at 6px', async () => {

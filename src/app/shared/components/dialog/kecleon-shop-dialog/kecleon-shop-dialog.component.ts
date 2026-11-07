@@ -635,7 +635,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -766,7 +766,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 padding: 0 2px;
                 background: rgba(0, 0, 0, 0.7);
                 border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.1;
             }
 
@@ -787,7 +787,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 -webkit-line-clamp: var(--pmd-tile-desc-lines, 1);
                 line-clamp: var(--pmd-tile-desc-lines, 1);
                 overflow: hidden;
-                font-size: calc(10.5px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10.5px * var(--ui-font-scale, 1)));
                 line-height: 1.25;
                 color: rgba(255, 255, 255, 0.82);
             }
@@ -816,7 +816,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 padding: 0 1px;
                 background: rgba(0, 0, 0, 0.65);
                 border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1.1;
                 color: #ffe082;
             }
@@ -829,7 +829,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 position: absolute;
                 left: 0;
                 top: 0;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
 
@@ -902,14 +902,14 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
 
             .panel-sub {
                 margin: var(--ui-space-1) 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.85;
             }
 
             .panel-desc {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 opacity: 0.85;
             }
@@ -921,7 +921,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             }
 
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size, and a button whose box varies with
                    the pane zoom desynchronises the measured window. */
@@ -958,7 +958,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
                 min-width: 0;
                 height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 color: var(--pmd-info);
             }
@@ -983,7 +983,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
             .refresh {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) var(--ui-space-5);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .close {
@@ -993,7 +993,7 @@ type ShopTab = 'buy' | 'sell' | WaresCategory;
 
             .notice {
                 margin: var(--ui-space-4) 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
             }

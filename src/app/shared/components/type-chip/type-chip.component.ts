@@ -24,7 +24,7 @@ import { typeChipColours } from '../../config/type-colours.config';
                 display: inline-block;
                 padding: 0.18em 0.45em 0.12em;
                 border-radius: 0.3em;
-                font-size: 0.9em;
+                font-size: max(var(--ui-text-floor, 0px), 0.9em);
                 line-height: 1;
                 white-space: nowrap;
                 text-shadow: none;

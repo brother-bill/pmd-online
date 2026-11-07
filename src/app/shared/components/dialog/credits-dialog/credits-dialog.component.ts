@@ -179,7 +179,7 @@ export function openCredits(dialogs: DialogService): void {
 
             .note {
                 margin: 0 0 10px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.8;
             }
@@ -202,7 +202,7 @@ export function openCredits(dialogs: DialogService): void {
             .work,
             .fields,
             .names {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 

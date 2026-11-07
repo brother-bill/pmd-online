@@ -522,7 +522,7 @@ import {
 
             .nav-hint {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
             }
 
@@ -582,7 +582,7 @@ import {
 
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
@@ -652,7 +652,7 @@ import {
                role already names the account section's notice line. */
             .language-pending {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 

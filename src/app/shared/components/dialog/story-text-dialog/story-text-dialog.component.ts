@@ -375,7 +375,7 @@ export type StoryTextResult = Record<string, string>;
     styles: [
         `
             .tutorial-skip-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-            .tutorial-pad-hint { font-size: 10px; line-height: 1.2; }
+            .tutorial-pad-hint { font-size: max(var(--ui-text-floor, 0px), 10px); line-height: 1.2; }
 
             .party-announcement {
                 position: absolute;
@@ -543,7 +543,7 @@ export type StoryTextResult = Record<string, string>;
             }
 
             .speaker-name {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 background: rgba(16, 24, 48, 0.95);
                 border: 2px solid #f8f8f8;
                 border-radius: 4px;

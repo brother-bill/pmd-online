@@ -282,7 +282,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
             }
 
             .feature-state {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.8;
             }
 
@@ -292,12 +292,12 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
 
             .feature-keeper {
                 margin-top: 2px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
             .feature-line {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.45;
                 opacity: 0.9;
             }
@@ -319,7 +319,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
             }
 
             .garden-count {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
                 opacity: 0.85;
                 color: inherit;
@@ -338,7 +338,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
 
             .garden-hybrid {
                 margin-left: 6px;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
                 color: #d7a8ff;
             }
@@ -352,7 +352,7 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
 
             .town-hint {
                 margin: 0 0 6px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.5;
                 opacity: 0.75;
             }
@@ -374,14 +374,14 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
             }
 
             .overheard-speaker {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 /* Screen space: an explicit line box, never the normal keyword */
                 line-height: 1.4;
                 color: var(--pmd-info);
             }
 
             .overheard-text {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.45;
                 opacity: 0.9;
             }

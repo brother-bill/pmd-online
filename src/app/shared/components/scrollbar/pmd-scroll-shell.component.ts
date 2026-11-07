@@ -136,11 +136,16 @@ import { PmdDialogScrollDirective } from '../dialog/pmd-dialog-frame/pmd-dialog-
                 background: none;
             }
 
+            /* The hit column stays at WCAG AA's 24 CSS px on a touch screen
+               too, where --ui-target-min is a finger's 44 (styles.scss "Phone
+               floors"): wider, it would reach 19px over the list beside it and
+               take the taps meant for a row's own buttons, and a finger
+               scrolls the region itself. Stated in real px, like the token. */
             .pmd-scrollbar::before {
                 content: '';
                 position: absolute;
                 inset-block: 0;
-                inset-inline: calc((var(--pmd-scrollbar-w) - max(var(--pmd-scrollbar-w), var(--ui-target-min, 24px))) / 2);
+                inset-inline: calc((var(--pmd-scrollbar-w) - max(var(--pmd-scrollbar-w), calc(24 * var(--ui-real-px, 1px)))) / 2);
             }
 
             .pmd-scrollbar-track {

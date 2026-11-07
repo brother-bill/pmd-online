@@ -195,7 +195,7 @@ const NOTICE_KEYS: Record<MinecraftLinkNotice, string> = {
 
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.5;
             }
         `,

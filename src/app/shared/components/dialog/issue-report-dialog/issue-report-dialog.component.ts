@@ -160,13 +160,13 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
 
             .count {
                 align-self: flex-end;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.75;
                 font-variant-numeric: tabular-nums;
             }
 
             .what {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.85;
             }
 

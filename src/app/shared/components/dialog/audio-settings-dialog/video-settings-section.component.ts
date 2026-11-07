@@ -211,7 +211,7 @@ const RANGES: readonly RangeControl[] = [
 
             .hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.7;
             }
@@ -235,7 +235,7 @@ const RANGES: readonly RangeControl[] = [
 
             .preset .desc {
                 padding-left: calc(24px * var(--ui-chrome, 1));
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.75;
             }
 

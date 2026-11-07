@@ -714,7 +714,7 @@ type PreviewDirection = (typeof PREVIEW_DIRECTIONS)[number]['value'];
 
             .mini-btn {
                 padding: 6px 8px;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .preview-info {
@@ -757,7 +757,7 @@ type PreviewDirection = (typeof PREVIEW_DIRECTIONS)[number]['value'];
                owns the overflow) — the trait name is what the button means,
                and "shiny_fem…" and "shiny_fema…" are the same button. */
             .trait-label {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.75;
                 max-width: 72px;
                 white-space: nowrap;

@@ -257,7 +257,7 @@ let nextPartyDialogId = 0;
 
             .hint {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
@@ -284,12 +284,12 @@ let nextPartyDialogId = 0;
             }
 
             .trade {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .trade-note {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
                 color: var(--pmd-info);
             }
@@ -328,7 +328,7 @@ let nextPartyDialogId = 0;
             .unfinished-text {
                 flex: 1;
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
             }
 
@@ -348,7 +348,7 @@ let nextPartyDialogId = 0;
 
             .join-label {
                 display: block;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
                 margin-bottom: 2px;
             }
@@ -367,7 +367,7 @@ let nextPartyDialogId = 0;
 
             .notice {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
         `,

@@ -294,7 +294,7 @@ export type PondPanel = 'log' | 'rods';
             }
             .tickets {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 color: var(--pmd-gold-bright);
             }
@@ -307,7 +307,7 @@ export type PondPanel = 'log' | 'rods';
                divided by the zoom, as the lake's own buttons are. */
             .bar-button,
             .panel-close {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 padding: 4px 10px;
                 min-width: calc(44px * var(--ui-dialog-zoom-inv, 1));
@@ -319,7 +319,7 @@ export type PondPanel = 'log' | 'rods';
             .held {
                 flex: 1 0 100%;
                 margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 color: var(--pmd-gold-bright);
             }
@@ -340,7 +340,7 @@ export type PondPanel = 'log' | 'rods';
             }
             .lake-status {
                 margin: 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
             .lake-unavailable {
@@ -374,12 +374,12 @@ export type PondPanel = 'log' | 'rods';
                 overflow-y: auto;
             }
             .log-summary {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 margin: 4px 0;
             }
             .setting-hint {
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 opacity: 0.75;
                 margin: 0 0 8px;
                 /* Screen space: an explicit line box (the line-box rule in
@@ -397,7 +397,7 @@ export type PondPanel = 'log' | 'rods';
                 align-items: center;
                 gap: 8px;
                 padding: 4px 2px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             }
@@ -414,7 +414,7 @@ export type PondPanel = 'log' | 'rods';
                 opacity: 0.6;
             }
             .stat {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.9;
             }
             .section {
@@ -433,13 +433,13 @@ export type PondPanel = 'log' | 'rods';
                "what it is" above "what opens it". */
             .desc {
                 display: block;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 opacity: 0.75;
                 line-height: 1.35;
             }
             .notice {
                 margin: 6px 0 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 color: var(--pmd-gold-bright);
             }
@@ -447,7 +447,7 @@ export type PondPanel = 'log' | 'rods';
                 margin: 0;
             }
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 12px;
             }
         `,

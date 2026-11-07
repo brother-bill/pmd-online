@@ -138,17 +138,17 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
                 padding: 0 2px;
                 background: rgba(0, 0, 0, 0.7);
                 border-radius: 2px;
-                font-size: calc(7px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(7px * var(--ui-font-scale, 1)));
                 letter-spacing: 0.04em;
                 color: var(--pmd-info);
             }
 
             .shiny {
-                font-size: calc(8px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1)));
             }
 
             .held {
-                font-size: calc(8px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold-bright);
             }
 
@@ -166,7 +166,7 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
                 padding: 0 1px;
                 background: rgba(0, 0, 0, 0.65);
                 border-radius: 2px;
-                font-size: calc(8px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(8px * var(--ui-font-scale, 1)));
                 color: #ffe082;
             }
 

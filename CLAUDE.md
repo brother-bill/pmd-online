@@ -168,7 +168,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   - A spec that needs a genuinely cold page takes Playwright's own
     `{ page }` (or `{ browser }`) and **says why in its header** (grep
     `COLD BOOT` — 7 files do, counted 2026-10-17: `ui-scale-probe`'s
-    phone and its two fractional DPRs,
+    two phones (390x844, and since 2026-11-07 the 360x640 sweep of every
+    station's touch targets and text sizes) and its two fractional DPRs,
     `rescue-thanks` and `home-friends` (an account session is read at
     boot), `zosma-party`'s two players, `dojo-seal`'s two signed-in players
     (each its own save, account, device key and party),
@@ -869,6 +870,17 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `ui-scale.config.spec.ts` locks HUD/dialog parity and sweeps every canvas
   sibling (a new one fails it until it magnifies); don't add a second
   scale, multiplier or floor without it going red.
+  - **Phone floors, in a pane** (styles.scss "Phone floors", hub audit
+    2026-11-06). On a coarse pointer `--ui-target-min` is 44 real px there
+    (`UI_TOUCH_TARGET_PX`), not 24, and ngx-ui's game button floors at it
+    (`--lib-game-btn-touch-target`), so a control that floors at the token
+    is a finger's size on a phone and unchanged under a mouse. On a
+    phone-sized screen `--ui-text-floor` is 12 real px (`UI_TEXT_FLOOR_PX`),
+    and a font size under 12 authored px in a pane's stylesheet is written
+    `max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)))`
+    (`ui-scale.config.spec.ts` fails a bare one). Both tokens are 0 in design
+    space and on the siblings. `ui-scale-probe`'s 360x640 test measures
+    every station.
 - Line boxes in screen space: `zoom` multiplies the *used* font size, and
   `line-height: normal` is re-resolved — and re-rounded to whole **device**
   pixels — at every used size, so pane text stops tracking the viewport.

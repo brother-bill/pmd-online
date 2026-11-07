@@ -637,7 +637,7 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
 
             .frame-subtitle {
                 margin: var(--ui-space-2, 4px) 0 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.75;
             }
 

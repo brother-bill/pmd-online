@@ -97,7 +97,7 @@ interface WardrobeChoice {
         .swatch { flex: none; image-rendering: pixelated; shape-rendering: crispEdges; }
         .choice.locked { opacity: 0.75; }
         .choice.locked .swatch { opacity: 0.45; }
-        .earn { flex-basis: 100%; font-size: calc(11px * var(--ui-font-scale, 1)); line-height: 1.2; }
+        .earn { flex-basis: 100%; font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))); line-height: 1.2; }
         .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
     `],
 })

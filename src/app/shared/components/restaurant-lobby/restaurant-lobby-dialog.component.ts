@@ -410,7 +410,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
             .note,
             .problem {
                 margin: 6px 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 
@@ -438,7 +438,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                 justify-content: space-between;
                 gap: 8px;
                 padding: 6px 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -464,7 +464,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                 background: transparent;
                 color: inherit;
                 font: inherit;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 text-align: left;
                 cursor: pointer;
@@ -487,7 +487,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
                 align-items: center;
                 gap: 8px;
                 margin: 4px 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -505,7 +505,7 @@ const ASSIST_ROWS: readonly { key: AssistKey; label: string; values: readonly st
             }
 
             .lib-game-btn.small {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
             }
 

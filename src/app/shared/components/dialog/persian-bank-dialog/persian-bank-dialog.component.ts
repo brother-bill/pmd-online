@@ -164,7 +164,7 @@ import { DOCUMENT } from '@angular/common';
 
             .hint {
                 margin: 0 0 10px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 color: rgba(255, 255, 255, 0.85);
             }
@@ -198,13 +198,13 @@ import { DOCUMENT } from '@angular/common';
             }
 
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 12px;
             }
 
             .notice {
                 margin: 8px 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 

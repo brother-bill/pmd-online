@@ -433,7 +433,7 @@ $colors-dark-hc: (
     'on-info-container': #bbdefb,
 );
 
-// Non-colour brand tokens: type families, radius scale, control density.
+// Non-color brand tokens: type families, radius scale, control density.
 // Empty when the config names none of them, in which case the library's own
 // values stand and nothing is emitted.
 $tokens: (
@@ -468,7 +468,7 @@ $tokens: (
     '--lib-game-btn-card-gap': #{"calc(6px * var(--ui-chrome, 1))"},
     '--lib-game-btn-card-border-width': #{"calc(2px * var(--ui-chrome, 1))"},
     '--lib-game-btn-card-radius': #{"calc(6px * var(--ui-chrome, 1))"},
-    '--lib-game-btn-min-height': 0,
+    '--lib-game-btn-min-height': 0px,
     '--lib-game-btn-line-height': 1.1,
     '--lib-game-btn-display': inline-block,
     '--lib-game-btn-gap': 0,

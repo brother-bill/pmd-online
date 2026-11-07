@@ -605,7 +605,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 min-height: max(var(--ui-target-min), calc(24px * var(--ui-chrome, 1)));
                 padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
                 border-radius: 999px;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.2;
             }
 
@@ -620,12 +620,12 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 height: 10px;
                 border: 1px solid currentColor;
                 border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: 9px;
+                font-size: max(var(--ui-text-floor, 0px), 9px);
                 line-height: 1;
             }
 
             .chip-x {
-                font-size: 9px;
+                font-size: max(var(--ui-text-floor, 0px), 9px);
                 line-height: 1;
             }
 
@@ -650,7 +650,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 padding: calc(14px * var(--ui-chrome, 1)) 0 var(--ui-space-1);
                 background: linear-gradient(rgba(14, 21, 44, 0), rgba(14, 21, 44, 0.95) 60%);
                 color: var(--pmd-gold-bright);
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 line-height: 1.2;
                 text-align: center;
                 pointer-events: none;
@@ -784,7 +784,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
             .fold {
                 flex: none;
                 width: 10px;
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 line-height: 1;
                 color: var(--pmd-gold-bright);
             }
@@ -795,7 +795,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.2;
                 letter-spacing: 0.05em;
                 text-transform: uppercase;
@@ -812,7 +812,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 line-height: 1.2;
                 color: var(--pmd-info);
             }
@@ -838,7 +838,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             .line {
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 line-height: 1.05;
                 color: var(--pmd-info);
             }
@@ -850,7 +850,7 @@ const PAD_VISIT = 'pmdSetOutVisit';
             }
 
             .badge {
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 line-height: 1.2;
                 white-space: nowrap;
             }

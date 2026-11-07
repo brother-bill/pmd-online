@@ -89,7 +89,7 @@ export interface ItemSwapData {
 
             .capacity {
                 margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.5;
                 color: var(--pmd-gold-bright);
                 white-space: nowrap;

@@ -69,7 +69,7 @@ export function injectPageCue(): Signal<PageCue | null> {
                panel at 2x (menu-panel.layout.spec.ts). */
             .cue {
                 align-self: center;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
         `,
     ],

@@ -396,7 +396,7 @@ interface BoardRow {
                 --pmd-scroll-shell-bleed: 0px;
                 flex: 0 1 auto;
                 min-width: 0;
-                min-height: calc(11px * var(--ui-font-scale, 1) * 1.45 + 14px);
+                min-height: calc(max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))) * 1.45 + 14px);
                 max-height: 50%;
             }
 
@@ -447,7 +447,7 @@ interface BoardRow {
                 border-radius: var(--ui-radius-sm);
                 padding: 6px 8px;
                 margin-bottom: var(--ui-space-4);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.45;
             }
 
@@ -564,7 +564,7 @@ interface BoardRow {
             }
 
             .mission-detail {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -573,7 +573,7 @@ interface BoardRow {
             }
 
             .action {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size, and a button whose box varies with
                    the pane zoom desynchronises the measured window. */
@@ -599,7 +599,7 @@ interface BoardRow {
 
             .notice {
                 margin: var(--ui-space-4) 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
             }

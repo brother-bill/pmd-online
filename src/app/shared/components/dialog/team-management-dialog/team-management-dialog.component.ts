@@ -758,7 +758,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .rank-progress {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -774,19 +774,19 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
             .cap-hint {
                 margin-left: var(--ui-space-3);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             .guest-note {
                 margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-warn);
             }
 
             /* Wraps rather than truncates (1.4.4). */
             .hint {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 
@@ -817,7 +817,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 display: flex;
                 flex-direction: column;
                 gap: var(--ui-space-1);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             .filter.check {
@@ -833,12 +833,12 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             .filter-label {
                 opacity: 0.7;
                 text-transform: uppercase;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
             }
 
             .filter-input {
                 font-family: inherit;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 background: rgba(0, 0, 0, 0.35);
                 color: white;
                 border: 1px solid rgba(255, 255, 255, 0.25);
@@ -855,7 +855,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 border-radius: var(--ui-radius-sm);
                 padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
                 margin-bottom: var(--ui-space-2);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .prize-text {
@@ -908,7 +908,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 right: 0;
                 margin: 0;
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -957,7 +957,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -1002,7 +1002,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .slot-word {
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 letter-spacing: 0.04em;
                 color: var(--pmd-info);
@@ -1049,7 +1049,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 overflow: hidden;
                 padding-left: calc(10px * var(--ui-chrome, 1));
                 border-left: 1px solid rgba(255, 255, 255, 0.2);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -1115,7 +1115,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 margin-right: var(--ui-space-2);
                 color: var(--pmd-info);
                 text-transform: uppercase;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
             }
 
             .detail .seal {
@@ -1124,7 +1124,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .detail .stats {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: #9fe8a8;
             }
 
@@ -1139,7 +1139,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 display: flex;
                 flex-direction: column;
                 align-items: flex-start;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             .panel-title {
@@ -1163,7 +1163,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 margin-right: var(--ui-space-2);
                 color: var(--pmd-info);
                 text-transform: uppercase;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
             }
 
             .detail-moves {
@@ -1196,7 +1196,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
             }
 
             .empty-hint {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.6;
             }
 
@@ -1204,7 +1204,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                is required in screen space, where line-height: normal is
                re-resolved and re-rounded at every used font size. */
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
                 min-height: var(--ui-target-min, 24px);
@@ -1227,7 +1227,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
                 align-items: center;
                 justify-content: flex-end;
                 gap: var(--ui-space-2) var(--ui-space-4);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             /* Pressed is said by aria-pressed and SHOWN by the frame and the
@@ -1243,7 +1243,7 @@ type RowAction = 'info' | 'lead' | 'party' | 'item' | 'feed';
 
             .notice {
                 margin: var(--ui-space-2) 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: #ffab91;
             }
 
