@@ -1556,6 +1556,35 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         expect(wide).toEqual([]);
     });
 
+    it('never sizes a dialog host against the viewport without undoing the pane zoom', () => {
+        // The dialog container is sized to its host and centred in the pane
+        // (styles.scss, the dialog gutter rule), so a host wider than the
+        // room its frame is capped to spills off BOTH edges, and the left
+        // half is unreachable. The map and story browsers asked for
+        // `min(860px, 94vw)` and `min(960px, 94vw, --pmd-dialog-room-w)`:
+        // inside a pane at zoom 2 both read as 1720 real px on a 1280px
+        // screen, and the 2026-11-07 nightly could not click a row in either.
+        // A viewport length or the room (real px) in a host width is
+        // multiplied by --ui-dialog-zoom-inv, as the frame's own cap is,
+        // unless the host is unscaled and pins that inverse to 1 itself
+        // (the journal, opened `scaled: false`).
+        const unscaled: string[] = [];
+        for (const file of readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true }).map(String)) {
+            if (!/\.component\.(ts|scss)$/.test(file)) continue;
+            const source = read(join(DIALOG_DIR, file)).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+            for (const host of source.matchAll(/:host\s*\{([^{}]*)\}/g)) {
+                const body = host[1];
+                if (/--ui-dialog-zoom-inv:\s*1\s*;/.test(body)) continue;
+                for (const width of body.matchAll(/(?:^|[;\s])(?:max-)?width:\s*([^;]+);/g)) {
+                    const value = width[1];
+                    const viewport = /\d(?:dvw|svw|lvw|vw)\b|--pmd-dialog-room-w/.test(value);
+                    if (viewport && !value.includes('--ui-dialog-zoom-inv')) unscaled.push(`${file}: ${value.trim()}`);
+                }
+            }
+        }
+        expect(unscaled).toEqual([]);
+    });
+
     it('pads every dialog wrapper with the gutter and the safe area, over the CDK popover reset', () => {
         // Ticket #3749: the 16px gutter and env(safe-area-inset-*) padding
         // never reached a dialog. The CDK opens the wrapper as a popover and

@@ -1,6 +1,11 @@
+// Never wider than the room the frame is capped to. The room is real px and
+// this host is inside the zoomed pane, so it is read x the zoom's inverse, as
+// the frame's own cap is: the dialog container is sized to this host and
+// centred, and a host wider than its frame pushed the whole dialog off the
+// left edge (2026-11-07 nightly, after the overlay gutter).
 :host {
     display: block;
-    width: min(960px, 94vw, var(--pmd-dialog-room-w, 94vw));
+    width: min(960px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333)));
 }
 
 .head {
