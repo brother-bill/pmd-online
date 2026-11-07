@@ -3618,7 +3618,8 @@
                 "locked": "Locked: earn the {{belt}} first",
                 "open-mat": "Open mat",
                 "open-mat-on": "On: no level sync, your bag comes along, and a win pays nothing.",
-                "open-mat-off": "Off: the ladder's rules (level sync on, no bag, belts and tickets count)."
+                "open-mat-off": "Off: the ladder's rules (level sync on, no bag, belts and tickets count).",
+                "about": "About the ladder"
             },
             "spar": {
                 "empty": "The mats are empty."
@@ -13842,6 +13843,9 @@
             "skip": "Skip",
             "tapToSkip": "Tap to skip",
             "continue": "Continue"
+        },
+        "board": {
+            "notices": "Notices ({{count}})"
         }
     },
     "species": {

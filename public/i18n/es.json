@@ -1933,7 +1933,8 @@
                 "locked": "Bloqueado: consigue antes el {{belt}}",
                 "open-mat": "Tatami libre",
                 "open-mat-on": "Activado: sin sincronización, tu mochila viene contigo y ganar no paga nada.",
-                "open-mat-off": "Desactivado: las reglas de la escalera (sincronización activa, sin mochila, cinturones y tiques cuentan)."
+                "open-mat-off": "Desactivado: las reglas de la escalera (sincronización activa, sin mochila, cinturones y tiques cuentan).",
+                "about": "Sobre la escalera"
             },
             "spar": {
                 "empty": "Los tatamis están vacíos."
@@ -8091,6 +8092,9 @@
             "skip": "Saltar",
             "tapToSkip": "Toca para saltar",
             "continue": "Continuar"
+        },
+        "board": {
+            "notices": "Avisos ({{count}})"
         }
     },
     "species": {
