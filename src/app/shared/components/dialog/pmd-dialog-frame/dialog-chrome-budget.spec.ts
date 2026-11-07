@@ -208,7 +208,7 @@ describe('dialog chrome budget', () => {
 
     it('leaves the body as the flex child that grows', () => {
         expect(FRAME_SOURCE).toMatch(/\.frame-body\s*\{[^}]*flex:\s*1;/);
-        expect(FRAME_SOURCE).toMatch(/:host\s*\{[^}]*max-height:\s*calc\(92dvh/);
+        expect(FRAME_SOURCE).toMatch(/:host\s*\{[^}]*max-height:\s*calc\(var\(--pmd-dialog-room-h, 92dvh\)/);
         // The frame is a grid now (the X's header column): the body's row is
         // the flexible one, and the max-height still clamps it.
         expect(FRAME_SOURCE).toMatch(/grid-template-rows:\s*auto minmax\(0, 1fr\) auto;/);
@@ -266,7 +266,8 @@ describe('dialog chrome budget', () => {
         it('claims the frame’s OWN caps, zoom correction and all', () => {
             // Source-level for the same reason as the cap test above. What
             // matters is that the full size is written as the SAME two
-            // expressions the caps are: a hard-coded 96dvw here (or one
+            // expressions the caps are: a hard-coded 96dvw here, which
+            // ignores the overlay gutter and a notch (or one
             // missing the --ui-dialog-zoom-inv factor, which is wrong at
             // every magnification but 1) could disagree with the cap it is
             // supposed to be reaching.
@@ -274,10 +275,10 @@ describe('dialog chrome budget', () => {
             expect(rule, 'size="full" must be a :host() rule like the scroll modes').not.toBeNull();
             const declarations = rule![1];
             expect(declarations).toMatch(
-                /width:\s*calc\(96dvw\s*\*\s*var\(--ui-dialog-zoom-inv/,
+                /width:\s*calc\(var\(--pmd-dialog-room-w, 96dvw\)\s*\*\s*var\(--ui-dialog-zoom-inv/,
             );
             expect(declarations).toMatch(
-                /height:\s*calc\(92dvh\s*\*\s*var\(--ui-dialog-zoom-inv/,
+                /height:\s*calc\(var\(--pmd-dialog-room-h, 92dvh\)\s*\*\s*var\(--ui-dialog-zoom-inv/,
             );
             // …and it cuts the panel padding: that padding is the other
             // half of "not much space to work with".

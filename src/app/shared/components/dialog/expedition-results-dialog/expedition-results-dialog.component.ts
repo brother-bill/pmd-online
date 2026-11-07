@@ -227,7 +227,7 @@ export interface ExpeditionResultsData {
 
             .subtitle {
                 margin: 2px 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -247,7 +247,7 @@ export interface ExpeditionResultsData {
 
             .limit {
                 display: block;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -293,7 +293,7 @@ export interface ExpeditionResultsData {
             .member-stats {
                 display: flex;
                 gap: 10px;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.9;
                 flex-wrap: wrap;
             }
@@ -304,7 +304,7 @@ export interface ExpeditionResultsData {
             }
 
             .member-item {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.85;
             }
 
@@ -312,7 +312,7 @@ export interface ExpeditionResultsData {
                 display: block;
                 margin-top: 4px;
                 opacity: 0.6;
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
             }
 
             .action {

@@ -158,8 +158,8 @@ interface TerrainRow {
         `
             app-pmd-dialog-frame {
                 width: 560px;
-                max-width: calc(94dvw * var(--ui-dialog-zoom-inv, 0.3333));
-                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-width: calc(min(94dvw, var(--pmd-dialog-room-w, 94dvw)) * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(min(85dvh, var(--pmd-dialog-room-h, 85dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -169,7 +169,7 @@ interface TerrainRow {
 
             .intro {
                 margin: 0 0 6px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 
@@ -216,13 +216,13 @@ interface TerrainRow {
 
             .here {
                 margin-left: 6px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold);
             }
 
             .card-blurb,
             .card-water {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -240,7 +240,7 @@ interface TerrainRow {
             .notice {
                 flex: 1;
                 margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
         `,

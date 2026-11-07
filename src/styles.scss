@@ -386,6 +386,88 @@ app-full-view {
     @include brand.declare-tokens();
 }
 
+// ── Phone floors: a finger's target, a phone's smallest text ───────────────
+//
+// The hub audit of 2026-11-06 (360x640 and 390x844, every station): a pane
+// zooms by its magnification, which a phone floors at 0.96-1.3
+// (uiMagnificationFloor), so the shared primitives came out a cursor's size
+// under a finger (tabs 27px tall, an Accept button 43x26, the rail's chevron
+// 26px square) and secondary text at 7.6-11.9px (a shop's price tags at 9.7,
+// the register's LEAD tag at 7.6). Both floors are stated once, here, in real
+// px divided by the zoom like --ui-target-min, and only in the contexts that
+// need them: a dialog pane and the full view. Design space (the HUD) and the
+// canvas siblings keep their own sizing; the HUD dock's chat has its own
+// text floor (--pmd-hud-text-floor, above), and the rest is laid out to the
+// box it has.
+//
+//   --ui-target-min     on a COARSE pointer, 44 CSS px (UI_TOUCH_TARGET_PX)
+//                       instead of 24: every control that already floors at
+//                       it (tabs, the rail's chevrons, the dialog's X, a
+//                       casino chip, ngx-ui's info tip, the icon-grid cells'
+//                       min sizes) gets a finger's target with no change of
+//                       its own. A mouse keeps 24, so a dense desktop layout
+//                       is untouched. The same block floors ngx-ui's range
+//                       and, below, a summary and a checkbox's or radio's
+//                       label; text fields and selects are floored beside
+//                       the native-control rule further down.
+//   --lib-game-btn-touch-target  ngx-ui's coarse-pointer floor on every game
+//                       button (_game-button.scss "Touch"): the same 44 in a
+//                       pane, 0 (off) in design space and on the siblings.
+//   --ui-text-floor     on a PHONE-SIZED screen (UI_PHONE_LAYOUT_QUERY), 12
+//                       CSS px (UI_TEXT_FLOOR_PX); 0 everywhere else, so a
+//                       desktop is untouched. A pane's small text floors
+//                       against it: `max(var(--ui-text-floor, 0px),
+//                       calc(10px * var(--ui-font-scale, 1)))`.
+//
+// The owner's trade, noted in the audit: bigger text and targets mean more
+// scrolling in the dense dialogs. ui-scale.config.spec.ts holds every pane
+// stylesheet's small font sizes to the floor; e2e/tests/ui-scale-probe.spec.ts
+// opens every station at 360x640 on a touch screen and measures both. The
+// guideline, for a new dialog: docs/ui-accessibility.md, "Phone floors".
+:root,
+.overlay-wrapper {
+    --lib-game-btn-touch-target: 0px;
+    --ui-text-floor: 0px;
+}
+
+@media (pointer: coarse) {
+    .pmd-dialog-pane,
+    app-full-view {
+        --ui-target-min: calc(44 * var(--ui-real-px));
+        --lib-game-btn-touch-target: var(--ui-target-min);
+        --lib-game-range-min-height: var(--ui-target-min);
+        // ngx-ui's scroll strip sizes its paging arrows itself (min-width 0,
+        // 1.75em wide: 30px on a 360px phone), past the button floor. Its
+        // width token takes the floor instead; the em resolves on the arrow.
+        --lib-game-scroll-strip-arrow-width: max(1.75em, var(--ui-target-min));
+    }
+
+    // A disclosure's summary ("Table rules") is a target too. Zero
+    // specificity, like the ring clearance, so a component that sized one on
+    // purpose still wins. Text fields and selects are floored beside the
+    // native-control rule below, which they would otherwise lose to.
+    :where(.pmd-dialog-pane, app-full-view) :where(summary) {
+        min-height: var(--ui-target-min);
+        align-content: center;
+    }
+
+    // A checkbox or radio is tapped through its label (the box itself is a
+    // 1.1em glyph): the label that wraps it, or the one right before it.
+    :where(.pmd-dialog-pane, app-full-view)
+        :where(label:has(input[type='checkbox'], input[type='radio'], + input[type='checkbox'], + input[type='radio'])) {
+        min-width: var(--ui-target-min);
+        min-height: var(--ui-target-min);
+        align-content: center;
+    }
+}
+
+@media (max-height: 500px), (max-width: 500px) {
+    .pmd-dialog-pane,
+    app-full-view {
+        --ui-text-floor: calc(12 * var(--ui-real-px));
+    }
+}
+
 // The one dialog heading. 23 dialogs write `<h2 class="title" pmdDialogHeader>`
 // verbatim (the frame's own `title` input covers the plain case; these are the
 // ones whose header slot also holds tabs, money rows or a subtitle), so the
@@ -581,6 +663,8 @@ app-pmd-scroll-shell > [data-pmd-scroll-region]::-webkit-scrollbar {
 // (the row menu's and hover card's rule) and every other length in em.
 lib-info-tip {
     --lib-info-tip-glyph-color: var(--pmd-info);
+    // The "i" is a letter the player reads: the phone text floor holds it.
+    --lib-info-tip-glyph-font-size: max(var(--ui-text-floor, 0px), 0.8em);
 }
 
 .lib-info-tip-overlay {
@@ -595,18 +679,66 @@ lib-info-tip {
     --lib-info-tip-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
 }
 
+// ── The dialog gutter ──────────────────────────────────────────────────────
+//
 // Notched/home-indicator devices: dialogs center inside the SAFE viewport,
 // not the physical one — the iPhone home bar was covering bottom buttons
-// ("Pick a partner" in landscape). env() is 0 everywhere else, so this is
-// inert on desktop.
-.cdk-global-overlay-wrapper {
+// ("Pick a partner" in landscape). Each side is a 16px gutter, so a
+// full-width pane never sits flush with the screen edge, plus that side's
+// safe-area inset (0 everywhere but notched hardware). Left and right are
+// min(16px, 2dvw): 2dvw is the frame's own 96dvw margin, and on a phone held
+// upright a full 16px a side would take width the dialog's 320 authored px
+// of reflow is measured against (`uiMagnificationFloor`), shrinking its text
+// to pay for the gutter. From 800px wide the two are the same 16px.
+//
+// --pmd-dialog-room-w/h is the box that leaves a dialog, in REAL px: the
+// frame's 96dvw x 92dvh caps, never more than the gutters allow. A dialog
+// that caps or sizes itself against the viewport reads these instead of a
+// bare 96dvw/92dvh (inside a zoomed pane, x --ui-dialog-zoom-inv, like any
+// viewport length there), so a notch never pushes it past the gutter.
+// Declared on :root: they hold no context-dependent var(), so they resolve
+// the same wherever they are read.
+:root {
+    --pmd-overlay-gutter-top: calc(16px + env(safe-area-inset-top, 0px));
+    --pmd-overlay-gutter-right: calc(min(16px, 2dvw) + env(safe-area-inset-right, 0px));
+    --pmd-overlay-gutter-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    --pmd-overlay-gutter-left: calc(min(16px, 2dvw) + env(safe-area-inset-left, 0px));
+    --pmd-dialog-room-w: min(96dvw, 100dvw - var(--pmd-overlay-gutter-left) - var(--pmd-overlay-gutter-right));
+    --pmd-dialog-room-h: min(92dvh, 100dvh - var(--pmd-overlay-gutter-top) - var(--pmd-overlay-gutter-bottom));
+}
+
+// The wrapper every CDK dialog opens in. The selector's weight is the fix,
+// not decoration: the CDK opens the wrapper as a popover and injects its
+// overlay styles at RUNTIME, after this sheet, so its
+// `.cdk-overlay-popover { padding: 0 }` beat a plain
+// `.cdk-global-overlay-wrapper` rule at the same specificity and no dialog
+// ever got this padding. Dialogs only (a wrapper holding a
+// cdk-dialog-container): nothing else here opens a global overlay. The story
+// box pads to the touch deck's band instead (below), so it is left out.
+.cdk-global-overlay-wrapper:has(> .cdk-overlay-pane > cdk-dialog-container):not(:has(app-story-text-dialog)) {
     box-sizing: border-box;
-    // 16px gutter on every side: full-width panes never sit flush with the
-    // canvas edge, plus the notch/home-bar insets on mobile hardware.
-    padding: calc(16px + env(safe-area-inset-top, 0px))
-        calc(16px + env(safe-area-inset-right, 0px))
-        calc(16px + env(safe-area-inset-bottom, 0px))
-        calc(16px + env(safe-area-inset-left, 0px));
+    padding: var(--pmd-overlay-gutter-top) var(--pmd-overlay-gutter-right) var(--pmd-overlay-gutter-bottom)
+        var(--pmd-overlay-gutter-left);
+
+    // The container carries the pane's 6px ring clearance (it is a
+    // [tabindex] in the pane, see the clearance rule above), so a frame at
+    // its cap makes the container 12 authored px wider and taller than the
+    // room the gutter leaves. Sized to its content (not the CDK's
+    // `width: 100%` of the pane, which held it to the room and let the frame
+    // overflow it) and centred, that invisible clearance spills evenly into
+    // the gutter and the frame sits exactly inside it; before, it spilled to
+    // the right and the bottom only, pushing the frame 7px off centre on a
+    // phone. A pane with room to spare is content-sized either way, so this
+    // moves nothing there.
+    > .cdk-overlay-pane {
+        justify-content: center;
+        align-items: center;
+
+        > cdk-dialog-container {
+            flex: none;
+            width: auto;
+        }
+    }
 }
 
 // PMD convention: scripted dialogue boxes sit at the BOTTOM of the screen
@@ -619,10 +751,10 @@ lib-info-tip {
 // (touch-deck-band.ts, from the controls' real rects), and the wrapper pads
 // to it, so the box sits in the empty middle of the portrait deck and in
 // the middle column in landscape. Unset (no deck: a desktop), each side is
-// the safe-area inset alone: the gutter above never reached this wrapper,
-// because the CDK opens it as a popover and the prebuilt
-// `.cdk-overlay-popover { padding: 0 }` comes later at the same specificity,
-// and the box has always sat on its own 12px margin. --pmd-story-room-h
+// the safe-area inset alone, not the dialog gutter above (which leaves this
+// wrapper out): the box has always sat on its own 12px margin. This rule
+// still beats the CDK's runtime `.cdk-overlay-popover { padding: 0 }`,
+// because the :has() argument's type selector outweighs it. --pmd-story-room-h
 // is the height left for the box itself, which it caps itself to
 // (story-text-dialog).
 .cdk-global-overlay-wrapper:has(app-story-text-dialog) {
@@ -772,6 +904,17 @@ select,
 textarea {
     line-height: 1.4;
     min-height: calc(1.4em + 10px);
+}
+
+// …and a finger's target in a pane on a touch screen ("Phone floors" above):
+// the same selectors at the same weight, later, so this wins over the floor
+// it extends. A checkbox or radio is not here: its <label> is the target.
+@media (pointer: coarse) {
+    :where(.pmd-dialog-pane, app-full-view) input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    :where(.pmd-dialog-pane, app-full-view) select,
+    :where(.pmd-dialog-pane, app-full-view) textarea {
+        min-height: max(calc(1.4em + 10px), var(--ui-target-min));
+    }
 }
 
 // Native select popups (owner, 2026-10-21, Kangaskhan's "Show" filter: "the

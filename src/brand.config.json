@@ -56,7 +56,7 @@
                 "borderWidth": "calc(2px * var(--ui-chrome, 1))",
                 "radius": "calc(6px * var(--ui-chrome, 1))"
             },
-            "minHeight": "0",
+            "minHeight": "0px",
             "display": "inline-block",
             "gap": "0",
             "activeX": "0",

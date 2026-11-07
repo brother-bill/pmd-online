@@ -128,7 +128,7 @@ export function inputGlyphView(device: InputDevice, keys: readonly string[], but
                 height: 1.6em;
                 padding: 0 0.35em;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: 0.85em;
+                font-size: max(var(--ui-text-floor, 0px), 0.85em);
                 font-weight: bold;
                 white-space: nowrap;
             }

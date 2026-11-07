@@ -174,7 +174,7 @@ export type TeamNameDialogResult = string;
             .note,
             .error {
                 margin: 0;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.35;
             }
 
@@ -188,12 +188,12 @@ export type TeamNameDialogResult = string;
             }
 
             .lib-game-btn.small {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 padding: 6px 10px;
             }
 
             .keys {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .actions {

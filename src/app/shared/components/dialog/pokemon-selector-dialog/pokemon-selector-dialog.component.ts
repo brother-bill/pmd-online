@@ -391,17 +391,19 @@ type PreviewDirection = (typeof PREVIEW_DIRECTIONS)[number]['value'];
             }
 
             /* Screen-space dialog (scaled:false — no --ui-magnification, so no
-               zoom-inv compensation). Defaults to the FULL viewport for
-               maximum working space; the resize grip + header drag make it a
+               zoom-inv compensation). Defaults to all the room a dialog
+               gets (--pmd-dialog-room-w/h: the viewport inside the overlay
+               gutter and safe area) for maximum working space; the resize
+               grip + header drag make it a
                window, and the applied size persists (see ngAfterViewInit).
                container-type lets the layout below restack against the
                dialog's own width — so shrinking the window (or a phone
                screen) reflows the same way. */
             .pokemon-selector-dialog {
-                width: 100vw;
-                height: 100dvh;
-                max-width: 100vw;
-                max-height: 100dvh;
+                width: var(--pmd-dialog-room-w, 100vw);
+                height: var(--pmd-dialog-room-h, 100dvh);
+                max-width: var(--pmd-dialog-room-w, 100vw);
+                max-height: var(--pmd-dialog-room-h, 100dvh);
                 min-width: 320px;
                 min-height: 280px;
                 display: flex;
@@ -714,7 +716,7 @@ type PreviewDirection = (typeof PREVIEW_DIRECTIONS)[number]['value'];
 
             .mini-btn {
                 padding: 6px 8px;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .preview-info {
@@ -757,7 +759,7 @@ type PreviewDirection = (typeof PREVIEW_DIRECTIONS)[number]['value'];
                owns the overflow) — the trait name is what the button means,
                and "shiny_fem…" and "shiny_fema…" are the same button. */
             .trait-label {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.75;
                 max-width: 72px;
                 white-space: nowrap;

@@ -9783,29 +9783,29 @@
     "title": {
         "game": "PMD Online",
         "byline": "{{author}} と なかまたち",
-        "footer": "Fan project · Pokémon © Nintendo / Creatures / GAME FREAK",
+        "footer": "ファンプロジェクト · Pokémon © Nintendo / Creatures / GAME FREAK",
         "boot": {
-            "assets": "Loading…",
-            "text": "Reading the guidebook…",
-            "font": "Setting the type…",
-            "music": "Tuning the instruments…",
-            "video": "Threading the film…",
-            "ready": "Ready"
+            "assets": "読み込み中…",
+            "text": "ガイドブックを読んでいます…",
+            "font": "文字を組んでいます…",
+            "music": "楽器を調律しています…",
+            "video": "フィルムをセットしています…",
+            "ready": "準備完了"
         },
         "gate": {
-            "keyboard": "Press any key",
-            "gamepad": "Press START",
-            "touch": "Tap to begin"
+            "keyboard": "いずれかのキーを押してください",
+            "gamepad": "STARTボタンを押してください",
+            "touch": "タップしてはじめる"
         },
         "intro": {
-            "skip": "Skip",
-            "skip_aria": "Skip the intro: press Enter, Escape, the A or START button, or tap the screen",
-            "aria": "Opening film"
+            "skip": "スキップ",
+            "skip_aria": "オープニングをスキップ：Enter、Esc、AボタンかSTARTボタンを押すか、画面をタップ",
+            "aria": "オープニングムービー"
         },
         "prompt": {
-            "keyboard": "Press Enter",
-            "gamepad": "Press START",
-            "touch": "Tap to start"
+            "keyboard": "Enterキーを押してください",
+            "gamepad": "STARTボタンを押してください",
+            "touch": "タップしてスタート"
         },
         "graphics": {
             "hint": "スムーズに あそぶには ブラウザの せってい で ハードウェア（グラフィック）アクセラレーション を オンに してください",

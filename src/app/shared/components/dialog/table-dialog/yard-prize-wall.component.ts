@@ -125,7 +125,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             .row-detail,
             .row-state {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.8;
             }
@@ -137,7 +137,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
             .action {
                 flex: none;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
             }
 
@@ -148,7 +148,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .notice {
                 margin: 6px 0 0;
                 min-height: calc(14px * var(--ui-font-scale, 1));
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 color: var(--pmd-info);
             }

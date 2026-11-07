@@ -11,6 +11,7 @@ import {
     UI_DIALOG_HEIGHT_FRACTION,
     UI_FALLBACK_LINE_HEIGHT,
     UI_FONT_LINE_HEIGHT,
+    UI_OVERLAY_GUTTER_PX,
     UI_OVERSIZE_TRACKING,
     UI_PHONE_LAYOUT_QUERY,
     UI_PHONE_MAX_SHORT_SIDE_PX,
@@ -22,6 +23,8 @@ import {
     UI_SCALE_PREF_STEP,
     UI_SCALE_PREF_STEPS,
     UI_SCALE_VARS,
+    UI_TEXT_FLOOR_PX,
+    UI_TOUCH_TARGET_PX,
     ICON_GRID_PORTRAIT_PX,
     ICON_GRID_PORTRAIT_UPSCALE,
     clampUiScalePref,
@@ -435,6 +438,37 @@ describe('UI magnification — the player preference', () => {
 });
 
 const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
+
+/**
+ * A selector's specificity as [ids, classes, types], for the selector shapes
+ * styles.scss writes: `:is()`/`:not()`/`:has()` count their weightiest
+ * argument, `:where()` counts nothing, and any other pseudo-class one class.
+ */
+function specificity(selector: string): [number, number, number] {
+    const total: [number, number, number] = [0, 0, 0];
+    let rest = selector;
+    // Innermost functional pseudo-classes first, replaced by a neutral token.
+    const fn = /:(is|not|has|where)\(([^()]*)\)/;
+    for (let m = fn.exec(rest); m; m = fn.exec(rest)) {
+        if (m[1] !== 'where') {
+            const args = m[2].split(',').map(a => specificity(a.replace(/^\s*[>+~]/, '')));
+            const max = args.reduce((a, b) => (compareSpecificity(a, b) >= 0 ? a : b));
+            total[0] += max[0];
+            total[1] += max[1];
+            total[2] += max[2];
+        }
+        rest = rest.slice(0, m.index) + ' ' + rest.slice(m.index + m[0].length);
+    }
+    total[0] += (rest.match(/#[\w-]+/g) ?? []).length;
+    total[1] += (rest.match(/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/g) ?? []).length;
+    total[2] += (rest.replace(/\[[^\]]*\]/g, '').match(/(^|[\s>+~])[a-z][\w-]*/gi) ?? []).length;
+    return total;
+}
+
+function compareSpecificity(a: readonly number[], b: readonly number[]): number {
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
+    return 0;
+}
 
 const DIALOG_DIR = 'src/app/shared/components/dialog';
 
@@ -1489,19 +1523,21 @@ describe('UI magnification — the formulas behind the retired browser probes', 
 
     it('caps every dialog frame at the real viewport, whatever width it asks for', () => {
         // mobile-dialogs.spec: a 440px dialog x the 1.3 pane zoom rendered at
-        // 572 CSS px on a 390px phone. The cap is `96dvw x --ui-dialog-zoom-inv`
-        // on the frame, and 'undoes the pane zoom exactly' above is what turns
-        // that into 96% of the real viewport at every magnification.
+        // 572 CSS px on a 390px phone. The cap is `--pmd-dialog-room-w x
+        // --ui-dialog-zoom-inv` on the frame (96dvw, or less inside the
+        // overlay gutter and a notch: the gutter test below), and 'undoes the
+        // pane zoom exactly' above is what turns that into real px at every
+        // magnification.
         const frame = read(
             'src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts',
         );
         const width = new RegExp(
-            `max-width:\\s*calc\\(${UI_DIALOG_WIDTH_FRACTION * 100}dvw \\* var\\(--ui-dialog-zoom-inv, ([\\d.]+)\\)\\)`,
+            `max-width:\\s*calc\\(var\\(--pmd-dialog-room-w, ${UI_DIALOG_WIDTH_FRACTION * 100}dvw\\) \\* var\\(--ui-dialog-zoom-inv, ([\\d.]+)\\)\\)`,
         ).exec(frame);
         expect(width, 'frame :host max-width cap').not.toBeNull();
         expect(frame).toMatch(
             new RegExp(
-                `max-height:\\s*calc\\(${UI_DIALOG_HEIGHT_FRACTION * 100}dvh \\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`,
+                `max-height:\\s*calc\\(var\\(--pmd-dialog-room-h, ${UI_DIALOG_HEIGHT_FRACTION * 100}dvh\\) \\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`,
             ),
         );
         // The pre-measurement fallback is the design size's own inverse.
@@ -1518,6 +1554,91 @@ describe('UI magnification — the formulas behind the retired browser probes', 
             }
         }
         expect(wide).toEqual([]);
+    });
+
+    it('never sizes a dialog host against the viewport without undoing the pane zoom', () => {
+        // The dialog container is sized to its host and centred in the pane
+        // (styles.scss, the dialog gutter rule), so a host wider than the
+        // room its frame is capped to spills off BOTH edges, and the left
+        // half is unreachable. The map and story browsers asked for
+        // `min(860px, 94vw)` and `min(960px, 94vw, --pmd-dialog-room-w)`:
+        // inside a pane at zoom 2 both read as 1720 real px on a 1280px
+        // screen, and the 2026-11-07 nightly could not click a row in either.
+        // A viewport length or the room (real px) in a host width is
+        // multiplied by --ui-dialog-zoom-inv, as the frame's own cap is,
+        // unless the host is unscaled and pins that inverse to 1 itself
+        // (the journal, opened `scaled: false`).
+        const unscaled: string[] = [];
+        for (const file of readdirSync(join(APP_ROOT, DIALOG_DIR), { recursive: true }).map(String)) {
+            if (!/\.component\.(ts|scss)$/.test(file)) continue;
+            const source = read(join(DIALOG_DIR, file)).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+            for (const host of source.matchAll(/:host\s*\{([^{}]*)\}/g)) {
+                const body = host[1];
+                if (/--ui-dialog-zoom-inv:\s*1\s*;/.test(body)) continue;
+                for (const width of body.matchAll(/(?:^|[;\s])(?:max-)?width:\s*([^;]+);/g)) {
+                    const value = width[1];
+                    const viewport = /\d(?:dvw|svw|lvw|vw)\b|--pmd-dialog-room-w/.test(value);
+                    if (viewport && !value.includes('--ui-dialog-zoom-inv')) unscaled.push(`${file}: ${value.trim()}`);
+                }
+            }
+        }
+        expect(unscaled).toEqual([]);
+    });
+
+    it('pads every dialog wrapper with the gutter and the safe area, over the CDK popover reset', () => {
+        // Ticket #3749: the 16px gutter and env(safe-area-inset-*) padding
+        // never reached a dialog. The CDK opens the wrapper as a popover and
+        // injects `.cdk-overlay-popover { padding: 0 }` at runtime, AFTER
+        // styles.scss, so a rule at (0,1,0) lost to it on order. Whatever
+        // pads the wrapper has to outweigh it. The browser half (the computed
+        // padding at 390x844 under simulated insets) is ui-scale-probe's
+        // portrait phone.
+        const css = read('src/styles.scss').replace(/\/\/.*$/gm, '');
+        const rules = [...css.matchAll(/(^|\n)([^{}\n][^{}]*?)\{([^{}]*)/g)].map(m => ({
+            selector: m[2].trim(),
+            body: m[3],
+        }));
+        const gutter = rules.filter(r => /padding:\s*var\(--pmd-overlay-gutter-top\)/.test(r.body));
+        expect(gutter.map(r => r.selector), 'one rule pads the dialog wrapper').toHaveLength(1);
+        const popoverReset = specificity('.cdk-overlay-popover');
+        expect(compareSpecificity(specificity(gutter[0].selector), popoverReset)).toBeGreaterThan(0);
+        expect(gutter[0].selector).toMatch(/^\.cdk-global-overlay-wrapper/);
+        // The story box pads to the touch deck's band instead, and still
+        // outweighs the reset on its own.
+        expect(gutter[0].selector).toContain(':not(:has(app-story-text-dialog))');
+        const story = rules.find(r => r.selector === '.cdk-global-overlay-wrapper:has(app-story-text-dialog)');
+        expect(story, 'the story wrapper rule').toBeDefined();
+        expect(compareSpecificity(specificity(story!.selector), popoverReset)).toBeGreaterThan(0);
+
+        // The gutter itself: 16px plus the side's inset; left and right are
+        // capped at the frame's own margin, so a phone held upright keeps the
+        // 320 authored px the magnification floor is derived from.
+        const root = rules.find(r => r.selector === ':root' && r.body.includes('--pmd-overlay-gutter-top'));
+        expect(root, ':root declares the gutter').toBeDefined();
+        const decl = (name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(root!.body)?.[1].trim();
+        const sideMargin = Math.round(((1 - UI_DIALOG_WIDTH_FRACTION) / 2) * 1e4) / 100;
+        for (const side of ['top', 'bottom']) {
+            expect(decl(`--pmd-overlay-gutter-${side}`)).toBe(
+                `calc(${UI_OVERLAY_GUTTER_PX}px + env(safe-area-inset-${side}, 0px))`,
+            );
+        }
+        for (const side of ['left', 'right']) {
+            expect(decl(`--pmd-overlay-gutter-${side}`)).toBe(
+                `calc(min(${UI_OVERLAY_GUTTER_PX}px, ${sideMargin}dvw) + env(safe-area-inset-${side}, 0px))`,
+            );
+        }
+        // …and the room it leaves is the frame's cap, never more than the
+        // two fractions the reflow and height budgets are measured against.
+        expect(decl('--pmd-dialog-room-w')).toBe(
+            `min(${UI_DIALOG_WIDTH_FRACTION * 100}dvw, 100dvw - var(--pmd-overlay-gutter-left) - var(--pmd-overlay-gutter-right))`,
+        );
+        expect(decl('--pmd-dialog-room-h')).toBe(
+            `min(${UI_DIALOG_HEIGHT_FRACTION * 100}dvh, 100dvh - var(--pmd-overlay-gutter-top) - var(--pmd-overlay-gutter-bottom))`,
+        );
+        // Below 800px wide the side gutter IS the 96dvw cap's margin, so the
+        // floor's arithmetic (UI_DIALOG_WIDTH_FRACTION x width) still holds
+        // wherever the floor binds (under 434px).
+        expect((2 * UI_OVERLAY_GUTTER_PX) / (1 - UI_DIALOG_WIDTH_FRACTION)).toBeCloseTo(800, 6);
     });
 
     it('lays the main menu out as one flex column the two panels cannot overlap in', () => {
@@ -1706,6 +1827,125 @@ describe('UI chrome sizing — text scales, chrome does not balloon', () => {
                 `--ui-icon-grid-min: max( var(--ui-icon-cell), calc(${art} * var(--ui-real-px) + 2 * var(--lib-game-ring-clearance)) );`,
             );
         });
+    });
+});
+
+describe('UI phone floors — a finger\'s target and the smallest text, in a pane (hub audit 2026-11-06)', () => {
+    /** styles.scss without its comments, on one line, so a rule reads as one string. */
+    const css = read('src/styles.scss')
+        .replace(/\/\/[^\n]*/g, '')
+        .replace(/\s+/g, ' ');
+
+    it('raises --ui-target-min to a finger in a pane on a coarse pointer, and leaves the mouse at 24', () => {
+        expect(css).toContain(
+            '@media (pointer: coarse) { .pmd-dialog-pane, app-full-view { ' +
+                `--ui-target-min: calc(${UI_TOUCH_TARGET_PX} * var(--ui-real-px)); ` +
+                '--lib-game-btn-touch-target: var(--ui-target-min); ' +
+                '--lib-game-range-min-height: var(--ui-target-min); ' +
+                '--lib-game-scroll-strip-arrow-width: max(1.75em, var(--ui-target-min)); }',
+        );
+        // The context default is still SC 2.5.8's, so a mouse sees no change.
+        expect(css).toContain('--ui-target-min: calc(24 * var(--ui-real-px));');
+    });
+
+    it('turns ngx-ui\'s button floor and the text floor off outside the panes', () => {
+        // Design space and the siblings are sized to their own box; neither
+        // floor is theirs (the audit measured dialogs).
+        expect(css).toContain(':root, .overlay-wrapper { --lib-game-btn-touch-target: 0px; --ui-text-floor: 0px; }');
+    });
+
+    it('floors pane text on a phone-sized screen, by the one phone query', () => {
+        expect(css).toContain(
+            `@media ${UI_PHONE_LAYOUT_QUERY} { .pmd-dialog-pane, app-full-view { ` +
+                `--ui-text-floor: calc(${UI_TEXT_FLOOR_PX} * var(--ui-real-px)); } }`,
+        );
+    });
+
+    it('floors the native controls a pane holds besides the game\'s own', () => {
+        // Text fields and selects beside the native-control rule they extend,
+        // at its weight and after it, or they would lose to it.
+        const native = css.indexOf("input:not([type='checkbox']):not([type='radio']):not([type='range']), select, textarea { line-height: 1.4;");
+        const touch = css.indexOf('min-height: max(calc(1.4em + 10px), var(--ui-target-min));');
+        expect(native).toBeGreaterThan(-1);
+        expect(touch).toBeGreaterThan(native);
+        expect(css).toMatch(/:where\(\.pmd-dialog-pane, app-full-view\) :where\(summary\) \{ min-height: var\(--ui-target-min\);/);
+        expect(css).toMatch(/:where\(label:has\(input\[type='checkbox'\], input\[type='radio'\], \+ input\[type='checkbox'\], \+ input\[type='radio'\]\)\) \{ min-width: var\(--ui-target-min\); min-height: var\(--ui-target-min\);/);
+    });
+
+    it('states the game button\'s min-height as a length, which the touch floor\'s max() can compare', () => {
+        // `max(0, 44px)` is invalid CSS: a bare 0 there dropped the floor
+        // from every button while the tokens all looked right.
+        expect(read('src/generated-colors.scss')).toContain("'--lib-game-btn-min-height': 0px,");
+        expect(JSON.parse(read('src/brand.config.json')).game.button.minHeight).toBe('0px');
+    });
+
+    it('needs no floor for text authored at 12px and up, from a 360px phone', () => {
+        // The sweep below floors what is under 12 authored px; 12 itself
+        // draws 12.96 at a 360px phone's pane zoom, and more on any wider one.
+        expect(12 * uiMagnificationFloor(360)).toBeGreaterThanOrEqual(UI_TEXT_FLOOR_PX);
+    });
+
+    /**
+     * Every component that renders inside a dialog pane or the full view:
+     * the dialogs, the shared pieces they are built from, and the overlays
+     * a pane or the full view hosts. A new dialog under `dialog/` is swept
+     * without being listed.
+     */
+    const PANE_STYLE_ROOTS = [
+        'src/app/shared/components/dialog',
+        'src/app/shared/components/cursor-list',
+        'src/app/shared/components/menu',
+        'src/app/shared/components/input-glyph',
+        'src/app/shared/components/item-icon',
+        'src/app/shared/components/type-chip',
+        'src/app/shared/components/type-icon',
+        'src/app/shared/components/move-details',
+        'src/app/shared/components/rank-badge',
+        'src/app/shared/components/region-icon',
+        'src/app/shared/components/registered-seal',
+        'src/app/shared/components/species-art-note',
+        'src/app/shared/components/pokemon-icon',
+        'src/app/shared/components/restaurant-lobby',
+        'src/app/shared/components/scrollbar',
+        'src/app/shared/components/overlays/pond',
+        'src/app/shared/components/overlays/full-view',
+        'src/app/shared/components/overlays/restaurant/day-card',
+        'src/app/shared/components/overlays/restaurant/planning',
+        'src/app/shared/components/overlays/restaurant/spinda-shop',
+        'src/app/shared/components/overlays/restaurant/title',
+    ];
+
+    /** A font size that draws under the floor at a phone's pane zoom unless floored. */
+    const underFloor = (value: string) => {
+        const px = /^calc\((\d+(?:\.\d+)?)px \* var\(--ui-font-scale, 1\)\)$/.exec(value) ?? /^(\d+(?:\.\d+)?)px$/.exec(value);
+        if (px) return Number(px[1]) < 12;
+        if (/^0?\.\d+em$/.test(value)) return true;
+        // The tab strip's size is an adopter's token (the Wares counter sets 11px).
+        return value.startsWith('var(--pmd-tab-font-size,');
+    };
+
+    it('floors every small font size in a pane stylesheet at --ui-text-floor', () => {
+        const files = PANE_STYLE_ROOTS.flatMap(root =>
+            readdirSync(join(APP_ROOT, root), { recursive: true })
+                .map(String)
+                .filter(name => /\.(ts|scss)$/.test(name) && !name.endsWith('.spec.ts'))
+                .map(name => join(root, name)),
+        );
+        expect(files.length, 'pane stylesheets found').toBeGreaterThan(100);
+        const offenders: string[] = [];
+        let floored = 0;
+        for (const file of files) {
+            for (const [, value] of read(file).matchAll(/(?<![-\w])font-size:\s*([^;{}]+);/g)) {
+                const size = value.trim();
+                if (size.startsWith('max(var(--ui-text-floor, 0px), ')) {
+                    floored++;
+                    continue;
+                }
+                if (underFloor(size)) offenders.push(`${file}: font-size: ${size}`);
+            }
+        }
+        expect(offenders, 'wrap it: max(var(--ui-text-floor, 0px), <size>)').toEqual([]);
+        expect(floored, 'the sweep found the floored sizes').toBeGreaterThan(250);
     });
 });
 

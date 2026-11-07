@@ -331,7 +331,7 @@ describe('dialog focus indicator', () => {
         it('applies that floor at ZERO specificity, so declared padding still wins', () => {
             // `:where()` and nothing else: a (0,2,0) selector here would beat
             // a game button's own `6px 16px` and square every button down.
-            const floor = /:where\([^)]*\.pmd-dialog-pane[\s\S]*?\{([^}]*)\}/.exec(globalCss);
+            const floor = /:where\([^)]*\.pmd-dialog-pane[^)]*\)\s*:where\(button,[^)]*\)\s*\{([^}]*)\}/.exec(globalCss);
             expect(floor, 'no zero-specificity clearance rule').not.toBeNull();
             expect(floor![1]).toContain('var(--lib-game-ring-clearance)');
         });

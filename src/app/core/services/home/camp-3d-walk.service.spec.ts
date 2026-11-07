@@ -424,6 +424,25 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         park.wake();
     });
 
+    it("stops answering a 3D view's simulate once its injector is destroyed, even left open", async () => {
+        // The listener set is module state shared by every spec in a worker:
+        // an open service from a torn-down TestBed used to queue animation
+        // frames inside a later file's fake-timer test (reset-game.spec).
+        const { walk, flush } = setup();
+        walk.attachSource(source());
+        flush();
+        expect(walk.isOpen()).toBe(true);
+        TestBed.resetTestingModule();
+        const frame = vi.spyOn(globalThis, 'requestAnimationFrame');
+        const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
+        const park = new PhaserLoopPark();
+        park.simulate(game);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(frame).not.toHaveBeenCalled();
+        park.wake();
+    });
+
     it('serves the facts and the frame the scene registered', () => {
         const frame: PlotFrame = {
             terrainId: 'forest',

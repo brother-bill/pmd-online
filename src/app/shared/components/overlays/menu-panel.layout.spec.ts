@@ -76,12 +76,13 @@ const rail = {
     // The exact box (not a min-width floor the icon could push past).
     chevron: number(RAIL, /\.chev\s*\{[^}]*[\s;{]width:\s*(?:max\()?calc\((\d+)px/, 'chevron width'),
     counterFont: number(RAIL, /\.counter\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
-    cueFont: number(CUE, /\.cue\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'cue font'),
+    // Through the phone text floor, which is 0 in design space, where this panel is.
+    cueFont: number(CUE, /\.cue\s*\{[^}]*font-size:\s*(?:max\(var\(--ui-text-floor, 0px\), )?calc\((\d+)px/, 'cue font'),
 };
 
 /** The cue is the shared input glyph: its box, in em of the cue's font. */
 const glyph = {
-    font: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*font-size:\s*([\d.]+)em/, 'glyph font'),
+    font: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*font-size:\s*(?:max\(var\(--ui-text-floor, 0px\), )?([\d.]+)em/, 'glyph font'),
     minWidth: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*min-width:\s*([\d.]+)em/, 'glyph min width'),
     padX: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*padding:\s*0 ([\d.]+)em/, 'glyph padding'),
     // The widest border any shape draws (border-box, so it is inside min-width).

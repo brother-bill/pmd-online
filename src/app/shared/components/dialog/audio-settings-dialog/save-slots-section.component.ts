@@ -114,7 +114,7 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
             }
 
             .slot-detail {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .lib-game-btn[aria-disabled='true'] {
@@ -123,7 +123,7 @@ const BLOCK_KEYS: Record<SaveSlotSwitchBlock, string> = {
 
             .chat-hint {
                 margin: -6px 0 12px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.5;
             }
         `,

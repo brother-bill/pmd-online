@@ -328,7 +328,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             .recipe-state {
                 flex: none;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-ok);
             }
@@ -381,7 +381,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .why,
             .empty {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -396,7 +396,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
 
             .heading {
                 margin: 4px 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 opacity: 0.85;
             }
@@ -410,7 +410,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .need {
                 display: flex;
                 gap: 6px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
@@ -443,7 +443,7 @@ const DELIVERED: Readonly<Record<CraftDelivery, string>> = {
             .announce {
                 margin: 0;
                 min-height: 1.2em;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-ok);
             }

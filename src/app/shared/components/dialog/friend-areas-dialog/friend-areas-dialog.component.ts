@@ -109,8 +109,8 @@ interface CampRow {
         `
             app-pmd-dialog-frame {
                 width: 560px;
-                max-width: calc(94dvw * var(--ui-dialog-zoom-inv, 0.3333));
-                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-width: calc(min(94dvw, var(--pmd-dialog-room-w, 94dvw)) * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(min(85dvh, var(--pmd-dialog-room-h, 85dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
@@ -121,7 +121,7 @@ interface CampRow {
             .intro,
             .waiting {
                 margin: 0 0 6px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 
@@ -181,7 +181,7 @@ interface CampRow {
             .card-tag {
                 flex: 0 0 auto;
                 white-space: nowrap;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .card.owned .card-tag {
@@ -192,7 +192,7 @@ interface CampRow {
             .card-detail {
                 flex: 1;
                 min-width: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -209,13 +209,13 @@ interface CampRow {
             .notice {
                 flex: 1;
                 margin: 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
 
             .money {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 white-space: nowrap;
             }
         `,

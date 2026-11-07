@@ -278,7 +278,7 @@ import type { PlaceRequest } from './place-requests';
                 border-radius: 999px;
                 border: 1px solid var(--pmd-gold-bright);
                 color: var(--pmd-gold-bright);
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.2;
                 text-transform: uppercase;
                 letter-spacing: 0.04em;
@@ -336,7 +336,7 @@ import type { PlaceRequest } from './place-requests';
             }
 
             .tile-label {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.8;
             }
 
@@ -411,13 +411,13 @@ import type { PlaceRequest } from './place-requests';
             }
 
             .request-detail {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 color: var(--pmd-info);
             }
 
             .request-state {
                 flex: none;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 padding: 1px var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.3);
                 border-radius: 999px;
@@ -446,7 +446,7 @@ import type { PlaceRequest } from './place-requests';
             }
 
             .quest-detail {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 color: var(--pmd-info);
             }
 

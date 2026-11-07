@@ -111,7 +111,12 @@ interface MapBrowserSection {
     `,
     styles: [
         `
-            :host { display: block; width: min(860px, 94vw); }
+            /* Never wider than the room the frame is capped to (real px, so
+               x the pane zoom's inverse, as the frame's own cap is): the
+               dialog container is sized to this host and centred, so a host
+               wider than its frame pushed the whole dialog off the left edge
+               (2026-11-07 nightly, after the overlay gutter). */
+            :host { display: block; width: min(860px, calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333))); }
             .head { display: flex; flex-direction: column; gap: 6px; }
             .hint, .status, .note { font-size: 13px; line-height: 1.3; margin: 0; }
             .status { color: var(--pmd-warn); }

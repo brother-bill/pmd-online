@@ -119,7 +119,7 @@ export type SparResultChoice = 'rematch' | 'done';
 
             .claimed {
                 margin: 4px 0 0;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.7;
             }
 

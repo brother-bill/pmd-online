@@ -25,8 +25,8 @@ import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.co
         </app-pmd-dialog-frame>
     `,
     styles: [`
-        :host { display: block; width: min(1100px, 94vw); --ui-dialog-zoom-inv: 1; }
-        app-pmd-dialog-frame.size-full { width: 100%; height: 92dvh; max-height: 92dvh; }
+        :host { display: block; width: min(1100px, 94vw, var(--pmd-dialog-room-w, 94vw)); --ui-dialog-zoom-inv: 1; }
+        app-pmd-dialog-frame.size-full { width: 100%; height: var(--pmd-dialog-room-h, 92dvh); max-height: var(--pmd-dialog-room-h, 92dvh); }
         .journal-scroll { min-height: 0; min-width: 0; overflow: auto; }
         [pmdDialogHeader] { margin: 0; }
     `],

@@ -105,7 +105,7 @@ export function act3CompleteCard(act4Released: boolean): ActCompleteData {
                 list-style: none;
                 margin: 0 0 14px;
                 padding: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.6;
                 opacity: 0.9;
             }
