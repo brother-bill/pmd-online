@@ -501,10 +501,8 @@ export class TouchControlsComponent {
      */
     private watchLayout(): void {
         const root = this.documentRef.documentElement;
-        effect(() => {
-            const deck = this.controls();
-            publishStoryInsets(root, deck ? storyBandInsets(deck, [this.hudDock.bounds()]) : null);
-        });
+        // The dock moving (a chat line arriving) re-publishes through here.
+        effect(() => this.publishBand());
         afterNextRender(() => {
             const view = this.documentRef.defaultView;
             const measure = (): void => this.measureControls();
@@ -543,6 +541,17 @@ export class TouchControlsComponent {
             stick,
             faces: rect(this.diamond().nativeElement),
         });
+        // At once, not on the effect's next run: a rotation with a story
+        // box open would otherwise lay the box out against the old
+        // orientation's band for a frame or more, and the frame's height
+        // easing then holds that wrong height before settling.
+        this.publishBand();
+    }
+
+    private publishBand(): void {
+        const deck = this.controls();
+        const dock = this.hudDock.bounds();
+        publishStoryInsets(this.documentRef.documentElement, deck ? storyBandInsets(deck, [dock]) : null);
     }
 
     protected press(event: PointerEvent, button: number): void {
