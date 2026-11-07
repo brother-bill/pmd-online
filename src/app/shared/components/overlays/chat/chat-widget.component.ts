@@ -502,16 +502,19 @@ const LOG_STICK_EPSILON_PX = 24;
              * in real screen pixels, so the two media queries at the bottom
              * of this file keep working untouched.
              *
-             * The 12px appears twice and is ONE number: the authored size,
-             * and a CSS-px floor under it. It is not a second legibility
-             * floor — MIN_UI_MAGNIFICATION (1.3) dominates it at every
-             * magnification the model can publish (1.3 x 12 = 15.6px), so
-             * the 'max()' only catches an unset or garbage custom property.
-             * The sub-1em sizes below restate it for the same reason.
+             * The floor under it is '--pmd-hud-text-floor' (styles.scss):
+             * 12px on a pointer screen, where the magnification dominates it
+             * at every size the model publishes, so there the 'max()' only
+             * catches an unset custom property. A phone is where it binds.
+             * Its magnification runs as low as ~1.08 at 360px wide, and the
+             * token rises to a 12px RENDERED size of the game font (16.56px,
+             * see its note), so every chat text on a touch screen reads at
+             * least like 12px of a system face. The sub-1em sizes below
+             * restate the same floor, so none of them drops back under it.
              */
             :host {
                 pointer-events: none;
-                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)));
                 /* Explicit, unitless, and NOT UI_FONT_LINE_HEIGHT (0.625):
                    these lines carry glyphs the game font has no coverage for
                    (✕ the peer badges), so they are sized by the taller
@@ -705,14 +708,14 @@ const LOG_STICK_EPSILON_PX = 24;
 
             .mute-chip {
                 margin-left: auto;
-                font-size: max(12px, 0.8em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.8em);
                 color: var(--dhud-text-dim);
             }
 
             .empty,
             .notice {
                 margin: 0;
-                font-size: max(12px, 0.75em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
                 color: var(--dhud-text-dim);
             }
 
@@ -732,7 +735,7 @@ const LOG_STICK_EPSILON_PX = 24;
             .talk-open {
                 flex: 1 1 6em;
                 min-width: 0;
-                font-size: max(12px, 0.75em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
                 text-align: left;
                 white-space: normal;
             }
@@ -780,7 +783,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 /* Form controls do not inherit font by default: it inherits
                    the magnified size from :host like everything else. */
                 font: inherit;
-                font-size: max(12px, 0.85em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.85em);
                 padding: 0.25em 0.4em;
             }
 
@@ -797,7 +800,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 display: inline-flex;
                 align-items: center;
                 gap: 0.3em;
-                font-size: max(12px, 0.8em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.8em);
                 white-space: nowrap;
                 --hud-icon-size: 1em;
             }
@@ -867,7 +870,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 border-radius: 0.75em;
                 background: var(--pmd-gold);
                 color: #1d1f3e;
-                font-size: max(12px, 0.7em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.7em);
                 line-height: 1;
                 padding: 0 0.25em;
             }
@@ -881,12 +884,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 flex-wrap: wrap;
                 align-items: baseline;
                 gap: 0.25em 1em;
-                font-size: 0.85em;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.85em);
             }
 
             summary {
                 cursor: pointer;
-                font-size: max(12px, 0.85em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.85em);
             }
 
             /*
@@ -977,7 +980,7 @@ const LOG_STICK_EPSILON_PX = 24;
 
             .log-title {
                 color: var(--dhud-header-text);
-                font-size: max(12px, 0.8em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.8em);
                 letter-spacing: 0.04em;
                 text-transform: uppercase;
             }
@@ -1059,6 +1062,36 @@ const LOG_STICK_EPSILON_PX = 24;
             @media (hover: none) and (pointer: coarse) {
                 .chat-log {
                     max-height: min(9.8em, 30dvh);
+                }
+
+                /*
+                 * A finger's targets (hub audit 2026-11-06: on a phone Quick
+                 * Chat was 71x22, the keyboard and send icons 24x24 and the
+                 * field 27px tall). Every control in the panel is at least
+                 * 44 CSS px tall on a touch screen, and the square icon
+                 * buttons (keyboard, send, close, the fold arrow) 44 wide.
+                 * A real box, not an invisible slop around a small one: the
+                 * footer sets them a few px apart, so slop wide enough for
+                 * 44px would overlap the next button's and a tap between two
+                 * would land on whichever paints last. The pointer layout
+                 * keeps its compact sizes (owner 2026-11-03).
+                 */
+                .chat-panel .lib-game-btn,
+                .chat-panel .talk-input {
+                    min-height: 44px;
+                }
+
+                /* The help disclosure's summary is a control too. Padded
+                   to 44px rather than given a flex box, which would drop
+                   its disclosure arrow (a list-item marker). 1.25 is the
+                   chrome's line box (:host). */
+                .chat-panel summary {
+                    padding-block: max(0px, calc((44px - 1.25em) / 2));
+                }
+
+                .chat-panel .icon-btn.lib-game-btn,
+                .chat-panel .log-fold.lib-game-btn {
+                    min-width: 44px;
                 }
             }
 
@@ -1230,7 +1263,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 border-radius: design-em(6px);
                 background: var(--dhud-panel-top);
                 color: var(--dhud-header-text);
-                font-size: max(12px, 0.58em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.58em);
                 line-height: 1.3;
             }
 
@@ -1248,14 +1281,14 @@ const LOG_STICK_EPSILON_PX = 24;
                 top: calc(max(24px, 1.1em) / -2);
                 right: design-em(14px);
                 pointer-events: auto;
-                font-size: max(12px, 0.72em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
 
             .chat-panel.dock-start .chat-log {
                 flex: 1 1 auto;
                 min-height: 0;
                 max-height: none;
-                font-size: max(12px, 0.72em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
                 /* The scrollbar's lane is reserved whether or not the log
                    overflows yet, so the lines do not reflow when it appears,
                    and a short gap keeps the text off it. */
@@ -1269,7 +1302,7 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             .chat-panel.dock-start .input-row {
-                font-size: max(12px, 0.72em);
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
                 padding-top: design-em(5px);
             }
 

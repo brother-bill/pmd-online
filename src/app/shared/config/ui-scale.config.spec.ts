@@ -682,11 +682,15 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             [...stripComments(css).matchAll(/(?<![-\w])font-size:\s*([^;]+);/g)].map(([, value]) => value.trim());
         const magnified = (value: string) => /var\(--ui-magnification\b/.test(value);
         // Relative to the one magnified size: em, with at most a px floor
-        // under it (`max(12px, 0.8em)`, the chat widget's sub-1em sizes).
+        // under it (`max(12px, 0.8em)`), or the HUD dock's text-floor token
+        // (`max(var(--pmd-hud-text-floor, 12px), 0.8em)`, the chat widget's
+        // sub-1em sizes).
         const relative = (value: string) =>
             value === 'inherit' ||
             (/\d(?:\.\d+)?em\b/.test(value) &&
-                !/\d(?:px|rem|vmin|vmax|vw|vh)\b|--ui-font-scale/.test(value.replace(/max\(\s*[\d.]+px\s*,/g, 'max(')));
+                !/\d(?:px|rem|vmin|vmax|vw|vh)\b|--ui-font-scale/.test(
+                    value.replace(/max\(\s*(?:[\d.]+px|var\(--pmd-hud-text-floor, 12px\))\s*,/g, 'max('),
+                ));
 
         const componentFiles = readdirSync(join(APP_ROOT, 'src/app'), { recursive: true })
             .map(String)
@@ -1373,21 +1377,60 @@ describe('UI magnification — the formulas behind the retired browser probes', 
         const widget = read('src/app/shared/components/overlays/chat/chat-widget.component.ts');
         const styles = widget.slice(widget.indexOf('styles: ['));
         const fontSizes = declarations(styles, 'font-size');
-        const HOST_FONT = /^max\(12px,\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)$/;
-        /** `Xem`, or `max(12px, Xem)` — a length relative to the host font. */
-        const RELATIVE = /^(max\(12px,\s*)?([\d.]+)em\)?$/;
+        const HOST_FONT =
+            /^max\(var\(--pmd-hud-text-floor, 12px\),\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)$/;
+        /** `Xem`, or `max(<the floor>, Xem)` — a length relative to the host font. */
+        const RELATIVE = /^(max\(var\(--pmd-hud-text-floor, 12px\),\s*)?([\d.]+)em\)?$/;
+
+        /**
+         * `--pmd-hud-text-floor` as styles.scss declares it: 12px, and on a
+         * touch screen 12px of RENDERED text in the game font, whose
+         * capitals stand 0.50em tall where a system sans's stand 0.69em.
+         */
+        const POINTER_FLOOR = 12;
+        const TOUCH_FLOOR = (12 * 0.69) / 0.5;
 
         /** The host font's used size, in CSS px, at this magnification. */
-        const hostPx = (magnification: number) => Math.max(12, 12 * magnification);
+        const hostPx = (magnification: number, floor = POINTER_FLOOR) => Math.max(floor, 12 * magnification);
         /** Every font-size but the host's own. */
         const relative = fontSizes.filter(value => !HOST_FONT.test(value));
         /** Every text's used size — each declaration resolved off the host. */
-        const textPx = (magnification: number) =>
+        const textPx = (magnification: number, floor = POINTER_FLOOR) =>
             relative.map(value => {
                 const [, floored, em] = RELATIVE.exec(value)!;
-                const px = Number(em) * hostPx(magnification);
-                return floored ? Math.max(12, px) : px;
+                const px = Number(em) * hostPx(magnification, floor);
+                return floored ? Math.max(floor, px) : px;
             });
+
+        it('declares the floor once, 12px with a pointer and 12px rendered on touch', () => {
+            const global = read('src/styles.scss').replace(/\/\/.*$/gm, '');
+            expect(global).toMatch(/:root\s*\{[^}]*--pmd-hud-text-floor:\s*12px;/);
+            const touch = /@media \(hover: none\) and \(pointer: coarse\) \{\s*:root\s*\{\s*--pmd-hud-text-floor:\s*calc\(12px \* ([\d.]+) \/ ([\d.]+)\);/.exec(
+                global,
+            );
+            expect(touch, 'the touch floor').not.toBeNull();
+            expect((12 * Number(touch![1])) / Number(touch![2])).toBeCloseTo(TOUCH_FLOOR, 10);
+            // The dock's host reads the same token, so a panel resting in it
+            // (whose font comes from the dock, not the widget) floors alike.
+            const dock = read('src/app/shared/components/overlays/hud-dock/hud-dock.component.ts');
+            expect(declarations(dock.slice(dock.indexOf('styles: [')), 'font-size')).toEqual([
+                'max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)))',
+            ]);
+        });
+
+        it('holds every chat text at the touch floor on a phone, at every UI size', () => {
+            // Hub audit 2026-11-06: "~9px at 360 wide", which is 12px of
+            // Pokemon-MD read as a system face. 360-430px wide, both ways up.
+            for (const [w, h] of [[360, 640], [390, 844], [430, 932], [844, 390], [932, 430]]) {
+                for (const preference of UI_SCALE_PREF_STEPS) {
+                    const magnification = num(computeUiScaleVars(w, h, preference), '--ui-magnification');
+                    expect(hostPx(magnification, TOUCH_FLOOR)).toBeGreaterThanOrEqual(TOUCH_FLOOR);
+                    for (const [i, px] of textPx(magnification, TOUCH_FLOOR).entries()) {
+                        expect(px, `${relative[i]} at ${w}x${h} @ ${preference}x`).toBeGreaterThanOrEqual(TOUCH_FLOOR - 1e-9);
+                    }
+                }
+            }
+        });
 
         it('sizes every text off ONE magnified host font, in em', () => {
             // The 2026-09-14 bug was a `calc(13px * var(--ui-font-scale, 1))`

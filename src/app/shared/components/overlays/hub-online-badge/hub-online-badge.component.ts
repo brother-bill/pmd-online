@@ -90,14 +90,11 @@ export type HubOnlineBadgeState = 'waiting' | 'entering' | 'fading' | 'hidden';
             .hub-online[data-state='fading'] {
                 opacity: 0;
             }
-            /* The clock moves down under the touch dock in this corner
+            /* The clock stands left of the touch dock in this corner
                (hub-clock.component.ts); the badge moves with it. */
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 .hub-online {
-                    top: calc(
-                        var(--hub-clock-edge) + var(--hub-clock-height) + 6px + var(--hud-dock-block-size, 0px) /
-                            var(--ui-scale, 1)
-                    );
+                    right: calc(var(--hub-clock-edge) + var(--hud-dock-inline-size, 0px) / var(--ui-scale, 1));
                 }
             }
         `,

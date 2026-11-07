@@ -67,6 +67,11 @@
     // either component alone and they overlap again.
     --pmd-touch-shoulder-h: 64px;
 
+    // The smallest text the HUD dock draws (the chat panel, resting in the
+    // dock or composing beside it), in CSS px of the game font. 12px on a
+    // pointer screen. A touch screen raises it, below.
+    --pmd-hud-text-floor: 12px;
+
     // The stacking scale, bottom → top: every layer that sits over the game
     // canvas takes its z-index from here, never a literal (owner 2026-11-06:
     // the hub clock covered a character's line on a phone). One stacking
@@ -699,6 +704,17 @@ body {
 // overlay, virtual pad) reacts to touches itself, the browser must not.
 // Form fields inside dialogs keep selection so text entry still works.
 @media (hover: none) and (pointer: coarse) {
+    // The HUD dock's text floor on a phone (hub audit 2026-11-06: the chat
+    // dock "~9px at 360 wide"). It was 12px of font-size there, but
+    // Pokemon-MD draws its capitals at 0.50em where a system sans draws them
+    // at 0.69em (measured in Chromium), so 12px of it READS as 8.7px. The
+    // floor is a 12px RENDERED size: 12 x 0.69 / 0.50, which on a 360-430px
+    // phone (magnification 1.08-1.3) is what every chat text in the dock
+    // draws at. A pointer screen keeps 12px, so a desktop is unchanged.
+    :root {
+        --pmd-hud-text-floor: calc(12px * 0.69 / 0.5);
+    }
+
     body {
         user-select: none;
         -webkit-user-select: none;
