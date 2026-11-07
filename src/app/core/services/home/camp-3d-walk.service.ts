@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { CAMP_3D_TERRAINS, isCamp3dTerrain } from '../../../shared/config/camp-3d-pilot.config';
 import type { TerrainId } from '../../../shared/config/terrain-registry';
@@ -176,13 +176,17 @@ export class Camp3dWalkService extends FullViewHost {
         // The camp view hands Phaser's drawing over (`PhaserLoopPark.simulate`)
         // the moment before its loop starts: two animation frames later its
         // first frame is on the canvas, and a door's curtain may lift
-        // (`whenDrawn`). Root service: never unsubscribed.
-        onPhaserSimulated(() => {
+        // (`whenDrawn`). The listener set is module state, so it goes with
+        // this service's injector: in the app that is never, but a destroyed
+        // TestBed's service left open used to answer every later spec's
+        // `simulate` with stray animation frames (reset-game.spec, 2026-11-07).
+        const stopListening = onPhaserSimulated(() => {
             if (!this.isOpen()) return;
             const hold = this.firstFrameHold ?? Promise.resolve();
             this.firstFrameHold = null;
             void hold.then(() => afterFrames(2, () => this.reportDrawn()));
         });
+        inject(DestroyRef).onDestroy(stopListening);
         effect(() => {
             const show = this.shows();
             untracked(() => {
