@@ -45,9 +45,10 @@ import type { HudText } from './restaurant-hud.model';
  *   face. Every ticket's accessible name says all of it in words.
  * - **Notices** (over the front wall): "Last orders!" at 0:30, the
  *   spectator's banner, and Spinda's coach.
- * - **Chips** (bottom): visible run upgrades, then one chip per chef — name,
- *   what they hold (word and picture), host / parked; the party's sync chip
- *   bottom-right.
+ * - **Chips** (bottom right — the chat's composer has the bottom left):
+ *   visible run upgrades, then one chip per chef — name, what they hold
+ *   (word and picture), host / parked; the party's sync chip under the menu
+ *   button.
  *
  * On a phone the café's camera goes close and this HUD steps aside for the
  * compact bar (`RestaurantCompactHudComponent`, screen space): both read
@@ -655,11 +656,15 @@ import type { HudText } from './restaurant-hud.model';
             }
 
             /* ── chips ── */
+            /* Right-aligned under the room's right half: the chat's resting
+               composer owns the bottom-left corner. */
             .chips {
                 position: absolute;
-                left: calc(50% - 748px);
+                right: calc(50% - 760px);
                 bottom: 4px;
+                max-width: 1000px;
                 display: flex;
+                justify-content: flex-end;
                 gap: 24px;
             }
             .chefs,
@@ -702,11 +707,11 @@ import type { HudText } from './restaurant-hud.model';
                 width: 36px;
                 height: 36px;
             }
-            /* The party's link, bottom-right, out of the chefs' row. */
+            /* The party's link, under the score, out of the chefs' row. */
             .sync {
                 position: absolute;
-                right: calc(50% - 938px);
-                bottom: 4px;
+                left: calc(50% + 816px);
+                top: 176px;
                 margin: 0;
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }

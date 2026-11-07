@@ -4,7 +4,6 @@ import { BLUEPRINTS } from '../../../shared/config/restaurant/blueprints';
 import { Scenes } from '../../../shared/enums/scenes';
 import { initKitchen } from '../../../shared/lib/kitchen/kitchen-machine';
 import { compileKitchenGrid, isChefWay } from '../../../shared/lib/kitchen/kitchen-grid';
-import { DmaNeighbor, DungeonTileSelector } from '../../../shared/lib/dungeon/dungeon-renderer/dungeon-tile-selector';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readDistrictMap } from '../district/district-map';
@@ -14,18 +13,21 @@ import {
     UNITS_PER_PX,
     lobbyWalkable,
     nearestLobbyCell,
+    HUD_BANDS,
+    WALL_ROWS_ABOVE,
     paletteFor,
+    paletteSwatch,
     restaurantDescriptor,
     restaurantLayout,
     restaurantMap,
     recordsBoardWall,
     restaurantStations,
-    roomTiles,
     roomZoom,
     standOnCell,
     unitsToWorld,
 } from './restaurant-map';
 import type { RestaurantLayout } from './restaurant-map';
+import { plantCells } from './room/room-art';
 
 /**
  * The café as a map (doc 45 §4.1/§4.2): every launch blueprint compiles into
@@ -182,14 +184,24 @@ describe.each(BLUEPRINTS.map(b => [b.id] as const))('the %s room', id => {
         }
     });
 
-    it('lets the lobby walk every cell a chef can, bar the chef’s table itself', () => {
+    it('lets the lobby walk every cell a chef can, bar the chef’s table itself and the potted plants', () => {
         const grid = compileKitchenGrid(id, [], BLUEPRINTS.find(b => b.id === id)!.defaultMenu);
         const [tx, ty] = LOBBY_ANCHORS[id].chefTable;
-        const underTable = new Set([ty * layout.w + tx, ty * layout.w + tx + 1]);
+        // Both are lobby props in dead corners: a chef who ends a service on
+        // one comes back beside it (`nearestLobbyCell`), as under the table.
+        const props = new Set([ty * layout.w + tx, ty * layout.w + tx + 1, ...plantCells({ id, w: layout.w })]);
         grid.kinds.forEach((kind, c) => {
             if (!isChefWay(kind)) return;
-            expect(lobbyWalkable(layout, c), `chef way ${c}`).toBe(!underTable.has(c));
+            expect(lobbyWalkable(layout, c), `chef way ${c}`).toBe(!props.has(c));
         });
+    });
+
+    it('brings a chef who ended the service on a plant’s cell back beside it', () => {
+        for (const c of plantCells({ id, w: layout.w })) {
+            const out = nearestLobbyCell(layout, c);
+            expect(out).not.toBe(c);
+            expect(lobbyWalkable(layout, out)).toBe(true);
+        }
     });
 
     it('never brings a chef who ended the service in the doorway back standing in the exit', () => {
@@ -255,56 +267,23 @@ describe('one walking pace, lobby and shift (playtest 2026-09-27)', () => {
 });
 
 describe('the café palette (doc 45 §4.2)', () => {
-    it('paints Tiny Woods from the same swatch rows the Wares counter sells', () => {
-        const palette = paletteFor('tiny-woods');
-        expect(palette.wallpaper).toEqual({ tileset: 'TinyWoods', variant: '0' });
-        expect(palette.floor).toEqual({ tileset: 'TinyWoods', variant: '0' });
+    it('no longer paints the room, but still picks who walks in', () => {
+        expect(paletteFor('tiny-woods')).toEqual({ dungeonId: 'tiny-woods' });
     });
 
-    it('falls back to flat colour, never a throw, for a dungeon it does not know', () => {
-        expect(paletteFor('nowhere')).toEqual({ dungeonId: 'nowhere', wallpaper: undefined, floor: undefined });
+    it('records the same wall swatch a checkpoint always saved, so a run finds its dungeon on Continue', () => {
+        expect(paletteSwatch('tiny-woods')).toEqual({ tileset: 'TinyWoods', variant: '0' });
+        expect(paletteSwatch('nowhere')).toEqual({ tileset: '', variant: '' });
     });
 });
 
-/**
- * Walls and floor autotile (R21) through the dungeon renderer's own DTEF
- * rule: every cell names the frame its 8 neighbours pick, so corners, edges,
- * inside walls and the doorway join rather than repeating one tile.
- */
-describe('the café\'s walls and floor (DTEF, R21)', () => {
-    const { NORTH: N, SOUTH: S, EAST: E, WEST: Wt, NORTH_EAST: NE, NORTH_WEST: NW, SOUTH_EAST: SE, SOUTH_WEST: SW } =
-        DmaNeighbor;
-    const frame = (mask: number) => new DungeonTileSelector().getTileIndexFromMask(mask);
-    const layout = restaurantLayout('open');
-    const tiles = roomTiles(layout.w, layout.h, layout.kinds);
-    const tile = (x: number, y: number) => tiles[y * layout.w + x];
-
-    it('paints walls from the wall section and everything else — furniture stands on it — from the floor', () => {
-        layout.kinds.forEach((kind, c) => {
-            expect(tiles[c].section, `${kind} at ${c}`).toBe(kind === 'wall' || kind === 'partition' ? 'wall' : 'floor');
-        });
-    });
-
-    it('resolves the open floor, the back wall, a corner and the doorway to their own frames', () => {
-        expect(tile(12, 6).index).toBe(frame(N | NE | E | SE | S | SW | Wt | NW));
-        // Past the edge is more wall, so the back wall faces the room.
-        expect(tile(5, 0).index).toBe(frame(NW | N | NE | Wt | E));
-        expect(tile(0, 0).index).toBe(frame(NW | N | NE | Wt | E | SW | S));
-        // The doorway's floor runs on out into the street: a corridor.
-        const door = { x: layout.door % layout.w, y: Math.floor(layout.door / layout.w) };
-        expect(tile(door.x, door.y)).toEqual({ section: 'floor', index: frame(N | S) });
-        // …the floor along the side wall shows its edge, and under a counter
-        // it is plain floor: furniture stands ON the floor.
-        expect(tile(1, 5).index).toBe(frame(N | NE | E | SE | S));
-        expect(tile(12, 2).index).toBe(tile(12, 6).index);
-        expect(new Set(tiles.map(t => `${t.section}${t.index}`)).size).toBeGreaterThan(6);
-    });
-
-    it('tiles an inside wall as wall, joined to the ring it meets', () => {
-        const split = restaurantLayout('split');
-        const at = (x: number, y: number) => roomTiles(split.w, split.h, split.kinds)[y * split.w + x];
-        expect(split.kinds[5 * split.w + 5]).toBe('partition');
-        expect(at(5, 5)).toEqual({ section: 'wall', index: frame(Wt | E) });
-        expect(at(11, 1)).toEqual({ section: 'wall', index: frame(NW | N | NE) });
+describe('the room between the HUD\'s bars (§4.4, the approved HUD mockup)', () => {
+    it.each(BLUEPRINTS.map(b => [b.id] as const))('frames the %s room\'s columns clear of the rail and its rows clear of the bars', id => {
+        const layout = restaurantLayout(id);
+        const cell = ROOM_CELL_PX * layout.zoom;
+        expect(layout.w * cell).toBeLessThanOrEqual(1920 - 2 * HUD_BANDS.side);
+        // Every row but the plaster above the grid and the front wall stays between the bars.
+        expect((layout.h - 1) * cell).toBeLessThanOrEqual(1080 - HUD_BANDS.top - HUD_BANDS.bottom);
+        expect(WALL_ROWS_ABOVE).toBe(1);
     });
 });
