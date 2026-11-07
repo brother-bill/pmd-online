@@ -33,6 +33,16 @@ export interface HudDockEntry {
 export const HUD_DOCK_BLOCK_SIZE_VAR = '--hud-dock-block-size';
 
 /**
+ * How far the END corner's row reaches in from the canvas box's RIGHT edge:
+ * the distance from that edge to the row's leftmost item, in screen px. `0px`
+ * with nothing docked there or the row outside the box. A touch landscape
+ * screen docks the row top-right, and the hub clock sits LEFT of it by this
+ * rather than under it by the block size (hub audit 2026-11-06: pushed down
+ * under a grown chat panel, the clock ran into the deck's R).
+ */
+export const HUD_DOCK_INLINE_SIZE_VAR = '--hud-dock-inline-size';
+
+/**
  * The same reach for the START (bottom-left) corner's items, and how far
  * they reach in from the left edge (doc 69 §3 [F]: the dungeon log). Screen
  * px like the end corner's; `0px` with nothing docked there. The dungeon

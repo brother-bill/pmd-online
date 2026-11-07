@@ -4,9 +4,9 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { HudDockComponent, hudDockReach } from './hud-dock.component';
+import { HudDockComponent, hudDockEndInlineReach, hudDockReach } from './hud-dock.component';
 import { HudDockItemDirective } from './hud-dock-item.directive';
-import { HUD_DOCK_BLOCK_SIZE_VAR, HudDockService, hudBarInlineStart } from './hud-dock.service';
+import { HUD_DOCK_BLOCK_SIZE_VAR, HUD_DOCK_INLINE_SIZE_VAR, HudDockService, hudBarInlineStart } from './hud-dock.service';
 
 /**
  * #3112: three things lived in the bottom-right corner, each placed on its
@@ -153,6 +153,63 @@ describe('HudDockComponent — one dock, every corner item in it', () => {
     });
 });
 
+describe('the end row\'s inline reach — where the touch landscape clock stands', () => {
+    it('is the box\'s right edge to the leftmost item of the end row', async () => {
+        const ui = setup();
+        await ui.fixture.whenStable();
+        const box = ui.dock.parentElement!;
+        // An 844px landscape phone: the chat panel docked top-right, 354px
+        // wide, 12px in, and two more items to its left.
+        box.getBoundingClientRect = () => ({ top: 0, bottom: 390, left: 0, right: 844 }) as DOMRect;
+        ui.dock.getBoundingClientRect = () => ({ top: 12, bottom: 139 }) as DOMRect;
+        const place = (cls: string, left: number, right: number) => {
+            ui.dock.querySelector<HTMLElement>(`.${cls}`)!.getBoundingClientRect = () =>
+                ({ left, right, width: right - left, height: 40 }) as DOMRect;
+        };
+        place('chat', 478, 832);
+        place('walk', 400, 470);
+        place('house', 300, 390);
+        window.dispatchEvent(new Event('resize'));
+        expect(box.style.getPropertyValue(HUD_DOCK_INLINE_SIZE_VAR)).toBe('544px');
+
+        // The start lane is not the end row.
+        ui.host.house.set(false);
+        ui.host.walk.set(false);
+        ui.detect();
+        await ui.fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        expect(box.style.getPropertyValue(HUD_DOCK_INLINE_SIZE_VAR)).toBe('366px');
+        ui.host.chatSide.set('start');
+        ui.detect();
+        await ui.fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        expect(box.style.getPropertyValue(HUD_DOCK_INLINE_SIZE_VAR)).toBe('0px');
+
+        ui.fixture.destroy();
+        expect(box.style.getPropertyValue(HUD_DOCK_INLINE_SIZE_VAR)).toBe('');
+    });
+
+    it('reaches nothing from outside the box', () => {
+        const box = { left: 0, right: 844 };
+        expect(hudDockEndInlineReach({ left: 478, right: 832 }, box)).toBe(366);
+        expect(hudDockEndInlineReach({ left: 900, right: 1000 }, box)).toBe(0);
+    });
+
+    it('puts the clock and the online badge left of the row, not under it, in touch landscape', () => {
+        // Under it, a chat panel with 44px controls and a growing log pushed
+        // the clock onto the deck's R (hub audit 2026-11-06).
+        const landscape = /@media \(hover: none\) and \(pointer: coarse\) and \(orientation: landscape\) \{([^@]*)\}/;
+        for (const path of [
+            'src/app/shared/components/overlays/hub-clock/hub-clock.component.ts',
+            'src/app/shared/components/overlays/hub-online-badge/hub-online-badge.component.ts',
+        ]) {
+            const rule = landscape.exec(read(path))?.[1] ?? '';
+            expect(rule, path).toMatch(/right:\s*calc\(var\(--hub-clock-edge\) \+ var\(--hud-dock-inline-size, 0px\) \/ var\(--ui-scale, 1\)\)/);
+            expect(rule, path).not.toMatch(/--hud-dock-block-size/);
+        }
+    });
+});
+
 describe('hudDockReach — the reserve a design-space panel takes', () => {
     const box = { top: 0, bottom: 1080 };
 
@@ -177,7 +234,9 @@ describe('HudDockComponent — its sizing and its mount point', () => {
     it('magnifies ONE font size off --ui-magnification, by the chat widget’s recipe', () => {
         // The same expression as the chat's host, so the chat's em lengths
         // mean the same in the dock as they did under its own host.
-        const host = /font-size:\s*max\(12px,\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)/;
+        // Floored by the one HUD text floor (styles.scss), which a touch
+        // screen raises to a 12px rendered size of the game font.
+        const host = /font-size:\s*max\(var\(--pmd-hud-text-floor, 12px\),\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)/;
         expect(styles).toMatch(host);
         expect(read('src/app/shared/components/overlays/chat/chat-widget.component.ts')).toMatch(host);
         expect([...styles.matchAll(/font-size:/g)]).toHaveLength(1);
