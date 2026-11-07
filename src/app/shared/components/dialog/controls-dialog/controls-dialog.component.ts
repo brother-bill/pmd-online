@@ -127,7 +127,7 @@ interface ControlsSection {
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.controls.title')">
-            <h2 class="title">{{ t('story.controls.title') }}</h2>
+            <h2 class="title" pmdDialogHeader>{{ t('story.controls.title') }}</h2>
             <p class="hint">{{ t('story.controls.hint') }}</p>
 
             @for (section of sections; track section.id) {
@@ -212,7 +212,7 @@ interface ControlsSection {
             }
 
             h2.title {
-                margin: 0 0 6px;
+                margin: 0;
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
