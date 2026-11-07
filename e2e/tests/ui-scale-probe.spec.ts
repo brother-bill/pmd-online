@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { boxesAgree, parseCssPixels } from '@pmd-app/shared/lib/rendering/proportional-rendering';
 import { computeUiScaleVars, uiMagnificationFloor } from '@pmd-app/shared/config/ui-scale.config';
 import {
+    DEFAULT_STARTER,
     assetsReachable,
     enterDungeon,
     enterNorth,
@@ -14,6 +15,7 @@ import {
 } from '../helpers/boot';
 import { expect, test } from '../helpers/fixtures';
 import { dockLayoutFaults, readDockLayout } from '../helpers/hud-dock';
+import { phoneFloorFaultLines } from '../helpers/phone-floors';
 import { expectStoryBoxClearOfDeck } from '../helpers/story-box';
 import { phoneMoveWheel } from '../helpers/move-wheel';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
@@ -108,6 +110,21 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
+ * - **Small phone, 360x640, every station** (hub audit 2026-11-06): COLD
+ *   BOOT, for the same reason as the 390x844 phone (the touch media queries
+ *   are context options), and a second one because CDP's touch emulation,
+ *   the one way onto the shared page, cannot be undone: after
+ *   `Emulation.setTouchEmulationEnabled` off, `(hover: none)` still matched,
+ *   which would have leaked into the next twelve tests on that page
+ *   (measured 2026-11-07). It is not folded into the 390x844 test because
+ *   that one is a dungeon run already and this is seventeen dialogs, and
+ *   because 360x640 is the size the audit measured and the smallest pane
+ *   zoom a phone gets (1.08). From the main menu, with the default starter
+ *   stamped so the register has a leader to draw: every station
+ *   `openHubStation` knows and Settings, each held to the phone floors
+ *   (`helpers/phone-floors.ts`): every control at least `UI_TOUCH_TARGET_PX`
+ *   both ways and every visible text run at least `UI_TEXT_FLOOR_PX`. No
+ *   CDN: the dialogs need none.
  */
 
 test.describe.configure({ mode: 'serial' });
@@ -1011,5 +1028,43 @@ test.describe('portrait phone, 390x844', () => {
         // ─── the move wheel, by touch, on the same floor ───
         // Last because it casts: the floor's turn moves on after it.
         await phoneMoveWheel(page);
+    });
+});
+
+test.describe('small phone, 360x640, every station', () => {
+    const VIEWPORT = { width: 360, height: 640 };
+    test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
+
+    test('every hub station and Settings give a finger 44px targets and draw no text under 12px', async ({ page }) => {
+        await openApp(page);
+        await expect(page.getByRole('option', { name: /^play$/i })).toBeVisible({ timeout: 30_000 });
+        expect(
+            await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+            'the context is a touch screen',
+        ).toBe(true);
+        // A leader for the register's LEAD tag and its level, the smallest
+        // text the audit found (7.6px).
+        await page.evaluate(
+            ([nature, species]) => (window as any).__pmdTestApi.completeQuiz(nature, species),
+            [DEFAULT_STARTER.nature, DEFAULT_STARTER.species] as const,
+        );
+
+        const stations: string[] = await page.evaluate(() => (window as any).__pmdTestApi.hubStationKeys());
+        expect(stations.length, 'the station table').toBeGreaterThanOrEqual(16);
+        const frame = page.locator('.pmd-dialog-pane app-pmd-dialog-frame');
+        const faults: string[] = [];
+        for (const station of stations) {
+            await page.evaluate(s => (window as any).__pmdTestApi.openHubStation(s), station);
+            await expect(frame, station).toBeVisible({ timeout: 15_000 });
+            faults.push(...(await phoneFloorFaultLines(page, station)));
+            await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+            await expect(frame, `${station} closed`).toHaveCount(0);
+        }
+        // Settings is the main menu's own: its hints, sliders and toggles.
+        await page.getByRole('option', { name: /^settings$/i }).click();
+        await expect(frame, 'settings').toBeVisible({ timeout: 15_000 });
+        faults.push(...(await phoneFloorFaultLines(page, 'settings')));
+
+        expect(faults, 'under the phone floors (styles.scss "Phone floors")').toEqual([]);
     });
 });

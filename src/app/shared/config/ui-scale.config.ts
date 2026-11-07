@@ -417,6 +417,41 @@ export function isPhoneLayout(viewportWidth: number, viewportHeight: number): bo
 export const UI_PHONE_STORY_BOX_FRACTION = 0.35;
 
 /**
+ * A finger's target, in real CSS px: what `--ui-target-min` becomes inside a
+ * dialog pane (and the full view) on a coarse pointer, and what ngx-ui's
+ * game-button floor (`--lib-game-btn-touch-target`) is set to there. WCAG
+ * 2.5.5 and the platforms' own guidance. A mouse keeps SC 2.5.8's 24.
+ *
+ * Why a pane needs it stated at all: a pane's zoom is its magnification, and
+ * on a phone `uiMagnificationFloor` holds that at 0.96-1.3, so a control
+ * sized for a cursor stayed a cursor's size under a finger. The hub audit of
+ * 2026-11-06 measured tabs 27px tall, an Accept button 43x26 and the rail's
+ * chevron 26px square on a 360x640 phone. The floor is real px divided by
+ * the zoom (`--ui-real-px`), like every target token, so it is 44 on every
+ * phone and never grows with a big screen's magnification.
+ */
+export const UI_TOUCH_TARGET_PX = 44;
+
+/**
+ * The smallest text a dialog pane draws on a phone-sized screen
+ * (`UI_PHONE_LAYOUT_QUERY`), in real CSS px: `--ui-text-floor` in
+ * styles.scss, which every small font size in a pane's stylesheets floors
+ * against (`max(var(--ui-text-floor, 0px), calc(10px * …))`).
+ *
+ * A pane authors its secondary text at 7-11px and the zoom carries it; at a
+ * phone's 1.08 that came out 7.6-11.9px (the register's LEAD tag at 7.6, a
+ * shop's price tags at 9.7). It is a FLOOR rather than a bigger zoom because
+ * the zoom is what `UI_REFLOW_WIDTH` already spends: a phone's pane has
+ * exactly 320 authored px to lay out in, and a bigger zoom would take them
+ * away. Raising only the text that is under 12px costs the dense dialogs
+ * some scrolling (the owner's noted trade) and leaves everything else as it
+ * was. Outside a phone-sized screen the token is 0 and changes nothing: a
+ * desktop pane's zoom is 2 and up, so its smallest authored size is already
+ * well past the floor.
+ */
+export const UI_TEXT_FLOOR_PX = 12;
+
+/**
  * `share` of the frame's height cap as a CSS length, for use INSIDE a
  * dialog pane: the same `--pmd-dialog-room-h x --ui-dialog-zoom-inv`
  * expression the frame caps itself with, so it is authored px and follows

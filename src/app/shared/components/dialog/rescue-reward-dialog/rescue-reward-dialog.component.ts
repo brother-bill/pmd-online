@@ -281,7 +281,7 @@ const OUTCOME_KEYS = {
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -336,7 +336,7 @@ const OUTCOME_KEYS = {
                 position: absolute;
                 right: 2px;
                 bottom: 1px;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 text-shadow: 0 0 2px black;
             }
@@ -349,7 +349,7 @@ const OUTCOME_KEYS = {
             .info,
             .status {
                 margin: 6px 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 

@@ -308,7 +308,7 @@ const SOURCE_KEYS: Record<string, string> = {
             }
 
             .usage {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
             }
 
@@ -369,12 +369,12 @@ const SOURCE_KEYS: Record<string, string> = {
             }
 
             .fitness {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .action {
                 flex: 0 0 auto;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 8px;
             }
 
@@ -389,7 +389,7 @@ const SOURCE_KEYS: Record<string, string> = {
 
             .info {
                 margin-top: 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.85;
                 line-height: 1.5;
             }

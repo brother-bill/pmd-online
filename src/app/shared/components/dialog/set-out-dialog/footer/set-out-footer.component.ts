@@ -145,7 +145,7 @@ import type { SettingOutMember } from './setting-out';
                 align-items: center;
                 gap: var(--ui-space-2) var(--ui-space-5);
                 padding-top: var(--ui-space-2);
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 line-height: 1.2;
             }
 
@@ -159,7 +159,7 @@ import type { SettingOutMember } from './setting-out';
                 flex-wrap: wrap;
                 gap: var(--ui-space-3);
                 margin: 0 0 calc(3px * var(--ui-chrome, 1));
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
             }
 
             .heading-label {
@@ -224,7 +224,7 @@ import type { SettingOutMember } from './setting-out';
             }
 
             .meta {
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 color: var(--pmd-info);
             }
 
@@ -271,7 +271,7 @@ import type { SettingOutMember } from './setting-out';
             .hint {
                 margin-left: var(--ui-space-2);
                 opacity: 0.75;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .sr-only {

@@ -366,7 +366,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
             }
 
             .game-blurb {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: rgba(255, 255, 255, 0.75);
                 white-space: normal;
             }
@@ -386,7 +386,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
 
             .seat-state {
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             .personas {
@@ -399,7 +399,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
             .tell,
             .empty {
                 margin: 6px 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: rgba(255, 255, 255, 0.75);
             }
 
@@ -419,7 +419,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
              * dialog-scroll-ownership audit). The list is trimmed to the
              * recent moves instead, which is also what a player reads. */
             .moves {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .promo,
@@ -429,7 +429,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 flex-wrap: wrap;
                 gap: 6px;
                 margin-top: 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .clock {
@@ -438,7 +438,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
                 border-radius: 4px;
                 color: inherit;
                 font: inherit;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px;
             }
 
@@ -450,7 +450,7 @@ const CLOCK_PRESETS = [0, 5, 10, 30] as const;
             }
 
             .lib-game-btn.small {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
             }
 

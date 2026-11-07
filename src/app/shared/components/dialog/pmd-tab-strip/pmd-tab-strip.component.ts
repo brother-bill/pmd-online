@@ -335,7 +335,7 @@ const FOCUSABLE_SELECTOR = [
                    label (dialog-focus-indicator.spec.ts). Chrome px: the ring
                    and this padding shrink together on a big screen. */
                 padding: calc(5px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
-                font-size: var(--pmd-tab-font-size, calc(12px * var(--ui-font-scale, 1)));
+                font-size: max(var(--ui-text-floor, 0px), var(--pmd-tab-font-size, calc(12px * var(--ui-font-scale, 1))));
                 /* Screen space re-resolves AND re-rounds 'normal' at every
                    used font size, so a strip in a zoomed pane stops tracking
                    the viewport — state the box (ui-scale.config.ts). */
@@ -419,7 +419,7 @@ const FOCUSABLE_SELECTOR = [
             }
 
             .detail {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 opacity: 0.8;
             }
@@ -431,7 +431,7 @@ const FOCUSABLE_SELECTOR = [
             .badge {
                 margin-left: 4px;
                 opacity: 0.7;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             /* The device cue: which button changes tab, right where the tabs

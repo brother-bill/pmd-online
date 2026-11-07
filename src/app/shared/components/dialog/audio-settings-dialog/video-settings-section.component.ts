@@ -219,10 +219,10 @@ const RANGES: readonly RangeControl[] = [
             }
 
             /* The 12px phone floor, as the dialog's own hints (see
-               .chat-hint there): 12 real px whatever the pane's zoom. */
+               .chat-hint there): --ui-text-floor, 12 real px on a phone. */
             .hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
-                font-size: max(calc(10px * var(--ui-font-scale, 1)), calc(12 * var(--ui-real-px, 0px)));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.7;
             }
@@ -255,7 +255,7 @@ const RANGES: readonly RangeControl[] = [
                smaller. */
             .preset .desc {
                 padding-left: calc(var(--ui-space-3) + 27.3px * var(--ui-font-scale, 1));
-                font-size: max(calc(10px * var(--ui-font-scale, 1)), calc(12 * var(--ui-real-px, 0px)));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.75;
             }
 

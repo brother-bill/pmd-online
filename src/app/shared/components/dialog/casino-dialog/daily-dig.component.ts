@@ -236,7 +236,7 @@ interface Hole {
 
             .hint {
                 opacity: 0.75;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             details {
@@ -254,7 +254,7 @@ interface Hole {
                 margin: 0 0 8px;
                 padding: 0;
                 list-style: none;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .play {
@@ -390,7 +390,7 @@ interface Hole {
                 position: absolute;
                 top: 0;
                 right: 0;
-                font-size: 10px;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
                 line-height: 1;
                 opacity: 0.55;
             }

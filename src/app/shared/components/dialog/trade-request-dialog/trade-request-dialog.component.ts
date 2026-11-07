@@ -60,7 +60,7 @@ export interface TradeRequestDialogData {
             }
 
             .hint {
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
                 opacity: 0.75;
             }
 

@@ -428,7 +428,7 @@ function itemName(itemId: string): string {
                 padding: 1px var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.3);
                 border-radius: var(--ui-radius-sm);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 opacity: 0.75;
             }
@@ -487,7 +487,7 @@ function itemName(itemId: string): string {
                 flex: 1 1 auto;
                 padding: var(--lib-game-ring-clearance);
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
@@ -548,7 +548,7 @@ function itemName(itemId: string): string {
                 padding: 0 1px;
                 background: rgba(0, 0, 0, 0.65);
                 border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1.1;
                 color: #ffe082;
             }
@@ -559,7 +559,7 @@ function itemName(itemId: string): string {
                 position: absolute;
                 left: 0;
                 top: 0;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 line-height: 1;
             }
 
@@ -636,7 +636,7 @@ function itemName(itemId: string): string {
 
             .qty-max {
                 opacity: 0.7;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
             }
 
             /* Two lines reserved, so the grid above does not re-measure as
@@ -646,7 +646,7 @@ function itemName(itemId: string): string {
                 height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
                 margin: var(--ui-space-2) 0;
                 overflow: hidden;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 opacity: 0.85;
             }
@@ -694,7 +694,7 @@ function itemName(itemId: string): string {
 
             .row.empty {
                 opacity: 0.75;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .line-name {
@@ -717,7 +717,7 @@ function itemName(itemId: string): string {
             }
 
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 padding: var(--ui-space-3) calc(10px * var(--ui-chrome, 1));
                 min-height: var(--ui-target-min, 24px);
@@ -772,7 +772,7 @@ function itemName(itemId: string): string {
             .live {
                 margin: 0;
                 min-height: calc(1.3 * 11px * var(--ui-font-scale, 1));
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.85;
             }

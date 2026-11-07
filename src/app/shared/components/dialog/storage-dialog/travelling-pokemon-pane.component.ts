@@ -366,7 +366,7 @@ interface Candidate {
 
             .note.dim {
                 opacity: 0.8;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .note.cap {
@@ -396,7 +396,7 @@ interface Candidate {
             }
 
             .filters-label {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 opacity: 0.85;
             }
@@ -405,7 +405,7 @@ interface Candidate {
                 display: inline-flex;
                 align-items: center;
                 gap: var(--ui-space-2);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size (ui-scale.config.ts). */
                 line-height: 1;
@@ -511,7 +511,7 @@ interface Candidate {
 
             .level {
                 flex: 0 1 auto;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -532,7 +532,7 @@ interface Candidate {
                 display: inline-flex;
                 align-items: center;
                 gap: calc(3px * var(--ui-chrome, 1));
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 white-space: nowrap;
                 color: var(--pmd-info);
@@ -548,7 +548,7 @@ interface Candidate {
                 padding: var(--ui-space-1) var(--ui-space-3);
                 border: 1px solid rgba(255, 255, 255, 0.35);
                 border-radius: var(--ui-radius-md);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1;
                 white-space: nowrap;
             }
@@ -560,7 +560,7 @@ interface Candidate {
 
             .action {
                 flex: 0 0 auto;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Stated: screen space re-resolves AND re-rounds 'normal' at
                    every used font size (ui-scale.config.ts). */
                 line-height: 1;
@@ -579,7 +579,7 @@ interface Candidate {
                 height: calc(2 * 1.35 * 11px * var(--ui-font-scale, 1));
                 overflow: hidden;
                 margin-top: var(--ui-space-2);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 opacity: 0.85;
             }
@@ -590,7 +590,7 @@ interface Candidate {
                 flex: 0 0 auto;
                 margin: 0;
                 white-space: nowrap;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
                 min-height: calc(1.35 * 11px * var(--ui-font-scale, 1));
             }
@@ -598,7 +598,7 @@ interface Candidate {
             .notice {
                 flex: 0 0 auto;
                 margin: var(--ui-space-2) 0 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: var(--pmd-info);
             }

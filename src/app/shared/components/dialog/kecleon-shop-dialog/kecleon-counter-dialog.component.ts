@@ -77,7 +77,7 @@ export const COUNTER_STYLES = `
 
     .note {
         margin: 0;
-        font-size: calc(11px * var(--ui-font-scale, 1));
+        font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
         color: #ff8a65;
     }
 

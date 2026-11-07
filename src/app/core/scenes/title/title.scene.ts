@@ -16,6 +16,7 @@ import { AssetService } from '../../services/asset.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { GAME_AUTHOR } from '../../../shared/config/credits.config';
 import { OneShot } from '../../boot/boot-sequence';
+import { addFrontDoorPrompt, frontDoorPromptText, pulseFrontDoorPrompt } from './front-door-prompt';
 import { WORLD_TEXT_RESIZED } from '../../../shared/lib/canvas-text/canvas-text';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import {
@@ -84,6 +85,8 @@ export class TitleScene extends BaseScene {
     private confirm = new OneShot<void>(() => {});
     private padWasDown = false;
     private prompt?: Phaser.GameObjects.Text;
+    /** A phone: "Tap to start" before the first tap tells the input service so. */
+    private coarsePointer = false;
     private fadeFrom: 'white' | 'black' = 'black';
     private footer?: Phaser.GameObjects.Text;
     /** The count the footer last drew (undefined: not drawn yet). */
@@ -136,14 +139,10 @@ export class TitleScene extends BaseScene {
 
         // White on a heavy dark outline, not white on the painting: the
         // stroke is what carries the contrast wherever the scrim above is
-        // not enough on its own.
-        this.prompt = addReadableWorldText(this, 1, camera.centerX, PROMPT_Y, this.promptText(), TITLE_TEXT_PX.prompt, {
-            color: '#ffffff',
-            align: 'center',
-            stroke: '#1d1f3e',
-            strokeThickness: 6,
-        }).setOrigin(0.5);
-        this.blinkPrompt(still);
+        // not enough on its own (`front-door-prompt.ts`).
+        this.coarsePointer = !!window.matchMedia?.('(pointer: coarse)').matches;
+        this.prompt = addFrontDoorPrompt(this, camera.centerX, PROMPT_Y, this.promptText(), TITLE_TEXT_PX.prompt);
+        pulseFrontDoorPrompt(this, this.prompt);
 
         // Owner playtest 2026-10-21: a browser with hardware acceleration off
         // draws every frame on the CPU and the game stutters, and nothing
@@ -308,28 +307,15 @@ export class TitleScene extends BaseScene {
     }
 
     private promptText(): string {
-        return this.inputDevice.choose(
-            String(this.trans.instant('title.prompt.keyboard')),
-            String(this.trans.instant('title.prompt.gamepad')),
-            String(this.trans.instant('title.prompt.touch')),
+        return frontDoorPromptText(
+            this.inputDevice,
+            {
+                keyboard: String(this.trans.instant('title.prompt.keyboard')),
+                gamepad: String(this.trans.instant('title.prompt.gamepad')),
+                touch: String(this.trans.instant('title.prompt.touch')),
+            },
+            this.coarsePointer,
         );
-    }
-
-    /** Alpha only — nothing moves, and under reduced motion nothing changes. */
-    private blinkPrompt(still: boolean): void {
-        if (!this.prompt) return;
-        if (still) {
-            this.prompt.setAlpha(1);
-            return;
-        }
-        this.tweens.add({
-            targets: this.prompt,
-            alpha: { from: 1, to: BALANCE.titleSequence.blinkMinAlpha },
-            duration: BALANCE.titleSequence.blinkMs / 2,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut',
-        });
     }
 
     private leave(): void {

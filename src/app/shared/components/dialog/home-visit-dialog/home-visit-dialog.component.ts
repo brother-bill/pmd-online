@@ -418,7 +418,7 @@ interface VisitRow {
 
             .row.empty {
                 color: rgba(255, 255, 255, 0.75);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 3px 8px;
             }
 
@@ -471,7 +471,7 @@ interface VisitRow {
 
             .card-detail {
                 color: rgba(255, 255, 255, 0.72);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 /* A stated MIN box, so a row whose detail is momentarily
                    empty is still the height its neighbours are. */
                 min-height: calc(10px * var(--ui-font-scale, 1));
@@ -479,7 +479,7 @@ interface VisitRow {
 
             .card-blurb {
                 color: rgba(255, 255, 255, 0.6);
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 min-height: calc(10px * var(--ui-font-scale, 1));
                 font-style: italic;
             }
@@ -488,7 +488,7 @@ interface VisitRow {
             .sign-in {
                 margin: 4px 0;
                 color: rgba(255, 255, 255, 0.8);
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .footer {
@@ -509,12 +509,12 @@ interface VisitRow {
             .visibility legend {
                 float: left;
                 margin-right: 6px;
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: rgba(255, 255, 255, 0.72);
             }
 
             .chip {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 8px;
             }
 
@@ -526,7 +526,7 @@ interface VisitRow {
             .notice {
                 margin: 0;
                 min-height: calc(13px * var(--ui-font-scale, 1));
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -547,7 +547,7 @@ interface VisitRow {
 
             .visited-name,
             .reason {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: rgba(255, 255, 255, 0.78);
             }
@@ -582,12 +582,12 @@ interface VisitRow {
             }
 
             .deed-name {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
             }
 
             .deed-detail {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.2;
                 color: rgba(255, 255, 255, 0.72);
             }
@@ -599,7 +599,7 @@ interface VisitRow {
             }
 
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 12px;
             }
         `,

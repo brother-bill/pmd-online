@@ -402,11 +402,14 @@ describe('BulletinBoardDialogComponent', () => {
 
         const yielding = rule('.stacked-section');
         expect(decl(yielding, 'flex')).toBe('0 1 auto');
-        expect(decl(yielding, 'min-height')).toBe('calc(11px * var(--ui-font-scale, 1) * 1.45 + 14px)');
+        expect(decl(yielding, 'min-height')).toBe(
+            'calc(max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1))) * 1.45 + 14px)',
+        );
         expect(decl(yielding, 'max-height')).toBe('50%');
-        // The notes' line: the floor's 11px and 1.45 are the first note's.
+        // The notes' line: the floor's 11px (held to the phone text floor)
+        // and 1.45 are the first note's.
         const firstNote = rule('.post-notice');
-        expect(decl(firstNote, 'font-size')).toBe('calc(11px * var(--ui-font-scale, 1))');
+        expect(decl(firstNote, 'font-size')).toBe('max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)))');
         expect(decl(firstNote, 'line-height')).toBe('1.45');
         expect(decl(firstNote, 'padding')).toBe('6px 8px');
 

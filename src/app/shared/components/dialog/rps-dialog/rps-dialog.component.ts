@@ -186,34 +186,34 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
             }
             .speaker {
                 margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
             .who {
                 color: var(--pmd-gold-bright);
             }
             .tell {
                 margin: 0 0 6px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 border-left: 2px solid var(--pmd-gold);
                 padding-left: 6px;
             }
             .tell-label {
                 display: block;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
                 text-transform: uppercase;
                 letter-spacing: 0.08em;
                 opacity: 0.8;
             }
             .score {
                 margin: 0 0 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold-bright);
             }
             .first-to {
                 display: block;
                 color: inherit;
                 opacity: 0.75;
-                font-size: calc(9px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
             }
             .table {
                 display: flex;
@@ -226,7 +226,7 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 /* Line box stated, never left to normal: this row mixes the
                    game font with a fallback-face glyph inside a zoomed pane,
                    and a re-resolved normal line box stops tracking the
@@ -261,13 +261,13 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
             }
             .empty {
                 margin: 0;
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 opacity: 0.8;
             }
             .announce {
                 margin: 0 0 6px;
                 min-height: calc(13px * var(--ui-font-scale, 1));
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 color: var(--pmd-gold-bright);
             }
             .footer {
@@ -292,11 +292,11 @@ const THROW_GLYPHS: Record<RpsThrow, string> = {
                 /* 44px pointer target (WCAG 2.5.8) before the pane zoom. */
                 min-width: calc(44 * var(--ui-real-px, 1px));
                 min-height: calc(44 * var(--ui-real-px, 1px));
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 8px;
             }
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 12px;
             }
         `,

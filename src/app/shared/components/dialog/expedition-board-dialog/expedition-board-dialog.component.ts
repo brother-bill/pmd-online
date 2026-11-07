@@ -131,7 +131,7 @@ export type ExpeditionBoardResult =
             }
 
             .detail {
-                font-size: calc(10px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 color: var(--pmd-info);
             }
 
@@ -141,7 +141,7 @@ export type ExpeditionBoardResult =
             }
 
             .action {
-                font-size: calc(11px * var(--ui-font-scale, 1));
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
             }
 

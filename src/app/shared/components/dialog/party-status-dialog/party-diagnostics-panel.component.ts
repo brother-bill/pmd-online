@@ -144,7 +144,7 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
                 display: flex;
                 flex-direction: column;
                 gap: 6px;
-                font-size: 11px;
+                font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
             .diag-heading,

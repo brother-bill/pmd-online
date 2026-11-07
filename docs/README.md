@@ -27,6 +27,7 @@ test, [`CLAUDE.md`](../CLAUDE.md).
 | [`asset-attribution.md`](asset-attribution.md) | The shipped attribution records and their known gaps. |
 | [`sprite-asset-authoring.md`](sprite-asset-authoring.md) | How to author floors, walls, objects and decorations. |
 | [`pokemon-accessories.md`](pokemon-accessories.md) | Pokémon accessories and saved appearances. |
+| [`ui-accessibility.md`](ui-accessibility.md) | UI accessibility guidelines: the rules the game's own UI holds (the phone floors for touch targets and text in a dialog), where each lives in code, and what tests it. |
 
 The scripts that generate, validate and measure the content these documents
 describe are indexed in [`scripts/README.md`](../scripts/README.md).
