@@ -22,6 +22,9 @@
  *    On a phone it is the COMPACT box instead (story-text-dialog's class
  *    docblock): one line (`compactStoryBoxDesignPx`), the face docked inside
  *    it, the whole capped at `UI_PHONE_STORY_BOX_FRACTION` of the screen.
+ *    While the touch deck is showing, the box keeps to the band the deck
+ *    publishes (`touch-deck-band.ts`): under the canvas strip on a phone
+ *    held upright, between the corners and above START held sideways.
  *
  * Nothing here changes the HUD or the dialog — it only reads where they are.
  */
@@ -29,6 +32,7 @@
 import { BALANCE } from '../../../config/balance.config';
 import { STORY_PORTRAIT } from '../../../components/dialog/story-text-dialog/story-portrait-placement';
 import { UI_PHONE_STORY_BOX_FRACTION } from '../../../config/ui-scale.config';
+import type { StoryInsets } from '../../../components/overlays/touch-controls/touch-deck-band';
 
 /** A page rect, CSS px — `DOMRect`'s shape. */
 export interface CssRect {
@@ -54,6 +58,12 @@ export interface StoryBoxEstimate {
     compact?: boolean;
     /** Design px; defaults to the tuned two-line (or, compact, one-line) box. */
     boxDesignHeight?: number;
+    /**
+     * The band the touch deck leaves the box (`readStoryInsets`), CSS px;
+     * none without a deck. On a portrait phone that puts the box under the
+     * canvas strip, where it covers nothing a camera frames.
+     */
+    insets?: StoryInsets | null;
 }
 
 /**
@@ -71,9 +81,13 @@ export function estimateStoryBoxCovers(
     const tuning = BALANCE.bossSceneCamera;
     const compact = estimate.compact ?? false;
     const design = estimate.boxDesignHeight ?? (compact ? tuning.compactStoryBoxDesignPx : tuning.storyBoxDesignPx);
-    const width = Math.min(STORY_BOX_WIDTH * m, viewportWidth - STORY_BOX_EDGE_CLEARANCE);
-    const height = compact ? Math.min(design * m, viewportHeight * UI_PHONE_STORY_BOX_FRACTION) : design * m;
-    const bottom = viewportHeight - OVERLAY_GUTTER_PX - STORY_PANE_MARGIN_BOTTOM * m;
+    const insets = estimate.insets;
+    const sides = Math.max(STORY_BOX_EDGE_CLEARANCE, insets ? insets.left + insets.right : 0);
+    const width = Math.min(STORY_BOX_WIDTH * m, viewportWidth - sides);
+    const top = Math.max(OVERLAY_GUTTER_PX, insets?.top ?? 0);
+    const bottom = viewportHeight - Math.max(OVERLAY_GUTTER_PX, insets?.bottom ?? 0) - STORY_PANE_MARGIN_BOTTOM * m;
+    const room = bottom - top;
+    const height = Math.min(compact ? Math.min(design * m, viewportHeight * UI_PHONE_STORY_BOX_FRACTION) : design * m, room);
     const box: CssRect = {
         left: (viewportWidth - width) / 2,
         top: bottom - height,

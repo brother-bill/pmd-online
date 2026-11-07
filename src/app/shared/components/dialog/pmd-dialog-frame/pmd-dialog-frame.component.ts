@@ -78,7 +78,11 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  *   (with its scrollbar) always starts below the header row. A dialog that
  *   titles itself in the body has a header row holding only the X; passing
  *   `title` (Settings does) or moving its heading into `[pmdDialogHeader]`
- *   puts the title beside it.
+ *   puts the title beside it. That is a rule, not advice: the hub audit of
+ *   2026-11-06 found the Bank, Play Together and the Quiz Tent's confirm
+ *   spending a ~70px phone row on the X alone, and
+ *   `dialog-close-affordance.spec.ts` now fails any closable frame whose
+ *   heading is not a top-level `[pmdDialogHeader]` child or `title`.
  *
  * ## Who gets the height
  *

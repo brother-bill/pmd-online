@@ -104,8 +104,8 @@ export interface ExpeditionResultsData {
     imports: [PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Expedition results">
-            <h2 class="title">{{ heading }}</h2>
-            <p class="subtitle">{{ subheading }}</p>
+            <h2 class="title" pmdDialogHeader>{{ heading }}</h2>
+            <p class="subtitle" pmdDialogHeader>{{ subheading }}</p>
             <ul class="lines">
                 @if (data.moneyEarned > 0) {
                 <li>💰 Earned {{ data.moneyEarned }} Poké</li>
@@ -226,7 +226,7 @@ export interface ExpeditionResultsData {
             }
 
             .subtitle {
-                margin: 2px 0 10px;
+                margin: 2px 0 0;
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 color: var(--pmd-info);
             }

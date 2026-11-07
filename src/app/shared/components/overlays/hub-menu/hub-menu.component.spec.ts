@@ -30,6 +30,7 @@ import { ChatService } from '../../../../core/services/chat/chat.service';
 import { WorldMapService } from '../../../../core/services/world-map/world-map.service';
 import { AssetGalleryService } from '../../../../core/services/gallery/asset-gallery.service';
 import { environment } from '../../../../../environments/environment';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -77,6 +78,8 @@ function harness(options: {
     chat?: { inputCaptured?: () => boolean; panelOpen?: () => boolean };
     worldMapOpen?: () => boolean;
     galleryOpen?: () => boolean;
+    /** A phone held upright (the sheet); false when absent. */
+    portrait?: WritableSignal<boolean>;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -111,6 +114,10 @@ function harness(options: {
         } },
         { provide: WorldMapService, useValue: { isOpen: options.worldMapOpen ?? (() => false) } },
         { provide: AssetGalleryService, useValue: { open: options.galleryOpen ?? (() => false) } },
+        { provide: TouchDeviceService, useValue: {
+            isTouchDevice: options.portrait ?? signal(false),
+            isPortraitTouch: options.portrait ?? signal(false),
+        } },
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -1119,5 +1126,96 @@ describe('tutorial skip menu row', () => {
         fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
         await fixture.whenStable(); fixture.detectChanges();
         expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('story.tutorial.skip.label');
+    });
+});
+
+// Hub UI audit 2026-11-06: on a portrait phone the panel was drawn inside the
+// 16:9 canvas strip at 23px a row. There it is a sheet in the band under the
+// canvas (PmdBandSheetDirective, out in the CDK overlay container), with its
+// own Back / Close, since the deck's B is under it. The layout numbers (44px
+// rows, 14px text) are measured in a browser; this holds the wiring.
+describe('hub menu — the portrait sheet', () => {
+    function sheetHarness(portrait: WritableSignal<boolean>) {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), portrait });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value, cancelable: true }));
+            fixture.detectChanges();
+        };
+        const open = async () => {
+            fixture.detectChanges();
+            key('Tab');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(document.querySelector('.ground-menu .menu-title')?.textContent ?? '').not.toContain('Rescue Team');
+            });
+        };
+        const panel = () => document.querySelector<HTMLElement>('.ground-menu');
+        const dismiss = () => document.querySelector<HTMLButtonElement>('.sheet-dismiss');
+        return { fixture, root, key, open, panel, dismiss };
+    }
+
+    it('draws the panel out of the canvas overlay as a sheet, with Close on the main page and Back on a sub-page', async () => {
+        const { fixture, root, key, open, panel, dismiss } = sheetHarness(signal(true));
+        try {
+            await open();
+            expect(root.querySelector('.ground-menu'), 'still drawn in the canvas strip').toBeNull();
+            expect(panel()?.closest('.cdk-overlay-container .pmd-band-sheet-pane')).not.toBeNull();
+            expect(panel()?.classList).toContain('sheet');
+            // The backdrop stays over the canvas: a tap there still closes
+            expect(root.querySelector('.ground-menu-backdrop')).not.toBeNull();
+            // The rows are the same libGameBtn rows, and the cursor still draws
+            expect(panel()?.querySelector('.menu-item.selected')?.textContent?.trim()).toBe('story.hub_menu.bag');
+
+            expect(dismiss()?.textContent?.trim()).toBe('story.hub_menu.close');
+            expect(dismiss()?.hasAttribute('libgamebtn')).toBe(true);
+
+            // Team by the cursor, then Back by the sheet's own button: it
+            // lands on the row that opened the page, like B does
+            key('ArrowDown');
+            key('ArrowDown');
+            key('Enter');
+            expect(panel()?.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.team');
+            expect(dismiss()?.textContent?.trim()).toBe('story.hub_menu.back');
+            dismiss()!.focus();
+            dismiss()!.click();
+            fixture.detectChanges();
+            expect(panel()?.querySelector('.menu-item.selected')?.textContent?.trim()).toBe('story.hub_menu.team');
+            // It hands focus back: the cursor is this menu's only "you are here"
+            expect(document.activeElement).not.toBe(dismiss());
+
+            // Close shuts the menu and takes the pane with it
+            dismiss()!.click();
+            fixture.detectChanges();
+            expect(panel()).toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
+        expect(document.querySelector('.pmd-band-sheet-pane'), 'pane left behind by the component').toBeNull();
+    });
+
+    it('keeps the centered panel in place, with no sheet button, on a desktop or a phone on its side', async () => {
+        const portrait = signal(false);
+        const { fixture, root, open, dismiss } = sheetHarness(portrait);
+        try {
+            await open();
+            expect(root.querySelector('.ground-menu:not(.sheet)')).not.toBeNull();
+            expect(dismiss()).toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane')).toBeNull();
+
+            // Turned upright with the menu open: it moves into the band, on
+            // the same page
+            portrait.set(true);
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane .ground-menu.sheet')).not.toBeNull();
+            portrait.set(false);
+            fixture.detectChanges();
+            expect(root.querySelector('.ground-menu:not(.sheet)')).not.toBeNull();
+            expect(document.querySelector('.pmd-band-sheet-pane')).toBeNull();
+        } finally {
+            fixture.destroy();
+        }
     });
 });
