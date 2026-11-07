@@ -74,6 +74,10 @@ export interface HudTicketStep {
     label: HudText;
     /** Something in the kitchen already is this step (§16.3's tick). */
     done: boolean;
+    /** The ingredient's picture (a CDN path), null for one with none; `count` of them. */
+    icon: string | null;
+    count: number;
+    chopped: boolean;
 }
 
 /**
@@ -258,9 +262,13 @@ function ingredientSteps(state: KitchenState, dish: DishDef): HudTicketStep[] {
     return groups.map(({ step, count }) => {
         const name = ingredientName(step.item);
         const item = count > 1 ? `${count}× ${name}` : name;
+        const texture = getItemDef(step.item)?.texture;
         return {
             label: { key: `story.restaurant.hud.step.${step.via.includes('chop') ? 'chopped' : 'raw'}`, params: { item } },
             done: countOf(state, step.item, step.via) >= count,
+            icon: texture ? `item/${texture}.png` : null,
+            count,
+            chopped: step.via.includes('chop'),
         };
     });
 }

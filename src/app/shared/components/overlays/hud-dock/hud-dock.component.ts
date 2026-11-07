@@ -189,7 +189,9 @@ export function hudDockReach(dock: Box, box: Box): number {
 
             @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
                 :host {
-                    top: calc(12px + env(safe-area-inset-top));
+                    /* Under a bar another overlay holds across the canvas's
+                       top (the café's compact HUD sets the reserve). */
+                    top: calc(12px + env(safe-area-inset-top) + var(--pmd-hud-top-reserve, 0px));
                     right: calc(12px + env(safe-area-inset-right));
                     bottom: auto;
                     left: calc(12px + env(safe-area-inset-left));

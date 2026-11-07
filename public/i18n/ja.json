@@ -6295,7 +6295,12 @@
                 },
                 "labelNamed": "{{name}}：カフェの えいぎょう",
                 "dayNumber": "{{day}}にちめ",
-                "dishDone": "{{dish}}（{{done}}）"
+                "dishDone": "{{dish}}（{{done}}）",
+                "tableShort": "{{table}}番",
+                "menu": "メニュー（ポーズ）",
+                "glance": "へや ぜんたいを 見る",
+                "showOrder": "{{table}}番テーブルの ちゅうもん",
+                "ordersShort": "ちゅうもん"
             },
             "results": {
                 "title": "営業終了：{{layout}}",

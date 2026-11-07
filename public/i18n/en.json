@@ -8109,7 +8109,12 @@
                 },
                 "labelNamed": "{{name}}: café service",
                 "dayNumber": "Day {{day}}",
-                "dishDone": "{{dish}}, {{done}}"
+                "dishDone": "{{dish}}, {{done}}",
+                "tableShort": "T{{table}}",
+                "menu": "Menu (pause)",
+                "glance": "See the whole room",
+                "showOrder": "Table {{table}}'s order",
+                "ordersShort": "Orders"
             },
             "results": {
                 "title": "Service over: {{layout}}",

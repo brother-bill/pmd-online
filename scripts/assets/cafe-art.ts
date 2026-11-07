@@ -492,6 +492,43 @@ export function atlasPieces(read: (name: string) => Rgba): Map<string, Rgba> {
     return pieces;
 }
 
+/**
+ * A 9-slice frame cut from an approved piece that has sample text painted in
+ * it (the concept's ticket "T3 …", the chip "Ash host"): the corners and one
+ * stretch of each edge, its fill sampled from an empty spot. `cols`/`rows`
+ * are the source columns/rows to keep, in order.
+ */
+function frameFrom(src: Rgba, cols: readonly number[], rows: readonly number[], recolour: Readonly<Record<string, string>> = {}): Rgba {
+    const out = blank(cols.length, rows.length);
+    rows.forEach((sy, y) =>
+        cols.forEach((sx, x) => {
+            if (alphaAt(src, sx, sy) === 0) return;
+            const hex = hexAt(src, sx, sy);
+            setHex(out, x, y, recolour[hex] ?? hex);
+        }),
+    );
+    return out;
+}
+
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+
+/**
+ * The HUD's frames as 9-slice images (`border-image`): the order ticket
+ * (cream slip, red header, zig-zag foot; slice 7 3 4 3, its foot repeats
+ * every 4 px, so its middle is one repeat wide), and the chip (the panel's
+ * wood bevel and brass corners without its red trim; slice 4).
+ */
+function hudFrames(read: (name: string) => Rgba): Map<string, Rgba> {
+    const ticket = read('hud_ticket');
+    const frame = read('hud_frame');
+    return new Map([
+        // Columns 4–7 are one repeat of the foot and clear of the header's pin; row 20 is plain slip.
+        ['hud_ticket_frame', frameFrom(ticket, [0, 1, 2, ...range(4, 7), 41, 42, 43], [...range(0, 6), 20, ...range(60, 63)])],
+        // The panel's border less its red trim (row/column 4), filled with its cream.
+        ['hud_chip_frame', frameFrom(frame, [0, 1, 2, 3, 5, 44, 45, 46, 47], [0, 1, 2, 3, 5, 26, 27, 28, 29])],
+    ]);
+}
+
 /** Repo-relative output path → bytes. */
 export function buildCafeArt(readPng: (name: string) => Uint8Array): Map<string, Uint8Array> {
     const cache = new Map<string, Rgba>();
@@ -519,6 +556,7 @@ export function buildCafeArt(readPng: (name: string) => Uint8Array): Map<string,
     const drawn = new Map<string, Rgba>([
         ...Object.entries(HUD_ICON_ROWS).map(([name, rows]) => [name, fromRows(rows, INK)] as const),
         ...dishIcons(),
+        ...hudFrames(read),
         // The chips' held dirty plate and pan, the room's own pieces.
         ['plate_dirty', read('plate_dirty')],
         ['vessel_pan', read('vessel_pan')],
