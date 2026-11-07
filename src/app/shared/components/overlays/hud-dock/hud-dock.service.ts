@@ -106,6 +106,13 @@ export class HudDockService {
     /** What `HUD_DOCK_BLOCK_SIZE_VAR` holds, for a reader in TypeScript. */
     readonly blockSize = signal(0);
 
+    /**
+     * The dock's client rect, null while it draws nothing. On a portrait
+     * phone it hangs under the deck's shoulder row, and the story box is
+     * placed under it (`touch-deck-band.ts`).
+     */
+    readonly bounds = signal<{ left: number; top: number; right: number; bottom: number } | null>(null);
+
     /** Adds `template` to the dock; the returned function takes it out again. */
     register(
         template: TemplateRef<unknown>,

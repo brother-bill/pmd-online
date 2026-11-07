@@ -88,16 +88,17 @@ let nextPartyDialogId = 0;
     ],
     template: `
         <app-pmd-dialog-frame label="Play together">
-            <div class="content">
-            <h2 class="title">Play Together</h2>
-
+            <h2 class="title" pmdDialogHeader>Play Together</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
+                class="tabs"
+                pmdDialogHeader
                 [tabs]="tabs"
                 [selected]="tab()"
                 (selectedChange)="tab.set($event)"
                 ariaLabel="Play together sections" />
 
+            <div class="content">
             @if (tab() === 'spar') {
             <div
                 role="tabpanel"
@@ -163,21 +164,27 @@ let nextPartyDialogId = 0;
                 {{ trans.instant('story.party.status.diag.open') }}
             </button>
             }
-            <div class="join-row">
-                <label>
-                    <span class="join-label">Join with code</span>
+            <!-- Its own group, a step below Create: the label is the field's
+                 visible name (and its accessible one, through for/id), at the
+                 body's size rather than a caption under the button above. -->
+            <div class="join">
+                <label class="join-label" [for]="codeInputId">Party code</label>
+                <div class="join-row">
                     <!-- No maxlength: a pasted " QK7PW3 " or "QK7-PW3" is
                          longer than six, and truncating it before
                          normalizeShareCode repairs it rejects a good code. -->
                     <input
                         class="code-input"
+                        [id]="codeInputId"
                         [value]="joinCode()"
                         (input)="joinCode.set(asInput($event).value)"
                         (keydown.enter)="join()"
                         autocapitalize="characters"
-                        aria-label="Party code" />
-                </label>
-                <button type="button" libGameBtn variant="secondary" (click)="join()">Join</button>
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="e.g. QK7PW3" />
+                    <button type="button" libGameBtn variant="secondary" (click)="join()">Join</button>
+                </div>
             </div>
             } @if (session.refusedFull(); as code) {
             <!-- The session has already left: this replaces the join notice
@@ -231,11 +238,19 @@ let nextPartyDialogId = 0;
                 display: flex;
                 flex-direction: column;
                 gap: 8px;
+                /* The size every other dialog's action buttons use (the tabs
+                   above are 12px too); unset, a game button inherits the
+                   pane's 16px and Create and Join outsized the rest. */
+                --lib-game-btn-font-size: calc(12px * var(--ui-font-scale, 1));
             }
 
             .title {
-                margin: 0;
+                margin: 0 0 6px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            .tabs {
+                display: block;
             }
 
             /* Hidden (no world configured) renders nothing, and takes no room. */
@@ -340,29 +355,47 @@ let nextPartyDialogId = 0;
                 opacity: 0.6;
             }
 
-            .join-row {
+            .join {
                 display: flex;
-                gap: 6px;
-                align-items: flex-end;
+                flex-direction: column;
+                gap: 4px;
+                margin-top: 6px;
+                padding-top: 10px;
+                border-top: 1px solid rgba(255, 255, 255, 0.2);
             }
 
             .join-label {
-                display: block;
-                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
-                opacity: 0.7;
-                margin-bottom: 2px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .join-row {
+                display: flex;
+                gap: 6px;
+                align-items: stretch;
             }
 
             .code-input {
+                flex: 0 1 9em;
+                min-width: 0;
                 background: rgba(255, 255, 255, 0.1);
                 border: 1px solid rgba(255, 255, 255, 0.4);
                 border-radius: 4px;
                 color: white;
                 font: inherit;
+                font-size: calc(14px * var(--ui-font-scale, 1));
                 letter-spacing: 3px;
                 text-transform: uppercase;
                 padding: 6px 8px;
-                width: 120px;
+            }
+
+            /* The example, legible (about 7:1 on the field) rather than the
+               browser's faint grey, and not shouted in capitals twice. */
+            .code-input::placeholder {
+                color: rgba(255, 255, 255, 0.7);
+                letter-spacing: 1px;
+                text-transform: none;
+                opacity: 1;
             }
 
             .notice {
@@ -407,6 +440,7 @@ export class PartyDialogComponent {
     /** The one reason line every disabled Trade button is described by. */
     protected readonly blockedId = `party-trade-blocked-${this.uid}`;
     protected readonly unfinishedId = `party-trade-unfinished-${this.uid}`;
+    protected readonly codeInputId = `party-code-${this.uid}`;
     /** What the last Trade press came to, when it sent nothing. */
     protected readonly tradeNotice = signal('');
 

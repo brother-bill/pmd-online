@@ -191,3 +191,54 @@ describe('TouchControlsComponent floating stick', () => {
         expect(y).toBeCloseTo(-0.5);
     });
 });
+
+/**
+ * The band the deck leaves the story box (touch-deck-band.ts). jsdom lays
+ * nothing out, so the controls' rects are stubbed with the 390x844 deck
+ * measured in Chromium; the arithmetic is touch-deck-band.spec.ts's, and
+ * this is the component measuring, publishing on :root and cleaning up.
+ */
+describe('TouchControlsComponent story band', () => {
+    const RECTS: Record<string, [number, number, number, number]> = {
+        '.shoulder-l': [16, 200, 72, 44],
+        '.report': [121, 200, 44, 44],
+        '.start': [197, 200, 72, 44],
+        '.shoulder-r': [302, 200, 72, 44],
+        '.stick-base': [16, 679, 133, 133],
+        '.diamond': [194, 632, 180, 180],
+    };
+
+    function create(): ComponentFixture<TouchControlsComponent> {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
+            ],
+        });
+        return TestBed.createComponent(TouchControlsComponent);
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('publishes the band between the shoulder row and the thumbs on :root, and clears it on destroy', async () => {
+        const html = document.documentElement;
+        vi.spyOn(html, 'clientWidth', 'get').mockReturnValue(390);
+        vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(844);
+        const fixture = create();
+        const host = fixture.nativeElement as HTMLElement;
+        for (const [selector, [x, y, width, height]] of Object.entries(RECTS)) {
+            vi.spyOn(host.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, width, height));
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        TestBed.tick();
+        expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('252px');
+        expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe(`${844 - 632}px`);
+        expect(html.style.getPropertyValue('--pmd-story-inset-left')).toBe('0px');
+        fixture.destroy();
+        expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('');
+        expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe('');
+    });
+});

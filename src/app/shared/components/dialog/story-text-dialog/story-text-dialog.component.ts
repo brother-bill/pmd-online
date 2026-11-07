@@ -172,6 +172,18 @@ export type StoryTextResult = Record<string, string>;
  * owner asked for wherever text overflows. The boss scene's camera estimates
  * the same box (`estimateStoryBoxCovers`, compact).
  *
+ * ## Beside the touch deck
+ *
+ * On a touch screen the bottom of the screen is the deck's: its stick and
+ * face buttons under the canvas strip when held upright, its corners and
+ * START over the canvas held sideways. The box used to sit right on them,
+ * A included, the button that reads a line on (hub UI audit 2026-11-06). The
+ * deck publishes the band it leaves free (`touch-deck-band.ts`), the
+ * overlay wrapper pads to it (styles.scss), and the box caps its width and
+ * height to what is left (`--pmd-story-room-h`). Upright that is the empty
+ * middle of the deck, under the chat bar; sideways, the column between the
+ * corners, above START. Without a deck nothing moves.
+ *
  * ## Nothing here may blink
  *
  * A scripted scene is a sequence of small changes to ONE panel — the line
@@ -396,8 +408,23 @@ export type StoryTextResult = Record<string, string>;
                    (dvw × zoom-inv: zoom multiplies viewport units). */
                 width: 640px;
                 /* 32px breathing room per side — full-bleed boxes read as
-                   touching the screen edges on phones */
-                max-width: calc((100dvw - 64px) * var(--ui-dialog-zoom-inv, 0.3333));
+                   touching the screen edges on phones — or, while the touch
+                   deck is showing in landscape, its corners' insets
+                   (--pmd-story-inset-*, styles.scss), the same each side,
+                   less the dialog container's 6px ring clearance a side
+                   (zoomed with the pane), which the box sits inside. */
+                max-width: calc(
+                    (100dvw - max(
+                        64px,
+                        var(--pmd-story-inset-left, 0px) + var(--pmd-story-inset-right, 0px) +
+                            12px * var(--ui-magnification, 1)
+                    )) * var(--ui-dialog-zoom-inv, 0.3333)
+                );
+                /* Never taller than the room the wrapper leaves it: on a
+                   portrait phone that is the band between the deck's
+                   shoulder row and its stick and face buttons. The frame's
+                   body scrolls what does not fit. */
+                max-height: calc(var(--pmd-story-room-h, 100dvh) * var(--ui-dialog-zoom-inv, 0.3333));
                 /* Slightly more see-through than the frame default: the
                    scene stays readable behind scripted dialogue */
                 --pmd-dialog-frame-bg: rgba(16, 24, 48, 0.95);
@@ -479,14 +506,15 @@ export type StoryTextResult = Record<string, string>;
                the first line, the name on its own row over the text, and the
                box capped at 35% of the screen's height
                (UI_PHONE_STORY_BOX_FRACTION; ui-scale.config.spec pins the
-               number). The face column is no taller than the face, so the
+               number), or at the room the touch deck leaves when that is
+               less. The face column is no taller than the face, so the
                box is one line plus the name row. Left, not right: the
                advance hint owns the bottom-right corner, and a face there
                needs a margin under it that costs the box its one line. */
             .story-box.compact {
                 padding: 6px 12px 10px;
                 --pmd-dialog-pad-x: 12px;
-                max-height: calc(35dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(min(35dvh, var(--pmd-story-room-h, 100dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .story-body.portrait-compact {
@@ -602,9 +630,17 @@ export type StoryTextResult = Record<string, string>;
                    offsets come off to land the ▼ where it always was. */
                 right: 6px;
                 bottom: 0;
+                /* A 44px target on screen (2.5.8, and the thumb on a
+                   phone): the glyph alone was 25x33. The pane is zoomed, so
+                   44 screen px is 44px times its inverse. The ▼ stays in the
+                   bottom-right corner it always sat in, and the box grows up
+                   and left from it. */
+                min-width: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
+                min-height: calc(44px * var(--ui-dialog-zoom-inv, 0.3333));
+                box-sizing: border-box;
                 display: flex;
-                align-items: center;
-                justify-content: center;
+                align-items: flex-end;
+                justify-content: flex-end;
                 background: none;
                 border: none;
                 color: inherit;

@@ -28,7 +28,7 @@ import { DOCUMENT } from '@angular/common';
     imports: [LibGameButtonDirective, LibInfoTipComponent, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame label="Persian Bank">
-            <h2 class="title">Persian Bank</h2>
+            <h2 class="title" pmdDialogHeader>Persian Bank</h2>
             <p class="balances">
                 <span class="balance" role="status">👜 Carried: {{ money() }} Poké</span>
                 <span class="balance banked" role="status">🏦 Banked: {{ banked() }} Poké</span>

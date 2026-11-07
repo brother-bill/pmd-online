@@ -16,6 +16,7 @@ import {
 import { expect, test } from '../helpers/fixtures';
 import { dockLayoutFaults, readDockLayout } from '../helpers/hud-dock';
 import { phoneFloorFaultLines } from '../helpers/phone-floors';
+import { expectStoryBoxClearOfDeck } from '../helpers/story-box';
 import { phoneMoveWheel } from '../helpers/move-wheel';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import {
@@ -99,6 +100,9 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   three items are not measured here: a plot and a door on top of this
  *   test's two roads and a floor would crowd its 90s, and `home-3d`'s yard
  *   test already holds that corner at 390x844.
+ *   In the square it also opens a story box at 360x640, 390x844 and
+ *   844x390 (a live resize: the phone context stays a touch one) and holds
+ *   it clear of every touch control (`helpers/story-box.ts`).
  *   Last, on the same floor, it runs `move-wheel.spec.ts`'s phone checks
  *   (`phoneMoveWheel`: the wheel's layout, a tap outside cancels, a tapped
  *   spoke casts), which were a cold boot and a dungeon entry of their own.
@@ -745,6 +749,13 @@ async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
         .toEqual([]);
 }
 
+/** Where the story box is held clear of the touch deck: two phones upright, one sideways. */
+const STORY_DECK_VIEWPORTS = [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+] as const;
+
 test.describe('portrait phone, 390x844', () => {
     const VIEWPORT = { width: 390, height: 844 };
     test.use({ viewport: VIEWPORT, isMobile: true, hasTouch: true });
@@ -867,6 +878,18 @@ test.describe('portrait phone, 390x844', () => {
         await expect(page.locator('app-pmd-dialog-frame')).toBeHidden();
         await playFromMenu(page);
         await expectDockBelowStrip(page, 'portrait phone, the square');
+
+        // ─── the story box beside the touch deck ───
+        // Hub UI audit 2026-11-06: the box sat on the stick, B and A (the
+        // button that reads a line on) on a phone held upright, and on the
+        // corners and START held sideways. It keeps to the band the deck
+        // publishes now (touch-deck-band.ts, whose spec holds the arithmetic
+        // on these same decks); this is the real box against the real deck.
+        for (const size of STORY_DECK_VIEWPORTS) {
+            await page.setViewportSize(size);
+            await expectStoryBoxClearOfDeck(page, `${size.width}x${size.height}`);
+        }
+        await page.setViewportSize(VIEWPORT);
 
         // ─── readable canvas text, on both sides of town ───
         // Owner 2026-10-22: the walk-up prompts were unreadable on a phone in

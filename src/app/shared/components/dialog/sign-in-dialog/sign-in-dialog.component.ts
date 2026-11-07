@@ -38,8 +38,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'authSignIn.label' | translate">
+            <h2 class="title" pmdDialogHeader>{{ 'authSignIn.title' | translate }}</h2>
             <div class="panel">
-                <h2 class="title">{{ 'authSignIn.title' | translate }}</h2>
                 <p class="notice" role="status" aria-live="polite" aria-atomic="true">
                     @if (auth.flowResult(); as result) {
                     {{ flowKeys[result] | translate: flowParams() }}

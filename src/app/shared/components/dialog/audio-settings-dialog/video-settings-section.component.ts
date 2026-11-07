@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { LibGameButtonDirective, LibGameRangeDirective } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameCheckboxDirective,
+    LibGameChoiceDirective,
+    LibGameRadioDirective,
+    LibGameRangeDirective,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
 import { GraphicsSettingsService } from '../../../../core/services/graphics/graphics-settings.service';
@@ -46,7 +52,9 @@ const RANGES: readonly RangeControl[] = [
  *
  * The controls are the dialog's own kinds, reached the dialog's way:
  * native radios in a named group (Tab lands on the checked one, the arrows
- * move it; the pad's d-pad walks them and A checks), native checkboxes,
+ * move it; the pad's d-pad walks them and A checks) and native checkboxes,
+ * each in an ngx-ui choice row (`libGameChoice`: a 44px tap target that
+ * carries the focus ring), a radio group laid out as an even grid,
  * `libGameRange` sliders (the d-pad nudges a focused one through
  * `DialogService.adjustFocusedRange`) and `libGameBtn` buttons. The focus
  * ring is the app's one, on every focusable.
@@ -57,7 +65,7 @@ const RANGES: readonly RangeControl[] = [
     selector: 'app-video-settings-section',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibGameRangeDirective],
+    imports: [LibGameButtonDirective, LibGameRangeDirective, LibGameChoiceDirective, LibGameCheckboxDirective, LibGameRadioDirective],
     template: `
         <h2 class="title controls-title">{{ t('story.settings.video.title') }}</h2>
         <p class="hint">{{ t('story.settings.video.hint') }}</p>
@@ -66,9 +74,10 @@ const RANGES: readonly RangeControl[] = [
             <span id="video-quality-label" class="group-label">{{ t('story.settings.video.qualityLabel') }}</span>
             @for (option of presetOptions(); track option.mode) {
                 <div class="preset">
-                    <label class="option">
+                    <label libGameChoice class="option">
                         <input
                             type="radio"
+                            libGameRadio
                             name="pmd-video-quality"
                             [value]="option.mode"
                             [checked]="option.mode === graphics.mode()"
@@ -109,12 +118,12 @@ const RANGES: readonly RangeControl[] = [
             <div id="video-advanced" class="advanced">
                 <p class="hint">{{ t('story.settings.video.advancedHint') }}</p>
 
-                <div class="row radios" role="radiogroup" aria-labelledby="video-texture-label">
-                    <span id="video-texture-label">{{ t('story.settings.video.texture.label') }}</span>
-                    <div class="options">
+                <div class="choice-group" role="radiogroup" aria-labelledby="video-texture-label">
+                    <span id="video-texture-label" class="group-label">{{ t('story.settings.video.texture.label') }}</span>
+                    <div class="choice-grid">
                         @for (size of textureSizes; track size) {
-                            <label class="option">
-                                <input type="radio" name="pmd-video-texture" [value]="size"
+                            <label libGameChoice>
+                                <input type="radio" libGameRadio name="pmd-video-texture" [value]="size"
                                     [checked]="size === settings().textureSize"
                                     (change)="onControl('textureSize', size)" />
                                 {{ t('story.settings.video.texture.value', { px: size }) }}
@@ -123,12 +132,12 @@ const RANGES: readonly RangeControl[] = [
                     </div>
                 </div>
 
-                <div class="row radios" role="radiogroup" aria-labelledby="video-shadow-label">
-                    <span id="video-shadow-label">{{ t('story.settings.video.shadow.label') }}</span>
-                    <div class="options">
+                <div class="choice-group" role="radiogroup" aria-labelledby="video-shadow-label">
+                    <span id="video-shadow-label" class="group-label">{{ t('story.settings.video.shadow.label') }}</span>
+                    <div class="choice-grid">
                         @for (size of shadowSizes; track size) {
-                            <label class="option">
-                                <input type="radio" name="pmd-video-shadow" [value]="size"
+                            <label libGameChoice>
+                                <input type="radio" libGameRadio name="pmd-video-shadow" [value]="size"
                                     [checked]="size === settings().shadowMapSize"
                                     (change)="onControl('shadowMapSize', size)" />
                                 {{ t(shadowKey(size)) }}
@@ -137,16 +146,16 @@ const RANGES: readonly RangeControl[] = [
                     </div>
                 </div>
 
-                <div class="row check">
-                    <label for="video-ao">{{ t('story.settings.video.ao.label') }}</label>
-                    <input id="video-ao" type="checkbox" [checked]="settings().ambientOcclusion"
+                <label libGameChoice class="toggle-row">
+                    <input id="video-ao" type="checkbox" libGameCheckbox [checked]="settings().ambientOcclusion"
                         (change)="onToggle('ambientOcclusion', $event)" />
-                </div>
-                <div class="row check">
-                    <label for="video-bloom">{{ t('story.settings.video.bloom.label') }}</label>
-                    <input id="video-bloom" type="checkbox" [checked]="settings().bloom"
+                    {{ t('story.settings.video.ao.label') }}
+                </label>
+                <label libGameChoice class="toggle-row">
+                    <input id="video-bloom" type="checkbox" libGameCheckbox [checked]="settings().bloom"
                         (change)="onToggle('bloom', $event)" />
-                </div>
+                    {{ t('story.settings.video.bloom.label') }}
+                </label>
 
                 @for (range of ranges; track range.control) {
                     <div class="row slider">
@@ -165,12 +174,12 @@ const RANGES: readonly RangeControl[] = [
                     </div>
                 }
 
-                <div class="row radios" role="radiogroup" aria-labelledby="video-dpr-label" aria-describedby="video-dpr-hint">
-                    <span id="video-dpr-label">{{ t('story.settings.video.dpr.label') }}</span>
-                    <div class="options">
+                <div class="choice-group" role="radiogroup" aria-labelledby="video-dpr-label" aria-describedby="video-dpr-hint">
+                    <span id="video-dpr-label" class="group-label">{{ t('story.settings.video.dpr.label') }}</span>
+                    <div class="choice-grid">
                         @for (cap of dprCaps; track cap) {
-                            <label class="option">
-                                <input type="radio" name="pmd-video-dpr" [value]="cap"
+                            <label libGameChoice>
+                                <input type="radio" libGameRadio name="pmd-video-dpr" [value]="cap"
                                     [checked]="cap === graphics.limits().devicePixelRatioCap"
                                     (change)="graphics.setLimit('devicePixelRatioCap', cap)" />
                                 {{ t('story.settings.video.dpr.value', { value: cap }) }}
@@ -180,12 +189,12 @@ const RANGES: readonly RangeControl[] = [
                 </div>
                 <p id="video-dpr-hint" class="hint">{{ t('story.settings.video.dpr.hint') }}</p>
 
-                <div class="row radios" role="radiogroup" aria-labelledby="video-fps-label">
-                    <span id="video-fps-label">{{ t('story.settings.video.fps.label') }}</span>
-                    <div class="options">
+                <div class="choice-group" role="radiogroup" aria-labelledby="video-fps-label">
+                    <span id="video-fps-label" class="group-label">{{ t('story.settings.video.fps.label') }}</span>
+                    <div class="choice-grid">
                         @for (cap of fpsCaps; track cap) {
-                            <label class="option">
-                                <input type="radio" name="pmd-video-fps" [value]="cap"
+                            <label libGameChoice>
+                                <input type="radio" libGameRadio name="pmd-video-fps" [value]="cap"
                                     [checked]="cap === graphics.limits().fpsCap"
                                     (change)="graphics.setLimit('fpsCap', cap)" />
                                 {{ cap === 0 ? t('story.settings.video.fps.none') : t('story.settings.video.fps.value', { fps: cap }) }}
@@ -209,6 +218,8 @@ const RANGES: readonly RangeControl[] = [
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 
+            /* The 12px phone floor, as the dialog's own hints (see
+               .chat-hint there): --ui-text-floor, 12 real px on a phone. */
             .hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -230,29 +241,47 @@ const RANGES: readonly RangeControl[] = [
 
             .preset {
                 display: grid;
-                gap: var(--ui-space-1);
             }
 
+            /* A choice row (ngx-ui: box, 44px hit area, ring, hover), inside
+               the content box: the scroll region clips at that edge. */
+            .option,
+            .toggle-row {
+                padding: 0 var(--ui-space-3);
+            }
+
+            /* Under its radio's words: the row's padding, then the box (1.5em)
+               and gap (0.6em) of the 13px row, in px because the line is set
+               smaller. */
             .preset .desc {
-                padding-left: calc(24px * var(--ui-chrome, 1));
+                padding-left: calc(var(--ui-space-3) + 27.3px * var(--ui-font-scale, 1));
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 opacity: 0.75;
             }
 
-            .option {
-                display: inline-flex;
-                align-items: center;
-                gap: var(--ui-space-3);
-                cursor: pointer;
+            .toggle-row {
+                margin-bottom: var(--ui-space-4);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
             }
 
-            input[type='radio'],
-            input[type='checkbox'] {
-                width: 18px;
-                height: 18px;
-                margin: 0;
-                accent-color: var(--pmd-gold);
-                cursor: pointer;
+            /* A radio group: its label above an even grid of choice rows. */
+            .choice-group {
+                display: grid;
+                gap: var(--ui-space-2);
+                margin-bottom: var(--ui-space-5);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .choice-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(min(100%, 7em), 1fr));
+                gap: var(--ui-space-2);
+            }
+
+            .choice-grid .lib-game-choice {
+                padding: 0 var(--ui-space-3);
             }
 
             .actions-row {
@@ -271,17 +300,6 @@ const RANGES: readonly RangeControl[] = [
                 margin-bottom: var(--ui-space-5);
                 font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
-            }
-
-            .row.radios .options {
-                grid-column: 2 / -1;
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
-            }
-
-            .row.check input {
-                justify-self: start;
             }
 
             .lib-game-range {

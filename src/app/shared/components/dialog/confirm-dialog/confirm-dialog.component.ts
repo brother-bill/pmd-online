@@ -46,7 +46,7 @@ export interface ConfirmData {
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="data.title">
-            <h2 class="title">{{ data.title }}</h2>
+            <h2 class="title" pmdDialogHeader>{{ data.title }}</h2>
             <p class="body">{{ data.body }}</p>
             @if (data.note) {
             <p class="note">{{ data.note }}</p>
@@ -75,7 +75,7 @@ export interface ConfirmData {
             }
 
             .title {
-                margin: 0 0 var(--ui-space-4);
+                margin: 0;
                 font-size: calc(16px * var(--ui-font-scale, 1));
             }
 

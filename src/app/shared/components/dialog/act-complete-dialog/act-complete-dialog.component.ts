@@ -56,8 +56,8 @@ export function act3CompleteCard(act4Released: boolean): ActCompleteData {
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t(data.titleKey)">
+            <h2 class="title" pmdDialogHeader>{{ t(data.titleKey) }}</h2>
             <div class="card">
-                <h2 class="title">{{ t(data.titleKey) }}</h2>
                 <p class="complete">
                     <span aria-hidden="true">🔆</span>
                     {{ t('story.campaign.card.complete') }}
@@ -86,8 +86,10 @@ export function act3CompleteCard(act4Released: boolean): ActCompleteData {
                 text-align: center;
             }
 
+            /* In the header row beside the X, centred like the card below. */
             .title {
-                margin: 4px 0 6px;
+                margin: 0;
+                text-align: center;
                 font-size: calc(20px * var(--ui-font-scale, 1));
                 letter-spacing: 0.06em;
                 text-transform: uppercase;

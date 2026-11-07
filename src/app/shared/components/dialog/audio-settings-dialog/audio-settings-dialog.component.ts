@@ -28,7 +28,14 @@ import {
     BrobotTransferService,
     linkStartKey,
 } from '../../../../core/services/transfer/brobot-transfer.service';
-import { LibGameButtonDirective, LibGameRangeDirective, LibSoundFxService } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameCheckboxDirective,
+    LibGameChoiceDirective,
+    LibGameRadioDirective,
+    LibGameRangeDirective,
+    LibSoundFxService,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import {
@@ -67,6 +74,9 @@ import {
     imports: [
         LibGameButtonDirective,
         LibGameRangeDirective,
+        LibGameChoiceDirective,
+        LibGameCheckboxDirective,
+        LibGameRadioDirective,
         PmdDialogFrameComponent,
         MinecraftLinkRowComponent,
         SaveSlotsSectionComponent,
@@ -177,16 +187,18 @@ import {
                  d-pad nudge DialogService dispatches, and a touch drag. -->
             <p class="sr-only" role="status" aria-live="polite">{{ scaleAnnouncement() }}</p>
 
-            <div class="row chat-row">
-                <label for="reduce-motion-toggle">
-                    {{ t('story.settings.interface.motionLabel') }}
-                </label>
+            <!-- A toggle is one ngx-ui choice row: the whole row (box, words,
+                 state) is the tap target, at least 44px tall, and wears the
+                 focus ring while its box has focus. -->
+            <label libGameChoice class="toggle-row">
                 <input
                     id="reduce-motion-toggle"
                     type="checkbox"
+                    libGameCheckbox
                     aria-describedby="reduce-motion-hint"
                     [checked]="uiSettings.reduceMotion()"
                     (change)="onReduceMotionToggle($event)" />
+                <span class="toggle-label">{{ t('story.settings.interface.motionLabel') }}</span>
                 <span class="pct" aria-hidden="true">
                     {{
                         uiSettings.reduceMotion()
@@ -194,21 +206,20 @@ import {
                             : t('story.settings.interface.motionOff')
                     }}
                 </span>
-            </div>
+            </label>
             <p id="reduce-motion-hint" class="chat-hint">
                 {{ t('story.settings.interface.motionHint') }}
             </p>
 
-            <div class="row chat-row">
-                <label for="always-daytime-toggle">
-                    {{ t('story.settings.interface.daytimeLabel') }}
-                </label>
+            <label libGameChoice class="toggle-row">
                 <input
                     id="always-daytime-toggle"
                     type="checkbox"
+                    libGameCheckbox
                     aria-describedby="always-daytime-hint"
                     [checked]="uiSettings.alwaysDaytime()"
                     (change)="onAlwaysDaytimeToggle($event)" />
+                <span class="toggle-label">{{ t('story.settings.interface.daytimeLabel') }}</span>
                 <span class="pct" aria-hidden="true">
                     {{
                         uiSettings.alwaysDaytime()
@@ -216,32 +227,34 @@ import {
                             : t('story.settings.interface.daytimeOff')
                     }}
                 </span>
-            </div>
+            </label>
             <p id="always-daytime-hint" class="chat-hint">
                 {{ t('story.settings.interface.daytimeHint') }}
             </p>
 
-            <!-- Native radios, one name, one row: Tab (and Up/Down, from
-                 the rows around it) lands on the checked one, Left/Right (keys
-                 or d-pad) move the choice, Up/Down leave the row
-                 (DialogService). Each name is in its own language and says so
-                 (SC 3.1.2). -->
-            <div class="row language-row">
-                <span id="language-label">{{ t('story.settings.language.label') }}</span>
+            <!-- Native radios in ngx-ui choice rows, one name, one row: Tab
+                 (and Up/Down, from the rows around it) lands on the checked
+                 one, Left/Right (keys or d-pad) move the choice, Up/Down leave
+                 the row (DialogService). The label sits above an even grid,
+                 so the options line up at every width. Each name is in its
+                 own language and says so (SC 3.1.2). -->
+            <div class="choice-group">
+                <span id="language-label" class="group-label">{{ t('story.settings.language.label') }}</span>
                 <div
-                    class="language-options"
+                    class="choice-grid language-options"
                     role="radiogroup"
                     aria-labelledby="language-label"
                     aria-describedby="language-hint">
                     @for (language of languages; track language.code) {
-                        <label class="language-option" [attr.lang]="language.code">
+                        <label libGameChoice class="language-option" [attr.lang]="language.code">
                             <input
                                 type="radio"
+                                libGameRadio
                                 name="pmd-language"
                                 [value]="language.code"
                                 [checked]="language.code === selectedLanguage()"
                                 (change)="onLanguage(language.code)" />
-                            {{ language.name }}
+                            <span class="language-name">{{ language.name }}</span>
                         </label>
                     }
                 </div>
@@ -263,17 +276,18 @@ import {
             <!-- Read battle log aloud (doc 69 §6.1): native radios like the
                  language row above, so Tab lands on the checked one and
                  Left/Right (keys or d-pad) move the choice. -->
-            <div class="row language-row read-aloud-row">
-                <span id="read-aloud-label">{{ t('story.settings.interface.readAloud.label') }}</span>
+            <div class="choice-group read-aloud-row">
+                <span id="read-aloud-label" class="group-label">{{ t('story.settings.interface.readAloud.label') }}</span>
                 <div
-                    class="read-aloud-options"
+                    class="choice-grid read-aloud-options"
                     role="radiogroup"
                     aria-labelledby="read-aloud-label"
                     aria-describedby="read-aloud-hint">
                     @for (choice of readAloudChoices; track choice.value) {
-                        <label class="language-option">
+                        <label libGameChoice>
                             <input
                                 type="radio"
+                                libGameRadio
                                 name="pmd-read-aloud"
                                 [value]="choice.value"
                                 [checked]="choice.value === uiSettings.readLogAloud()"
@@ -361,17 +375,18 @@ import {
 
             @if (chat.chatEnabled()) {
                 <h2 class="title controls-title">{{ t('story.chat.settingsTitle') }}</h2>
-                <div class="row chat-row">
-                    <label for="team-talk-toggle">{{ t('story.chat.teamtalk.label') }}</label>
+                <label libGameChoice class="toggle-row">
                     <input
                         id="team-talk-toggle"
                         type="checkbox"
+                        libGameCheckbox
                         [checked]="chat.teamTalkOn()"
                         (change)="onTeamTalkToggle($event)" />
+                    <span class="toggle-label">{{ t('story.chat.teamtalk.label') }}</span>
                     <span class="pct" aria-hidden="true">
                         {{ chat.teamTalkOn() ? t('story.chat.on') : t('story.chat.off') }}
                     </span>
-                </div>
+                </label>
                 <p class="chat-hint">{{ t('story.chat.settingsHint') }}</p>
             }
 
@@ -574,12 +589,68 @@ import {
                 font-variant-numeric: tabular-nums;
             }
 
-            /* The box itself (size, fill, tick, hover) is ngx-ui's game
-               checkbox (styles.scss): only its place in the row is here. */
-            .chat-row input[type='checkbox'] {
-                justify-self: start;
+            /* A toggle row: ngx-ui's choice row (box, hit area, ring, hover),
+               laid out as box, words, state. It stays inside the content box:
+               the scroll region clips at that edge, ring included. It sits in
+               the frame's flex column, where its explicit min-height would
+               otherwise let it shrink below its own box: flex: none. */
+            .toggle-row {
+                flex: none;
+                margin-bottom: var(--ui-space-5);
+                padding: 0 var(--ui-space-3);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
             }
 
+            .toggle-label {
+                flex: 1;
+                min-width: 0;
+            }
+
+            /* A radio group: its label above an even grid of choice rows. */
+            .choice-group {
+                display: grid;
+                gap: var(--ui-space-2);
+                margin-bottom: var(--ui-space-5);
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .choice-grid {
+                display: grid;
+                gap: var(--ui-space-2);
+            }
+
+            .choice-grid .lib-game-choice {
+                padding: 0 var(--ui-space-3);
+            }
+
+            /* Three short names: three equal columns at every width. */
+            .language-options {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            /* One type size to the eye: 日本語 is drawn by the system's CJK
+               fallback, whose ideographs fill the whole em, while Pokemon-MD's
+               capitals fill about 0.6 of it, so at the row's size the name
+               stood half again as tall as English and Español. 0.8em brings
+               it to their height. (font-size-adjust cannot do it: Chromium
+               does not apply it to a system fallback font.) On a phone the
+               text floor holds it at 12px, a little over their height. */
+            .language-option:lang(ja) .language-name {
+                font-size: max(var(--ui-text-floor, 0px), 0.8em);
+            }
+
+            /* Longer words: as many equal columns as fit, at least two. */
+            .read-aloud-options {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr));
+            }
+
+            /* Hints hold the 12px phone floor: the pane's zoom drops toward 1
+               on a narrow phone, and 10px of design type read at 10.8px on a
+               360px screen. --ui-text-floor is 12 real px on a phone-sized
+               screen and 0 elsewhere (styles.scss "Phone floors"), so on
+               desktop 10px wins, as before. */
             .chat-hint {
                 margin: calc(-1 * var(--ui-space-3)) 0 var(--ui-space-5);
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
@@ -623,29 +694,6 @@ import {
             .account-status {
                 min-width: 0;
                 overflow-wrap: anywhere;
-            }
-
-            .language-options,
-            .read-aloud-options {
-                grid-column: 2 / -1;
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
-            }
-
-            .language-option {
-                display: inline-flex;
-                align-items: center;
-                gap: var(--ui-space-3);
-                cursor: pointer;
-            }
-
-            .language-option input[type='radio'] {
-                width: 18px;
-                height: 18px;
-                margin: 0;
-                accent-color: var(--pmd-gold);
-                cursor: pointer;
             }
 
             /* Styled like a hint but its own class: .chat-hint with a status
