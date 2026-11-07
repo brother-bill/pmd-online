@@ -3,6 +3,7 @@ import { WorldMapService } from '../world-map/world-map.service';
 import { StoryDevStateService } from '../story-dev/story-dev-state.service';
 import { StoryDevService } from '../story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
+import { liveWalker, type SceneWalker } from './live-walker';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
 import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
@@ -1169,13 +1170,12 @@ export class TestApiService {
             /**
              * Exact world position of the local player in the active scene
              * (hub or dungeon) — for picking StagePoint/waypoint coords:
-             * walk to the spot, then `__pmdTestApi.playerPos()`.
+             * walk to the spot, then `__pmdTestApi.playerPos()`. Null until
+             * this visit's walker exists (`liveWalker`).
              */
             playerPos: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    player?: { sprite?: { x: number; y: number } };
-                };
-                const sprite = scene?.player?.sprite;
+                const scene = this.scenes.getCurrentScene() as unknown as { player?: SceneWalker };
+                const sprite = liveWalker(scene?.player)?.sprite;
                 return sprite ? { x: Math.round(sprite.x), y: Math.round(sprite.y) } : null;
             },
 
@@ -1340,14 +1340,17 @@ export class TestApiService {
              */
             walkerInput: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
-                    player?: { inputLocked?: boolean };
+                    player?: SceneWalker;
                     cutsceneActive?: boolean;
                     dialogBusy?: boolean;
                     departing?: boolean;
                 };
-                if (!scene?.player) return null;
+                // The last visit's walker is no walker: its input state says
+                // nothing about this visit's (`liveWalker`).
+                const player = liveWalker(scene?.player);
+                if (!player) return null;
                 return {
-                    inputLocked: !!scene.player.inputLocked,
+                    inputLocked: !!player.inputLocked,
                     cutsceneActive: !!scene.cutsceneActive,
                     dialogBusy: !!scene.dialogBusy,
                     departing: !!scene.departing,
