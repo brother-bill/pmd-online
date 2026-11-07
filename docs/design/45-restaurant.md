@@ -2695,7 +2695,9 @@ targets ≥ 44 px. On a phone held on its side the HUD dock moves under it
 
 - The palette (a cleared dungeon) no longer paints the walls and floor; it
   still picks the customers (that dungeon's townsfolk). The lobby's picker
-  says so: "Customers from" (was "Walls and floor").
+  says so: "Customers from" (was "Walls and floor"). Owner, 2026-11-07:
+  keep the picker as that. Room decor will come from the seasonal and
+  holiday themes later, never from the dungeon.
 - The café's dialogs keep the shared `PmdDialogFrame` chrome (the repo's
   rule); the title card wears the new logo: the emblem and the café's name
   as live text in the wordmark treatment (cream, red rim, ink edge, wood drop).
