@@ -33,7 +33,7 @@ import type { HudText } from './restaurant-hud.model';
  * - **Top bar** (over the room's back wall): the café's emblem and NAME (R18)
  *   in a wood frame with brass studs; the clock (m:ss, the 3-2-1) with the
  *   day on a red ribbon under it and, in a run, the lost count against its
- *   limit, then the day's badge; the score (takings, tips, combo) with its
+ *   limit (the day's badge hangs under the name, on the plaster); the score (takings, tips, combo) with its
  *   coin, tip-jar and flame icons; and the coffee-cup menu button, which is
  *   the solo pause's (§12), as Esc and START are.
  * - **Order rail** (left): a cream ticket per open order — the table, the
@@ -102,9 +102,10 @@ import type { HudText } from './restaurant-hud.model';
                                 <span class="lost">{{ t({ key: 'story.restaurant.day.lost', params: { lost: r.lost, limit: r.limit } }) }}</span>
                             </div>
                         }
-                        <!-- The day's name lives on its badge (R15), docked here: the day card's rule, all day. -->
-                        <app-restaurant-day-badge></app-restaurant-day-badge>
                     </div>
+                    <!-- The day's name lives on its badge (R15): under the name panel, on the room's
+                         plaster row, so it never covers a station; the day card's rule, all day. -->
+                    <app-restaurant-day-badge class="day-badge"></app-restaurant-day-badge>
                     <dl class="frame score" [attr.aria-label]="t({ key: 'story.restaurant.hud.score' })">
                         <div>
                             <dt><img class="icon" [src]="ui('hud_icon_coin')" alt="" /><span class="sr-only">{{ t({ key: 'story.restaurant.hud.takings' }) }}</span></dt>
@@ -411,8 +412,10 @@ import type { HudText } from './restaurant-hud.model';
                 text-decoration: underline;
                 color: var(--cafe-parchment);
             }
-            app-restaurant-day-badge {
-                margin-top: 8px;
+            .day-badge {
+                position: absolute;
+                top: 156px;
+                left: calc(50% - 738px);
             }
             .score {
                 position: absolute;

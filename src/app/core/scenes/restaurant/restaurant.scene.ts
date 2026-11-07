@@ -2040,6 +2040,8 @@ export class RestaurantScene extends DistrictScene {
         this.ambience?.destroy();
         this.ambience = undefined;
         this.hud.clear();
+        // The store outlives the café: the next room decides its camera afresh.
+        this.hud.setCompact(false);
         this.planning.clear();
         this.records.showRunSign(undefined);
         this.detachPlanning?.();

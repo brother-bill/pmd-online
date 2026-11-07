@@ -91,11 +91,20 @@ export const CAFE_PIECES: Readonly<Partial<Record<CellKind, CafeFrame>>> = {
     bin: { frame: 'station_bin', w: 12, h: 14 },
     crate: { frame: 'crate_empty', w: 16, h: 18 },
     radio: { frame: 'station_radio', w: 16, h: 20 },
-    mop: { frame: 'station_mop', w: 16, h: 24 },
     table: { frame: 'table_flower', w: 19, h: 20 },
     seat: { frame: 'stool', w: 12, h: 14 },
     door: { frame: 'door_mat', w: 16, h: 16 },
 };
+
+/**
+ * The mop's stand (§15.1's upgrade), drawn by the modifiers layer rather
+ * than the room, because what it shows changes in a service: the mop in its
+ * bucket while it is home, the bucket alone while a chef has it out.
+ */
+export const CAFE_MOP_STAND = {
+    home: { frame: 'station_mop', w: 16, h: 24 },
+    out: { frame: 'station_bucket', w: 16, h: 24 },
+} as const satisfies Readonly<Record<string, CafeFrame>>;
 
 /** The stove's ember flicker: `station_stove`, then the two the build drew. */
 export const CAFE_STOVE_FRAMES: readonly string[] = ['station_stove', 'station_stove_1', 'station_stove_2'];

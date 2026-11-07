@@ -15,6 +15,7 @@ import { TextPool } from '../stations/kitchen-pools';
 import { modifierCues } from './modifier-cues';
 import type { ModifierCues } from './modifier-cues';
 import { KITCHEN_TEXT_PX } from '../kitchen-text';
+import { CAFE_ATLAS, CAFE_MOP_STAND } from '../../../../shared/config/restaurant/cafe-furniture';
 
 const PX = ROOM_CELL_PX;
 /** Over the stations' rows, under their labels — the stations layer's own UI band. */
@@ -53,6 +54,8 @@ export class ModifiersView {
     private readonly over: Phaser.GameObjects.Graphics;
     /** One per chef holding the mop, at that chef's depth. */
     private readonly carried = new Map<number, Phaser.GameObjects.Graphics>();
+    /** Each mop stand's art (the café atlas's mop and bucket), by cell. */
+    private readonly stands = new Map<number, Phaser.GameObjects.Image>();
     private readonly labels: TextPool;
     private readonly counts: TextPool;
 
@@ -112,6 +115,21 @@ export class ModifiersView {
     private drawMops(state: KitchenState, prev: KitchenState, alpha: number, cues: ModifierCues, w: number): void {
         for (const stand of cues.mops) {
             const { x, y } = centre(w, stand.c);
+            if (this.ctx.scene.textures.exists(CAFE_ATLAS.key)) {
+                // The café art's bucket, feet on the cell's bottom, the mop in it while it is home.
+                const art = stand.home ? CAFE_MOP_STAND.home : CAFE_MOP_STAND.out;
+                let image = this.stands.get(stand.c);
+                if (!image) {
+                    image = this.ctx.scene.add
+                        .image(x, y + PX / 2, CAFE_ATLAS.key, art.frame)
+                        .setOrigin(0.5, 1)
+                        .setDepth(districtPropDepth(y + PX / 2));
+                    this.stands.set(stand.c, image);
+                } else if (image.frame.name !== art.frame) {
+                    image.setFrame(art.frame);
+                }
+                continue;
+            }
             this.over.fillStyle(COLOURS.bucket, 1).fillRoundedRect(x - 4, y + 1, 8, 6, 1);
             if (stand.home) this.drawMop(this.over, x + 1, y - 1);
         }
@@ -243,6 +261,8 @@ export class ModifiersView {
         this.over.destroy();
         for (const g of this.carried.values()) g.destroy();
         this.carried.clear();
+        for (const image of this.stands.values()) image.destroy();
+        this.stands.clear();
         this.labels.destroy();
         this.counts.destroy();
     }

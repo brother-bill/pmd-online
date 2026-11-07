@@ -487,6 +487,8 @@ export function atlasPieces(read: (name: string) => Rgba): Map<string, Rgba> {
     emberFrames(read('station_stove')).forEach((img, i) => pieces.set(`station_stove_${i + 1}`, img));
     STEAM_FRAMES.forEach((rows, i) => pieces.set(`steam_${i}`, fromRows(rows, INK)));
     pieces.set('station_mop', fromRows(MOP_ROWS, INK));
+    // The bucket while a chef has the mop out: the handle gone, the strings' gap filled with water.
+    pieces.set('station_bucket', fromRows(MOP_ROWS.map((row, y) => (y < 10 ? '.'.repeat(16) : y === 10 ? '..kkkkkkkkkkkk..' : row.replace(/[cd]/g, y === 11 ? 'p' : 'b'))), INK));
     pieces.set('sconce', fromRows(SCONCE_ROWS, INK));
     pieces.set('door_post_v', rotate(read('door_post'), 1));
     return pieces;

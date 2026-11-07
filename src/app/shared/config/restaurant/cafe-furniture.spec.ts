@@ -6,6 +6,7 @@ import {
     CAFE_COUNTER_ART,
     CAFE_COUNTER_ITEMS,
     CAFE_COUNTER_RUN,
+    CAFE_MOP_STAND,
     CAFE_PIECES,
     CAFE_PLANT,
     CAFE_RECORDS_PLAQUE,
@@ -48,6 +49,7 @@ describe('café art bindings (the approved concept, one atlas)', () => {
         expectFrame(CAFE_CHEF_TABLE, 'chef table');
         expectFrame(CAFE_RECORDS_PLAQUE, 'records plaque');
         expectFrame(CAFE_PLANT, 'plant');
+        for (const [key, art] of Object.entries(CAFE_MOP_STAND)) expectFrame(art, `mop ${key}`);
         for (const frame of [...CAFE_STOVE_FRAMES, ...CAFE_STEAM_FRAMES]) expect(FRAMES[frame], frame).toBeDefined();
     });
 
