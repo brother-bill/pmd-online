@@ -396,8 +396,9 @@ app-full-view {
 // the register's LEAD tag at 7.6). Both floors are stated once, here, in real
 // px divided by the zoom like --ui-target-min, and only in the contexts that
 // need them: a dialog pane and the full view. Design space (the HUD) and the
-// canvas siblings keep their own sizing; they are laid out to the box they
-// have and are not what the audit measured.
+// canvas siblings keep their own sizing; the HUD dock's chat has its own
+// text floor (--pmd-hud-text-floor, above), and the rest is laid out to the
+// box it has.
 //
 //   --ui-target-min     on a COARSE pointer, 44 CSS px (UI_TOUCH_TARGET_PX)
 //                       instead of 24: every control that already floors at
