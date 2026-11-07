@@ -99,7 +99,7 @@ bare Phaser `scene.start` / `restart` / `transition` / `switch` / `run` /
 - the developer map browser and story-dev re-runs;
 - the three three.js views, whose hosts show their own loading state.
 
-The behaviour half of the same spec runs a real `BaseScene`. It checks that
+The behavior half of the same spec runs a real `BaseScene`. It checks that
 a handoff puts the curtain down, titled, that the target lifts it only once
 its create settles, that a throw offers Retry at once, that a rebuilt room is
 a plain curtain, that the dungeon lifts its own, and that a refused handoff
@@ -135,7 +135,7 @@ All three use the shipped game font, `--pmd-gold` and the menu frame. None
 adds new painted art.
 
 - **A — the floor card everywhere. CHOSEN (owner, 2026-10-28), built.**
-  Black, the place's name centred in white, a dungeon's floor in gold under
+  Black, the place's name centered in white, a dungeon's floor in gold under
   it: today's floor card, now on every door. The status line and a thin
   gold-framed bar appear under it after half a second. Closest to the PMD
   games, where a transition is a fade through black and a dungeon floor is

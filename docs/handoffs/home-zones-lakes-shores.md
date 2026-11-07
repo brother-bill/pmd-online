@@ -36,7 +36,7 @@ Each map was seeded with `pnpm run author:zone-collision <slug> --painting
 docs/reference/zone-paintings/staging/feature/zone/<slug>.png --hsl …` and the
 reviewed mask written back through the same tool with `--mask`. Water is
 always solid: every walkable 8px cell was checked to hold no pixel of the
-painting's water colour (the `paintedWater` rule each witness row carries).
+painting's water color (the `paintedWater` rule each witness row carries).
 
 - **Shallow Beach** (57 rects). The beach is walkable down to the dry sand
   above the surf's first pale band. The sea, all four pineapple huts, the
@@ -54,13 +54,13 @@ collision over the painting at 2×: red is solid, the white dot the door,
 orange the road sign, cyan the pond, green the spawn, and the blue dots the
 road home.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Stations.** Each map has `spawn`, `house`, `sign` and `pond`, and both
   rows are `water: true`. The pond point is painted water that a walker
   looks out over from the shore (the surf on Shallow Beach, the open sea
   east of the floe on Ice Floe Beach). The witness spec holds the point to
-  the painting's water colour, inside a collider, with a standable spot
+  the painting's water color, inside a collider, with a standable spot
   where the prompt names it.
 - **The road home.** `hub` and `square` share one rect on the east side, as
   the forest and plains batches and Rub-a-Dub River do. ZoneScene routes

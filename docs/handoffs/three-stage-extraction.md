@@ -1,7 +1,7 @@
 # ThreeStage and PmdActorBillboards, extracted from Home3dScene (#3303 step 1)
 
 This is a child of #3303 (the base camp 3D pilot). It is a refactor and
-changes no behaviour.
+changes no behavior.
 
 ## What changed
 
@@ -32,7 +32,7 @@ changes no behaviour.
   attach-once and dispose behave as before. The home and the camp both
   use it.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Camp's import changed.** `features/camp-3d/camp-3d-scene.ts` imported
   `Home3dActorBillboards` from the home scene. The brief's `touches` did not

@@ -61,7 +61,7 @@ make").
 
 ## Questions for the owner
 
-Each of these was a real fork. Canon EoS behaviour or the design doc's
+Each of these was a real fork. Canon EoS behavior or the design doc's
 recommendation was taken as the default, and each is a one-line edit if the
 answer is different.
 

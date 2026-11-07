@@ -7,19 +7,19 @@ Research tree: import #2055 / #874; 383 decoded exports, 420 source aliases, 57 
 - [SkyTemple/skytemple-files `pmd2scriptdata.xml`, commit 5ed359a2560a1f04666b9ea02b71649b89cb16d7](https://github.com/SkyTemple/skytemple-files/blob/5ed359a2560a1f04666b9ea02b71649b89cb16d7/skytemple_files/_resources/ppmdu_config/pmd2scriptdata.xml): `Game id="EoS_NA" / LevelList`; numeric IDs below use this NA list. Its comment identifies `name` as the MAP_BG tileset filename. EU/JP sections are separate; do not apply NA indices to them. This list has **no human place aliases** (its TODO explicitly says so).
 - [pmdsky-debug `script_level_id`, commit c72fe675919ec83cfe93f687973afae85e00d1a3](https://github.com/UsernameFodder/pmdsky-debug/blob/c72fe675919ec83cfe93f687973afae85e00d1a3/headers/types/ground_mode/version_dep_enums.h): independent `LEVEL_*` enum cross-check. It also uses filenames, not place names. Common IDs precede region-dependent conditional sections.
 - [SkyTemple List of Script Locations, revision 1767, 2026-09-26T16:57:22Z](https://wiki.skytemple.org/index.php?title=List_of_Script_Locations&oldid=1767): community primary script research, joining a scene ID and script to an observed event. The named table records the specific script used for each mapping, rather than inferring a dungeon name from the D prefix. This is evidence from script research, not a ROM dumped or executed in this job.
-- [Import inventory](../reference/explorers-backgrounds/inventory.json), [source/gallery evidence](../reference/explorers-backgrounds/gallery-evidence.json) and [original labelled sheets](../reference/explorers-backgrounds/contact-sheets/): decoded pixels, exact source aliases and timing. Native frame-zero links below are the local visual evidence. Native identical full exports justify alias bridges such as T00P02 → T01P01A and T00P03 → T01P02A; do not merge merely similar pictures.
+- [Import inventory](../reference/explorers-backgrounds/inventory.json), [source/gallery evidence](../reference/explorers-backgrounds/gallery-evidence.json) and [original labeled sheets](../reference/explorers-backgrounds/contact-sheets/): decoded pixels, exact source aliases and timing. Native frame-zero links below are the local visual evidence. Native identical full exports justify alias bridges such as T00P02 → T01P01A and T00P03 → T01P02A; do not merge merely similar pictures.
 
-The operator's home-directory sheets were not mounted here. The committed import's native exports and labelled sheets were available and used instead. No CDN writes or image generation occurred.
+The operator's home-directory sheets were not mounted here. The committed import's native exports and labeled sheets were available and used instead. No CDN writes or image generation occurred.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 Canonical metadata is authored in [the staging manifest](../reference/explorers-backgrounds/staging/feature/zone/manifest.json); the TypeScript registry is regenerated with the existing generator. The first 69 Rescue Team stanzas are unchanged. Every slug, image/atlas key, source alias, hash, dimension, frame location and source duration is retained. Only supported place keys have en/es/ja translations. Unknown and non-place rows have no nameKey.
 
-**All 383 EOS rows stay closed:** none has a ZONE_ACCESS entry. The existing Rescue Team access table stays at 60 open / 9 held. Names are catalogue identification, not authored gameplay or a permission to visit. No EOS location is enabled by this work. `placeId` links verified views of a place; unresolved rows retain their provisional source-ID identity.
+**All 383 EOS rows stay closed:** none has a ZONE_ACCESS entry. The existing Rescue Team access table stays at 60 open / 9 held. Names are catalog identification, not authored gameplay or a permission to visit. No EOS location is enabled by this work. `placeId` links verified views of a place; unresolved rows retain their provisional source-ID identity.
 
 Lighting tags use native visual evidence (daylight, orange sunset sky, starry night), with script confirmation where available: guild night uses n02a0101/n04a0101; team-room night uses m02a0113. No A/B/C suffix rule is applied to other places. The beach B view uses the chapter-1 sunset sequence around m01a0204. Guild dining and underground variants receive no guessed lighting tag.
 
-`intro-candidate` is supported catalogue metadata on the ten verified beach and guild exterior exports below; it does not grant access or select a story background. The named guild exterior day/evening/night exports are the requested Wigglytuff set; **Expedition base camp (D08P11A) is a different place**, not another lighting variant. A2/B2/C2 guild stills remain unnamed because the pinned script evidence does not independently identify them; their visual similarity alone is insufficient.
+`intro-candidate` is supported catalog metadata on the ten verified beach and guild exterior exports below; it does not grant access or select a story background. The named guild exterior day/evening/night exports are the requested Wigglytuff set; **Expedition base camp (D08P11A) is a different place**, not another lighting variant. A2/B2/C2 guild stills remain unnamed because the pinned script evidence does not independently identify them; their visual similarity alone is insufficient.
 
 ## Named mappings
 
@@ -154,7 +154,7 @@ Treasure Town views: `eos-t00p02-png-878` (alias T01P01A) and `eos-t00p03-png-87
 
 ## Operator's remaining-ID handoff
 
-[Labelled unresolved sheet](eos-zone-contact-sheet.png) contains **every one of the 273 unnamed exports**, including explicitly non-place artwork so nothing disappears from the catalogue. Numbers match this exact table. Review at original size (1440 px wide). Original full-size exports are linked per row. All aliases, including format duplicates, remain in the manifest.
+[Labeled unresolved sheet](eos-zone-contact-sheet.png) contains **every one of the 273 unnamed exports**, including explicitly non-place artwork so nothing disappears from the catalog. Numbers match this exact table. Review at original size (1440 px wide). Original full-size exports are linked per row. All aliases, including format duplicates, remain in the manifest.
 
 Operator: review the research first, then ask the owner **once** to label the unknown rows using the sheet numbers/IDs, particularly guild A2/B2/C2 and unmatched town views. Apply only supported place answers, keep UI/title/effect sheets classified and closed, and record the answer/evidence before assigning nameKey, placeId or lighting. This is an identification handoff, not an owner-only production gate. No owner answers were available in this unattended job.
 

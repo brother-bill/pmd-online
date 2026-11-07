@@ -17,7 +17,7 @@
 - The reach spec walks from the east arrival to the house and walks east into the real hub strip for every `rosterBodies` frame size. It also checks standable negative witnesses on the upper ice wall/stairs, west/east cliff banks and isolated ice rocks, plus tier-one yard capacity against `blockedYardCells` and both full house art boxes.
 - No wares station, NPC, pond, river or other unsupported home semantics were added.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 Treat the snowflake plaza as continuous ground with the surrounding snow basin, while keeping the pictured upper shelves/stairs and cliff banks solid. Use the open east snow passage as the Hub connection and the lower central snowfield for the house and yard. This follows the visible floor continuity and keeps the fallback native to the painting.
 

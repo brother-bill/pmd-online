@@ -11,7 +11,7 @@ Branch `fleet/job-873` in `apps/pmd-online`, one commit, working tree clean.
 ## What landed
 
 - `src/app/shared/directives/auto-scroll-overflow.directive.ts` — the
-  behaviour, once. Dwell 1.5s at the start → travel at 30px/s → dwell at the
+  behavior, once. Dwell 1.5s at the start → travel at 30px/s → dwell at the
   end → rewind at 240px/s → repeat. Reads/writes `scrollTop`/`scrollLeft` on
   a real scroll container, so a reader who will not wait can scroll it
   themselves.
@@ -37,7 +37,7 @@ was noise.
 ### Why the labels keep their single line
 
 Doc 29's measured windows divide the container by ONE row stride. A label
-that wrapped to a second line would desynchronise the window from the rows
+that wrapped to a second line would desynchronize the window from the rows
 it measured — which is the argument that put `white-space: nowrap` on those
 labels in the first place, and it is still true. `nowrap` stays; the
 ellipsis goes; the box pans sideways instead. Its scrollbar is suppressed (a
@@ -72,7 +72,7 @@ frame hands `scroll="child"` and `scroll="none"` back their stylesheet
 ## Every `text-overflow` in the repo, accounted for
 
 There were 18 declarations (plus one spec asserting one). There are now
-**zero** — `grep -r text-overflow src` returns only two prose mentions (this behaviour's own docblock and a
+**zero** — `grep -r text-overflow src` returns only two prose mentions (this behavior's own docblock and a
 comment in `styles.scss` saying there are none). The built output is clean
 too: `grep -r text-overflow dist/apps/pmd-online/browser/` finds nothing in
 the global stylesheet or in the component styles inlined into the JS chunks,
@@ -86,7 +86,7 @@ so nothing in `@singularity/ngx-ui` or the CDK was adding one either.
 | `dialog/dungeon-select-dialog` | `.label`, `.boss`, `.band`, `.level` | every dungeon row line | `appAutoScrollLine` |
 | `dialog/bulletin-board-dialog` | `.mission-title`, `.mission-detail` | a posting | `appAutoScrollLine` |
 | `dialog/dojo-dialog` | `.rows.ladder .row-title`, `.row-detail` | ladder bouts (belts/prizes lists were never truncating — they wrap) | `appAutoScrollLine` |
-| `dialog/home-visit-dialog` | `.card-name`, `.card-detail`, `.card-blurb` | a neighbour's card | `appAutoScrollLine` |
+| `dialog/home-visit-dialog` | `.card-name`, `.card-detail`, `.card-blurb` | a neighbor's card | `appAutoScrollLine` |
 | `dialog/rescue-reward-dialog` | `.name`, `.source` | the item you are offering | `appAutoScrollLine` |
 | `dialog/make-room-dialog` | `.name` | the item you are choosing to drop | `appAutoScrollLine` |
 | `dialog/pokemon-selector-dialog` | `.pokemon-id`, `.pokemon-name` | species rows | `appAutoScrollLine` |
@@ -147,7 +147,7 @@ inline would have ignored the whole thing silently.
    `dwellMs` in one file.
 
 **Follow-up, small:** a `scroll="child"` consumer (`pond-dialog`,
-`level-sync-dialog`, `make-room-dialog`) does not get the body behaviour —
+`level-sync-dialog`, `make-room-dialog`) does not get the body behavior —
 content projection means the frame cannot see its scroller. Those three each
 need one `appAutoScrollOverflow` on their own scrolling element if their
 content ever outgrows it. None of them ellipsed, so this is not a regression,

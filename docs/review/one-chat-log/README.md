@@ -2,7 +2,7 @@
 
 Two clients in one real P2P party, captured from the e2e build (`pnpm run
 e2e:build`, served by `e2e:serve`). The two browser contexts share one
-Chromium. Signalling went through `e2e/helpers/nostr-relay.ts` and the
+Chromium. Signaling went through `e2e/helpers/nostr-relay.ts` and the
 WebRTC link through a loopback TURN relay (`e2e/helpers/turn-server.ts`),
 the same setup `dojo-seal.spec.ts` uses. `/api` answered 503, so the
 "Can't reach the game servers" banner in every frame comes from the capture

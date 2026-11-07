@@ -34,10 +34,10 @@ Enclosed dry specks under 120–160 px (sparkles, ripple arcs) count as water.
 Islands, boulders, banks and the wheel are far larger. The water was then cut
 by hand-placed, axis-aligned zones, one per region. Each zone was traced on
 pixel edges and simplified **inward only** (water may be given up, land never
-claimed), with vertices pinned on the cuts so neighbouring regions share an
+claimed), with vertices pinned on the cuts so neighboring regions share an
 exact seam. Shore foam does not draw along a seam (`water-regions.ts`). The
-strict parser accepted each region before it was kept. The colour helper
-(`proposeWater`, §"Colour-mask proposal" in the contract) supplied the tracing
+strict parser accepted each region before it was kept. The color helper
+(`proposeWater`, §"Color-mask proposal" in the contract) supplied the tracing
 rules. Kinds, flow directions, speeds, fall heights, foot bands, spray and foam
 are authored decisions, not detected.
 
@@ -82,7 +82,7 @@ unanimated.
 
 The river is not one directional polygon. Four reaches carry four headings:
 - The upper reach runs west under the west fall's pool.
-- The bend turns south-west from the centre fall's channel past the curved headland.
+- The bend turns south-west from the center fall's channel past the curved headland.
 - The island reach comes in from the east edge around the island; the island is its 46-vertex hole.
 - The outlet follows the long south-west bank off the painting.
 
@@ -103,7 +103,7 @@ zone-test-map conventions at native bounds:
 
 The obstacles are 32 rects cut on a 4 px grid against the painting. Any cell
 holding painted water is solid; otherwise a cell is standable at ≥30% meadow
-or bank colour. That keeps the walker on the meadow and bank and off the lake,
+or bank color. That keeps the walker on the meadow and bank and off the lake,
 fall, cliffs, boulders and trees. From spawn, the zoom-4 camera frames the
 fall, its foam and the near lake. The fixture
 `src/testing/fixtures/zone-waterfall-lake-obstacles.json` was emitted by
@@ -198,7 +198,7 @@ tree with `dirty: false`. Missing CDN assets make the test skip, and a skip is
 `zone-water-real-zones.spec.ts` decodes both paintings and checks:
 - **Painting and contract:** each painting's sha256 and dimensions; a strict
   parse that drops nothing; region kinds and ids.
-- **Containment:** zero owned pixels with land colouring, fewer than 0.5% owned
+- **Containment:** zero owned pixels with land coloring, fewer than 0.5% owned
   non-water pixels (filled sparkles), and over 97% of painted water owned.
 - **Falls and River features:** fall foam inside foot bands; the island, wheel,
   pine, banks and boulders unowned; at least 3 flow headings with no reach over

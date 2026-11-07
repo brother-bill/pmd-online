@@ -180,7 +180,7 @@ reward — Whiscash's third line found — with the catch count as the slow path
 (doc 21 §4.1).
 
 Rod **skins** are prize-wall cosmetics bought with pond tickets (§7.3) and
-stored as `fishing.rodSkin`; a skin changes the bobber colour and the cast
+stored as `fishing.rodSkin`; a skin changes the bobber color and the cast
 particle, nothing else.
 
 **Modifier stack.** Rods modify rarity the way `RecruitModifiers`
@@ -205,7 +205,7 @@ Six phases, promise-sequenced on `CutsceneDirector` (`cutscene-director.ts`
 `FishingInput` adapter that listens to all three worlds: keyboard
 (`Space`/`E`), pad (`LibGamepadButton.A` polled via `padButtonPressed`, the
 Phaser-side world), and touch (a tap anywhere on the canvas, or the
-on-screen A of `touch-controls`, which already synthesises a pad press).
+on-screen A of `touch-controls`, which already synthesizes a pad press).
 While a session is live, `isUiCaptured` returns true so the leader cannot
 walk (the existing gate, `hub-world.scene.ts:296`).
 
@@ -234,7 +234,7 @@ fish. Rarer tiers pull longer and rest shorter; nothing in the reel changes
 The bar is drawn by an Angular overlay (`overlays/fishing/`) — a
 `role="progressbar"` for progress and a second for tension, each with a text
 value, plus a live-region line ("Pulling!" / "Resting…") — so the state is
-never colour-only (§11).
+never color-only (§11).
 
 ### 4.2 The two settings, stated once
 
@@ -333,22 +333,22 @@ listed because each was invisible in the code and obvious in a picture:
    supplies the tint; an opaque plate under it supplies the contrast, and the
    gauge tracks stopped being 10%-white.
 3. **The catch banner drew in Times New Roman.** The vignette is a *sibling*
-   of `.panel`, not a child, so it inherited none of the panel's font, colour
+   of `.panel`, not a child, so it inherited none of the panel's font, color
    or text shadow. It states its own.
 
 ### 4.6 Accessibility of the vignette
 
-- **1.4.1 Use of colour.** Every phase carries a glyph *and* a word
+- **1.4.1 Use of color.** Every phase carries a glyph *and* a word
   (`· ~ ! ↑ ★ … ✕` beside the `story.fishing.ui.phase.*` sentence). The
   tension gauge's break band is a diagonal **hatch**, not a red region, and a
   strained bar changes its fill *pattern* as well as its outline — both
-  survive greyscale. Both gauges print a numeric percentage next to their
+  survive grayscale. Both gauges print a numeric percentage next to their
   name, on top of their `role="progressbar"` values.
 - **2.3.3 / 2.2.2 Motion.** Every `@keyframes` block states its travel as an
   offset multiplied by `--ui-motion-shift`, which `styles.scss` sets to 0 under
   `prefers-reduced-motion`. At 0 the scene is a still painting that still
   reads: the bobber sits, rings pulse in opacity only, the banner fades in
-  without travelling — and the rod still bends, because the bend is the
+  without traveling — and the rod still bends, because the bend is the
   *tension reading* rather than an animation. `fishing-controls.spec.ts`
   asserts the invariant over the emitted stylesheet, so a new animation that
   forgets the token goes red instead of shipping.
@@ -450,7 +450,7 @@ draws. Weighted roulette is the `enemy-spawner.ts:65-73` shape.
 1. **Tier draw.** `fishTierWeights` in `balance.config.ts`, defaults
    `[60, 28, 10, 1.9, 0.1]` for tiers 1–5. The spot's `tier` and the rod cap
    which tiers are *eligible*; ineligible tiers get weight 0 and the rest
-   renormalise. `rodRarityBonus` moves weight rarer: each step multiplies
+   renormalize. `rodRarityBonus` moves weight rarer: each step multiplies
    tiers 3–5 by `fishRodRarityStep 1.5` and takes the excess from tier 1.
 2. **Freed-Keeper filter.** Tier 5's candidate list is intersected with
    cleared Keepers; empty ⇒ tier 5 weight is 0 for this roll.
@@ -720,9 +720,9 @@ are invisible to CI.
 - **4.1.3 Status messages** — cast / nibble / bite / hooked / snapped /
   landed / escaped / storage-full all go to the hub message log's
   `role="log" aria-live="polite"` region as well as the canvas.
-- **1.4.1 Use of colour** — tension and progress are bars *with* text values
+- **1.4.1 Use of color** — tension and progress are bars *with* text values
   and a live-region phrase; the bite is a glyph plus SFX plus haptic, never
-  a colour change alone.
+  a color change alone.
 - **Input parity** — keyboard `Space`/`E`, pad A, touch tap and the
   on-screen A all drive every phase; the pond dialog's tabs and log rows use
   the dialog service's roving focus and `LibGamepadService` actions
@@ -785,7 +785,7 @@ temporary `townFeatures.pond` flag if before. The dungeon-water generation
 ticket (§2.3) is separate and not part of T3.
 
 **Touches** (declare narrowly so T3 runs beside T1/T2a; the hub scene lease
-serialises with them, which is correct):
+serializes with them, which is correct):
 `src/app/core/scenes/hub-world/hub-world.scene.ts`,
 `src/app/shared/lib/fishing/**`,
 `src/app/shared/config/fishing.config.ts`,

@@ -393,10 +393,10 @@ decided this bell will ring again. And I haven't forgotten my promise about
 your memories. …Day nineteen, by the way. I keep count. …No reason." The
 bell is a 🔔 glyph. The choice is recorded and nothing reads it.
 
-**The cancelled escort**, on the bulletin board after the bell. A pinned
+**The canceled escort**, on the bulletin board after the bell. A pinned
 note: "ESCORT WANTED — Looking for a team to walk me home, down the old
 road past the Relic. I know the way. I'd just rather not walk it alone
-these days. — D." The next board open replaces it: "CANCELLED — I remember
+these days. — D." The next board open replaces it: "CANCELED — I remember
 the road home. But where it stood, there's nothing. Sorry for the trouble.
 — D." Then it is gone. A "Talk to your partner" button offers two lines:
 "The road is gone, but someone remembers it. Your lost memories aren't all
@@ -506,7 +506,7 @@ has never met Mewtwo can get the template because the host has.
 | Guild interior | Primitive set with the on-screen label "PLACEHOLDER SET — guild interior (needs Tiled map)" | doc 15 A1-4 |
 | The bell | A 🔔 text glyph | `vignette-bell-cutscene.ts`: 16px sprite does not exist |
 | Graypatch (Lugia's sea, the Mt. Thunder room) | A flat gray rectangle at 0.4 alpha, tweened out | `dungeon.scene.ts` `setGraypatch`: "whole-arena desaturation stand-in" |
-| The guildmaster | Ampharos, labelled "Guildmaster placeholder species" in code | doc 15 A1-4 |
+| The guildmaster | Ampharos, labeled "Guildmaster placeholder species" in code | doc 15 A1-4 |
 | Cold-open sounds | Battle one-shots picked by name (surf, wind, a Sing at 0.15) | code comment: "not yet heard in place"; no ambient loops in the asset set |
 | Mt. Blaze's native painting | Falls back to tiles when the painting fails | e2e covers the fallback |
 

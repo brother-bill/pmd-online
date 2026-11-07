@@ -49,7 +49,7 @@ by `wiki.content.spec.ts`**, which fails the moment the registry moves:
 | `UNMODELLED_STATUSES` | no name may appear as a `STATUS_META` label |
 
 The Specs are found by the `held` flags the engine itself gates on
-(`revealsOnMap`, `dungeonZoom`) rather than by id, so the catalogue lane may
+(`revealsOnMap`, `dungeonZoom`) rather than by id, so the catalog lane may
 rename or reprice them freely; the spec fails if a flag disappears, if a
 reveal family other than items/foes appears, or if `canZoomDungeon(null)`
 stops agreeing with `BALANCE.dungeonZoomRequiresSpecs`.
@@ -77,7 +77,7 @@ the break-even bout and the turn limit are checked against `runCeiling`,
 or "multiplier" (the v2.1 Final bet is a flat double or nothing). While
 `playerOpen` is off, the section carries a note saying the arena is not
 open yet. The HUD's How to play button opens it in the Journal. The refresh of 2026-10-13 also pinned the claims it retired — "no
-game server in the middle", "no acknowledgement", "local calendar day" and
+game server in the middle", "no acknowledgment", "local calendar day" and
 the rest — so a revert of the prose fails the spec rather than shipping.
 
 ## Sources and accuracy
@@ -144,7 +144,7 @@ switches do not fill Back), and `/wiki#patch-notes` opens that tab — a tab's
 value is its element id, so the page's own direct-load focus-and-scroll lands
 on it with no special case. Nothing animates, so reduced motion has nothing to
 turn off. The Patch notes tab pages `GET /pmd/patch-notes` newest first; a
-note's body is the owner's markdown, unsanitised by contract, and reaches the
+note's body is the owner's markdown, unsanitized by contract, and reaches the
 page through `patch-note-markdown.ts` (escape everything, then write only
 headings, paragraphs, lists, emphasis, code and `rel="noopener"` links) and
 then Angular's `DomSanitizer` — no markdown dependency. In the Comments tab a

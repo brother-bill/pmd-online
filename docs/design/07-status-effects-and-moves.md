@@ -296,7 +296,7 @@ of the two lists on purpose, or that spec goes red.
 - It says nothing about statuses when it cured none — no phantom
   "recovered!" line on a stepper that only had poison.
 - `BALANCE.wonderTileMaxStatusesCured` caps how many one tile may shake off
-  (99 = all of them, EoS behaviour). A future "one at a time" ruling is a
+  (99 = all of them, EoS behavior). A future "one at a time" ruling is a
   number there, not a rewrite.
 
 ## Definition of done (M1)

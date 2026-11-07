@@ -8,7 +8,7 @@ until their required accepted pixels and provenance are recoverable. No asset
 request, spending, credential use, external message, publication or deploy is
 proposed or dispatched here.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 Keep each original 2D front sprite, placement, footprint, rotation allowance and
 surface-slot count. A lamp, trophy, bow or glass part belongs to its existing
@@ -55,7 +55,7 @@ The following links are relative to this repository, not host-only review paths.
 |---|---|
 | [`FurnitureDef`](../../src/app/shared/config/furniture-registry.ts), [`furniture3dKind`](../../src/app/shared/lib/home/furniture-3d-kind.ts) | `art`, `feet`, `boxTop`, `turnaround`, `view3d` are distinct from footprint and rotations. Layer wins, then override, turnaround, box cut, card. [`kind specs`](../../src/app/shared/lib/home/furniture-3d-kind.spec.ts) pin precedence, art prerequisites and frame mapping; [`registry specs`](../../src/app/shared/config/furniture-registry.spec.ts) constrain art/placements. |
 | [`home3dFurnitureArt` / `home3dTurnaroundArt`](../../src/app/features/home-3d/home-3d-art.ts) | Plain PNG or manifest frame region; animated art with no manifest returns null. [`layout specs`](../../src/app/features/home-3d/home-3d-layout.spec.ts) cover missing art, strip cropping, mirrors, placement-selected frames and ghost facing. A source rectangle does not establish attachment separation. |
-| [`home3dPiece` / `home3dPieceTop`](../../src/app/features/home-3d/home-3d-layout.ts) | Layout converts display pixels once using `HOME_3D_WORLD_PER_PX`; boxes pivot at footprint centre, cards at bottom-centre. Name chips currently use box height or card height, not a composite union. Layout specs cover feet, surface hosts, cuts, turns and unchanged pilot override. |
+| [`home3dPiece` / `home3dPieceTop`](../../src/app/features/home-3d/home-3d-layout.ts) | Layout converts display pixels once using `HOME_3D_WORLD_PER_PX`; boxes pivot at footprint center, cards at bottom-center. Name chips currently use box height or card height, not a composite union. Layout specs cover feet, surface hosts, cuts, turns and unchanged pilot override. |
 | [`home3dPieceMesh` / `Home3dRoom`](../../src/app/features/home-3d/home-3d-room.ts), [`box builder`](../../src/app/features/home-3d/home-3d-box.ts) | One mesh per placement today. `tintPiece` and `fadePiece` update only root material. `standingPieces` is instanceId→Mesh; `pieceKey` accounts for box/turnaround rotation. [`box specs`](../../src/app/features/home-3d/home-3d-box.spec.ts) cover generated atlas ownership and late loads; [`scene specs`](../../src/app/features/home-3d/home-3d-scene.spec.ts) cover removal, shadow/ghost disposal, light, highlight, fade, rotation and rebuild. [`room specs`](../../src/app/features/home-3d/home-3d-room.spec.ts) concern required yard-support readiness, not accepted furniture completeness. |
 | [`Home3dCursor`](../../src/app/features/home-3d/home-3d-cursor.ts) | Shares mesh builder; ghost key includes kind, size, mirror and relevant rotation; appearance uses ghost opacity and camera-facing card logic. Scene/layout specs prove box and turnaround ghost behavior. A composite needs art identity in its key and all-leaf appearance. |
 | [`Home3dPicker` / `home3dOpaqueAt`](../../src/app/features/home-3d/home-3d-pick.ts) | Nonrecursive raycast (`intersectObject(mesh, false)`), nearest opaque hit, exact-root identity lookup. Samples UV-transformed alpha against material opacity/alphaTest. Unreadable/no-map art falls back to solid bounds. [`pick specs`](../../src/app/features/home-3d/home-3d-pick.spec.ts) cover six camera stops, alpha gaps, nearest hits, loading/removed pieces and fallback bounds. |
@@ -88,7 +88,7 @@ Before any piece can opt in, retain an acceptance record containing:
   independently reviewed scale decision; never infer a clean top by masking.
 - Parent-local x/z contact anchor and vertical contact in **display pixels**,
   with an annotated accepted contact image. Origin is the unturned parent's
-  footprint-centre floor pivot; +x right, +z toward the front, +y up. Record
+  footprint-center floor pivot; +x right, +z toward the front, +y up. Record
   attachment bottom padding and the source contact point separately from height.
 - Allowed placement-to-view mapping, authored face orientation and per-view
   dimensions/contact. Record cutout versus translucent treatment explicitly.
@@ -107,7 +107,7 @@ selection. Bounds and name-chip top include the transformed attachment envelope.
 
 A clean base must actually contain the unobstructed authored support surface.
 The raised PNG must contain only accepted raised-part pixels with transparent
-surroundings. Never derive the base through colour masks or heuristic erasure of
+surroundings. Never derive the base through color masks or heuristic erasure of
 desk pixels. A crop rectangle that includes desk/table pixels is not a completed
 attachment. This applies equally to trophy shelves, aquarium stands and runners.
 A flat cream runner belongs in an accepted top surface if it lies flat; any
@@ -229,13 +229,13 @@ assumption before implementing the new path:
 - Asymmetric synthetic contact/anchor fixtures at rotations 0/1/2/3; compare
   analytical local-to-world coordinates, unchanged y, pivot and footprint. Native
   padding and non-unit display scale expose double conversion and feet errors.
-- Stage and Plan, centre and both peeks: fixed geometry stays placement-fixed;
+- Stage and Plan, center and both peeks: fixed geometry stays placement-fixed;
   billboard child faces yaw about its contact; frame selection changes only with
   placement rotation. Keep the current turnaround/ghost regressions green.
 - Rays through opaque attachment, its hole onto opaque base, and holes through
   both to floor/another placement; every hit returns parent identity, never a
   synthetic child. Occlusion detects attachment-only blockers, excludes whole
-  subjects and uses union top/centre targets.
+  subjects and uses union top/center targets.
 - Whole-placement light tint, highlight and fade, including a state change during
   loading, restoration, rotation and shell rebuild. GPU alpha cut and CPU predicate
   remain equivalent; ghost depth/opacity and all-leaf appearance match the room.
@@ -273,9 +273,9 @@ fields, saved placements, footprints, slots and rotation allowances. Exercise ev
 allowed placement rotation (desk/dining/gift: rot 0; trophy/aquarium: rot 0/1).
 Pure coordinate tests also exercise all four turns without broadening allowances.
 
-Capture the **actual furnished house** at Stage and Plan, at centre and both peeks,
+Capture the **actual furnished house** at Stage and Plan, at center and both peeks,
 with walk, editor selection/lift/place/rotate and ghost paths represented. Keep the
-full-house uncropped frame and raw captures; labelled crops are supplementary.
+full-house uncropped frame and raw captures; labeled crops are supplementary.
 Inspect raised silhouettes, clean base surfaces, lamp/trophy asymmetry, cream
 runner color/extent, bow height, aquarium glass/depth order, tabletop contact,
 transparent-texel picking, whole-placement see-through and name-chip placement.

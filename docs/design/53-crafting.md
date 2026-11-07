@@ -16,7 +16,7 @@ Every claim below was read in the code at `6d69a925`. Line numbers drift, so
 a child re-reads its lines before building on them. The decisions this doc
 makes are the planning run's, and each one is marked **Decided**. The two
 questions in §13 are the owner's, and this doc answers neither. The build
-keeps today's behaviour on both until the owner answers. (The owner answered
+keeps today's behavior on both until the owner answers. (The owner answered
 both on 2026-10-04 and reversed Q2 on 2026-10-05; §13 records it.) The ticket body of
 #1438 could not be read from the planning worktree (the fleet CLI is not
 signed in there), so §10's art list is built from the brief's own nouns plus
@@ -120,7 +120,7 @@ the grant ledger handle both with no special case. The row fields are:
 | Field | `material` | `tool` |
 |---|---|---|
 | `stackable` | `true`, which means 99 per slot. That is `stackCapFor` (`shared/lib/items/item-stacking.ts:43-46`) over `BALANCE.itemStackCap: 99` (`balance.config.ts:812`). No new cap and no per-category rule: stacking is a per-row flag today (`item-stacking.ts:39-41`). | `false`, so each copy takes its own slot |
-| `effect` | `{ kind: 'none' }`. Using one from the bag falls through to the existing "unusable" branch (`item-use-handler.ts:979-982`). | `{ kind: 'none' }`. The behaviour lives at the verb, as it already does for the can (`item-registry.ts:512-517`). |
+| `effect` | `{ kind: 'none' }`. Using one from the bag falls through to the existing "unusable" branch (`item-use-handler.ts:979-982`). | `{ kind: 'none' }`. The behavior lives at the verb, as it already does for the can (`item-registry.ts:512-517`). |
 | `shopWeight` | `0`. A weighted row would join the green counter's daily roll, because `dailyShopStock` sends every non-furniture, non-TM row there (`shop.config.ts:214-220`). The workshop shelf (§2.3) is the only counter. | `0` |
 | `floorLoot` | never (§2.1) | never |
 | `sellPrice` | `> 0`, from `BALANCE.crafting.materialPrice` (§7) | `> 0` for the Saw and Hammer, `0` for the Watering Can (unchanged) |
@@ -136,7 +136,7 @@ The row is at `item-registry.ts:550-563`. Its comment (`:508-529`) explains
 why it is `held`:
 
 - The can is "a TOOL, and the only one in the game".
-- Its behaviour lives at the verb (`plot.scene.ts:1162` refuses `water`
+- Its behavior lives at the verb (`plot.scene.ts:1162` refuses `water`
   without it).
 - `held` rather than `furniture` keeps it out of the editor palette and the
   Wares daily roll.
@@ -789,7 +789,7 @@ a day of rejected writes (`:832-834`). Crafting follows that pattern:
 ```ts
 // database.schema.ts, pmdTownRecordsSchema.properties
 /** Crafting (doc 53 §5): `{ v: 1, known }`, opaque like `restaurant` —
- *  `craftingRecordOf` sanitises it. Added in v7. */
+ *  `craftingRecordOf` sanitizes it. Added in v7. */
 crafting: { type: 'object' },
 
 // database.service.ts, PmdTownRecords
@@ -812,7 +812,7 @@ the specs enforce:
 - `database.migration-round-trip.spec.ts`: add `crafting` to the town-records
   sample (`:104-127`), so the v6→v7 path is tested with a real v6 save.
 
-**`craftingRecordOf(raw: unknown)`** is modelled on `restaurantRecordOf`
+**`craftingRecordOf(raw: unknown)`** is modeled on `restaurantRecordOf`
 (`shared/lib/economy/restaurant-records.ts:103`):
 
 - it reads `v`;
@@ -1005,7 +1005,7 @@ text is often not announced.
 
 **WCAG 2.2 AA specifics:**
 
-- **1.4.1:** "Ready" and "short" are words, not only colour.
+- **1.4.1:** "Ready" and "short" are words, not only color.
 - **4.1.2:** Craft uses `aria-disabled` plus a visible reason, never a bare
   `disabled`, so a keyboard or screen-reader user can still reach it and
   learn why it is unavailable.
@@ -1256,7 +1256,7 @@ players can trade between each other in a session. crafting should not gate."
     between players: taking them off is a market-table regeneration and an
     api-time contract change, so it is a separate ticket.
   - **The roll stays full.** `BALANCE.wareStockSize` is unchanged; the spec
-    holds the remaining weighted catalogue to at least three full rolls
+    holds the remaining weighted catalog to at least three full rolls
     (`3 × wareStockSize.max`) and a rank-20 roll to exactly `max`.
 
 The original questions are kept below for the record.
@@ -1287,7 +1287,7 @@ filter also holds back.
 would make an existing piece craft-only, or add recipes for pieces you can
 already buy.
 
-- *Yes:* crafting becomes the route to part of the existing catalogue, which
+- *Yes:* crafting becomes the route to part of the existing catalog, which
   is closer to Animal Crossing.
 - *No:* everything buyable stays buyable. Recipes make only the new
   crafted-only pieces (§10), and no recipe competes with a Wares price.

@@ -18,11 +18,11 @@ _Two changes, and they are independent. **§2–§5 make the existing story push
 itself at the player** instead of waiting to be found. **§6–§9 turn "the story"
 from one Act-1-shaped object into a registry of campaigns**, so a second, third
 or downloadable campaign is content and not a refactor. Act 1 is migrated onto
-the registry as the first campaign and its behaviour is preserved beat for
+the registry as the first campaign and its behavior is preserved beat for
 beat._
 
 Binding documents this one does not restate: [doc 13](13-story-and-narrative.md)
-(premise, cast anchoring, §14 localisation rules), [doc 14](14-story-production.md)
+(premise, cast anchoring, §14 localization rules), [doc 14](14-story-production.md)
 (§3 keyed say pipeline, §8 the story record), [doc 15](15-act-1-playout.md) (the
 Act 1 scene table — **unchanged by this doc**), [doc 20](20-story-overhaul.md)
 (voice, the ambient layer), [doc 21](21-progression-web.md) (gates; this doc
@@ -56,7 +56,7 @@ Act-1 scenes ship, and they split cleanly in two:
 
 The left column is already a push model; `HubWorldScene.maybePlayStoryCutscenes`
 runs on every hub entry, walks a priority list, and plays **one** beat. That
-function is the shape this document generalises — it is not the problem.
+function is the shape this document generalizes — it is not the problem.
 
 The right column is the problem, and it is worse than "six optional scenes",
 because of what hangs off one of them. `act1.guild-induction` only fires if the
@@ -90,7 +90,7 @@ Give every beat a **home** and a **patience**.
 the left-hand column of §1 already does. **That is the migration**: every beat
 that pushes today is declared `patience: 0` and behaves identically. Only the
 right-hand column gains a number greater than zero, and that is the entire
-behavioural delta of §2–§5.
+behavioral delta of §2–§5.
 
 ### §2.1 Moments — the clock the director runs on
 
@@ -191,7 +191,7 @@ The numbers, in one table. Everything not listed is `patience: 0` and unchanged.
 | Beat | Home | Patience | What changes |
 |---|---|---|---|
 | `act1.guild-induction` | `station:guild` | 1 | One hub entry to find the desk. Then Ampharos comes to the square. **This is the important one** — it un-gates the whole town half. |
-| `act1.wrongness-1` | `board` | 2 | The cancelled-escort note gets read aloud in the square if the board goes unopened. |
+| `act1.wrongness-1` | `board` | 2 | The canceled-escort note gets read aloud in the square if the board goes unopened. |
 | `square.chat-intro` | `station:guild` | 1 | The Quick Chat badge is handed over rather than collected. |
 | `square.pond` | `district:landing` | 2 | Whiscash sends word up from the pier. |
 | `square.post-intro` | `district:landing` | 2 | Pelipper delivers, which is the joke. (The post moved to the Landing with doc 32, so its home is the district, corrected 2026-11-03.) |
@@ -288,7 +288,7 @@ A campaign is complete when every beat with `required: true` is in
 `snapshot.beats`. Completion is therefore **derived**, not stored: it cannot
 drift from the beats, and it self-heals if content is added to a campaign later
 (adding a required beat to a shipped campaign re-opens it, which is the correct
-behaviour for a content patch).
+behavior for a content patch).
 
 What *is* stored is `completedAt` — the timestamp the campaign was first
 observed complete — because a derived boolean cannot tell you *when*, and a

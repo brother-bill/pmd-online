@@ -141,7 +141,7 @@ to `addCrispText` (`canvas-text.ts:26`). It is a small Phaser `Container`:
 
 - a `Graphics` rounded rectangle (`--hud-panel-bg` equivalent, light fill,
   2px dark stroke `#1d1f3e` matching the hub text stroke) with a 6px tail
-  centred on the anchor;
+  centered on the anchor;
 - a text object from the ONE world-text factory, `addWorldText`
   (`shared/lib/canvas-text/canvas-text.ts`, re-exported by
   `district-plumbing.ts`). The bubble passes the camera **zoom** and nothing
@@ -157,7 +157,7 @@ does not read dpr at all, so camera zoom is the entire world-px → canvas-px
 conversion. Asking for a denser raster than the canvas can hold does not
 buy detail — `pixelArt: true` pins Text to NEAREST, so the surplus is
 *dropped*. At the districts' zoom 3 that rounded 1.5 up to 2 and threw away
-every fourth texel row; in the dungeon it rasterised 5× over.
+every fourth texel row; in the dungeon it rasterized 5× over.
 
 The rule is therefore `resolution = zoom × size / 16`, it must come out a
 whole number (`Text.updateText()` truncates `canvas.width = w × resolution`
@@ -307,7 +307,7 @@ dungeon scene, which already tracked it privately for the round auto-pass.
 Landscape docks it across the top, clear of the bottom corner controls.
 The input remains native so the platform keyboard can open.
 
-**Announcements.** The labelled, keyboard-focusable transcript uses
+**Announcements.** The labeled, keyboard-focusable transcript uses
 `role="log" aria-live="off"`: combat does not queue a stream of speech.
 A separate polite status region announces only the latest incoming peer chat.
 Players can scroll back without new arrivals pulling them away from history.
@@ -357,7 +357,7 @@ keyup still reaches Phaser to release keys held before focus moved.
   selectable keys. D-pad holds repeat through `LibGamepadService`; SELECT
   repeats are ignored until release. The picker offers Latin letters, digits,
   punctuation and accented characters; native input still supports IME text.
-  Touch can open it with the labelled keyboard button beside the input;
+  Touch can open it with the labeled keyboard button beside the input;
   the input is read-only while picking to avoid summoning a native keyboard.
   Drafts survive switching input methods, Quick Chat and closing/reopening.
   Successful sends clear the draft; throttled/rejected sends preserve it.
@@ -457,7 +457,7 @@ when playing alone."* So:
 consent boundary: nothing typed leaves the room, nothing is stored, and mute
 plus leaving the room are the remedies. If a wordlist is ever wanted, the
 shape is a `shared/lib/chat/chat-filter.ts` module (per-locale lists as data,
-normalised matching, replacement with `▯` glyphs, applied on send and on
+normalized matching, replacement with `▯` glyphs, applied on send and on
 receive so a modified client cannot bypass it for others). It is a content
 file and a two-call insertion; nothing else in this document changes.
 
@@ -518,7 +518,7 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
 - Contrast from `--hud-panel-bg` / `--hud-panel-border` (`styles.scss:43-44`)
   and `--pmd-gold` for focus rings; bubble fill/stroke pairs checked at 4.5:1
   (1.4.3).
-- Reduced motion honoured for pop/fade (§3) and for the widget's expand
+- Reduced motion honored for pop/fade (§3) and for the widget's expand
   animation, via `--ui-motion-shift` (2.3.3).
 - Keyboard, gamepad and touch each complete the whole loop: open, pick a
   phrase, send, mute, close (2.1.1 + repo rule).
@@ -542,7 +542,7 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
   exchange is covered by `core/services/party/party-chat-roundtrip.spec.ts`
   plus `chat-log.spec.ts` / `chat-transcript.spec.ts`. Two in-memory peers
   exchanging via a fake action,
-  modelled on `floor-sim.spec.ts:28-40`'s seeded-state helpers: both logs
+  modeled on `floor-sim.spec.ts:28-40`'s seeded-state helpers: both logs
   converge to the same order under clock skew of ±3 s.
 - `speech-bubble.spec.ts` — stub scene with synchronous tweens/timers, as
   `graypatch-room.spec.ts:4-5` does: lifetime formula, replace-then-queue,
@@ -564,7 +564,7 @@ Chatter entries follow doc 20 §5's `ChatterDef` shape (`requires.beats:
 - `emote-wheel.component.spec.ts` (§11) — the keyboard loop with no pointer
   at all: arrows/Home/End move `aria-activedescendant` over the eight
   options, Enter plays the focused slot, Esc closes and plays nothing, and
-  an empty slot is labelled rather than silent.
+  an empty slot is labeled rather than silent.
 
 **e2e (deploy-time only, never in fleet jobs):** a two-context Playwright
 probe on the mp-probe recipe (memory: create party in A, join in B, wait
@@ -641,7 +641,7 @@ sixteen standard SpriteCollab emotions are near-universal (53–55/55:
 row's glyph — `PortraitLoaderService` already returns `null` rather than
 throwing for a missing manifest.
 
-**`emoji`.** Two flavours in one kind, because they are one thing to the
+**`emoji`.** Two flavors in one kind, because they are one thing to the
 player. A curated set of text glyphs, and the **nine** `Emote_*` particle
 sheets the dump actually carries — probed on the live CDN 2026-09-15:
 `Emote_Angry`, `Emote_Exclaim`, `Emote_Glowing`, `Emote_Happy`,
@@ -652,12 +652,12 @@ glyph is what the log line and the wheel slot read, so the emote is never
 mute on a surface that has no particle layer.
 
 The glyph bubble and the particle go up **together**, glyph first. The
-sheets are authored centred on the head and reach up to 26 px above it, so
+sheets are authored centered on the head and reach up to 26 px above it, so
 with the bubble sitting on the head (§3) they would overlap; instead
 `placeEmoteParticle` (`shared/lib/emote/emote-particle-placement.ts`) draws
-the particle **above the bubble**, still centred over the speaker, its centre
+the particle **above the bubble**, still centered over the speaker, its center
 `BALANCE.emoteParticleOverBubblePx` (12, the furthest any sheet draws below
-its centre) over the bubble's top edge — and **beside** it, level with the
+its center) over the bubble's top edge — and **beside** it, level with the
 bubble, only when above would put the particle's top off the camera's view
 (right side, or left when the right is off screen too). The owner's call,
 2026-09-29: "If the particle is appearing while a chat bubble appears, just
@@ -686,8 +686,8 @@ the wheel is a hold-and-release gesture over the world.
   arrangement is *presentation*; the reading order is slot 1→8 and a screen
   reader gets a list. Every slot has a name (`story.emote.<id>`) whether or
   not it is filled, and an empty slot says it is empty rather than being an
-  unlabelled hole.
-- **No colour-only meaning.** Owned/unowned in the picker is a word plus the
+  unlabeled hole.
+- **No color-only meaning.** Owned/unowned in the picker is a word plus the
   price, never a dim tint alone; the active slot is a ring *and* the
   `aria-activedescendant`.
 - **Reduced motion** (`--ui-motion-shift`, as §3) drops the fan-out tween and
@@ -755,7 +755,7 @@ collection wants.
 
 **The Wares counter** gains an eleventh tab, `Emotes` (`WaresCategory`), and
 it is not a daily roll — for the swatch shelf's reasons (`shop.config.ts`'s
-`swatchShelf`): the catalogue is the same for everyone, what varies is what
+`swatchShelf`): the catalog is the same for everyone, what varies is what
 you have bought, and a cosmetic you might have to wait a week for is a
 cosmetic you stop looking for. An owned row leaves the shelf, as the
 Watering Can does. Prices are `BALANCE.emotePrice.*`, three tiers, because
@@ -843,7 +843,7 @@ and gated on the Charter once T0 merges (say so in the PR).
 > `profile.settings.quickChatUnlocked` string still read (never written) so a
 > save from before the move keeps its phrases.
 
-**Touches (narrow, so it serialises only where it must):**
+**Touches (narrow, so it serializes only where it must):**
 `src/app/core/services/party/party-session.service.ts`,
 `src/app/core/services/chat/**`,
 `src/app/shared/components/overlays/chat/**`,

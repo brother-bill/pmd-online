@@ -1,7 +1,7 @@
 # Making the tree publishable — 2026-10-12
 
 Job: before `brother-bill/pmd-online` goes public, give the tree a README,
-licence and notices, and remove third-party guide text, the plaintext gate
+license and notices, and remove third-party guide text, the plaintext gate
 password and the owner's machine paths. History is left alone; a separate
 operator tool rewrites it.
 
@@ -34,31 +34,31 @@ operator tool rewrites it.
   failed on it. Also fixed: the two `docs/reference/restaurant-art/pipeline/*.patch`
   headers (`a/`/`b/` paths now), and one handoff that named the owner's
   memory folder.
-- **Licence files.** `LICENSE` (GPL-3.0 text from gnu.org), `NOTICE`,
+- **License files.** `LICENSE` (GPL-3.0 text from gnu.org), `NOTICE`,
   `THIRD_PARTY_NOTICES.md`, `README.md`, and `"license": "GPL-3.0-only"` in
   `package.json`. The `dungeon-mystery/README.md` now carries the GPL
   modification notice (§5a). The wiki's credits section names every guide
   author and dungeon-mystery, and cites `docs/faq/README.md` and
   `THIRD_PARTY_NOTICES.md` as its sources.
 
-## Licence inventory (read from each upstream, 2026-10-12)
+## License inventory (read from each upstream, 2026-10-12)
 
-| Upstream | Licence | How it is used |
+| Upstream | License | How it is used |
 |---|---|---|
 | EpicYoshiMaster/dungeon-mystery | GPL-3.0 | **Code**, vendored and modified (`shared/lib/dungeon-mystery/`) |
 | EpicYoshiMaster/pokemon-dungeoneer | GPL-3.0 | Thanked. No code is included |
 | UsernameFodder/pmdsky-debug, SkyTemple/dungeon-eos | GPL-3.0 | dungeon-mystery's own sources |
 | PMDCollab/SpriteCollab | CC BY-NC 4.0 | Sprites and portraits (CDN) |
 | audinowho/PMDODump | MIT (tooling) | Pipeline source |
-| audinowho/DumpAsset, PMDCollab/RawAsset | **No licence file** | World art, some SFX (CDN) |
+| audinowho/DumpAsset, PMDCollab/RawAsset | **No license file** | World art, some SFX (CDN) |
 | RogueCollab/RogueEssence, PMDCollab/PMDC | MIT | Not used. Only PMDO's assets are |
 | pkmn/ps, smogon/damage-calc, smogon/pokemon-showdown | MIT | npm |
 | Angular, NgRx, ngx-translate, Phaser, three, Trystero, Sentry | MIT | npm |
 | RxDB, RxJS, posthog-js | Apache-2.0 | npm |
-| Pixel Operator font (Jayvee Enaguas / HarvettFox96) | CC0 1.0 Universal; full licence in `public/fonts/LICENSE.txt` | **In the repo**, `public/fonts/`; replaced the FontStruct font on 2026-10-13 |
-| Soundtrack | Rights holders. No licence | CDN |
+| Pixel Operator font (Jayvee Enaguas / HarvettFox96) | CC0 1.0 Universal; full license in `public/fonts/LICENSE.txt` | **In the repo**, `public/fonts/`; replaced the FontStruct font on 2026-10-13 |
+| Soundtrack | Rights holders. No license | CDN |
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **GPL-3.0-only, not MIT.** The owner's rule: MIT, unless an upstream whose
   CODE we incorporate is copyleft. dungeon-mystery is GPL-3.0, and about 6.9k
@@ -66,7 +66,7 @@ operator tool rewrites it.
   "-or-later" because upstream names version 3 and does not say "or later".
 - The guides are **not** replaced with summaries. The generated tables are
   facts (rates, PP, learnsets) and stay. The 464 move descriptions read as
-  the original game's own text, so they stay too, labelled in
+  the original game's own text, so they stay too, labeled in
   THIRD_PARTY_NOTICES as the rights holders' and outside the GPL grant.
 - Code comments and design docs that cite `docs/faq/<file>:<line>` were left
   as they are. They now point at a local copy that `docs/faq/README.md`
@@ -81,14 +81,14 @@ operator tool rewrites it.
 The owner approved all six recommended approaches. This supersedes the
 prepare-and-park instruction; there is no repeated decision gate.
 
-### Behaviour (decided)
+### Behavior (decided)
 
 - Keep the production password gate and its digest unchanged. Do not prepare
   a removal or rotation diff. It remains a soft lock, not authentication.
 - Replace the FontStruct font with Pixel Operator and validate the actual
   font metrics and dialog/HUD layout before reporting the swap complete.
 - Retain credited PMDO art. Prepare the written clarification below; do not
-  describe the tooling's MIT licence as a blanket asset licence.
+  describe the tooling's MIT license as a blanket asset license.
 - Fix the asset pipeline's snapshot serialization so the next uploaded
   `meta/versions.lock.json` carries a repository-relative root. The operator
   performs the live CDN write.
@@ -192,7 +192,7 @@ There are no additional in-lane file edits to restore. Published app commits
 are retained. Merging the available `origin/main` (`c56e0f114`) conflicts in
 `THIRD_PARTY_NOTICES.md`; the merge was aborted because this job owns only
 this handoff and `src/password-gate.ts`. Resolve that conflict in a lane that
-owns the notices, retaining the researched DumpAsset licence qualification
+owns the notices, retaining the researched DumpAsset license qualification
 and main's newer per-category provenance.
 
 The font swap, asset preservation/removal, pipeline fix and notices edits

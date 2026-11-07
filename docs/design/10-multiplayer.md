@@ -410,7 +410,7 @@ host ordered the displaced player a free step they never asked for.
     every screen agrees, and nothing is decided anywhere but the host.
   - **Blocked, with no offer kept:** either player has no action left this
     round (the teammate already locked a different action, so the walk is a
-    wall); the two are not neighbours or not on one team (an arena); or
+    wall); the two are not neighbors or not on one team (an arena); or
     nobody is standing on the tile.
   - **An offer lapses** when the round turns over, when its maker steps or
     spends an action (any other action intent withdraws it), and when a

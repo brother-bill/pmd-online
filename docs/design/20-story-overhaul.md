@@ -94,7 +94,7 @@ Everything below addresses 2, 3 and 4. Doc 21 addresses 1.
 | §11 Cutscene grammar, six Keeper moods | **Keep** | Two-layer templating is how 104 bosses stay affordable. §3 changes what goes *in* the line tables, not the templates. |
 | §12 The Bidoof register | **Keep; extend with four rules** | See §3. The seven existing rules are correct and are not restated as replacements. |
 | §13 Partner & cast anchoring | **Keep, unchanged** | Already implemented and already correct. |
-| §14 Localisation rules | **Keep, non-negotiable** | Every line in this document is a `story.*` key. |
+| §14 Localization rules | **Keep, non-negotiable** | Every line in this document is a `story.*` key. |
 | §15–16 Audience, scope honesty | **Keep** | |
 
 > **Superseded 2026-11-03 by [doc 68](68-four-act-spine.md) (four-act spine,
@@ -173,7 +173,7 @@ are illustrative, keyed as `story.cast.<npc>.*`.
 | NPC | Station | Disposition | Wants | Dislikes | Register |
 |---|---|---|---|---|---|
 | **Ampharos** — guildmaster, Lampkeeper | `guild` | Slow, apologetic, immovable | The guild's founding ledger back out of storage. Kangaskhan says she hasn't got it. She has it. | **Persian**, who once called the lamp oath "an operating expense" and has never been forgiven | "…I'll get there. I'd rather be slow and right than quick and quoted." · "He says the lamps cost forty a month. He says it like it's a *number*. It's a **list**, Persian." |
-| **Kecleon (green)** — provisions | `shop` | Loud, cheerful, itemises grief | His brother to stop underselling Oran Berries by five Poké | His brother. Specifically. Daily. | "That'll be eighty! …Eighty. Not seventy-five. I don't care what he told you — he isn't *licensed* for berries." |
+| **Kecleon (green)** — provisions | `shop` | Loud, cheerful, itemizes grief | His brother to stop underselling Oran Berries by five Poké | His brother. Specifically. Daily. | "That'll be eighty! …Eighty. Not seventy-five. I don't care what he told you — he isn't *licensed* for berries." |
 | **Kecleon (purple)** — TMs | `tmshop` | Dry, precise, the family intellectual | To be asked a question he can't answer | "Berry populism" | "A TM is a *decision*. Nobody thinks about that. They think about berries." · "He's not wrong that I undersell. He's wrong that it's about him." |
 | **Kangaskhan** — storage | `storage` | Warm, absolute, professionally discreet | Nothing. She has everything. | Nobody — which the whole town finds faintly unnerving | "I keep things safe until they're remembered. Yours are on the third shelf." · *(asked about the ledger)* "Mm." |
 | **Persian** — banker | `bank` | Silken contempt, quietly competent | The guild solvent, and credit for it | Ampharos's entire lamp theology; Chansey's "creative" filing | "Interest is only the world remembering it lent you something. …Yes. I did think of that myself." |
@@ -355,7 +355,7 @@ Three rules fall out, and every proposal below obeys all three:
 |---|---|---|---|
 | **Rescue letters are wishes** (shipped) | A rescue is being remembered back onto your feet; the thank-you item is the guild's oldest tradition | **server** (rescue jobs) | Rescue tab is empty and says so in one authored line. Your own collapse resolves locally via abandon-or-resume — **never blocked** (doc 21 §6) |
 | **Witnessed scenes** | You heard the story from a friend first — which *is* the theme | **P2P**, host-anchored | Nothing changes. Your own game plays every scene at full length. Witnessing only ever adds a fast-forward *option* and a small RP bonus; it never substitutes for, skips, or spoils a scene you haven't reached. *Activates `PmdStoryRecord.witnessed`, declared and defaulted today but never written.* |
-| **The Well of Answers** | Arceus's sky of wells, made literal: the well murmurs what other answerers said at the lake | **server** — `GET pmd/well`, anonymised Vow answers + tallies | **Hardcoded default:** a fixed keyed set of ~20 authored "old echoes" — canon voices from before the player arrived. The well is never silent, never spins, never errors. |
+| **The Well of Answers** | Arceus's sky of wells, made literal: the well murmurs what other answerers said at the lake | **server** — `GET pmd/well`, anonymized Vow answers + tallies | **Hardcoded default:** a fixed keyed set of ~20 authored "old echoes" — canon voices from before the player arrived. The well is never silent, never spins, never errors. |
 | **The lantern wall** | The Lantern Festival, made multiplayer | **server** — `POST/GET pmd/lanterns`, **closed keyed vocabulary only** | You write your lantern; it is stored locally and queued for the next successful sync. The wall renders yours plus a fixed authored set of townsfolk lanterns. **The festival beat completes regardless** — it is a spine beat, so MP-2 applies at full force. |
 | **The chorus** | "The lamps stay lit because someone keeps them" — a world-wide cleared-dungeon tally feeds the square's lamp count | **server** — `GET pmd/chorus`, cosmetic only | Lamps render at their authored baseline. Purely visual; no gate, quest or beat reads it. |
 | **Threadlight** | Playing beside another answerer lets you walk a stretch of their road for the session | **P2P**, **session-scoped only** | Does not happen, and nothing is missing: every threadlight destination is reachable solo through its own gate. |
@@ -463,8 +463,8 @@ taking when it is free.
      seer, who *does* tell you, to Wobbuffet's professional disgust).
    - **Cameos** — a Keeper you have already freed, wandering through in a good
      mood. They behave completely differently outside their arena, which is a
-     free characterisation win and quietly rewards clearing things.
-   - **Travellers** — from regions you haven't reached, dropping a concrete
+     free characterization win and quietly rewards clearing things.
+   - **Travelers** — from regions you haven't reached, dropping a concrete
      detail about somewhere you can't yet go. This is how the world advertises
      doc 21's regions without a quest marker.
    - **Weekday regulars** — market day, when the Kecleon feud peaks; the day

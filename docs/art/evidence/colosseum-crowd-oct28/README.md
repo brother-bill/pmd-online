@@ -23,7 +23,7 @@ stays live the whole bout.
 
 **Read these as relative, not absolute.** The box that took them (the fleet
 box: WSL2, no GPU device, a 4-CPU cgroup) draws through SwiftShader, Chrome's
-software rasteriser. A full 2560 × 1440 frame costs it about 100 ms whatever
+software rasterizer. A full 2560 × 1440 frame costs it about 100 ms whatever
 is on screen, so neither build gets near 60 fps here, and run-to-run noise
 is ±10 ms. A 60 fps measurement needs a machine with a GPU. The probe takes
 a base URL, so it runs there unchanged.

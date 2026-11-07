@@ -85,7 +85,7 @@ record. The observed album-level credits are:
 | Quiz theme (`feature/personality-quiz/quiz-music.ogg`) | Artist: Arata Iiyoshi; composer field lists the five Explorers of Sky composers above | Encoder: Rat +_+ (Vorbis comments) |
 
 These are **file metadata claims**, not independently verified track-by-track
-composer assignments. The encoder tag is not relabelled as a ripper credit.
+composer assignments. The encoder tag is not relabeled as a ripper credit.
 The manually reviewed Ogg files retain their Vorbis comments in `manual.json`;
 the quiz has named credits, while the six menu/fanfare effects have no such tags.
 For the cursor and six menu/fanfare effects, `manual.json` records byte-identical
@@ -110,7 +110,7 @@ the pinned commit (by blob hash). Their sources, found 2026-10-13:
   production cue (the one in SpongeBob SquarePants). Its 50 ms loudness
   envelope correlates 0.957 with archive.org's copy (`tvtunes_19937`,
   150.9 s) over that copy's whole length at a 0.15 s offset; the best window
-  of an unrelated track scores 0.234. A production-library licence is
+  of an unrelated track scores 0.234. A production-library license is
   commercial, and naming the cue grants no rights.
 
 Retired the same day, by the owner's call to replace whatever had no
@@ -152,14 +152,14 @@ credited reuse in other noncommercial projects, without contacting each
 contributor again. His asset-specific distinctions are:
 
 - **Audino's map graphics and other setpieces:** CC-BY-NC. The reply does not
-  identify a licence version or assign him authorship of every pipeline file.
+  identify a license version or assign him authorship of every pipeline file.
 - **Custom sprites and portraits:** CC-BY-NC, with the specific contributor
   credits maintained by [SpriteCollab](https://github.com/PMDCollab/SpriteCollab).
   Preserve the pinned per-variant credit evidence described above; the
   project's maintainer is not a substitute for the credited artists.
 - **SilverDeoxys563's trap, storage-box and custom-berry graphics:** Audino
   reports prior permission for broad credited project use. Record that
-  permission and the contributor; do not invent a Creative Commons licence
+  permission and the contributor; do not invent a Creative Commons license
   for these assets.
 
 This resolves the request for clarification about credited noncommercial
@@ -182,11 +182,11 @@ pixel-identical to a live `feature/district/` painting (served from that key,
 not uploaded twice). Who made each capture is unknown, and the album is
 evidence of where this copy came from, not of authorship.
 
-No reuse licence has been established for these original-game captures.
+No reuse license has been established for these original-game captures.
 Audino's clarification about PMDO-original graphics does not cover them.
 Their release treatment remains the owner's recorded decision under ticket
 #2026; this inventory records provenance and does not grant reuse rights.
-How the files were normalised (letterbox trims, palette expansion, nothing else) is in
+How the files were normalized (letterbox trims, palette expansion, nothing else) is in
 [`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
 
 ## Generated art
@@ -208,10 +208,10 @@ third-party work, and the records below are the project's own.
 | Materials and tools (`item/Mat_*`, `item/Tool_*`) | 19 + 16 | PixelLab | `item-registry.ts` (the crafting-materials header) |
 | Mega stones, evolution items, TM discs, café dishes | 47 + 27 + 16 + 11 | PixelLab | commit 0f37de37 ("Wire the PixelLab item icons") |
 | Rank badges | 6 | PixelLab, 16x16 | `rank.config.ts` (the `RankBadge` doc) |
-| Café furniture, kitchen stations and stove (`Stove_Iron.4`) | 20 + 1 | "imagegen". The README names no model, and doc 42's café prompts are each labelled "RD Plus" (Retro Diffusion). The two records disagree and neither names the model actually run | `docs/reference/restaurant-art/README.md`; `source/` keeps the originals |
+| Café furniture, kitchen stations and stove (`Stove_Iron.4`) | 20 + 1 | "imagegen". The README names no model, and doc 42's café prompts are each labeled "RD Plus" (Retro Diffusion). The two records disagree and neither names the model actually run | `docs/reference/restaurant-art/README.md`; `source/` keeps the originals |
 | Café facade (`feature/district/restaurant-facade.png`) | 1 | "Operator-generated", tool not recorded | `manual.json` |
-| Colosseum building (`feature/district/colosseum-facade.png`) | 1 | PixelLab `create_image_pro`, north-v3's Voltorb dome and tree hut as the style reference, quantised to 31 colours by script | `manual.json`; `pokemon-assets/custom/wip/colosseum-building/` |
-| Pokémon Square native-density pair (`feature/hub-world/square-v2.png`, `square-v2-above.png`) and its animated lamp post and flower bed (`feature/hub-world/decor/`) | 2 + 2 | PixelLab Pro Flash `edit-image-pro-flash` (text method, palette correction off), 35 tiles over a 1.5× nearest enlargement of `5327.png`, stitched and quantised by script; decor bases `create-object-pro-flash`, frames `animate-image`. The cloud-shadow mask and the decor manifest beside them are script-drawn and hand-written, not generated | `manual.json` (hashes, 2026-10-20 batch record in `pokemon-assets/custom/maps/square-v2-20261020/batch-record.json`); published 2026-10-21 behind the `?dev` Settings toggle (#2215) |
+| Colosseum building (`feature/district/colosseum-facade.png`) | 1 | PixelLab `create_image_pro`, north-v3's Voltorb dome and tree hut as the style reference, quantized to 31 colors by script | `manual.json`; `pokemon-assets/custom/wip/colosseum-building/` |
+| Pokémon Square native-density pair (`feature/hub-world/square-v2.png`, `square-v2-above.png`) and its animated lamp post and flower bed (`feature/hub-world/decor/`) | 2 + 2 | PixelLab Pro Flash `edit-image-pro-flash` (text method, palette correction off), 35 tiles over a 1.5× nearest enlargement of `5327.png`, stitched and quantized by script; decor bases `create-object-pro-flash`, frames `animate-image`. The cloud-shadow mask and the decor manifest beside them are script-drawn and hand-written, not generated | `manual.json` (hashes, 2026-10-20 batch record in `pokemon-assets/custom/maps/square-v2-20261020/batch-record.json`); published 2026-10-21 behind the `?dev` Settings toggle (#2215) |
 | Camp 3D models: house, well, stump table, barrel, campfire ring (2026-11-04) | 5 | Tripo3D: `image_to_image` (seedream_v5) redraw of a crop of the owner's camp concepts, then `image_to_3d` v3.1 (geometry detailed, texture v3.5 detailed, delight on); tiers by the slice's `tools/tiers.mjs` | `manual.json` (task ids per row); the pilot branch's `docs/art/camp-3d-tripo-pilot/README.md` |
 | Mudkip's starter tent model (`models/house_tent_mudkip`) | 1 | Tripo3D, as above, from the tent's own PixelLab sprite with `camp_golden.jpg` as the style reference (65 credits); tiers by `models:tiers derive --textures webp` | `manual.json` |
 
@@ -247,7 +247,7 @@ row: `"kind": "model"`, `path` exactly the registry row's `models/<id>.glb`,
 `provenance` filled the way an `art` row's are. `model-registry.spec.ts`
 fails a shipped row with no such record, and a `model` record that names no
 registry row. Record in `provenance` how the model was made (the tool and
-its version, or "modelled by hand"), what it was modelled from (a sprite, a
+its version, or "modeled by hand"), what it was modeled from (a sprite, a
 painting, a reference sheet) and whether it is Draco-compressed. Credit the
 reference's own artists too: a model of a SpriteCollab Pokémon or a PMDO
 object keeps that source's terms, as a repaint does. A generated model also
@@ -271,8 +271,8 @@ tier's file.
 | Pokémon Square v3: `feature/hub-world/square-v3.png`, `feature/hub-world/square-v3-above.png`, `feature/hub-world/square-v3-decor.json` | **Staged, not published** (2026-10-21, owner-approved concept style A). Composed by script from PixelLab `create_topdown_tileset` Wang tilesets and `create_map_object` buildings and props; the decor manifest is script-written and reuses the published v2 lamp and flower sheets and cloud shadow. Replaces v2 behind the `?dev` Settings toggle once uploaded. | Recorded: prompts, job ids, per-file hashes and generations in `pokemon-assets/custom/maps/square-v3-20261021/batch-record.json`. Still open: upload date, `manual.json` rows; no individual artist credit exists for generator output, so `missingRoles` keeps `artist` and `editor`. |
 
 The source PNGs were downloaded and measured on 2026-10-14; doc 42 records
-hashes, dimensions, colour counts and block-uniformity evidence. The square
-is not a simple 2× nearest-neighbour enlargement on those measurements.
+hashes, dimensions, color counts and block-uniformity evidence. The square
+is not a simple 2× nearest-neighbor enlargement on those measurements.
 Resizing it to 1416×1056 alone would not create new native art. Keep the
 original game's provenance and the PMDO reference provenance distinct from
 any subsequently established redraw credit. The published pair is in

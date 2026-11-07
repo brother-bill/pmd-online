@@ -22,7 +22,7 @@ frame when the art exists: see §9 W2 "Loading".
 and the twelve emblems — are in the repo at
 [`docs/reference/world-map-art/`](../reference/world-map-art/README.md), under
 `feature/world-map/`, at exactly the keys `world-map.config.ts` names. They
-pass the package's 92 checks (sizes, ≤64/≤32 Object-palette colours, binary
+pass the package's 92 checks (sizes, ≤64/≤32 Object-palette colors, binary
 alpha, no matte, aligned idle pairs, three distinct silhouettes, stems ==
 `WORLD_MAP_EMBLEM_KEYS`). **The CDN still has none of them**, so the shipped
 game still draws the W1 placeholders until the owner runs the upload in that
@@ -37,7 +37,7 @@ eight §2.4 items), `WorldMapOverlayComponent` in `.overlay-wrapper`,
 below, each noted where it applies: the Pit sits at (138, 897), the Pit and
 Raid nodes appear only once `tiny-woods` is cleared (when their rows did),
 and the `?debug` flat-list escape hatch of §7.1 was not added — the flat list
-is still the component's behaviour with no `regionId`, but nothing in the
+is still the component's behavior with no `regionId`, but nothing in the
 shipped game opens it that way.
 
 _Revised 2026-09-22 after merging `origin/main`, which landed
@@ -50,7 +50,7 @@ card out of the southern band it was covering._
 
 Owner brief: *"make the game feel a lot nicer to progress through"* — replace
 the dungeon gate's list with a world map: scenery, one node per region, paths
-between connected nodes, greyed-out nodes for locked regions; selecting a node
+between connected nodes, grayed-out nodes for locked regions; selecting a node
 opens that region's list.
 
 Companion reading: [doc 21 §2](21-progression-web.md) (regions, threads,
@@ -69,7 +69,7 @@ thing you are reading" is the wrong answer), [doc 31 §3](31-decoration-objects.
 
 The ten regions in `regions.config.ts:133` already carry everything a map
 needs — a travel gate that says which region leads to which, a tier band, a
-name and a traveller's rumour — and the gate renders them as ten header rows
+name and a traveler's rumor — and the gate renders them as ten header rows
 at the top of a 104-entry scroll. This replaces that top level with a
 **painted continent, fitted into the 1920×1080 design space**: twelve nodes
 (ten regions plus the Pit and the weekly Raid), a dotted road drawn between
@@ -96,7 +96,7 @@ one CDK dialog, one flat `GateRow[]` (`:932`) windowed by
 | then | ten `GroupRow`s of `kind: 'region'` (`:959`), each expanded or folded |
 | under each | its spine dungeons, then one `GroupRow` of `kind: 'route'` per thread (`:985`), then that thread's dungeons |
 
-A shut region keeps its row, its rumour and its reason — doc 21 §2.2's "the
+A shut region keeps its row, its rumor and its reason — doc 21 §2.2's "the
 player can see there is a *there*". A shut region is **not** disabled: it is a
 button that folds and unfolds, and the component says why in so many words
 (`:519` — *"dimming an enabled control is a lie about its state"*). All of
@@ -193,9 +193,9 @@ there. Edges are **derived**, not authored — `worldMapEdges()` walks
 2. `worldMapEdges()` over the shipped config equals the §2.1 table — so
    re-gating a region turns the spec red and the layout gets revisited;
 3. the graph is connected and rooted at `the-hometown-wilds`;
-4. no two node centres are closer than `WORLD_MAP.minNodeGap` (189 design px,
+4. no two node centers are closer than `WORLD_MAP.minNodeGap` (189 design px,
    §3.3), so a coordinate edit cannot silently overlap two hit boxes;
-5. every node's centre, plus its 120 px hit box, is inside 1920×1080;
+5. every node's center, plus its 120 px hit box, is inside 1920×1080;
 6. every `emblemKey` has an entry in the art table and vice versa;
 7. no node's hit box — nor its label box, on the side the table declares —
    intersects `WORLD_MAP.cardRect` (§3.3a);
@@ -300,7 +300,7 @@ fit.
 
 ### 3.3 The node table
 
-Design-space centres, all multiples of 3 so each lands on a whole source
+Design-space centers, all multiples of 3 so each lands on a whole source
 pixel at ×3 (§4.1). `label: above` is the rule for any node below y = 880,
 which is what keeps the two southern nodes' text off the bottom edge.
 
@@ -309,7 +309,7 @@ which is what keeps the two southern nodes' text off the bottom edge.
 | 0 | Pit | 138, 897 | 46, 299 | above | a shaft in the hillside west of town |
 | 1 | Raid | 300, 999 | 100, 333 | above | a star over the southern sea |
 | 2 | The Hometown Wilds | 420, 816 | 140, 272 | below | pine woods and low crags |
-| 3 | The Sealed Coast | 639, 945 | 213, 315 | above | grey shore, a sealed door in the cliff |
+| 3 | The Sealed Coast | 639, 945 | 213, 315 | above | gray shore, a sealed door in the cliff |
 | 4 | The Spine of the Sky | 891, 780 | 297, 260 | below | a ridge with weather *beneath* it |
 | 5 | The Riven Hours | 1119, 906 | 373, 302 | above | a plateau cracked into offset slabs |
 | 6 | The Northern Reach | 1425, 735 | 475, 245 | **above** | snowfield past a shifted boulder |
@@ -319,7 +319,7 @@ which is what keeps the two southern nodes' text off the bottom edge.
 | 10 | The Hollow Crown | 729, 300 | 243, 100 | below | a ring of pillars facing inward |
 | 11 | The World's Edge | 399, 189 | 133, 63 | below | the painting stops — unpainted void |
 
-Closest pair is Pit↔Raid at 191 design px; every other neighbour is ≥ 218.
+Closest pair is Pit↔Raid at 191 design px; every other neighbor is ≥ 218.
 No two road segments cross. (The first draft put the Pit at (141, 900),
 which is 187 px from the Raid — under the 189 the spec asserts. Found by
 that spec, item 4, and moved one source pixel up and left.)
@@ -339,7 +339,7 @@ solves the same problem, and the difference is worth stating because the
 popout's reasoning is what rules out the obvious alternative.
 
 Doc 29 §6e settled it for a grid: a card **beside** a cell is where the next
-cell is, "because every neighbour of a cell in a grid is another cell", so
+cell is, "because every neighbor of a cell in a grid is another cell", so
 the card leaves the cells entirely and anchors under the union of their
 rects — the empty band a grid always leaves at the bottom of its container.
 A map has no such band. Nodes are spread over the whole canvas on purpose;
@@ -454,7 +454,7 @@ Contents, top to bottom:
   at the source coordinates of §3.3. The south and south-east are open water;
   the north-west corner past the World's Edge fades to unpainted void (a flat
   `#0b0d1a`), which is the one place the art gets to say something the words
-  cannot. *(As delivered, W2: `#181818`, the nearest Object-palette colour —
+  cannot. *(As delivered, W2: `#181818`, the nearest Object-palette color —
   the brief kept the painting Object-only — and the CSS placeholder keeps
   `#0b0d1a`.)*
 
@@ -462,26 +462,26 @@ Rules, from doc 31 §3's sheet spec, adapted for a painting:
 
 | | |
 |---|---|
-| Palette | ≤ 64 colours, PMDO palette family; the eight region terrains must be distinguishable **in greyscale** (SC 1.4.1 — the node states are carried by shape and words, but the *scenery* should not need colour either) |
+| Palette | ≤ 64 colors, PMDO palette family; the eight region terrains must be distinguishable **in grayscale** (SC 1.4.1 — the node states are carried by shape and words, but the *scenery* should not need color either) |
 | Light | top-left, consistently, across the whole canvas |
-| Outline | the painting has no global outline; **props and emblems** drawn on it keep doc 31's 1 px grey-purple outline |
-| Shadow | soft grey ground shadow baked under every raised landform |
+| Outline | the painting has no global outline; **props and emblems** drawn on it keep doc 31's 1 px gray-purple outline |
+| Shadow | soft gray ground shadow baked under every raised landform |
 | Seams | none — this is one image, not tiles |
 | Text | **none**. Every word on this screen is DOM text in the chrome layer, so it is translatable and resizable |
 
 ### 4.3 The node marker — frame + emblem
 
-A node is two sprites, drawn centred on the node's source coordinate:
+A node is two sprites, drawn centered on the node's source coordinate:
 
 - **`feature/world-map/node-frame.png`** — 240×40, a horizontal strip of six
   40×40 frames: `locked·a`, `locked·b`, `open·a`, `open·b`, `cleared·a`,
   `cleared·b`. Two frames per state, cycled at 4 fps for a gentle idle;
   reduced motion pins frame `a`. The three states must differ in **silhouette**,
-  not just in colour:
+  not just in color:
 
   | State | Silhouette |
   |---|---|
-  | locked | a squat grey **cairn** with a padlock notch cut into it |
+  | locked | a squat gray **cairn** with a padlock notch cut into it |
   | open | a round **signpost ring**, wood and brass, standing proud |
   | cleared | the same ring with a **star** set into its top arc |
 
@@ -503,11 +503,11 @@ A node is two sprites, drawn centred on the node's source coordinate:
   | `pit.png` | a dark shaft mouth with a descending stair |
   | `raid.png` | a four-point star with a tail |
 
-  A **locked** node draws its emblem as a flat silhouette in the cairn's grey
+  A **locked** node draws its emblem as a flat silhouette in the cairn's gray
   — one sprite, one filter, no second art file.
 
 - **`feature/world-map/marker-party.png`** — 24×32, two frames (a small
-  standing flag with the team's colours, gently waving). Optional, phase W3.
+  standing flag with the team's colors, gently waving). Optional, phase W3.
 
 ### 4.4 Animated strips — optional, and the map works without them
 
@@ -534,7 +534,7 @@ it, so the overlay checks the image loaded and simply does not mount the
 ### 4.5 The roads are **not** painted
 
 Painting the roads would freeze their state. They are an **SVG layer** in the
-art layer, one `<path>` per derived edge, drawn between node centres with a
+art layer, one `<path>` per derived edge, drawn between node centers with a
 mid-point control so the road curves rather than ruling a line.
 
 To keep them from looking like vector art dropped on pixel art:
@@ -545,10 +545,10 @@ idiom PMD's own sky map uses.
 | Edge state | Stroke |
 |---|---|
 | both ends arrived | solid gold pips, full opacity |
-| target shut | grey pips at 45%, and half the pip length |
-| the **next** road (from the furthest arrived node to the first shut one) | gold pips with a 2 s travelling highlight; static and brighter under reduced motion |
+| target shut | gray pips at 45%, and half the pip length |
+| the **next** road (from the furthest arrived node to the first shut one) | gold pips with a 2 s traveling highlight; static and brighter under reduced motion |
 
-The spur to a thread pip is the same stroke at half width, always grey, never
+The spur to a thread pip is the same stroke at half width, always gray, never
 highlighted — it is decoration and must not read as a route.
 
 `aria-hidden="true"` on the whole SVG: every edge it draws is also stated in
@@ -559,7 +559,7 @@ geometry would be noise.
 
 | | |
 |---|---|
-| `backdrop.png` 640×360, ≤64 colours | ~90 KB |
+| `backdrop.png` 640×360, ≤64 colors | ~90 KB |
 | `sea.png` 276×480 | ~60 KB |
 | `sky.png` 640×336 | ~45 KB |
 | `node-frame.png` 240×40 | ~4 KB |
@@ -580,7 +580,7 @@ reaches the gate.
 
 ## §5 Node states
 
-Four visual states, and **none of them is carried by colour alone** (SC 1.4.1)
+Four visual states, and **none of them is carried by color alone** (SC 1.4.1)
 — each is a different silhouette, and each is also a word in the card.
 
 ```
@@ -591,11 +591,11 @@ Four visual states, and **none of them is carried by colour alone** (SC 1.4.1)
    │  █ ▓▓▓ █  │            │  │ ▜▓▛ │  │            │  │ ▜▓▛ │  │          │  │ ▜▓▛ │  │
    │  ███████  │            │  ╰──┬──╯  │            │  ╰──┬──╯  │          │  ╰──┬──╯  │
    └───────────┘            └───────────┘            └───────────┘          └───────────┘
-   grey cairn,              brass ring,              ring + star            ring + party flag
-   padlock notch,           emblem in colour         in the top arc         (marker-party)
+   gray cairn,              brass ring,              ring + star            ring + party flag
+   padlock notch,           emblem in color          in the top arc         (marker-party)
    emblem as silhouette
         ·····                    ─────                    ─────                  ─────
-   road in, dotted grey     road in, gold            road in, gold          the highlighted
+   road in, dotted gray     road in, gold            road in, gold          the highlighted
                                                                             road leads on
 
    FOCUS (any state): a 6 px --pmd-gold ring drawn 3 px inside the hit box —
@@ -604,7 +604,7 @@ Four visual states, and **none of them is carried by colour alone** (SC 1.4.1)
 ```
 
 - **Shut** is still a **button and still enabled.** Activating it opens that
-  region's list, which is where its rumour and its per-dungeon reasons live.
+  region's list, which is where its rumor and its per-dungeon reasons live.
   This follows the shipped rule verbatim
   (`dungeon-select-dialog.component.ts:519`): a shut *region* is fully
   actionable, so it is not dimmed and it is not `aria-disabled`. Only its
@@ -667,7 +667,7 @@ ambiguous and "up and to the right" never has to be resolved. A 2D nav model
 over a 1D graph would invent choices the data does not contain — and it is
 precisely the third roving model doc 29 §7a exists to prevent. If the graph
 ever forks (§11 Q1), the honest upgrade is `@angular/aria`'s grid, not a
-bespoke nearest-neighbour walk.
+bespoke nearest-neighbor walk.
 
 ### 6.2 The bindings
 
@@ -699,7 +699,7 @@ There is **no pan and no pinch.** The map is one screen by construction; a
 pan would break the fixed correspondence between a hit box and the emblem
 under it, and there is nothing off-screen to pan to.
 
-Hit boxes are **120 × 120 design px**, centred on the node, never closer than
+Hit boxes are **120 × 120 design px**, centered on the node, never closer than
 189 design px apart — the emblem's own size and the layout's own minimum gap,
 so the target and the art cannot drift apart.
 
@@ -723,7 +723,7 @@ gap    = containerW × 0.0984
 
 SC 2.5.8 asks 24 × 24 CSS px, and the node meets it outright on any
 container at least **384 px** wide. Below that it is carried by the same
-criterion's **spacing exception**: a 24 px circle centred on each node
+criterion's **spacing exception**: a 24 px circle centered on each node
 intersects no other node's circle for as long as the gap exceeds 24 px,
 which holds down to a 244 px container — comfortably under the 320 px the
 app supports at all. So the map passes at every size, by the criterion
@@ -777,7 +777,7 @@ inside it — and it is the reason §3.1 accepts the overlay having to defer its
 own keydown.
 
 It arrives from the **side away from the node**, so the node you just pressed
-stays visible: a node left of centre slides the panel in from the right, and
+stays visible: a node left of center slides the panel in from the right, and
 vice versa. One `panelClass` (`pmd-dialog-pane--dock-left` / `--dock-right`)
 sets the CDK position and a 160 ms `translateX` + fade; under reduced motion
 it is the fade alone. The map behind it dims to 55% and the chosen node keeps
@@ -838,7 +838,7 @@ change this ticket did not make.
 
 This section is doc 21 §4.3's last bullet — *"Region map: every region
 reachable by keyboard and gamepad; locked regions expose their state as text,
-not as a dimmed colour"* — made specific.
+not as a dimmed color"* — made specific.
 
 - **Names.** Each node is a `<button>` whose accessible name is its visible
   short label **plus a visually-hidden completion**, so a screen reader hears
@@ -853,9 +853,9 @@ not as a dimmed colour"* — made specific.
   mistake the dungeon row's comment at `:204` already names.
 - **The card is not a live region.** It is a visual duplicate of the focused
   button's name. Announcing it as well would say everything twice.
-- **State is never colour alone.** Four distinct silhouettes (§5), plus the
-  band word ("Region" / "Rumour", already keyed) in the card, plus the roads'
-  dash length differing with their state as well as their colour.
+- **State is never color alone.** Four distinct silhouettes (§5), plus the
+  band word ("Region" / "Rumor", already keyed) in the card, plus the roads'
+  dash length differing with their state as well as their color.
 - **Contrast.** Labels are white on a painted backdrop, so each sits on an
   opaque `--hud-panel-bg` plate with 6 px of padding — the contrast is then a
   property of the plate, not of whatever the painter put under it, and it is
@@ -870,7 +870,7 @@ not as a dimmed colour"* — made specific.
   not prose.
 - **Reduced motion (2.3.3).** `prefers-reduced-motion: reduce` pins both
   animated strips to frame 0, stops the node idle cycle, replaces the
-  travelling road highlight with a static brighter stroke, and turns the
+  traveling road highlight with a static brighter stroke, and turns the
   panel's slide into a fade. Nothing is *only* conveyed by motion: the "next
   road" is also the one leaving the node the party marker stands on.
 - **Reflow (1.4.10).** The stage fits rather than crops, so there is no
@@ -933,14 +933,14 @@ publication is outstanding.**
   art was therefore **authored procedurally** in-repo: a seeded Node painter
   renders one heightmap in the game's 3/4 oblique view and dresses it with
   outlined props, and pixel routines draw the frames and emblems. Every
-  colour is from the 614-colour Object palette rebuilt from the CDN's 89
+  color is from the 614-color Object palette rebuilt from the CDN's 89
   dump sheets. `finish.mjs` re-implements pixelize's palette and hard-alpha
   pass; it changes 0 px because the sources are authored in palette. The
   real `pixelize.py` has **not** been run over these files.
 - *Where.* `docs/reference/world-map-art/`: `feature/world-map/` (the 14
   runtime PNGs), `source/` (pre-finish renders plus revision snapshots),
   `pipeline/` (scripts, palette, `verify-report.json`), `previews/`
-  (native, ×3, greyscale, annotated over live config geometry, marker
+  (native, ×3, grayscale, annotated over live config geometry, marker
   sheets), `PROMPTS.md` (doc 42-format briefs with landing coordinates,
   references, revisions). One command, `node pipeline/build.mjs`, rebuilds
   everything byte-identically.
@@ -975,7 +975,7 @@ draws ONE picture (`WorldMapArtView` in the overlay):
 ### W3 — motion and polish
 
 - `sea.png` and `sky.png` strips (§4.4).
-- The travelling highlight on the next road.
+- The traveling highlight on the next road.
 - `marker-party.png` on the current node.
 - The panel's dock-side slide (§7.2).
 
@@ -997,7 +997,7 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 
 | # | File | Size | Notes |
 |---|---|---|---|
-| 1 | `backdrop.png` | 640×360 | one painting, ≤64 colours, §4.2's terrain at §3.3's source coordinates |
+| 1 | `backdrop.png` | 640×360 | one painting, ≤64 colors, §4.2's terrain at §3.3's source coordinates |
 | 2 | `node-frame.png` | 240×40 | 6 frames: locked/open/cleared × 2 |
 | 3–14 | `emblem/<12 ids>.png` | 32×32 | the table in §4.3 |
 | 15 | `sea.png` | 276×480 | 8-frame vertical stack, W3 |
@@ -1005,7 +1005,7 @@ Operator-side, in `~/pokemon-assets`; `feature/` is hand-managed, so this is
 | 17 | `marker-party.png` | 24×32 | 2 frames, W3, optional |
 
 Judge at game scale before uploading: `serve-staging.sh` + `?assets=http://localhost:8788`
-puts them in the running game at ×3, which is the only size the judgement
+puts them in the running game at ×3, which is the only size the judgment
 means anything at.
 
 *Rows 1–14 now exist as a committed package — see W2 above; rows 15–17
@@ -1014,7 +1014,7 @@ remain unmade (W3).*
 **These seventeen files are a list, not yet a work order.** Doc 42 (written
 the same day, independently) is what a work order looks like once the design
 is agreed: §2 there fixes the prompt format — one ready-to-paste block per
-asset, with the grid, the footprint, the colour family and the one sentence
+asset, with the grid, the footprint, the color family and the one sentence
 of subject — and §9 the land-it order. Turning this table into that is a
 W2 task and should reuse doc 42's format verbatim rather than inventing a
 second one; the one thing doc 42's furniture rows do not have to say, and
@@ -1082,7 +1082,7 @@ which is exactly why W1 ships without it.
 
 **Q3 — short names on the map: ten new i18n keys, or no labels at all?**
 "The Spine of the Sky" at the map's label size is ~330 design px wide and
-collides with its neighbours; the nodes are 189–360 px apart. So either the
+collides with its neighbors; the nodes are 189–360 px apart. So either the
 map gets a `dungeon_select.region.<id>.short` key per region (ten keys × three
 packs — Hometown, Sealed Coast, Sky Spine, Riven Hours, North Reach, Lanterns,
 Riftfall, Sunless Span, Hollow Crown, World's Edge), or the nodes carry

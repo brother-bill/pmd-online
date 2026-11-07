@@ -223,12 +223,12 @@ an emitter or mutable renderer collection through diagnostics.
    required. Renderer tests should cover visit invalidation, suspension during
    loading, allocation failure, copied diagnostics and repeated destruction.
 
-## Colour-mask proposal/export tool
+## Color-mask proposal/export tool
 
 The optional authoring helper is pure (`district/ambience/authoring/water-proposal.ts`):
 `proposeWater(slug, PixelBuffer, options)` accepts native RGBA pixels from an
 already-loaded painting or CORS canvas. It reuses `extractWaterMask`'s HSL
-threshold, four-neighbour connectivity, minimum component area and erosion.
+threshold, four-neighbor connectivity, minimum component area and erosion.
 Pixel edges become open polygons with holes; bounding rectangles never become
 water. Ring order and generated `water-1`, `water-2`, … ids are deterministic for
 identical input/options. Assign meaningful stable ids before shipping.
@@ -245,7 +245,7 @@ It adds no runtime water/biome budget or gameplay RNG stream.
    The API reads the active zone's original loaded painting through a canvas,
    before lighting, camera zoom, CSS magnification or DPR. If CORS permission is
    missing or pixels cannot be read, it returns an issue and no proposal.
-2. Tune the colour window in the console. The values below are an illustrative
+2. Tune the color window in the console. The values below are an illustrative
    starting window, not an automatic water classification:
 
    ```js
@@ -288,7 +288,7 @@ It adds no runtime water/biome budget or gameplay RNG stream.
 5. Proposals default to `kind: "still"`. Classify flowing reaches with a nonzero
    direction vector and native-pixel speed; classify falls with explicit height
    and a hand-authored foot-band polygon. Keep the foot band inside the reach
-   and away from every hole. Assign shore foam and spray deliberately. The colour
+   and away from every hole. Assign shore foam and spray deliberately. The color
    helper cannot infer direction, speed, height, foot bands or white fall edges.
 6. Copy/export `JSON.stringify(result.proposal, null, 2)` from the console (browser
    DevTools `copy(...)` can copy it), edit the authored data, and save it manually

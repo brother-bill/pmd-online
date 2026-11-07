@@ -30,8 +30,8 @@ The owner downloaded 70 PNGs from an imgur album into the inbox, as
 They are GBA-resolution captures, mostly 456–552 × 240–496 px, some 8-bit
 palette and some RGBA. Index 58 is the album's section-header card, which
 is not art, and the pipeline drops it. Two names were cleaned in the
-catalogue ("ooooh it glowssss" → Seafloor Cave (glowing); "My. Thunder" →
-Mt. Thunder). Licence status: none. See `THIRD_PARTY_NOTICES.md` and the
+catalog ("ooooh it glowssss" → Seafloor Cave (glowing); "My. Thunder" →
+Mt. Thunder). License status: none. See `THIRD_PARTY_NOTICES.md` and the
 release-blockers ticket #2026.
 
 The inbox is untrusted downloads. The pipeline reads `catalogue.json` as JSON
@@ -42,8 +42,8 @@ shells out to anything in that directory.
 
 | File | What |
 |---|---|
-| `zone_paintings.py` | `inspect` (edge report, writes nothing) and `build` (normalise, dedupe, stage, manifest, report, contact sheet). The module docstring is the spec |
-| `pngio.py` | PNG decode (every colour type, 1/2/4/8-bit, tRNS, Adam7) and a deterministic 8-bit RGBA encoder. Cross-checked against ImageMagick on 16 variants of the live district paintings |
+| `zone_paintings.py` | `inspect` (edge report, writes nothing) and `build` (normalize, dedupe, stage, manifest, report, contact sheet). The module docstring is the spec |
+| `pngio.py` | PNG decode (every color type, 1/2/4/8-bit, tRNS, Adam7) and a deterministic 8-bit RGBA encoder. Cross-checked against ImageMagick on 16 variants of the live district paintings |
 | `sheetfont.py` | 5×7 bitmap font for the contact-sheet labels |
 | `crops.json` | Reviewed crops for GBA UI bars, by slug. Two reviewed outer-border crops; no UI bars |
 | `test_zone_paintings.py` | 17 tests on a synthetic 70-entry inbox of the real shape |
@@ -126,9 +126,9 @@ the manifest's legacy type export is a compatibility alias.
 The original manifest `source` field remains the capture id. Optional
 `sourceGame` (`rescue-team` or `explorers`), `sourceId`, `placeId`, `tags`,
 `frames` and `nameKey` add source-independent metadata without changing existing
-painting bytes, catalogue fields, hashes or CDN keys. The runtime parser checks
+painting bytes, catalog fields, hashes or CDN keys. The runtime parser checks
 these fields before consumers see them. Missing metadata is lifted from the
-Rescue Team catalogue; a missing recorded source id stays null. A row is
+Rescue Team catalog; a missing recorded source id stays null. A row is
 presentable only with a nonblank translated `nameKey`.
 
 Reproduce the current table without writing files:

@@ -28,17 +28,17 @@ down through `ia`. Full shared-session and run UI are deliberately ticketed;
 the slice does not create a second rules implementation or persist preview
 results.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Two doors stay.** The left/original door is the predictable 2D path and
-  accessible fallback. The right door is labelled “3D door”. Both ultimately
+  accessible fallback. The right door is labeled “3D door”. Both ultimately
   deal into the same restaurant session and save. This makes the experiment
   discoverable without replacing a mature view.
 - **The view is an interior orbit, not first person.** The chef remains visible
   and the room reads as a board. It preserves the social legibility of doc 45
   and reuses the lake's pleasant camera language.
 - **Left stick/WASD moves; right stick/drag orbits.** Triggers or Q/E zoom and
-  R/C or the visible button recentres. The cooking verbs stay `move`,
+  R/C or the visible button recenters. The cooking verbs stay `move`,
   `interact`, and `work`; the renderer never invents camera-relative kitchen
   intents. Touch has four discrete movement buttons plus a large interact
   button, so no action requires dragging (WCAG 2.5.7).
@@ -211,9 +211,9 @@ The 2D door remains a complete equivalent, never an “easy mode”. The 3D
 canvas is keyboard-focusable and has a stable scene description that names
 lighting and carried state. Pick-up/put-down changes are announced through a
 polite live region. Every visible control is a native button with an
-internationalised name; focus has a high-contrast visible ring. Keyboard,
+internationalized name; focus has a high-contrast visible ring. Keyboard,
 gamepad and touch expose all kitchen and camera actions. Information is not
-colour-only: held state is in the accessible name and live text. The night
+color-only: held state is in the accessible name and live text. The night
 palette keeps controls outside the canvas at AA contrast. Reduced motion
 snaps the orbit goal and suppresses automatic motion.
 
@@ -227,7 +227,7 @@ snaps the orbit goal and suppresses automatic motion.
 | C3D-4 | All stations, vessels, held items, orders and work progress; station-art decals and textured boxes | C3D-1 |
 | C3D-5 | Lobby, day card, HUD, pause, results and planning/editor parity without duplicating restaurant rules | C3D-2 |
 | C3D-6 | Shared quality service, phone benchmark and automatic Full/Light choice; memory/context soak | C3D-3/4 |
-| C3D-7 | Audio positioning, readable interaction target and non-colour work/customer cues | C3D-3/4 |
+| C3D-7 | Audio positioning, readable interaction target and non-color work/customer cues | C3D-3/4 |
 | C3D-8 | Accessibility pass: reader script, keyboard/pad/touch matrix, 200% zoom, contrast and reduced-motion audit | C3D-5 |
 | C3D-9 | Art polish using only approved DTEF/object assets; optional authored boxes require an operator art review | C3D-4 |
 | C3D-10 | Make the 3D door eligible as a saved preference after parity/bench/accessibility sign-off | C3D-6/8 |

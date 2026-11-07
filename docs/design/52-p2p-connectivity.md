@@ -178,7 +178,7 @@ This documentation synchronization performs no live apply or recheck.
   (`terraform/envs/prod`), like every other record ("Domains move through
   Terraform, never the dashboard", `deploy/pages/README.md:23`). It is not a
   `deploy/registry.yaml` API, because the registry derives tunnel hostnames
-  and this host is deliberately not tunnelled.
+  and this host is deliberately not tunneled.
 - **TLS (phase B):** TURNS needs a publicly trusted certificate for
   `turn.pmd-online.com`. The pmd-turn chart mounts the cert-manager Secret
   `turn-pmd-online-com-tls`, with `tls-listening-port=5349` on every address
@@ -707,7 +707,7 @@ of the peer id Trystero passes to the connection. If that id is not
 reachable from the polyfill, which only sees the PC, they are logged under
 a per-PC counter (`pc3`) and joined to the alias on `onPeerJoin`.
 
-**The report summary** (#1228's anonymised summary) gains one line: route
+**The report summary** (#1228's anonymized summary) gains one line: route
 per alias, the local candidate types gathered, whether TURN credentials were
 present, and the last rejoin outcome.
 
@@ -725,7 +725,7 @@ present, and the last rejoin outcome.
   with no relay candidate answers "did TURN work?" even when nobody answered
   an offer.
 - **The per-PC counter is rewritten, not only joined.** On `onPeerJoin` the
-  entries already logged as `pc3` are relabelled `P1` in the ring, and so is
+  entries already logged as `pc3` are relabeled `P1` in the ring, and so is
   its route, so one link reads under one name from its first check. A
   pairing that failed is never named and stays `pc3`.
 - `ice-state` / `pc-state` details are the transition, `checking→failed`.

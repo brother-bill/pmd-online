@@ -142,7 +142,7 @@ than the one-line-per-PR list below; `git log --first-parent
   (doc 59), and a ten-question player FAQ at the top (`/wiki#questions`;
   `docs/faq/README.md` stays the maintainers' guide list and points there).
   Stale lines fixed: "no game server in the middle", no upstream
-  acknowledgement (doc 39), the host resolving only enemies (doc 55), an
+  acknowledgment (doc 39), the host resolving only enemies (doc 55), an
   untranslated combat log (#483), no badge art (6 of 10 tiers have it), the
   garden's local calendar day and sleep advancing it (both wrong since
   #621–#631), 1–12 Trade Post stalls (the server's is 3–10), home tables
@@ -167,7 +167,7 @@ One line per merged pmd-online PR, from `git log origin/main` (UTC day, so
 - **#453** refactor(home): one `clampHomeTier` / `HOME_TIER_COUNT` for every home table
 - **#455** feat(dungeon): floor-enter and boss-floor story beats are raised through `StoryDirectorService` (doc 35 §2.1)
 - **#456** refactor(rng): shop, fishing, kecleon-shop and lakeside textures use pmd-contracts' `mulberry32` / `hashString`
-- **#457** fix(a11y): the café deck rule draws with a real colour; the home-visit dialog no longer nests a dialog role
+- **#457** fix(a11y): the café deck rule draws with a real color; the home-visit dialog no longer nests a dialog role
 - **#458** refactor(rng): one `weightedIndex()` in `dungeon/rng.ts` for the fishing, spawner and move-choice roulettes
 - **#459** feat(story): hub-enter and station moments (square, guild desk, board, Landing, Guild Grounds) are raised through `StoryDirectorService`
 - **#460** docs: AGENTS.md regenerated (two more un-numbered regenerations landed the same day)
@@ -257,7 +257,7 @@ object layer).
   cosmetic prize wall (`yard-prizes.ts`). No ranked mode, ever.
 - **A11y** — `BoardGridComponent` is a real ARIA grid with roving tabindex and
   two-dimensional arrow keys; `DialogService` forwards the gamepad d-pad into
-  it as key events; hints are text + shape, never colour; clocks are off by
+  it as key events; hints are text + shape, never color; clocks are off by
   default, adjustable, and never decide a game.
 
 **Known follow-ups, re-checked 2026-09-21:**
@@ -471,7 +471,7 @@ exists.
   in `table-session.service.ts`). Finding: [audit F6](docs/audit/2026-09-11-p2p-plumbing.md);
   design and per-channel status: [doc 39](docs/design/39-intent-reliability.md)
 - **The P2P party room has no two-player e2e** (Trystero needs the public
-  Nostr signalling relays, which the suite must not depend on). The suite
+  Nostr signaling relays, which the suite must not depend on). The suite
   does have one two-player spec, `e2e/tests/zosma-party.spec.ts` (#532):
   two browser contexts on a local `apps/pmd-world` relay, meeting in Zosma,
   inviting, sharing a party tag and dancing one Stadium run. It tests the
@@ -502,7 +502,7 @@ exists.
   (`ac97c4d8`) — this entry went on describing it as shipped until
   2026-10-12. Today the raid row is offered and enabled from the first clear
   of Tiny Woods (`dungeon-select-dialog.component.ts:1504`) and nothing
-  stops an under-levelled team walking in; the in-game guide says so
+  stops an under-leveled team walking in; the in-game guide says so
   (`features/wiki/wiki.content.ts:989`, `:1827`).
   [Doc 18](docs/design/18-raid-balance.md) measures the gap and lays out
   three options; its recommendation was built (#207) and reverted (#239).
@@ -513,8 +513,8 @@ exists.
 - ~~Protect/counter move family unsupported (falls back per doc 07 §3)~~ —
   **shipped 2026-09-14** (doc 30 G4a): `protect` is a real entity state with
   EoS consecutive-use decay (`entity-types.ts:42-43,265`), alongside Reflect /
-  Light Screen / Safeguard / Mist. ~~Counter itself is still unmodelled~~ —
-  wrong (corrected 2026-09-28): Counter and Mirror Coat have been modelled
+  Light Screen / Safeguard / Mist. ~~Counter itself is still unmodeled~~ —
+  wrong (corrected 2026-09-28): Counter and Mirror Coat have been modeled
   since 2026-07-19 (`2a1c56c6`) as 2× the last hit of the matching category,
   Ghost/Dark immune (`combat-resolver.ts:394-398`,
   `resolveCounterMove` at `:2206`; `dropped-mechanics.spec.ts:334`)

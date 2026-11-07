@@ -18,7 +18,7 @@ no new generator or bitmap mask is shipped. The actual existing
 
 Anchors: spawn(368,192), house(128,144), sign(112,208); hub exit(392,184,8,32).
 Only spawn/house/sign stations exist. The scene's usual exit presentation and
-right intent apply after metadata integration; no painting is scaled or relabelled
+right intent apply after metadata integration; no painting is scaled or relabeled
 as ordinary pond water. The house roof may overhang scenery under the existing
 Transform policy, while every shipped house art box fits the native canvas and
 every actual houseSolidBox is clear of protected native obstacles.

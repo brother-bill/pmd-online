@@ -129,7 +129,7 @@ P-D is the desktop probe (2560×1440, shared page). P-P is the portrait phone
 | chat-widget-scale › send: bubble over self, composer closes, logged once, pill returns | `chat.service.spec` › "sends: log line in, bubble over self"; `chat-widget.component.spec` › "sends, closes the composer"; "a solo line lands in the log" | existing |
 | chat-widget-scale › 6 texts ≥12px at 1× and 1.5×, 1.5× really 1.5×, the field inherits the font | `ui-scale.config.spec` › "magnifies the chat widget from --ui-magnification" plus the new ≥12px / 1:1 / one-host-font tests; P-D computed host font | existing + new |
 | chat-bubble-crispness › log line from self, kind `t`; bubble text | `chat.service.spec` › "sends…" | existing |
-| chat-bubble-crispness › at the player's x, y−26; rastered at the camera zoom; one texel per pixel; whole-px edges; world text sizes | `hub-solo-chat.spec` › "anchors 'self' to the walker"; `speech-bubble.spec` › "rasterises at the camera zoom" and the whole-pixel tests; `canvas-text.spec`; `chat-bubbles.spec` | new + existing |
+| chat-bubble-crispness › at the player's x, y−26; rastered at the camera zoom; one texel per pixel; whole-px edges; world text sizes | `hub-solo-chat.spec` › "anchors 'self' to the walker"; `speech-bubble.spec` › "rasterizes at the camera zoom" and the whole-pixel tests; `canvas-text.spec`; `chat-bubbles.spec` | new + existing |
 
 ### Hub walks and the Kecleon pair
 
@@ -152,7 +152,7 @@ P-D is the desktop probe (2560×1440, shared page). P-P is the portrait phone
 
 | e2e spec › assertion | where now | |
 |---|---|---|
-| rps ×3 › tell and three labelled throws; a set to a decision in a live region, two `hand-text`, "Again"; arrows reach a throw and Enter plays | `rps-dialog.component.spec` (real `DialogService`) › "opens on the opponent's greeting, their tell, and three throws"; "plays a full set…"; "announces the round in a live region…"; "announces the set result…"; "offers another set…"; "walks the throws with the keyboard and plays the focused one"; "names every throw…" | existing |
+| rps ×3 › tell and three labeled throws; a set to a decision in a live region, two `hand-text`, "Again"; arrows reach a throw and Enter plays | `rps-dialog.component.spec` (real `DialogService`) › "opens on the opponent's greeting, their tell, and three throws"; "plays a full set…"; "announces the round in a live region…"; "announces the set result…"; "offers another set…"; "walks the throws with the keyboard and plays the focused one"; "names every throw…" | existing |
 | app-loads ×2 › title "pmd-online"; something visible | `app.component.spec` › "ships an index.html titled pmd-online that mounts app-root"; every cold boot's `openApp` waits for `app-root` + the hook | new |
 | mission-board › 8–12 missions, the same ids across a reload | `pmd-contracts.spec` › "generates a deterministic 8–12 mission board per date" + the golden | existing |
 | emote-wheel › a fresh save owns the starter six, six slots filled | `emote-slots.spec` › "fills a fresh wheel with the free starters…"; "gives a brand-new save exactly the starters…"; `emote-registry.spec` › "gives a brand-new save six free emotes…" | existing |

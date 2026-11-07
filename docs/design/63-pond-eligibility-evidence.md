@@ -195,13 +195,13 @@ not a continuation of this one.
 ## §5 The fail-closed outcome (normative)
 
 Until a reopening condition in §6 holds, the pond behaves like this. Every
-line is already true on `main`, and none of it changes behaviour.
+line is already true on `main`, and none of it changes behavior.
 
 1. **A pond catch is written as today**: level 5, storage,
    `origin: 'pond'` (`fishing.service.ts:553-575`). No grant is asked for,
    nothing is queued, and no register row is minted.
 2. **It is unsealed and playable**: party, storage, dungeons, home,
-   evolution. It cannot be listed, parcelled or brought to a spar, which is
+   evolution. It cannot be listed, parceled or brought to a spar, which is
    the rule for every unsealed Pokémon (doc 28 §2, §3.1.12).
 3. **Protocol v1 excludes the pond source.** `ACQUISITION_SOURCES` stays
    `['wild']` (`libs/pmd-contracts/src/acquisition.ts:43`). Adding `'pond'`
@@ -258,7 +258,7 @@ document's one-file diff):
 | A pointer from doc 27 §5.2 and its Definition of done | `docs/design/27-fishing.md` | the freed-Keeper rule stays local, and sealing is out (§5 item 6's wording) |
 | An index row | `docs/design/README.md` | if the design index lists numbered docs at that point |
 
-## Behaviour (decided)
+## Behavior (decided)
 
 | # | Decision | Alternative rejected, and why |
 |---|---|---|

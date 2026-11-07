@@ -68,7 +68,7 @@ original cut 13.5, display height 19, standing height 5.5 and atlas bytes.
 
 The earlier standalone screenshots did NOT isolate this cause: cropping also
 changed inferred cut 13.5 to7 and standing height 5.5 to about5.2143.
-The spec reproduces that confound, exact remaining 2D pixel-centre mapping and the
+The spec reproduces that confound, exact remaining 2D pixel-center mapping and the
 unchanged projection audit's shallow finding at 12.214 < 16 display pixels.
 The crop remains rejected; no audit assertion was relaxed.
 
@@ -92,7 +92,7 @@ row. Its source lease is #2469; this test-only adapter is not its implementation
 
 Real-house acceptance remains absent. A later frozen combined tree needs actual
 accepted artwork, unchanged original 2D appearance, all allowed placement rotations,
-Stage/Plan centre and both peeks, walk/editor/ghost, contact/lighting/alpha/picking/
+Stage/Plan center and both peeks, walk/editor/ghost, contact/lighting/alpha/picking/
 see-through and resource-lifecycle evidence. Existing rejected captures and
 standalone crops cannot substitute for those checks. Raised lamps/trophies need
 the separate genuinely authored base/attachment or turnaround contract (#2468).

@@ -40,7 +40,7 @@ sits on integer coordinates at scale 1, and the camera zoom is a whole 3.
 
 The north's beds come from the very same sheets (`mountMapDecorations`) and
 register as `kind: 'actor'` (composed tint). The square's registered as
-`'surface'`, so they took the painting's dusk grade: teal leaves and grey
+`'surface'`, so they took the painting's dusk grade: teal leaves and gray
 petals at night. `createAmbientProps` now registers its props as actors too.
 Side effect: six fewer dusk-twin bakes in the square (one per sheet). The
 river and the painting stay surfaces.

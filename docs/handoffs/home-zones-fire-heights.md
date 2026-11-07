@@ -51,7 +51,7 @@ reviewed map over its painting:
 - the white dot is the door, orange the road sign, green the spawn and light
   blue the three plot signs.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Stations.** Every map has `spawn`, `house` and `sign` and nothing else.
   Lava is not water: Crater's vent, pools and spills are solid and there is

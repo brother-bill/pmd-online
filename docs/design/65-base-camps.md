@@ -62,7 +62,7 @@ habitat still has a camp to visit).
   origin — legacy and test paths — keep the old placement).
 - **Nobody is benched.** A Pokémon already in the party is never removed: the
   gate is on joining only. The dungeon's leader/ally swap is untouched.
-- **The Register says why.** A homeless member's cell is greyed, its name
+- **The Register says why.** A homeless member's cell is grayed, its name
   ends "needs a home in Boulder Cave", Join and Make leader are soft-disabled
   with the hint "Needs a home: buy Boulder Cave (1500 Poké)", and the detail
   pane says the same.
@@ -118,7 +118,7 @@ the zone painting in **camp mode** (`ZoneScene` with `camp: true`):
 - **What they do**: idle; stroll within `wanderRadiusPx` of their spot along
   straight walks that never leave walkable ground; about one in four sleeps
   (its PMDCollab sleep pose, with the square sleeper's drifting "zzZ"); now and
-  then one says a line in a speech bubble, turning to a neighbour if one is
+  then one says a line in a speech bubble, turning to a neighbor if one is
   near.
 - **Talking**: `[E]` on a resident wakes it and turns it to you. It greets
   you with its portrait, then asks "Are we going somewhere?" — *Join the team*
@@ -128,7 +128,7 @@ the zone painting in **camp mode** (`ZoneScene` with `camp: true`):
 
 Every camp has a map. The last five (2026-10-26, follow-up to the first PR)
 were painted as water, lava or cloud, so their ground was authored by hand
-over the painting (a mask from the painting's colours plus drawn shapes,
+over the painting (a mask from the painting's colors plus drawn shapes,
 then `pnpm run author:zone-collision <slug> --mask`), each with a `spawn` and
 a `square` exit at the bottom of the painting:
 
@@ -176,11 +176,11 @@ water and only there (`campOpenWater`):
   an 88×73 body), and its feet, lie wholly over `Camp water`: never on a
   cliff, a bank or the grass.
 - **Apart.** No swimmer's body overlaps another resident's, the player's at
-  the arrival, or (as it strolls) a neighbour's; a chat bubble is said only
+  the arrival, or (as it strolls) a neighbor's; a chat bubble is said only
   where it lands on nobody.
 - **Seen.** The camera looks out over the lake (`campLooksDown`: it keeps
   the player `CAMP_LOOK_MARGIN`, 56px, under the view's top rather than
-  centred), and a swimmer stands only inside what it then shows from the
+  centered), and a swimmer stands only inside what it then shows from the
   shore (`campShoreView`, from the real camera's window at mount).
 - **Talkable from the shore.** Each swimmer gets its own shore point
   (`campShorePoint`: the nearest ground the player reaches, 24px from any
@@ -213,7 +213,7 @@ says who can now come along.
 
 ## 7. Open
 
-- A camp-size cap (how many live there) is not modelled; every resident lives
+- A camp-size cap (how many live there) is not modeled; every resident lives
   in its camp and the scene shows ten.
 - Moving a camp member into the house (doc 22 §7) is unchanged: house
   residents are shown in the house, not the camp.

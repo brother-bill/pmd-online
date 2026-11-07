@@ -27,7 +27,7 @@ stall in one place.
 
 ## Why it is slow, and why the time varies
 
-- CI draws the camp on SwiftShader (`--disable-gpu`). A software rasteriser
+- CI draws the camp on SwiftShader (`--disable-gpu`). A software rasterizer
   draws as fast as the CPUs allow, so the open camp uses both of
   hub-eu-1's CPUs whatever its rate. That was ~4 fps at Low and ~19 fps on
   the `software` row, measured under `taskset -c 0,1` (doc 67 §9.2).
@@ -51,7 +51,7 @@ Not changed: the 180s `test.setTimeout`, which was neither raised nor
 lowered (lowering it needs a CI measurement first). No test was skipped or
 quarantined. The player presets are also unchanged.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - The pace is a probe hook only. Players get no new setting, and the
   `fpsCaps` choices stay 30 / 60 / none.

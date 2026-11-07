@@ -85,7 +85,7 @@ day/night.
     tint (`Home3dRoom.setLightTint`).
   - `__pmdTestApi.home3d.state().lighting` reports which lighting is in use.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The ground is the camp's own painting, cut under the grid,** not a
   per-camp tile. It is the exact ground the plot draws outside, at the

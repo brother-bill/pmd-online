@@ -36,7 +36,7 @@ strand every later input. An accepted snapshot retires acknowledged entries and
 rearms only the remaining entries; if no reconciliation arrives within 20 more
 seconds, the existing visible desync path stops the scene. It never silently
 opens the turn gate for an unacknowledged spend. Duplicate intents prompt a
-unicast snapshot so a lost downstream acknowledgement heals on the next retry.
+unicast snapshot so a lost downstream acknowledgment heals on the next retry.
 The host retains at most 32 early payloads per sender, matching its sequence
 window, and rejects tagged intents from another floor. The stairs transition watermark and
 `roundShouldAdvance` behavior from PR381 remain the sole authority for stairs
@@ -74,7 +74,7 @@ job.
 ## Operator review and real-browser findings
 
 The operator ran the full Phaser 4/evolution baseline and added regression
-coverage for exhausted sequences, lost acknowledgements, stale-floor packets,
+coverage for exhausted sequences, lost acknowledgments, stale-floor packets,
 and bounded jitter payload storage. Two real-browser findings were fixed here:
 
 - Waiting on stairs set `haltTurnLoop` and ended the turn engine even though the
@@ -105,7 +105,7 @@ A public Nostr relay (`strfry.openhoofd.nl`) also rejected TLS handshakes, while
 other relays paired the clients successfully. No relay or TURN infra changed.
 
 The final full browser gate also found `garden-breeding.spec.ts` asserting
-four-neighbour adjacency against `breedingCells`' documented eight-neighbour
+four-neighbor adjacency against `breedingCells`' documented eight-neighbor
 rule. A generated plot can legally put a child at (3,3) beside (2,4); the test
 now checks Chebyshev adjacency. No gameplay behavior, tolerance, or timeout was
 changed to make that assertion pass.

@@ -7,7 +7,7 @@ Destroy the previous renderer before restarting a visit. `ready` never rejects;
 missing decoration preserves the painting and reports a diagnostic issue.
 
 The adapter reads bg metadata/frames from `SheetLoaderService`; the visit owner
-must initialise its bg manifest first. Sheet textures belong to that loader, so
+must initialize its bg manifest first. Sheet textures belong to that loader, so
 teardown releases visit reservations without evicting art another consumer uses.
 Generated dot/ring and masked surface textures belong exclusively to this adapter.
 Sleep/pause suspends its clock; wake/resume samples live preferences and lighting.

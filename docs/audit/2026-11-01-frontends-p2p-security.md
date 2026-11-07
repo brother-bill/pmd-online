@@ -109,7 +109,7 @@ Request-shaped channels, all unmetered on the host side:
 
 | channel | handler | cost per inbound message |
 |---|---|---|
-| `snapReq` | `floor-sync.service.ts:1479-1488` | serialises and sends the WHOLE floor (`FloorSimState`: up to 2048 item keys, 512 enemies) |
+| `snapReq` | `floor-sync.service.ts:1479-1488` | serializes and sends the WHOLE floor (`FloorSimState`: up to 2048 item keys, 512 enemies) |
 | `floorHistReq` | `floor-sync.service.ts:1474-1477` | a journal page |
 | `missionReq` | `party-session.service.ts:1232-1254` | an RxDB read (`MissionPlanAnswerService.answer`) and a targeted reply |
 | `whereReq` | `party-rejoin.service.ts:152` | a targeted reply from EVERY member |
@@ -153,7 +153,7 @@ pmd-online's OWN service; it does not use ngx-auth's bearer mode (see §3). No
 `apps/tt-budget/src/index.html`, `Dockerfile.site.prod` or `deploy/`.
 
 **Exploit.** None found today: the DOM-sink survey (§2.4) turned up one `[innerHTML]`,
-double-sanitised, and no `bypassSecurityTrust`, `eval`, `postMessage` or dynamic script
+double-sanitized, and no `bypassSecurityTrust`, `eval`, `postMessage` or dynamic script
 other than the fixed GSI URL. The finding is the blast radius IF a sink ever lands:
 any script running on `pmd-online.com` reads the refresh token and holds the account for
 a week, where a cookie session (tt-budget's) would be `HttpOnly`. A CSP would turn such a
@@ -318,7 +318,7 @@ FLEET_TICKET_END
   (`balance.config.ts:3667`, owner 2026-10-21); free text from strangers is filtered on
   receive (`chat-log.ts:150`), 140 chars (`chatMaxChars`), 1/s per connection at the relay
   (`limits.ts:37`), muteable by alias, and off per profile (`teamTalk` setting). Accept.
-- **Home snapshots.** A visitor's layout is sanitised (`sanitizeHomeSnapshot`,
+- **Home snapshots.** A visitor's layout is sanitized (`sanitizeHomeSnapshot`,
   `home-snapshot.ts:275-320`, 12 KB cap) and applied only when it comes from the plot we
   are standing on (`home-visit.store.ts:287`); the owner serves it only to peers whose
   presence names the owner's id (`:177-212`), so the most a liar gets is a copy of a house
@@ -428,7 +428,7 @@ would be the place to move it.
 
 - **innerHTML:** exactly one, `import-transactions-dialog.component.ts:141-148`
   (`import_transactions.preview_summary_html` through `translate` with `count` and the
-  user's own account name), already filed. Angular's binding sanitiser applies; at most
+  user's own account name), already filed. Angular's binding sanitizer applies; at most
   self-markup in one's own preview. No other `innerHTML`, `bypassSecurityTrust`,
   `postMessage`, `eval` or dynamic script under `apps/tt-budget/src`.
 - **`src/index.html:147-260` boot guard:** reads nothing from the URL. Inputs are

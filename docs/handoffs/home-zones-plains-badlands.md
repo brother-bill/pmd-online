@@ -56,7 +56,7 @@ orange the road sign and green the spawn.
 `--experimental-transform-types` (the Magnetic Quarry handoff ran it that way
 by hand).
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Stations.** Every map has `spawn`, `house` and `sign` and nothing else.
   None of these paintings shows water, so there is no `pond` anywhere and

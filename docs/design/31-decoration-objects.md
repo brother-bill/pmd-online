@@ -5,7 +5,7 @@ _Provenance: **written by the owner** (PR #91, 2026-09-14, from the owner's ask 
 _2026-09-14. Extends [doc 22](22-home-building.md) (home building, ~90 %
 shipped) with the owner's ask: many more custom objects for bases and yards —
 animated flowers with cross-pollination and watering, animated wallpapers and
-carpets with effects, and a proper furniture catalogue (paintings, statues,
+carpets with effects, and a proper furniture catalog (paintings, statues,
 tables, beds) in the PMD pixel style. This doc records what exists, what the
 mechanics should be, how the art gets made, and the tickets._
 
@@ -39,7 +39,7 @@ carpet swatch: rugs are the `'rug'` furniture layer.
 
 **Rendering gaps that block the ask** (from the audit):
 - `interior-set.ts:218-234` stretches every sprite to exactly its footprint
-  and anchors at the centre. Tall art (a statue on a 1×1 base, a painting
+  and anchors at the center. Tall art (a statue on a 1×1 base, a painting
   above the wall line, a bed) is squashed. Needs feet-anchoring + an `art`
   size distinct from the footprint.
 - Nothing about a floor or wall animates; `skinFrame()` draws one frame.
@@ -64,7 +64,7 @@ carpet swatch: rugs are the `'rug'` furniture layer.
   bookshelf, notice board, counter, hay bales, benches, hedges, a bridge, a
   patterned rug — liftable by tile box with `scripts/sheet/crop-decor.py`.
 - 1,025 unique seamless 24² fill tiles across the 185 dungeon tilesets (blob
-  index 7 of each wall/secondary/floor section) — the swatch catalogue, incl.
+  index 7 of each wall/secondary/floor section) — the swatch catalog, incl.
   animated sets (BeachCave etc.) that give animated wallpaper for free.
 - ~130 particle sheets for ambience and VFX: `Water_Spout_Drop` (3f 16²) +
   `Water_Spout_Splash` (4f 32²) + `Aqua_Ring` (21f 64²) is a complete
@@ -76,9 +76,9 @@ carpet swatch: rugs are the `'rug'` furniture layer.
 - 18 `.rsground` maps as layout reference for how PMDO dressed a base
   (`canyon_camp`: Pot ×10, Fence ×10, Logs ×10, Tree ×9, 84 flowers).
 
-**Palette rule.** Object art is the PMDO family (600 colours, grey-purple
+**Palette rule.** Object art is the PMDO family (600 colors, gray-purple
 outlines `#635A63`, cream highlight `#FFFFC7`, a 4-step green ramp and a warm
-wood ramp). Item art is DS icon art with black outlines — do not quantise
+wood ramp). Item art is DS icon art with black outlines — do not quantize
 decor to it or props look like inventory icons on the floor.
 `scripts/sheet/palette.json` is built from Object + Item; use `--palette`
 with an Object-only build for furniture (ticket D5 makes that the default).
@@ -88,14 +88,14 @@ with an Object-only build for furniture (ticket D5 makes that the default).
 ### 2.1 Flowers: species × genes × care (Animal Crossing model, PMD skin)
 
 - **Species** = the ten animated beds already shipped (`Flowers_Town_1..5`,
-  `Flowers_Tropical_1..5`) become five species with a colour dimension:
+  `Flowers_Tropical_1..5`) become five species with a color dimension:
   Town 1/2 → *Daisy*, Town 3 → *Tulip*, Town 4/5 → *Pansy*, Tropical 1/3 →
-  *Hibiscus*, Tropical 2/4/5 → *Lily*. Each species has 3–4 colours; the
-  dump gives 1–2, recolours give the rest (hue-shift is safe on this palette).
+  *Hibiscus*, Tropical 2/4/5 → *Lily*. Each species has 3–4 colors; the
+  dump gives 1–2, recolors give the rest (hue-shift is safe on this palette).
 - **Genes**: three loci per flower, two alleles each (`R` red, `Y` yellow,
   `W` white-suppressor), Mendelian — child takes one allele per locus from
   each parent, seeded (`gameplayRng` is wrong here: use a per-plot seed +
-  day key so a reload cannot reroll). Colour is a lookup on the genotype per
+  day key so a reload cannot reroll). Color is a lookup on the genotype per
   species (a 27-row table in `balance.config`-adjacent data, not in code
   paths). Hybrids (blue rose, black lily) only from specific genotypes.
 - **Stages**: `seed → sprout → bud → bloom` with a day timer keyed on
@@ -130,7 +130,7 @@ with an Object-only build for furniture (ticket D5 makes that the default).
     carries a small damp disc (`FlowerLook.damp`, named `garden-damp` on the
     display list); a watered bloom keeps the full `Aqua_Ring` glint on top,
     because that one also means "breeds tonight". Two marks, two facts,
-    neither carried by colour alone.
+    neither carried by color alone.
   - The walk-up prompt reads the same state in WORDS: `Water` /
     `Watered` / `Water (wilting)` — the only part of the garden a screen
     reader's route reaches.
@@ -141,12 +141,12 @@ with an Object-only build for furniture (ticket D5 makes that the default).
     Before it, a fresh save could not reach a flower at all without the deed
     ladder, the Wares counter and the editor.
 - **Cross-pollination**: at the day roll, every bloom that was watered picks
-  one watered bloom in its 8-neighbourhood; if an empty, unblocked floor
+  one watered bloom in its 8-neighborhood; if an empty, unblocked floor
   cell is adjacent to the pair, with `BALANCE.flowerBreedChance` a new
   `seed` of the child genotype appears there. Same species only; a
   Daisy × Tulip pair does nothing. Hybrids are the collection goal.
 - **Rewards / why bother**: a *Garden Ledger* page in the Team Log (one
-  entry per species-colour first bloomed, like the fish record); first bloom
+  entry per species-color first bloomed, like the fish record); first bloom
   of each hybrid pays dojo/yard tickets; a full species set unlocks the
   species' *Wild* variant as a Wares item. Nothing sells — bag pressure and
   the market stay untouched.
@@ -179,7 +179,7 @@ with an Object-only build for furniture (ticket D5 makes that the default).
     already) played while inside.
   - `residentMood`: +1 to the residents' idle-animation set (they sit / sleep
     / read on matching furniture once D2 lands).
-  - `light`: a tint for the room's ambient colour (dawn / candle / moonlit).
+  - `light`: a tint for the room's ambient color (dawn / candle / moonlit).
   Effects are declared on the row (`effects: {ambience?, bgm?, mood?, light?}`)
   and resolved by `interior-set.ts` from the room's current wall + floor +
   rugs. A visitor sees the same result from the snapshot.
@@ -193,7 +193,7 @@ with an Object-only build for furniture (ticket D5 makes that the default).
 ### 2.3 Furniture that reads like furniture
 
 - **Feet-anchoring**: rows gain `art: {w, h}` in px independent of
-  `footprint` (cells). Sprites draw at native size, origin bottom-centre on
+  `footprint` (cells). Sprites draw at native size, origin bottom-center on
   the footprint's bottom row, depth by the footprint's *bottom* cell so a tall
   bookshelf sorts with the residents walking past it. Wall items draw with
   their bottom on the wall line.
@@ -222,7 +222,7 @@ scale, then `upload.sh --live objects`. Documented in
    `Window_Round`, plus the three statues. Next: PostOffice bookshelf,
    notice board, counter, hay bales, banner; TownBase bench, hedge, fence
    variants, plaza medallion; GardenEnd rug; CanyonCamp bridge.
-2. **Recolour** (minutes each): hue-shift a dump prop for a colour set —
+2. **Recolor** (minutes each): hue-shift a dump prop for a color set —
    flowers by genotype, cushions, banners. `pixelize.py --palette` keeps it
    in the family.
 3. **Generate** (Retro Diffusion / PixelLab / Midjourney): for what the dump
@@ -236,8 +236,8 @@ scale, then `upload.sh --live objects`. Documented in
    usable Midjourney object; Retro Diffusion is closer to 1–2.
 
 **Spec for any new sheet**: 24 px grid footprints (1×1 to 4×3), art may
-overhang upward (tall) but never sideways; ≤32 colours from the Object
-palette; 1 px grey-purple outline; light from top-left; a soft grey ground
+overhang upward (tall) but never sideways; ≤32 colors from the Object
+palette; 1 px gray-purple outline; light from top-left; a soft gray ground
 shadow baked in (or none, the renderer adds `Shadows.png`); animated =
 horizontal strip of square frames, 4–10 frames, `Flip` if mirrorable.
 
@@ -254,7 +254,7 @@ horizontal strip of square frames, 4–10 frames, `Flip` if mirrorable.
   fill-strip exporter in the pipeline (operator runs it).
 - **D4** — Flowers that breed: genes, stages, watering can + verb, rain
   counts, cross-pollination at the day roll, wilting, the Garden Ledger,
-  placement state through contracts + sanitiser. After D2 (verb dispatcher)
+  placement state through contracts + sanitizer. After D2 (verb dispatcher)
   and D3 (state seam shared).
 - **D5** — Pipeline: Object-only palette default for `pixelize.py`, the
   tileset fill-strip exporter, `crop-decor.py` batch file support, and
@@ -262,8 +262,8 @@ horizontal strip of square frames, 4–10 frames, `Flip` if mirrorable.
 - **D6** — Art batches (operator, with the tools above): B1 lift the rest of
   InsideHut / PostOffice / TownBase / GardenEnd; B2 generate beds, tables,
   shelves, lamps, wardrobes (one family per session, 4 variants each); B3
-  carpets and wallpapers (RD Tile), 12 each; B4 flower colour sets per
-  species (recolour), 3–4 each.
+  carpets and wallpapers (RD Tile), 12 each; B4 flower color sets per
+  species (recolor), 3–4 each.
   **The content of D6 is [doc 42](42-art-backlog.md)**: a ready-to-paste
   prompt for each of §7's 44 stand-ins, batched by theme, with the draw-box
   size per row and the exact upload → registry → audit order to land a batch.
@@ -277,7 +277,7 @@ square rooms (doc 22 deferred item), selling blooms (deliberately none).
 
 _10 rows render a stand-in: 1 furniture placeholder, 9 absent sheets._
 
-A **furniture** row has no `baseTexture` and draws as a labelled,
+A **furniture** row has no `baseTexture` and draws as a labeled,
 tinted footprint primitive (doc 22 §8). A **sheet** row names an
 `objects/` manifest key the CDN does not carry yet, so the app falls
 back silently — the one that needs a ledger most. Source is the
@@ -297,7 +297,7 @@ the pieces §3 names in the dump.
 
 | Row | Piece | Stand-in | Source |
 | --- | --- | --- | --- |
-| `floor_tiles` | Floor Tiles | no baseTexture — labelled primitive | lift |
+| `floor_tiles` | Floor Tiles | no baseTexture — labeled primitive | lift |
 | `home_floor_dome` | Dome default floor | objects/Floor_Home_Dome.None not in the manifest — draws its style still atlas tile | lift |
 | `home_floor_hut` | Hut default floor | objects/Floor_Home_Hut.None not in the manifest — draws its style still atlas tile | lift |
 | `swatch_floor_lavaflow` | Magma Cavern Lavaflow | objects/Floor_MagmaCavern2.None not in the manifest — draws its static atlas twin | lift |

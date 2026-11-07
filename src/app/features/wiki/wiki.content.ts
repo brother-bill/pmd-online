@@ -334,7 +334,7 @@ function abilityState(name: string, kind: string): string {
 function abilityDetail(effect: PMDAbilityEffect): string {
     if (ABILITY_HANDLED_ELSEWHERE[effect.name]) return ABILITY_HANDLED_ELSEWHERE[effect.name];
     if (effect.mechanic.kind === 'declined') {
-        return `${effect.pmdDesc} — deliberately not modelled: ${effect.mechanic.reason}`;
+        return `${effect.pmdDesc} — deliberately not modeled: ${effect.mechanic.reason}`;
     }
     return effect.pmdDesc;
 }
@@ -1036,7 +1036,7 @@ export const COLOSSEUM_KIT_PIECES: Readonly<Record<string, { name: string; effec
     choiceBand: { name: 'Choice Band', effect: `Attack +${COLOSSEUM.choicePct}%, but each fighter keeps using the first move it picks.` },
     choiceSpecs: { name: 'Choice Specs', effect: `Sp. Atk +${COLOSSEUM.choicePct}%, but each fighter keeps using the first move it picks.` },
     focusSash: { name: 'Focus Sash', effect: 'Each fighter survives the first hit that would knock it out, with 1 HP.' },
-    lumBerry: { name: 'Lum Berry', effect: 'Your side cannot be put to sleep, poisoned, burned, paralysed, frozen or confused.' },
+    lumBerry: { name: 'Lum Berry', effect: 'Your side cannot be put to sleep, poisoned, burned, paralyzed, frozen or confused.' },
     quickClaw: { name: 'Quick Claw', effect: 'Your side strikes first: each turn it acts before every fighter as fast as it.' },
     tm: { name: 'TM (a move)', effect: `Each fighter forgets its weakest move and learns the TM’s, one of ${COLOSSEUM.tutorMoves.length} strong attacks (${listAnd(COLOSSEUM.tutorMoves)}).` },
     reviverSeed: { name: 'Reviver Seed', effect: `The first ${percent(COLOSSEUM.reviveShare)} of your side to faint (at least one) get back up once, with ${COLOSSEUM.reviveHpPct}% HP.` },
@@ -1071,7 +1071,7 @@ export const COLOSSEUM_KIT_TABLE: WikiTable = {
 const COLOSSEUM_TOKEN_EFFECTS: Readonly<Record<ConsumableId, string>> = {
     blast_seed: `${COLOSSEUM.blastSeedPct}% of the target’s max HP, as damage.`,
     sleep_seed: 'Puts it to sleep. A hit may wake it.',
-    stun_seed: 'Paralyses it.',
+    stun_seed: 'Paralyzes it.',
     heal_seed: `Cures its conditions and heals ${COLOSSEUM.healSeedPct}% of its max HP.`,
     violent_seed: `Attack and Sp. Atk up ${COLOSSEUM.violentSeedStages} stages for the bout.`,
     reviver_seed: `It holds the seed: if it faints this bout, it gets back up once with ${COLOSSEUM.reviverSeedHpPct}% HP.`,
@@ -1232,7 +1232,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'The Bag in the town menu is for browsing. Eating and throwing are dungeon actions, so nothing in it is used up in town.' },
             { title: 'One door per place', paragraphs: [
                 'Anything a character in town looks after opens from that character, and only there: walk up and press E or Space (Ⓧ on a pad). Chansey’s desk in the square is where you change who is in your party, hand out held items and see your Pokémon storage, laid out as a box under your party. The town menu’s Team page shows your party but does not edit it.',
-                'A few shortcuts exist and are labelled where they appear: Enter in the square opens the world map, the chat panel can open Play Together to invite somebody, and the guild door and the bookshelf at home both open the Team Log.',
+                'A few shortcuts exist and are labeled where they appear: Enter in the square opens the world map, the chat panel can open Play Together to invite somebody, and the guild door and the bookshelf at home both open the Team Log.',
             ] },
             { title: 'Paging through lists', paragraphs: [
                 'Page Up and Page Down, or LT and RT on a pad, turn the page of the list you are looking at in the top-most window — you do not have to move the cursor into the list first. When a window shows two lists, the one you are working in is the one that turns. A text box or a number picker keeps those keys for itself while you are typing in it.',
@@ -1414,7 +1414,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/pokemon-data/pmd-move-overrides.ts',
         ],
         topics: [
-            { title: 'The no-mislabelled-moves rule', paragraphs: [
+            { title: 'The no-mislabeled-moves rule', paragraphs: [
                 `Of the ${MOVE_SUPPORT.total} moves in the generation-9 data, this game performs ${MOVE_SUPPORT.implemented}. The remaining ${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} are not broken; they are withheld. A move the engine cannot carry out is never offered by a level-up, never rolled onto a wild Pokémon’s moveset, and never given to a boss.`,
                 `Almost all of the gap is status moves: ${MOVE_SUPPORT.statusImplemented} of the ${MOVE_SUPPORT.statusTotal} status moves work. Every damaging move works, including fixed damage, weight- and level-based damage, the one-hit knockouts, drain and recoil.`,
                 'If an old save still holds a move the engine has since stopped supporting, using it prints a line saying so rather than pretending something happened.',
@@ -1424,13 +1424,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Mystery Dungeon moves have a reach on the grid instead of a target in a battle line-up. The ranges the engine resolves are: the tile in front; the three tiles in front; two tiles ahead; a ten-tile line; a ten-tile piercing line; a line that runs until it hits something; all eight tiles around you; the whole room; the user only; and the whole floor.',
                 'A single-target line stops at the first body in the way, including your own partner. An area range hits everything standing in it. A dash does not cut corners.',
                 'Move ranges come from an override table first, then a table transcribed from the original games’ wiki, then a classifier that reads the move’s animation. Thunderbolt, for example, is a short-range burst here rather than a ranged beam.',
-            ], difference: 'A move’s “range” in the main series (how many targets in a double battle) has nothing to do with its range here. Surf does not hit the whole floor and Earthquake does not hit everyone — both are area effects centred on you, which means they hit your partner. Check a move’s reach before firing it in a corridor.' },
+            ], difference: 'A move’s “range” in the main series (how many targets in a double battle) has nothing to do with its range here. Surf does not hit the whole floor and Earthquake does not hit everyone — both are area effects centered on you, which means they hit your partner. Check a move’s reach before firing it in a corridor.' },
             { title: 'PP, Struggle and sealed moves', bullets: [
                 'Every move has its own PP. The regular attack is free and always available.',
                 'With no PP anywhere, you Struggle, as in the main series.',
                 'A Seal Trap shuts your moves for a while, leaving you the regular attack. The move menu shows those as sealed.',
-                'Taunt refuses status moves, Torment refuses whatever you used last, Disable seals one named move, and Encore locks you into repeating one. All four are refusals the engine prints, not options greyed out in the menu — the menu has only one “sealed” marker and it means the trap.',
-                'Charging moves take a turn to wind up and recharging moves cost you the turn after. Both are modelled.',
+                'Taunt refuses status moves, Torment refuses whatever you used last, Disable seals one named move, and Encore locks you into repeating one. All four are refusals the engine prints, not options grayed out in the menu — the menu has only one “sealed” marker and it means the trap.',
+                'Charging moves take a turn to wind up and recharging moves cost you the turn after. Both are modeled.',
             ] },
         ],
     },
@@ -1448,7 +1448,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A major condition — sleep, the poisons, burn, paralysis, freeze, petrification — excludes the others. Everything else stacks freely.',
                 'A type immune to a condition never receives it, no matter the source: a move, a trap, an orb, an ability’s contact effect. Held items and abilities add their own immunities on top.',
                 'Safeguard blocks new major conditions while it holds. It does not block Yawn — but it does block the sleep Yawn turns into.',
-                `Bosses take timed conditions at halved duration and then capped again, and refuse petrification and immobilisation outright. Sleep on a boss lasts one turn.`,
+                `Bosses take timed conditions at halved duration and then capped again, and refuse petrification and immobilization outright. Sleep on a boss lasts one turn.`,
                 `Poison takes ${BALANCE.statusDot.poison.damage} HP every ${BALANCE.statusDot.poison.everyTurns} turns, bad poison ${BALANCE.statusDot.badPoison.damage} every ${BALANCE.statusDot.badPoison.everyTurns}, and burn ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} as well as weakening physical attacks.`,
                 `Sleeping Pokémon wake on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions somewhere you did not aim them — a step, a swing or a thrown item — including at your own partner, unless the acting Pokémon has Nontraitor.`,
                 'Sleep, freeze and petrification take the whole turn. A flinch or a recharge takes exactly one. Being held in place by a Bind, a Wrap, Sand Tomb, a Spider Web or Arena Trap stops walking and nothing else: you can still attack, use moves, eat, use items and throw. Trying to step just turns you to face that way, and does not cost the turn.',
@@ -1467,7 +1467,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], note: 'In multiplayer each player counts down their own leader\'s Perish Song and the host counts down the enemies\', so the song a wild Pokémon sings reaches your whole team on every screen at once.' },
             { title: 'Conditions from the original games that are not here', paragraphs: [
                 `The engine models ${Object.keys(STATUS_META).length} states. The Explorers of Sky set is larger, and these are the ones with no equivalent: ${UNMODELLED_STATUSES.join(', ')}.`,
-                'Every move that would inflict one of them is blocked rather than broken — see the moves section. The list of conditions the engine recognises stays a deliberate whitelist rather than a pass-through: several of the names above have a condition in the move data that looks exactly like one that works here, and reading them straight through would offer the move and then do the wrong thing.',
+                'Every move that would inflict one of them is blocked rather than broken — see the moves section. The list of conditions the engine recognizes stays a deliberate whitelist rather than a pass-through: several of the names above have a condition in the move data that looks exactly like one that works here, and reading them straight through would offer the move and then do the wrong thing.',
             ], note: 'Nothing above is scheduled. When one lands, the moves that cause it become learnable again in the same change and it drops out of this list.' },
         ],
     },
@@ -1487,7 +1487,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A few sit in between. Rivalry, Scrappy and the Plus/Minus pair are damage effects the calculator cannot work out for itself — it is handed a species and a level, so it has no gender, no live type chart of ours, and no idea whether a second Pokémon is standing on the floor — so their multipliers are applied here by hand instead.',
                 'An ability that is not in the table at all — mostly later-generation ones — still reaches the calculator by name, so it can affect damage even though no Mystery Dungeon description exists for it. What it will not do is anything outside damage.',
             ], table: ABILITY_TABLE,
-            difference: 'Several abilities were rewritten by the original Mystery Dungeon games and the table keeps those versions. Intimidate is a flat ×0.8 to incoming physical damage for as long as you hold it, not a one-time drop when you enter; Arena Trap, Shadow Tag and Magnet Pull immobilise an attacker for a few turns rather than preventing switching, because there is no switching to prevent. Truant’s “Paused” is the same one skipped turn Hyper Beam leaves behind. Anticipation’s own in-game description reads, in full, “Effectively useless.”',
+            difference: 'Several abilities were rewritten by the original Mystery Dungeon games and the table keeps those versions. Intimidate is a flat ×0.8 to incoming physical damage for as long as you hold it, not a one-time drop when you enter; Arena Trap, Shadow Tag and Magnet Pull immobilize an attacker for a few turns rather than preventing switching, because there is no switching to prevent. Truant’s “Paused” is the same one skipped turn Hyper Beam leaves behind. Anticipation’s own in-game description reads, in full, “Effectively useless.”',
             note: `Nothing here is silently missing. An ability marked “does nothing, on purpose” was looked at and turned down for a stated reason, and the reason is beside it in the table — three of them because the original game itself describes them as useless, and the rest because the piece they would need does not exist here. Two more used to sit in that list, Run Away and Stench, both wanting a Terrified condition; the condition was built, and both of them work now.` },
             { title: 'The abilities that do nothing on purpose', paragraphs: [
                 `These ${ABILITY_COUNTS.declined} are not a to-do list. Each was considered and declined, and the reason is the useful part: it tells you what this game is built out of. Three want the Pokémon’s live typing or its live ability to change what a hit is worth — and the damage calculation starts from the species, so a Pokémon that changed type mid-floor would go on taking damage as the species it was born as. One wants to put a wild Pokémon on the floor in the middle of a damage roll, which is the one moment the game cannot stop and load a sprite. And three describe themselves, in the original game’s own words, as useless. The list is also shorter than it was: Run Away and Stench were on it because nothing here could be Terrified, and now something can.`,
@@ -1556,7 +1556,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Many seeds deliver their effect to a thrown target. Berries can support teammates. Food and other items with no thrown effect are caught by the teammate they hit and go into their bag, never eaten on the spot — if that bag is full, the item drops at their feet. Straight throws stop at walls and fly up to ${BALANCE.throwRange} tiles, while lobbed rocks sail over them; range and piercing depend on the item and on the Power Pitcher, Pierce Hurler and Gap Prober IQ skills.`,
                 'Sticky items are unusable until cleansed. The Cleanse Orb is the explicit counter, and it clears both kinds — bag piles and held items alike. Check what you are throwing: using a status seed yourself can inflict its status on you.',
             ], note: 'A held item can become sticky too. A Sticky Trap rolls over the leader’s bag slots and the stepper’s own held item together, so a partner with nothing but a scarf on will lose the scarf to it every time. Enemies’ held items are never affected.' },
-            { title: 'The full catalogue', paragraphs: [
+            { title: 'The full catalog', paragraphs: [
                 `There are ${ITEM_COUNTS.total} item rows in the game, of which ${ITEM_COUNTS.furniture} are furniture, wallpapers and floors for your home; those are browsed at Wares rather than listed here. The rest are below, generated from the registry.`,
                 'Every description is the one the game’s own information panel shows you, so nothing here can quietly disagree with what you read in the bag.',
             ], table: FOOD_TABLE, extraTable: SEED_ORB_TABLE },
@@ -1612,8 +1612,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'The killer takes full experience and every other party member takes half. That split is about your own allies; in a party of players it works differently, and Playing together explains how.',
-                'Levelling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
-                `The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated as BST² ÷ ${BALANCE.xpBstDivisor}, then scaled by the enemy’s level plus ${BALANCE.xpYieldLevelOffset} and divided by ${BALANCE.xpYieldDivisor}. A catch-up factor means an under-levelled recruit climbs quickly while an over-levelled one gains a trickle; that factor is the main-series one.`,
+                'Leveling uses one curve for every species — total experience is level cubed — so nothing gains levels faster than anything else by being a different species.',
+                `The generation-9 data ships no experience yields, so a Pokémon’s worth is approximated as BST² ÷ ${BALANCE.xpBstDivisor}, then scaled by the enemy’s level plus ${BALANCE.xpYieldLevelOffset} and divided by ${BALANCE.xpYieldDivisor}. A catch-up factor means an under-leveled recruit climbs quickly while an over-leveled one gains a trickle; that factor is the main-series one.`,
                 'Level-ups can teach a move. When all four slots are full you are asked which to forget. Only moves the engine can actually perform are ever offered.',
                 `A move you forget is not gone. Electivire keeps a counter on the Guild Grounds and will give back any level-up move the Pokémon has already reached the level for, at ${BALANCE.relearnCost.toLocaleString('en')} Poké a move. Any team may use that page: it only hands back something the Pokémon already had.`,
                 `The same counter sells egg moves — the ones a line hatches knowing and can never learn at any level — at ${BALANCE.eggMoveCost.toLocaleString('en')} Poké each, to ${RANK_TIERS.find(t => t.tier === BALANCE.eggMoveRankTier)?.name ?? `tier ${BALANCE.eggMoveRankTier}`}-rank teams and up. They are read from the mainline egg list of the line's first form, so a Charizard is offered what a Charmander hatches with.`,
@@ -1622,7 +1622,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], difference: 'Explorers of Sky has no egg moves at all, and its relearner is free. Egg moves here are read from the main-series egg learnset of the line’s first form, and both counters charge — the walk to the relearner is four seconds in this game, and a free one would make every move choice reversible for nothing. Linking costs an item here, which is Rescue Team’s rule rather than Sky’s: Sky arranges links at a counter in town, while this game arranges them out in the dungeon — and the Link Box is what doing it there costs.' },
             { title: 'Evolution', paragraphs: [
                 'Evolution happens at the Luminous Spring in town and never inside a dungeon. A member that meets its conditions is listed there with a preview of what it becomes.',
-                'Four kinds of condition are recognised, taken from the original games rather than from the main series: a level; an IQ threshold, which means Gummis; a specific item, which is consumed; or the catch-all Luminous Ribbon, which stands in for trade and friendship evolutions. Gender and known-move conditions are read too, so Burmy becomes Wormadam or Mothim as it should.',
+                'Four kinds of condition are recognized, taken from the original games rather than from the main series: a level; an IQ threshold, which means Gummis; a specific item, which is consumed; or the catch-all Luminous Ribbon, which stands in for trade and friendship evolutions. Gender and known-move conditions are read too, so Burmy becomes Wormadam or Mothim as it should.',
                 'Evolving keeps your moves, your roster entry, your party slot and your experience total, and recomputes stats at the same level. It never jumps you a level.',
                 'An evolution whose target has no sprite is hidden rather than shown and then failing.',
             ], difference: 'Friendship and trade evolutions do not exist as such. Those species evolve with a Luminous Ribbon, sold rarely. And IQ — the Gummi stat — is a real evolution condition here, which it never is in the main series.' },
@@ -1662,7 +1662,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Skills marked for an ally act on the ally AI and do nothing for whoever is leading; skills marked for the leader are the other way round.',
                 `A separate ${IQ_COUNTS.alreadyCovered} — Course Checker, Exclusive Move-User and Status Checker — are listed as working even though unlocking them changes nothing you can see. That is because the ally AI already behaves that way for every ally: it will not fire a move that cannot reach, it prefers a real move to the regular attack, and it does not waste a status move on a target that already has one. Nothing was missing, so there was nothing to switch on.`,
             ], table: IQ_TABLE,
-            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behaviour the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, allies never decide to use an item on their own, and seeds still affect only the Pokémon that eats them. No-Charger used to be on this list; two-turn charge moves exist now, so it works — a charge move fires the turn you pick it and costs a second PP for the saved turn.` },
+            note: `${IQ_COUNTS.inert} skills unlock without an effect, and the table says which. Three of them — Course Checker, Exclusive Move-User and Status Checker — describe behavior the ally AI already has, so unlocking them changes nothing because nothing was missing. The rest have no system to act on, or no hook into the one they describe: nothing raises the rate a deposit box turns up at, nothing throws items at your team, allies never decide to use an item on their own, and seeds still affect only the Pokémon that eats them. No-Charger used to be on this list; two-turn charge moves exist now, so it works — a charge move fires the turn you pick it and costs a second PP for the saved turn.` },
         ],
     },
     {
@@ -1757,7 +1757,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Zosma, the public town', paragraphs: [
                 `Zosma is the town with everybody in it. Sign in, open Play Together (or Online, then Zosma, in the town menu) and press Join, and the square, the Guild Grounds, the Landing, the Stadium and Spinda’s Café fill with other players. It is never automatic: you join, and Leave takes you out again without touching your party. Reload the page and the game rejoins the world you were in for up to ${Math.round(BALANCE.partyRejoinTtlMs / 60000)} minutes.`,
                 `A world holds ${WORLD_CAPACITY_DEFAULT} players. Join picks the fullest one that still has room, and when ${WORLD_NAMES_DEFAULT[0]} is full the next one opens — ${WORLD_NAMES_DEFAULT.slice(1, 4).join(', ')} and so on. Each place sees and hears only who is standing in it. Nobody sees you while you are in a dungeon or at home; the roster just says you are away, and where.`,
-                'Strangers see your Pokémon, its accessories, your rank and where you are standing, under a made-up name like “Brave Charizard #4821”; your party sees your team name. Nobody outside your party ever sees your HP, your floor or your stats. Each party wears a coloured tag, so you can tell groups apart.',
+                'Strangers see your Pokémon, its accessories, your rank and where you are standing, under a made-up name like “Brave Charizard #4821”; your party sees your team name. Nobody outside your party ever sees your HP, your floor or your stats. Each party wears a colored tag, so you can tell groups apart.',
                 'Quick Chat and emotes reach everyone in the same place. Team Talk, the free typing, never leaves your party — in Zosma without a party its box is hidden.',
                 `To play with somebody you met, open the roster and press Invite beside their name; if you have no party, inviting makes one. They choose Accept or Decline, and are told if accepting means leaving their own party. An invite nobody answers lapses after ${BALANCE.partyInviteTimeoutMs / 1000} seconds, and somebody in a dungeon, a spar, at a table or on a café shift answers “busy” without being asked. A party holds ${BALANCE.partyMaxPlayers} players.`,
                 'Mute & hide, on a stranger’s roster row, hides their Pokémon, drops their emotes, shows their Quick Chat as its icon only and turns down their invites without asking you. It is remembered in your settings, and it is never offered for your own party.',
@@ -2119,7 +2119,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Dungeon unlocking is a web now — ${REGIONS.length} regions, ${THREADS.length} lateral routes, and gates on the same declarative predicate the town places use. What has not moved with it is difficulty: a dungeon's level and its floor count are still computed from its number in the list, so a region's tier band is a label rather than a promise, and the back half is still long.`,
                 'The story anchors above Act 1 are declared and inert. Where a door is meant to open because of an Act 2 or Act 3 beat, it currently opens on the clears or the rank that beat would have followed; the beat is already written into the table and takes over when the act is.',
                 'Boss revisits award their normal consumable drops, except a Reviver Seed: a boss can drop one only the first time it is beaten. The separate gang-token progression system is not built: the route that asks for three acorns uses its alternate unlock conditions instead. Keys are different — they open a sealed staircase inside a dungeon, not a door in the travel web.',
-                `The weekly raid does not scale to your team's level. Enemies start at level ${RAID_DUNGEON_LEVEL} and grow stronger across its ${RAID_FLOORS} floors; the boss is level ${raidBossLevel()}. It is offered from your first clear, so an under-levelled team can enter a fight that is too hard for it. The difficulty stays fixed when a veteran joins.`,
+                `The weekly raid does not scale to your team's level. Enemies start at level ${RAID_DUNGEON_LEVEL} and grow stronger across its ${RAID_FLOORS} floors; the boss is level ${raidBossLevel()}. It is offered from your first clear, so an under-leveled team can enter a fight that is too hard for it. The difficulty stays fixed when a veteran joins.`,
                 ...(RANK_BADGE_GLYPH.length ? [`${RANK_BADGE_GLYPH.length} rank badges have no art yet: ${listAnd(RANK_BADGE_GLYPH)} still show an emoji. Every tier is announced by name wherever its badge is drawn, so a screen reader is not left guessing either way.`] : []),
                 'Wonder Mail does not exist as such. Rescue codes do — they are this game\'s own format, and the original games\' passwords cannot be typed into it.',
                 ...(UNUSED_TOOLS.length ? [`${UNUSED_TOOLS.length} crafting tools exist as items, but no recipe needs them yet (${listAnd(UNUSED_TOOLS)}).`] : []),
@@ -2179,11 +2179,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 { label: 'PixelLab terms of service', href: 'https://pixellab.ai/termsofservice' },
             ], note: 'THIRD_PARTY_NOTICES.md lists every group with its piece count; docs/asset-attribution.md records where each one’s tool is written down.' },
             { title: 'The game font', paragraphs: [
-                'The game’s lettering is the “Pokemon Mystery Dungeon” font by cheezonpeaz41, made with FontStruct and licensed under Creative Commons Attribution-ShareAlike 3.0. Its licence and readme ship beside it, unmodified.',
+                'The game’s lettering is the “Pokemon Mystery Dungeon” font by cheezonpeaz41, made with FontStruct and licensed under Creative Commons Attribution-ShareAlike 3.0. Its license and readme ship beside it, unmodified.',
                 'Characters it does not draw, such as quotation marks, percent signs and accented letters, come from Pixel Operator by Jayvee Enaguas (HarvettFox96), version 2018.10.04-1, dedicated to the public domain under CC0 1.0 Universal. The wiki uses your system font for longer reading.',
             ], links: [
                 { label: 'Pokemon Mystery Dungeon font — FontStruct page', href: 'https://fontstruct.com/fontstructions/show/524357' },
-                { label: 'CC BY-SA 3.0 licence', href: 'https://creativecommons.org/licenses/by-sa/3.0/' },
+                { label: 'CC BY-SA 3.0 license', href: 'https://creativecommons.org/licenses/by-sa/3.0/' },
                 { label: 'Pixel Operator — original font release', href: 'https://www.dafont.com/pixel-operator.font' },
             ] },
             { title: 'The Bidoof boss cutscene', paragraphs: [

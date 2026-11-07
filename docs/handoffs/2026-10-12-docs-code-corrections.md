@@ -8,9 +8,9 @@ file:line or commit it was checked against on 2026-10-12.
 - **Raid gate.** #243's `BALANCE.raidMinLevel = 50` was reverted by the
   owner on 2026-09-22 (`ac97c4d8`). STATUS.md, doc 18 and the docs index
   described it as shipped for three weeks. They now say what the code and
-  the in-game guide say: nothing stops an under-levelled team.
+  the in-game guide say: nothing stops an under-leveled team.
 - **STATUS.md.** Recounted, closed the #232 gap, added Zosma and three.js to
-  the architecture table, and summarised 2026-09-29 → 2026-10-12 by theme.
+  the architecture table, and summarized 2026-09-29 → 2026-10-12 by theme.
 - **Docs index and built docs.** Rows 50–58 and their "plan only" headers
   now say what landed. Doc 58 gained as-built notes, and doc 53's two dead
   file citations were fixed.
@@ -31,7 +31,7 @@ file:line or commit it was checked against on 2026-10-12.
   - the owner's memory path, container and WSL internals, and the
     `GH_API_TOKEN` and `docker logs` notes.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Owner decision text kept as written.** The 2026-09-28 raid decision
   names "the #243 entry gate" as the answer for now. It is quoted unchanged,
@@ -101,7 +101,7 @@ is in the edited text.
   - The playtest round's "pmd-online has no CI" now names what runs. The
     pmd-online repo has no workflows. In singularity, the pointer-bump
     compat gate, `verify.yml`, `pr-checks.yml` (lint, typecheck, unit,
-    content, e2e on a `ci`-labelled PR) and `build-sites.yml` (lint,
+    content, e2e on a `ci`-labeled PR) and `build-sites.yml` (lint,
     unit, content and e2e gates before publishing the k3s image, each
     skippable as described) do the checking. Flux rolls the image out,
     then `sites-deployed.yml` verifies the public domains and records
@@ -116,7 +116,7 @@ is in the edited text.
   - The header is now a 2026-10-13 status, BUILT bar the art, with each
     section's PRs.
   - §1.1's "today the wall is the single row 0" now says the two-cell face
-    and centred wall pieces are built (#685, #692).
+    and centered wall pieces are built (#685, #692).
   - §2 records the four styles in `home-style.config.ts` and which have
     art.
   - The 2026-10-06 audit numbers and the 2D/3D history are kept as written.
@@ -128,7 +128,7 @@ is in the edited text.
   - "Today …" sentences describing the pre-build code are now past tense.
   - §1's inventory is kept as the before-state, with a note on what moved.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Doc 46 already had a README row.** The brief asked to "add" one, but
   row 46 exists, with a description and no status. A second row would

@@ -426,7 +426,7 @@ barrier never released would lose chat for the floor. No evidence ties that to
 this report. (Since #583 boss cutscenes play locally, and the barrier and
 its service are gone; `cutsceneActive` is this client's own scene only.)
 
-**Behaviour (decided, ticket 1):** being in a party opens chat.
+**Behavior (decided, ticket 1):** being in a party opens chat.
 `chatEnabled` is `remembered.chat || session.isActive()`. A player who joined
 a party is there to play with people, and the Charter row exists to pace a
 solo player's town, not to mute a teammate. Solo and a world with no party
@@ -517,7 +517,7 @@ left open:
   what the host is: the teammate whose game referees this floor.
 - **A `poor` connection state:** a measured RTT ≥ `BALANCE.partyPingPoorMs`
   (300) reads as poor. `deriveConnection` (`party-status.ts:52-70`) gains the
-  state and the chip gets `--pmd-warn`. It is a word, not a colour alone (WCAG
+  state and the chip gets `--pmd-warn`. It is a word, not a color alone (WCAG
   1.4.1).
 
 *Landed (2026-09-30):* `PartyStatusRow.isHost` (`buildPartyStatusRows`'s
@@ -563,10 +563,10 @@ release.
   - The same button beside "Copy connection report" in the Party Status
     dialog.
 - **Contents:** one dialog (`PmdDialogFrameComponent`) with:
-  - a labelled textarea (≤ 1000 characters) and a line saying what is sent;
+  - a labeled textarea (≤ 1000 characters) and a line saying what is sent;
   - the latest log (ticket 8) as a JSON attachment;
   - `BuildVersionService.version()`;
-  - an anonymised summary: party size, in world or not, the floor, whether
+  - an anonymized summary: party size, in world or not, the floor, whether
     you are host, per-alias RTT median/jitter, ICE route kind, and recent
     desync/recovery counts. This is a new builder: the existing report carries
     names and cannot be reused.

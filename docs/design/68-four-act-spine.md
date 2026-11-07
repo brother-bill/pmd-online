@@ -219,7 +219,7 @@ The Partner says no, then thinks about it.
 
 **Team Rascal, the turn.** Sableye, Zangoose and Nib steal keepsakes in Act
 2 and look like the thugs they act like. In Act 3 the team finds their
-hideout: every stolen thing is there, labelled with its owner's name in
+hideout: every stolen thing is there, labeled with its owner's name in
 Nib's handwriting, never delivered. Sableye worked out what the buyer does
 to the things it buys (they go Silent, forever) after the first job, and
 the gang has been stealing *ahead* of Chime ever since, so the buyer gets
@@ -240,7 +240,7 @@ and they should fight and change the plot too.
 
 | Act | Boss or set piece | Kind |
 |---|---|---|
-| 2 | **Team Rascal** at the end of the heist chase (Movement 2): Sableye, Zangoose and Nib, a three-boss fight with comedy (Zangoose apologises after every hit), on a short new chase floor through the town's back lanes | thugs |
+| 2 | **Team Rascal** at the end of the heist chase (Movement 2): Sableye, Zangoose and Nib, a three-boss fight with comedy (Zangoose apologizes after every hit), on a short new chase floor through the town's back lanes | thugs |
 | 2 | **The Kecleon standoff**: not a fight, a board quest with a choice | townsfolk |
 | 3 | **Chime**, the reveal fight, under the waystation bell | the betrayer |
 | 3 | **Mochi-bound townsfolk**: two or three familiar faces (Corsola, a Wingull twin) turned by Pecharunt's mochi, met as mini-bosses in Act 3 dungeons and freed by beating them | townsfolk |
@@ -338,7 +338,7 @@ Sea, Concealed Ruins (the Regi archive payoff), Sky Peak Summit.
   the player picks the Partner's words (`refusal`, reading `well-reply`).
   **The Long Walk** (A3-2b) plays at the next dusk.
 - **The betrayal** (§1.1; A3-3a to A3-3d): the empty post, Zangoose
-  keeping it; Team Rascal's labelled stash and the bell returned by
+  keeping it; Team Rascal's labeled stash and the bell returned by
   Sableye; the Soul Dew; Chime fought under the waystation bell
   (`chime-verdict`).
 - **Nib's name** (A3-4a, E): lost in a graypatch guarding the stash
@@ -439,7 +439,7 @@ Aegis Caves hears less, never nothing.
 **Key scenes.** Every scene marked (S), plus A2-0b, A2-2c, A2-3d, the
 seven Jirachi days and A2-5d, is a **key scene**: the act cannot complete
 until the player has witnessed each one, in any order, solo or as a guest
-(§3.8). Everything else is flavour that the story reads if it happened.
+(§3.8). Everything else is flavor that the story reads if it happened.
 
 **Floors.** The registry's floor counts for these dungeons run 9 to 24. The
 owner capped story dungeons at 40 floors; Act 2 sits inside that already.
@@ -475,7 +475,7 @@ mountain to Sky Tower, with a waystation halfway. Map: `stratos-lookout` and
   scene in Act 2 carries one quiet clue.
 
 **Team Rascal** (doc 13 §4 arc, cast fixed here): **Sableye** (leader,
-smug, likes shiny things), **Zangoose** (muscle, earnest, apologises
+smug, likes shiny things), **Zangoose** (muscle, earnest, apologizes
 mid-heist), **Nib**, a **Shuppet**. Shuppet, in the games, is a doll that
 was thrown away. Nib is a forgotten toy, which is why Nib's lost name in
 Act 3 will hurt. They steal mementos for a buyer who pays for "things
@@ -620,14 +620,14 @@ Team Log with the line the player said.
 **A2-2c, Team Rascal's heist** (E, town, the night after Pitfall Valley).
 Fade from black on rain on roof tiles (§3.3). Sableye, Zangoose and Nib
 steal Latias's keepsake (the Soul Dew she holds for her brother) from the
-café. Comedy: Zangoose apologises to the furniture. Nib watches the hero
+café. Comedy: Zangoose apologizes to the furniture. Nib watches the hero
 the whole time. The wire to the end: "The buyer said it'd be a good one.
 Something people would miss." Chime, at its post as always, is first on
 the scene and points the way (a clue, §1.1).
 
 **The chase** (H, non-legendary bosses, §1.2): a short new chase floor
 through the town's back lanes at night (3 floors, rain), ending in a
-three-boss fight against Sableye, Zangoose and Nib. Zangoose apologises
+three-boss fight against Sableye, Zangoose and Nib. Zangoose apologizes
 after every hit it lands. Sableye fights dirty and brags about it. Nib
 never attacks the Partner. Beaten, they escape anyway (Sableye's smoke
 trick), with the keepsake.
@@ -638,12 +638,12 @@ it turns out to be safe in their stash (§1.1).
 
 **A2-2d, Northern Range: Latios** (H). A graypatch on the summit (the real
 wash, §3.2). Latios is inside it, holding it back with his own memory,
-going grey at the edges.
+going gray at the edges.
 
 > **Latios:** Don't come in. If I stop thinking about this mountain, it's gone.
 > **Hero:** And if you don't stop, you're gone.
 
-The fight breaks the hold. The grey lifts off the summit (heal beat).
+The fight breaks the hold. The gray lifts off the summit (heal beat).
 Variant by `latias-home`.
 
 
@@ -804,7 +804,7 @@ A2-2b is rewritten.
 - `act2.rascal.heist.cross.1`: Quiet, quiet, quiet. Shiny things like it quiet.
 - `act2.rascal.heist.cross.2`: Sorry. Sorry, bench. Sorry, barrel.
 - `act2.rascal.heist.cross.3`: Sorry, sign. I didn't mean to look at you.
-- `act2.rascal.heist.cross.4`: Stop apologising to the FURNITURE.
+- `act2.rascal.heist.cross.4`: Stop apologizing to the FURNITURE.
 - `act2.rascal.heist.seen.1`: The small one, a Shuppet, has not taken its eyes off you the whole way across.
 - `act2.rascal.heist.seen.2`: …They're watching, boss.
 - `act2.rascal.heist.seen.3`: Course they are. The buyer said it'd be a good one. Something people would miss.
@@ -833,7 +833,7 @@ A2-2b is rewritten.
 
 - `act2.rascal.chase.intro.1`: Well, well, well. Followed us all the way down the drain. Determined little things.
 - `act2.rascal.chase.intro.2`: I'm sorry about the drain. It smelled.
-- `act2.rascal.chase.intro.3`: Don't apologise to THEM either!
+- `act2.rascal.chase.intro.3`: Don't apologize to THEM either!
 - `act2.rascal.chase.intro.4`: Give back the Soul Dew.
 - `act2.rascal.chase.intro.5`: Can't. It's spoken for. Sableye, Zangoose and Nib: Team Rascal. Remember it, you'll be telling everyone.
 - `act2.rascal.chase.intro.6`: Nib floats behind the others, and does not look at {{partner}} at all.
@@ -865,7 +865,7 @@ A2-2b is rewritten.
 
 **A2-2d, Latios**
 
-- `keeper.latios.first.intro.1`: The summit of the Northern Range is grey. Not snow grey. Forgetting grey. In the middle of it, Latios, holding it back.
+- `keeper.latios.first.intro.1`: The summit of the Northern Range is gray. Not snow gray. Forgetting gray. In the middle of it, Latios, holding it back.
 - `keeper.latios.first.intro.2`: Don't come in. If I stop thinking about this mountain, it's gone.
 - `keeper.latios.first.intro.3`: Every rock. Every path. I'm remembering all of it at once, so it stays.
 - `keeper.latios.first.intro.4`: And if you don't stop, you're gone.
@@ -878,7 +878,7 @@ A2-2b is rewritten.
 - `keeper.latios.first.intro.5`: If you want me to let go, you'll have to make me.
 - `keeper.latios.first.challenge.1`: I won't let this mountain go quiet!
 - `keeper.latios.first.challenge.come`: Together, then. Don't you dare hold back, brother.
-- `keeper.latios.first.outro.1`: The hold breaks. The grey lifts off the summit like mist, and the mountain is there underneath it, every rock.
+- `keeper.latios.first.outro.1`: The hold breaks. The gray lifts off the summit like mist, and the mountain is there underneath it, every rock.
 - `keeper.latios.first.outro.2`: …It's still here. I let go, and it's still here.
 - `keeper.latios.first.outro.come.1`: You let go! You finally let go!
 - `keeper.latios.first.outro.come.2`: You came anyway. After I told you not to.
@@ -906,7 +906,7 @@ talking."
 **A2-3b, Stormy Sea: Kyogre** and **A2-3c, Magma Cavern: Groudon** (H
 each, either order). Each remembers only its half of the shore, and blames
 the other for forgetting. Whichever the team meets **first** is the one
-they hear first, and that colours the second:
+they hear first, and that colors the second:
 
 > **Kyogre:** _Hrooooom…_ Little swimmers. You came all this way… to hear about rock? Fine. Fine.
 > **Kyogre:** The land is pushing rock into my sea. It used to stop at the sand. It has… forgotten where to stop. _(a long bubble)_ It always did that. Even before.
@@ -940,7 +940,7 @@ cloud (title animation), and both of them stop.
 Kyogre sinks. Groudon stomps off inland. Neither looks back, and the rain
 and the sun stop fighting. Rayquaza goes back up without looking at the
 team. The Partner: "…Did the sky just tell them off?" Hero (beat): "I
-think the sky just did couples counselling."
+think the sky just did couples counseling."
 
 **A2-3e, Sky Tower: Rayquaza** (S). The climb is the pilgrims' stair from
 Skyreach Steps. Swablu, at the top at last, is the one who greets the
@@ -1155,7 +1155,7 @@ lines, by key (under `story.`), for review.
 **A2-3b, Kyogre (`keeper-scenes.act2.ts`)**
 
 - `keeper.kyogre.first.after.1`: The sea goes quiet. Only the sea, though. Inland, the ground is still grumbling.
-- `keeper.kyogre.first.after.both`: The sea goes quiet. So does the ground, far inland. At the Sealed Coast, the sky turns a colour nobody has a name for.
+- `keeper.kyogre.first.after.both`: The sea goes quiet. So does the ground, far inland. At the Sealed Coast, the sky turns a color nobody has a name for.
 - `keeper.kyogre.first.challenge.1`: If you want my half of the shore, take it from me. Slowly. Everything here is slow.
 - `keeper.kyogre.first.intro.1`: The storm stops at the edge of the rocks, as if it ran into a wall. Under the water, something very large rolls over.
 - `keeper.kyogre.first.intro.2`: Hrooooom… Little swimmers. You came all this way… to hear about rock? Fine. Fine.
@@ -1187,7 +1187,7 @@ lines, by key (under `story.`), for review.
 **A2-3c, Groudon**
 
 - `keeper.groudon.first.after.1`: Somewhere out at sea, thunder answers the rumble. They are still at it.
-- `keeper.groudon.first.after.both`: The ground goes still. So does the sea, far out. At the Sealed Coast, the sky turns a colour nobody has a name for.
+- `keeper.groudon.first.after.both`: The ground goes still. So does the sea, far out. At the Sealed Coast, the sky turns a color nobody has a name for.
 - `keeper.groudon.first.challenge.1`: You want to talk about the shore? Talk to these. GRAH!
 - `keeper.groudon.first.intro.1`: GRAH. Who let you in. Doesn't matter. Listen.
 - `keeper.groudon.first.intro.2`: The sea is eating my land. It used to stop at the sand. It's forgotten where to stop. Typical. TYPICAL.
@@ -1224,7 +1224,7 @@ lines, by key (under `story.`), for review.
 - `act2.clash.fight.1`: Rain and sun crash together over the sand. Thunder and an earthquake arrive at the same moment, and you can't tell them apart.
 - `act2.clash.groudon.1`: GRAAAAAH!
 - `act2.clash.groudon.2`: It started it…
-- `act2.clash.hero.1`: I think the sky just did couples counselling.
+- `act2.clash.hero.1`: I think the sky just did couples counseling.
 - `act2.clash.kyogre.1`: HROOOOOOM!
 - `act2.clash.kyogre.2`: Hroom. It always says that…
 - `act2.clash.open.1`: The Sealed Coast, at dusk. On one side the sky is pouring. On the other it's baking. Down the middle runs one thin line of sand, and it is losing.
@@ -1317,7 +1317,7 @@ drops its dash ("Signed, Smeargle."), by the house rule.
 - `act2.festival.crowd.open.1`: Along the pier, everybody has something to say about their lantern.
 - `act2.festival.crowd.pachirisu.1`: Did you hear? Mine says "acorn, somewhere." So it's a surprise for later!
 - `act2.festival.crowd.pelipper.1`: A lantern is not mail. Regulation 7-C. …I stamped it anyway.
-- `act2.festival.crowd.persian.1`: Everything the town forgot, itemised and alphabetical. …Yes. I thought of that myself.
+- `act2.festival.crowd.persian.1`: Everything the town forgot, itemized and alphabetical. …Yes. I thought of that myself.
 - `act2.festival.crowd.smeargle.1`: I painted mine instead of writing on it. Dusk, mostly. Signed, Smeargle.
 - `act2.festival.crowd.sudowoodo.1`: I didn't write one. Trees don't forget things. …I'm a tree.
 - `act2.festival.crowd.tmshop.1`: A lantern is a decision. I wrote the same thing he did. Don't tell him.
@@ -1445,7 +1445,7 @@ drops its dash ("Signed, Smeargle."), by the house rule.
 - `act2.well.close.3`: …Day fifty-one, by the way. I still keep count.
 - `act2.well.close.4`: The bell, in {{partner}}'s paw, does not ring. You look at it anyway.
 - `act2.well.open.1`: Night. Crickets. Somewhere far below, a single drop of water.
-- `act2.well.open.2`: Behind the crossroads stone, where there was only a grey patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.
+- `act2.well.open.2`: Behind the crossroads stone, where there was only a gray patch of cobbles, there is a well. A ring of old stone. It has been there the whole time.
 - `act2.well.open.3`: {{partner}} is sitting on the rim.
 - `act2.well.reply.sit.1`: You sit down next to {{partner}} on the cold stone. The well breathes up at you both.
 
@@ -1515,7 +1515,7 @@ to the voice sheets. The Kecleon dinner pays off Jirachi's day 2.
 | Two weathers | by game day | heavy rain / heat shimmer, cicadas | square theme |
 | The Clash | dusk | rolling thunder, quake rumble, sea surge | none, then a roar |
 | Sky Tower | day | high-altitude wind | existing Sky Tower |
-| Festival | evening | water lapping, paper lanterns, crowd murmur | quiet festival theme (licence check) |
+| Festival | evening | water lapping, paper lanterns, crowd murmur | quiet festival theme (license check) |
 | Lakes | any | still water, a single drip, insects | none until the speech |
 | The Well | night | crickets, a drip far below | none |
 
@@ -1607,12 +1607,12 @@ lands; the sheet is the reference for the dev story board's reviews.
 - The **Keeper scene** engine (`keeper-scene.ts`): moods, conditional lines,
   one choice, recognition on revisit. Zapdos, Raikou, Entei and Suicune
   have first scenes; Mew's fight path has its own outro; every Act 1 Keeper
-  recognises the team on revisit. The template now only plays for Keepers
+  recognizes the team on revisit. The template now only plays for Keepers
   with nothing written (one box of dots each way) and Bidoof's first fight
   (unchanged, the joke).
 - Team Alakazam's "SPREADS?!" beat and the guest-book line; Mewtwo trimmed.
 - The real graypatch desaturation (Mt. Thunder's room is now on the way to
-  the stairs; the Tiny Woods memory room and Whiscash's pond are grey until
+  the stairs; the Tiny Woods memory room and Whiscash's pond are gray until
   healed).
 - No em dashes in any language pack, with a spec that keeps it that way.
 
@@ -1665,7 +1665,7 @@ screen with a flare). What is still missing, as TODOs:
 - **TODO (item 5b): party story runs.** The chase is solo (a party gets the
   Partner's "that chase is ours" line). A host-driven story run in a party
   (§3.8) is the next step.
-- **TODO (item 5b): the fight's tells.** Zangoose apologising after every
+- **TODO (item 5b): the fight's tells.** Zangoose apologizing after every
   hit it lands, Sableye's brag lines and Nib never targeting the Partner
   are not in the boss AI yet; the scene around the fight says them instead.
 - **TODO (item 3): Latios's harder or easier fight by `latias-home`.** The
@@ -1779,7 +1779,7 @@ plus reuse, 160 plan generations, $0 of credits):**
     gate, stepping away from it (`spawnOnArrival: 'region'`).
   - **Halfturn** (`HalfturnScene`, the Riven Hours, doc 70 item 2): a new
     PixelLab painting in the Landing's style (`feature/region/halfturn.png`),
-    collision from a colour mask with the houses, trees, sundial and river
+    collision from a color mask with the houses, trees, sundial and river
     cut by hand (`region-halfturn.json`); Hoothoot, Slowpoke, Lapras at the
     dock, the sundial and the ferry bell.
   - Presence is `zone` with `zoneId: region:<id>` and `placeKey: <id>`, so
@@ -1805,7 +1805,7 @@ plus reuse, 160 plan generations, $0 of credits):**
 - **The Old Well** (item 7): `objects/Well_Old` drawn on the crossroads
   stone's east half (`hub-world/square-old-well.ts`), hidden until
   `act2.team-alakazam`, a pre-baked gray copy (`Well_Old_Gray`) until
-  `act2.jirachi-day-7`, its colour after; a small rim collider.
+  `act2.jirachi-day-7`, its color after; a small rim collider.
 - **Props staged for later** (`objects/`): `Bell_Cracked`, `Telescope_Brass`,
   `Lantern_Stone_Lit`, `Lamp_Post_Lastlight`, `Stellar_Lamp`,
   `Mask_Wellspring`, `Mask_Hearthflame`, `Mask_Cornerstone`, `Door_Dusk`,
@@ -2099,7 +2099,7 @@ The owner wants to be able to make campaigns forever. Recommendation:
 
 - **Many campaigns can be active at once; one is pinned as the "Main
   Quest".** The pinned one drives the HUD objective line and the beacons'
-  bright colour; the others show dimmer. Pinning is free and changeable in
+  bright color; the others show dimmer. Pinning is free and changeable in
   the Story page. No resets, ever: resetting a player's progress to start
   another story punishes exactly the players who play most.
 - **Each campaign declares**: its id, title, a start gate (e.g. the first
@@ -2238,7 +2238,7 @@ Answered 2026-11-03 (third pass): **Chime is the hub's party-post
 Chimecho** (§1.1); **Charizard leaves Team Alakazam for good** (Act 3);
 **save slots are being built** (§3.10; the owner wants a fresh slot to test
 the new-player experience without losing their own save); **a later
-campaign wakes Jirachi**, its favourite, on a lunar rhythm (§4).
+campaign wakes Jirachi**, its favorite, on a lunar rhythm (§4).
 
 The proposed real-time waits for Acts 3 and 4 (§3.7) stay proposals: the
 owner will decide after playing Act 2's flow whether a wait adds anything

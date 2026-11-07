@@ -28,7 +28,7 @@ not the failed pilot: native 112×112, no background, seed 2015002. Generation
 balance 828→827. Gallery asset `a8437604-99a1-5cbd-859b-e2a5cbdb3dd1`; raw SHA-256
 `69c00885dd48b613c2e6fe362151110ebaae5621eb1307241689c1660c70e776`.
 It is native 112×112 with half-open alpha bounds (9,9)–(103,111), one blank bottom
-row, no partial alpha and 25 opaque colours. All provider download variants were
+row, no partial alpha and 25 opaque colors. All provider download variants were
 byte-identical; no operator repair was applied.
 
 This second result is **only a provisional new day candidate**. Against its input,
@@ -47,12 +47,12 @@ facts, separate from this charge. Current usage is recorded in `budget.json` →
 
 Redraw only structure `id=house`, `minTier=1`, currently `House_Normal.None`.
 This includes its use at higher tiers; it does not redraw the tent, dome, hut,
-interior skins or furniture catalogue item `house_normal`.
+interior skins or furniture catalog item `house_normal`.
 
 Keep the **112×112 world-pixel display box**, **5×3 yard-cell footprint** and
-**bottom-centre door anchor**. The anchor is the canvas boundary `(56,112)`
+**bottom-center door anchor**. The anchor is the canvas boundary `(56,112)`
 (origin `0.5,1`), not a new opaque pixel at y=112. Lock the doorway to that
-centreline. Do not derive a new footprint from the roof's overhang. The registry
+centerline. Do not derive a new footprint from the roof's overhang. The registry
 and `interior-set.ts` provide the current size and placement; the live manifest
 extract in the reference pack confirms a native 112×112 existing frame.
 
@@ -150,7 +150,7 @@ advertised contracts:
 | Endpoint under `https://api.pixellab.ai/v2` | Native/reference contract | Outputs per call |
 |---|---|---|
 | `POST /map-objects` | `image_size` each side 32–400; basic area ≤160000, inpainting ≤36864. `init_image`, `init_image_strength`, `color_image`, `background_image`, mask/oval/rectangle inpainting. 112² fits. | One object job/object ID; operator measures one candidate. |
-| `POST /edit-image` | Base64 `image`, reference `image_size`, `description`, target `width`/`height` required; native output 16–400 per side, transparency and colour reference supported. | One edited image. |
+| `POST /edit-image` | Base64 `image`, reference `image_size`, `description`, target `width`/`height` required; native output 16–400 per side, transparency and color reference supported. | One edited image. |
 | `POST /edit-image-pixen` | Source each side ≤256 and divisible by four; target area ≤256² and each side divisible by four. Explicit 112×112 source/target fits. `image`, text `description`, `width`, `height`, `seed`, `no_background`; no `color_image` or external style-reference field. | One edited image; public operation description states one generation. |
 | `POST /edit-images-v2` | Text or reference method; 1–16 input schema, native output 32–512. At 112², documented limit is four text frames or three with reference. | Size/method dependent; do not assume 16 outputs at 112². |
 

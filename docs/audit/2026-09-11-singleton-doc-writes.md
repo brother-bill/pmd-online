@@ -79,7 +79,7 @@ writes progress (a debug reset racing a clear, or multi-run clears).
 
 ### S3 — `getTownRecords` still has the insert race the mutator did not close
 
-`SaveService.mutateTownRecords` (ticket #37) serialises the *writes*, but
+`SaveService.mutateTownRecords` (ticket #37) serializes the *writes*, but
 `getTownRecords` is find-or-insert and is called unqueued from read-only
 paths (`hasCollected`, `getYardRecords`, `TownRecordsService.getFishing`).
 Two of those on a fresh save both insert `main`.

@@ -22,7 +22,7 @@ owner's questions, §18 the continuity check.
 
 ---
 
-## §0 What this act must do, and what it honours
+## §0 What this act must do, and what it honors
 
 **Job:** the temptation to undo the past, refused; the town learns what the
 Silence takes.
@@ -39,7 +39,7 @@ Silence takes.
 Alakazam. Charizard and Alakazam disagree about the map; Charizard leaves
 before the loss and does not come back to the team.
 
-**Settled decisions this playout honours** (owner, 2026-11-03):
+**Settled decisions this playout honors** (owner, 2026-11-03):
 - Charizard leaves Team Alakazam for good (a parting, not a death), before
   the loss.
 - Alakazam hands over the map to the Silent Chasm and is Silenced at the end
@@ -135,7 +135,7 @@ friend-area painting or an EoS riverside ground for the bank (art check,
 **The Northern Reach: the Observatory**, Team Alakazam's camp at the foot of
 Vast Ice Mountain: three tents and a wall of maps under a canvas roof, in the
 snow. Map: the `frosty-forest` friend-area painting's snowfield with tents
-(or the existing Frosty Forest ground, recoloured). Smaller than Halfturn;
+(or the existing Frosty Forest ground, recolored). Smaller than Halfturn;
 **trimmable** (fallback: A3-7a and A3-7c play on a fixed set, §16).
 
 | Who | Archetype | Want | Grudge | Quirk | Tic | Two lines |
@@ -151,7 +151,7 @@ snow. Map: the `frosty-forest` friend-area painting's snowfield with tents
 - **Chime**, the party-post Chimecho. Revealed in A3-3d. From A3-3a to Act 4
   the post is kept by **Zangoose** (doc 68 §1.1).
 - **Team Rascal**: Sableye (smug, loves shiny things), Zangoose (earnest,
-  apologises), Nib the Shuppet (little, watches the hero). Revealed as
+  apologizes), Nib the Shuppet (little, watches the hero). Revealed as
   secretly good in A3-3b; join the town openly after A3-4a.
 - **Bronzong** and **Noctowl** at the Skyreach waystation (Act 2's cast). The
   waystation bell is where Chime is fought.
@@ -213,7 +213,7 @@ it here).
 > **Charizard:** No.
 > **Alakazam:** I have not asked anything.
 > **Charizard:** You were going to. No.
-> **Alakazam:** _(beat)_ Hm. That was six sentences. I apologise to everyone. Go east. Report back.
+> **Alakazam:** _(beat)_ Hm. That was six sentences. I apologize to everyone. Go east. Report back.
 > **Alakazam:** Time to go.
 
 The Riven Hours node on the Dungeon Gate lights its story beacon. The seed
@@ -288,7 +288,7 @@ Fight. Outro:
 ## §5 Movement 2: The Hour Before
 
 **A3-2a, "The Hour Before"** (S, **core**, key, Temporal Tower summit, after
-both Movement 1 bosses; beat `act3.offer`). The act's emotional centre.
+both Movement 1 bosses; beat `act3.offer`). The act's emotional center.
 
 Staging: the summit at dusk (scripted grade, the same keyframes the square
 uses at 18:00). Dialga is there. Palkia arrives by folding the air (the
@@ -441,7 +441,7 @@ you twice. You're only one. Sorry."
 `act3.stash`). Nib leads the team to the back lanes of the Act 2 chase, by
 day this time, to a door behind the old mill. The set reuses the chase
 floor's tiles (§14). Inside: shelves, floor to ceiling. Every stolen thing
-from Act 2 and before, and every one labelled in Nib's round handwriting.
+from Act 2 and before, and every one labeled in Nib's round handwriting.
 The camera pans along the labels (a list panel with portraits, §14):
 
 - *LATIAS. HER BROTHER'S. KEEP DRY.* (the Soul Dew)
@@ -457,7 +457,7 @@ The camera pans along the labels (a list panel with portraits, §14):
 Sableye gives it back. The Partner holds it in both paws.
 
 > **Partner:** You stole it.
-> **Sableye:** From Chime. Last night, halfway up the Steps. Hardest job we've ever pulled. Zangoose apologised to it four times.
+> **Sableye:** From Chime. Last night, halfway up the Steps. Hardest job we've ever pulled. Zangoose apologized to it four times.
 > **Zangoose:** Five.
 > **Hero:** Why steal things you can't sell?
 > **Sableye:** _Kekeke._ Sit down. Not on that. That's Persian's.
@@ -618,7 +618,7 @@ saying the oath together; that waits for Festival #2 (doc 71), so the
 promise in doc 68 §1.3 stands.
 
 **A3-4d, World Abyss: Giratina** (S, **core**, key; beat `act3.giratina`).
-The reverse graypatch (doc 13 Act 3): not grey but **inverted**, colours
+The reverse graypatch (doc 13 Act 3): not gray but **inverted**, colors
 wrong, gravity sideways. The arena is rotated (the camera turns 90°, then
 180° when the fight starts, §14). Things hang in the air on nothing: a kite,
 a teapot, a swing, a festival lantern from a festival nobody remembers.
@@ -715,7 +715,7 @@ time." The custom beat: after the fight, every sleeper in the dungeon's last
 room turns over at once.
 
 **A3-5b, Dark Crater: Darkrai** (S, trimmable to H, key; beat
-`act3.darkrai`). Doc 13's moral grey, kept, with the anime's Darkrai (*The
+`act3.darkrai`). Doc 13's moral gray, kept, with the anime's Darkrai (*The
 Rise of Darkrai*: a protector who says "get out" because it means "stay
 safe").
 
@@ -768,7 +768,7 @@ it. It explains nothing about the plot (doc 13 Act 3).
 The camera tilts up. The night sky is full of lights, and each light, when
 the camera is close enough, is the round mouth of a well, lit from inside.
 
-> **Arceus:** Every light is a well somebody leaned over. And every one of them, somebody answered. I didn't make those. That's my favourite thing about them.
+> **Arceus:** Every light is a well somebody leaned over. And every one of them, somebody answered. I didn't make those. That's my favorite thing about them.
 > **Arceus:** I count them sometimes. I lose count on purpose. It's nicer not to know the number.
 > **Hero:** Did you call me?
 > **Arceus:** Me? _(the thunder laugh)_ No. I don't call anybody. People think I do. It's very flattering and completely wrong.
@@ -875,7 +875,7 @@ Tyranitar, and the team walks away instead.
 
 **A3-7d, Vast Ice Mountain: Kyurem** (H, **core**, key; beat `act3.kyurem`).
 The whole mountain is a blizzard-wide graypatch (doc 13 Act 4's first,
-kept): the colour goes on the second floor, the music on the third, the
+kept): the color goes on the second floor, the music on the third, the
 footsteps on the fifth. At the summit, Alakazam is already there, sitting
 in the snow with his eyes shut, holding the mountain in shape by memory (canon:
 Alakazam's brain, IQ 5000). Tyranitar stands beside him. Between the team
@@ -901,8 +901,8 @@ The mountain does **not** heal. Its Refrain is in the hoard (Act 4).
 summit, straight after A3-7d; beat `act3.map`, then `act3.complete`). Doc 13
 Act 7's Alakazam loss, moved here, where it has a mountain to hold.
 
-Staging: the grey blizzard; no music; wind only, ducked under the dialogue.
-Alakazam does not open his eyes until his third line. Grey is creeping up
+Staging: the gray blizzard; no music; wind only, ducked under the dialogue.
+Alakazam does not open his eyes until his third line. Gray is creeping up
 his arms from the snow.
 
 > **Alakazam:** You're late. That's fine. I have been holding a mountain. It passes the time.
@@ -915,7 +915,7 @@ his arms from the snow.
 > **Alakazam:** _(rolling the map; holding it out to the hero)_ Take it. And when you report, full sentences. You know how I feel about
 
 **He is Silenced mid-sentence.** The text box stops typing on "about" and
-does not finish. The sprite goes grey from the feet up over two seconds and
+does not finish. The sprite goes gray from the feet up over two seconds and
 is gone. The nameplate on the open box changes to **▯▯▯** (doc 13: the UI
 itself grieves). The map drops into the snow. The spoon drops beside it.
 One second of total silence (the graypatch tone, then nothing at all).
@@ -997,8 +997,8 @@ verified R2 manifest (doc 14 §6), confirmed per scene at build time.
 | Dark Crater | night | crater rumble, a heartbeat-slow drum of heat | "Dark Crater" (EoS) |
 | Hidden Land | night | wind over a high plateau, almost nothing | none until the sky; then "A Wish for Peace", quietly |
 | The Observatory | dawn | snow on canvas, a kettle | none |
-| Vast Ice Mountain | day, grey | blizzard, ducked; then graypatch tone | cut dead on floor 3 |
-| The Map | grey | wind only, then **nothing** for one second | none. The act card plays over wind |
+| Vast Ice Mountain | day, gray | blizzard, ducked; then graypatch tone | cut dead on floor 3 |
+| The Map | gray | wind only, then **nothing** for one second | none. The act card plays over wind |
 
 The **bell** stays silent all act. The only bells that ring are Bronzong's
 (at dusk and once in the wind), and Chime's Heal Bell in the fight, which
@@ -1067,7 +1067,7 @@ _Tee-hee._, Azelf's _Hah._, Mewtwo's _…_, Chime's chime).
 |---|---|---|---|---|
 | Chime (revealed) | _(a soft chime, only when nervous; it chimes through the whole fight)_ | warm, then flat when the chain pulls | to be forgiven, and to be quiet | counts heads aloud ("One, two. Good.") |
 | Sableye | _Kekeke._ | smug, gruff, decent underneath | shiny things, and to never be a monster | holds anything shiny one second too long |
-| Zangoose | _(none; it says "Sorry.")_ | earnest, loyal to a fault | to keep a promise | apologises, then corrects the count |
+| Zangoose | _(none; it says "Sorry.")_ | earnest, loyal to a fault | to keep a promise | apologizes, then corrects the count |
 | Nib / ▯▯▯ | _(a giggle like a rattle)_ | small, watchful, brave | its name, and everybody's to stay put | labels things |
 | Corsola, Wingull, Pachirisu (mochi-bound) | their own, flattened | their own lines, emptied out | "for someone" | repeat their last phrase twice |
 
@@ -1082,7 +1082,7 @@ _Tee-hee._, Azelf's _Hah._, Mewtwo's _…_, Chime's chime).
 2. **Region maps**: **Halfturn** (core) and **the Observatory**
    (trimmable), as `DistrictScene` descriptors and Zosma world rooms (doc 68
    §5), with region icons (doc 69): an hourglass that turns for Halfturn, a
-   telescope that sweeps for the Riven Hours' neighbour.
+   telescope that sweeps for the Riven Hours' neighbor.
 3. **Square time stutter**: a scripted override of the day/night clock for a
    few seconds (the grade jumps), a lantern prop that toggles, and a
    two-station position swap (the Kecleon shops) with a shake. Turned off
@@ -1099,7 +1099,7 @@ _Tee-hee._, Azelf's _Hah._, Mewtwo's _…_, Chime's chime).
    `act3.empty-post`, back to Chime at Act 4's epilogue beat; per-client,
    Play Together untouched (doc 68 §1.1).
 7. **The hideout set and the stash panel**: the Act 2 chase floor's tiles by
-   day, shelves, and a list panel of labelled keepsakes (portrait + label).
+   day, shelves, and a list panel of labeled keepsakes (portrait + label).
    A3-4b's return jobs are ordinary board missions with the label as text.
 8. **Chime as a boss**: a non-legendary boss scene on the Skyreach
    waystation map (or a one-room arena with that map's painting), with a
@@ -1119,7 +1119,7 @@ _Tee-hee._, Azelf's _Hah._, Mewtwo's _…_, Chime's chime).
 13. **Vow UI reuse** for Vow 2 (doc 68 §3.4); the Team Log story page gains
     "What you said on the mountain of wells".
 14. **Silenced mid-sentence** (A3-7e): the typewriter stops mid-line on a
-    cue, the box stays open, the nameplate swaps to ▯▯▯, the sprite greys
+    cue, the box stays open, the nameplate swaps to ▯▯▯, the sprite grays
     and fades. Then an **act card over a moving shot** (Tyranitar walking),
     not a held frame (doc 68 §3.6 assumed a held frame).
 15. **Board**: Charizard's letter (a notice with a choice-read P.S.), the
@@ -1228,9 +1228,9 @@ Still owed (everything below is staged over black or on the square):
   the square (moving their home onto the map is the next step).
 - **The summit** (A3-7d, A3-7e): Kyurem's scene narrates Alakazam and
   Tyranitar (no cast staged on the boss floor). A3-7e plays on the next
-  square entry over black and grey. "Silenced mid-sentence" (item 14) is
+  square entry over black and gray. "Silenced mid-sentence" (item 14) is
   approximated: Alakazam's unfinished line ("…how I feel about") is shown
-  again under the ▯▯▯ nameplate, then a grey flare; there is no typewriter
+  again under the ▯▯▯ nameplate, then a gray flare; there is no typewriter
   cut, no sprite fade. The act card is the held dialog over the square, not a
   moving shot of Tyranitar walking (narrated instead).
 - **Board** (item 15): no notice-with-a-choice or pay action. Charizard's
@@ -1631,12 +1631,12 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 **A3-3b, the stash (told over black)**
 
 - `act3.stash.open.1`: Nib leads you through the back lanes, by day this time, to a door behind the old mill.
-- `act3.stash.open.2`: Inside: shelves, floor to ceiling. Every stolen thing, and every one labelled in Nib's round handwriting.
+- `act3.stash.open.2`: Inside: shelves, floor to ceiling. Every stolen thing, and every one labeled in Nib's round handwriting.
 - `act3.stash.give.1`: Sableye gives it back. {{partner}} holds it in both paws.
 
 **A3-3c, the Soul Dew**
 
-- `act3.soul-dew.open.1`: You carry the Soul Dew to the café, wrapped in a cloth Nib labelled KEEP DRY.
+- `act3.soul-dew.open.1`: You carry the Soul Dew to the café, wrapped in a cloth Nib labeled KEEP DRY.
 - `act3.soul-dew.stay.0`: Latias is at her usual table with the second cup poured, and Latios is in the chair this time.
 - `act3.soul-dew.come.0`: Both siblings arrive together, in the middle of an argument about who carries it.
 - `act3.soul-dew.chansey.1`: Form 9-L, "Return of Property, Legendary". Sign here, dear. And here. And that one is for the cup.
@@ -1700,7 +1700,7 @@ lines NOT in the doc:
 
 *A3-4d, Giratina*
 
-- `keeper.giratina.first.intro.0`: The world turns over. Not grey: inverted, the colours wrong, the floor a wall. Things hang in the air on nothing: a kite, a teapot, a swing, a festival lantern from a festival nobody remembers.
+- `keeper.giratina.first.intro.0`: The world turns over. Not gray: inverted, the colors wrong, the floor a wall. Things hang in the air on nothing: a kite, a teapot, a swing, a festival lantern from a festival nobody remembers.
 - `keeper.giratina.first.intro.8`: {{partner}} has stopped walking. Hanging sideways in the air is a front door with a blue step under it. On the frame, a height chart: two pencil marks, one taller and one small.
 - `keeper.giratina.first.outro.0`: On the last blow the world flips back the right way up. The door stays where it hangs.
 - `keeper.giratina.first.outro.2`: The door does not answer.
@@ -1791,8 +1791,8 @@ lines NOT in the doc:
 - `keeper.kyurem.revisit.intro.1`: (ice cracking) …You. I know you. What was I…
 - `keeper.kyurem.revisit.challenge.1`: What was I…
 - `keeper.kyurem.revisit.outro.1`: I'm still keeping the wind off. Go on.
-- `act3.map.open.1`: The summit. A grey blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut. Grey is creeping up his arms.
-- `act3.map.grey.1`: The words stop on "about". He goes grey from the feet up, and is gone. The map drops into the snow. The spoon drops beside it.
+- `act3.map.open.1`: The summit. A gray blizzard, and no music: only the wind. Alakazam sits in the snow with his eyes shut. Gray is creeping up his arms.
+- `act3.map.grey.1`: The words stop on "about". He goes gray from the feet up, and is gone. The map drops into the snow. The spoon drops beside it.
 
 *§10.1, the epilogue*
 

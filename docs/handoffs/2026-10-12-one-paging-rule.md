@@ -36,11 +36,11 @@ in `core/services/input/page-owner.service.ts`:
 
 Surfaces that now page without a click into the list: bulletin-board,
 crafting, dojo, home-visit, trade-post (Stall / Vault / Import / Sell), the
-storage, kecleon-shop and home-residents grids, travelling-pokemon-pane,
+storage, kecleon-shop and home-residents grids, `travelling-pokemon-pane`,
 yard-prize-wall, pokemon-selector, the hub Tab menu's Bag, the home-editor
 palettes and the world map.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **No pane at all → only an owner holding focus answers.** The document is
   the pane then, and focus is the only thing that says which list is meant.

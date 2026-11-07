@@ -583,7 +583,7 @@ export class DebugMenuComponent {
             await this.save.updateRosterEntry(entry.id, { level, xp: 0 });
             changed++;
         }
-        return `Levelled ${changed}/${roster.length} team member(s)`;
+        return `Leveled ${changed}/${roster.length} team member(s)`;
     }
 
     /**

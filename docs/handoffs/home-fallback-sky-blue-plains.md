@@ -8,7 +8,7 @@
 - Base: `a30710f8ed872496a053e733e49a019e3506d6f7` (`origin/main` at authoring time).
 - Implementation commit: `4c56061876ba44f7af25837ec5960a87798df2c2` (map, emitted fixture, geometry spec).
 
-## Native review and behaviour (decided)
+## Native review and behavior (decided)
 
 The painting has a mountain and sky band across the north, a grassy bowl with a single central tree, cliff/edge painting along both sides, and rocky outcrops in the lower corners. The HSL mask was used only to seed rectangles. Its saturation floor was lowered to include the visibly pale mint grass; collision was then reviewed against the native image. The northern band, side cliff faces/edge painting, central tree trunk, and lower rocky outcrops remain solid. Walkable ground is the connected grass clearing and its eastern approach; no water, lava, or other terrain meaning is inferred from the art.
 

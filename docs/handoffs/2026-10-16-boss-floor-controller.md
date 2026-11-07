@@ -73,7 +73,7 @@ floor reads (`bossArena`, `bossBackdrop`, `bossIntroDone`, `bossCarry`,
 - The mew, moltres, lugia and boss-cutscene specs drive the cutscene
   context rather than the scene, and needed no change.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The host interface is wide (about 70 members), not narrow.**
   `enterBossFloor` really rebuilds the floor: renderer, backdrop, state

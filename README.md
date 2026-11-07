@@ -50,7 +50,7 @@ Some data tables (`*.generated.ts`) were generated from community reference
 guides. The guides are not in the repository. `docs/faq/README.md` says which
 ones they are and how to re-run a generator with your own copy.
 
-## Licence
+## License
 
 The **code and text written for this project** are licensed under the
 **GNU General Public License v3** (`LICENSE`). It is GPL rather than MIT
@@ -58,13 +58,13 @@ because the dungeon floor generator is a modified copy of
 [dungeon-mystery](https://github.com/EpicYoshiMaster/dungeon-mystery) by
 EpicYoshiMaster, which is GPL-3.0. `NOTICE` has the details.
 
-**That licence does not cover third-party material.** The Pokémon sprites
+**That license does not cover third-party material.** The Pokémon sprites
 and portraits (PMDCollab / SpriteCollab, CC BY-NC 4.0), the dungeon art from
 PMD: Origins, the music and sound effects, the game font (Pixel Operator,
 CC0 1.0) and all Pokémon names and game text keep their own owners and terms. Some of those terms forbid commercial use. Several grant no
-licence at all. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists each
-one with its author, licence and source. Do not reuse any of it on the
-strength of this repository's licence.
+license at all. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists each
+one with its author, license and source. Do not reuse any of it on the
+strength of this repository's license.
 
 ## Rights holders
 

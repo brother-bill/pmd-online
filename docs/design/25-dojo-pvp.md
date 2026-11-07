@@ -156,7 +156,7 @@ Everything a maze pays goes through one function so the cap is one number:
 | Dojo tickets | any win; a loss or draw pays less (§5.3) | `dojoTicketsPerWin: 3` (first clear ×2) — shipped as 2, no first-clear multiplier; `dojoTicketsPerLoss: 1` | `dojoTicketCapPerDay: 12` per day key, **shared with sparring** (§4.6) |
 | Belt | all mazes of a belt won | — (beat) | once |
 | First-clear item | `firstClearItem` | — | once per maze |
-| Prize wall | tickets → cosmetics: a dojo headband held-item skin, three furniture pieces (the mats, the wall, the training dummy — doc 22 §5's catalogue), titles for the player card (doc 19 §4) | `dojoPrizes[]` in `dojo.config.ts` | — |
+| Prize wall | tickets → cosmetics: a dojo headband held-item skin, three furniture pieces (the mats, the wall, the training dummy — doc 22 §5's catalog), titles for the player card (doc 19 §4) | `dojoPrizes[]` in `dojo.config.ts` | — |
 
 Tickets and records live in `pmdTownRecords.dojo` (doc 19 §8):
 `{ tickets, ticketsEarnedDayKey, ticketsEarnedToday, mazesWon: Record<id, {count, best: turns}>, sparring: {wins, losses, draws} }`.
@@ -213,7 +213,7 @@ at the same sites that read `isPit()` — the eleven listed by
 **Tileset.** Every bout uses one atlas — `DOJO_TILESET = 'MtSteel'` unless
 an asset ticket delivers mats; the wall/floor variant sets exist for all 104
 (doc 22 §4's free wallpaper observation applies here too). A maze's
-`arenaSeed` may name a tileset for flavour (Alakazam on `TinyWoods`).
+`arenaSeed` may name a tileset for flavor (Alakazam on `TinyWoods`).
 
 ---
 
@@ -249,7 +249,7 @@ export function buildDojoArena(seed: number, playerCount: number, ruleset: DojoR
 | 5–8 | 29 × 21 | 21 × 15 | vertical **and** horizontal (four quadrants for FFA) |
 
 Rooms are odd-width so the axis is a tile column, and that column is always
-floor — the "centre line" where fights actually happen. `DOJO_ARENA_SIZES`
+floor — the "center line" where fights actually happen. `DOJO_ARENA_SIZES`
 in `dojo.config.ts` holds the table.
 
 ### 3.2 Fair randomness
@@ -295,7 +295,7 @@ Teams spawn on opposite edges: team 0's ring seed is `(roomLeft + 1,
 centreY)`, team 1's is its reflection; in the four-quadrant layout the
 seeds are the four corners inset by one. Within a team,
 `assignSpawnTiles(peerIds, seed, walkable)` (`mp-spawn.ts:14`) hands out the
-ring exactly as it does on floor entry — sorted peer ids, fixed neighbour
+ring exactly as it does on floor entry — sorted peer ids, fixed neighbor
 order, identical on every client. Solo: the player's team is team 0, the NPC
 team is team 1, and NPC members take the ring in `team[]` order.
 
@@ -397,7 +397,7 @@ peers exist (doc 19 §4), so sparring needs no new room. Seats are teams:
   teams: Record<peerId, number>, spectators: string[] }
 ```
 
-Before `dojoStart` is honoured, every seated client attaches its **register
+Before `dojoStart` is honored, every seated client attaches its **register
 attestation** (doc 28 §5: `{ payload, sig }`, Ed25519-signed by api-time,
 cached ≤ 24 h) to its seat, and every peer verifies every other seat: the
 signature, the expiry, and that the seated Pokémon's id, species, shiny,
@@ -442,7 +442,7 @@ The change is one field and one derivation, not eleven edits:
 everyone free-roams and `freeMoves` ticks the world — the wrong model for a
 duel. Two options were weighed:
 
-| Option | Behaviour | Verdict |
+| Option | Behavior | Verdict |
 |---|---|---|
 | Proximity to hostile peers (≤ `DANGER_RANGE_TILES`) | rounds are free until fighters close; ranged spam is caught by the existing "attacking engages you" rule | rejected — a player can kite forever on a 21-wide arena, and the danger radius (5) vs move range (10) mismatch doc 10 §2.1 already notes becomes the whole game |
 | **Arena mode: every seated peer is engaged every round** | strict lockstep from round 1; `roundComplete` waits for all seats every round | **recommended** — deterministic, four lines: `if (state.teams) return new Set(seatedPeerIds(state))` at the top of `engagedPeers` |
@@ -548,7 +548,7 @@ as a plain input (`attackerLevel ?? 50`, `defenderLevel`, `:35/:42`) and
 stats from species + level. At bout entry each seat's party is copied with
 `level = min(level, ruleset.levelCap)`, stats regenerated, HP set to the
 regenerated max, PP to max, statuses cleared, **stat stages reset to
-neutral**, IQ skills retained (they are earned, not levelled), mega only
+neutral**, IQ skills retained (they are earned, not leveled), mega only
 under `ruleset.mega`, held items only under `ruleset.heldItems`. Presence
 then carries the capped `level`/`atk`/`def`/`spa`/`spd`, so mirrors are
 capped too — no separate sync of the cap is needed. The copy is discarded
@@ -567,7 +567,7 @@ the player built**, so the effort in a build survives the door.
 Two consequences this accepts. An over-cap veteran arrives at the cap
 holding moves a player legitimately at that level could not have — level-
 fair, moveset-asymmetric. And the derived-set weakness that made the old
-behaviour feel like a punishment (Chikorita at cap 40 derived to Sweet
+behavior feel like a punishment (Chikorita at cap 40 derived to Sweet
 Scent + Body Slam; 86 of 2495 species/cap pairs derive a set with no
 damaging move at all, and 74 derive one with a duplicate move in it) stops
 mattering on this path entirely. The duplicate-move defect still affects
@@ -673,8 +673,8 @@ Arena geometry (`DOJO_ARENA_SIZES`, `DOJO_PILLARS_MAX`, `DOJO_POOLS_MAX`,
 > `dojoArenaWaterChance` (0.1) and `dojoArenaTrapChance` (0.06) rather than
 > `randInt(0, DOJO_*_MAX)`. `DOJO_BUILD_ATTEMPTS: 8` shipped as
 > `BALANCE.dojoArenaMaxAttempts: 8`. The mat is **mirror-symmetric about its
-> vertical centre line** and every spawn must reach every other on foot, or
-> the build is retried and finally the centre lane is carved
+> vertical center line** and every spawn must reach every other on foot, or
+> the build is retried and finally the center lane is carved
 > (`carved: true`) — a guarantee this section does not mention and which is
 > the more important property. `dojo.config.ts` really does hold
 > `DOJO_RULESETS`, `DOJO_BOUTS`, `DOJO_BELTS`, `DOJO_TRAP_POOL`, `DOJO_ID`,
@@ -703,7 +703,7 @@ three panels:
   first. Guests can spar — it is the party layer — and the panel says
   nothing about signing in.
 - **Belts & Prizes** — belts as a progress list; the prize wall
-  (`dojoPrizes[]`) with ticket costs; the sparring record, labelled
+  (`dojoPrizes[]`) with ticket costs; the sparring record, labeled
   *claimed*.
 
 **In-match HUD.** `party-sidebar.component.ts` already renders per-peer
@@ -769,7 +769,7 @@ thread; the dojo only inherits the belt.
   0`). Sparring: the 60 s AFK backstop is shown as a visible countdown on
   the sidebar, and the opener can set it to 120 s or off for the table —
   all seats see the setting before *Spar*.
-- **Team identity by label and shape, never colour alone (1.4.1).** Sidebar
+- **Team identity by label and shape, never color alone (1.4.1).** Sidebar
   groups carry text headings; ghosts of hostile seats wear a distinct
   outline *and* a ⚔ / ⛨ glyph; the friendly-fire confirm still fires on
   same-team hits.
@@ -780,7 +780,7 @@ thread; the dojo only inherits the belt.
   `LibGamepadService`-registered like `hub-menu.component.ts:217`; touch
   reaches everything through the virtual pad; the arena plays with the
   dungeon's existing three input worlds.
-- **Reduced motion.** Faint and result animations honour `--ui-motion-shift`.
+- **Reduced motion.** Faint and result animations honor `--ui-motion-shift`.
 
 ---
 
@@ -816,7 +816,7 @@ thread; the dojo only inherits the belt.
 
 ## Definition of done
 
-- [x] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honour it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec) — shipped (`dojo.config.ts:26`, `dungeon-run.service.ts:299,356`; `dojo-writes-nothing.spec.ts` pins no XP, no belly clock, no roster/bag/run-state writes, and audits the scene's write paths — persistLeader, quicksave, recruit, Rest — for an `isDojo` guard rather than counting `isPit` sites)
+- [x] `DOJO_ID` + `startDojoBout` + `isDojo` on `DungeonRunService`; the eleven `isPit` sites in `dungeon.scene.ts` honor it; no XP/recruit/belly/bag/run-state writes in dojo mode (spec) — shipped (`dojo.config.ts:26`, `dungeon-run.service.ts:299,356`; `dojo-writes-nothing.spec.ts` pins no XP, no belly clock, no roster/bag/run-state writes, and audits the scene's write paths — persistLeader, quicksave, recruit, Rest — for an `isDojo` guard rather than counting `isPit` sites)
 - [x] `dojo.config.ts`: rulesets, bouts for belts 0–4, prizes; `balance.config.ts` keys from §5.4 — **shipped; `DOJO_KIT` and `dojoTicketsPerLoss` followed on 2026-09-28** (§2.3, §5.3), and with the arena as chances rather than tables (see §5.4's box)
 - [x] `buildDojoArena` with symmetry, pools, salted traps, spawn rings, reachability retries, goldens — shipped (`shared/lib/dungeon/dojo/dojo-arena-builder.ts`, `dojo-arena-builder.spec.ts`), though as per-tile chances rather than the `DOJO_*_MAX` tables §5.4 proposed
 - [x] Dojo dialog (Mazes / Spar / Belts & Prizes), `HUB_STATION_DIALOGS` entry, `dojo` station + forgotten-door prop — shipped (`dojo-dialog/`); **`DOJO_BGM` was not added**. _2026-09-28 (docs audit): `HUB_STATION_DIALOGS` is a private map in `core/services/test-api/test-api.service.ts:199` that only `__pmdTestApi.openHubStation` reads, so its `dojo` row is the e2e shortcut (as §6 says), not the player's way in. The production opener is `GuildGroundsScene.openDojoStation()` (`core/scenes/district/guild-grounds.scene.ts:644`), which opens `DojoDialogComponent` at `:665`._

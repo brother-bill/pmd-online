@@ -96,13 +96,13 @@ The spike builds all of this (§9):
   up the reflections, and fade out with distance so they never shimmer.
 
 Nothing in the scene is a model file. It is primitives (box, cylinder,
-cone, a displaced plane), coloured by value, which keeps the art question
+cone, a displaced plane), colored by value, which keeps the art question
 out of the experiment. A real build (F3D-6) swaps in authored meshes and
 needs no code change to do it.
 
 **Decision for the owner (D2), art direction.** The options:
 
-- (a) keep the low-poly, flat-coloured look the spike has, which is cheap,
+- (a) keep the low-poly, flat-colored look the spike has, which is cheap,
   reads clearly next to pixel sprites, and matches nothing else in the game
   yet;
 - (b) pixel-art textures on simple geometry, which suits the sprites
@@ -147,7 +147,7 @@ A third-person orbit around the leader:
 | Polar clamp | 20°–83° from vertical | never under the water, never straight down |
 | Distance clamp | 4–18 units | closer clips the sprite; farther loses the leader |
 | Smoothing | exponential, rate 12/s | removes jitter from drag input; **off under reduced motion** |
-| Recentre | C / R3 / a button | always one action back to the default |
+| Recenter | C / R3 / a button | always one action back to the default |
 
 During the minigame the camera **does not move by itself**. There is no
 auto-follow of the fish, no shake on a bite, and no zoom punch on a catch.
@@ -169,7 +169,7 @@ overlay-prefixed action ids, the doc 27 §11 pattern.
 |---|---|---|---|
 | Orbit | drag (left button), or arrows / WASD | **right stick**, or left stick outside the wrangle | one-finger drag on the scene |
 | Zoom | wheel, or `+` / `-` | LT / RT | pinch |
-| Recentre | C | R3 | "recentre" button |
+| Recenter | C | R3 | "recenter" button |
 | Cast / strike / stop the marker | Space / Enter (on the scene or the action button; E zooms since F3D-3) | A on the action button | the on-screen action button, taken on touch-down |
 | Wrangle (pull the rod) | ← / → (A / D) | **left stick** | drag on the reel pad (bottom-left) |
 | Day / night override | N | Y | button |
@@ -184,7 +184,7 @@ stick is where a player's thumb already is. The options:
 - (b) the left stick always orbits and the wrangle uses the right stick;
 - (c) the camera is locked during the wrangle.
 
-*Recommendation: (a). It honours the brief outside the minigame and gives
+*Recommendation: (a). It honors the brief outside the minigame and gives
 the wrangle the natural thumb, and the right stick means the camera is
 never unavailable. The spike implements the left-stick orbit only, because
 it has no wrangle.*
@@ -241,7 +241,7 @@ rod **opposite**: fish goes left, hold right. The rules:
   the line (escape).
 
 Rarer tiers have shorter segments and faster direction changes. **Direction
-is never colour-only.** The wake is a shape, an arrow glyph on the reel HUD
+is never color-only.** The wake is a shape, an arrow glyph on the reel HUD
 shows the fish's direction, and a live region says "Swimming left — pull
 right" (§3.4).
 
@@ -254,7 +254,7 @@ means the wrangle has no 2.2.1 time limit.
 ### 2.3 The timing bar
 
 This is built as a stub in the spike (§9). A vertical bar is 240 design px
-tall. The green zone is centred and `fish3dTimingZoneFraction` of the bar
+tall. The green zone is centered and `fish3dTimingZoneFraction` of the bar
 tall. The marker sweeps bottom to top and back, linearly, in
 `fish3dTimingSweepMs`. A press stops it. Inside the zone is a hit. Linear
 is deliberate: an eased marker lingers at the ends, and that would make the
@@ -305,7 +305,7 @@ or harder, the fix is its knobs, never the roll.
 **As built (F3D-5).** `features/fishing-3d/reel-parity.spec.ts` plays both
 reels through `src/testing/fishing-reel-sim.ts`: the player notices the
 screen once a 60 Hz frame, reacts after a jittered latency (bite, pull
-bursts, the fish turning), and aims each timing stop at the zone's centre
+bursts, the fish turning), and aims each timing stop at the zone's center
 with a normal error. "A few points" is asserted as **3**, per tier, for the
 `typical` player (reaction 280 ± 50 ms, aim ± 60 ms); `sharp` (200 ± 30,
 ± 35) and `slow` (400 ± 80, ± 90) are printed beside it. The 2D reel is the
@@ -357,7 +357,7 @@ was rolled.
 | each timing hit | zone border flashes white **once** (≤ 1 flash/s), "+1" pip fills | tick SFX, 30 ms haptic | pip fills, no flash |
 | each miss | marker shakes horizontally 4 px | dull SFX | no shake; pip shows ✕ |
 | **catch** | the Pokémon **leaps**: a billboard on a 0.8 s parabola from the bobber to the jetty, playing its `Hop`/`Jump` animation (fallback `Idle`), with a splash ring at take-off and a smaller one on landing; an item leaps as its `item/` icon on a billboard | fanfare (the existing catch jingle), 80 ms haptic | no arc: the catch **appears** on the jetty with a fade; splash rings still draw (they are feedback, not motion) |
-| escape | line goes slack and falls; splash; wake heads out and fades | line-snap SFX | wake fades without travelling |
+| escape | line goes slack and falls; splash; wake heads out and fades | line-snap SFX | wake fades without traveling |
 | shiny catch | the existing shiny sparkle (doc 27 §5.5) once, on landing | shiny chime | a static ✦ beside the name |
 
 The catch dialog afterwards is doc 27 §5.4's, unchanged.
@@ -439,11 +439,11 @@ the new third setting (§2.4). The wrangle has no deadline (§2.2).
 - **Wrangle direction changes** are announced, at most once per segment, so
   a fast fish cannot flood the reader.
 
-### 3.5 Colour and input
+### 3.5 Color and input
 
-- **The green zone is not colour-only.** It is hatched and bordered white
+- **The green zone is not color-only.** It is hatched and bordered white
   top and bottom, and the marker is a gold bar with a dark outline. This
-  already works in the stub, and the zone reads in greyscale.
+  already works in the stub, and the zone reads in grayscale.
 - **Input parity:** every action in §1.5 has keyboard, pad and touch.
   Orbit is **never required**, because the default framing shows
   everything the minigame needs. So a player who cannot drag loses no
@@ -470,7 +470,7 @@ v4 removed `Mesh`/`Plane` and the Camera3D/Layer3D plugins (doc 47 §1.1,
 | | **A. three.js, own canvas, layered** | B. enable3d | C. Phaser only (Mesh / Shader / pipelines) | D. raw WebGL2 | E. three.js sharing Phaser's GL context |
 |---|---|---|---|---|---|
 | **Bundle** | **measured:** three r185 + spike = 561.6 KB raw / 145.8 KB gz / **120.9 KB br**, all in one lazy chunk (§9.1) | three (peer-pinned to **0.171.0**, so a second copy beside the monorepo's 0.185.1) + its wrappers; ammo.js physics on top if used (the `@enable3d/ammo-physics` wrapper alone is 269 KB unpacked, before ammo itself) | 0 (Phaser is loaded) | ~15–25 KB for what the spike uses | as A |
-| **Licence** | MIT | **LGPL-3.0**: a bundled web app must let users relink the library, which a minified esbuild chunk does not | MIT | ours | MIT |
+| **License** | MIT | **LGPL-3.0**: a bundled web app must let users relink the library, which a minified esbuild chunk does not | MIT | ours | MIT |
 | **Maintenance** | the most-used 3D library on the web; monorepo already on it (client-time, tt-marketing, `libs/ngx-sky`) | last published 2025-03 (0.26.1); peer-pins three and Phaser | Phaser 3's `Mesh` is a flat-shaded, depth-sorted-per-face object with **no depth buffer between objects**; not a scene graph | we own every line: matrices, shaders, loaders, context loss | three state and Phaser state share one context; every frame needs `resetState()` both ways, and a Phaser or three upgrade can break it silently |
 | **Input sharing** | clean: DOM events on its own canvas + `activeGamepad()` polling, the same source Phaser gameplay reads | same as A, plus Phaser's input if the extension is used | Phaser's input | as A | tangled: the canvas is Phaser's, so Phaser's pointer/keyboard managers see every event |
 | **Sprite quality** | full control (custom shader, §5): integer scale, pixel snap, nearest sampling | as A underneath, but through its wrapper | Phaser sprites are crisp, but faking perspective means scaling them by depth by hand, i.e. non-integer scales | as A | as A |
@@ -481,7 +481,7 @@ v4 removed `Mesh`/`Plane` and the Camera3D/Layer3D plugins (doc 47 §1.1,
 
 - **B** buys nothing we use. Its value is the Phaser extension (3D
   objects inside a Phaser scene) and ammo physics. The fishing view is a
-  separate view and needs no physics. And the licence alone rules it out
+  separate view and needs no physics. And the license alone rules it out
   for a closed, bundled app.
 - **C** cannot orbit.
 - **D** is where A would end up if three were ever too heavy: the spike's
@@ -502,7 +502,7 @@ entry.
 ## §5 How 2D sprites are shown in 3D
 
 This was the owner's question. It has four parts: which way the sprite
-faces, how big it is, how its pixels land, and what colour they come out.
+faces, how big it is, how its pixels land, and what color they come out.
 
 ### 5.1 Billboards, and which kind
 
@@ -565,13 +565,13 @@ table), with the camera's heading standing in for "north".
 ### 5.3 Pixels in, pixels out
 
 - **Filtering:** `NearestFilter` for both min and mag, and no mipmaps.
-- **Colour:** `ColorManagement.enabled = false`, the output colour space is
+- **Color:** `ColorManagement.enabled = false`, the output color space is
   linear, and the texture is `NoColorSpace`. So a sprite's palette reaches
   the screen **byte-for-byte**. three's default pipeline would treat the
-  PNG as sRGB, linearise it, light it and re-encode it, and a palette of 16
-  hand-picked colours does not survive that. The scene's own colours are
+  PNG as sRGB, linearize it, light it and re-encode it, and a palette of 16
+  hand-picked colors does not survive that. The scene's own colors are
   authored in display values to match. That is not physically correct
-  lighting, and a stylised lake does not need it to be.
+  lighting, and a stylized lake does not need it to be.
 - **Alpha:** alpha-tested (`a < 0.5` → discard), not blended. So the sprite
   writes depth and needs no sorting.
 - **Anti-aliasing:** MSAA is off on the renderer. It would only soften
@@ -579,7 +579,7 @@ table), with the camera's heading standing in for "north".
 
 ### 5.4 Anchoring, light and the rod
 
-- **Feet:** SpriteCollab frames centre the body with empty padding below.
+- **Feet:** SpriteCollab frames center the body with empty padding below.
   The spike finds the lowest opaque row of the first `down` frame once, at
   load, and anchors there. The real build should read it from the sheet's
   `Shadow` atlas, the same place the 2D game's shadow comes from.
@@ -587,7 +587,7 @@ table), with the camera's heading standing in for "north".
   could use the species' own `Shadow` frames on a ground-aligned quad.
 - **Light:** unlit sprites against a lit scene look pasted-on at night. The
   spike multiplies the sprite by a tint that follows the time of day
-  (moonlight blue-grey at night). F3D-6 may add a thin rim light on the side
+  (moonlight blue-gray at night). F3D-6 may add a thin rim light on the side
   facing the moon, drawn from the sprite's own alpha, and that stays
   pixel-exact.
 - **The fishing line:** the spike starts it from a fixed point above the
@@ -638,18 +638,18 @@ the player sees.
    noise evaluations). The ripples fade out between 25 and 70 units, which
    is the anti-sparkle rule (§3.2).
 2. **Fresnel:** Schlick with F0 = 0.02, scaled by 0.85. The water shows its
-   body colour looking down and the sky at grazing angles.
+   body color looking down and the sky at grazing angles.
 3. **Reflection:** the reflected ray is looked up in the **same analytic
    sky gradient the dome draws**, so reflections agree with the sky by day
    and by night at zero cost. The sun or moon glint is `pow(dot(R, L), 180)`.
-4. **Body colour:** shallow to deep by distance from the shoreline curve,
+4. **Body color:** shallow to deep by distance from the shoreline curve,
    evaluated in the shader. No depth texture is needed, because the shore
    is a known function.
 5. **Foam:** a thin broken line where `toShore < 0.7`, thresholded noise.
-6. **Fog:** manual, to the horizon colour.
+6. **Fog:** manual, to the horizon color.
 
 **Day/night.** The shader takes palette uniforms (deep, shallow, foam,
-light colour and direction, fog), cross-faded in JS. There is no second
+light color and direction, fog), cross-faded in JS. There is no second
 shader.
 
 **Cost, estimated.** The fragment path is about 80 ALU ops plus 6 value-noise
@@ -774,7 +774,7 @@ Open `/?fishing3d=1`. Options: `&dex=0007`, `&night=1`, `&az=<deg>`,
 - `fishing-3d-spike.ts`: the scene, input, HUD and timing stub;
 - `pmd-billboard.ts`: the sprite billboard and its CDN loader;
 - `spike-shaders.ts`: all the GLSL;
-- `spike-logic.ts`: the pure maths, with a spec;
+- `spike-logic.ts`: the pure math, with a spec;
 - `spike-tuning.ts`: its numbers.
 
 It is throwaway. It has lint, tsc and tests, but it is not built to be
@@ -785,8 +785,8 @@ extended.
 | water shader (waves, ripples, fresnel, sky reflection, glint, shore foam, fog) | the wrangle |
 | sky dome, sun / moon / stars, day↔night cross-fade (N, pad Y, button) | cast / bite / leap animations |
 | leader billboarded on the jetty, Idle animation, row from camera angle, snapped vs world (B, pad X) | real fishing: no `FishingService`, no roll, no catch |
-| orbit: mouse drag, wheel, touch drag, pinch, left stick, arrows/WASD, +/-; recentre (C) | Angular dialog chrome, i18n (the stub's English is spike-only) |
-| timing bar stub: 3 stops, hatched centred zone, window ×1/×1.5/×2, `role="status"` lines | settings persistence, sound |
+| orbit: mouse drag, wheel, touch drag, pinch, left stick, arrows/WASD, +/-; recenter (C) | Angular dialog chrome, i18n (the stub's English is spike-only) |
+| timing bar stub: 3 stops, hatched centered zone, window ×1/×1.5/×2, `role="status"` lines | settings persistence, sound |
 | HUD: FPS, frame p50/p95, buffer size, draw calls, triangles, texel scale, row, input→frame latency | |
 
 **Measured (this box, `ng build` production, 2026-09-23):**
@@ -800,7 +800,7 @@ extended.
 | of which spike code | 27,885 B raw |
 | entry `main-*.js` (holds the flag check) | 3,221 B raw / 1,623 B gz; **+202 B** over the same build without the flag (3,019 B) |
 | initial total (`ng build`, production) | 59.21 kB raw / 10.39 kB transfer, against a 4 MB warn |
-| `three` licence | MIT, present in `3rdpartylicenses.txt` |
+| `three` license | MIT, present in `3rdpartylicenses.txt` |
 
 ### 9.2 What was not measured, and how to measure it
 
@@ -890,7 +890,7 @@ Each ticket leaves `main` green and the 2D fishing untouched.
 | **F3D-0** | Owner answers D1–D9 (§11). Delete `features/fishing-3d-spike/` and the `main.ts` flag in the same PR as F3D-1. | — | — |
 | **F3D-1** | **Renderer shell.** `LakesideViewComponent` in the pond dialog behind `BALANCE.fish3dEnabled` + the capability gate (§8.4). `@defer` chunk, canvas lifecycle (create / pause Phaser / dispose / context-loss copy), resize in screen space, `fishing-3d.config.ts`. Sky + water + jetty ported from the spike, and the day/night source per D3. A chunk-size guard spec. | F3D-0 | M |
 | **F3D-2** | **Sprites in 3D.** `PmdBillboard` promoted to `shared/lib/three/`: snapped billboard (D7), row picking + hysteresis (keep `spike-logic.spec.ts`), feet from the `Shadow` atlas, hand anchor from `Offsets` for the line, night tint. A `fishing` role set in `sprite-animation-sets.ts`. Loading per D8. | F3D-1 | M |
-| **F3D-3** | **Camera + input.** Orbit per D4 (left/right stick split), mouse / wheel / touch drag / pinch, the touch reel pad, recentre. Reduced-motion snap. `LibGamepadService` for the dialog chrome, and `activeGamepad()` for the view, with overlay-prefixed ids. | F3D-1 | M |
+| **F3D-3** | **Camera + input.** Orbit per D4 (left/right stick split), mouse / wheel / touch drag / pinch, the touch reel pad, recenter. Reduced-motion snap. `LibGamepadService` for the dialog chrome, and `activeGamepad()` for the view, with overlay-prefixed ids. | F3D-1 | M |
 | **F3D-4** | **The 3D reel machine.** `FishingMachine3d` in `shared/lib/fishing/`: pure, time-stepped, the **fixed draw count** (§2.1), wrangle (§2.2) + timing (§2.3) with D5's miss rule. The §2.6 knobs in `balance.config.ts`. Patient / Simple / window-scale settings (§2.4) persisted with the existing two. Specs as `fishing-machine.spec.ts` does it. | — (parallel to F3D-1) | M |
 | **F3D-5** | **Wire it.** The view drives `FishingService` with `FishingMachine3d`: cast / bite / strike / wrangle / timing / land / escape presentation, the leap (§2.5), SFX + haptics, catch dialog unchanged. **Parity spec:** a simulated player on both reels, per tier, within an agreed gap (§2.3). | F3D-2, F3D-3, F3D-4 | L |
 | **F3D-6** | **Art pass.** D2's direction: jetty / shore / reeds textures, far bank, dawn/dusk palettes, rim light. `pnpm run validate:story-keys` for the new `story.fishing.ui.lake.*` lines in en / es / ja. | F3D-5 | M |

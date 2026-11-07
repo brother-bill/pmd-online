@@ -46,7 +46,7 @@ to change.
    get "Nothing happened to Bulbasaur." EoS says the trap hits the stepper's
    inventory, and only the leader has a bag, so the stepper's held item is
    what is left. Knob: `BALANCE.stickyTrapHeldItemWeight = 0` restores the
-   old bag-only behaviour exactly (and the seeded stream with it — bag slots
+   old bag-only behavior exactly (and the seeded stream with it — bag slots
    are numbered first, so at weight 0 the draw is bit-for-bit what it was).
 2. **The leader's own held item is one more candidate in the same roll**, at
    the same weight as a bag slot. So a leader with a full bag rarely loses

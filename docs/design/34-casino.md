@@ -96,7 +96,7 @@ not, and said so in an authored line.
 Adjustable) and the game relies on its **Essential exception** — reacting
 inside a mole's window is the activity, so a round with the clock extended or
 the moles slowed is not the same game scored more kindly. (The Real-time
-exception does not apply: nothing here is synchronised with another player.)
+exception does not apply: nothing here is synchronized with another player.)
 What the exception does not excuse is handled outright: the clock never starts
 by itself (an explicit Start, then an announced 3-2-1), the round is free, and
 losing costs nothing but the day.
@@ -108,7 +108,7 @@ move and Enter/Space whacks, and the D-pad drives the same path through
 about travel; mole lifetimes (900-1300ms) are sized for that path rather than
 for a mouse. Holes are 64 authored px inside a pane whose `zoom` never drops
 below `MIN_UI_MAGNIFICATION` (1.3), so 2.5.8's 24px floor holds at every
-magnification. A mole is a portrait plus a text label, never a colour; the
+magnification. A mole is a portrait plus a text label, never a color; the
 hit/miss tint sits on top of a label that already says what happened. Nothing
 flashes — one 180ms fade on one hole, and a hole cannot change more than about
 three times a second by construction. `prefers-reduced-motion` drops the rise

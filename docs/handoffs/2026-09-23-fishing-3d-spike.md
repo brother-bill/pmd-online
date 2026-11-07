@@ -20,7 +20,7 @@
 | of which the spike | 27,885 B raw |
 | initial bundle | entry +202 B (the flag check); budget untouched |
 | new packages in the lockfile | **none**: three 0.185.1 / @types/three 0.185.4 were already resolved for client-time, tt-marketing and ngx-sky. Only pmd-online's importer entry was added |
-| licence | three is MIT (listed in `3rdpartylicenses.txt`). enable3d, rejected, is **LGPL-3.0** |
+| license | three is MIT (listed in `3rdpartylicenses.txt`). enable3d, rejected, is **LGPL-3.0** |
 | FPS at 1080p / phone size (software GL) | **not measured** (see below) |
 | input latency | **not measured** (see below) |
 
@@ -41,7 +41,7 @@ The procedure, including the headless-Chrome SwiftShader flags for the
 software-GL number, is doc 44 §9.2.
 
 **The spike has never been looked at.** The GLSL was reviewed by hand, and
-the maths it depends on is unit-tested (`spike-logic.spec.ts`: row picking,
+the math it depends on is unit-tested (`spike-logic.spec.ts`: row picking,
 the frame clock, integer texel scale, timing). But no pixel of it has been
 seen. The first person to open the URL may find a shader that does not
 compile or a palette that is wrong. Both are quick fixes, and the design
@@ -56,7 +56,7 @@ This is doc 44 §10 in brief. Each ticket leaves the 2D pond untouched.
 | F3D-0 | Owner answers D1–D9; the spike and the `main.ts` flag are deleted with F3D-1 | — |
 | F3D-1 | Renderer shell: `@defer` tab in the pond dialog, capability gate, canvas lifecycle (pause Phaser, dispose, context loss), sky + water + jetty | M |
 | F3D-2 | Sprites in 3D: snapped billboard in `shared/lib/three/`, feet from `Shadow`, hand anchor from `Offsets`, a `fishing` role set | M |
-| F3D-3 | Camera + input: orbit per D4, touch reel pad, recentre, reduced-motion snap, the two input worlds | M |
+| F3D-3 | Camera + input: orbit per D4, touch reel pad, recenter, reduced-motion snap, the two input worlds | M |
 | F3D-4 | `FishingMachine3d`: pure, fixed draw count, wrangle + timing, D5 miss rule, knobs in `balance.config.ts`, window-scale setting | M |
 | F3D-5 | Wire it to `FishingService`, the leap, SFX and haptics; **reel-parity spec** against the 2D reel | L |
 | F3D-6 | Art pass per D2, dawn and dusk, i18n lines in en/es/ja | M |

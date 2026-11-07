@@ -63,7 +63,7 @@ served before. `scripts/e2e-serve.test.mjs` is in `test:e2e-config`, and so
 in `pnpm run test`. With the handler removed, its two refusal tests fail on
 "did not answer in 5s".
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **405, not 404 or 503, for an unrouted API write.** The server does not
   serve that method, and the game only ever sees a refused call: the
@@ -90,7 +90,7 @@ in `pnpm run test`. With the handler removed, its two refusal tests fail on
   around it. The server fix is proven by its unit test and by the
   measurement above. The three test fixes are proven offline (the yard cell)
   or by reading the DOM contract (the option role and the note text). The
-  next nightly or `ci`-labelled run is the browser check, in particular for
+  next nightly or `ci`-labeled run is the browser check, in particular for
   5 and 6.
 - **Checking against nightly 41509567353.** Its log is not readable from
   here either. If 5 or 6 still fail once the server fix is live, read their

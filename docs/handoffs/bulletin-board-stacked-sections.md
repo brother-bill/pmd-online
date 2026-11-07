@@ -43,7 +43,7 @@ in the component doc ("Two stacked sections") and in
 - `e2e/tests/board-wrongness.spec.ts` is unchanged. It finds the board by
   role and text and closes it with `closeDialog`, and none of that DOM moved.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **I did not keep the lib sections.** The brief was written before #1239
   landed, and the design-system guideline that landed with it refuses "an

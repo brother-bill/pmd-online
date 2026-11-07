@@ -14,7 +14,7 @@ The ticket's analysis was right. `EnemyEntity.executeMove` had been sizing its
 tween from `engine.stepDurationMs()` — what the **leader has LEFT** of his
 step — so a follower covered a whole 24px tile in whatever fraction remained.
 Decide 30% into the leader's step and that is ~1.43x his pace, with a
-different multiple every round. Arrival was synchronised; velocity was not,
+different multiple every round. Arrival was synchronized; velocity was not,
 and velocity is the half you see. Under `pixelArt: true` a sprite crossing a
 pixel-rounding boundary at a rate near the frame rate snaps between two
 columns — that is the "blurry".

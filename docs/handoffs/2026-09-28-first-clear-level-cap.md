@@ -4,7 +4,7 @@ Owner, 2026-09-28: the first time through a dungeon, the party is capped to
 its recommended level; after the first clear the cap lifts. Design note:
 doc 02 §3.1.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Who is capped.** In an expedition into a dungeon this save has not cleared,
   every party Pokémon above `recommendedLevel(index)` enters at that level.

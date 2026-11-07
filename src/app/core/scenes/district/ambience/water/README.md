@@ -6,9 +6,9 @@
 its already-read `PixelBuffer`, or an optional asynchronous pixel reader. The
 renderer validates dimensions and the sidecar before allocating overlays.
 
-Authored polygons and holes define pixel-centre masks. Falling regions win over
+Authored polygons and holes define pixel-center masks. Falling regions win over
 flowing regions, which win over still regions; later regions of the same kind
-win. Hole pixels can expose lower-precedence water. Colour-mask and HSL helpers
+win. Hole pixels can expose lower-precedence water. Color-mask and HSL helpers
 are re-exported for authoring, but do not filter runtime water. Shore foam lies
 inside the union's boundary and includes hole boundaries by default. An explicit
 `excludeHoleFoam` region-id list suppresses those hole banks. Painting edges are
@@ -17,8 +17,8 @@ open outlets, so foam never follows the canvas boundary.
 Each nonempty region becomes a cropped transparent sprite atlas with the existing
 two-column gutters. Still crests use continuous world coordinates, so adjoining
 authored regions share their phase without hard cell boundaries or independent
-mean-colour recolouring. Their native painting colour is the base of a gentle
-highlight at the existing water opacity; troughs preserve that colour and peaks
+mean-color recoloring. Their native painting color is the base of a gentle
+highlight at the existing water opacity; troughs preserve that color and peaks
 retain the painting beneath the translucent overlay. The legacy square's
 `waterShimmerFrame` remains unchanged. Flow crests travel with
 the normalized authored vector; falling streaks travel downward, with height

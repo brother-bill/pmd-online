@@ -11,8 +11,8 @@ The sources are current `origin/main`:
 **Why it looks wrong today:**
 
 - **Floor and walls:** a cleared dungeon's palette, autotiled through DTEF (Tiny Woods by default). That is grass and dirt cliffs.
-- **Furniture and stations:** a mix of home-catalogue sheets and `Cafe_*` sheets from three different pipelines, all authored at 24 px and drawn at 16 px (2/3).
-- **Stand-ins:** `block_blank` grey blocks and `tile_shop` still stand in for some pieces.
+- **Furniture and stations:** a mix of home-catalog sheets and `Cafe_*` sheets from three different pipelines, all authored at 24 px and drawn at 16 px (2/3).
+- **Stand-ins:** `block_blank` gray blocks and `tile_shop` still stand in for some pieces.
 
 All new art is native 16 px per cell, in `assets/`, on the one palette.
 
@@ -26,7 +26,7 @@ All new art is native 16 px per cell, in `assets/`, on the one palette.
 | `wall` ring (DTEF wall autotile) | dungeon cliff/grass | `wall_back` (16x32), `wall_left`, `wall_right`, `wall_bottom`, `wall_corner` | The back wall is 2 cells tall: one row drawn above the grid at y = −1. The camera frames 24x13 |
 | `partition` (`=`) | wall autotile | `wall_bottom` / `wall_corner` tops (same dark wood top) | Not in the Diner; same material |
 | `door` (`tile_shop`) | Tile_Shop rug | `door_mat` + `door_post` ×2 + a warm light spill | |
-| Records board (`recordsBoardWall`, flat colour rects in `restaurant.scene.ts`) | two brown rects | `records_plaque` (12x14) | Hangs on the wall cell beside `records` |
+| Records board (`recordsBoardWall`, flat color rects in `restaurant.scene.ts`) | two brown rects | `records_plaque` (12x14) | Hangs on the wall cell beside `records` |
 | Back-wall decor (none today) | — | `wall_window`, `wall_menu`, `wall_bunting`, brass sconces (drawn) | Decorative only; on the upper wall row |
 | Ambient (none today) | — | `plant` | In a dining corner, not on a walk cell (the Diner's (1,10) is a floor corner, not on the path) |
 
@@ -36,7 +36,7 @@ All new art is native 16 px per cell, in `assets/`, on the one palette.
 |---|---|---|---|
 | `counter` (P) | `block_blank`, then `Cafe_Counter_{Left,Middle,Right}` | `counter_left/middle/right/single` (16x20) | Same `cafeCounterArt` run logic, plus a `single` variant (today an isolated counter reuses `middle`) |
 | `stoveSlot` (Z), `boardSlot` (Y) | counter | `station_stove_slot` (= counter) / counter variant | Becomes `station_stove` / `station_board` once the upgrade is installed |
-| `stove` (S) | `Stove_Iron.4` strip, 48² drawn at 32² | `station_stove` (16x28) | Fits its cell: no overhang onto neighbours, the pipe climbs the wall. A follow-up could be a 2-frame ember flicker |
+| `stove` (S) | `Stove_Iron.4` strip, 48² drawn at 32² | `station_stove` (16x28) | Fits its cell: no overhang onto neighbors, the pipe climbs the wall. A follow-up could be a 2-frame ember flicker |
 | `board` (B) | `Cafe_Chopping_Board.None` 24→16 | `station_board` = counter + `item_board` | |
 | `sink` (K) | `Cafe_Sink.None` 48x24 drawn 32x16 (overhangs) | `station_sink` (16x23) | One cell, built into the run |
 | `rack` (R) | `Cafe_Drying_Rack.None` | `station_rack` = counter + `item_rack` | |
@@ -95,6 +95,6 @@ All new art is native 16 px per cell, in `assets/`, on the one palette.
 - **Animated pieces:**
   - The stove ember flicker is not made; the old `Stove_Iron.4` strip was 4 frames.
   - Steam from pots: the `fx/` layer is unchanged.
-- **Cosmetics** (`cosmetics/chef-looks.ts`, `customer-looks.ts`: hats, aprons, tablecloth patterns) were not redrawn. They are recolours over the new pieces and need their own check.
+- **Cosmetics** (`cosmetics/chef-looks.ts`, `customer-looks.ts`: hats, aprons, tablecloth patterns) were not redrawn. They are recolors over the new pieces and need their own check.
 - **Other layouts:** Open, Split and Terrace use the same parts. Only the Diner is mocked up. Split's `=` partition uses the wall-top material, which is not checked in a mockup.
 - **Overlays beyond the HUD:** day-card, results, planning editor and Spinda shop are only covered by the shared dialog panel and buttons; there are no per-screen mockups.

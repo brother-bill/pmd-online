@@ -119,7 +119,7 @@ doc), and each one is one line to change.
    and the lit core is a CIRCLE, so the fade must cover the box's diagonal
    corner or a corner tile would be targetable while drawn black.
 
-**Behaviour:**
+**Behavior:**
 
 4. **The Wonder Orb lights a floor too.** It shares the `reveal-map` effect
    with the Luminous Orb in the registry, so it inherits the lamp. Split the

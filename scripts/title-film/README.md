@@ -358,7 +358,7 @@ What it was, measured on the title loop's frame 0:
 | CRF 21, chroma −4 (the rejected 11.6 MB) | 11.3 MB | 0.976 / 37.9 | 0.80 | 34.0 |
 
   "vs master" is ffmpeg's ssim/psnr, which pairs frames by timestamp. Against
-  the masters' 1 ms timebase it pairs a few moving frames with a neighbour,
+  the masters' 1 ms timebase it pairs a few moving frames with a neighbor,
   the same for every row; frame-by-index luma PSNR (min / median) is title
   39.4 / 43.5 dB (`.2`: 36.5 / 38.6) and intro 31.2 / 38.6 dB, with no frame
   dropping more than 1.5 dB from the one before outside the scene cuts.
@@ -440,8 +440,8 @@ app loads only the mp4, so no WebM was made, and the poster was taken by hand.
   (white, the art as painted) at 0 s, the faintest warmth by 3.4, a sunset
   when the board hands back at 12.0, already early dusk (0.72 of the way to
   the 1140 grade) at 12.94 so the first lamps are seen to come on, dusk at
-  14.4, and the title's night exactly from 16.3. The sunset's colour is a
-  colour matrix over the town (`SUNSET`, an feColorMatrix filter, film
+  14.4, and the title's night exactly from 16.3. The sunset's color is a
+  color matrix over the town (`SUNSET`, an feColorMatrix filter, film
   only, at most `SUNSET_PEAK` 0.85, faded in under the inserts and out into
   dusk by 14.6): green feeds red so the grass goes ochre, not yellow-green,
   the highlights go amber, and a red-down/blue-up offset keeps the darks
@@ -533,7 +533,7 @@ matrix, dusk sooner); the title loop is the same file.
 
 **2026-10-25**: both re-encoded sharper inside 5.0 MB each (two-pass, one
 keyframe per title loop; see "Encoding the v5 cuts"), the intro camera
-snapped to the frame, and the head emotes' glyphs centred on their ink. Both
+snapped to the frame, and the head emotes' glyphs centered on their ink. Both
 versions = `2026-10-25.1`.
 
 **2026-10-27**: the Rescue Team DX songs (owner). The intro (`v-town-v5`)

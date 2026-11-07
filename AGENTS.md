@@ -680,7 +680,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     script signs. It closes every other WebSocket, so the P2P party link
     never forms there — the world is what it tests.
   - **A real P2P party has one e2e, `dojo-seal.spec.ts`** (doc 62 §9
-    lane 7). Its signalling is `e2e/helpers/nostr-relay.ts`, which answers
+    lane 7). Its signaling is `e2e/helpers/nostr-relay.ts`, which answers
     the six relays pinned in `PARTY_SIGNALING_RELAYS` inside the spec's own
     Node process through `context.routeWebSocket` (no port, no second
     config), so two contexts of one Chromium pair over real WebRTC without
@@ -823,7 +823,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     (`zosma-party`'s chat room, its first test), an own Quick Chat line
     (`chat-own-name`), the desktop layout probe (`ui-scale-probe`'s
     2560×1440) and the public reader (`wiki-navigation`'s first test). The
-    whole suite runs nightly, on a `ci`-labelled PR, and at a deploy whose
+    whole suite runs nightly, on a `ci`-labeled PR, and at a deploy whose
     last nightly is red or stale; unit tests, lint, typecheck and the
     content validators still gate every deploy.
     - Run a tier from `e2e/`: `CI=1 PMD_E2E_WORKERS=1 npx playwright test
@@ -849,7 +849,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     anything finer. Under CI the config's `globalTimeout` (45 minutes,
     `CI_GLOBAL_TIMEOUT_MINUTES` in `suite-budget-core.ts`: the job limit
     minus the steps before Playwright and a margin for the upload) stops the
-    run before the job limit cancels it. Run 39024848147 was cancelled
+    run before the job limit cancels it. Run 39024848147 was canceled
     there and uploaded nothing, since the upload is gated on `!cancelled()`.
     A run stopped this way fails the step, and its summary says so and lists
     the tests that did not run. Locally there is no whole-run limit. Locally, and **outside fleet jobs only**:
@@ -894,8 +894,8 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     superproject's `deploy/github/`, README row "e2e build as its own
     step"). Its tests are `pnpm run test:e2e-config`, part of `pnpm run
     test`.
-  - That build is optimised, so **`isDevMode()` is false inside it** — the
-    builder defines `ngDevMode: false` whenever script optimisation is on and
+  - That build is optimized, so **`isDevMode()` is false inside it** — the
+    builder defines `ngDevMode: false` whenever script optimization is on and
     its own comment forbids defining it back. `environment.debugHooks` (only
     `environment.e2e.ts` sets it) is what re-opens the two gates the suite
     needs: `__pmdTestApi` and the F3 menu. `environment.spec.ts` pins that the
@@ -1035,7 +1035,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     memory" → read the line's memory figure first**, and re-measure
     `SUITE_MEMORY` (that script) after an Angular or esbuild bump or if the
     suite has grown. `VITEST_MAX_WORKERS=N` overrides
-    the count (vitest 4 honours it itself; the line says so).
+    the count (vitest 4 honors it itself; the line says so).
   - **Exit 10 and `[vitest.config] refusing to start: …` is a box too small
     for the suite, not a failing test** (2026-11-03). When the cgroup's memory
     LIMIT is below `SUITE_MEMORY`'s main plus one worker (~7.75 GiB), no
@@ -1104,11 +1104,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   (determinism). A seed hash or a fresh stream is `hashString`/`mulberry32`
   from `@singularity/pmd-contracts`, and a (seed, n) sub-seed — a floor, a
   round — is `rng.ts`'s `mixSeed` — never a new private copy. The copies
-  left are different shapes on purpose (`kitchen-rng.ts`'s serialisable
+  left are different shapes on purpose (`kitchen-rng.ts`'s serializable
   state, `floor-state.ts`'s numeric hash, `yard-games.ts`'s stream seed,
   `save-content.ts`, `schema-fingerprint.ts`, which may not import);
   `rng-dedup.equivalence.spec.ts` pins the swapped ones bit-identical.
-- Small guards and maths: `shared/lib/util/` — `isRecord` (a plain object,
+- Small guards and math: `shared/lib/util/` — `isRecord` (a plain object,
   arrays EXCLUDED; every `parse*` reader starts there), `clamp`/`clamp01`
   (`low` wins on an inverted range, NaN passes through) and `mintId()`
   (`randomUUID` with the non-secure-context fallback; its argument prefixes
@@ -1203,14 +1203,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `preventDefault()`s every captured key — and `createCursorKeys()` /
   `addKey()` capture by default, so the walker's SPACE/arrows/WASD are
   captured process-wide from the moment a scene builds its player. That
-  cancelled the browser's own behaviour for whatever had focus elsewhere
+  canceled the browser's own behavior for whatever had focus elsewhere
   (SPACE on a checkbox, a typed space, arrows on a volume slider —
   playtest 2026-09-12). `shared/lib/input/scope-phaser-keyboard.ts` scopes
   the preventDefault to keys the focused control is NOT going to act on;
   it is installed once, right after the `Phaser.Game` is constructed. If a key
   "does nothing" in a dialog, check that file before patching a control —
   and never widen the capture instead. Scoping only the default action,
-  never the dispatch, is deliberate: swallowing the event desynchronises
+  never the dispatch, is deliberate: swallowing the event desynchronizes
   `Key.isDown` when a keyup lands after focus moved.
 - Portraits: `loadSpeciesPortraitUrl` / `loadSpeciesArt`
   (`shared/lib/dungeon/dungeon-player/species-portrait.ts`) for any static
@@ -1287,7 +1287,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     is THE store a 3D view reads (`settings`, `limits`), applied live; its
     presets are `GRAPHICS` (`shared/config/graphics.config.ts`, the camp
     slice's table, never new numbers), Auto is `GraphicsAutoRun` fed the
-    view's drawn frames (on a software rasteriser its verdict is the
+    view's drawn frames (on a software rasterizer its verdict is the
     `software` row below Low, never a choice: doc 67 §9.2), and a model's tier file comes from
     `modelFileCandidates` (`model-tiers.ts`, the CDN's
     `models/manifest.json`, falling back DOWN). Tiers are derived with
@@ -1305,7 +1305,7 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `PmdActorBillboards` (`shared/lib/three/pmd-actor-billboards.ts`).
 - UI tokens: `--pmd-gold`, `--hud-panel-*`, `--pmd-info` / `--pmd-ok` /
   `--pmd-warn` (Phaser text: `PMD_INFO` in `ui-colours.config.ts`) instead of
-  literals; `--pmd-menu-border` is a border-IMAGE value, never a colour
+  literals; `--pmd-menu-border` is a border-IMAGE value, never a color
   (`ui-colours.config.spec.ts`). `UI_SFX_VOLUME` (ui-sfx.config.ts),
   `LibGamepadButton` for pad indices.
 - UI magnification: one model, `shared/config/ui-scale.config.ts` — read it
@@ -1448,6 +1448,17 @@ bug, because it hand-rolled its buttons and focus CSS. So:
 - **Keyboard, controller and mouse/touch parity.** Every action works by
   all three; a prompt names the real key AND pad button. Two input worlds:
   LibGamepadService for Angular UI, gamepad-poll for Phaser gameplay.
+- **Enter AND Space press every button-like control** (owner, 2026-11-06:
+  the main menu and the ground menu answered Enter only, because the
+  listbox under `lib-game-menu` canceled every Space keydown, and a browser
+  never clicks a button whose Space keydown was canceled). A `<button>`
+  does it natively, Space on keyup, so never `preventDefault` its Enter or
+  Space. A surface whose cursor is a value (the hub menu, the ground menu)
+  or a non-button given a button role answers them through ngx-ui's
+  `LibKeyActivation` (Enter on keydown, Space on keyup, never on
+  auto-repeat), never a hand-written `case ' '`. Unit specs press with
+  ngx-ui's `pressActivationKey`; `e2e/tests/activation-keys.spec.ts`
+  presses both keys on every station dialog and the main menu in a browser.
 - **Enforced in `pnpm run lint`** (`eslint-rules/`): `pmd/no-raw-interactive`
   (no `<button>` without `libGameBtn`, range input without `libGameRange`,
   href-less `<a>`, or `(click)`/`tabindex`/`role=button` on a non-control

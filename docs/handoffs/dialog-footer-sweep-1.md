@@ -27,7 +27,7 @@ packs on purpose: harmless, and the packs are not in this lane.
 | home-rooms | Done | nothing (footer gone) |
 | home-visit | Back to the road | the visibility chips, the notice, Go home (while visiting) |
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Gifts opens on its title, not on the first gift.** The brief expected
   focus on the first gift row. A card is not focusable, so the CDK's
@@ -59,7 +59,7 @@ the dialog.
 | appraisal (no boxes) | X (nothing else to focus) |
 | audio-settings | 7 sliders, Change controls…, issue report, Credits…, scrollbar, X |
 | casino | Blackjack tab, Table rules, X (Bet & deal disabled on a save with no Poké) |
-| controls | 37 Change rows, scrollbar, X (Reset all disabled while nothing is customised) |
+| controls | 37 Change rows, scrollbar, X (Reset all disabled while nothing is customized) |
 | crafting | Crafting Table tab, Plank, Next page, Craft, X |
 | credits | heading, 41 links, X |
 | dojo-dialog | Mazes tab, Open mat, Fight Marowak, Next page, X |

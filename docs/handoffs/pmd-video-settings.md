@@ -69,7 +69,7 @@ the hold in the brief did not apply. The full write-up is doc 67 §9.1.
   and then Low, and asserts that the open camp's library tier goes `desktop`
   → `phone`. It then presses Reset to Auto.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Tier names stay `phone` / `desktop` / `high`.** The brief said
   "desktop-high". The slice's files, the existing `ModelTier` and
@@ -77,7 +77,7 @@ the hold in the brief did not apply. The full write-up is doc 67 §9.1.
   paths.
 - **KTX2 is the default texture format, and WebP is a flag.** The brief asks
   for KTX2. The slice measured WebP, and its qualities are kept for
-  `--textures webp`. KTX2 uses gltf-transform's defaults: ETC1S for colour
+  `--textures webp`. KTX2 uses gltf-transform's defaults: ETC1S for color
   and UASTC for normal maps. I invented no encoder numbers.
 - **Shadows have four steps (Off/Low/Medium/High = 0/1024/2048/4096), not
   the brief's three.** The presets use four map sizes, and every preset has

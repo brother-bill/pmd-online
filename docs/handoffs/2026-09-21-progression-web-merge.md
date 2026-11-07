@@ -23,7 +23,7 @@ that same dialog, none of which #211 could have known about:
 
 | New line | What it holds |
 |---|---|
-| region header blurb | the traveller rumour a shut region shows |
+| region header blurb | the traveler rumor a shut region shows |
 | region / route header meta | the reason its travel gate gives |
 | `.lock-reason` on a dungeon row | the reason that dungeon is shut |
 

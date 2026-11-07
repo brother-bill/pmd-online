@@ -20,9 +20,9 @@ No Wares station, runtime registration or image replacement is included.
 - Reach the porch via `(336,200)` → `(320,216)` → `(144,216)` →
   `(136,200)` → `(136,168)`, around the south of the cave. A direct
   diagonal from arrival would hit existing scenery and is not asserted.
-- The tier-one 5×5 yard is centred on the door. Four real outdoor flower
+- The tier-one 5×5 yard is centered on the door. Four real outdoor flower
   placements must pass `validatePlacement`, `blockedYardCells` and the
-  actual body-centre reach check; inaccessible cells remain unavailable.
+  actual body-center reach check; inaccessible cells remain unavailable.
 
 The lower clearing was rejected for the house: a door at y224 would put
 PlotScene's actual indoor return at y240, with its body below the native

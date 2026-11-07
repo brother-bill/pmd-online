@@ -117,7 +117,7 @@ The example uses 16px art to match its actual home display size.
 
 ### Palette, outline and transparency
 
-Doc 31's recorded PMDO Object palette has grey-purple outlines `#635A63`,
+Doc 31's recorded PMDO Object palette has gray-purple outlines `#635A63`,
 cream highlights `#FFFFC7`, green and warm wood ramps. Its new-object target
 is **at most 32 colors**, a 1px outline and light from top-left. Item icons
 use a different, black-outline style: do not quantize furniture against the
@@ -213,7 +213,7 @@ provenance feature for custom art; `versions.lock.json` stamps upstream commits.
 An **illustrative art brief**, derived from doc 31 rather than quoted from the
 unavailable PROMPTS.md: “Small wooden chair, PMDO object reference palette,
 top-down three-quarter view matching the town props, warm wood, top-left
-light, one native pixel grey-purple outline, transparent background, no text,
+light, one native pixel gray-purple outline, transparent background, no text,
 no baked shadow.” Set dimensions in the tool as well as describing them.
 For floor fills, request seamless X/Y edges and no isolated-object outline.
 Always examine the result; a prompt is not a geometry or palette validator.
@@ -273,7 +273,7 @@ per-file CDN fallback. Check palette, alpha, size and readability beside
 existing props. The override persists in localStorage; clear it later with
 `http://localhost:4201/?assets=&debug` and reload.
 
-### 3. Connect the existing catalogue row
+### 3. Connect the existing catalog row
 
 In [furniture-registry.ts](../src/app/shared/config/furniture-registry.ts),
 change only this row's helper and texture argument, keeping its existing
@@ -288,7 +288,7 @@ prop('chair_wood', 'Chair_Wood.None', {
 
 The existing label, `story.home.furniture.chair_wood` translations, price
 band, footprint and `sit` verb already exist. No new i18n key or market item
-is needed for this art-only replacement. For a genuinely new catalogue row,
+is needed for this art-only replacement. For a genuinely new catalog row,
 add the label and en/es/ja keys, then run `pnpm run generate:market-items`;
 it writes `../../libs/pmd-contracts/src/market-items.generated.ts` in the
 superproject, so coordinate that change with its maintainer.

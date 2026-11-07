@@ -3,7 +3,7 @@
 **Date:** 2026-09-11
 **Branch audited:** `fleet/job-472` at `7d68700`
 **Scope:** small computations written more than once — randomness, day keys,
-ticket ledgers, tuning constants, grid/placement maths, paging.
+ticket ledgers, tuning constants, grid/placement math, paging.
 **This is an audit. No source, test, config or i18n file was changed.**
 The only file added is this one.
 
@@ -116,7 +116,7 @@ layer restores through. `DatabaseService` should keep the collection
 registration and drop the pair; `TownRecordsService` should inject `SaveService`
 instead of `DatabaseService`, and `getFishing` should go through it too.
 
-Longer term the pair wants a single `mutateTownRecords(fn)` that serialises on a
+Longer term the pair wants a single `mutateTownRecords(fn)` that serializes on a
 promise chain, so *any* two town features are safe against each other. That is a
 follow-up, not part of the collapse.
 
@@ -353,7 +353,7 @@ touches.
 A cheap partial that is worth doing first and carries none of that risk: **split
 the constant.** Add `sparTicketCapPerDay` to `balance.config.ts`, point
 `dojo-tickets.ticketsRemaining` at it, and correct the two comments. One file,
-no behaviour change today, and it removes the drift trap.
+no behavior change today, and it removes the drift trap.
 
 ---
 
@@ -385,7 +385,7 @@ FNV-1a string hashing — 6 copies:
 
 (`chat-protocol.ts:93` `hashTeamName` is **djb2**, deliberately and correctly a
 different algorithm for a local block list — not a copy.
-`rng.ts:64` `floorSeedFrom` is FNV-flavoured but is a distinct two-round integer
+`rng.ts:64` `floorSeedFrom` is FNV-flavored but is a distinct two-round integer
 mix, not the string hash — leave it.)
 
 #### Real duplication or justified separation?
@@ -408,7 +408,7 @@ does not rule contracts out: contracts is plain TypeScript, and `raid-config.ts:
 already re-exports from it inside this app.
 
 `floorStateHash` and `hashSerializable` are **partially justified**: they hash
-different input shapes (a struct walked field-by-field vs a canonicalised
+different input shapes (a struct walked field-by-field vs a canonicalized
 string), and `minigame-def.ts:177–180` honestly labels itself *"Sibling of
 `floorStateHash` — same job, same 32-bit output"*. The *shapes* differ; the FNV
 core does not, and one shared `fnv1a(seed, n)` mixer would serve both.
@@ -417,7 +417,7 @@ core does not, and one shared `fnv1a(seed, n)` mixer would serve both.
 
 **Cost today.** The four `mulberry32` bodies currently produce identical output —
 `fishing.config.ts:226–234` drops the canonical `a |= 0` inside the closure but
-initialises with `seed | 0`, and every subsequent assignment is already `|0`, so
+initializes with `seed | 0`, and every subsequent assignment is already `|0`, so
 the two are equivalent for integer seeds. I checked this specifically because it
 is the kind of difference that looks cosmetic and is not.
 
@@ -598,7 +598,7 @@ and then writes eight more inline beside them:
 - `:143` — mate score `±100_000`
 - `:262–264` — Gummi Drop persona weights: `gives ? -1000 : 0`,
   `threats(seat) * 10`, `threats(opponent) * 8`
-- `:260` — centre-column preference `3 - |col - centre|`
+- `:260` — center-column preference `3 - |col - centre|`
 
 Every one of these changes how hard a persona plays, which is the definition of
 a tuning knob, and the file's siblings for those knobs are already in BALANCE.
@@ -621,15 +621,15 @@ level caps did not. `dojoArenaSize` (`dojo-arena-builder.ts:54–58`,
 `fishing.config.ts:204–208` (3 `costTickets:`, 15/40/100).** These are tuning by
 the letter of the rule. They are also consistent with the established precedent
 of `ITEM_REGISTRY` carrying `buyPrice`/`sellPrice` next to each item —
-a price in a catalogue row is more readable than a price in a numbered list
+a price in a catalog row is more readable than a price in a numbered list
 elsewhere. **Recommendation: leave them, and amend the CLAUDE.md rule to say
-"prices belong with their catalogue row; rates, caps and chances belong in
+"prices belong with their catalog row; rates, caps and chances belong in
 BALANCE".** A rule that the codebase consciously breaks in three places is worse
 than a rule with a stated exception.
 
 #### Effort and blast radius
 
-`yard-personas.ts` alone: 1 file + `balance.config.ts` + a spec. Behaviour must
+`yard-personas.ts` alone: 1 file + `balance.config.ts` + a spec. Behavior must
 not change, which makes it verifiable — the persona specs pin move choices.
 The `dojo.config.ts` level caps: 2 files. Both can run in parallel with
 everything else. **The CLAUDE.md amendment should be decided before either.**
@@ -675,7 +675,7 @@ them onto `DIRECTION_OFFSETS` would be a worse codebase. **Leave it.**
 stream and does not restore it, matching `DungeonGenerator.generateReachableFloor`;
 `dungeon.scene.ts:3322–3333` is the caller and re-seeds afterwards, with a comment
 saying so. It is an inconsistency with `withSeededRng` (`rng.ts:53`, introduced
-for the Play Yard for the opposite reason), but it is a *stated* contract honoured
+for the Play Yard for the opposite reason), but it is a *stated* contract honored
 by its only caller. **Leave it** — and if anyone converts it, the golden at
 `combat-replay.golden.spec.ts` is not the guard; the dojo arena's `attempts`
 field (`:41–45`) is, by design.
@@ -730,7 +730,7 @@ Stated plainly, because a gap you cannot see reads as coverage.
    regression. I did not cost it out, and I would not fix it as part of this
    epic's cleanup: it is a 25-file sweep for a readability win, which is the
    shape of change this audit exists to discourage.
-4. **The 4-neighbour delta table**, written inline at `placement.ts:189–194`,
+4. **The 4-neighbor delta table**, written inline at `placement.ts:189–194`,
    `floor-reachability.ts:52–57`, `chess-rules.ts:96–99` (as `ROOK_DIRS`),
    `gummi-drop.ts:71–76` (as `RAYS`), `mp-spawn.ts:23–31`,
    `dungeon.scene.ts:3575–3578`. `grid-util.ts` has only the 8-direction table.
@@ -741,7 +741,7 @@ Stated plainly, because a gap you cannot see reads as coverage.
 5. **BFS flood fills** (`placement.reachableFrom:178`,
    `floor-reachability.isReachableOnFoot:35`, `mp-spawn.assignSpawnTiles:14`,
    `range-resolver.ts:258`) share a shape but differ in what they return, what
-   they bound, and — critically for `mp-spawn` — in *neighbour ordering*, which
+   they bound, and — critically for `mp-spawn` — in *neighbor ordering*, which
    is load-bearing for cross-client agreement. I judged a shared BFS to be a
    worse abstraction than four honest ones and did not pursue it.
 6. **Runtime verification.** No Playwright (fleet jobs are exempt) and no
@@ -754,7 +754,7 @@ Stated plainly, because a gap you cannot see reads as coverage.
 
 ---
 
-## Prioritised worklist
+## Prioritized worklist
 
 ### Fix first
 
@@ -778,7 +778,7 @@ Stated plainly, because a gap you cannot see reads as coverage.
 
 | # | item | the decision |
 |---|---|---|
-| 9 | **F7** — the CLAUDE.md tuning rule | Amend it to *"prices belong with their catalogue row; rates, caps and chances belong in BALANCE"*, or move 11 prize prices. Decide first; the code change is trivial either way. |
+| 9 | **F7** — the CLAUDE.md tuning rule | Amend it to *"prices belong with their catalog row; rates, caps and chances belong in BALANCE"*, or move 11 prize prices. Decide first; the code change is trivial either way. |
 | 10 | **F7 / `yard-personas.ts`** | 8 persona weights to BALANCE. Blocked on #9. |
 | 11 | **F7 / `dojo.config.ts`** | 5 `levelCap` values to BALANCE — the file header already promises this. Blocked on #9. |
 | 12 | **F3 full** — one ledger with a currency key | Real design work and a save-shape decision. **Subsumes #4 and overlaps #2 and #3 — schedule it after all of them, as its own ticket, or not at all.** |
@@ -787,7 +787,7 @@ Stated plainly, because a gap you cannot see reads as coverage.
 
 - Roster paging vs contracts keyset paging (justified separation).
 - Chess coordinates vs `grid-util` (different coordinate space, on purpose).
-- `dojo-arena-builder`'s stream ownership (a stated contract, honoured).
+- `dojo-arena-builder`'s stream ownership (a stated contract, honored).
 - `Math.random` at every seed-minting and player-local-cosmetic site (correct).
 - `hashTeamName` (a different algorithm for a different job).
 - `PIECE_VALUE` in `yard-personas.ts` (published chess values, not a knob).

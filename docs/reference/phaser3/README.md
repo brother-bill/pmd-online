@@ -50,14 +50,14 @@ here.
 
 "The teammate" is `__pmdTestApi.stagePeer`: a presence with no connection
 behind it, drawn by the square's own ghost layer. A second real client would
-put public signalling relays into a pixel diff.
+put public signaling relays into a pixel diff.
 
 ## Re-run and diff (the exact commands)
 
 From `apps/pmd-online/`, on the branch under test:
 
 ```bash
-# 1. the build the capture serves (optimised, debug hooks on, no ?debug)
+# 1. the build the capture serves (optimized, debug hooks on, no ?debug)
 pnpm run e2e:build
 
 # 2. every frame, DPR 1 and 2, into local-assets/phaser-parity/latest
@@ -156,7 +156,7 @@ each of which was measured to matter:
 
 The club keeps a few thin cone edges: its spotlights still differ by about
 a frame of sweep between runs. That residue is inside its budget. A real
-ADD-blend regression recolours every cone interior (~30 % of the frame),
+ADD-blend regression recolors every cone interior (~30 % of the frame),
 far above it.
 
 ## Fixed parameters (changing any of them invalidates this set)
@@ -183,5 +183,5 @@ production still picks paintings randomly.
 ## Size
 
 24 PNGs, 10.7 MB. A DPR 2 file is only 1.2 to 2 times its DPR 1 twin:
-pixel art scaled by nearest-neighbour compresses nearly as well as the
+pixel art scaled by nearest-neighbor compresses nearly as well as the
 original. The two paintings (`title`, `main-menu`) are 6.1 MB of the total.

@@ -14,7 +14,7 @@ _Second pass, 2026-09-09 (owner decision): **the market is server-authoritative.
 Client-authoritative things — everything in the local save — are never
 tradeable and never enter the market; only server-authoritative items,
 Pokémon and Poké (the **Post Vault**, §2) can be listed, bought, sold or
-parcelled. The first pass's trust-at-deposit model is gone; §2.1 says why._
+parceled. The first pass's trust-at-deposit model is gone; §2.1 says why._
 
 **The one sentence a reader needs before anything else:** the save is
 client-authoritative and the server validates *shape*, not *value*
@@ -304,8 +304,8 @@ never be accepted against goods the receiver no longer holds.
 
 ### 3.3 The buy transaction
 
-Modelled on `claimDaily` (`pmd.service.ts:214-240`): one write path, a
-unique constraint as the last line of defence, and the loser of a race
+Modeled on `claimDaily` (`pmd.service.ts:214-240`): one write path, a
+unique constraint as the last line of defense, and the loser of a race
 reading the winner's row back.
 
 ```ts
@@ -566,7 +566,7 @@ first six are structural; the rest are bounds and eyes.
 **What this does not protect against, stated plainly.** (a) A client that
 edits its local save has a forged *game* — unlimited Reviver Seeds in its own
 bag — and this document does nothing about that, because it does not need to:
-those seeds cannot be listed, parcelled or sold, and the market never sees
+those seeds cannot be listed, parceled or sold, and the market never sees
 them. That is doc 09's accepted stance, now with a wall around it. (b) Two
 friends can hand vault goods back and forth; caps and fees make it pointless
 and item 12 makes it visible, and since nothing in either vault came from a
@@ -589,7 +589,7 @@ client so the UI can refuse before the server has to.
 | Limit | Value | Enforced where |
 |---|---|---|
 | **Active listings per player** (the stall) | by rank tier: Normal 3 · Bronze 4 · Silver 5 · Gold 6 · Diamond 7 · Super–Ultra 8 · Hyper–Master 9 · Guildmaster 10 (`stallSlotsByTier`) | server on create (`409 stall-full`); client hides *List* when full |
-| **New listings per day key** | 20 (`listingsPerDay`) — cancelling and relisting counts | server; the ledger's `list` rows for the day key are the count |
+| **New listings per day key** | 20 (`listingsPerDay`) — canceling and relisting counts | server; the ledger's `list` rows for the day key are the count |
 | **Parcels sent per day key** | 10 (`parcelsPerDay`); pending parcels per player 5 | server |
 | **Quantity per listing** | 1 stack ≤ 99 for items; exactly 1 for a Pokémon | zod on the DTO |
 | **Price** | integer, `[floor(ref×0.5), ref×3]`, ≤ 999,999 | zod + reference check |
@@ -738,7 +738,7 @@ than a toast.
 - Listings render as a `role="list"` of `role="listitem"` rows, not a
   `<table>` — sortable *controls* live in a toolbar with `aria-pressed` and
   a live-region announcement of the new order (1.3.1, 4.1.3).
-- Every row's state (active / sold / expired / frozen) is text, not colour;
+- Every row's state (active / sold / expired / frozen) is text, not color;
   the sold state also keeps the row's Buy button present but disabled with
   a reason (1.4.1, 3.3.1).
 - Price inputs carry the bounds hint as `aria-describedby`; an out-of-bounds
@@ -766,7 +766,7 @@ and entities, so integration is required by the Definition of Done):**
   server event, and Import buy against vault Poké).
 - Two `em` contexts buy the same listing concurrently: exactly one `sold`,
   one `409 listing-gone`, wallets and vault rows balance.
-- **Conservation invariants** (§3.3), Poké and per-item, after a randomised
+- **Conservation invariants** (§3.3), Poké and per-item, after a randomized
   sequence of mints / lists / buys / cancels / expiries / parcels / Import
   trades / withdrawals.
 - **Provenance chain**: every vault row after the random sequence traces to

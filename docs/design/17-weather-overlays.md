@@ -117,7 +117,7 @@ four categories. The work splits three ways:
 Details worth keeping:
 
 - Depth 2000, `scrollFactor(0)`, sized at twice the viewport and pinned to
-  the camera centre — the zoom's fixed point, which is how the graypatch
+  the camera center — the zoom's fixed point, which is how the graypatch
   wash already covers the screen at any zoom.
 - Scale is **screen-relative**: the dungeon camera runs at zoom 5 (wheel to
   10), so a 16px raindrop in world space would land 80px tall. The tile
@@ -157,7 +157,7 @@ Details worth keeping:
 | fog | Electric moves ×0.5; enemy sight halved; edges darkened | `pmdWeatherScalar`, `weatherSightRange`, the vignette |
 
 Fog's sight cut is enemies only — halving an ALLY's range too would nerf
-the player's own party for a floor flavour they did not pick. `snow` is
+the player's own party for a floor flavor they did not pick. `snow` is
 deliberately NOT mapped onto the calc's gen-9 `Snow` field: that hands every
 Ice defender +50% Def, which is mainline, not EoS.
 

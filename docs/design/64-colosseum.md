@@ -20,7 +20,7 @@ disagree, the v2.1 section wins, and the text it replaces is struck.
 of 3 starters instead of one random one; [Owner decisions](#the-starter-pick-2026-10-30),
 §1.2, §10.3b). The v1 sections
 that still stand (the sim, the presenter, scale, hop-in as built, the arena)
-are kept here in shorter form. The betting loop is summarised in
+are kept here in shorter form. The betting loop is summarized in
 [Appendix A](#appendix-a--v1-superseded), and its full text is in git history
 (this file at `3d454c81`)._
 
@@ -45,7 +45,7 @@ three (§1.2). The same feedback asked for AOE moves to hit one target at a
 time, in the Colosseum and in dungeons; that is a ticket of its own, not
 this change.
 
-**Behaviour (decided by this run, 2026-10-31),** each in §1.2:
+**Behavior (decided by this run, 2026-10-31),** each in §1.2:
 
 - **Three different primary types where the pool allows.** The owner's
   complaint is randomness, and three of one type is barely a choice; the
@@ -87,7 +87,7 @@ The owner's answers the same day:
 Also: **no species on both sides of a bout**, and the recruit-from-defeated
 flow must not put one there next bout (§7 V2).
 
-**Behaviour (decided by this run, 2026-10-29),** each in its section:
+**Behavior (decided by this run, 2026-10-29),** each in its section:
 
 - **N v N.** The opponent's cap per bout is the army's, 1 to 6
   (`opponentCap`, a knob of its own so #3137 can make a bout 2v3).
@@ -219,7 +219,7 @@ What follows from them, decided by this run (each is in its section):
   loss or a draw, 1 of 3 offers. One body per species, up to 6. After a
   win you also take **Spoils** (1 of 3: a kit piece or a pouch of seeds and
   orbs), and twice a run you visit **Kecleon's stall**. Your whole army is
-  levelled to each bout's band.
+  leveled to each bout's band.
 - **Before and during a bout** you place your army (**formation**,
   unpriced). You may **take control** of one fighter at any turn (hop-in as
   built), and you may use up to 2 **seeds and orbs** at the bell or at turn
@@ -359,7 +359,7 @@ the cost of losing. *Alternative:* permanent faints (a second attrition
 system on top of hearts, and much harder to tune).
 
 **R7 — Evolution.** *Recommend:* **none apart from the kit's Link Cable**
-(§4.2), which already evolves the army at the bell. Levelling up does not
+(§4.2), which already evolves the army at the bell. Leveling up does not
 evolve a Pokémon. *Alternative:* evolve at the species' level threshold
 between bouts. That is a later idea: it needs a sprite check per evolution
 and a moveset at the new level (§1.6), and it changes army strength in a
@@ -568,7 +568,7 @@ unchanged:
   `cardRows` = `[0, 2, 3, 5, 6, 8]` (0-based), and never draws the others.
   Bout `k` of the run reads ladder row `cardRows[k]` for its level band, and
   its own pit from `pits[k]` (§1.1), never the row's.
-- The opponent is each row's **larger side** (ties go to the favourite),
+- The opponent is each row's **larger side** (ties go to the favorite),
   **cut to the bout's `opponentCap`** (v2.1, 3) by `cutSide`: a round of one
   fighter per species, the species with a legend or a mega first, then a
   second round, in the side's own order, so the cut keeps the side's
@@ -698,7 +698,7 @@ PMD's items (`item-registry.ts`: their `texture` icon and `particle`). Each
 is a **Colosseum token**, never a bag item: it is not in `PmdProfile`'s
 inventory, cannot be sold, and vanishes at the run's end. The arena has no
 rooms, so an orb's "room" is a **5 × 5 square** (`orbRadius` 2) that you aim
-by its centre tile, and it touches at most `orbMaxTargets` (8) bodies. A
+by its center tile, and it touches at most `orbMaxTargets` (8) bodies. A
 whole-pit orb would decide a 30v30 on its own.
 
 | Token | Registry id | In the pit | Aim |
@@ -742,7 +742,7 @@ Escape and Warp Orbs mean nothing in an open pit and are not offered.
 simulated or shown**.
 
 - It follows hop-in's frontier: a use is accepted only for a turn after the
-  last order, the last use and `seen` (`hopFrontier` generalised to
+  last order, the last use and `seen` (`hopFrontier` generalized to
   `inputFrontier`).
 - A reload therefore replays it, and cannot reach back into a turn the
   player has seen.
@@ -1244,7 +1244,7 @@ estimate) to reach the cap, the `oracle` about 12, and `restart3` about
 `random` 761; every farm loop earns less a minute than playing on, and
 the two shortest lose Poké; no run passed 5,500; draws 0.4%.
 
-**Behaviour (decided by #3137)**:
+**Behavior (decided by #3137)**:
 
 - **The bank is not regenerated.** §3.3 planned a v2 bank of single sides
   of at most 6, sized against reference armies, with a `movesets` table
@@ -1344,7 +1344,7 @@ because, with 2 hearts, only the stronger armies reach them.
 run paid more than 5,500, and draws are 0.3%. Every `runs --check` target
 passes, the revised ones included (§13.2).
 
-**Behaviour (decided, 2026-10-30)**:
+**Behavior (decided, 2026-10-30)**:
 
 - **The opponent's level follows the army's.** Not lower army levels on
   the old shifts: the owner's complaint was the two numbers on screen, so
@@ -1468,7 +1468,7 @@ three shards; the bots' results do not depend on whether the oracle runs):
 | −2, +2, +5, +2, +9, +3 | 67.0% | −2.1pp | 36.6% | 15.8% | — |
 | **−2, +2, +5, +2, +9, +2** | 67.0% | −2.1pp | 36.6% | 17.3% | — |
 
-**Behaviour (decided, 2026-10-31)**:
+**Behavior (decided, 2026-10-31)**:
 
 - **The opener goes back to 67%, not to 74%.** Gaps are whole levels, and
   one level on the 1v1 opener is 9pp: −3 gives 75.9%, which misses, and −2
@@ -1813,7 +1813,7 @@ leaves `simVersion` alone.
   the next turn boundary, and a second press before then calls it off. The
   placement's "Use an item at the bell" toggle opens the panel before turn 1.
   The panel shows the pouch, then the targets, every choice a `libGameBtn`.
-- **An orb is aimed by a fighter.** Its square centres on the tile of the
+- **An orb is aimed by a fighter.** Its square centers on the tile of the
   fighter picked, and each card says how many bodies the square would reach
   from there. This replaces the free tile cursor S5 describes: one list of
   numbered cards, the hop-in pick's, serves keyboard, pad and pointer alike.
@@ -2328,7 +2328,7 @@ that a bank ships for it.
 ### §12.2 Layout
 
 The map is 1280 × 896 world px in 16 px cells, laid out for the Final's
-34 × 20 pit of 24 px tiles. Smaller bouts fight in the centre of the same
+34 × 20 pit of 24 px tiles. Smaller bouts fight in the center of the same
 sand, with the rope lines drawn in:
 
 - stone tiers of crowd on the north, west and east sides;
@@ -2338,7 +2338,7 @@ sand, with the rope lines drawn in:
 - the concourse south of the pit;
 - the south door back to the Guild Grounds.
 
-The pit is centred, the gates mirror, and the layout script asserts both.
+The pit is centered, the gates mirror, and the layout script asserts both.
 
 ### §12.3 The crowd and props
 
@@ -2504,7 +2504,7 @@ Spoils, stall, seal, uses, settle, cash out), every bout really simulated,
 so what they measure is what players get. All bots play the same run seeds
 (common random numbers), so they face the same cards and starters. The
 Final bet is a coin flip for every bot but the oracle, which takes it when
-its sims make the army the favourite.
+its sims make the army the favorite.
 
 | Bot | Recruit | Spoils | Stall | Seeds and orbs | Cash out |
 |---|---|---|---|---|---|

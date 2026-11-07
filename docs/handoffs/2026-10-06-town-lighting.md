@@ -1,6 +1,6 @@
 # Town lighting: soft building shadows, and every door lit at night (2026-10-06)
 
-Owner playtest, hub square at evening: every building had a "weird grey sharp
+Owner playtest, hub square at evening: every building had a "weird gray sharp
 octagonal shadow", and no light came out of the Dance Stadium.
 
 Captures (before | after) are the `2026-10-06-town-lighting-*.jpg` files next to
@@ -22,7 +22,7 @@ house and Kangaskhan Storage side by side at 16:00 and 17:30.
    flat 0.28 block of `0x343044`, six to eight sides, over the wall and spilling
    east. The vector is longest at 16:00 (32,12 → 34px) and shrinks to (8,3) at
    19:00 and zero at 21:00. There was no cap. Between 10:00 and 16:00 even a tiny
-   vector filled the whole footprint, so the grey sat on each house's door all
+   vector filled the whole footprint, so the gray sat on each house's door all
    afternoon.
 2. **The Dance Stadium is not on the square.** It is the `ClubMarquee` on the
    Guild Grounds' west lawn (station `stadium`, 76,512). The owner's list spans
@@ -51,7 +51,7 @@ house and Kangaskhan Storage side by side at 16:00 and 17:30.
   - Each pixel is darkest at the wall and falls to nothing at the tip
     (`falloffPower` 1.2). Two box blurs give the penumbra (`penumbraPx` 3).
   - The footprint itself is cut out after the blur. The building art is never
-    greyed, and the contact line stays crisp.
+    grayed, and the contact line stays crisp.
   - The vector is capped at `BALANCE.lighting.shadows.maxLength` (12px × the
     footprint's `height`).
   - Alpha is `sqrt(1 - duskMix) × (1 - night)`: full by day, 0.71 at 17:30, and
@@ -76,12 +76,12 @@ house and Kangaskhan Storage side by side at 16:00 and 17:30.
   - `clubLightStrength` turns the rig on as the dusk grade starts and reaches
     full at half of it (`BALANCE.lighting.club.fullAtDusk`). At 17:30 it is the
     only lit front in town.
-  - The doorway is lit from inside with the bulb's constant warm colour.
+  - The doorway is lit from inside with the bulb's constant warm color.
   - Two soft warm halos use the shared glow texture: one on the threshold
     (under bodies) and one behind the board.
   - The halos breathe only with the town's `lightModulation`: a few percent, and
     1 under reduced motion. The hue-cycling rig and its WCAG 2.3.1 budget are
-    unchanged. The new layers are constant colour, the same rule the threshold
+    unchanged. The new layers are constant color, the same rule the threshold
     already followed.
   - `facadeFrame` now goes through `TownLightingService.profile()`. Always-daytime
     and reduced motion reach the café and the marquee, which they did not before.
@@ -89,14 +89,14 @@ house and Kangaskhan Storage side by side at 16:00 and 17:30.
 ## Building by building (before → after)
 
 Square:
-- **Teal (Chimecho's Assembly):** at 16:00–17:30 a grey octagon covered its
+- **Teal (Chimecho's Assembly):** at 16:00–17:30 a gray octagon covered its
   door and the hedge to its east. Now there is a soft band beside its east wall,
   gone by 19:00. Its windows and pool are unchanged.
 - **Green (Persian's bank):** the same octagon, now the same soft band. Windows
   and pool unchanged.
 - **Orange NE (Chansey):** the same octagon, now the same soft band. Windows and
   pool unchanged.
-- **Kangaskhan Storage:** before, a large grey block across the portal and the
+- **Kangaskhan Storage:** before, a large gray block across the portal and the
   path east of it. Now there is a soft band at the foot of its east side.
   Windows and its big door are unchanged.
 - **Xatu's red dome:** the octagon is gone. At night it now has a pool on its
@@ -107,10 +107,10 @@ Square:
   its carpet now glows between the brothers; before it was dark.
 
 Guild Grounds:
-- **Tree house (guild / post office):** before, a long grey slab (height 2)
+- **Tree house (guild / post office):** before, a long gray slab (height 2)
   ran along its base and east. Now there is a soft shadow at its east foot.
   Windows and pool unchanged.
-- **Voltorb's dome:** before, a grey slab covered its door by day and the dome
+- **Voltorb's dome:** before, a gray slab covered its door by day and the dome
   was completely dark at night. Now there is a soft band by day, and at night
   the door and both stone gaps glow, with a pool on the threshold.
 - **Kecleon's stall:** before, dark. Now its carpet is lit at night.
@@ -155,12 +155,12 @@ Guild Grounds:
     across the edge, and leaves the footprint clear.
   - The renderer draws no polygons at all.
 - `club-marquee.spec.ts`: the club opens before any window; the doorway glow is
-  the bulb colour; the halos sit at ground / under-board depth, are dark by day
+  the bulb color; the halos sit at ground / under-board depth, are dark by day
   and swing under 6% with the shared modulation.
 - `guild-grounds-lighting.spec.ts`: Voltorb's dome has an opening and a
   threshold pool; no static pool is near the club or café markers.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Fade curve.** `sqrt(1 - duskMix)` rather than linear. Linear left the 17:30
   shadow at 0.5 × an already feathered 0.28, which could not be seen at all.

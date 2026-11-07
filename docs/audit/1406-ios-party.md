@@ -29,15 +29,15 @@ matches only the kernel version string.
 
 | | Status | Evidence |
 |---|---|---|
-| **Reproduced mechanism** | On this machine, every pair that includes WebKit fails at ICE: WebKit/WebKit 2/2 probe runs and 1/1 app run; Chromium/WebKit 2/2 and 1/1. Signalling works (6/6 relay sockets open). SDP crosses, and the remote candidates arrive (mDNS host ×2, srflx ×4), but no candidate pair ever connects. ICE fails about 16–19 s after the join, and Trystero reports `could not connect to peer … after exchanging SDP`, which the app records as attempt failure `pairing`. | §3.1, §4 |
+| **Reproduced mechanism** | On this machine, every pair that includes WebKit fails at ICE: WebKit/WebKit 2/2 probe runs and 1/1 app run; Chromium/WebKit 2/2 and 1/1. Signaling works (6/6 relay sockets open). SDP crosses, and the remote candidates arrive (mDNS host ×2, srflx ×4), but no candidate pair ever connects. ICE fails about 16–19 s after the join, and Trystero reports `could not connect to peer … after exchanging SDP`, which the app records as attempt failure `pairing`. | §3.1, §4 |
 | **Isolated cause, on this machine** | WPE WebKit on Linux publishes `.local` mDNS host candidates that nothing here can resolve. Chromium resolves Chromium's, even across separate browser processes, so Chromium/Chromium pairs host→host. srflx pairs would need NAT hairpinning, and this path has none. Trystero's own test-only `_test_only_mdnsHostFallbackToLoopback` makes WebKit/WebKit pair in 2/2 runs and Chromium/WebKit in 2/2. | §3.1 |
 | **What rescues it** | A TURN-only server (local coturn with `--no-stun`). WebKit/WebKit then pairs in 2/2 runs under the production DEFAULT ICE policy, with a relay pair selected (`relay->prflx`, `host->relay`). | §3.3 |
 | **Likely explanation for iPhones (not proven)** | The same class of failure, "no usable direct candidate pair", is what doc 52 §1 lists for iPhones: cellular CGNAT or symmetric NAT, routers without hairpinning, and iOS mDNS. In that class only a relay connects. Five facts bear on whether an iPhone got one:<br>1. **Guests never get TURN.** Both e2e players read `turn: signed-out`.<br>2. **api-time prod's TURN config is unknown.** The route exists (401 when unauthenticated; a bogus path gives 404), but whether it answers 200 or `503 turn_unconfigured` cannot be seen without credentials.<br>3. **TURNS/443 is staged off.** A network that blocks UDP and TCP 3478 gets no relay.<br>4. **The live relay range is 1,000 ports.** That caps relay-capable signed-in party clients at about 25 at once (§6).<br>5. **Credentials that arrive late never reach Trystero's pooled offers** (§3.4). | §3.3–3.4, §5, §6 |
-| **Untested real-iOS behaviour** | iOS Safari's Bonjour mDNS (iOS registers and resolves `.local` through mDNSResponder; WPE does not), carrier NAT behaviour, iOS suspending a backgrounded page, iOS WebRTC timing, any particular router. Two contexts or processes on one machine validate none of these. | §7 |
+| **Untested real-iOS behavior** | iOS Safari's Bonjour mDNS (iOS registers and resolves `.local` through mDNSResponder; WPE does not), carrier NAT behavior, iOS suspending a backgrounded page, iOS WebRTC timing, any particular router. Two contexts or processes on one machine validate none of these. | §7 |
 | **Production evidence** | **Sentry:** the requested window, 2026-10-04T23:00Z–2026-10-05T00:00Z, **had not occurred** when this investigation ran (it ended 2026-10-04T08:05Z). This environment also has no Sentry token. No other date was substituted. **Server:** the deployed route exists; the production TURN listener answered one STUN binding on UDP 3478; the infra repo's state was read at `ec669c4`. Zosma logs cannot show an ICE exchange and were not used. | §5 |
 
 **What this does NOT show:** that iPhones fail for the mDNS reason seen here.
-The one-machine WebKit failure is a WPE/Linux and container artefact of the
+The one-machine WebKit failure is a WPE/Linux and container artifact of the
 same class. It is a controlled reproduction of "no direct pair, and no relay
 means no party", which is the class the iOS reports fit. It is not a
 reproduction of an iPhone.
@@ -48,8 +48,8 @@ reproduction of an iPhone.
   Chromium only, and every run disabled mDNS.
   - `--browsers chromium|webkit|chromium,webkit` selects the engines.
   - `--mdns default` is the default: each engine's normal host candidates.
-  - `--mdns disabled` is the old behaviour, kept only as a comparison and
-    labelled `disabled (legacy Chromium comparison)` in every row.
+  - `--mdns disabled` is the old behavior, kept only as a comparison and
+    labeled `disabled (legacy Chromium comparison)` in every row.
   - `--processes separate` gives each side its own browser process, the
     nearer stand-in for two devices.
   - `--coturn <turnserver>` starts a local coturn on a free port with a
@@ -79,7 +79,7 @@ reproduction of an iPhone.
 - **`__pmdTestApi.partyConnectivity()`**, behind the debug-hooks gate. It
   returns ticket 1's attempt snapshots and connectivity line, and strips the
   room id, peer ids and relay URLs that `connectionDiagnostics()` carries.
-- **`zosma-party.spec.ts` is untouched.** It still cuts P2P signalling on
+- **`zosma-party.spec.ts` is untouched.** It still cuts P2P signaling on
   purpose.
 
 ## 3. Node probe results (`1406-ios-party-probe.json`)
@@ -116,7 +116,7 @@ whose candidates did arrive (Ticket 2 below fixes this).
 |---|---|---|---|
 | mismatch (same relays, different room ids) | 2 + 2 | no-pairing / no-pairing | sockets 6/6 open, 0 pairing connections, no join error. **Silent:** in the app the player just sees "Waiting for teammates…" |
 | all-dead (relays that accept a socket but cannot carry an event) | 2 | no-pairing / no-pairing | the same facts as mismatch. **The diagnostics cannot tell these two apart.** |
-| signalling-blocked (every WebSocket on B closed) | 2 + 2 | no-pairing / **no-signalling** | B: 0 sockets ever open |
+| signaling-blocked (every WebSocket on B closed) | 2 + 2 | no-pairing / **no-signaling** | B: 0 sockets ever open |
 | ice-blocked (B: `iceTransportPolicy: 'relay'`, no TURN; test-only) | 2 + 2 | **ice-failed / ice-failed** | SDP crossed; join error `pairing` at about +23.5–24.9 s; remote candidates applied but no pair |
 | WebKit pinned (§3.1) | 2 | ice-failed / ice-failed | the same signature as the controlled ICE failure |
 
@@ -124,7 +124,7 @@ whose candidates did arrive (Ticket 2 below fixes this).
 
 | Series | Scenario | Gathered relay (pool / pairing) | Selected | Note |
 |---|---|---|---|---|
-| turn-cc-stun (local coturn answering STUN) | turn-default | 40 / 2 | **srflx→srflx**, not relay | Credentials present and relay gathered, but not selected. On one machine the local server's STUN answer is a LAN address, so every engine gets a working srflx pair. This is a fixture artefact. |
+| turn-cc-stun (local coturn answering STUN) | turn-default | 40 / 2 | **srflx→srflx**, not relay | Credentials present and relay gathered, but not selected. On one machine the local server's STUN answer is a LAN address, so every engine gets a working srflx pair. This is a fixture artifact. |
 | turn-cc-stun | turn-forced-relay (test-only) | 40 / 2 | relay→relay, udp | The relay path works end to end. |
 | **turn-ww-nostun** (TURN-only fixture, WebKit) | **turn-default** (the production policy) | 2 / 2 | **relay→prflx, host→relay**, paired 2/2, joinMs 1390–1426 | The same WebKit pair that fails without TURN pairs over a SELECTED relay with default ICE. |
 | turn-ww-nostun | turn-forced-relay | 2 / 2 | relay→relay, paired 2/2 | WebKit reports no `relayProtocol`; Chromium reports `udp`. |
@@ -195,7 +195,7 @@ to rejoin.
 | cold-join (Play Together) | **paired**: presence both ways, ping 182 / 187 ms, host→host, 1.4 s | **ice-failed / ice-failed**: failure `pairing`, sockets 6/6, first failure about +18.8 s | **ice-failed / ice-failed**: first failure about +19.0 s on the WebKit side |
 | reload | rejoined; 9.7 s from reload to link | skipped | skipped |
 | lifecycle (synthetic) | stays linked; relay lock pause/resume logged | skipped | skipped |
-| blocked (B's relay sockets closed) | B: **no-signalling** (sockets 0/6) | B: no-signalling | B: no-signalling |
+| blocked (B's relay sockets closed) | B: **no-signaling** (sockets 0/6) | B: no-signaling | B: no-signaling |
 
 In the `blocked` step, A's row reflects A's old connections to B's
 previous, reloaded page; B's row is the one the step asserts.
@@ -213,7 +213,7 @@ from Trystero's `onJoinError`.
 | `TurnCredentialsService` timeout and late refresh | The code matches its doc: it answers within 1.5 s and the fetch continues to 8 s. A late set reaches every `watch` listener, so `applyTurnCredentials()` runs. A guest never fetches (`signed-out`). Not a defect on its own; its consequence is the pooled-offer gap below. |
 | `applyTurnCredentials()` and pooled offers | **Reproduced** (§3.4) under a forced-relay diagnostic: 4/4 failures whenever the late side's pooled offer is the one used. Real-world impact unproven. |
 | `JOIN_ROOM` callbacks | `onJoinError` fires only after an SDP exchange (`signal-handler.mjs:59-69`). A mismatched code or dead relays produce **no callback and no error at all**, so the attempt stays `failure: null` and the player waits forever. Ticket 1's observer marks `pairing` only once ICE leaves `new`, so a connection with no candidates on one side is invisible to it even though Trystero reported a post-SDP failure (the turn-late rows). |
-| Pinned Nostr relays | Signalling worked in every run that was not deliberately blocked, in both engines. Between 3 and 6 of the 6 pinned relays were open, and one is enough. WebKit's first relay socket opened later than Chromium's: about 1.1–1.8 s against 0.1–0.2 s (`relayMs`). That is this WPE build's TLS stack, and it delayed nothing that mattered. **Not the cause here.** |
+| Pinned Nostr relays | Signaling worked in every run that was not deliberately blocked, in both engines. Between 3 and 6 of the 6 pinned relays were open, and one is enough. WebKit's first relay socket opened later than Chromium's: about 1.1–1.8 s against 0.1–0.2 s (`relayMs`). That is this WPE build's TLS stack, and it delayed nothing that mattered. **Not the cause here.** |
 | `normalizeShareCode()` | Pure, and it cannot map two inputs to different valid rooms silently, because ambiguous characters are rejected. But the Join field's `maxlength="6"` (`party-dialog.component.ts:109`) truncates BEFORE normalization: a pasted `" QK7PW3 "` or `"QK7-PW3"` becomes `" QK7PW"` / `"QK7-PW"`, and the player sees "Codes are 6 letters/numbers", even though `normalizeShareCode` alone accepts both. Full-width input (`ＱＫ７ＰＷ３`, from a Japanese IME) is rejected outright. These are explicit errors, never a wrong room. Whether iOS users hit them is untested. |
 | `PartyRejoinService` lifecycle | Reload and rejoin work (Chromium: 9.7 s from reload to link). The synthetic hidden/visible handling is as designed. iOS suspension is untested and cannot be tested here. |
 
@@ -304,14 +304,14 @@ and the measurements support:
 
   The first WebKit probe run read `no-signalling` (0/6 sockets) because TLS
   was broken in that local install. **That run is excluded**; it was not
-  WebKit behaviour.
+  WebKit behavior.
 - **Thread limit.** The container's pids cgroup is 512 tasks, and one client
   standing in the square uses about 100. Two pairs at once hit `failed to
   create thread`, so the app-level projects run one pair at a time through
   project `dependencies` (`--workers=2` remains the ceiling). Standalone
   probes ran sequentially, two clients at a time.
 - **One machine, one NAT.** Separate processes still share one network. WPE
-  WebKit's mDNS behaviour is not iOS's.
+  WebKit's mDNS behavior is not iOS's.
 - **Not run:** the ordinary e2e suite (left to CI, as the brief says), real
   iOS devices, Sentry queries.
 

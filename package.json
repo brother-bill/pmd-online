@@ -6,7 +6,9 @@
     "scripts": {
         "dev": "ng serve --port 4201 --host 0.0.0.0",
         "build": "pnpm run check:libraries && NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" ng build",
-        "lint": "NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ && node --test eslint-rules/*.test.mjs",
+        "lint": "NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ && node scripts/american-spelling/check.mjs && node --test eslint-rules/*.test.mjs scripts/american-spelling/*.test.mjs",
+        "lint:spelling": "node scripts/american-spelling/check.mjs",
+        "fix:spelling": "node scripts/american-spelling/check.mjs --fix",
         "typecheck": "pnpm run check:libraries && pnpm run check:libraries:e2e && pnpm run check:libraries:scripts && export NODE_OPTIONS=\"--max-old-space-size=4096 ${NODE_OPTIONS:-}\" && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-app.tsbuildinfo -p tsconfig.app.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-spec.tsbuildinfo -p tsconfig.spec.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-editor.tsbuildinfo -p tsconfig.editor.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-e2e.tsbuildinfo -p e2e/tsconfig.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc-scripts.tsbuildinfo -p scripts/tsconfig.json",
         "test": "pnpm run check:libraries && pnpm run test:library-resolution && pnpm run test:e2e-config && NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" ng test --watch=false",
         "test:goldens:update": "pnpm run check:libraries && UPDATE_GOLDENS=1 NODE_OPTIONS=\"--max-old-space-size=6144 ${NODE_OPTIONS:-}\" ng test --watch=false",

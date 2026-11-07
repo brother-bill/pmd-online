@@ -20,7 +20,7 @@ to PNG row order. It rejects nonfinite/fractional/negative requests, invalid
 source dimensions/length, a source cut outside the image, reaching/passing the
 source cut, and ANY skipped nonzero alpha byte. Alpha1 and127 are not treated
 as blank even though the renderer's alphaTest may discard them. The entire row
-width is checked; no centre-only sample or automatic trimming occurs.
+width is checked; no center-only sample or automatic trimming occurs.
 
 The boundary uses sourceCut = cut.top * sourceHeight / displayArtHeight.
 A display-row comparison or display-height UV denominator is wrong.
@@ -73,7 +73,7 @@ the real schema to obtain a green check.
 
 A later per-piece ticket needs genuine accepted source pixels and measured prefix,
 correct unchanged cut, fidelity (including the missing cream runner), and actual
-full-house Stage/Plan/centre/both-peeks, walk/editor/ghost, picking/see-through and
+full-house Stage/Plan/center/both-peeks, walk/editor/ghost, picking/see-through and
 resource acceptance. The rejected cropped dining image still fails the unchanged
 shallow audit; it is not adopted. This generic capability does not complete #2216
 or authorize paid calls, a manifest change, CDN publication or deployment.

@@ -2,7 +2,7 @@
 
 _Provenance: fleet job 5243, 2026-11-06, from the operator's 2026-11-05
 decision (job 5195): rxdb 17's free tier caps open collections at 13,
-pmd-online opens 15 (COL23), and there will be no licence-limit patch and no
+pmd-online opens 15 (COL23), and there will be no license-limit patch and no
 premium plugin. Job 5210 closed the audit findings on 16.21.1 with the
 `rxdb>firebase` and `rxdb>ajv` overrides in `pnpm-workspace.yaml`.
 **Status: draft, awaiting operator approval.** No code changes until it is
@@ -113,7 +113,7 @@ restore never carried any of them.
 | Option | Merge | Open | Free under 13 | Verdict |
 |---|---|---|---|---|
 | **A** | rows 10–15 → `pmdLocal` | **10** | **3** | **Recommended.** It also gives a structural rule: local-only = a `pmdLocal` kind. |
-| B | 10–13 → `pmdLedger`, 14–15 → `pmdDevice` | 11 | 2 | Works. It is two fold targets for one fewer free slot, and the boundary between "ledger" and "device" is a judgement the next feature has to make again. |
+| B | 10–13 → `pmdLedger`, 14–15 → `pmdDevice` | 11 | 2 | Works. It is two fold targets for one fewer free slot, and the boundary between "ledger" and "device" is a judgment the next feature has to make again. |
 | C | Only enough to reach 13 (e.g. grants + transfers, install + quiz) | 13 | 0 | Rejected. The next new collection is COL23 for every player. |
 | D | A, but drop `quizAnswers` instead of carrying it | 10 | 3 | Possible, since nothing reads it. Deleting player data is the operator's call, though (§9 Q2). Carrying it costs one kind. |
 
@@ -137,7 +137,7 @@ Rejected, with reasons:
   count against the cap, but they have no schema validation, no queries,
   no `schemaFingerprint`/fixture coverage, and add another plugin. They
   stay in reserve if headroom is ever needed again.
-- **A licence, a patch to the limit, or a premium plugin.** Excluded by the
+- **A license, a patch to the limit, or a premium plugin.** Excluded by the
   operator (2026-11-05).
 
 ---
@@ -393,7 +393,7 @@ Other tabs and other builds. These are the cases that make §5.3 necessary:
   writes to them. The merge build's next boot finds them again, folds them
   with §5.3's precedence, and removes them, so nothing written in either
   build is lost. A re-minted install id loses to the original.
-- **Two tabs of the merge build.** The open lock serialises them. The second
+- **Two tabs of the merge build.** The open lock serializes them. The second
   finds no retired meta documents and folds nothing (as "two tabs of this
   build" in the recovery spec shows for migrations).
 
@@ -523,7 +523,7 @@ rule.
   move to `pmdLocal`'s sub-schemas, with the same assertions.
 - The store specs (`pending-grant`, `unlock-ledger`,
   `furniture-transfer.journal`, `trade-ledger`, `install-id`) run unchanged
-  against the adapter. They are the proof that §4.3 changes no behaviour.
+  against the adapter. They are the proof that §4.3 changes no behavior.
 
 ### §7.5 The cross-version check (the bump ticket, not the merge)
 

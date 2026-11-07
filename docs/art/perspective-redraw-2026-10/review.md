@@ -6,7 +6,7 @@ candidates and 24 directional images. The game needs four directions for
 Driftwood and two for each stump; the fitted candidate set contains 142
 fronts and three strips, with raw outputs retained.
 
-[The labelled review sheet](review.png) shows the first geometry-passing
+[The labeled review sheet](review.png) shows the first geometry-passing
 options for each piece, or failing options when none pass. The full call
 sheets are in [contact-sheets](contact-sheets/). [shortlist.json](shortlist.json)
 names each proposed file; [the scores](candidates/scores.json) explain every
@@ -37,8 +37,8 @@ The first small call cost 15, below its 40-generation stop threshold.
 
 The model did not preserve the requested 12/12 crate-reroll slots. The
 assignment was made from the actual sheet. Fitting trims transparent margins,
-preserves aspect ratio with nearest-neighbour resizing for fronts, then
-centres and bottom-aligns. Turnarounds are trimmed and padded without resizing;
+preserves aspect ratio with nearest-neighbor resizing for fronts, then
+centers and bottom-aligns. Turnarounds are trimmed and padded without resizing;
 one requested 96px object returned 97px frames, whose opaque content fits the
 96px export. Original frames and normalization records remain alongside it.
 
@@ -95,7 +95,7 @@ remain cards, and three use turnaround strips.
 
 [Before/after comparison sheets](acceptance/comparison-01.png) continue in
 [part 2](acceptance/comparison-02.png) and [part 3](acceptance/comparison-03.png).
-The winter candidate is labelled rejected. The accepted raw captures are in
+The winter candidate is labeled rejected. The accepted raw captures are in
 [acceptance/after](acceptance/after); baseline captures are in
 [acceptance/before](acceptance/before).
 

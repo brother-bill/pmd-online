@@ -27,10 +27,10 @@ hour pinned by `window.__pmdLighting.setHour(h)` and the frame set by
   fence and stump at night. It is now a surface. The forgotten 0.55 alpha
   carries into the dusk twin (`town-lighting.ts` sets the twin's alpha to
   `sprite.alpha × duskMix`).
-- **The square's forgotten-road marker**, the 16px grey `Sign.None` at a road's
+- **The square's forgotten-road marker**, the 16px gray `Sign.None` at a road's
   mouth (`hub-world.scene.ts`, `forgottenSignOffsetX`). It had the same problem
   in the same frame and is now a surface too. A surface keeps the sprite's own
-  tint as its base, so the grey is still there under the grade.
+  tint as its base, so the gray is still there under the grade.
 - Noon is unchanged for both square signs. Crops of the two signs at 12:00 are
   pixel-identical before and after; the only differing pixels in the frame are
   the animated river. At noon the base sign is only larger.

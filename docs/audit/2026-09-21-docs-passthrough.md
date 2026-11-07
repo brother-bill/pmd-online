@@ -26,7 +26,7 @@ and `CLAUDE.md` and nothing else.
 > habit noted in §3, not a longer table.
 
 > **Why this pass exists.** The fleet builds from these documents, so a stale
-> sentence becomes shipped behaviour. [Doc 18](../design/18-raid-balance.md)
+> sentence becomes shipped behavior. [Doc 18](../design/18-raid-balance.md)
 > §4 was an unapproved fleet proposal marked "**recommended**"; a later job
 > read it as a work order and shipped it as PR #207; the owner reverted it in
 > PR #239. That is the cost of a document that states a preference as a
@@ -62,7 +62,7 @@ grepping the doc's name finds nothing.
 
 ## 1. FLAGGED — owner decisions, not fixed here
 
-These are product behaviour, balance numbers or names. This pass records the
+These are product behavior, balance numbers or names. This pass records the
 divergence and declines to pick.
 
 | # | Where | The question |
@@ -99,7 +99,7 @@ divergence and declines to pick.
 | file:line | The claim | What the code does | Action |
 |---|---|---|---|
 | `docs/design/10-multiplayer.md:176-178` | "host removes them from rotation after 2 missed turns; their entity persists 10 turns for rejoin, then despawns" | No missed-turn counter exists. A 3s presence sweep (`FLOOR_SWEEP_INTERVAL_MS`) emits `peerLeftFloor` after `SWEEP_STRIKES_GONE = 2` (~6s) / `SWEEP_STRIKES_OTHER_FLOOR = 2` / `SWEEP_STRIKES_HUB = 4` (~12s); the mirror and ghost are destroyed the moment presence stops listing the peer (`reconcileGhosts`); a slow-but-present peer is auto-waited by the round timer, never dropped | **Fixed** — §4 rewritten with the real constants and the rejoin model |
-| `STATUS.md:181` | same claim, as a completed Tier-1 fix | as above | **Fixed** — entry retained as a record of the claim, with the shipped behaviour stated |
+| `STATUS.md:181` | same claim, as a completed Tier-1 fix | as above | **Fixed** — entry retained as a record of the claim, with the shipped behavior stated |
 | `docs/design/10-multiplayer.md:5-7` | "no backend to run … No networking code exists today — greenfield" | api-time carries `pmd/save`, the daily board, `pmd/registry`, the market, parcels, vault, raid claims, rescues and homes; multiplayer has been shipped for months | **Fixed** |
 | `docs/design/39-intent-reliability.md:659` | "**Not** a server. There is no backend and this design does not want one." | There IS a backend. The true non-goal is narrower: no server *in the live floor loop* | **Fixed** |
 | `CLAUDE.md:4` | "Trystero P2P multiplayer (no backend)" | as above | **Fixed** — and the doc-wide convention is now stated: "no server" always means "no server in THIS loop" |
@@ -126,7 +126,7 @@ divergence and declines to pick.
 | `docs/design/17-weather-overlays.md:193` | status-badge box unticked | A2 shipped `status-badge-rig.ts` | **Fixed** |
 | doc 19 / 22 / 23 / 25 / 26 / 27 / 28 checklists | ~25 boxes unticked for work that shipped | `FeatureGateService`, `pmdTownRecords` (+ the contracts `townRecords` field), `PresenceLocation`, `PmdHomeSchema`, `FURNITURE_REGISTRY`, the home editor, `ChatPayload`/`ChatService`/`SpeechBubble`/`chat-widget`, quick chat, `MarketService`, `buildDojoArena`, `SeqTable`/`TableSessionService`, `YARD_GAMES`, personas, yard tickets and prizes, the pond, `FishingService`, `rosterCap`, `RosterQueryStore` | **Fixed** — ticked with the shipping identifier named; the two that are genuinely unbuilt are F-F |
 | `STATUS.md:249-262` | "⚠ Uncommitted work (2026-07-05 campaign)" — a prominent warning | every item was committed and merged weeks ago; the warning stood for **eleven weeks** after it stopped being true | **Fixed** |
-| `STATUS.md:303` | "Protect/counter move family unsupported" | `protect` is real entity state with EoS consecutive-use decay, with Reflect / Light Screen / Safeguard / Mist (doc 30 G4a). Counter is still unmodelled | **Fixed** |
+| `STATUS.md:303` | "Protect/counter move family unsupported" | `protect` is real entity state with EoS consecutive-use decay, with Reflect / Light Screen / Safeguard / Mist (doc 30 G4a). Counter is still unmodeled | **Fixed** |
 | `STATUS.md:304` | "no dungeon music" | `music-registry.ts` maps BGM per theme with per-dungeon overrides (`bgmForDungeon`), the hub, the plot, eight camp terrains, the Monster House and more. Per-**move** SFX is what is missing | **Fixed** |
 | `STATUS.md:278-281` | "weather overlays + status icons … nothing loads them" | both shipped 2026-09-14 | **Fixed** |
 | `STATUS.md:305-308` | "'money'/'key' item categories … implementation still pending" | `key` and `box` shipped as real categories (G9); `poke_money` exists as a def. There is still no `money` **category** — floor Poké pickup is what remains | **Fixed** (narrowed) |
@@ -247,7 +247,7 @@ Recording these so the next audit does not re-derive them.
   16:111 (the rescue-code loop), doc 18:122, doc 19:292, doc 20:295, doc
   22:518, doc 23:7/28, doc 25:505-507, doc 28:90/230, doc 39:146. Each says
   "no server *in this loop*", which is true. Only doc 39:659 and `CLAUDE.md`
-  generalised it into a false statement about the project.
+  generalized it into a false statement about the project.
 
 ---
 

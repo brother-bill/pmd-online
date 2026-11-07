@@ -29,7 +29,7 @@ still holds on these commits. There is no run, recruit, slot or pond route.
 `isMintable` covers quiz, partner and raid only. The drain retires generic
 wild requests unposted, and legacy run reports are pruned without a POST.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 Each decision below is taken in doc 28 §3.1. The root review may overturn any
 of them; the ones marked **review** are where a reviewer is most likely to
@@ -89,7 +89,7 @@ The generator, the generated file, and a spec comparing it both ways with the
 client's tables (§3.1.8), plus `rareCoatChance === BALANCE.shinySpawnChance`.
 
 - Touches: `apps/pmd-online/scripts/generate-acquisition-catalog.ts` (new,
-  modelled on `scripts/generate-evolution-edges.ts`),
+  modeled on `scripts/generate-evolution-edges.ts`),
   `apps/pmd-online/package.json` (`generate:acquisition-catalog`,
   `validate:acquisition-catalog`, and its `--check` added to
   `validate:content`),
@@ -206,7 +206,7 @@ and on resume (skipped for raid, Pit, dojo and tutorial runs and for
 guests), the slot request inside
 `onWildRecruit` after the cap check (C1, C15), the offer showing the granted
 identity, and `addToRoster` under `acquisitionKey` with the granted coat and
-gender. The offer's title and body become keys. Party behaviour is §3.1.10,
+gender. The offer's title and body become keys. Party behavior is §3.1.10,
 and it needs **no** multiplayer file change.
 
 - Touches:

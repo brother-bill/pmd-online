@@ -53,7 +53,7 @@
 | crate 32² | `50bbffaa-d838-4366-929f-05736cb9af29` | 22 px wide; six crates in a row would overlap |
 | crate 16² | `1a67f64f-8f6e-418c-a2dc-fe7dd5fc8075` | Drawn in diamond (isometric) perspective |
 | sink 32² / 16x24 | `1bdcff41-b8e8-48f3-bd56-85418ba0707d` / `112f4d57-b680-4008-a0d2-52e26d549c94` | Too wide / a tall cabinet |
-| counter 16x24 | `7ef30b0d-dc5a-41ba-a1ea-4e355deebeaf` | A boxed cabinet that does not tile; used only as the colour reference for the hand-laid counter |
+| counter 16x24 | `7ef30b0d-dc5a-41ba-a1ea-4e355deebeaf` | A boxed cabinet that does not tile; used only as the color reference for the hand-laid counter |
 | pass 16x24 | `12da965a-350c-4e58-95ff-3af12d79e256` | Diagonal perspective |
 | rack 16² v1 | `9739b419-9abb-4fd9-98d7-bec7ea02432e` | Read as a snowy box |
 | juice press 32² | `73038881-e81f-4651-85b3-c85f84b37262` | Nice, but 24 px wide (the 16 px rerun is the one used) |

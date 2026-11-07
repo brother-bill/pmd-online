@@ -3,7 +3,7 @@
 The original favicon placed the whole Psyduck sprite inside a 48px canvas.
 The new icon uses a 28px square at `(10, 10)` from that artwork, enlarging the
 face about 1.7 times. It keeps the eyes and bill, with the feet and most of the
-surrounding space removed. Nearest-neighbour scaling keeps the pixel art crisp.
+surrounding space removed. Nearest-neighbor scaling keeps the pixel art crisp.
 
 Compare at native 16px size (before on the left):
 

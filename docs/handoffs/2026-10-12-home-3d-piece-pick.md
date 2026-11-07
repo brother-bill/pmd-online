@@ -48,7 +48,7 @@ then lifted nothing, or the wrong piece. An empty-handed hover did nothing:
 - **Selection highlight** (`Home3dViewComponent.highlighted`). It shows the
   view-local `pointedPiece` signal, else `editor.itemUnderCursor()`, and is
   `null` with a piece in hand or in walk mode. `Home3dScene.setHighlight` →
-  `Home3dRoom.setHighlight` multiplies that piece's material colour by
+  `Home3dRoom.setHighlight` multiplies that piece's material color by
   `HOME_3D.highlight.brighten` (1.8 in linear light, about 1.3x on screen),
   on top of the yard's light tint. Because it is a multiply, the picture's
   gaps stay gaps and no draw call is added. The highlight survives a re-sync
@@ -57,7 +57,7 @@ then lifted nothing, or the wrong piece. An empty-handed hover did nothing:
   `highlighted`.
 - Doc 56 §"Editing in 3D" describes the piece pick and the highlight.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **The "selection highlight from the previous ticket" was not on `main`.**
   No piece highlight existed in this tree or on any branch here. So this
@@ -70,7 +70,7 @@ then lifted nothing, or the wrong piece. An empty-handed hover did nothing:
 - **The look is a brightness lift, not an outline.** The cursor's two-tone
   outline is still the WCAG 1.4.11 / 2.4.11 indicator. The highlight is an
   extra cue on top of it. A near-white picture brightens only a little,
-  because the colour saturates.
+  because the color saturates.
 - **The anchor can be shared.** A tap on a table whose anchor cell also holds
   a vase aims at that anchor, and `itemAt` then answers the vase (surface
   layer first), as the 2D editor would. Lift still refuses a table that is

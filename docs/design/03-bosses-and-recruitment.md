@@ -3,7 +3,7 @@
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Fleet jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): current.** Boss floors, recruitment, the party model and
-levelling match the code. Corrected on 2026-11-03: the boss floor follows the
+leveling match the code. Corrected on 2026-11-03: the boss floor follows the
 dungeon's authored floor count, Tiny Woods' opener is Bidoof ×2, and the list
 of Act 1 guardians with their own first scenes. Which guardians a player meets
 in the main story is now [doc 68](68-four-act-spine.md)'s question (four-act

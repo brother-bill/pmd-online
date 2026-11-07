@@ -24,7 +24,7 @@
 > bug recorded in §3. The analysis is kept deliberately; it is the
 > recommendation that has no standing.
 >
-> **Raid behaviour today** (re-checked 2026-10-12). The FIGHT is what
+> **Raid behavior today** (re-checked 2026-10-12). The FIGHT is what
 > `shared/config/raid-config.ts` says: `RAID_DUNGEON_LEVEL = 60`
 > (`raid-config.ts:56`), `raidEnemyLevel()` ramping 60 → 68 over
 > `RAID_FLOORS = 20`, `raidBossLevel()` = 78. Nothing scales to the party.
@@ -39,7 +39,7 @@
 > (`raidUnlocked = progress.isCleared('tiny-woods')`,
 > `dungeon-select-dialog.component.ts:1504`), and any party may enter at any
 > level. The in-game guide says the same thing in so many words — "There is
-> no level requirement to enter" and "nothing stops an under-levelled team
+> no level requirement to enter" and "nothing stops an under-leveled team
 > walking in" (`features/wiki/wiki.content.ts:769`, `:1472`).
 >
 > So §1's **"and then lets them walk into it"** is still true, the mode is
@@ -248,7 +248,7 @@ Sent at `hub-world.scene.ts:1766` beside the week key; applied verbatim in
 `followPartyRun`. Followers must **not** re-derive it from their own leader
 level — that is precisely the split-brain, and unlike a boss-HP disagreement it
 would generate a different enemy roster on every floor. Absent field (older
-peer) defaults to `RAID_DUNGEON_LEVEL`, i.e. today's behaviour. A build that
+peer) defaults to `RAID_DUNGEON_LEVEL`, i.e. today's behavior. A build that
 expects the field and does not receive it refuses to follow, mirroring
 `hub-world.scene.ts:1685-1692`. Zero RNG draws consumed; the golden test does
 not touch the raid path, so it stays green untouched.
@@ -283,7 +283,7 @@ it on file.
 `spawnLevelFor` routes spawn-table entries that carry an explicit EoS level
 through `clampSpawnLevel(explicit, dl, floor, totalFloors)`, which clamps
 against `enemyLevelForFloor(60, floor, 20)` → 60..64 and hard-caps below
-`bossLevel(60) - 1 = 64`. Formula-levelled spawns on the same floor climb to 68
+`bossLevel(60) - 1 = 64`. Formula-leveled spawns on the same floor climb to 68
 via `raidEnemyLevel`. The two paths already disagree in raids today because
 `clampSpawnLevel` has no raid-aware branch. This is a live bug independent of
 this document and should be its own ticket.
@@ -325,7 +325,7 @@ Applied at exactly two construction sites, both gated on `run.isRaid()`:
   `BALANCE.raidBoonLendsMoveset` is on.
 
 Nothing else changes. Species and evolution stage are untouched — a level-20
-Charmander stays a Charmander, so it is still recognisably *your* team rather
+Charmander stays a Charmander, so it is still recognizably *your* team rather
 than a loaner. The persisted roster level and XP are never written; the boon
 lives only in the in-run entity, and it evaporates at the hub.
 
@@ -347,7 +347,7 @@ so if `raidBossHpPerExtraMember` is ever retuned the boon floor must move with
 it — §9 pins that relationship as a test.
 
 **The intended felt difficulty is "punching above your weight, and you know
-it."** A boon'd player is deliberately still under-levelled: five levels below
+it."** A boon'd player is deliberately still under-leveled: five levels below
 the mob band's base, twelve below its top, twenty-three below the boss. Against
 the raid's calibration player they deal ~52% of the damage, take 1.39× per hit
 and carry 0.72× the HP pool — call it **half a raid member, in both
@@ -364,7 +364,7 @@ The gap between 55 and 78 is where the mode keeps its teeth, and it is filled by
 everything the veteran *earned* rather than leveled: held items, IQ skills, a bag
 deep enough for Reviver Seeds, move choice, and knowing that
 `raidBossEnrageAtHpFraction: 0.3` turns the last third of the boss fight into a
-1.19× damage phase. **The boon equalises the stat sheet and leaves preparation
+1.19× damage phase. **The boon equalizes the stat sheet and leaves preparation
 as the difficulty axis.** That is the "something more clever" — not a hidden
 mode, a change in what the difficulty is *made of*.
 
@@ -550,7 +550,7 @@ desync. A is bucket 1 and a fallback split there generates different enemies.
 > A nor C is to be built; the #243 entry gate (`BALANCE.raidMinLevel = 50`)
 > stands as the answer for now. (Corrected 2026-10-12: that gate was
 > reverted on 2026-09-22, `ac97c4d8`, before the decision was recorded.
-> Nothing stops an under-levelled team today — see the banner at the top.)
+> Nothing stops an under-leveled team today — see the banner at the top.)
 
 **Ship B. Follow with C. Keep A on file.**
 
@@ -620,7 +620,7 @@ raidBoonLendsMoveset: true,
 raidBoonCeilingLevel: 0,
 /**
  * xpYield's receiverLevel is computed from the boon level, so the
- * under-levelled catch-up term does not compound with the boon (2.71x -> 1.26x
+ * under-leveled catch-up term does not compound with the boon (2.71x -> 1.26x
  * for a level-20 player against a level-68 mob).
  */
 raidXpUsesBoonLevel: true,
