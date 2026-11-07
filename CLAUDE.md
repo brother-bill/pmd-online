@@ -869,6 +869,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `ui-scale.config.spec.ts` locks HUD/dialog parity and sweeps every canvas
   sibling (a new one fails it until it magnifies); don't add a second
   scale, multiplier or floor without it going red.
+- The band under a portrait phone's canvas: `PmdBandSheetDirective`
+  (`shared/directives/band-sheet.directive.ts`) on an `ng-template`, keyed
+  on `TouchDeviceService.isPortraitTouch`. Nothing inside `.overlay-wrapper`
+  can reach below the ~200px canvas strip (it is transformed and
+  `overflow: hidden`), so the directive renders the template in place, or
+  into a CDK overlay pane where it docks itself (`position: fixed`, top =
+  `100vw / --pmd-game-aspect` + `--pmd-touch-shoulder-h`, so L / START / R
+  stay usable). It is not a dialog: no focus trap and nothing counted by
+  `hasOpenDialogs()`. Out there is screen space, so the sheet sets
+  `--ui-font-scale: max(1, var(--ui-magnification))`, and any token written
+  as `x / var(--ui-scale)` for design space (the strong focus ring's two)
+  has to be restated in real px. The hub's Tab menu and the main menu use
+  it (hub UI audit 2026-11-06). Rows there are 44px or more, text 14px or
+  more, and a sheet that covers the deck's B carries its own Back / Close.
 - Line boxes in screen space: `zoom` multiplies the *used* font size, and
   `line-height: normal` is re-resolved — and re-rounded to whole **device**
   pixels — at every used size, so pane text stops tracking the viewport.

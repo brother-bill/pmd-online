@@ -13,6 +13,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 
 import {
     HUD_DOCK_BLOCK_SIZE_VAR,
+    HUD_DOCK_INLINE_SIZE_VAR,
     HUD_DOCK_START_BLOCK_SIZE_VAR,
     HUD_DOCK_START_INLINE_SIZE_VAR,
     HudDockService,
@@ -30,6 +31,17 @@ export function hudDockInlineReach(lane: Pick<DOMRectReadOnly, 'left' | 'right'>
     const overlap = Math.min(lane.right, box.right) - Math.max(lane.left, box.left);
     if (overlap <= 0) return 0;
     return Math.ceil(lane.right - box.left);
+}
+
+/**
+ * How far the end corner's row reaches in from the canvas box's RIGHT edge,
+ * in CSS px (the box's right edge's distance from the row's leftmost item);
+ * 0 when the row sits outside the box.
+ */
+export function hudDockEndInlineReach(row: Pick<DOMRectReadOnly, 'left' | 'right'>, box: Pick<DOMRectReadOnly, 'left' | 'right'>): number {
+    const overlap = Math.min(row.right, box.right) - Math.max(row.left, box.left);
+    if (overlap <= 0) return 0;
+    return Math.ceil(box.right - row.left);
 }
 
 /**
@@ -74,8 +86,9 @@ export function hudDockReach(dock: Box, box: Box): number {
  * with it: under the canvas strip and the deck's shoulder row in portrait,
  * top-right in landscape (the virtual diamond and R own the bottom-right).
  * Anchored to the top, the row wraps DOWNWARD instead. In landscape the hub
- * clock is in that corner too; it moves down by the published reach
- * (`HUD_DOCK_BLOCK_SIZE_VAR`, hub-clock.component.ts).
+ * clock is in that corner too; it stands left of the row by the published
+ * inline reach (`HUD_DOCK_INLINE_SIZE_VAR`, hub-clock.component.ts), since
+ * under it a grown panel pushed it onto the deck's R.
  *
  * No focus or hover styles here (pmd/no-component-interaction-styles): every
  * control in the dock is a `libGameBtn` and takes the app's one ring.
@@ -130,7 +143,7 @@ export function hudDockReach(dock: Box, box: Box): number {
                    eat a click meant for the game. */
                 pointer-events: none;
                 font-family: var(--ui-font-family);
-                font-size: max(12px, calc(12px * var(--ui-magnification, 3)));
+                font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)));
                 /* Unitless and explicit (never 'normal', which re-rounds at
                    every used size): the chat's chrome box, since its items
                    carry glyphs the game font lacks. */
@@ -227,9 +240,11 @@ export class HudDockComponent {
                 observer?.disconnect();
                 window.removeEventListener('resize', publish);
                 host.parentElement?.style.removeProperty(HUD_DOCK_BLOCK_SIZE_VAR);
+                host.parentElement?.style.removeProperty(HUD_DOCK_INLINE_SIZE_VAR);
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_BLOCK_SIZE_VAR);
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_INLINE_SIZE_VAR);
                 this.dock.blockSize.set(0);
+                this.dock.bounds.set(null);
             });
         });
 
@@ -249,13 +264,33 @@ export class HudDockComponent {
         // The row is the end corner alone: the start lane is out of flow.
         const reach = this.dock.endItems().length > 0 ? hudDockReach(host.getBoundingClientRect(), boxRect) : 0;
         this.dock.blockSize.set(reach);
+        const own = host.getBoundingClientRect();
+        const bounds = own.width > 0 && own.height > 0 ? { left: own.left, top: own.top, right: own.right, bottom: own.bottom } : null;
+        const was = this.dock.bounds();
+        if (!bounds || !was || (['left', 'top', 'right', 'bottom'] as const).some(edge => bounds[edge] !== was[edge])) {
+            this.dock.bounds.set(bounds);
+        }
         box.style.setProperty(HUD_DOCK_BLOCK_SIZE_VAR, `${reach}px`);
+        box.style.setProperty(HUD_DOCK_INLINE_SIZE_VAR, `${this.endInlineReach(host, boxRect)}px`);
         const lane = host.querySelector<HTMLElement>('.hud-dock-start');
         const laneRect = lane?.getBoundingClientRect();
         const startBlock = laneRect ? hudDockReach(laneRect, boxRect) : 0;
         const startInline = laneRect ? hudDockInlineReach(laneRect, boxRect) : 0;
         box.style.setProperty(HUD_DOCK_START_BLOCK_SIZE_VAR, `${startBlock}px`);
         box.style.setProperty(HUD_DOCK_START_INLINE_SIZE_VAR, `${startInline}px`);
+    }
+
+    /** The end row's inline reach: its items are `display: contents`, so it is their children's boxes. */
+    private endInlineReach(host: HTMLElement, boxRect: DOMRect): number {
+        let left = Infinity;
+        let right = -Infinity;
+        for (const item of host.querySelectorAll<HTMLElement>(':scope > .hud-dock-item > *')) {
+            const rect = item.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) continue;
+            left = Math.min(left, rect.left);
+            right = Math.max(right, rect.right);
+        }
+        return left < right ? hudDockEndInlineReach({ left, right }, boxRect) : 0;
     }
 
     protected t(key: string): string {

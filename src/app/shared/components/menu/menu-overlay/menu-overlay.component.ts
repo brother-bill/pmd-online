@@ -10,17 +10,26 @@ import { MenuControllerService } from '../../../../core/services/menu/menu-contr
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { UiOverlayAssetLoaderService } from '../../../../core/services/ui-overlay-asset-loader/ui-overlay-asset-loader.service';
 import type { MenuOption } from '../menu-option.model';
+import { PmdBandSheetDirective } from '../../../directives/band-sheet.directive';
+import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 
 @Component({
     selector: 'app-menu-overlay',
     standalone: true,
-    imports: [LibGameMenuComponent],
+    imports: [LibGameMenuComponent, PmdBandSheetDirective],
     template: `
         <div
             class="menu-overlay"
             [class.dock-above]="dock() === 'above-description'"
             [style.--lib-game-menu-border-image]="borderImage()">
-            <div class="dock">
+            <!-- On a portrait phone the default dock is a sheet in the band
+                 under the canvas (PmdBandSheetDirective), out of the strip
+                 it was squeezed into. It is out of .menu-overlay there too,
+                 so it carries the border image itself. -->
+            <ng-template [appPmdBandSheet]="sheet()">
+            <div class="dock"
+                [class.menu-sheet]="sheet()"
+                [style.--lib-game-menu-border-image]="sheet() ? borderImage() : null">
                 <!-- The menu's own flex item. It is what YIELDS when the
                      design box is too short to hold both panels (a portrait
                      phone: 461 design px), so the description can never be
@@ -44,6 +53,7 @@ import type { MenuOption } from '../menu-option.model';
                     {{ activeDescription() }}
                 </div>
             </div>
+            </ng-template>
         </div>
     `,
     styleUrls: ['./menu-overlay.component.scss'],
@@ -58,6 +68,18 @@ export class MenuOverlayComponent {
      * text (quiz: question in the box, answers above-right of it).
      */
     readonly dock = input<'top-left' | 'above-description'>('top-left');
+
+    private readonly touchDevice = inject(TouchDeviceService);
+
+    /**
+     * The default dock on a portrait phone: a sheet in the band under the
+     * canvas, with tap-sized rows (hub UI audit 2026-11-06: four 24px rows in
+     * the top 200px of a 360x640 screen). The quiz's dock keeps its place;
+     * its answers belong to the question box drawn over the scene.
+     */
+    protected readonly sheet = computed(
+        () => this.dock() === 'top-left' && this.touchDevice.isPortraitTouch(),
+    );
 
     protected readonly menuController = inject(MenuControllerService);
     // A dialog on top (sign-in, audio) owns arrows/pad — mute the menu under it

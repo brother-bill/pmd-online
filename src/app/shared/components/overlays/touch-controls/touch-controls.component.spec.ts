@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
@@ -183,11 +185,150 @@ describe('TouchControlsComponent floating stick', () => {
         expect(virtualGamepad()!.buttons[LibGamepadButton.START].pressed).toBe(false);
     });
 
+    it('draws a held button pressed, and lets go of the look on release', () => {
+        const a = root.querySelector<HTMLButtonElement>('button.face-a')!;
+        const l = root.querySelector<HTMLButtonElement>('button.shoulder-l')!;
+        pointer('pointerdown', a, 500, 500, 2);
+        pointer('pointerdown', l, 40, 200, 3);
+        expect(a.classList.contains('pressed')).toBe(true);
+        expect(l.classList.contains('pressed')).toBe(true);
+        expect(a.classList.contains('face-a'), 'the [class] binding keeps its own classes').toBe(true);
+        pointer('pointerup', a, 500, 500, 2);
+        expect(a.classList.contains('pressed')).toBe(false);
+        expect(l.classList.contains('pressed')).toBe(true);
+        pointer('pointercancel', l, 40, 200, 3);
+        expect(l.classList.contains('pressed')).toBe(false);
+    });
+
     it('rescales past the dead zone so the output still spans 0..1', () => {
         expect(applyStickDeadZone(0.1, 0)).toEqual([0, 0]);
         expect(applyStickDeadZone(1, 0)[0]).toBeCloseTo(1);
         const [x, y] = applyStickDeadZone(0, -(STICK_DEAD_ZONE + (1 - STICK_DEAD_ZONE) / 2));
         expect(x).toBeCloseTo(0);
         expect(y).toBeCloseTo(-0.5);
+    });
+});
+
+/*
+ * The landscape deck over live game (hub audit 2026-11-06: L, START, the
+ * stick and the diamond drawn at opacity 0.22 and nearly invisible, while !
+ * was solid). One look for every control, read from the component's own
+ * styles: jsdom applies no media queries, so the CSS is the subject.
+ */
+describe('TouchControlsComponent landscape look', () => {
+    // Specs are bundled for the browser but execute in Node (vitest/jsdom),
+    // so reach `process` via globalThis (the note ui-scale.config.spec.ts carries).
+    const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const source = readFileSync(
+        join(appRoot, 'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts'),
+        'utf8',
+    );
+    const css = source.slice(source.indexOf('styles: [')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const landscape = css.slice(css.indexOf('@media (orientation: landscape)'));
+    const rule = (selector: string) => {
+        const start = landscape.indexOf(`${selector} {`);
+        expect(start, `${selector} in landscape`).toBeGreaterThan(-1);
+        return landscape.slice(start, landscape.indexOf('}', start));
+    };
+
+    type Rgba = [number, number, number, number];
+    const rgba = (value: string): Rgba => {
+        const parts = /rgba?\(([^)]+)\)/.exec(value)![1].split(',').map(Number);
+        return [parts[0], parts[1], parts[2], parts[3] ?? 1];
+    };
+    const over = ([r, g, b, a]: Rgba, bg: number[]) => [r, g, b].map((c, i) => c * a + bg[i] * (1 - a));
+    const luminance = (rgb: number[]) => {
+        const [r, g, b] = rgb.map(c => {
+            const s = c / 255;
+            return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: number[], b: number[]) => {
+        const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+    };
+    /** Scenes to hold the outline against: every grey, and a coarse sweep of colour. */
+    const scenes: number[][] = [];
+    for (let v = 0; v <= 255; v += 5) scenes.push([v, v, v]);
+    for (let r = 0; r <= 255; r += 51) for (let g = 0; g <= 255; g += 51) for (let b = 0; b <= 255; b += 51) scenes.push([r, g, b]);
+
+    it('thins no control with element opacity, ! included', () => {
+        expect(landscape).not.toMatch(/(?<![-\w])opacity:/);
+    });
+
+    it('gives every control the same see-through fill, solid while held', () => {
+        const rest = rule('button,\n                .stick-base');
+        const fill = rgba(/background:\s*(rgba\([^)]+\))/.exec(rest)![1]);
+        expect(fill[3]).toBeGreaterThan(0);
+        expect(fill[3]).toBeLessThan(1);
+        const held = rule('button:active,\n                button.pressed,\n                .stick-base.planted');
+        expect(rgba(/background:\s*(rgba?\([^)]+\))/.exec(held)![1])[3]).toBe(1);
+    });
+
+    it('keeps one half of each paired outline at 3:1 or better against any scene (1.4.11)', () => {
+        const rest = rule('button,\n                .stick-base');
+        const halo = rgba(/box-shadow:\s*0 0 0 \d+px (rgba\([^)]+\))/.exec(rest)![1]);
+        const rings: [string, Rgba][] = [['white', rgba(/border-color:\s*(rgba\([^)]+\))/.exec(rest)![1])]];
+        for (const key of ['a', 'b', 'x', 'y']) {
+            rings.push([key, rgba(/border-color:\s*(rgba?\([^)]+\))/.exec(rule(`.face-${key}`))![1])]);
+        }
+        for (const [name, ring] of rings) {
+            for (const scene of scenes) {
+                const best = Math.max(contrast(over(ring, scene), scene), contrast(over(halo, scene), scene));
+                expect(best, `${name} ring over rgb(${scene.join(',')})`).toBeGreaterThanOrEqual(3);
+            }
+        }
+    });
+});
+
+/**
+ * The band the deck leaves the story box (touch-deck-band.ts). jsdom lays
+ * nothing out, so the controls' rects are stubbed with the 390x844 deck
+ * measured in Chromium; the arithmetic is touch-deck-band.spec.ts's, and
+ * this is the component measuring, publishing on :root and cleaning up.
+ */
+describe('TouchControlsComponent story band', () => {
+    const RECTS: Record<string, [number, number, number, number]> = {
+        '.shoulder-l': [16, 200, 72, 44],
+        '.report': [121, 200, 44, 44],
+        '.start': [197, 200, 72, 44],
+        '.shoulder-r': [302, 200, 72, 44],
+        '.stick-base': [16, 679, 133, 133],
+        '.diamond': [194, 632, 180, 180],
+    };
+
+    function create(): ComponentFixture<TouchControlsComponent> {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
+            ],
+        });
+        return TestBed.createComponent(TouchControlsComponent);
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('publishes the band between the shoulder row and the thumbs on :root, and clears it on destroy', async () => {
+        const html = document.documentElement;
+        vi.spyOn(html, 'clientWidth', 'get').mockReturnValue(390);
+        vi.spyOn(html, 'clientHeight', 'get').mockReturnValue(844);
+        const fixture = create();
+        const host = fixture.nativeElement as HTMLElement;
+        for (const [selector, [x, y, width, height]] of Object.entries(RECTS)) {
+            vi.spyOn(host.querySelector(selector)!, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, width, height));
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
+        window.dispatchEvent(new Event('resize'));
+        TestBed.tick();
+        expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('252px');
+        expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe(`${844 - 632}px`);
+        expect(html.style.getPropertyValue('--pmd-story-inset-left')).toBe('0px');
+        fixture.destroy();
+        expect(html.style.getPropertyValue('--pmd-story-inset-top')).toBe('');
+        expect(html.style.getPropertyValue('--pmd-story-inset-bottom')).toBe('');
     });
 });

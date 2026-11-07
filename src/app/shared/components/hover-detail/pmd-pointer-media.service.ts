@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { MediaMatcher } from '@angular/cdk/layout';
+import { UI_PHONE_LAYOUT_QUERY, UI_SHORT_SCREEN_QUERY } from '../../config/ui-scale.config';
 
 /**
  * A device that can point AT something and keep pointing at it — a mouse, a
@@ -28,7 +29,9 @@ export const FINE_POINTER_QUERY = '(hover: hover) and (pointer: fine)';
 export const PORTRAIT_DETAIL_QUERY = '(orientation: portrait) and (max-width: 900px)';
 
 /**
- * The two media facts the hover-detail behaviour turns on, as signals.
+ * The media facts a dialog's layout turns on, as signals: the two the
+ * hover-detail behaviour started with, and the phone and short-screen
+ * questions the tab strip and the stacked dialogs ask.
  *
  * Why a service and not a `matchMedia` call at the point of use: both
  * questions are asked by a directive AND by a template (the portrait rule
@@ -51,6 +54,17 @@ export class PmdPointerMediaService {
     readonly finePointer = trackMediaQuery(this.matcher, this.destroyRef, FINE_POINTER_QUERY);
     /** True on the tall, narrow screens whose dialog footer is far away. */
     readonly portraitDetail = trackMediaQuery(this.matcher, this.destroyRef, PORTRAIT_DETAIL_QUERY);
+    /**
+     * True on a phone, either way up (`UI_PHONE_LAYOUT_QUERY`): where a
+     * dialog's header is too narrow to wrap a long tab strip into, so the
+     * Wares counter's fourteen shelves scroll in one row instead.
+     */
+    readonly phone = trackMediaQuery(this.matcher, this.destroyRef, UI_PHONE_LAYOUT_QUERY);
+    /**
+     * True on a SHORT screen (`UI_SHORT_SCREEN_QUERY`): where a dialog folds
+     * the prose over its list away so the list keeps three rows.
+     */
+    readonly shortScreen = trackMediaQuery(this.matcher, this.destroyRef, UI_SHORT_SCREEN_QUERY);
 }
 
 /**
