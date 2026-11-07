@@ -158,8 +158,8 @@ interface TerrainRow {
         `
             app-pmd-dialog-frame {
                 width: 560px;
-                max-width: calc(94dvw * var(--ui-dialog-zoom-inv, 0.3333));
-                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-width: calc(min(94dvw, var(--pmd-dialog-room-w, 94dvw)) * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(min(85dvh, var(--pmd-dialog-room-h, 85dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {

@@ -100,6 +100,10 @@ import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
  *   three items are not measured here: a plot and a door on top of this
  *   test's two roads and a floor would crowd its 90s, and `home-3d`'s yard
  *   test already holds that corner at 390x844.
+ *   Its station dialog opens under an iPhone's simulated safe-area insets
+ *   (CDP's `Emulation.setSafeAreaInsetsOverride`) and holds the wrapper's
+ *   computed padding to the gutter plus each inset, with the frame inside
+ *   it; the desktop's dialog holds the plain 16px gutter (#3749).
  *   In the square it also opens a story box at 360x640, 390x844 and
  *   844x390 (a live resize: the phone context stays a touch one) and holds
  *   it clear of every touch control (`helpers/story-box.ts`).
@@ -239,6 +243,42 @@ async function openDialogRect(page: Page, station: string) {
         const r = document.querySelector('app-pmd-dialog-frame')!.getBoundingClientRect();
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     });
+}
+
+/**
+ * The open dialog's overlay wrapper padding (top, right, bottom, left) and
+ * its frame's distance from each screen edge, CSS px. The padding is the
+ * gutter plus the safe area (styles.scss `--pmd-overlay-gutter-*`), which the
+ * CDK's runtime `.cdk-overlay-popover { padding: 0 }` used to cancel.
+ */
+async function dialogGutter(page: Page) {
+    return page.evaluate(() => {
+        const wrapper = document.querySelector('app-pmd-dialog-frame')!.closest('.cdk-global-overlay-wrapper')!;
+        const cs = getComputedStyle(wrapper);
+        const r = document.querySelector('app-pmd-dialog-frame')!.getBoundingClientRect();
+        return {
+            padding: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
+            frame: [r.top, innerWidth - r.right, innerHeight - r.bottom, r.left],
+        };
+    });
+}
+
+/** Insets a notched phone reports (CSS px), through CDP; zeros clear them. */
+async function setSafeAreaInsets(page: Page, insets: { top: number; right: number; bottom: number; left: number }) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', {
+        insets: {
+            top: insets.top,
+            topMax: insets.top,
+            right: insets.right,
+            rightMax: insets.right,
+            bottom: insets.bottom,
+            bottomMax: insets.bottom,
+            left: insets.left,
+            leftMax: insets.left,
+        },
+    });
+    await cdp.detach();
 }
 
 function expectOnScreen(
@@ -423,6 +463,12 @@ test.describe('desktop, 2560x1440', () => {
         // One dialog, the one whose nested scroller clipped the ring worst.
         const frame = await openDialogRect(page, 'log');
         expectOnScreen('the log dialog', frame, VIEWPORT);
+        // The overlay gutter reaches the wrapper (16px a side, no insets on
+        // a desktop) and leaves the frame where its 96dvw x 92dvh caps put
+        // it: the room inside the gutter is larger than the caps here.
+        const gutter = await dialogGutter(page);
+        expect(gutter.padding, 'the dialog wrapper gutter').toEqual([16, 16, 16, 16]);
+        for (const edge of gutter.frame) expect(edge).toBeGreaterThanOrEqual(16 - 0.5);
 
         // The cursor is VISIBLE, not just audible (2.4.7 / 2.4.11): every
         // control the pad lands on is ringed in the token, inset, unclipped.
@@ -855,8 +901,24 @@ test.describe('portrait phone, 390x844', () => {
 
         // A fixed-width dialog x the pane zoom used to run 572px into a
         // 390px screen. The frame's viewport cap keeps all of it on screen.
+        // With an iPhone's insets simulated (the notch over the top, the home
+        // bar under the bottom), the wrapper pads 16px past each and the
+        // frame stays inside that, rather than under them (#3749: the CDK's
+        // runtime popover reset zeroed the padding for every dialog). The
+        // sides are the frame's own 2% margin at this width, so the dialog
+        // keeps the 320 authored px its text size is derived from.
+        const INSETS = { top: 47, right: 0, bottom: 34, left: 0 };
+        await setSafeAreaInsets(page, INSETS);
         const frame = await openDialogRect(page, 'shop');
         expectOnScreen('the shop dialog', frame, VIEWPORT);
+        const side = VIEWPORT.width * 0.02;
+        const gutter = await dialogGutter(page);
+        const want = [16 + INSETS.top, side, 16 + INSETS.bottom, side];
+        gutter.padding.forEach((px, i) => expect(px, `wrapper padding [${i}] (top, right, bottom, left)`).toBeCloseTo(want[i], 1));
+        gutter.frame.forEach((px, i) => expect(px, `frame edge [${i}] inside the gutter`).toBeGreaterThanOrEqual(want[i] - 0.5));
+        // Centred: the container's ring clearance spills evenly, not right.
+        expect(Math.abs(gutter.frame[1] - gutter.frame[3])).toBeLessThan(1);
+        await setSafeAreaInsets(page, { top: 0, right: 0, bottom: 0, left: 0 });
 
         // ─── the dungeon HUD, at the same size ───
         // mobile-dialogs' portrait HUD case, folded in. Before the floor, a

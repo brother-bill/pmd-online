@@ -187,7 +187,8 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
  * KIND of dialog. A board game, a map, an editor canvas: surfaces whose
  * content has a shape of its own and wants every pixel the viewport can
  * spare. `size="full"` sets width/height to the frame's OWN caps — the
- * same `96dvw`/`92dvh` (x `--ui-dialog-zoom-inv`) expressions max-width and
+ * same `--pmd-dialog-room-w/h` (96dvw x 92dvh within the overlay gutter,
+ * x `--ui-dialog-zoom-inv`) expressions max-width and
  * max-height already carry — so a full dialog claims exactly the space the
  * frame was always willing to give it, and adding a cap in one place still
  * moves both.
@@ -346,11 +347,14 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                  * landscape (844px wide) looked fine.
                  *
                  * max-width beats the consumer's width, so this caps all of
-                 * them from one place. dvw/dvh are multiplied by the zoom
-                 * inside a zoomed pane, hence the --ui-dialog-zoom-inv factor
-                 * (same correction the existing max-height caps use). */
-                max-width: calc(96dvw * var(--ui-dialog-zoom-inv, 0.3333));
-                max-height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                 * them from one place. The caps are 96dvw x 92dvh, less
+                 * wherever the overlay gutter and a notch's safe area take
+                 * more (--pmd-dialog-room-w/h, styles.scss), so a capped
+                 * dialog fits inside its padded overlay wrapper. Viewport
+                 * lengths are multiplied by the zoom inside a zoomed pane,
+                 * hence the --ui-dialog-zoom-inv factor. */
+                max-width: calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(var(--pmd-dialog-room-h, 92dvh) * var(--ui-dialog-zoom-inv, 0.3333));
                 /* Positioning context for floated adornments (speaker
                    portraits, advance hints) — they anchor to the frame and
                    escape the body scroll clip */
@@ -428,8 +432,8 @@ import { FrameHeightSmoother, PmdDialogFrameMotion } from './frame-height-smooth
                a list and is pure loss around a board, and inside a pane at
                zoom 3 those 18px are 54 device px per side. */
             :host(.size-full) {
-                width: calc(96dvw * var(--ui-dialog-zoom-inv, 0.3333));
-                height: calc(92dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                width: calc(var(--pmd-dialog-room-w, 96dvw) * var(--ui-dialog-zoom-inv, 0.3333));
+                height: calc(var(--pmd-dialog-room-h, 92dvh) * var(--ui-dialog-zoom-inv, 0.3333));
                 --pmd-frame-pad-y: calc(6px * var(--ui-chrome, 1));
                 --pmd-dialog-pad-x: calc(8px * var(--ui-chrome, 1));
             }

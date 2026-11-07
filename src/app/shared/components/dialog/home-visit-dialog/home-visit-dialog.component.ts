@@ -361,7 +361,7 @@ interface VisitRow {
         `
             app-pmd-dialog-frame {
                 width: 440px;
-                max-height: calc(85dvh * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(min(85dvh, var(--pmd-dialog-room-h, 85dvh)) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             .title {
