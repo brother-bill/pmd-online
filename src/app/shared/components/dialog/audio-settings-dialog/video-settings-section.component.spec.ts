@@ -92,7 +92,7 @@ describe('VideoSettingsSectionComponent', () => {
         expect(radios('pmd-video-fps').map(labelOf)).toEqual(['30 fps', '60 fps', 'Unlimited']);
         // Every control has a name.
         for (const input of el.querySelectorAll<HTMLInputElement>('#video-advanced input[id]')) {
-            expect(el.querySelector(`label[for="${input.id}"]`)?.textContent?.trim(), input.id).toBeTruthy();
+            expect(input.labels?.[0]?.textContent?.trim(), input.id).toBeTruthy();
         }
     });
 

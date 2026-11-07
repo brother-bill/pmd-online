@@ -25,6 +25,24 @@ describe('estimateStoryBoxCovers', () => {
         expect(topmost(covers)).toBeGreaterThan(320 * 0.6);
     });
 
+    it('keeps to the touch deck\'s band while the deck is showing (touch-deck-band.ts)', () => {
+        // Upright: under the canvas strip and the chat bar, over the face buttons.
+        const [upright] = estimateStoryBoxCovers(390, 844, 1.3, {
+            compact: true,
+            insets: { top: 342, right: 0, bottom: 212, left: 0 },
+        });
+        expect(upright.top).toBeGreaterThanOrEqual(342);
+        expect(upright.top + upright.height).toBeLessThanOrEqual(844 - 212);
+        // Sideways: the middle column, above START.
+        const [sideways] = estimateStoryBoxCovers(844, 390, 1.3, {
+            compact: true,
+            insets: { top: 76, right: 180, bottom: 52, left: 180 },
+        });
+        expect(sideways.left).toBeGreaterThanOrEqual(180);
+        expect(sideways.left + sideways.width).toBeLessThanOrEqual(844 - 180);
+        expect(sideways.top + sideways.height).toBeLessThanOrEqual(390 - 52);
+    });
+
     it('never estimates the compact box past its cap', () => {
         const [box] = estimateStoryBoxCovers(480, 320, 1.3, { compact: true, boxDesignHeight: 400 });
         expect(box.height).toBe(320 * UI_PHONE_STORY_BOX_FRACTION);

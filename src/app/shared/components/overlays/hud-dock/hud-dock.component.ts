@@ -244,6 +244,7 @@ export class HudDockComponent {
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_BLOCK_SIZE_VAR);
                 host.parentElement?.style.removeProperty(HUD_DOCK_START_INLINE_SIZE_VAR);
                 this.dock.blockSize.set(0);
+                this.dock.bounds.set(null);
             });
         });
 
@@ -263,6 +264,12 @@ export class HudDockComponent {
         // The row is the end corner alone: the start lane is out of flow.
         const reach = this.dock.endItems().length > 0 ? hudDockReach(host.getBoundingClientRect(), boxRect) : 0;
         this.dock.blockSize.set(reach);
+        const own = host.getBoundingClientRect();
+        const bounds = own.width > 0 && own.height > 0 ? { left: own.left, top: own.top, right: own.right, bottom: own.bottom } : null;
+        const was = this.dock.bounds();
+        if (!bounds || !was || (['left', 'top', 'right', 'bottom'] as const).some(edge => bounds[edge] !== was[edge])) {
+            this.dock.bounds.set(bounds);
+        }
         box.style.setProperty(HUD_DOCK_BLOCK_SIZE_VAR, `${reach}px`);
         box.style.setProperty(HUD_DOCK_INLINE_SIZE_VAR, `${this.endInlineReach(host, boxRect)}px`);
         const lane = host.querySelector<HTMLElement>('.hud-dock-start');

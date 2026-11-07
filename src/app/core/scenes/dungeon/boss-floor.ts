@@ -41,6 +41,7 @@ import {
     measureStoryBoxCovers,
     topmost,
 } from '../../../shared/lib/dungeon/cutscene/scene-covers';
+import { readStoryInsets } from '../../../shared/components/overlays/touch-controls/touch-deck-band';
 import { dungeonPropDepth } from '../../../shared/lib/dungeon/dungeon-depth';
 import type { DungeonPlayer } from '../../../shared/lib/dungeon/dungeon-player/dungeon-player';
 import { PMDAnimationDriver } from '../../../shared/lib/dungeon/dungeon-player/pmd-animation-driver';
@@ -1142,6 +1143,7 @@ export class BossFloor {
             Number(computeUiScaleVars(canvas.width, canvas.height, this.host.uiSettings.scale())['--ui-magnification']);
         return estimateStoryBoxCovers(window.innerWidth, window.innerHeight, magnification, {
             compact: this.host.phoneLayout.phone(),
+            insets: readStoryInsets(document.documentElement),
         });
     }
 
