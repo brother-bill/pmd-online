@@ -1,5 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
 import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/input/issue-report-input.service';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -9,6 +10,9 @@ import {
     setVirtualPadEnabled,
     setVirtualStick as setPadStick,
 } from '../../../lib/input/virtual-pad';
+import { HudDockService } from '../hud-dock/hud-dock.service';
+import type { DeckRect, TouchDeckControls } from './touch-deck-band';
+import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -25,6 +29,11 @@ import {
  * canvas (phaser-game.component.scss gives it the remaining height);
  * landscape = translucent fixed overlays in the canvas corners.
  * Mount it only on touch devices (TouchDeviceService).
+ *
+ * While it is mounted it measures its own controls and publishes the band a
+ * bottom-docked panel may use without covering any of them
+ * (`touch-deck-band.ts`): the story box sits there, in the empty middle of
+ * the portrait deck and between the landscape corners.
  *
  * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
  * read `--ui-magnification`, so the player's text size reaches them as it
@@ -46,6 +55,7 @@ import {
              focus to these buttons (breaking the dialog A-confirm) and
              double-firing on DOM menus. Chrome honors pointerdown alone. -->
         <div
+            #deck
             class="deck"
             (contextmenu)="$event.preventDefault()"
             (touchstart)="$event.preventDefault()">
@@ -124,7 +134,7 @@ import {
                 </div>
             </div>
 
-            <div class="diamond">
+            <div #diamond class="diamond">
                 @for (btn of faceButtons; track btn.index) {
                     <button
                         type="button"
@@ -442,6 +452,13 @@ export class TouchControlsComponent {
 
     private readonly stickZone = viewChild.required<ElementRef<HTMLElement>>('stickZone');
     private readonly stickBase = viewChild.required<ElementRef<HTMLElement>>('stickBase');
+    private readonly deck = viewChild.required<ElementRef<HTMLElement>>('deck');
+    private readonly diamond = viewChild.required<ElementRef<HTMLElement>>('diamond');
+
+    private readonly documentRef = inject(DOCUMENT);
+    private readonly hudDock = inject(HudDockService);
+    /** The controls as last measured; null before the first layout. */
+    private readonly controls = signal<TouchDeckControls | null>(null);
 
     private stickPointer: number | null = null;
     /** The planted base's center and radius in client px, fixed for the drag. */
@@ -466,12 +483,65 @@ export class TouchControlsComponent {
         for (const [type, listener] of pointer) window.addEventListener(type, listener as EventListener, options);
         const touch = ['touchstart', 'touchmove', 'touchend', 'touchcancel'];
         for (const type of touch) window.addEventListener(type, this.onTouch as EventListener, options);
+        this.watchLayout();
         this.destroyRef.onDestroy(() => {
             for (const [type, listener] of pointer) window.removeEventListener(type, listener as EventListener, options);
             for (const type of touch) window.removeEventListener(type, this.onTouch as EventListener, options);
             for (const button of [...this.heldButtons]) this.setButton(button, false);
             this.updateStick(0, 0);
             setVirtualPadEnabled(false);
+        });
+    }
+
+    /**
+     * Measure the controls whenever the deck's layout can have moved: its
+     * own size (the canvas strip above it changing aspect, a rotation) and
+     * the window's. The band follows from those and the HUD dock's rect, and
+     * goes onto `:root` for the story box's wrapper (styles.scss).
+     */
+    private watchLayout(): void {
+        const root = this.documentRef.documentElement;
+        effect(() => {
+            const deck = this.controls();
+            publishStoryInsets(root, deck ? storyBandInsets(deck, [this.hudDock.bounds()]) : null);
+        });
+        afterNextRender(() => {
+            const view = this.documentRef.defaultView;
+            const measure = (): void => this.measureControls();
+            const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+            observer?.observe(this.deck().nativeElement);
+            observer?.observe(this.diamond().nativeElement);
+            view?.addEventListener('resize', measure);
+            measure();
+            this.destroyRef.onDestroy(() => {
+                observer?.disconnect();
+                view?.removeEventListener('resize', measure);
+            });
+        });
+        this.destroyRef.onDestroy(() => publishStoryInsets(root, null));
+    }
+
+    private measureControls(): void {
+        const deck = this.deck().nativeElement;
+        const rect = (el: Element | null): DeckRect | null => {
+            const r = el?.getBoundingClientRect();
+            return r && r.width > 0 && r.height > 0 ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
+        };
+        // A planted base is wherever the finger landed; the band is laid out
+        // around where it rests, so a drag keeps the last resting rect.
+        const stick = this.planted() ? (this.controls()?.stick ?? null) : rect(this.stickBase().nativeElement);
+        const root = this.documentRef.documentElement;
+        const viewport = { width: root.clientWidth, height: root.clientHeight };
+        this.controls.set({
+            // The stylesheet's (orientation: portrait): height >= width.
+            orientation: viewport.height >= viewport.width ? 'portrait' : 'landscape',
+            viewport,
+            shoulderL: rect(deck.querySelector('.shoulder-l')),
+            report: rect(deck.querySelector('.report')),
+            start: rect(deck.querySelector('.start')),
+            shoulderR: rect(deck.querySelector('.shoulder-r')),
+            stick,
+            faces: rect(this.diamond().nativeElement),
         });
     }
 

@@ -601,9 +601,33 @@ lib-info-tip {
 // PMD convention: scripted dialogue boxes sit at the BOTTOM of the screen
 // (speaker portrait floating above the box). The overrides must be
 // !important — GlobalPositionStrategy sets centering as inline styles.
+//
+// While the touch deck is showing, the bottom is the deck's: its stick and
+// face buttons in portrait, its corners and START in landscape. The deck
+// publishes the band it leaves free as --pmd-story-inset-* on :root
+// (touch-deck-band.ts, from the controls' real rects), and the wrapper pads
+// to it, so the box sits in the empty middle of the portrait deck and in
+// the middle column in landscape. Unset (no deck: a desktop), each side is
+// the safe-area inset alone: the gutter above never reached this wrapper,
+// because the CDK opens it as a popover and the prebuilt
+// `.cdk-overlay-popover { padding: 0 }` comes later at the same specificity,
+// and the box has always sat on its own 12px margin. --pmd-story-room-h
+// is the height left for the box itself, which it caps itself to
+// (story-text-dialog).
 .cdk-global-overlay-wrapper:has(app-story-text-dialog) {
     justify-content: center !important;
     align-items: flex-end !important;
+    --pmd-story-pad-top: max(env(safe-area-inset-top, 0px), var(--pmd-story-inset-top, 0px));
+    --pmd-story-pad-bottom: max(env(safe-area-inset-bottom, 0px), var(--pmd-story-inset-bottom, 0px));
+    // Less the pane's 12px margin and the dialog container's 6px ring
+    // clearance above and below the box, all zoomed with the pane.
+    --pmd-story-room-h: calc(
+        100dvh - var(--pmd-story-pad-top) - var(--pmd-story-pad-bottom) - 24px * var(--ui-magnification, 1)
+    );
+    padding-top: var(--pmd-story-pad-top);
+    padding-right: max(env(safe-area-inset-right, 0px), var(--pmd-story-inset-right, 0px));
+    padding-bottom: var(--pmd-story-pad-bottom);
+    padding-left: max(env(safe-area-inset-left, 0px), var(--pmd-story-inset-left, 0px));
 }
 
 .cdk-overlay-pane:has(app-story-text-dialog) {

@@ -1574,7 +1574,11 @@ describe('UI layout — the phone edge', () => {
         const compact = /\.story-box\.compact\s*\{([^}]*)\}/.exec(dialog);
         expect(compact, '.story-box.compact rule').not.toBeNull();
         expect(compact![1]).toMatch(
-            new RegExp(`max-height:\\s*calc\\(${UI_PHONE_STORY_BOX_FRACTION * 100}dvh \\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`),
+            // …or the room the touch deck leaves (styles.scss), when less.
+            new RegExp(
+                `max-height:\\s*calc\\(min\\(${UI_PHONE_STORY_BOX_FRACTION * 100}dvh, var\\(--pmd-story-room-h, 100dvh\\)\\) ` +
+                    `\\* var\\(--ui-dialog-zoom-inv, [\\d.]+\\)\\)`,
+            ),
         );
     });
 });
