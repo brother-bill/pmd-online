@@ -204,7 +204,7 @@ three busy loops beside the browsers):
 
 | row | trickling (before) | no trickling, wait bounded at 2 s |
 |---|---|---|
-| rtt-150, starved | 6 of 8 failed | 0 of 8, then 0 of 8 again (16 in a row) |
+| rtt-150, starved | 6 of 8 failed | 0 of 8 (and 0 of 8 on a first bounded build that sent at the relay plus 150 ms) |
 | same-lan, starved | (#1357's numbers) | 0 of 6 failed |
 | loss-10 | 0 of 10 failed | 1 of 33 failed (below) |
 | cone-nat, symmetric-nat, udp-blocked, loss-2, link-drop | | 0 of 2 failed each |
