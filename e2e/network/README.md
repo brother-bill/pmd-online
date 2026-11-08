@@ -145,7 +145,7 @@ log (`--vmodule=*/webrtc/*=1`) and a STUN log on A's link show why:
   check.** Its priority is the check's PRIORITY attribute, which Chromium
   builds from the sending candidate's local preference, and Chromium gives
   its TURN candidates a higher one (B's relay/tcp `0x1FFF` against its
-  host socket's `0x1EFF`: 1845501951 against 1845501695). The signalled
+  host socket's `0x1EFF`: 1845501951 against 1845501695). The signaled
   candidate would correct it (srflx 1677729535, relay 16785407), but none
   came.
 - **The delay is what makes both pairs nominated.** The controlling side
@@ -183,7 +183,7 @@ gathered. Trystero on its own gets both ends wrong:
   TURN/TCP relay candidate typically comes a TURN round trip after the UDP
   one. On a build that kept that rule, loss-10 failed 1 of 2: A's answer
   carried its relay/udp but not its relay/tcp, A's checks from the TCP relay
-  reached B as a prflx, and a prflx outranks every signalled direct
+  reached B as a prflx, and a prflx outranks every signaled direct
   candidate (type preference 110 against srflx's 100), so B chose A's relay.
 - **Too late.** With no relay candidate it waits for gathering to end or
   15 s. Production's TURN is `turn:turn.pmd-online.com:3478` over UDP and
