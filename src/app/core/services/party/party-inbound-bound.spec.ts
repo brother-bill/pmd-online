@@ -1,6 +1,3 @@
-import { realpathSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import type { JoinRoomConfig, joinRoom } from 'trystero';
@@ -10,6 +7,7 @@ import { MpEventLogService } from './mp-event-log.service';
 import { SaveService } from '../save/save.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MAX_SEAL_ATTESTATION_B64 } from '../../../shared/lib/multiplayer/protocol';
+import { importInstalledTrysteroCore } from '../../../../testing/installed-trystero';
 
 /**
  * The inbound size bound (audit 2026-11-01 F1, `BALANCE.partyMaxInboundBytes`).
@@ -27,20 +25,6 @@ import { MAX_SEAL_ATTESTATION_B64 } from '../../../shared/lib/multiplayer/protoc
 
 const BOUND = BALANCE.partyMaxInboundBytes;
 const CODE = 'ABCDEF';
-
-const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
-const ROOT = nodeProcess?.cwd() ?? '';
-
-/**
- * The `@trystero-p2p/core` directory this app actually runs: resolved the way
- * Node does from `trystero` (it re-exports `@trystero-p2p/nostr`, which
- * imports the core).
- */
-function installedTrysteroCore(): string {
-    const trystero = realpathSync(join(ROOT, 'node_modules/trystero'));
-    const nostr = realpathSync(join(dirname(trystero), '@trystero-p2p/nostr'));
-    return realpathSync(join(dirname(nostr), 'core'));
-}
 
 /** The slice of the installed `dist/action-wire.mjs` this spec drives (not public API). */
 interface WirePeer {
@@ -69,10 +53,9 @@ type CreateActionWireManager = (options: {
  * 1 offer, 2 chunk), so a test can see that nothing was sent past an offer.
  */
 async function wirePair(maxReceiveBytes: number) {
-    const url = pathToFileURL(join(installedTrysteroCore(), 'dist/action-wire.mjs')).href;
-    const { createActionWireManager } = (await import(/* @vite-ignore */ url)) as {
+    const { createActionWireManager } = await importInstalledTrysteroCore<{
         createActionWireManager: CreateActionWireManager;
-    };
+    }>('action-wire.mjs');
     const sentKinds: number[] = [];
     const peerErrors: string[] = [];
     let sender: WireManager | undefined = undefined;
