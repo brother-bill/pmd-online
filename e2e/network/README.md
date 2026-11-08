@@ -208,7 +208,7 @@ three busy loops beside the browsers):
 | same-lan, starved | (#1357's numbers) | 0 of 6 failed |
 | loss-10 | 0 of 10 failed | 1 of 33 failed (below) |
 | cone-nat, symmetric-nat, udp-blocked, loss-2, link-drop | | 0 of 2 failed each |
-| TURN unreachable (3478 dropped, STUN answering) | | 0 of 2 failed; linked 3.0-4.7 s after Join |
+| TURN unreachable (3478 dropped, STUN answering) | | 0 of 2 failed; linked 3.0 and 4.1 s after Join |
 
 The one loss-10 failure is not the split: both pages sent on one pair, A's
 TURN/TCP relay. A's STUN request was lost, its TCP relay (TCP retransmits on
@@ -221,7 +221,7 @@ whether the description's wait changes its odds.
 The cost is the wait. From Join to linked, rtt-150 starved took 2.4-4.5 s
 (the party dialog included). Where gathering never ends, as with UDP
 blocked or TURN unreachable, each side waits the full 2 s: udp-blocked linked
-5.1-5.5 s after Join, and with TURN unreachable 3.0-4.7 s, where
+5.1-5.5 s after Join, and with TURN unreachable 3.0-4.1 s, where
 Trystero's own wait would have been 15 s for the offer and 15 s again for the
 answer (`bounded-ice-gathering.spec.ts` drives the installed Trystero's
 `peer.mjs` to show both).
