@@ -126,10 +126,39 @@ upstream errors.
 
 ## Why rtt-150 could end on two pairs (nightly runs 42391798804, 42508747090)
 
-Investigation in progress (ticket: network nightly rtt-150 flake). Reproduced
-on 2026-11-08 with the row's own steps driven outside the test runner, A's
-link delayed 75 ms ± 10 ms (normal) each way by a userspace stand-in for
-netem (the box's kernel has no `sch_netem`): 0 of 10 failed on a quiet box,
-0 of 8 on two CPUs, and 6 of 8 on two CPUs with three busy loops beside the
-browsers, every failure the nightly's `A srflx -> relay; B srflx -> srflx`,
-none converging within 45 s.
+Reproduced on 2026-11-08 with the row's own steps driven outside the test
+runner, A's link delayed 75 ms ± 10 ms (normal, reordering) each way by a
+userspace stand-in for netem (that box's kernel has no `sch_netem`): 0 of 10
+failed on a quiet box, 0 of 8 on two CPUs, and 6 of 8 on two CPUs with three
+busy loops beside the browsers. Every failure was the nightly's `A srflx ->
+relay; B srflx -> srflx`, and none converged within 45 s. Chromium's own ICE
+log (`--vmodule=*/webrtc/*=1`) and a STUN log on A's link show why:
+
+- **A learned B's addresses only from B's checks.** Under load B gathered
+  its srflx and relay candidates 1.4 s after its offer, after A's answer was
+  back, and its connectivity checks reached A before its trickled
+  candidates did. A connected first, and Trystero 0.26 drops a peer's
+  signals once it is connected (`createSignalHandler`, and the offerer's own
+  `!state.connectedPeer` guard), so they never arrived at all. A knew B's
+  direct and relayed addresses only as peer-reflexive candidates.
+- **A prflx candidate from a TURN-relayed check outranks one from a direct
+  check.** Its priority is the check's PRIORITY attribute, which Chromium
+  builds from the sending candidate's local preference, and Chromium gives
+  its TURN candidates a higher one (B's relay/tcp `0x1FFF` against its
+  host socket's `0x1EFF`: 1845501951 against 1845501695). The signalled
+  candidate would correct it (srflx 1677729535, relay 16785407), but none
+  came.
+- **The delay is what makes both pairs nominated.** The controlling side
+  nominates every pair it checks while none is writable yet (libwebrtc's
+  semi-aggressive nomination), and at 150 ms every first check goes out
+  before the first answer is back. So on the controlled side both pairs
+  are nominated and priority decides, and on a controlling A the relay
+  wins outright.
+- **The direct pair is then pruned for good.** A switched to the relay
+  pair ("candidate pair state changed") and pruned the direct one, a pair of
+  lower priority on the same network (`Connection pruned`). A pruned pair
+  is write-timed-out and never pinged again (A sent 3 checks to B's srflx in
+  the first 90 ms, all answered, then none in 50 s), so neither B's
+  nomination nor B's data on it brings A back. B knows the real candidate
+  types, ranks the direct pair first and prunes its relay pair: the pages
+  send on different pairs until the row ends.
