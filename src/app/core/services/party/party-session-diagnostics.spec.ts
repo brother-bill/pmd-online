@@ -160,6 +160,9 @@ describe('party session — signaling relays and connection diagnostics', () => 
                 appId: 'pmd-online',
                 relayConfig: { urls: [...PARTY_SIGNALING_RELAYS] },
                 maxReceiveBytes: BALANCE.partyMaxInboundBytes,
+                // Candidates ride in the offer and answer, never trickled after
+                // (e2e/network/README.md, "Why rtt-150 could end on two pairs").
+                trickleIce: false,
             },
         ]);
     });

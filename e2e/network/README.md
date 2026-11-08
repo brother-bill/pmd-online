@@ -162,3 +162,18 @@ log (`--vmodule=*/webrtc/*=1`) and a STUN log on A's link show why:
   nomination nor B's data on it brings A back. B knows the real candidate
   types, ranks the direct pair first and prunes its relay pair: the pages
   send on different pairs until the row ends.
+
+So the party sends no candidate on its own any more: `trickleIce: false` in
+`PartySessionService`'s join config, and each offer and answer carries the
+candidates gathered for it (Trystero sends it once a relay candidate is in
+and 150 ms pass with no new one, or gathering ends, or 15 s pass). Every
+check a page receives then comes from a candidate it already knows by type
+and priority. The row's assertion is unchanged. Measured the same way,
+2026-11-08, two CPUs with three busy loops beside the browsers: rtt-150
+failed 6 of 8 rows with trickling and 0 of 8 without. Without trickling,
+same-lan passed 10 of 10 on two CPUs and 8 of 8 starved, and cone-nat,
+symmetric-nat, udp-blocked, loss-2, loss-10 and a link drop (re-formed, one
+live connection each) passed 2 of 2 each. The cost is the wait for a page's
+own relay candidate before its offer or answer goes: about a second more
+from Join to linked in the starved rows (6.8 s to 7.8 s on average, the
+party dialog included).

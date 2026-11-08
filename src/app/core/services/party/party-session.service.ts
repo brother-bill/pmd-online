@@ -1158,6 +1158,17 @@ export class PartySessionService {
             // allocates or takes a chunk, and also caps all half-received
             // transfers at once to it. `admittedOnly` is the second line.
             maxReceiveBytes: BALANCE.partyMaxInboundBytes,
+            // Each offer and answer carries its candidates (Trystero waits for
+            // a relay candidate, or the end of gathering, before sending it)
+            // rather than trickling them after. A trickled candidate can
+            // arrive after the far page's checks have connected it, and
+            // Trystero drops a connected peer's signals, so that page knows
+            // this one's addresses only from its checks: as peer-reflexive
+            // candidates, where Chromium ranks a TURN-relayed check ABOVE a
+            // direct one and then prunes the direct pair for good. The two
+            // pages then send on different pairs, one of them through TURN
+            // (the network matrix's rtt-150 row, e2e/network/README.md).
+            trickleIce: false,
         };
         let room: Room;
         try {
