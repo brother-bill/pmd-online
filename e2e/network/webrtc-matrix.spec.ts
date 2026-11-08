@@ -36,7 +36,8 @@ import EN from '../../public/i18n/en.json';
  * (`http-bridge.ts`). Neither carries a WebRTC packet.
  *
  * Rows:
- *   same-lan        both peers on one bridge                 host pair
+ *   same-lan        both peers on one bridge, STUN/TURN      host pair
+ *                   100 ms away
  *   cone-nat        each behind its own port-preserving NAT  srflx pair
  *   symmetric-nat   A behind a fully-random NAT              a relay end
  *   udp-blocked     both NATs drop all UDP                   relay over TURN/TCP
@@ -73,6 +74,12 @@ interface Row {
     expectPair: (a: SelectedPair, b: SelectedPair) => void;
     impair?: Impairment;
     /**
+     * How far away the internet's STUN/TURN server is, as a round trip
+     * (`TurnServerOptions.rttMs`). 0 when unset: the server on the same
+     * wire as every router.
+     */
+    servicesRttMs?: number;
+    /**
      * A's link goes down mid-session and comes back. `recover`: the party
      * notices, re-forms and its seats agree. `cleanup`: afterwards each
      * page holds one connected RTCPeerConnection, not two.
@@ -83,6 +90,20 @@ interface Row {
 }
 
 const DIRECT: CandidateType[] = ['srflx', 'prflx'];
+
+/**
+ * A STUN/TURN server a player's browser reaches across the internet, never
+ * on their LAN: a round trip of 100 ms, the far end of what a player sees.
+ * The same-lan row needs it, because there a relay pair races the LAN pair
+ * (README, "Why same-lan could end on the relay"): Chromium gathers the
+ * mDNS-named host candidate last, stops gathering once any pair is strongly
+ * connected, and Trystero ignores a connected peer's later signals, so a
+ * relay pair that connects first keeps the host candidates from ever
+ * crossing. Measured 2026-11-08, ten rows each: at 0 ms the relay pair won 2
+ * and 1; at 50 ms none, though one side's host candidate missed once; at
+ * 100 ms none, both host candidates crossing every time.
+ */
+const SERVICES_ACROSS_THE_INTERNET_MS = 100;
 
 /** Over NAT both ends are the NATs' public mappings: srflx, or prflx when a check beat the trickle. */
 const expectSrflx = (a: SelectedPair, b: SelectedPair) => {
@@ -98,6 +119,7 @@ const ROWS: Row[] = [
         name: 'same-lan: both peers on one bridge pair directly on the LAN',
         kind: 'same-lan',
         needs: ['userns', 'nft'],
+        servicesRttMs: SERVICES_ACROSS_THE_INTERNET_MS,
         // Direct on the LAN: never through a NAT mapping or the relay.
         // Chromium hides a host candidate behind an mDNS name, so a side
         // may learn the other's LAN address (or its own) from the checks
@@ -388,7 +410,7 @@ test.describe('@network WebRTC network matrix', () => {
             const diag: RowDiagnostics = { row: rowName, timeline, players, reported: false };
             current = diag;
             try {
-                const services = await topology.startPublicServices(bridge.socket);
+                const services = await topology.startPublicServices(bridge.socket, row.servicesRttMs);
                 const signalling = localSignalling();
                 const [a, b] = await Promise.all([
                     bootPlayer('A', topology.peers.a, signalling, services),

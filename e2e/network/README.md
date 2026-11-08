@@ -23,8 +23,9 @@ pnpm run test:e2e:network     # config e2e/network.config.ts
   `__pmdTestApi.useIceServers` with policy `all`, so ICE picks the route
   itself.
 
-Rows: same LAN, cone NAT, symmetric NAT, UDP blocked (TURN over TCP),
-150 ms RTT, 2% and 10% loss, and a link drop (recovery, then cleanup).
+Rows: same LAN (its STUN/TURN 100 ms away), cone NAT, symmetric NAT, UDP
+blocked (TURN over TCP), 150 ms RTT, 2% and 10% loss, and a link drop
+(recovery, then cleanup).
 
 ## What a row asserts
 
@@ -53,6 +54,58 @@ Rows: same LAN, cone NAT, symmetric NAT, UDP blocked (TURN over TCP),
 The summary's `state (failed)` line is the failure report's own heading
 (`reportState`), not a connection state: each page's connections are listed
 under it with their connection and ICE state.
+
+## Why same-lan could end on the relay (nightly runs 42391798804, 42498467187)
+
+Reproduced on 2026-11-08 by driving the row's own steps (`Topology`,
+`localSignalling`, `openApp`, `iceReadouts`) outside the test runner, with
+every candidate logged in both pages: 2 of 10 rows on a quiet box, and 1 of 10
+on a loaded one, settled on `relay/udp 203.0.113.10 -> prflx`, the nightly's
+failure. The cause is a race the topology made unfair:
+
+- **The host candidate is the LAST one a page gathers.** Chromium names it
+  through mDNS (`<uuid>.local`), a round trip from the renderer through the
+  browser to the network service's responder, while srflx and relay need only
+  the network. With two software-rendered games on the box, srflx took
+  300-900 ms and the host candidate came 300-500 ms after it, often after
+  both relay candidates.
+- **Nothing on the topology's "internet" is any distance away.** STUN/TURN
+  answers in well under a millisecond, so a pair through the relay passes its
+  checks, and the data channel opens, about as fast as a pair across the LAN
+  bridge could.
+- **Once a pair is strongly connected, Chromium stops gathering**
+  (libwebrtc's `stop_gather_on_strongly_connected`, on by default), so a host
+  candidate still waiting on its mDNS name is never emitted at all.
+- **Once its data channel is open, Trystero 0.26 ignores every later
+  signal from that peer** (`createSignalHandler`: a live `connectedPeer`
+  returns early), so a host candidate emitted just before the open is
+  dropped on the far side.
+- **Nothing else on the LAN pairs directly.** The router does no hairpin
+  NAT, so srflx -> srflx between the two peers fails, and when neither host
+  candidate crossed, the relay pair is the only one that works.
+
+mDNS itself works on the bridge (multicast is flooded, `br_netfilter` or
+not), and a host pair forms every time its candidate is there in time.
+
+So the same-lan row puts its STUN/TURN server where a player's is, across
+the internet: `servicesRttMs` (100 ms, `SERVICES_ACROSS_THE_INTERNET_MS`),
+which the suite's TURN server applies to every packet that reaches it
+(`TurnServerOptions.rttMs`; the HTTP proxy is not delayed). A relay pair then
+needs several round trips the LAN pair does not, and the host candidates
+cross first. Ten rows each, 2026-11-08: at 0 ms the relay pair won 2 of 10;
+at 50 ms none, though one page's host candidate missed once; at 100 ms none,
+with both pages' host candidates crossing every time. The assertion is
+unchanged: host or prflx on both ends.
+
+The rows across NATs keep the server at 0 ms: their direct pair crosses
+the same internet the relay does, so a delay on the server alone would
+favor it unfairly.
+
+How it was measured: the row's own steps driven from a Node script through
+`playwright-core`, outside the test runner, on a box whose `/proc/sys` is
+writable only inside a fresh pid and mount namespace, with an init script
+logging every local and remote candidate and each data channel's open time
+in both pages.
 
 A row the app cannot pass today carries `knownGap` (`test.fail`). No row
 does today: `link-drop-cleanup` did until Trystero 0.26, whose shared peer

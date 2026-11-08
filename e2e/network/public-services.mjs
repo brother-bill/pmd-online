@@ -1,10 +1,11 @@
 // The network matrix's "internet" services, run INSIDE a topology's internet
 // netns by `topology.ts` (`Topology.startPublicServices`):
 //
-//   node public-services.mjs <ip> <turnPort> <proxyPort> <hostProxySocket>
+//   node public-services.mjs <ip> <turnPort> <proxyPort> <hostProxySocket> [rttMs]
 //
 //   - STUN and TURN on <ip>:<turnPort>, UDP and TCP (`helpers/turn-server.ts`,
-//     loaded through Node's TypeScript type stripping).
+//     loaded through Node's TypeScript type stripping), [rttMs] away (0, the
+//     default: on the same wire as every router).
 //   - <ip>:<proxyPort>, a TCP forwarder to <hostProxySocket>: a Unix socket
 //     where `http-bridge.ts`, in the Playwright worker on the host's network,
 //     proxies the browsers' HTTP to the app server and the game's CDN. Unix
@@ -16,8 +17,8 @@ import net from 'node:net';
 import process from 'node:process';
 import { startTurnServer } from '../helpers/turn-server.ts';
 
-const [ip, turnPort, proxyPort, hostProxySocket] = process.argv.slice(2);
-const turn = await startTurnServer({ host: ip, port: Number(turnPort), tcp: true });
+const [ip, turnPort, proxyPort, hostProxySocket, rttMs = '0'] = process.argv.slice(2);
+const turn = await startTurnServer({ host: ip, port: Number(turnPort), tcp: true, rttMs: Number(rttMs) });
 const proxy = net.createServer(client => {
     const host = net.connect(hostProxySocket);
     client.pipe(host);

@@ -36,6 +36,14 @@ export interface TurnServerOptions {
     port?: number;
     /** Also accept TURN over TCP on the same port number. */
     tcp?: boolean;
+    /**
+     * How far away the server is: every datagram and TCP frame that reaches
+     * it, from a client or from a peer at a relay port, is handled this many
+     * milliseconds late, so a round trip to it (a Binding, an Allocate) takes
+     * this long, and a datagram relayed between two clients spends it once
+     * each way. 0, the default, is a server on the same wire.
+     */
+    rttMs?: number;
 }
 
 export interface TurnServer {
@@ -210,6 +218,22 @@ export async function startTurnServer(options: TurnServerOptions): Promise<TurnS
     const nonce = randomBytes(8).toString('hex');
     const allocations = new Map<string, Allocation>();
     const made = { udp: 0, tcp: 0 };
+    const rttMs = options.rttMs ?? 0;
+    /**
+     * Run `arrived` once a packet has crossed the distance to the server
+     * (`rttMs`). One delay for every packet, so their order holds. A packet
+     * still in transit when the server closes is lost, as it would be.
+     */
+    const inTransit = (arrived: () => void) => {
+        if (rttMs <= 0) return arrived();
+        setTimeout(() => {
+            try {
+                arrived();
+            } catch {
+                // the server closed while the packet was in transit
+            }
+        }, rttMs);
+    };
 
     /** Long-term credentials: USERNAME/REALM/NONCE present and the HMAC right. */
     const authentic = (message: Message): boolean => {
@@ -263,8 +287,8 @@ export async function startTurnServer(options: TurnServerOptions): Promise<TurnS
         made[client.transport] += 1;
         // A peer's datagram at the relay port goes back to the client, as
         // ChannelData when a channel is bound, else as a Data indication.
-        relay.on('message', (data, from: RemoteInfo) => {
-            if (!allocation.permissions.has(from.address)) return;
+        relay.on('message', (data, from: RemoteInfo) => inTransit(() => {
+            if (allocations.get(client.id) !== allocation || !allocation.permissions.has(from.address)) return;
             const channel = allocation.numberByPeer.get(key(from));
             client.send(channel !== undefined
                 ? channelData(channel, data, client.transport === 'tcp')
@@ -272,7 +296,7 @@ export async function startTurnServer(options: TurnServerOptions): Promise<TurnS
                     attr(Attr.XorPeerAddress, xorAddress(from)),
                     attr(Attr.Data, data),
                 ]));
-        });
+        }));
         allocated(message, allocation);
     }
 
@@ -352,10 +376,10 @@ export async function startTurnServer(options: TurnServerOptions): Promise<TurnS
     const udp = createSocket('udp4');
     udp.on('message', (raw, from) => {
         const address = { address: from.address, port: from.port };
-        safely(raw, {
+        inTransit(() => safely(raw, {
             id: `udp ${key(address)}`, transport: 'udp', from: address,
             send: bytes => udp.send(bytes, address.port, address.address),
-        });
+        }));
     });
     await new Promise<void>(resolve => udp.bind(options.port ?? 0, host, resolve));
     const port = udp.address().port;
@@ -376,7 +400,10 @@ export async function startTurnServer(options: TurnServerOptions): Promise<TurnS
                     const length = pending.readUInt16BE(2);
                     const frame = isChannel ? 4 + length + ((4 - (length % 4)) % 4) : 20 + length;
                     if (pending.length < frame) break;
-                    safely(pending.subarray(0, frame), client);
+                    const bytes = pending.subarray(0, frame);
+                    inTransit(() => {
+                        if (!socket.destroyed) safely(bytes, client);
+                    });
                     pending = pending.subarray(frame);
                 }
             });
