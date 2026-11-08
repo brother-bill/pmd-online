@@ -123,3 +123,13 @@ A red row explains itself in the run (`diagnostics.ts`): a timeline, each
 connection's state history and selected pair, and the party log.
 `PMD_NETLAB_DEBUG=1` adds the pages' failed requests and the HTTP bridge's
 upstream errors.
+
+## Why rtt-150 could end on two pairs (nightly runs 42391798804, 42508747090)
+
+Investigation in progress (ticket: network nightly rtt-150 flake). Reproduced
+on 2026-11-08 with the row's own steps driven outside the test runner, A's
+link delayed 75 ms ± 10 ms (normal) each way by a userspace stand-in for
+netem (the box's kernel has no `sch_netem`): 0 of 10 failed on a quiet box,
+0 of 8 on two CPUs, and 6 of 8 on two CPUs with three busy loops beside the
+browsers, every failure the nightly's `A srflx -> relay; B srflx -> srflx`,
+none converging within 45 s.
