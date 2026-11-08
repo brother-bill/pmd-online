@@ -225,3 +225,24 @@ blocked or TURN unreachable, each side waits the full 2 s: udp-blocked linked
 Trystero's own wait would have been 15 s for the offer and 15 s again for the
 answer (`bounded-ice-gathering.spec.ts` drives the installed Trystero's
 `peer.mjs` to show both).
+
+## loss-10 on A's TCP relay (#1358's 1 of 33): under investigation
+
+Measured 2026-11-08 with a two-browser harness that runs the app's ICE
+flow (no trickling, each description waiting for gathering to end or 2 s)
+over the row's cone-nat topology but boots no game, with 10% loss each way
+on A's link from nftables `numgen random` drops at ingress (that box has no
+`sch_netem`):
+
+- **0 of 100 failed** with the STUN/TURN server 0 ms away, once both pages
+  sent the party's 3 s presence beat. Without any traffic after the data
+  channel opened, 3 of 84 failed as splits. A controlled page ranks its
+  nominated pairs by the last data it received on each before their
+  priority (libwebrtc's `BasicIceController::CompareConnections`), so a
+  page that heard nothing more never left the pair the handshake crossed.
+  The app's presence beat closes that gap, so a harness that sends nothing
+  measures a race the app does not have.
+- **0 of 12 failed** with six busy loops beside the browsers. Busy loops do
+  not starve a renderer the way two software-rendered games do, so the
+  mechanism #1358 saw (A's host candidate still waiting on its mDNS name
+  when its first relay pair connected) needs the real row.
