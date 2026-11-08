@@ -27,24 +27,72 @@
  * Trystero's wait listens for) as soon as that wait is listening, so the
  * description goes with what has been gathered. Only for a room that does
  * not trickle: a trickling one would hold its first candidates back too.
+ *
+ * The answering side also holds the offer's candidates back until that same
+ * wait ends (`setRemoteDescription` takes the offer without them, and they
+ * are added after), so it checks no pair before its own gathering is over.
+ * An answerer that checks while gathering can connect through its first
+ * relay candidate before its host or srflx one exists, and Chromium stops
+ * gathering once a pair is strongly connected: its answer then carries no
+ * direct candidate, and the party runs through TURN when a direct route was
+ * there (the matrix's loss-10 row, where a lost STUN request left A's TCP
+ * relay its first candidate; e2e/network/README.md). The offering side
+ * never checks before the answer comes, by which time it has gathered.
  */
 export function boundIceGathering(base: typeof RTCPeerConnection, capMs: number): typeof RTCPeerConnection {
     return class BoundedGatheringPeerConnection extends base {
         private endGatheringWait: (() => void) | undefined;
+        /** The remote offer's candidates, while this side gathers for its answer. */
+        private heldCandidates: RTCIceCandidateInit[] | null = null;
 
         override setLocalDescription(description?: RTCLocalSessionDescriptionInit): Promise<void> {
             const set = description === undefined ? super.setLocalDescription() : super.setLocalDescription(description);
-            if (description?.type === 'rollback') return set;
+            if (description?.type === 'rollback') {
+                this.heldCandidates = null;
+                return set;
+            }
             const gathered = this.gatheringEndsOrCap();
             return set.then(() => {
                 if (this.iceGatheringState === 'complete') this.endGatheringWait?.();
                 return gathered;
+            }).then(() => this.releaseHeldCandidates());
+        }
+
+        override setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
+            if (description.type !== 'offer' || !description.sdp) return super.setRemoteDescription(description);
+            const { sdp, candidates } = splitCandidates(description.sdp);
+            this.heldCandidates = candidates;
+            return super.setRemoteDescription({ type: 'offer', sdp }).catch((error: unknown) => {
+                this.heldCandidates = null;
+                throw error;
             });
         }
 
+        override addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void> {
+            // A trickling peer's candidate waits with the offer's.
+            if (this.heldCandidates && candidate) {
+                this.heldCandidates.push(candidate);
+                return Promise.resolve();
+            }
+            return super.addIceCandidate(candidate);
+        }
+
         override close(): void {
+            this.heldCandidates = null;
             this.endGatheringWait?.();
             super.close();
+        }
+
+        /**
+         * The held candidates, added as the description would have added them:
+         * one the browser refuses is skipped, as `setRemoteDescription` skips
+         * a candidate line it cannot use.
+         */
+        private async releaseHeldCandidates(): Promise<void> {
+            const held = this.heldCandidates;
+            this.heldCandidates = null;
+            if (!held || this.signalingState === 'closed') return;
+            for (const candidate of held) await super.addIceCandidate(candidate).catch(() => undefined);
         }
 
         /** Resolves when gathering ends, the connection closes, or `capMs` pass. */
@@ -70,6 +118,30 @@ export function boundIceGathering(base: typeof RTCPeerConnection, capMs: number)
                 this.endGatheringWait = endNow;
             });
         }
+    };
+}
+
+/**
+ * A description's SDP without its candidate lines, and those lines as the
+ * candidates `addIceCandidate` takes (each with its m-section's index and mid).
+ * `a=end-of-candidates` goes too: added after the candidates, it would only
+ * say what their absence from the description says already.
+ */
+export function splitCandidates(sdp: string): { sdp: string; candidates: RTCIceCandidateInit[] } {
+    const eol = sdp.includes('\r\n') ? '\r\n' : '\n';
+    const kept: string[] = [];
+    const found: { line: string; section: number }[] = [];
+    const mids: (string | null)[] = [];
+    let section = -1;
+    for (const line of sdp.split(eol)) {
+        if (line.startsWith('m=')) mids[++section] = null;
+        if (section >= 0 && line.startsWith('a=mid:')) mids[section] = line.slice('a=mid:'.length);
+        if (section >= 0 && line.startsWith('a=candidate:')) found.push({ line: line.slice(2), section });
+        else if (line !== 'a=end-of-candidates') kept.push(line);
+    }
+    return {
+        sdp: kept.join(eol),
+        candidates: found.map(({ line, section: index }) => ({ candidate: line, sdpMLineIndex: index, sdpMid: mids[index] })),
     };
 }
 
