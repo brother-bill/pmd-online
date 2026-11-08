@@ -99,7 +99,7 @@ unchanged: host or prflx on both ends.
 
 The rows across NATs keep the server at 0 ms: their direct pair crosses
 the same internet the relay does, so a delay on the server alone would
-favour it unfairly.
+favor it unfairly.
 
 How it was measured: the row's own steps driven from a Node script through
 `playwright-core`, outside the test runner, on a box whose `/proc/sys` is
