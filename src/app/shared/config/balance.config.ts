@@ -546,8 +546,8 @@ export const BALANCE = {
      */
     partyJoinNoPeerMs: 30_000,
     /**
-     * The longest a party offer or answer waits for its candidates before it
-     * is sent with what has been gathered (`boundIceGathering`). The party
+     * The longest a party offer or answer waits for gathering to end before
+     * it is sent with what has been gathered (`boundIceGathering`). The party
      * does not trickle ICE, and without this a network that blocks the TURN
      * port would hold every offer and answer for Trystero's own 15 s.
      */

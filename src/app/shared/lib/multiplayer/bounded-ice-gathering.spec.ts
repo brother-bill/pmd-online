@@ -12,6 +12,11 @@ import { importInstalledTrysteroCore } from '../../../../testing/installed-tryst
 
 const CAP = BALANCE.partyIceGatherCapMs;
 const TRYSTERO_ICE_TIMEOUT_MS = 15_000;
+/**
+ * The end-of-candidates event goes one task after the cap, once Trystero's
+ * wait is listening: a zero-delay timeout, which fake timers run 1 ms on.
+ */
+const AFTER_CAP = 1;
 
 /** What gathering has produced so far: a host and a srflx line, and no relay. */
 const SDP_SO_FAR = [
@@ -20,7 +25,8 @@ const SDP_SO_FAR = [
     'a=candidate:1 1 udp 2113937151 1f0c2d3e.local 50000 typ host generation 0',
     'a=candidate:2 1 udp 1677729535 203.0.113.21 50000 typ srflx raddr 0.0.0.0 rport 0 generation 0',
 ].join('\r\n');
-const RELAY_LINE = 'candidate:3 1 udp 16785407 203.0.113.10 60000 typ relay raddr 203.0.113.21 rport 50000 generation 0';
+const UDP_RELAY = 'candidate:3 1 udp 50340095 203.0.113.10 60000 typ relay raddr 203.0.113.21 rport 50000 generation 0';
+const TCP_RELAY = 'candidate:4 1 udp 16785407 203.0.113.10 60002 typ relay raddr 203.0.113.21 rport 50001 generation 0';
 
 /** The slice of the installed `dist/peer.mjs` this spec drives (not public API). */
 interface Signal { type: string; sdp: string }
@@ -85,9 +91,9 @@ class StalledGathering extends EventTarget {
     }
 
     /** A relay candidate is gathered after all. */
-    relay(): void {
-        this.localDescription = { ...this.localDescription!, sdp: `${SDP_SO_FAR}\r\na=${RELAY_LINE}` };
-        this.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: { candidate: RELAY_LINE } }));
+    relay(line: string): void {
+        this.localDescription = { ...this.localDescription!, sdp: `${this.localDescription!.sdp}\r\na=${line}` };
+        this.dispatchEvent(Object.assign(new Event('icecandidate'), { candidate: { candidate: line } }));
     }
 
     /** Gathering ends, as the browser reports it. */
@@ -124,8 +130,8 @@ describe('boundIceGathering', () => {
         const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), CAP));
         await vi.advanceTimersByTimeAsync(CAP - 1);
         expect(sent.at).toBeNull();
-        await vi.advanceTimersByTimeAsync(1);
-        expect(sent.at).toBe(CAP);
+        await vi.advanceTimersByTimeAsync(1 + AFTER_CAP);
+        expect(sent.at).toBeLessThanOrEqual(CAP + AFTER_CAP);
         expect(sent.signal).toEqual({ type: 'offer', sdp: SDP_SO_FAR });
         peer.destroy();
     });
@@ -147,19 +153,26 @@ describe('boundIceGathering', () => {
         void peer.signal({ type: 'offer', sdp: 'v=0' });
         await vi.advanceTimersByTimeAsync(CAP - 1);
         expect(answers).toEqual([]);
-        await vi.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(1 + AFTER_CAP);
         expect(answers).toEqual([{ type: 'answer', sdp: SDP_SO_FAR }]);
         peer.destroy();
     });
 
-    it('waits no longer than Trystero would when the relay candidate comes in time', async () => {
+    it('sends once gathering ends, with the TCP relay candidate that came after the UDP one', async () => {
         const { peer, sent } = await offerFrom(boundIceGathering(asClass(StalledGathering), CAP));
+        const pc = StalledGathering.built[0];
         await vi.advanceTimersByTimeAsync(300);
-        StalledGathering.built[0].relay();
-        // Trystero's own settle: 150 ms after the relay candidate.
-        await vi.advanceTimersByTimeAsync(150);
-        expect(sent.at).toBe(450);
-        expect(sent.signal?.sdp).toContain('typ relay');
+        pc.relay(UDP_RELAY);
+        // Past Trystero's own 150 ms settle, which would have sent without it.
+        await vi.advanceTimersByTimeAsync(300);
+        pc.relay(TCP_RELAY);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(sent.at).toBeNull();
+        pc.complete();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(sent.at).toBe(700);
+        expect(sent.signal?.sdp).toContain(UDP_RELAY);
+        expect(sent.signal?.sdp).toContain(TCP_RELAY);
         peer.destroy();
     });
 
@@ -172,8 +185,10 @@ describe('boundIceGathering', () => {
             pc.addEventListener('icecandidate', event => {
                 if ((event as RTCPeerConnectionIceEvent).candidate === null) ends.push(name);
             });
-            await (pc as unknown as RTCPeerConnection).setLocalDescription();
+            // Not awaited: it resolves when gathering ends or at the cap.
+            void (pc as unknown as RTCPeerConnection).setLocalDescription();
         }
+        await vi.advanceTimersByTimeAsync(0);
         ended.complete();
         (closed as unknown as RTCPeerConnection).close();
         await vi.advanceTimersByTimeAsync(CAP * 2);
