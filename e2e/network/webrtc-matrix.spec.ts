@@ -37,7 +37,7 @@ import EN from '../../public/i18n/en.json';
  *
  * Rows:
  *   same-lan        both peers on one bridge, STUN/TURN      host pair
- *                   50 ms away
+ *                   100 ms away
  *   cone-nat        each behind its own port-preserving NAT  srflx pair
  *   symmetric-nat   A behind a fully-random NAT              a relay end
  *   udp-blocked     both NATs drop all UDP                   relay over TURN/TCP
@@ -92,16 +92,18 @@ interface Row {
 const DIRECT: CandidateType[] = ['srflx', 'prflx'];
 
 /**
- * A STUN/TURN server a player's browser would reach across the internet:
- * tens of ms away, never on their LAN. The same-lan row needs it, because
- * there a relay pair races the LAN pair (README, "Why same-lan could end on
- * the relay"): Chromium gathers the mDNS-named host candidate last, stops
- * gathering once any pair is strongly connected, and Trystero ignores a
- * connected peer's later signals, so a relay pair that connects first keeps
- * the host candidates from ever crossing. At 0 ms the relay pair won 2 to 3
- * rows in 10 on a loaded box.
+ * A STUN/TURN server a player's browser reaches across the internet, never
+ * on their LAN: a round trip of 100 ms, the far end of what a player sees.
+ * The same-lan row needs it, because there a relay pair races the LAN pair
+ * (README, "Why same-lan could end on the relay"): Chromium gathers the
+ * mDNS-named host candidate last, stops gathering once any pair is strongly
+ * connected, and Trystero ignores a connected peer's later signals, so a
+ * relay pair that connects first keeps the host candidates from ever
+ * crossing. Measured 2026-11-08, ten rows each: at 0 ms the relay pair won 2
+ * and 1; at 50 ms none, though one side's host candidate missed once; at
+ * 100 ms none, both host candidates crossing every time.
  */
-const SERVICES_ACROSS_THE_INTERNET_MS = 50;
+const SERVICES_ACROSS_THE_INTERNET_MS = 100;
 
 /** Over NAT both ends are the NATs' public mappings: srflx, or prflx when a check beat the trickle. */
 const expectSrflx = (a: SelectedPair, b: SelectedPair) => {
