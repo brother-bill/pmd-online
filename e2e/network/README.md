@@ -163,17 +163,65 @@ log (`--vmodule=*/webrtc/*=1`) and a STUN log on A's link show why:
   types, ranks the direct pair first and prunes its relay pair: the pages
   send on different pairs until the row ends.
 
-So the party sends no candidate on its own any more: `trickleIce: false` in
-`PartySessionService`'s join config, and each offer and answer carries the
-candidates gathered for it (Trystero sends it once a relay candidate is in
-and 150 ms pass with no new one, or gathering ends, or 15 s pass). Every
-check a page receives then comes from a candidate it already knows by type
-and priority. The row's assertion is unchanged. Measured the same way,
-2026-11-08, two CPUs with three busy loops beside the browsers: rtt-150
-failed 6 of 8 rows with trickling and 0 of 8 without. Without trickling,
-same-lan passed 10 of 10 on two CPUs and 8 of 8 starved, and cone-nat,
-symmetric-nat, udp-blocked, loss-2, loss-10 and a link drop (re-formed, one
-live connection each) passed 2 of 2 each. The cost is the wait for a page's
-own relay candidate before its offer or answer goes: about a second more
-from Join to linked in the starved rows (6.8 s to 7.8 s on average, the
-party dialog included).
+### The fix: no trickling, and a wait bounded at 2 s
+
+Both causes are outside the app: Chromium's prflx ranking, and Trystero
+0.26 dropping a connected peer's signals (the offerer stops forwarding its
+candidates once connected, and the answerer returns early on every signal
+from a live peer). So the party sends no candidate on its own any more:
+`trickleIce: false` in `PartySessionService`'s join config, and each offer
+and answer carries the candidates gathered for it. Every check a page
+receives then comes from a candidate it already knows by type and priority.
+
+How long a description waits is the app's (`boundIceGathering`,
+`shared/lib/multiplayer/bounded-ice-gathering.ts`, passed to Trystero inside
+its `rtcPolyfill`): until gathering ENDS, and never longer than
+`BALANCE.partyIceGatherCapMs` (2 s), after which it goes with what has been
+gathered. Trystero on its own gets both ends wrong:
+
+- **Too early.** It sends 150 ms after the last relay candidate, and a
+  TURN/TCP relay candidate typically comes a TURN round trip after the UDP
+  one. On a build that kept that rule, loss-10 failed 1 of 2: A's answer
+  carried its relay/udp but not its relay/tcp, A's checks from the TCP relay
+  reached B as a prflx, and a prflx outranks every signalled direct
+  candidate (type preference 110 against srflx's 100), so B chose A's relay.
+- **Too late.** With no relay candidate it waits for gathering to end or
+  15 s. Production's TURN is `turn:turn.pmd-online.com:3478` over UDP and
+  TCP, nothing on 443, so on a network that drops 3478 gathering does not
+  end and every offer and answer would wait the whole 15 s.
+
+The row's assertion is unchanged but for one case it could not read. Since
+Chromium stops gathering once a pair is strongly connected, a page whose
+first check connects before its STUN answer is back learns its own NAT
+mapping from the check, as a local prflx, and getStats withholds a prflx
+candidate's address (`''`, as same-lan's prflx ends always read). Both
+pages were on one direct pair, but `expectSrflx` demanded `203.0.113.x`
+of an address it cannot see. It now holds a local address to the NATs'
+only where the page reports one (a withheld one passes only as prflx).
+
+Measured the same way, 2026-11-08 (rows: two CPUs; starved: two CPUs with
+three busy loops beside the browsers):
+
+| row | trickling (before) | no trickling, wait bounded at 2 s |
+|---|---|---|
+| rtt-150, starved | 6 of 8 failed | 0 of 8, then 0 of 8 again (16 in a row) |
+| same-lan, starved | (#1357's numbers) | 0 of 6 failed |
+| loss-10 | 0 of 10 failed | 1 of 33 failed (below) |
+| cone-nat, symmetric-nat, udp-blocked, loss-2, link-drop | | 0 of 2 failed each |
+| TURN unreachable (3478 dropped, STUN answering) | | 0 of 2 failed; linked 3.0-4.7 s after Join |
+
+The one loss-10 failure is not the split: both pages sent on one pair, A's
+TURN/TCP relay. A's STUN request was lost, its TCP relay (TCP retransmits on
+its own) was the first candidate it gathered, its checks from it passed at
+once because the NAT rows' TURN server is 0 ms away, and Chromium stopped
+gathering there, so A never had a srflx candidate to offer. That is an ICE
+agent race over a lossy link, and 1 of 33 against 0 of 10 does not tell
+whether the description's wait changes its odds.
+
+The cost is the wait. From Join to linked, rtt-150 starved took 2.4-4.5 s
+(the party dialog included). Where gathering never ends, as with UDP
+blocked or TURN unreachable, each side waits the full 2 s: udp-blocked linked
+5.1-5.5 s after Join, and with TURN unreachable 3.0-4.7 s, where
+Trystero's own wait would have been 15 s for the offer and 15 s again for the
+answer (`bounded-ice-gathering.spec.ts` drives the installed Trystero's
+`peer.mjs` to show both).
