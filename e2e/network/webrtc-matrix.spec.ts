@@ -105,12 +105,21 @@ const DIRECT: CandidateType[] = ['srflx', 'prflx'];
  */
 const SERVICES_ACROSS_THE_INTERNET_MS = 100;
 
-/** Over NAT both ends are the NATs' public mappings: srflx, or prflx when a check beat the trickle. */
+/**
+ * Over NAT both ends are the NATs' public mappings: srflx, or prflx when a
+ * check beat the candidate. A page learns its OWN mapping as a local prflx
+ * when its first check connects before its STUN answer is back (Chromium
+ * stops gathering once a pair is strongly connected), and getStats withholds
+ * a prflx candidate's address (it reads ''), so the address is held to the
+ * NATs' only where the page reports one.
+ */
 const expectSrflx = (a: SelectedPair, b: SelectedPair) => {
     for (const pair of [a, b]) {
         expect(DIRECT, `local ${describe(pair)}`).toContain(pair.local.type);
         expect(DIRECT, `remote ${describe(pair)}`).toContain(pair.remote.type);
-        expect(pair.local.address).toMatch(/^203\.0\.113\./);
+        if (pair.local.type !== 'prflx' || reported(pair.local.address)) {
+            expect(pair.local.address, `local ${describe(pair)}`).toMatch(/^203\.0\.113\./);
+        }
     }
 };
 
@@ -314,8 +323,12 @@ async function readIce(player: Player): Promise<IceReadout> {
 function sameCandidate(x: CandidateReadout, y: CandidateReadout): boolean {
     const types = [x.type, y.type];
     if (types.includes('prflx') && (types.includes('host') || types.includes('srflx'))) return true;
-    const known = (address: string) => address !== '' && address !== '(withheld)';
-    return x.port !== null && x.port === y.port && (!known(x.address) || !known(y.address) || x.address === y.address);
+    return x.port !== null && x.port === y.port && (!reported(x.address) || !reported(y.address) || x.address === y.address);
+}
+
+/** Whether a page reported a candidate's address: getStats withholds an mDNS host's and a prflx's. */
+function reported(address: string): boolean {
+    return address !== '' && address !== '(withheld)';
 }
 
 /** The same pair seen from the other page: its two ends swapped. */

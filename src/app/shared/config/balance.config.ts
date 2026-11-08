@@ -546,6 +546,13 @@ export const BALANCE = {
      */
     partyJoinNoPeerMs: 30_000,
     /**
+     * The longest a party offer or answer waits for gathering to end before
+     * it is sent with what has been gathered (`boundIceGathering`). The party
+     * does not trickle ICE, and without this a network that blocks the TURN
+     * port would hold every offer and answer for Trystero's own 15 s.
+     */
+    partyIceGatherCapMs: 2_000,
+    /**
      * After a connected peer's link drops, how long the log waits for the
      * same peer id to come back before it reports the drop, tagged recovered
      * or not (and, for the floor host, how long migration took).

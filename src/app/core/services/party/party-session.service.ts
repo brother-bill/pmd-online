@@ -1,3 +1,4 @@
+import { boundIceGathering } from '../../../shared/lib/multiplayer/bounded-ice-gathering';
 import { VOTE_ACTIONS } from '../../../shared/lib/multiplayer/party-vote';
 import type { PartyVoteMessage } from '../../../shared/lib/multiplayer/party-vote';
 import { isPresenceSlug, parsePartyVoteMessage } from '../../../shared/lib/multiplayer/parse';
@@ -1142,8 +1143,11 @@ export class PartySessionService {
         // `rtcConfig.iceServers` would replace it. Never `iceTransportPolicy:
         // 'relay'` either: ICE takes a direct route whenever one exists.
         // `rtcPolyfill` is the browser's own class, watched into the event
-        // log (doc 52 §4): the only way to see a pairing that FAILS.
-        const observed = this.eventLog.peerConnectionClass();
+        // log (doc 52 §4): the only way to see a pairing that FAILS. Around
+        // that, the cap on how long an offer or answer waits for its
+        // candidates (`boundIceGathering`, see `trickleIce` below).
+        const watched = this.eventLog.peerConnectionClass();
+        const observed = watched && boundIceGathering(watched, BALANCE.partyIceGatherCapMs);
         const testIce = this.testIceServers;
         const config: JoinRoomConfig = {
             appId: APP_ID,
@@ -1158,6 +1162,18 @@ export class PartySessionService {
             // allocates or takes a chunk, and also caps all half-received
             // transfers at once to it. `admittedOnly` is the second line.
             maxReceiveBytes: BALANCE.partyMaxInboundBytes,
+            // Each offer and answer carries its candidates (it waits for
+            // gathering to end, at most `BALANCE.partyIceGatherCapMs`: the
+            // `boundIceGathering` in `observed`) rather than trickling them
+            // after. A trickled candidate can
+            // arrive after the far page's checks have connected it, and
+            // Trystero drops a connected peer's signals, so that page knows
+            // this one's addresses only from its checks: as peer-reflexive
+            // candidates, where Chromium ranks a TURN-relayed check ABOVE a
+            // direct one and then prunes the direct pair for good. The two
+            // pages then send on different pairs, one of them through TURN
+            // (the network matrix's rtt-150 row, e2e/network/README.md).
+            trickleIce: false,
         };
         let room: Room;
         try {
