@@ -278,12 +278,14 @@ export class Topology {
     /**
      * Start the internet's STUN/TURN server and the HTTP proxy back to the
      * host (`public-services.mjs`, its own process inside the internet netns).
+     * `rttMs` is how far away the STUN/TURN server is (`TurnServerOptions
+     * .rttMs`); the HTTP proxy is never delayed.
      */
-    async startPublicServices(hostProxySocket: string): Promise<PublicServices> {
+    async startPublicServices(hostProxySocket: string, rttMs = 0): Promise<PublicServices> {
         const child = spawn('nsenter', [
             '-t', String(this.root.pid), '-U', '-n', '--preserve-credentials', '--',
             process.execPath, path.join(HERE, 'public-services.mjs'),
-            PUBLIC_SERVICES_IP, String(TURN_PORT), String(HTTP_PROXY_PORT), hostProxySocket,
+            PUBLIC_SERVICES_IP, String(TURN_PORT), String(HTTP_PROXY_PORT), hostProxySocket, String(rttMs),
         ], { stdio: ['pipe', 'pipe', 'pipe'] });
         this.services = child;
         let stderr = '';
