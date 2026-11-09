@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
+import { ForksPoolWorker, type PoolOptions } from 'vitest/node';
 import { vitestWorkers } from '../../config/test-workers.mjs';
+import { UnitProfileReporter } from './vitest-profile-reporter';
+import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
 
 /**
  * The unit suite's own vitest settings, wired in by `angular.json`'s
@@ -11,7 +14,9 @@ import { vitestWorkers } from '../../config/test-workers.mjs';
  * in `tsconfig.spec.json`'s include: a root file outside every tsconfig is
  * one the typed lint refuses to parse and `tsc` never checks.
  *
- * One setting: the worker count, sized to the CPUs the cgroup grants rather
+ * Two settings. The pool, which retires a worker whose heap has grown past
+ * `WORKER_HEAP_LIMIT_BYTES` (`vitest-recycling-pool.ts` says why and what it
+ * measured), and the worker count, sized to the CPUs the cgroup grants rather
  * than the cores the host reports, and to the memory left on the box. The
  * sizing is shared by every vitest config in the workspace and lives in the
  * superproject's `config/test-workers.mjs`, which says why 23 workers on a
@@ -73,6 +78,23 @@ const MiB = 1024 ** 2;
  * runs it anyway. The bump gate's `scripts/unit-memory-fit.mjs` reads these
  * two numbers from this file to refuse the same box before it typechecks.
  *
+ * Re-measured 2026-11-09 with the recycling pool (1369 spec files, same
+ * method and box), and left as it is:
+ *
+ *   workers                1      2
+ *   tree peak              8.42   8.51   (the build: no worker yet)
+ *   main while testing     3.90   4.16
+ *   heaviest worker        1.83   1.87
+ *
+ * The pool bounds a worker at ~1.9 GiB, against ~3.1 for one worker before.
+ * So while tests run, main + n × 1 GiB still covers what was measured (7.9 GiB
+ * at 2 workers, under 8.75), and above two workers the pool only shrinks what
+ * each one held. What moved is the BUILD. It has grown with the suite (+28%
+ * spec files since 2026-11-03) to ~8.5 GiB, past the "main + one worker
+ * covers the build" rule (7.75). Raising `mainBytes` to match would refuse
+ * the fleet's 8 GiB containers, where both runs above passed (with swap), so
+ * that is left to its own ticket rather than folded into this one.
+ *
  * Not a cost to chase: the summary's "environment" figure (~350–410 s on a
  * ~65 s run). Under `isolate: false` jsdom is set up once per WORKER, but
  * vitest books that worker's ~0.5 s against every file it runs, so 800-odd
@@ -81,6 +103,19 @@ const MiB = 1024 ** 2;
  */
 const SUITE_MEMORY = { mainBytes: 6912 * MiB, workerBytes: 1024 * MiB };
 
+/**
+ * `VITEST_PROFILE=<file>`: also record every file's heap and every test's
+ * duration into `<file>` (`scripts/measure-unit-gate.mjs` sets it).
+ */
+const profile = process.env['VITEST_PROFILE'];
+
 export default defineConfig({
-    test: { maxWorkers: vitestWorkers({ memory: SUITE_MEMORY }) },
+    test: {
+        maxWorkers: vitestWorkers({ memory: SUITE_MEMORY }),
+        pool: recyclingForks({
+            heapLimitBytes: workerHeapLimitBytes(),
+            createInner: (options: PoolOptions) => new ForksPoolWorker(options),
+        }),
+        ...(profile ? { logHeapUsage: true, reporters: ['default', new UnitProfileReporter(profile)] } : {}),
+    },
 });

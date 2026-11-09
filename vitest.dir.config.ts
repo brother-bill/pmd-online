@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { constructorParametersDownlevelTransform } from '@angular/compiler-cli/private/tooling';
 import ts from 'typescript';
 import { defineConfig, type Plugin } from 'vitest/config';
+import { ForksPoolWorker, type PoolOptions } from 'vitest/node';
 import { vitestWorkers } from '../../config/test-workers.mjs';
+import { recyclingForks, workerHeapLimitBytes } from './vitest-recycling-pool';
 
 /**
  * `pnpm run test:dir <dir>`: the unit specs under one directory, on plain
@@ -249,5 +251,12 @@ export default defineConfig({
         // lockfile; `vitest --clearCache` or deleting the folder resets it.
         experimental: { fsModuleCache: true, fsModuleCachePath: 'node_modules/.cache/vitest-dir' },
         maxWorkers: vitestWorkers({ memory: DIR_RUN_MEMORY }),
+        // The full suite's pool: a worker past the heap mark is replaced
+        // before its next file (`vitest-recycling-pool.ts`). One worker over
+        // all of `src` ran out of heap at file 830 of 1368 without it.
+        pool: recyclingForks({
+            heapLimitBytes: workerHeapLimitBytes(),
+            createInner: (options: PoolOptions) => new ForksPoolWorker(options),
+        }),
     },
 });
