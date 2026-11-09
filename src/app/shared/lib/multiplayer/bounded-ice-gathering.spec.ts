@@ -1,4 +1,4 @@
-import { boundIceGathering } from './bounded-ice-gathering';
+import { boundIceGathering, splitCandidates } from './bounded-ice-gathering';
 import { BALANCE } from '../../config/balance.config';
 import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
 import { importInstalledTrysteroCore } from '../../../../testing/installed-trystero';
@@ -28,6 +28,19 @@ const SDP_SO_FAR = [
 const UDP_RELAY = 'candidate:3 1 udp 50340095 203.0.113.10 60000 typ relay raddr 203.0.113.21 rport 50000 generation 0';
 const TCP_RELAY = 'candidate:4 1 udp 16785407 203.0.113.10 60002 typ relay raddr 203.0.113.21 rport 50001 generation 0';
 
+/** The far page's offer: one data-channel section, its candidates gathered. */
+const OFFER_HOST = 'candidate:5 1 udp 2113937151 9a8b7c6d.local 51000 typ host generation 0';
+const OFFER_SRFLX = 'candidate:6 1 udp 1677729535 203.0.113.22 51000 typ srflx raddr 0.0.0.0 rport 0 generation 0';
+const OFFER = [
+    'v=0',
+    'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+    `a=${OFFER_HOST}`,
+    `a=${OFFER_SRFLX}`,
+    'a=end-of-candidates',
+    'a=ice-ufrag:wxyz',
+    'a=mid:0',
+].join('\r\n');
+
 /** The slice of the installed `dist/peer.mjs` this spec drives (not public API). */
 interface Signal { type: string; sdp: string }
 interface TrysteroPeer {
@@ -56,6 +69,8 @@ class StalledGathering extends EventTarget {
     connectionState: RTCPeerConnectionState = 'new';
     iceConnectionState: RTCIceConnectionState = 'new';
     onnegotiationneeded: ((event: Event) => void) | null = null;
+    /** Every candidate handed to `addIceCandidate`, in order. */
+    added: RTCIceCandidateInit[] = [];
 
     constructor(readonly configuration?: RTCConfiguration) {
         super();
@@ -68,7 +83,7 @@ class StalledGathering extends EventTarget {
 
     async setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
         this.remoteDescription = description;
-        this.signalingState = 'have-remote-offer';
+        this.signalingState = description.type === 'offer' ? 'have-remote-offer' : 'stable';
     }
 
     async setLocalDescription(): Promise<void> {
@@ -79,7 +94,9 @@ class StalledGathering extends EventTarget {
         this.dispatchEvent(new Event('icegatheringstatechange'));
     }
 
-    async addIceCandidate(): Promise<void> {}
+    async addIceCandidate(candidate?: RTCIceCandidateInit | null): Promise<void> {
+        if (candidate) this.added.push(candidate);
+    }
 
     getSenders(): RTCRtpSender[] {
         return [];
@@ -105,6 +122,17 @@ class StalledGathering extends EventTarget {
 
 const asClass = (base: typeof StalledGathering) => base as unknown as typeof RTCPeerConnection;
 const turnConfig: RTCIceServer[] = [{ urls: [...SAMPLE_TURN.urls], username: SAMPLE_TURN.username, credential: SAMPLE_TURN.credential }];
+
+/** A Trystero answerer on `rtcPolyfill`, handed `OFFER`, and the answers it signals. */
+async function answererOf(rtcPolyfill: typeof RTCPeerConnection) {
+    const { default: makePeer } = await importInstalledTrysteroCore<{ default: MakePeer }>('peer.mjs');
+    const peer = makePeer(false, { trickleIce: false, turnConfig, rtcPolyfill });
+    const answers: Signal[] = [];
+    peer.setHandlers({ signal: signal => answers.push(signal) });
+    void peer.signal({ type: 'offer', sdp: OFFER });
+    await vi.advanceTimersByTimeAsync(0);
+    return { peer, answers, pc: StalledGathering.built[0] };
+}
 
 /** Trystero's offer from `rtcPolyfill`, and the time it was signalled at (null until it is). */
 async function offerFrom(rtcPolyfill: typeof RTCPeerConnection) {
@@ -193,5 +221,86 @@ describe('boundIceGathering', () => {
         (closed as unknown as RTCPeerConnection).close();
         await vi.advanceTimersByTimeAsync(CAP * 2);
         expect(ends).toEqual([]);
+    });
+    it('checks nothing while it gathers for its answer: the offer goes in without its candidates, and they follow the answer', async () => {
+        const { peer, answers, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), CAP));
+        expect(pc.remoteDescription?.sdp).not.toContain('a=candidate:');
+        expect(pc.remoteDescription?.sdp).not.toContain('a=end-of-candidates');
+        expect(pc.remoteDescription?.sdp).toContain('a=mid:0');
+        await vi.advanceTimersByTimeAsync(500);
+        expect(pc.added).toEqual([]);
+        pc.complete();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(answers).toEqual([{ type: 'answer', sdp: SDP_SO_FAR }]);
+        expect(pc.added).toEqual([
+            { candidate: OFFER_HOST, sdpMLineIndex: 0, sdpMid: '0' },
+            { candidate: OFFER_SRFLX, sdpMLineIndex: 0, sdpMid: '0' },
+        ]);
+        peer.destroy();
+    });
+
+    it('holds them until the cap when gathering never ends', async () => {
+        const { peer, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), CAP));
+        await vi.advanceTimersByTimeAsync(CAP - 1);
+        expect(pc.added).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(pc.added.map(candidate => candidate.candidate)).toEqual([OFFER_HOST, OFFER_SRFLX]);
+        peer.destroy();
+    });
+
+    it('holds a candidate a trickling peer sends meanwhile with them', async () => {
+        const { peer, pc } = await answererOf(boundIceGathering(asClass(StalledGathering), CAP));
+        const trickled = { candidate: UDP_RELAY.replace('203.0.113.21', '203.0.113.22'), sdpMid: '0', sdpMLineIndex: 0 };
+        await peer.signal({ type: 'candidate', sdp: JSON.stringify(trickled) });
+        expect(pc.added).toEqual([]);
+        pc.complete();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(pc.added.map(candidate => candidate.candidate)).toEqual([OFFER_HOST, OFFER_SRFLX, trickled.candidate]);
+        // Once the answer is out, a candidate goes straight in.
+        const later = { ...trickled, candidate: TCP_RELAY };
+        await peer.signal({ type: 'candidate', sdp: JSON.stringify(later) });
+        expect(pc.added.at(-1)?.candidate).toBe(TCP_RELAY);
+        peer.destroy();
+    });
+
+    it('is what does it: unbounded, the answerer is handed the offer’s candidates at once', async () => {
+        const { peer, pc } = await answererOf(asClass(StalledGathering));
+        expect(pc.remoteDescription?.sdp).toBe(OFFER);
+        peer.destroy();
+    });
+
+    it('leaves the offering side’s remote answer whole', async () => {
+        const Bounded = boundIceGathering(asClass(StalledGathering), CAP);
+        const pc = new Bounded() as unknown as StalledGathering;
+        const answer = { type: 'answer' as const, sdp: OFFER };
+        await (pc as unknown as RTCPeerConnection).setRemoteDescription(answer);
+        expect(pc.remoteDescription).toEqual(answer);
+    });
+});
+
+describe('splitCandidates', () => {
+    it('takes each candidate line out with its section’s index and mid, and keeps every other line', () => {
+        const sdp = [
+            'v=0',
+            'm=audio 9 UDP/TLS/RTP/SAVPF 111',
+            'a=mid:a',
+            `a=${OFFER_HOST}`,
+            'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+            `a=${OFFER_SRFLX}`,
+            'a=end-of-candidates',
+            'a=mid:d',
+        ].join('\n');
+        expect(splitCandidates(sdp)).toEqual({
+            sdp: ['v=0', 'm=audio 9 UDP/TLS/RTP/SAVPF 111', 'a=mid:a', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'a=mid:d'].join('\n'),
+            candidates: [
+                { candidate: OFFER_HOST, sdpMLineIndex: 0, sdpMid: 'a' },
+                { candidate: OFFER_SRFLX, sdpMLineIndex: 1, sdpMid: 'd' },
+            ],
+        });
+    });
+
+    it('gives a section without a mid a null one', () => {
+        expect(splitCandidates(['v=0', 'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', `a=${OFFER_HOST}`].join('\r\n')).candidates)
+            .toEqual([{ candidate: OFFER_HOST, sdpMLineIndex: 0, sdpMid: null }]);
     });
 });
