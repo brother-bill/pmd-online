@@ -89,11 +89,27 @@ const MiB = 1024 ** 2;
  * The pool bounds a worker at ~1.9 GiB, against ~3.1 for one worker before.
  * So while tests run, main + n × 1 GiB still covers what was measured (7.9 GiB
  * at 2 workers, under 8.75), and above two workers the pool only shrinks what
- * each one held. What moved is the BUILD. It has grown with the suite (+28%
+ * each one held. What moved is the BUILD. It had grown with the suite (+28%
  * spec files since 2026-11-03) to ~8.5 GiB, past the "main + one worker
- * covers the build" rule (7.75). Raising `mainBytes` to match would refuse
- * the fleet's 8 GiB containers, where both runs above passed (with swap), so
- * that is left to its own ticket rather than folded into this one.
+ * covers the build" rule (7.75), and the 8 GiB fleet containers passed only
+ * by swapping.
+ *
+ * Most of that was not the build's work. @angular/build keeps the spec
+ * program's TypeScript compilation (~4.5 GiB) until the build is disposed,
+ * so esbuild's ~2.6 GiB bundling peak landed on top of it, though a one-shot
+ * build never reads it again after diagnostics. `pnpm run test` therefore
+ * runs `ng test` through `scripts/ng-test.mjs`, which closes the compilation
+ * there. The same day, same box and method, with that:
+ *
+ *   workers                1      2
+ *   tree peak              6.18   7.23
+ *   build, no worker yet   5.65   5.62   (the TS emit; bundling ~3.6)
+ *   main while testing     4.28   4.14
+ *   heaviest worker        2.07   1.88
+ *
+ * Both rules hold again with the numbers below unchanged (7.75 ≥ 6.18,
+ * 8.75 ≥ 7.23). A run that bypasses the wrapper (a bare `ng test`) builds at
+ * ~8.5 GiB again, and so does one where it prints no `[ng-test]` line.
  *
  * Not a cost to chase: the summary's "environment" figure (~350–410 s on a
  * ~65 s run). Under `isolate: false` jsdom is set up once per WORKER, but
