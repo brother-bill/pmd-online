@@ -584,20 +584,6 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     whole multiples of the 100ms CFS period); NO line at all means the config
     never loaded, because a wrong `runnerConfig` path is accepted in silence.
     Raising a spec's timeout hides this; it does not fix it.
-  - **A worker is replaced once its heap passes 1.5 GiB** (2026-11-09,
-    ticket #3768). Under `isolate: false` a worker keeps every module it
-    loaded, so in the bump gate's ONE worker the heap climbed to ~3.8 GiB.
-    Past ~2 GB each full GC took over a second, and a ~50ms test that drew
-    two of them timed out at 5s. Both `vitest.config.ts` and
-    `vitest.dir.config.ts` use `vitest-recycling-pool.ts`, a forks pool that
-    runs one file per request and retires the worker (vitest's own `stop`,
-    then a fresh fork) before the next file once `heapUsed` passes
-    `WORKER_HEAP_LIMIT_BYTES`. A `[recycling-forks] worker retired …` line
-    is that, not a crash. `VITEST_RECYCLE_HEAP_MB=<n>` moves the mark (`0`:
-    never). Measure a gate-like run with `node scripts/measure-unit-gate.mjs`
-    (one worker, 6 GiB heap, three CPU hogs: wall time, peak heap and PSS,
-    the 20 slowest tests), and re-measure after an Angular, vitest or
-    esbuild bump, or if retirements climb past a handful.
   - `--runner-config vitest-order-probe.config.ts` REPLACES this config
     rather than adding to it, so a probe run prints `[order-probe]` instead
     and runs one worker by design.
