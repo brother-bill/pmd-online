@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestEventEmitter, phaserModuleMock } from './phaser.mock';
@@ -31,18 +31,31 @@ describe('phaser mock — shared, and not inert', () => {
         });
     }
 
-    /** Files that really mock phaser — this one only quotes the call. */
-    function mockingSpecs(): string[] {
-        return specFiles(SRC).filter(
-            file =>
-                file !== import.meta.filename && readFileSync(file, 'utf8').includes(MOCK_CALL),
-        );
-    }
+    /**
+     * Files that really mock phaser (this one only quotes the call), each
+     * with its source. ONE walk for both tests, read as bytes and searched
+     * as bytes, so no source text lands on the JS heap. The two tests used
+     * to walk the tree each and decode it as strings, ~56 MB of heap
+     * strings in all (909 of the 1368 spec files carry an em dash or another
+     * non-Latin-1 character, which makes the string two-byte). Under
+     * `isolate: false` one worker keeps every module it loaded, and a single
+     * worker past 2 GB spent 1.2-1.7 s per mark-compact (measured
+     * 2026-11-09), so a test that allocates that much pays for whole-heap
+     * GCs: bump gate run 42545035233 timed the second test at 5598 ms,
+     * ~50 ms on an idle box.
+     */
+    let mocking: { file: string; source: Buffer }[] = [];
+    beforeAll(() => {
+        mocking = specFiles(SRC)
+            .filter(file => file !== import.meta.filename)
+            .map(file => ({ file, source: readFileSync(file) }))
+            .filter(({ source }) => source.includes(MOCK_CALL));
+    });
 
     it('is the only place a phaser stub is defined', () => {
-        const offenders = mockingSpecs().filter(
-            file => !readFileSync(file, 'utf8').includes('phaserModuleMock('),
-        );
+        const offenders = mocking
+            .filter(({ source }) => !source.includes('phaserModuleMock('))
+            .map(({ file }) => file);
 
         expect(
             offenders.map(f => f.replace(`${SRC}/`, '')),
@@ -54,7 +67,7 @@ describe('phaser mock — shared, and not inert', () => {
 
     it('every spec that mocks phaser gets an emitter that really delivers', () => {
         // Sanity: the guard above is only meaningful while such files exist.
-        expect(mockingSpecs().length).toBeGreaterThan(0);
+        expect(mocking.length).toBeGreaterThan(0);
 
         const { Events } = phaserModuleMock() as { Events: { EventEmitter: unknown } };
         expect(Events.EventEmitter).toBe(TestEventEmitter);
