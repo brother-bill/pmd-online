@@ -206,7 +206,7 @@ three busy loops beside the browsers):
 |---|---|---|
 | rtt-150, starved | 6 of 8 failed | 0 of 8 (and 0 of 8 on a first bounded build that sent at the relay plus 150 ms) |
 | same-lan, starved | (#1357's numbers) | 0 of 6 failed |
-| loss-10 | 0 of 10 failed | 1 of 33 failed (below) |
+| loss-10 | 0 of 10 failed | 1 of 33 failed (below, and "Why loss-10 could end on A's relay") |
 | cone-nat, symmetric-nat, udp-blocked, loss-2, link-drop | | 0 of 2 failed each |
 | TURN unreachable (3478 dropped, STUN answering) | | 0 of 2 failed; linked 3.0 and 4.1 s after Join |
 
@@ -214,9 +214,9 @@ The one loss-10 failure is not the split: both pages sent on one pair, A's
 TURN/TCP relay. A's STUN request was lost, its TCP relay (TCP retransmits on
 its own) was the first candidate it gathered, its checks from it passed at
 once because the NAT rows' TURN server is 0 ms away, and Chromium stopped
-gathering there, so A never had a srflx candidate to offer. That is an ICE
-agent race over a lossy link, and 1 of 33 against 0 of 10 does not tell
-whether the description's wait changes its odds.
+gathering there, so A never had a srflx candidate to offer. That race is
+the answering page's, and it is fixed since: "Why loss-10 could end on A's
+relay" below.
 
 The cost is the wait. From Join to linked, rtt-150 starved took 2.4-4.5 s
 (the party dialog included). Where gathering never ends, as with UDP
@@ -226,23 +226,83 @@ Trystero's own wait would have been 15 s for the offer and 15 s again for the
 answer (`bounded-ice-gathering.spec.ts` drives the installed Trystero's
 `peer.mjs` to show both).
 
-## loss-10 on A's TCP relay (#1358's 1 of 33): under investigation
+## Why loss-10 could end on A's relay (#1358's 1 of 33)
 
-Measured 2026-11-08 with a two-browser harness that runs the app's ICE
-flow (no trickling, each description waiting for gathering to end or 2 s)
-over the row's cone-nat topology but boots no game, with 10% loss each way
-on A's link from nftables `numgen random` drops at ingress (that box has no
-`sch_netem`):
+Reproduced on 2026-11-08 with the row's own steps (`Topology`,
+`localSignalling`, `openApp`, `iceReadouts`, the settle read) driven
+outside the test runner on two CPUs, each page's description read back
+after it linked. That box has no `sch_netem`, so the 10% loss each way on
+A's link was nftables `numgen random` drops at ingress on both ends of it
+(an egress netfilter drop returns EPERM to the sender, where netem's loss is
+silent). On #1358's build, **4 of 60 rows failed**, each as #1358's one did:
+both pages on one pair through A's relay (three TCP, one UDP), with A
+answering. In those four, A's answer carried one candidate type, relay.
 
-- **0 of 100 failed** with the STUN/TURN server 0 ms away, once both pages
-  sent the party's 3 s presence beat. Without any traffic after the data
-  channel opened, 3 of 84 failed as splits. A controlled page ranks its
-  nominated pairs by the last data it received on each before their
-  priority (libwebrtc's `BasicIceController::CompareConnections`), so a
-  page that heard nothing more never left the pair the handshake crossed.
-  The app's presence beat closes that gap, so a harness that sends nothing
-  measures a race the app does not have.
-- **0 of 12 failed** with six busy loops beside the browsers. Busy loops do
-  not starve a renderer the way two software-rendered games do, so the
-  mechanism #1358 saw (A's host candidate still waiting on its mDNS name
-  when its first relay pair connected) needs the real row.
+- **Only the answering page checks while it gathers.** An offer waits for
+  its gathering to end before it goes, and its page has nothing to check
+  until the answer comes. The answering page sets the offer, with every
+  candidate in it, and then gathers for its answer, so its ICE agent checks
+  pairs as each local candidate appears.
+- **On a lossy link a relay candidate can come first.** A's first STUN
+  request is lost, Chromium retries it 250 ms later, and the TURN/TCP
+  allocation (TCP retransmits on its own) is ready before that. The host
+  candidate waits on its mDNS name (same-lan's section). A check from the
+  relay to B's srflx passes at once on a TURN server 0 ms away.
+- **Then Chromium stops gathering** (`stop_gather_on_strongly_connected`).
+  The bounded wait sees gathering end, and the answer goes with what was
+  there. With no host or srflx candidate, A's UDP socket holds no
+  connection at all, so the relay pair is the only one either page has.
+- **It is not rare in the answers, only in the outcome.** On that build,
+  57 of the 60 answers were cut short. Of A's 30 answers, 5 had no srflx
+  and 24 no host, and the 4 with neither are the 4 rows that failed.
+
+### The fix: the answering page checks nothing until its own wait ends
+
+`boundIceGathering` also holds the offer's candidates back. Its
+`setRemoteDescription` takes an offer without its candidate lines
+(`splitCandidates`), and holds them, and any candidate a trickling peer sends
+meanwhile, until the answer's wait ends (gathering over, or the 2 s cap).
+Then they are added. No pair connects before the answer's candidates are
+gathered, so gathering is never cut short, and every answer carries what an
+offer carries.
+
+| loss-10, two CPUs | rows failed | answers carrying host, srflx and relay |
+|---|---|---|
+| #1358's build | 4 of 60 | 3 of 60 |
+| holding the offer's candidates | 0 of 120 (two runs of 60) | 120 of 120 |
+
+0 of 120 against 4 of 60 is p = 0.012 (one-sided Fisher). The other rows
+on the fixed build, 4 each: cone-nat, symmetric-nat, udp-blocked and
+same-lan all settled on their row's pair, and 40 rows at 20% loss failed
+none (nor did 40 on #1358's build, where 32 of the 40 answers were cut
+short).
+
+The cost is the answer's gathering, which the cut-short answers used to
+skip. From Join to linked, loss-10's median went from 4.6 s to 5.1-5.3 s
+(p75 5.4 s to 5.9-6.2 s). udp-blocked, where every wait runs to the cap
+anyway, linked in 6.6-7.1 s before and 6.5-7.7 s after.
+
+### Not the topology
+
+#3764's follow-up asked whether the NAT rows should put STUN/TURN across
+the internet, as same-lan does. That would only slow the relay down. The
+race is the app's: a player whose STUN answer is lost, whose TURN is near
+and whose host candidate is slow can lose it too. With TURN 30 ms away, a
+TCP relay pair (a handshake, two Allocates, a permission and a check: about
+five round trips) still connects before a STUN retry sent 250 ms after the
+first request is answered. The NAT rows keep their server at 0 ms, which
+makes the race as likely as a topology can.
+
+### Two things the measuring taught
+
+- **A harness that sends nothing after the data channel opens measures a
+  race the app does not have.** A game-less two-browser harness with the
+  app's ICE flow split 3 of 84 rows. A controlled page ranks its nominated
+  pairs by the last data each one received, before their priority
+  (libwebrtc's `BasicIceController::CompareConnections`), so a page that
+  heard nothing after the handshake stayed on the pair the handshake
+  crossed. With the party's 3 s presence beat, 0 of 100 failed.
+- **That harness never lost the race at all, with or without six busy loops
+  beside it.** Its host candidate came at once. The race needs the real
+  row, two games starving their renderers on two CPUs, where the mDNS name
+  comes late.

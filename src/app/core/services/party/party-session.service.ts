@@ -1145,7 +1145,8 @@ export class PartySessionService {
         // `rtcPolyfill` is the browser's own class, watched into the event
         // log (doc 52 §4): the only way to see a pairing that FAILS. Around
         // that, the cap on how long an offer or answer waits for its
-        // candidates (`boundIceGathering`, see `trickleIce` below).
+        // candidates, and an answerer that checks no pair until its own
+        // wait is over (`boundIceGathering`, see `trickleIce` below).
         const watched = this.eventLog.peerConnectionClass();
         const observed = watched && boundIceGathering(watched, BALANCE.partyIceGatherCapMs);
         const testIce = this.testIceServers;
