@@ -93,7 +93,7 @@ export function peaks(samples) {
     return result;
 }
 
-function readProcesses() {
+export function readProcesses() {
     const processes = new Map();
     for (const name of readdirSync('/proc')) {
         if (!/^\d+$/.test(name)) continue;
