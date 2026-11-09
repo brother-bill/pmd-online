@@ -569,6 +569,17 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     `SUITE_MEMORY` (that script) after an Angular or esbuild bump or if the
     suite has grown. `VITEST_MAX_WORKERS=N` overrides
     the count (vitest 4 honors it itself; the line says so).
+  - **`pnpm run test` runs `ng test` through `scripts/ng-test.mjs`**
+    (2026-11-09). @angular/build keeps the spec program's TypeScript
+    compilation (~4.5 GiB) until the build is disposed, under esbuild's
+    ~2.6 GiB bundling peak, and a one-shot build never reads it after
+    diagnostics. The wrapper closes it there and prints one `[ng-test]`
+    line when it does. That took the build phase from ~8.5 GiB to ~5.7 and
+    the tree's peak at one worker from 8.4 to 6.2 (`SUITE_MEMORY`'s comment
+    has the table). It refuses anything but `--watch=false`, and
+    `scripts/ng-test.test.mjs` (`test:ng-test`, part of `pnpm run test`)
+    fails if a builder bump moves what it patches. A bare `ng test
+    --watch=false` still works, at the old peak.
   - **Exit 10 and `[vitest.config] refusing to start: …` is a box too small
     for the suite, not a failing test** (2026-11-03). When the cgroup's memory
     LIMIT is below `SUITE_MEMORY`'s main plus one worker (~7.75 GiB), no
