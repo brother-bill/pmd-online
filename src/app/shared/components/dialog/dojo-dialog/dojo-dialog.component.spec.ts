@@ -23,8 +23,18 @@ const transStub = {
  * prose. jsdom lays nothing out, so the three rows themselves were measured
  * in a browser (the PR's screenshots); this fences the structure and what a
  * screen reader still hears.
+ *
+ * Each test renders the whole dialog (frame, tab strip, the ladder's
+ * cursor list, the info tip), and the timeout is set for that render, not
+ * for the 5 s default. It costs 23-44 ms in a warm worker and ~190 ms as a
+ * worker's first render of this tree (`ng test`, 2026-11-09). In bump gate run
+ * 42545035233 it took 5454 ms in the suite's one worker, whose heap keeps
+ * every module it loaded (`isolate: false`) and spent 1.2-1.7 s per
+ * mark-compact past 2 GB, measured the same day. 20 s is that run's time
+ * with room to spare. A render that is really stuck still fails here:
+ * nothing in it waits on a timer longer than one macrotask.
  */
-describe('DojoDialogComponent on a short screen', () => {
+describe('DojoDialogComponent on a short screen', { timeout: 20_000 }, () => {
     let media: FakeMediaMatcher;
 
     beforeEach(async () => {
