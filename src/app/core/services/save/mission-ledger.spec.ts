@@ -181,3 +181,28 @@ describe('mission ledger — load-time normaliser and the debug reset', () => {
         expect(await save.getMissions()).toEqual([]);
     });
 });
+
+describe('mission ledger — board jobs expire with their claim window (api-time #549)', () => {
+    it("takes unclaimed jobs older than yesterday's board off the list, and keeps the rest", async () => {
+        const { save, db } = harness([
+            missionDoc('daily-2026-11-08-1', { boardDate: '2026-11-08' }),
+            missionDoc('daily-2026-11-08-2', { boardDate: '2026-11-08', status: 'completed' }),
+            missionDoc('daily-2026-11-08-3', { boardDate: '2026-11-08', status: 'claimed' }),
+            missionDoc('daily-2026-11-09-1', { boardDate: '2026-11-09', status: 'completed' }),
+            missionDoc('daily-2026-11-10-1', { boardDate: '2026-11-10' }),
+            missionDoc('story-whismur-lost-sibling', { boardDate: '' }),
+        ]);
+
+        const expired = await save.expireBoardMissions('2026-11-10');
+
+        expect(expired.map(doc => doc.id)).toEqual(['daily-2026-11-08-1', 'daily-2026-11-08-2']);
+        expect((db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).map(doc => doc.id).sort()).toEqual([
+            'daily-2026-11-08-3',
+            'daily-2026-11-09-1',
+            'daily-2026-11-10-1',
+            'story-whismur-lost-sibling',
+        ]);
+        // Nothing left to expire the second time round.
+        expect(await save.expireBoardMissions('2026-11-10')).toEqual([]);
+    });
+});

@@ -8153,7 +8153,14 @@
             "continue": "Continuar"
         },
         "board": {
-            "notices": "Avisos ({{count}})"
+            "notices": "Avisos ({{count}})",
+            "expired": {
+                "one": "Se cerró el plazo de entrega de un trabajo, así que salió de tu lista. Un trabajo se entrega el día en que se publica o el día siguiente.",
+                "many": "Se cerró el plazo de entrega de {{count}} trabajos, así que salieron de tu lista. Un trabajo se entrega el día en que se publica o el día siguiente.",
+                "turn-in": "Ya es tarde para entregar ese trabajo: se entrega el día en que se publica o el día siguiente. Salió de tu lista y no pagó nada."
+            },
+            "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
+            "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque."
         }
     },
     "species": {

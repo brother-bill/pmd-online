@@ -15,6 +15,9 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { UnlockLedgerService } from '../unlock-ledger/unlock-ledger.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { decideSyncAction } from './sync-decision';
+import { boardCompletionOutcome } from './board-completion';
+import type { BoardCompletionOutcome } from './board-completion';
+import { BOARD } from '../../../shared/config/balance.config';
 import type { SyncAction } from './sync-decision';
 import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
@@ -813,23 +816,30 @@ export class SyncService {
     }
 
     /**
-     * Daily-board completion (doc 05 §2): idempotent server record for RP
-     * audit integrity. Fire-and-forget; offline claims stay local-only.
+     * Daily-board completion (doc 05 §2): the server's idempotent record,
+     * and the vault Post credit it mints on a first completion (doc 24
+     * §2.3). The board AWAITS this before paying, and acts on the answer
+     * (`BoardCompletionOutcome`): api-time refuses a board outside today's
+     * and yesterday's game day with 400, and a job it refuses must not pay
+     * locally either. Never rejects; signed out or offline is `unsent`, and
+     * an offline claim stays local-only.
      */
-    async completeBoardMission(boardDate: string, missionId: string): Promise<void> {
+    async completeBoardMission(boardDate: string, missionId: string): Promise<BoardCompletionOutcome> {
         const token = await this.auth.getValidAccessToken();
-        if (!token || !boardDate) return;
+        if (!token || !boardDate) return { kind: 'unsent' };
         try {
-            await fetch(pmdApiUrl('/pmd/board/complete'), {
+            const res = await fetch(pmdApiUrl('/pmd/board/complete'), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     ...bearerHeader(token),
                 },
                 body: JSON.stringify({ boardDate, missionId }),
+                signal: AbortSignal.timeout(BOARD.completeTimeoutMs),
             });
+            return boardCompletionOutcome(res.status, res.ok ? await responseBody(res) : null);
         } catch {
-            /* offline — the local claim already went through */
+            return { kind: 'unsent' };
         }
     }
 }

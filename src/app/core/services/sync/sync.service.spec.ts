@@ -814,4 +814,46 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
             expect(localStorage.getItem(SAVE_REVISION_KEY)).toContain('"revision":0');
         });
     });
+    describe('completeBoardMission — the turn-in waits for the server (api-time #549)', () => {
+        const URL = 'POST /api/pmd/board/complete';
+
+        it('posts the board date and id, and reads a first completion as credited', async () => {
+            routes.set(URL, () => json(200, { rpAwarded: 20, moneyAwarded: 400, alreadyCompleted: false }));
+            const sync = makeService();
+
+            expect(await sync.completeBoardMission('2026-11-10', 'daily-2026-11-10-0')).toEqual({
+                kind: 'recorded',
+                credited: true,
+            });
+            const call = calls.find(c => c.url.includes('/pmd/board/complete'))!;
+            expect(call.method).toBe('POST');
+            expect(call.body).toEqual({ boardDate: '2026-11-10', missionId: 'daily-2026-11-10-0' });
+        });
+
+        it('reads a replay as recorded with no credit', async () => {
+            routes.set(URL, () => json(200, { rpAwarded: 20, moneyAwarded: 400, alreadyCompleted: true }));
+            expect(await makeService().completeBoardMission('2026-11-10', 'daily-2026-11-10-0')).toEqual({
+                kind: 'recorded',
+                credited: false,
+            });
+        });
+
+        it('reads the out-of-window 400 as a handled outcome, not a throw', async () => {
+            routes.set(URL, () => json(400, { message: "boardDate must be today's game day" }));
+            await expect(makeService().completeBoardMission('2026-11-08', 'daily-2026-11-08-0')).resolves.toEqual({
+                kind: 'window-closed',
+            });
+        });
+
+        it('is unsent offline or signed out, and never rejects', async () => {
+            routes.set(URL, () => {
+                throw new TypeError('Failed to fetch');
+            });
+            expect(await makeService().completeBoardMission('2026-11-10', 'daily-2026-11-10-0')).toEqual({ kind: 'unsent' });
+
+            signedIn = false;
+            expect(await reboot().completeBoardMission('2026-11-10', 'daily-2026-11-10-0')).toEqual({ kind: 'unsent' });
+            expect(calls.filter(c => c.url.includes('/pmd/board/complete'))).toHaveLength(0);
+        });
+    });
 });

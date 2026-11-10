@@ -79,6 +79,7 @@ import {
     canTransitionMission,
     normaliseMissionDocs,
 } from '../../../shared/lib/missions/mission-status';
+import { expiredBoardJobs } from '../../../shared/lib/missions/board-claim-window';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -2594,6 +2595,25 @@ export class SaveService {
             const collections = await this.db.collections();
             const doc = await collections.pmdMissions.findOne(id).exec();
             if (doc && doc.status !== 'claimed') await doc.remove();
+        });
+    }
+
+    /**
+     * Take every daily board job whose turn-in window has closed by game day
+     * `today` off the list (`board-claim-window.ts`: the posting's day and the
+     * day after, api-time's window). Resolves the docs removed, so the caller
+     * can tell the player; a claimed job is history and stays.
+     */
+    expireBoardMissions(today: string): Promise<PmdMissionDoc[]> {
+        return this.queueMissionWrite(async () => {
+            const expired = expiredBoardJobs(await this.readMissions(), today);
+            if (expired.length === 0) return [];
+            const collections = await this.db.collections();
+            for (const job of expired) {
+                const doc = await collections.pmdMissions.findOne(job.id).exec();
+                if (doc && doc.status !== 'claimed') await doc.remove();
+            }
+            return expired;
         });
     }
 
