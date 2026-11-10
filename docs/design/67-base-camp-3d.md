@@ -711,13 +711,23 @@ keyed off.
 
 | Family | Id | Helper | Count |
 |---|---|---|---|
-| Structure, by house id (`house-registry.ts`) | `house_<structure>` | `houseModelId` | 20 |
+| Structure, by house id (`house-registry.ts`), the 16 hero houses (`h1s01`–`h1s16`, #2474) included | `house_<structure>` | `houseModelId` | 36 |
 | Standing yard piece: outdoor, `layer: 'object'`, not a flower or crop bed (`hasYardModel`) | `<furnitureId>` | `yardModelId` | 86 |
 | Flower bed, per species and stage (`flowerLook().stage`; seed, sprout, bud, bloom, wilted) | `flower_<species>_<stage>` | `flowerModelId` | 25 |
 | Crop bed, per crop and stage (`asCrop`; a crop never wilts) | `crop_<crop>_<stage>` | `cropModelId` | 4 |
 | Ground pickup, by material | `pickup_<itemId>` | `pickupModelId` | 3 |
 | Set dressing, no reader yet | `forest-tree`, `forest-stump`, `forest-rock`, `camp-fire` | — | 4 |
 | Authored scenery (§5.1, §5.3), by kind (`SCENERY_KINDS`, `CAMP_SCENERY_KINDS`) | `scenery_<kind>` | `sceneryModelId` | 33 |
+
+The house asks its slots in order (`camp3dHouseModelIds`,
+`shared/lib/home/camp-model-ids.ts`), the first model that comes standing: the
+structure the plot stands for the owner (`Home3dYardHouse.intended`, even while
+the CDN lacks its sheets and the plot draws a stand-in), then the one it draws.
+So a themed owner's camp stands its `house_h1sNN` once the file is on the
+CDN. Without it, the camp stands `house_house` while the hero sheets are not
+up, and the hero sheet on its plane while they are (owner 2026-11-10: the 3D
+camp stands a themed house as a model). A model takes the scene's light and
+the camp's night grade, never the 2D night sheet.
 
 **Shipping one** is a one-row change: `status: 'shipped'`, its `scale` and
 `yOffset` (and `tiered: true` if it ships per tier), plus its credit row
@@ -735,6 +745,14 @@ node, as the pilot bakes its yaw fixes),
 `house_house`, `well`, `stump_table`, `barrel` and `campfire` (the slice's
 masters and tiers). A starter tent ships as `starterTent('<id>', <base>)`, the
 size the same for every one. The lists below are as they were before.
+
+**Shipped (2026-11-10, tiered, approved by the owner):** the hero houses
+`house_h1s01`–`house_h1s16` (#2474), one a starter line in `HERO_HOUSE_CODES`
+order, Tripo models of the accepted themed exteriors, each
+`heroHouseModel('<id>', <base>)`: the plain house's size 3.0 and the base off
+its desktop tier. Their credit rows are in `manual.json`; the files reach the
+CDN through the owner's upload, and until a file is there the camp falls back
+as above.
 
 **Drafted, not shipped (27).** A Tripo model exists on the pilot branch
 (`pilot/camp-3d-tripo-models`, draft PR #1243,

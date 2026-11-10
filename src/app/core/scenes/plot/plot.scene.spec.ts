@@ -511,6 +511,7 @@ describe('the outdoor plot and the camp 3D view', () => {
             anchors: { door: { x: 260, y: 180 }, sign: { x: 300, y: 200 } },
             spawnPoint: { x: 1, y: 1 },
             viewStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
+            standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }),
             sheetLoader: { exists: (_kind: string, key: string) => key === 'Tent.None' },
             loadedHouseVisual: () => null,
             yardRoom: () => yard,
@@ -528,6 +529,16 @@ describe('the outdoor plot and the camp 3D view', () => {
         });
         // Copies of the scene's points, so the view cannot move the yard.
         expect(facts.yardOrigin).not.toBe(Reflect.get(f.scene, 'yardOrigin'));
+        // A themed house whose sheets are not up is drawn as the plain house, and the
+        // camp is told which house it stands for, so it can ask that house's model (#2474).
+        Object.assign(f.scene, {
+            viewStructure: () => ({ id: 'house', sheet: 'House.None', art: { w: 112, h: 112 } }),
+            standingStructure: () => ({ id: 'h1s10', sheet: 'House_Hero_Mudkip_V1.None', art: { w: 112, h: 112 } }),
+            sheetLoader: { exists: (_kind: string, key: string) => key === 'House.None' },
+        });
+        expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene).house)
+            .toEqual({ structure: 'house', intended: 'h1s10', sheet: 'House.None', w: 112, h: 112, door: { x: 260, y: 180 } });
+        Object.assign(f.scene, { standingStructure: () => ({ id: 'tent', sheet: 'Tent.None', art: { w: 48, h: 48 } }) });
         // No sheet yet, no sign on this map, no yard: nulls, never a guess.
         Object.assign(f.scene, { sheetLoader: { exists: () => false }, anchors: {}, yardRoom: () => undefined });
         expect(Reflect.get(PlotScene.prototype, 'campFacts').call(f.scene)).toMatchObject({ house: null, sign: null, yard: null });
@@ -980,6 +991,7 @@ describe('the outdoor plot stands its props up as solid on a pilot camp', () => 
             exitRects: new Map([['hub', fixture.exits!.find(rect => rect.name === 'hub')!]]),
             sheetLoader: { exists: () => opts.drawn ?? true },
             viewStructure: () => house,
+            standingStructure: () => house,
             yardRoom: () => room,
             // The camp's own pieces (the Forest's campfire): none unless a
             // test asks, and drawn by a spy rather than the yard's builder.

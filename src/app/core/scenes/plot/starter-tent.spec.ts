@@ -14,6 +14,7 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
  */
 const methods = PlotScene.prototype as unknown as {
     viewStructure(): HouseDef;
+    standingStructure(): HouseDef;
     createStructure(): Promise<void>;
 };
 
@@ -53,6 +54,7 @@ function scene(opts: {
         registerLightingArt: vi.fn(),
         loadHouseVisual: vi.fn().mockResolvedValue(null),
         viewStructure: () => methods.viewStructure.call(subject),
+        standingStructure: () => methods.standingStructure.call(subject),
     };
     return { subject, drawn };
 }

@@ -26,7 +26,7 @@ a broken state.
 | Visitors | The snapshot carries the host's resolved id, and a visitor draws `houseForTier(snapshot.house, tier)` with no cast of its own. An older client clamps an unknown id to `house` (`sanitizeHouseId`). |
 | Missing art | `drawableHouse` walks `legacy`: hero house → plain V2 house → `House_Normal.None`, same 112² box and 5×3 footprint. No sheet the manifest lacks is requested. A day sheet without its night is drawn by day; a night without its day is never used. |
 | Lighting | Day only: the generated dusk grade and the door pool, never the legacy window seeds. With the night pair: its painted night (`plot-lighting.ts`). |
-| 3D camp | A `placeholder` model slot per id (`house_h1sNN`), so the camp draws the hero house's own sheet on its plane. The plain house's 3D model is the plain house's. |
+| 3D camp | A model slot per id, `house_h1sNN` (`houseModelId`). The 16 Tripo models are approved and shipped (2026-11-10, `heroHouseModel`, size 3.0 and each one's base), with their credit rows in `manual.json`; the files go up with the owner's upload. The camp asks the hero slot first, then the house it is drawn as (`camp3dHouseModelIds`): the plain house's model while the hero sheets are not up, else the hero sheet on its plane. A model takes the camp's light and night grade; the night sheet is 2D only. |
 
 ## Derived sheets (`pipeline/hero_houses.py`)
 

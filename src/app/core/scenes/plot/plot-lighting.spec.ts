@@ -28,8 +28,8 @@ import { terrainMapJson } from '../../../../testing/home-zone-maps';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 afterEach(() => vi.restoreAllMocks());
 
-/** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), off the real prototype for the plain subjects below. */
-const WALK_HELPERS = Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves']
+/** The walk helpers the door's 3D hand-off calls (owner 2026-11-04), and the structure resolver, off the real prototype for the plain subjects below. */
+const WALK_HELPERS = Object.fromEntries(['walkRoom', 'enterWalk', 'hold3dReveal', 'coverBefore3dLeaves', 'standingStructure']
     .map(name => [name, Reflect.get(PlotScene.prototype, name) as unknown]));
 
 // Exercise the scene's real lifecycle methods without constructing its Angular services.
