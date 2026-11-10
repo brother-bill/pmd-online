@@ -60,8 +60,8 @@ describe("Act 2's Keeper scenes (doc 68 §2.3, §2.4)", () => {
         expect(keeperSceneKeys(HO_OH_FIRST)).toEqual(expect.arrayContaining(['story.keeper.ho-oh.first.ember.ask', 'story.keeper.ho-oh.first.ember.leave.1']));
     });
 
-    it('Latias is unseen, and her choice is latias-home', () => {
-        expect(LATIAS_FIRST.mood).toBe('unseen');
+    it('Latias is in plain sight, and her choice is latias-home', () => {
+        expect(LATIAS_FIRST.mood).toBe('calm');
         expect(LATIAS_FIRST.outroChoice?.id).toBe(LATIAS_HOME_CHOICE_ID);
         expect(LATIAS_FIRST.outroChoice?.options).toEqual(['stay', 'come']);
     });

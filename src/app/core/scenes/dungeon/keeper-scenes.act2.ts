@@ -178,11 +178,17 @@ export const CELEBI_REVISIT: KeeperSceneSpec = {
 /**
  * The choice that defines Movement 2 (`latias-home`), asked after her test:
  * the fight is how she learns the team can get her to her brother.
+ *
+ * She is SEEN, waiting on the ledge when the team walks in ('calm'), as she
+ * is at the café (A2-2a, `act2-cafe-cutscene.ts`): the owner's call of
+ * 2026-11-06, which retired her invisible staging, and with it every line
+ * that said so. Plain words, "my brother" with no name, and the summit
+ * described (gray, silent) rather than named.
  */
 export const LATIAS_HOME_CHOICE_ID = 'latias-home';
 
 export const LATIAS_FIRST: KeeperSceneSpec = {
-    mood: 'unseen',
+    mood: 'calm',
     intro: [
         narrator('story.keeper.latias.first.intro.1'),
         k('story.keeper.latias.first.intro.2', 'Surprised'),
@@ -219,7 +225,7 @@ export const LATIAS_FIRST: KeeperSceneSpec = {
 };
 
 export const LATIAS_REVISIT: KeeperSceneSpec = {
-    mood: 'unseen',
+    mood: 'calm',
     intro: [k('story.keeper.latias.revisit.intro.1', 'Happy')],
     challenge: [k('story.keeper.latias.revisit.challenge.1', 'Determined')],
     outro: [k('story.keeper.latias.revisit.outro.1', 'Happy')],
@@ -804,7 +810,7 @@ export const CELEBI_WILD_REVISIT: KeeperSceneSpec = {
 
 const LA_W = wild('latias');
 export const LATIAS_WILD_FIRST: KeeperSceneSpec = {
-    mood: 'unseen',
+    mood: 'calm',
     intro: [
         narrator(`${LA_W}.first.intro.1`),
         k(`${LA_W}.first.intro.2`, 'Happy'),
@@ -818,7 +824,7 @@ export const LATIAS_WILD_FIRST: KeeperSceneSpec = {
 };
 
 export const LATIAS_WILD_REVISIT: KeeperSceneSpec = {
-    mood: 'unseen',
+    mood: 'calm',
     intro: [k(`${LA_W}.revisit.intro.1`, 'Happy')],
     challenge: [k(`${LA_W}.revisit.challenge.1`, 'Determined')],
     outro: [k(`${LA_W}.revisit.outro.1`, 'Happy')],
