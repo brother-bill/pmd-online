@@ -1576,18 +1576,7 @@ export class DungeonScene extends BaseScene {
         this.weatherOverlay = new WeatherOverlayLayer({
             scene: this,
             reducedMotion,
-            ensureTexture: spec =>
-                ensureWeatherTexture(this, spec, {
-                    sheets: this.sheetLoader,
-                    ensureParticle: async key => {
-                        try {
-                            await this.particleLoader.ensureLoaded(this, key);
-                            return true;
-                        } catch {
-                            return false;
-                        }
-                    },
-                }),
+            ensureTexture: spec => ensureWeatherTexture(this, spec, { sheets: this.sheetLoader }),
         });
         this.events.on('update', (_time: number, delta: number) => {
             const overlay = this.weatherOverlay;
