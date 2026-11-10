@@ -4438,6 +4438,15 @@
             }
         },
         "settings": {
+            "account": {
+                "title": "Cuenta",
+                "signedOut": "Sin sesión iniciada. Tu progreso se guarda solo en este dispositivo.",
+                "checking": "Sesión iniciada. Comprobando tu cuenta…",
+                "unreachable": "Sesión iniciada, pero ahora mismo no se puede contactar con el servidor de cuentas. Tu progreso sigue guardado en este dispositivo.",
+                "signIn": "Iniciar sesión",
+                "signOutTitle": "¿Cerrar sesión?",
+                "signOutBody": "Tu progreso se queda en este dispositivo, pero no se guardará en la nube hasta que vuelvas a iniciar sesión."
+            },
             "interface": {
                 "title": "Interfaz",
                 "scaleLabel": "Tamaño de la interfaz",
