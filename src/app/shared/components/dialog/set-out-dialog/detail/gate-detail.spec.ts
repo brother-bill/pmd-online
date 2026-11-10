@@ -6,6 +6,7 @@ import { placementFor } from '../../../../config/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
 import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gate-info';
 import { REGIONS } from '../../../../config/regions.config';
+import { STORY_QUESTS } from '../../../../config/story-quests';
 import { dungeonBeatHomes, gateDetail, gateDetailIcon } from './gate-detail';
 
 /**
@@ -86,6 +87,23 @@ describe('gateDetail', () => {
         expect(detail.kickers.map(k => k.key)).toEqual(['story', 'cleared']);
         expect(detail.flags.map(flag => flag.key)).toContain('story');
         expect(detail.flags.find(flag => flag.key === 'story')!.text).toBe(enInstant('set_out.detail.flag.story'));
+    });
+
+    it("a place its act does not need says so, beside the side quest taken there (owner 2026-11-10)", () => {
+        // Deep Dark Crater: one of Act 1's three optional places, home of the
+        // Legendary Beasts arc's Growlithe quest (doc 05 §3, not a doc 68 beat).
+        const crater = DUNGEON_REGISTRY.find(def => def.id === 'deep-dark-crater')!;
+        const quest = STORY_QUESTS.find(entry => entry.id === 'beasts-crater-rescue')!;
+        const row = dungeonRow(rowContext(false), crater, 1);
+        const info = entryInfo(infoContext({ storyQuestsFor: id => (id === crater.id ? [quest] : []) }), { kind: 'dungeon', row });
+        const detail = gateDetail({ t, row, info, storyHere: false, sideTripOfAct: 1, raidClaimed: false });
+        expect(detail.storyQuests).toEqual([quest]);
+        expect(detail.flags.find(flag => flag.key === 'side-trip')!.text).toBe(
+            'A side trip: Act 1 can finish without it',
+        );
+        // A required place (or any other tab) carries no such flag.
+        const elsewhere = gateDetail({ t, row, info, storyHere: false, sideTripOfAct: null, raidClaimed: false });
+        expect(elsewhere.flags.map(flag => flag.key)).not.toContain('side-trip');
     });
 
     it('states the first-clear cap on its tile, and "possible" when only a teammate could bring it', () => {

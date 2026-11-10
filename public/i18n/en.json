@@ -343,7 +343,7 @@
             "story": "{{count}} story quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
-            "optional": "Optional",
+            "optional": "Side trip",
             "story_floors": "Story: {{story}} of {{total}} floors",
             "story_floors_hidden": "Story: {{story}} floors"
         },
@@ -376,7 +376,8 @@
                 "recruit_boss": "Recruiting: the boss only",
                 "recruit_none": "No recruiting here",
                 "monster_house": "A Monster House may be hiding here",
-                "story": "The story moves on when you clear it"
+                "story": "The story moves on when you clear it",
+                "side_trip": "A side trip: Act {{n}} can finish without it"
             },
             "locked_line": "Locked: {{reason}}",
             "group_hint": "Press {{key}} to show or hide the places in this group.",

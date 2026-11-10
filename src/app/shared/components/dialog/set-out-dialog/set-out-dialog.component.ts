@@ -1212,7 +1212,10 @@ export class SetOutDialogComponent {
         return 'expanded' in row ? row.expanded : false;
     }
 
-    /** A place's second line: an event's day count, "Required" on the Story tab, the level range. */
+    /**
+     * A place's second line: an event's day count, "Required" or "Side trip"
+     * on the Story tab (its act's need, never a quest's), the level range.
+     */
     protected dungeonLine(item: SetOutItem): string {
         const row = item.row;
         if (row.kind !== 'dungeon') return '';
@@ -1256,7 +1259,7 @@ export class SetOutDialogComponent {
         const region = getRegion(id);
         if (!region) return null;
         const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(id), false);
-        return { id: row.id, row, kicker: null, required: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
+        return { id: row.id, row, kicker: null, required: null, act: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
     });
 
     private readonly currentRegionId = computed(() => {
@@ -1326,6 +1329,7 @@ export class SetOutDialogComponent {
             row,
             info: this.info(),
             storyHere: row.kind === 'dungeon' && this.storyDungeons().has(row.def.id),
+            sideTripOfAct: item.required === false ? item.act : null,
             raidClaimed: this.raidClaimed(),
         });
         // An event's own word goes first on the banner too.
