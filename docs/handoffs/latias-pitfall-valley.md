@@ -96,7 +96,7 @@ invisible, can't/won't see, graypatch and sparkle staging:
 The other wild lines (intro.3–5, outro.1–2, revisit challenge/outro) did
 not assume she was invisible and are unchanged.
 
-## Behaviour (decided)
+## Behavior (decided)
 
 - **Arrival mood `calm`**, not `playful` (a white flash and a ♪). She has
   been waiting for them, as she said at the café, so she is simply there.
