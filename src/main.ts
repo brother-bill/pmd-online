@@ -1,3 +1,7 @@
+// First, before anything that declares a zod schema is evaluated: the site's
+// CSP has no 'unsafe-eval', and zod's eval probe is reported as a violation
+// even though it is caught (zod-jitless.ts, audit 2026-11 PMD-02).
+import './app/core/boot/zod-jitless';
 import { captureBrowserAuthCallback } from './app/core/services/auth/browser-auth-callback';
 import { CHUNK_RETRY_DELAYS_MS, inlineBootFallback } from './app/core/boot/boot-watch';
 import { retryWithBackoff } from './app/core/boot/retry-with-backoff';
