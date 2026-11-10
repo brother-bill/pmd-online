@@ -105,6 +105,8 @@ function harness(options: {
         } },
         { provide: LibGamepadService, useValue: {
             registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => pad,
+            // The pad family the page cue's lib-game-glyph prints for.
+            deviceFamily: signal('xbox'),
         } },
         { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         { provide: TranslationService, useValue: { instant: options.instant ?? ((key: string) => key) } },
