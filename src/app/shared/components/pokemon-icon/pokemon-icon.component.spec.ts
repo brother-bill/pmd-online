@@ -29,7 +29,7 @@ import type { PokemonIconHeld } from './pokemon-icon.component';
 })
 class HostComponent {
     readonly url = signal<string | undefined>(undefined);
-    readonly level = signal(12);
+    readonly level = signal<number | null>(12);
     readonly shiny = signal(false);
     readonly held = signal<PokemonIconHeld>('none');
     readonly registered = signal(false);
@@ -69,8 +69,14 @@ describe('PokemonIconComponent', () => {
         expect(face.querySelector('.placeholder')).toBeNull();
     });
 
-    it('carries the level as a badge, always', () => {
+    it('carries the level as a badge when given one', () => {
         expect(face.querySelector('.level')!.textContent!.trim()).toBe('Lv12');
+    });
+
+    it('draws no badge without a level, so the portrait is whole', () => {
+        host.level.set(null);
+        render();
+        expect(face.querySelector('.level')).toBeNull();
     });
 
     it('draws a box Pokémon with no markers at all', () => {
