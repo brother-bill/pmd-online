@@ -30,6 +30,10 @@ export function inputGlyphDevice(device: InputDevice): LibGamepadInputDevice | n
  * Out detail), so that component is the same in a spec. Many specs stand in
  * a `LibGamepadService` fake with no `lastDevice`, which the lib's fallback
  * would read. A new glyph host adds it to its `providers` too.
+ *
+ * The family a pad glyph is printed in is the lib's (`deviceFamily`, the
+ * pad last touched): per-pad glyphs, by the owner's call (2026-11-10).
+ * The text prompts still say Xbox names (`padGlyph`'s note).
  */
 export function provideInputGlyphDevice(): Provider {
     return {
