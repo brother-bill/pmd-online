@@ -199,6 +199,31 @@ describe('Camp3dProps', () => {
         props.dispose();
     });
 
+    it('lights every yard piece by the scene, as the sign and the models are (owner 2026-11-10: the wood stack stayed lit all night)', async () => {
+        const logs = item('logs_stacked', 4, 3);
+        const props = new Camp3dProps(facts({ yard: { ...YARD, placed: [...YARD.placed, logs] } }), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
+        await settle();
+        const pieces = props.pieceMeshes();
+        expect(pieces.map(mesh => mesh.userData['instanceId'])).toContain(logs.instanceId);
+        for (const mesh of pieces) {
+            const material = mesh.material as THREE.MeshLambertMaterial;
+            expect(material, String(mesh.userData['instanceId'])).toBeInstanceOf(THREE.MeshLambertMaterial);
+            expect(material.toneMapped).toBe(true);
+            expect(material.emissive.getHex()).toBe(0x000000);
+        }
+        expect(props.counts().unlitPieces).toBe(0);
+        const normalOf = (mesh: THREE.Mesh) => new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('normal') as THREE.BufferAttribute, 0);
+        // A standing card leans its normal up as the sign does; the box, its picture in, faces every normal up as the ground does.
+        const cardMesh = pieces.find(mesh => mesh.userData['instanceId'] === card.instanceId)!;
+        expect(normalOf(cardMesh).y).toBeGreaterThan(0.5);
+        expect(normalOf(cardMesh).z).toBeGreaterThan(0);
+        const box = pieces.find(mesh => mesh.userData['instanceId'] === table.instanceId)!;
+        const boxNormals = box.geometry.getAttribute('normal');
+        expect(boxNormals.count).toBe(box.geometry.getAttribute('position').count);
+        for (let i = 0; i < boxNormals.count; i++) expect([boxNormals.getX(i), boxNormals.getY(i), boxNormals.getZ(i)]).toEqual([0, 1, 0]);
+        props.dispose();
+    });
+
     it('draws one mesh a piece, the house, the sign, and every contact shadow as ONE instanced mesh', async () => {
         const props = new Camp3dProps(facts(), campTestField(), textures(), { sheets, gardenDay: DAY, defs });
         await settle();
@@ -227,7 +252,7 @@ describe('Camp3dProps', () => {
         const props = new Camp3dProps(facts(), field, textures(), { sheets, gardenDay: DAY, defs });
         await settle();
         const bed = props.pieceMeshes().find(mesh => mesh.userData['instanceId'] === flower.instanceId)!;
-        expect((bed.material as THREE.MeshBasicMaterial).color.getHex()).toBe(new THREE.Color(flowerLook(flower, DAY)!.tint).getHex());
+        expect((bed.material as THREE.MeshLambertMaterial).color.getHex()).toBe(new THREE.Color(flowerLook(flower, DAY)!.tint).getHex());
         expect(bed.userData['flower']).toBe(flowerLook(flower, DAY)!.stage);
         const house = props.group.getObjectByName('camp-3d-house') as THREE.Mesh;
         expect(house.visible).toBe(true);
@@ -261,7 +286,7 @@ describe('Camp3dProps', () => {
     it('draws no house without art, no sign without a point, and no shadows without a yard', () => {
         const props = new Camp3dProps(facts({ yard: null, sign: null, house: { structure: 'house', sheet: 'Missing', w: 96, h: 112, door: { x: 144, y: 136 } } }),
             campTestField(), textures(), { sheets, defs });
-        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, signLit: false, houseHeld: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
+        expect(props.counts()).toEqual({ pieces: 0, shadows: 0, house: false, sign: false, signLit: false, unlitPieces: 0, houseHeld: false, pickups: 0, models: 0, modelMeshes: 0, fires: 0 });
         props.dispose();
     });
 

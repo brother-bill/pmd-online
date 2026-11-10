@@ -927,7 +927,91 @@ function registryWith(...shipped: (keyof typeof MODEL_REGISTRY)[]): Record<strin
     return registry;
 }
 
+/**
+ * What a surface with this world normal shows per unit of its own colour
+ * under the scene's light, as the GPU's diffuse term sums it: the
+ * hemisphere's sky-to-ground mix by the normal, the sun by its angle, both
+ * at their colour's mean, times the tone mapper's exposure. An unlit
+ * material takes none of that, only the exposure. The fires' point lights
+ * are left out: their reach is local, and the house and the piece compared
+ * stand away from them alike.
+ */
+function shownUnder(three: THREE.Scene, exposure: number, material: THREE.Material, normal: THREE.Vector3): number {
+    if ((material as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial) return exposure;
+    const mean = (colour: THREE.Color) => (colour.r + colour.g + colour.b) / 3;
+    let light = 0;
+    three.updateMatrixWorld(true);
+    three.traverse(object => {
+        if (!object.visible) return;
+        if (object instanceof THREE.HemisphereLight) {
+            const sky = 0.5 * normal.y + 0.5;
+            light += object.intensity * mean(object.groundColor.clone().lerp(object.color, sky));
+        } else if (object instanceof THREE.DirectionalLight) {
+            const toward = object.getWorldPosition(new THREE.Vector3()).sub(object.target.getWorldPosition(new THREE.Vector3())).normalize();
+            light += object.intensity * mean(object.color) * Math.max(0, normal.dot(toward));
+        } else if (object instanceof THREE.AmbientLight) {
+            light += object.intensity * mean(object.color);
+        }
+    });
+    return light * exposure;
+}
+
+/** A mesh's first vertex normal, in the world; straight up for a geometry with none (an unlit box never reads it). */
+function worldNormal(mesh: THREE.Mesh): THREE.Vector3 {
+    const normals = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
+    if (!normals) return new THREE.Vector3(0, 1, 0);
+    const local = new THREE.Vector3().fromBufferAttribute(normals, 0);
+    return local.applyMatrix3(new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)).normalize();
+}
+
 describe('Camp3dScene — model slots (#3303, steps 5 and 6)', () => {
+    it('darkens a placed piece with the night as the shipped house_house darkens (owner 2026-11-10: the wood stack stayed lit)', async () => {
+        const { fetch, createParser } = shippedModels(1);
+        const yard: RoomLayout = {
+            id: EXTERIOR_ID, w: 6, h: 6, placed: [item('logs_stacked', 0, 0), item(CARD.id, 2, 0), item('table', 3, 2)],
+        };
+        const { scene, three } = build({
+            yard,
+            models: { registry: registryWith('house_house'), fetch: fetch as unknown as typeof globalThis.fetch, createParser, misses: new Set() },
+        });
+        await run(scene);
+        await vi.waitFor(() => expect(scene.counts().models).toBe(1));
+        await settle();
+        const model = three.getObjectByName('camp-3d-house')!;
+        expect(model.userData['model']).toBe('house_house');
+        let house: THREE.Mesh | undefined;
+        model.traverse(child => {
+            if (!house && child instanceof THREE.Mesh) house = child;
+        });
+        expect(house!.material).toBeInstanceOf(THREE.MeshStandardMaterial);
+        const pieces = (scene as unknown as { props: { pieceMeshes(): readonly THREE.Mesh[] } }).props.pieceMeshes();
+        expect(pieces.map(mesh => mesh.userData['furnitureId'])).toEqual(['logs_stacked', CARD.id, 'table']);
+        const gpu = HeadlessCamp3dScene.gpu;
+        const up = new THREE.Vector3(0, 1, 0);
+        const shown = (time: 'day' | 'night') => {
+            scene.setTimeOfDay(time);
+            tick!(1000);
+            return {
+                // The house's roof, and each piece as it stands (a card's normal leans to the camera's side).
+                house: shownUnder(three, gpu.toneMappingExposure, house!.material as THREE.Material, up),
+                pieces: pieces.map(mesh => shownUnder(three, gpu.toneMappingExposure, mesh.material as THREE.Material, worldNormal(mesh))),
+            };
+        };
+        const day = shown('day');
+        const night = shown('night');
+        const houseGrade = night.house / day.house;
+        // The night is a real dimming for the house, through the exposure the tone mapper adds back.
+        expect(houseGrade).toBeLessThan(0.6);
+        for (const [index, mesh] of pieces.entries()) {
+            const grade = night.pieces[index] / day.pieces[index];
+            const name = String(mesh.userData['furnitureId']);
+            expect(grade, name).toBeLessThan(0.6);
+            expect(Math.abs(grade - houseGrade), `${name} at night ${grade.toFixed(3)} of its day, the house ${houseGrade.toFixed(3)}`).toBeLessThan(0.1);
+        }
+        expect(scene.counts()).toMatchObject({ unlitPieces: 0 });
+        scene.dispose();
+    });
+
     it('makes no request at all, and never loads the model loader, while every slot is a placeholder', async () => {
         const { fetch, createParser } = shippedModels(1);
         const { scene, three } = build({

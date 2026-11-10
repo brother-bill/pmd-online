@@ -109,9 +109,10 @@ export interface Home3dPieceLook {
     readonly opacity?: number;
     /**
      * Lit by the scene's lights (Lambert) instead of drawn at its picture's
-     * own brightness: a card standing in a scene with a day and a night
-     * (the camp's road sign, owner 2026-11-05), never the room's, which is
-     * lit by its pictures.
+     * own brightness: a piece standing in a scene with a day and a night
+     * (the camp's road sign, owner 2026-11-05, and its yard pieces, owner
+     * 2026-11-10), never the room's, which is lit by its pictures. A lit
+     * box's normals face up (`faceNormalsUp`).
      */
     readonly lit?: boolean;
 }
@@ -158,6 +159,7 @@ export function home3dPieceMesh(
     };
     const material = look.lit ? new THREE.MeshLambertMaterial(params) : new THREE.MeshBasicMaterial(params);
     const geometry = piece.kind === 'box' ? home3dBoxGeometry(piece) : new THREE.PlaneGeometry(piece.w, piece.h);
+    if (look.lit && piece.kind === 'box') faceNormalsUp(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = `home-3d-${piece.kind}:${piece.instanceId}`;
     mesh.userData['furnitureId'] = piece.furnitureId;
@@ -199,6 +201,7 @@ export function home3dPieceMesh(
                     boxTexture = home3dBoxTexture(piece, pixels);
                     const inset = home3dBoxSourceInset(piece, pixels);
                     const composed = home3dFiveFaceBoxGeometry(piece, pixels.height, inset);
+                    if (look.lit) faceNormalsUp(composed);
                     mesh.geometry.dispose();
                     mesh.geometry = composed;
                     material.map = boxTexture;
@@ -216,6 +219,20 @@ export function home3dPieceMesh(
         fail,
     );
     return mesh;
+}
+
+/**
+ * A lit box's normals, every one straight up: its five faces keep the
+ * shade baked into their vertex colours and take the light as the ground
+ * under them does, so the night darkens the box as much as its ground. The
+ * box geometry carries no normals of its own, and Lambert without them
+ * draws black.
+ */
+function faceNormalsUp(geometry: THREE.BufferGeometry): void {
+    const count = geometry.getAttribute('position').count;
+    const normals = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) normals[i * 3 + 1] = 1;
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
 }
 
 /** A piece's identity as drawn: the same instance moved, re-hosted or turned is a new picture. */

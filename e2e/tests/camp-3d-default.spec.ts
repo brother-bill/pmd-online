@@ -153,6 +153,8 @@ test('the road sign is lit by the camp: it darkens at night like the snow round 
     expect(await page.evaluate(({ x, y }) => (window as any).__pmdTestApi.placeWalker(x, y - 32), sign)).toBe(true);
     const canvas = await campDrawing(page);
     expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().counts.signLit)).toBe(true);
+    // And every yard piece standing as its placeholder takes the light too (owner 2026-11-10, the wood stack).
+    expect(await page.evaluate(() => (window as any).__pmdTestApi.camp3d.state().counts.unlitPieces)).toBe(0);
 
     const box = (await canvas.boundingBox())!;
     const look = async (time: 'day' | 'night') => {
