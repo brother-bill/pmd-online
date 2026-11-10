@@ -1398,7 +1398,7 @@ export const BALANCE = {
      */
     weatherOverlayAlpha: {
         sunny: 0.22,
-        rain: 0.5,
+        rain: 0.7,
         sandstorm: 0.35,
         hail: 0.4,
         snow: 0.4,

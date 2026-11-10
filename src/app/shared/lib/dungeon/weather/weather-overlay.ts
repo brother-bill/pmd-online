@@ -2,28 +2,39 @@ import type Phaser from 'phaser';
 import { BALANCE } from '../../../config/balance.config';
 import {
     WEATHER_OVERLAYS,
+    weatherLayerName,
     weatherTextureKey,
-    type WeatherOverlaySpec,
+    type RainWeatherSpec,
+    type SheetWeatherSpec,
 } from '../../../config/weather-overlays.config';
-import { sheetFrameName } from '../sheets/sheet-manifest';
 import type { SheetLoaderService } from '../sheets/sheet-loader.service';
 import type { WeatherType } from '../turn-system/dungeon-turn.store';
+import { RainField } from './rain-field';
 
 /**
  * The floor's weather, drawn (design doc 17).
  *
- * One `TileSprite` pinned to the camera above the entities and below the
- * HUD, scrolling slowly, crossfaded whenever the sky changes. Everything
- * here is presentation: the store owns which weather is up, the engine owns
- * what it does, and this layer is told.
+ * One layer pinned to the camera above the entities and below the HUD,
+ * crossfaded whenever the sky changes: a scrolling `TileSprite` of `bg/` art
+ * for six skies, and for rain a `Graphics` object the layer redraws from a
+ * `RainField` each frame. Everything here is presentation. The store owns
+ * which weather is up, the engine owns what it does, and this layer is told.
  *
- * Two things are deliberate:
+ * Three things are deliberate:
  *
  *  - **Scale is screen-relative, not world-relative.** The dungeon camera
- *    runs at zoom 5 (and the wheel takes it to 10), so a 16px raindrop
+ *    runs at zoom 5 (and the wheel takes it to 10), so a 16px snowflake
  *    drawn in world space would land on screen 80px tall. The tile scale
  *    is re-derived from the live zoom every frame, which keeps the weather
  *    the same size on screen while the player zooms the floor in and out.
+ *  - **A spec's `velocity` is what the player sees**: canvas px per second,
+ *    `+y` down. `tilePosition` is the point of the art drawn at the
+ *    sprite's corner, so the art moves the OTHER way, and it counts in
+ *    art px, which are `PIXEL_SCALE` canvas px at every zoom. Before
+ *    2026-11-10 the drift was added rather than subtracted, so every sky
+ *    with a "falling" velocity rose, and it was divided by the tile scale
+ *    rather than `PIXEL_SCALE`, so it ran `zoom` times too fast (5× at the
+ *    default zoom, 10× zoomed in). `screenDrift()` is that sum.
  *  - **A load in flight never resurrects a dead sky.** `apply()` awaits the
  *    texture; a weather that changed (or a floor that ended) in the
  *    meantime bumps a generation counter and the late resolve is dropped.
@@ -38,25 +49,54 @@ export interface WeatherTextureRefs {
 
 export interface WeatherOverlayDeps {
     scene: Phaser.Scene;
-    /** Resolve a spec's texture; null when the art is unavailable (404). */
-    ensureTexture(spec: WeatherOverlaySpec): Promise<WeatherTextureRefs | null>;
-    /** Reduced-motion opt-out: overlay still shows, nothing moves. */
+    /** Resolve a `bg/` sky's texture; null when the art is unavailable (404). */
+    ensureTexture(spec: SheetWeatherSpec): Promise<WeatherTextureRefs | null>;
+    /**
+     * `prefers-reduced-motion`: a tiled sky still shows and stops moving,
+     * and rain turns to its calm variant (`RainProfile.reducedMotion`).
+     */
     reducedMotion?: boolean;
     /** Above entities (10) and the effect layers, below throws/labels. */
     depth?: number;
+    /** Rain's [0, 1) stream. Presentation only, so `Math.random` by default. */
+    random?: () => number;
 }
 
 /** Above entities/effects, under the thrown-item and damage-number layers. */
 export const WEATHER_OVERLAY_DEPTH = 2000;
 
-/** Device px per texture px — see "scale is screen-relative" above. */
-const PIXEL_SCALE = 2;
+/** Canvas px per art px. See "scale is screen-relative" above. */
+export const WEATHER_PIXEL_SCALE = 2;
+const PIXEL_SCALE = WEATHER_PIXEL_SCALE;
+
+/**
+ * The `tilePosition` change that moves a tiled sky by `velocity` for
+ * `seconds` ON SCREEN. Negated, because `tilePosition` names the art under
+ * the sprite's corner; in art px, which are `pixelScale` canvas px at
+ * every camera zoom.
+ */
+export function screenDrift(
+    velocity: { x: number; y: number },
+    seconds: number,
+    pixelScale: number = PIXEL_SCALE,
+): { x: number; y: number } {
+    return {
+        x: (-velocity.x * seconds) / pixelScale,
+        y: (-velocity.y * seconds) / pixelScale,
+    };
+}
+
+/** Canvas px per art px for a tiled sky: its own, or the overlays' one scale. */
+export function sheetPixelScale(spec: SheetWeatherSpec): number {
+    return spec.pixelScale ?? PIXEL_SCALE;
+}
 
 /** The canvas-generated edge darkener fog adds on top of its overlay. */
 const VIGNETTE_TEXTURE = 'weather:vignette';
 const VIGNETTE_SIZE = 256;
 
-interface ActiveOverlay {
+interface TiledOverlay {
+    kind: 'tiled';
     sprite: Phaser.GameObjects.TileSprite;
     /**
      * The key of the ART, kept here rather than read back off the sprite:
@@ -65,17 +105,28 @@ interface ActiveOverlay {
      * `displayTexture`. Tracking it is clearer than knowing that.
      */
     textureKey: string;
-    spec: WeatherOverlaySpec;
+    spec: SheetWeatherSpec;
     frames: string[];
     frameIndex: number;
     /** ms since the last frame flip. */
     frameElapsed: number;
 }
 
+interface RainOverlay {
+    kind: 'rain';
+    graphics: Phaser.GameObjects.Graphics;
+    field: RainField;
+    spec: RainWeatherSpec;
+}
+
+type ActiveOverlay = TiledOverlay | RainOverlay;
+
 export class WeatherOverlayLayer {
     private weather: WeatherType | null = null;
     private active?: ActiveOverlay;
     private vignette?: Phaser.GameObjects.Image;
+    /** Rain fading out keeps falling until it is gone, rather than freezing mid-fade. */
+    private readonly fadingRain = new Set<RainOverlay>();
     /** Bumped on every apply(); a stale async load compares against it. */
     private generation = 0;
     private lastZoom = 0;
@@ -87,9 +138,19 @@ export class WeatherOverlayLayer {
         return this.weather;
     }
 
-    /** The live overlay's art key — what the e2e probe reads. */
+    /** The live tiled sky's art key. Rain is drawn, so it has none. */
     activeTextureKey(): string | null {
-        return this.active?.textureKey ?? null;
+        return this.active?.kind === 'tiled' ? this.active.textureKey : null;
+    }
+
+    /** The live layer's display-list name (`weather:sheet:bg:Fog.1`, `weather:rain`). */
+    activeLayerName(): string | null {
+        return this.active ? weatherLayerName(this.active.spec) : null;
+    }
+
+    /** The live rain, for the spec and the probe; null under any other sky. */
+    activeRain(): RainField | null {
+        return this.active?.kind === 'rain' ? this.active.field : null;
     }
 
     /**
@@ -106,30 +167,43 @@ export class WeatherOverlayLayer {
         if (!weather) return;
 
         const spec = WEATHER_OVERLAYS[weather];
+        const alpha = BALANCE.weatherOverlayAlpha[weather] ?? 0.35;
+        // Rain is drawn: nothing to fetch, nothing that can 404.
+        if (spec.source === 'procedural') {
+            this.mountRain(spec, alpha);
+            return;
+        }
         const texture = await this.deps.ensureTexture(spec);
         // The sky changed (or the floor ended) while the PNG was in flight.
         if (generation !== this.generation || !texture) return;
 
-        this.mount(spec, texture, BALANCE.weatherOverlayAlpha[weather] ?? 0.35);
+        this.mount(spec, texture, alpha);
     }
 
     /**
-     * Per-frame drift + frame cycling. `dtMs` is the scene's delta; under
-     * reduced motion only the zoom tracking runs, so the overlay is a still
-     * image over a floor that still scrolls under it.
+     * Per-frame drift + frame cycling, or the rain's step and redraw.
+     * `dtMs` is the scene's delta. Under reduced motion a tiled sky only
+     * tracks the zoom, so it is a still image over a floor that still
+     * scrolls under it, and rain falls in its calm variant.
      */
     update(dtMs: number): void {
+        for (const dying of this.fadingRain) this.stepRain(dying, dtMs);
         const overlay = this.active;
         if (!overlay) return;
         this.trackZoom();
+        if (overlay.kind === 'rain') {
+            this.stepRain(overlay, dtMs);
+            return;
+        }
         if (this.deps.reducedMotion) return;
 
-        const scale = this.tileScale();
-        const seconds = dtMs / 1000;
-        // tilePosition is texture space: divide the px/sec drift by the tile
-        // scale so the wind keeps the same speed ON SCREEN at every zoom.
-        overlay.sprite.tilePositionX += (overlay.spec.scroll.x * seconds) / scale;
-        overlay.sprite.tilePositionY += (overlay.spec.scroll.y * seconds) / scale;
+        const drift = screenDrift(
+            overlay.spec.velocity,
+            dtMs / 1000,
+            sheetPixelScale(overlay.spec),
+        );
+        overlay.sprite.tilePositionX += drift.x;
+        overlay.sprite.tilePositionY += drift.y;
 
         if (overlay.frames.length > 1) {
             overlay.frameElapsed += dtMs;
@@ -150,15 +224,17 @@ export class WeatherOverlayLayer {
     destroy(): void {
         this.generation++;
         this.weather = null;
-        this.active?.sprite.destroy();
+        this.layerObject(this.active)?.destroy();
         this.active = undefined;
+        for (const dying of this.fadingRain) dying.graphics.destroy();
+        this.fadingRain.clear();
         this.vignette?.destroy();
         this.vignette = undefined;
     }
 
     // ─── internals ───
 
-    private mount(spec: WeatherOverlaySpec, texture: WeatherTextureRefs, alpha: number): void {
+    private mount(spec: SheetWeatherSpec, texture: WeatherTextureRefs, alpha: number): void {
         const scene = this.deps.scene;
         const camera = scene.cameras.main;
         const depth = this.deps.depth ?? WEATHER_OVERLAY_DEPTH;
@@ -181,10 +257,11 @@ export class WeatherOverlayLayer {
             .setAlpha(0)
             // A TileSprite's own texture key is a UUID, so the display-list
             // census (`__pmdTestApi.sceneSprites`) finds this by name.
-            .setName(`weather:${texture.key}`);
+            .setName(weatherLayerName(spec));
         if (spec.tint !== undefined) sprite.setTint(spec.tint);
 
         this.active = {
+            kind: 'tiled',
             sprite,
             textureKey: texture.key,
             spec,
@@ -202,6 +279,77 @@ export class WeatherOverlayLayer {
         });
 
         if (spec.vignette) this.mountVignette(depth + 1);
+    }
+
+    /**
+     * Rain: one `Graphics` pinned to the camera center (the zoom's fixed
+     * point) at `1 / zoom`, so it draws in canvas px the field already
+     * counts in. One object and one redraw a frame, whatever the drop count.
+     */
+    private mountRain(spec: RainWeatherSpec, alpha: number): void {
+        const scene = this.deps.scene;
+        const camera = scene.cameras.main;
+        const graphics = scene.add
+            .graphics()
+            .setScrollFactor(0)
+            .setDepth(this.deps.depth ?? WEATHER_OVERLAY_DEPTH)
+            .setBlendMode(spec.blend)
+            .setAlpha(0)
+            .setName(weatherLayerName(spec));
+        const field = new RainField({
+            profile: spec.rain,
+            velocity: spec.velocity,
+            pixelScale: PIXEL_SCALE,
+            random: this.deps.random ?? Math.random,
+            reducedMotion: this.deps.reducedMotion,
+        });
+        const overlay: RainOverlay = { kind: 'rain', graphics, field, spec };
+        this.active = overlay;
+        field.resize(camera.width, camera.height);
+        this.lastZoom = 0; // force the first fit
+        this.trackZoom();
+        this.drawRain(overlay);
+        scene.tweens.add({ targets: graphics, alpha, duration: BALANCE.weatherCrossfadeMs });
+    }
+
+    private stepRain(overlay: RainOverlay, dtMs: number): void {
+        const camera = this.deps.scene.cameras.main;
+        overlay.field.resize(camera.width, camera.height);
+        overlay.field.step(dtMs);
+        this.drawRain(overlay);
+    }
+
+    private drawRain({ graphics, field, spec }: RainOverlay): void {
+        const camera = this.deps.scene.cameras.main;
+        const zoom = camera?.zoom || 1;
+        // Re-pinned every frame: a resize moves the camera center.
+        graphics.setPosition(camera.width / 2, camera.height / 2).setScale(1 / zoom);
+        const ox = camera.width / 2;
+        const oy = camera.height / 2;
+        const { color, thickness } = spec.rain;
+        const width = thickness * PIXEL_SCALE;
+        graphics.clear();
+        for (const drop of field.drops) {
+            const alpha = field.dropAlpha(drop);
+            if (alpha <= 0) continue;
+            const tail = field.tail(drop);
+            graphics.lineStyle(width, color, alpha);
+            graphics.lineBetween(tail.x - ox, tail.y - oy, drop.x - ox, drop.y - oy);
+        }
+        for (const splash of field.splashes) {
+            const { radius, alpha } = field.splashShape(splash);
+            if (alpha <= 0) continue;
+            graphics.lineStyle(width, color, alpha * 0.8);
+            // Flat: the floor is seen from above at a slant.
+            graphics.strokeEllipse(splash.x - ox, splash.y - oy, radius * 2, radius);
+        }
+    }
+
+    private layerObject(
+        overlay: ActiveOverlay | undefined,
+    ): Phaser.GameObjects.TileSprite | Phaser.GameObjects.Graphics | undefined {
+        if (!overlay) return undefined;
+        return overlay.kind === 'tiled' ? overlay.sprite : overlay.graphics;
     }
 
     /**
@@ -233,24 +381,29 @@ export class WeatherOverlayLayer {
     }
 
     private fadeOutCurrent(): void {
-        const dying = [this.active?.sprite, this.vignette].filter(
-            (o): o is Phaser.GameObjects.TileSprite | Phaser.GameObjects.Image => !!o,
+        const rain = this.active?.kind === 'rain' ? this.active : undefined;
+        const dying = [this.layerObject(this.active), this.vignette].filter(
+            (
+                o,
+            ): o is
+                | Phaser.GameObjects.TileSprite
+                | Phaser.GameObjects.Graphics
+                | Phaser.GameObjects.Image => !!o,
         );
         this.active = undefined;
         this.vignette = undefined;
+        if (rain) this.fadingRain.add(rain);
         for (const target of dying) {
             this.deps.scene.tweens.add({
                 targets: target,
                 alpha: 0,
                 duration: BALANCE.weatherCrossfadeMs,
-                onComplete: () => target.destroy(),
+                onComplete: () => {
+                    if (rain?.graphics === target) this.fadingRain.delete(rain);
+                    target.destroy();
+                },
             });
         }
-    }
-
-    private tileScale(): number {
-        const zoom = this.deps.scene.cameras.main?.zoom || 1;
-        return PIXEL_SCALE / zoom;
     }
 
     /**
@@ -263,8 +416,10 @@ export class WeatherOverlayLayer {
         const zoom = camera?.zoom || 1;
         if (zoom === this.lastZoom) return;
         this.lastZoom = zoom;
-        const scale = PIXEL_SCALE / zoom;
-        this.active?.sprite.setTileScale(scale, scale);
+        const scale =
+            (this.active?.kind === 'tiled' ? sheetPixelScale(this.active.spec) : PIXEL_SCALE) /
+            zoom;
+        if (this.active?.kind === 'tiled') this.active.sprite.setTileScale(scale, scale);
         // The vignette must frame the VISIBLE area exactly, so unlike the
         // oversized tile sheet it shrinks as the camera zooms in.
         this.vignette?.setDisplaySize(camera.width / zoom, camera.height / zoom);
@@ -280,7 +435,11 @@ export class WeatherOverlayLayer {
 function ensureVignetteTexture(scene: Phaser.Scene): boolean {
     if (scene.textures?.exists?.(VIGNETTE_TEXTURE)) return true;
     try {
-        const canvas = scene.textures?.createCanvas?.(VIGNETTE_TEXTURE, VIGNETTE_SIZE, VIGNETTE_SIZE);
+        const canvas = scene.textures?.createCanvas?.(
+            VIGNETTE_TEXTURE,
+            VIGNETTE_SIZE,
+            VIGNETTE_SIZE,
+        );
         const ctx = canvas?.getContext();
         if (!canvas || !ctx) return false;
         const half = VIGNETTE_SIZE / 2;
@@ -298,40 +457,27 @@ function ensureVignetteTexture(scene: Phaser.Scene): boolean {
 }
 
 /**
- * Load the art a spec names and hand back its drawable key + frames.
+ * Load the art a `bg/` sky names and hand back its drawable key + frames.
  *
- * Both prefixes are atlases, loaded by their own loader from their own
- * manifest — `bg/` through `SheetLoaderService` since A7, `particle/`
- * through the loader the combat VFX already use. Neither branch knows a
- * filename, a frame width or (for `bg/`) a frame count: the manifest has
- * them, and the frames are named by the one scheme both generators emit.
+ * `SheetLoaderService` loads it from `bg/manifest.json` (A7), like every
+ * other sheet category. Nothing here knows a filename, a frame width or a
+ * frame count: the manifest has them, and the frames are named by the one
+ * scheme its generator emits.
  *
  * Resolves null for anything that 404s: weather is decoration on a floor
  * that is already running, and a missing overlay must never throw into it.
  */
 export async function ensureWeatherTexture(
     scene: Phaser.Scene,
-    spec: WeatherOverlaySpec,
+    spec: SheetWeatherSpec,
     deps: {
-        /** The `bg/` half — 404-tolerant, so a miss is `false`, not a throw. */
+        /** 404-tolerant, so a miss is `false`, not a throw. */
         sheets: Pick<SheetLoaderService, 'ensureLoaded' | 'frameNames'>;
-        /** Load a `particle/` atlas (the rain sheet). False when missing. */
-        ensureParticle(key: string): Promise<boolean>;
     },
 ): Promise<WeatherTextureRefs | null> {
-    const key = weatherTextureKey(spec);
-
-    if (spec.source === 'particle') {
-        if (!(await deps.ensureParticle(spec.key))) return null;
-        // The particle manifest is not exposed key-by-key, so this is the
-        // one spec that still declares its own frame count.
-        const frames = Math.max(1, spec.frames ?? 1);
-        return { key, frames: Array.from({ length: frames }, (_, i) => sheetFrameName(key, 0, i)) };
-    }
-
     // `fps` only keys the animation the loader registers alongside the
     // atlas; a TileSprite has no animation component and cycles its own
     // frames in `update()`.
     if (!(await deps.sheets.ensureLoaded(scene, 'bg', spec.key, spec.fps))) return null;
-    return { key, frames: deps.sheets.frameNames('bg', spec.key) };
+    return { key: weatherTextureKey(spec), frames: deps.sheets.frameNames('bg', spec.key) };
 }
