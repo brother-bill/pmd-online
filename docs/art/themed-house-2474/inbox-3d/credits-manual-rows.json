@@ -1,0 +1,162 @@
+[
+ {
+  "path": "models/house_h1s01.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Bulbasaur themed tier-1 house (objects/House_Hero_Bulbasaur_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 5af30458-8262-4747-9e8c-2c76ae7410e0, 5 credits), then image_to_3d v3.1 (task 18257bfd-5239-4155-b622-00dd2f67a173; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Rejected before this one: model 2f27c0fa-1df8-4373-9963-d8f76fdf65ed / 057a17cb-2435-4dab-aa93-5d5dea566ca8 (roof came out a greyed sage green and the back wall had a dark blotch). Rejected before this one: redraw 6a6ed0b4-d1b6-4274-b0af-7aca43301590 (came back as flat pixel-style art). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Bulbasaur's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "440865d9a18d6b6f78fb5500468dbc117c858494495c19ad916a88cb4d020701"
+ },
+ {
+  "path": "models/house_h1s02.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Charmander themed tier-1 house (objects/House_Hero_Charmander_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task e06074be-5827-4862-bb4c-71aa4f750286, 5 credits), then image_to_3d v3.1 (task 2407af4d-0990-4c44-9cd0-387a29e761e0; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Charmander's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "2d0457ead4b57e3ff4441a8c3487575aff102c6e13cfcde084c9d646d32f78db"
+ },
+ {
+  "path": "models/house_h1s03.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Squirtle themed tier-1 house (objects/House_Hero_Squirtle_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 52d72ce3-107f-4850-a94e-c34acb74f2cd, 5 credits), then image_to_3d v3.1 (task 565d7bff-fdd1-49b4-8f65-cb5bde0cfb3c; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Squirtle's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "a2c47d45f4cb44f1ebec51abe207ce67404db21c644eee6d4c319a8af4a632f4"
+ },
+ {
+  "path": "models/house_h1s04.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Pikachu themed tier-1 house (objects/House_Hero_Pikachu_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 94ec44dd-ad8c-4966-9657-f3fa99cef0ba, 5 credits), then image_to_3d v3.1 (task 3beef2bc-c674-4054-b315-a8e6173cfd67; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Rejected before this one: model 66c9ca10-b5eb-4b88-99e9-304f5f731d27 / 352a1a3f-3f30-44a7-8fd3-04650c56e0ac (a dark brown-black slab down one side wall (the redraw had brown side posts)). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Pikachu's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "459a4ea11eedd5a759052f52835144ee408e5e9a6d3538b0b9ebdf45b0a029e2"
+ },
+ {
+  "path": "models/house_h1s05.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Chikorita themed tier-1 house (objects/House_Hero_Chikorita_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 8aa136ba-992b-4423-999e-b5c460434b89, 5 credits), then image_to_3d v3.1 (task 3d22b91b-f366-4a8a-b25d-478d63c2ac81; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Chikorita's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "49ad7bd0b7593d1aa3fe4578fd6cefc2061dbcc868adbd49d8830ae956ccc738"
+ },
+ {
+  "path": "models/house_h1s06.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Cyndaquil themed tier-1 house (objects/House_Hero_Cyndaquil_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 8be4fd8a-6442-4891-8975-00dda16342e8, 5 credits), then image_to_3d v3.1 (task 43b45082-53ea-4e04-a986-f22bf09b0bbc; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Rejected before this one: model d4290ea5-7b94-4b16-ac40-f7120d27c1d1 / c0211803-8ab8-41f8-ac7e-69830090c30d (a lumpy pasted-on patch on the back of the roof). Rejected before this one: redraw 14d4cd5d-333d-4c1f-b87f-bb30bc9d9f07 (brown side posts (the Pikachu slab risk); not taken to 3D). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Cyndaquil's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "23c871ac29523f1322678db69881629bd2328de19d6ad503d3a666650c4b571f"
+ },
+ {
+  "path": "models/house_h1s07.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Totodile themed tier-1 house (objects/House_Hero_Totodile_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task b2da48fc-f5c2-42fb-939b-46b1f0634671, 5 credits), then image_to_3d v3.1 (task 60ff0b18-22cd-467f-8f10-e81d0393c698; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Totodile's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "4a7087542d6659ffb6afbad4d2745b35aa24f76725955ea0f6dacdd3dec0f898"
+ },
+ {
+  "path": "models/house_h1s08.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Treecko themed tier-1 house (objects/House_Hero_Treecko_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 84909b80-dcb5-40c2-a1c5-6f31a895c606, 5 credits), then image_to_3d v3.1 (task f249ebac-0232-4303-8580-31074d469998; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Treecko's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "70cd32567aef550b099f057cce736e84857603fba17e3530a8e5e3fec8356ba5"
+ },
+ {
+  "path": "models/house_h1s09.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Torchic themed tier-1 house (objects/House_Hero_Torchic_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task c66f8385-79e8-466f-b737-07c3fc0eb2ef, 5 credits), then image_to_3d v3.1 (task c4db7213-5eb3-41f8-bb34-9ea83680e52f; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Torchic's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "bdb94a610b89734fba2ca7e454a1dd46ed381533372743f30e2ea3c634ff6d1e"
+ },
+ {
+  "path": "models/house_h1s10.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Mudkip themed tier-1 house (objects/House_Hero_Mudkip_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 52c1ffc1-69f6-4a02-845f-4706c1b0dfe0, 5 credits), then image_to_3d v3.1 (task 2ec4307c-ada6-4252-81af-d24e39be28f6; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Rejected before this one: redraw 6fcbea9b-c927-49f5-a1f0-4d4621ba9499 (came back as pixel art; not taken to 3D). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Mudkip's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "61ca5a78ada6312baa31d8a113e1de60e47500ba1b793d59754879151d3938fc"
+ },
+ {
+  "path": "models/house_h1s11.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Turtwig themed tier-1 house (objects/House_Hero_Turtwig_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 4e1c37a4-6790-4b3a-8ba9-8a9619e0d2a0, 5 credits), then image_to_3d v3.1 (task f5953431-dfed-4cce-bf57-f52a7795b4a2; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Rejected before this one: redraw 6afe2956-1cee-4f16-a6c8-c173847c1845 (lost the green side patches; not taken to 3D). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Turtwig's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "aebaa9216f1250a27aa3b2483cc928e90dd96ad2ddc7e140d2ae888f0eb9dfb5"
+ },
+ {
+  "path": "models/house_h1s12.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Chimchar themed tier-1 house (objects/House_Hero_Chimchar_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task b57c4e82-6ee1-4e24-8148-ab0affe53a9f, 5 credits), then image_to_3d v3.1 (task 1700888f-e1d4-459f-86ef-b8a0663270a6; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Chimchar's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "0887494afea76cb62c2672fb659031bd8d8a845809518ac81b1aac6ad041377c"
+ },
+ {
+  "path": "models/house_h1s13.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Piplup themed tier-1 house (objects/House_Hero_Piplup_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task a3bcc9a4-ac87-450c-911f-2e733de66764, 5 credits), then image_to_3d v3.1 (task 85170f6f-9199-42c6-bbe8-88b45dfbd386; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Piplup's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "961aa27e6bb939aed19bcadd7df9a7b3edfa8ce40ba04d8974f80ab39a7f4f51"
+ },
+ {
+  "path": "models/house_h1s14.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Shinx themed tier-1 house (objects/House_Hero_Shinx_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 63299e1f-bcc8-4260-b4f9-f6f054bf14c2, 5 credits), then image_to_3d v3.1 (task 4814c5d2-45b5-4863-abcb-486c7905ad69; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Shinx's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "7a9d5e5a48d3b51d54f144dad1f2a6e627478518b18dcb55dd35d6a304c4e75e"
+ },
+ {
+  "path": "models/house_h1s15.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Riolu themed tier-1 house (objects/House_Hero_Riolu_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task fa07ac9c-3da4-40e8-9fdd-51e2afaabb2d, 5 credits), then image_to_3d v3.1 (task a3c53b6b-b4fc-4047-85cd-a0d004121492; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Rejected before this one: model 1d5c6849-e535-478e-b568-c17c05f49aba / a66efdd7-38b6-4013-98ab-a3a1ac16cbb9 (a brown strip down one side wall). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Riolu's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "9bdbcaba70ed7721bbf854a2859a9e06dc42b9ded3d6a29d0429bf64957ff575"
+ },
+ {
+  "path": "models/house_h1s16.glb",
+  "kind": "model",
+  "contributors": [],
+  "missingRoles": [
+   "modeler"
+  ],
+  "provenance": "Made for this project by the operator on 2026-11-10 with Tripo3D: the owner-accepted Phanpy themed tier-1 house (objects/House_Hero_Phanpy_V1.None, ticket #2474, docs/art/themed-house-2474/), its 112x112 day picture enlarged 8x nearest-neighbor onto white, redrawn with image_to_image (seedream_v5, the sprite as the only image, no style reference; task 35944ae3-3ce3-4c70-b5d5-deba358fc160, 5 credits), then image_to_3d v3.1 (task 667e7d39-4cd9-4caf-9866-31a5f2ac0a69; seed 1102, geometry standard, texture left at Tripo's default, PBR off; 30 credits). Tiers derived by scripts/derive-model-tiers.ts (models:tiers derive --textures webp), then turned -90 degrees about +Y on the root node so the door faces +Z, as the starter tents' are. The pixels and mesh are generator output; Tripo's terms give the output to the paying maker. Phanpy's design is The Pokémon Company's. Shipped as three tiers beside this path (models/<id>.phone|desktop|high.glb: 4k/15k/45k triangles, 512/1024/2048 WebP textures, meshopt-simplified with gltf-transform, not Draco-compressed); sha256 is the desktop tier's.",
+  "sha256": "b085ca817a66ebb3f5a94a6a828f0e2a4793259bb63d66f4c26094e5102d0930"
+ }
+]
