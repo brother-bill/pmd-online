@@ -179,7 +179,7 @@ export function regionRequestCounts(
 }
 
 /**
- * The counts in words, story first ("1 story quest(s), 2 on the board"):
+ * The counts in words, story first ("1 side quest(s), 2 on the board"):
  * a map node's accessible name says what its pins draw. '' for none.
  */
 export function requestCountsSpoken(t: GateTranslate, counts: PlaceRequestCounts | null | undefined): string {

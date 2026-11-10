@@ -1678,7 +1678,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'The ladder', paragraphs: [
-                'Rank points come from jobs, story quests, player rescues and, in small amounts, from clearing a dungeon for the first time. They only ever go up, and rank is recalculated in town rather than mid-expedition, so your bag cannot change size underground.',
+                'Rank points come from jobs, side quests, player rescues and, in small amounts, from clearing a dungeon for the first time. They only ever go up, and rank is recalculated in town rather than mid-expedition, so your bag cannot change size underground.',
                 `Every badge is drawn from one place in the game data, and every screen that shows one — the hub menu, the guild register, your party, the visit directory, the chat log, the rank-up ceremony — reads it from there and announces the tier by name. ${RANK_BADGE_GLYPH.length ? `${RANK_BADGE_ART.length} of the ${RANK_TIERS.length} tiers have a badge drawn for them (${listAnd(RANK_BADGE_ART)}); ${listAnd(RANK_BADGE_GLYPH)} still show an emoji until theirs is made.` : 'Every tier has a badge drawn for it.'}`,
             ], table: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
@@ -1686,7 +1686,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Five kinds of job: rescue a Pokémon, defeat an outlaw, find an item, deliver an item, and escort somebody fragile to a destination.',
                 `You may hold ${BOARD.maxAcceptedMissions} accepted jobs at once, and several can resolve in the same run — that is encouraged, not an exploit.`,
                 'A job pays money and rank points by difficulty, and some pay an item. Deeper target floors pay more than shallow ones in the same dungeon.',
-                `Story quests are hand-written and pay more. There are ${STORY_QUESTS.length} of them.`,
+                `Side quests are hand-written and pay more. There are ${STORY_QUESTS.length} of them.`,
             ] },
             { title: 'Player rescues', paragraphs: [
                 'A fallen team can post an SOS. A rescuer claims a job and enters the same seeded dungeon to reach the fallen-team marker. These jobs need sign-in and an online service; ordinary solo play does not require a rescue connection.',

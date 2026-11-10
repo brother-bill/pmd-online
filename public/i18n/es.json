@@ -217,10 +217,10 @@
             "member_level": "Nv {{level}}",
             "member_level_capped": "Nv {{level}} → Nv {{cap}} (limitado)",
             "bag_summary": "{{used}}/{{cap}} huecos usados · {{items}} objetos",
-            "story_quests_heading": "Misiones de historia aquí",
+            "story_quests_heading": "Misiones secundarias aquí",
             "story_quest_detail": "B{{floor}}F · {{money}}P + {{rp}} RP",
-            "story_quests_action": "Aceptar misión(es) de historia ({{count}})",
-            "story_quests_action_label": "Aceptar {{count}} misión(es) de historia para {{dungeon}}",
+            "story_quests_action": "Aceptar misión(es) secundaria(s) ({{count}})",
+            "story_quests_action_label": "Aceptar {{count}} misión(es) secundaria(s) para {{dungeon}}",
             "story_quest_accepted": "Misión aceptada: {{title}}",
             "story_quest_expedition": "Tienes una expedición pendiente: termínala o abandónala antes de aceptar trabajos nuevos.",
             "story_quest_full": "Ya llevas {{max}} misiones: termina o abandona una primero.",
@@ -676,7 +676,7 @@
         },
         "hub": {
             "party_missions": {
-                "story_choice": "Tu grupo lleva distintas misiones de historia aquí. ¿Qué historia debe avanzar esta expedición?"
+                "story_choice": "Tu grupo lleva distintas misiones secundarias aquí. ¿De quién es la misión secundaria que debe avanzar esta expedición?"
             },
             "raid": {
                 "stale": {

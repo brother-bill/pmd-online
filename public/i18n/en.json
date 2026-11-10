@@ -219,10 +219,10 @@
             "member_level": "Lv {{level}}",
             "member_level_capped": "Lv {{level}} → Lv {{cap}} (capped)",
             "bag_summary": "{{used}}/{{cap}} slots used · {{items}} items carried",
-            "story_quests_heading": "Story quests here",
+            "story_quests_heading": "Side quests here",
             "story_quest_detail": "B{{floor}}F · {{money}}P + {{rp}} RP",
-            "story_quests_action": "Take story quest(s) ({{count}})",
-            "story_quests_action_label": "Take {{count}} story quest(s) for {{dungeon}}",
+            "story_quests_action": "Take side quest(s) ({{count}})",
+            "story_quests_action_label": "Take {{count}} side quest(s) for {{dungeon}}",
             "story_quest_accepted": "Quest accepted: {{title}}",
             "story_quest_expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
             "story_quest_full": "You already carry {{max}} missions. Finish or abandon one first.",
@@ -340,7 +340,7 @@
             "taken": "{{count}} taken",
             "locked": "Locked",
             "beacon": "Story waits",
-            "story": "{{count}} story quest(s)",
+            "story": "{{count}} side quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
             "optional": "Side trip",
@@ -1831,7 +1831,7 @@
         },
         "hub": {
             "party_missions": {
-                "story_choice": "Your party carries different story quests here. Whose story should this expedition advance?"
+                "story_choice": "Your party carries different side quests here. Whose side quest should this expedition advance?"
             },
             "raid": {
                 "stale": {
