@@ -33,7 +33,7 @@ describe('environments', () => {
         // js.sentry-cdn.com and *.ingest.sentry.io are on every common
         // ad-block list: with either in the path, a player with a blocker can
         // send no crash and no issue report (owner playtest 2026-10-06). The
-        // SDK is bundled (`sentry-sdk.ts`), and uploads go to a same-origin
+        // SDK is bundled (ngx-utils' `sentry-sdk.ts`), and uploads go to a same-origin
         // path under the API proxy — a path, not a URL.
         expect(prod.sentryTunnel).toBe('/api/pmd/issues');
         expect(prod.sentryTunnel.startsWith(`${prod.apiBaseUrl}/`)).toBe(true);
