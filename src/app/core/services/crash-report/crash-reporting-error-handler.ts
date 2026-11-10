@@ -1,41 +1,26 @@
 import type { EnvironmentProviders } from '@angular/core';
+import { makeEnvironmentProviders } from '@angular/core';
 import {
-    ErrorHandler,
-    Injectable,
-    inject,
-    makeEnvironmentProviders,
-    provideBrowserGlobalErrorListeners,
-} from '@angular/core';
-import { CrashReportService } from './crash-report.service';
+    CrashReportService as SharedCrashReportService,
+    provideCrashReporting as provideSharedCrashReporting,
+} from '@singularity/ngx-utils';
+import { CrashReportService, pmdCrashReportingOptions } from './crash-report.service';
+
+// The handler is ngx-utils' (shared with tt-budget and client-time): it sees
+// what Angular catches itself and, through the window's global listeners, an
+// uncaught throw from Phaser's loop or a fire-and-forget promise nobody gave
+// a `.catch`, and reports each through `captureUnhandled`.
+export { CrashReportingErrorHandler } from '@singularity/ngx-utils';
 
 /**
- * Angular's `ErrorHandler`, forwarding to the tracker. It sees what Angular
- * catches itself (a template or effect that throws) and, through
- * `provideBrowserGlobalErrorListeners`, the window's `error` and
- * `unhandledrejection` events — an uncaught throw from Phaser's loop, or a
- * fire-and-forget promise nobody gave a `.catch`. Before this, a rejected
- * save write was a console line at most.
- *
- * Never throws: an error handler that fails would take the next error with
- * it, and the game keeps running either way.
+ * The global listeners, the handler they report to, the game's options
+ * (`pmdCrashReportingOptions`), and the game's `CrashReportService` in place
+ * of the shared one, so everything reports through one instance: one dedupe,
+ * one session bound, one SDK.
  */
-@Injectable()
-export class CrashReportingErrorHandler implements ErrorHandler {
-    private readonly crashReports = inject(CrashReportService);
-
-    handleError(error: unknown): void {
-        try {
-            this.crashReports.captureUnhandled(error);
-        } catch (failure) {
-            console.error('ERROR', error, failure);
-        }
-    }
-}
-
-/** The global listeners plus the handler they report to. */
 export function provideCrashReporting(): EnvironmentProviders {
     return makeEnvironmentProviders([
-        provideBrowserGlobalErrorListeners(),
-        { provide: ErrorHandler, useClass: CrashReportingErrorHandler },
+        provideSharedCrashReporting(pmdCrashReportingOptions),
+        { provide: SharedCrashReportService, useExisting: CrashReportService },
     ]);
 }

@@ -1127,8 +1127,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through
   `CrashReportingErrorHandler`. In the production build it goes to the
-  `pmd-online` Sentry project, ERRORS ONLY for the free tier. The SDK is
-  `@sentry/browser`, bundled as a lazy chunk (`sentry-sdk.ts`, fetched
+  `pmd-online` Sentry project, ERRORS ONLY for the free tier. The tracker
+  is ngx-utils' `CrashReportService` / `provideCrashReporting` (shared with
+  tt-budget and client-time since LIB-12); the game's `CrashReportService`
+  extends it with the save-closed path and connectivity breadcrumbs, and
+  `pmdCrashReportingOptions` is where its DSN, tunnel, release and
+  `BALANCE` bounds go in. A change to the SDK, the dedupe or feedback is a
+  `libs/ngx-utils` change. The SDK is
+  `@sentry/browser`, bundled as a lazy chunk (ngx-utils' `sentry-sdk.ts`, fetched
   from the game's own origin on the first report). It uploads through
   api-time's `/api/pmd/issues` tunnel (`environment.sentryTunnel`), not
   Sentry's ingest host, so an ad blocker stops neither (cea3cee5, #1569).
@@ -1336,6 +1342,20 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `ui-scale.config.spec.ts` locks HUD/dialog parity and sweeps every canvas
   sibling (a new one fails it until it magnifies); don't add a second
   scale, multiplier or floor without it going red.
+- The band under a portrait phone's canvas: `PmdBandSheetDirective`
+  (`shared/directives/band-sheet.directive.ts`) on an `ng-template`, keyed
+  on `TouchDeviceService.isPortraitTouch`. Nothing inside `.overlay-wrapper`
+  can reach below the ~200px canvas strip (it is transformed and
+  `overflow: hidden`), so the directive renders the template in place, or
+  into a CDK overlay pane where it docks itself (`position: fixed`, top =
+  `100vw / --pmd-game-aspect` + `--pmd-touch-shoulder-h`, so L / START / R
+  stay usable). It is not a dialog: no focus trap and nothing counted by
+  `hasOpenDialogs()`. Out there is screen space, so the sheet sets
+  `--ui-font-scale: max(1, var(--ui-magnification))`, and any token written
+  as `x / var(--ui-scale)` for design space (the strong focus ring's two)
+  has to be restated in real px. The hub's Tab menu and the main menu use
+  it (hub UI audit 2026-11-06). Rows there are 44px or more, text 14px or
+  more, and a sheet that covers the deck's B carries its own Back / Close.
 - Line boxes in screen space: `zoom` multiplies the *used* font size, and
   `line-height: normal` is re-resolved — and re-rounded to whole **device**
   pixels — at every used size, so pane text stops tracking the viewport.

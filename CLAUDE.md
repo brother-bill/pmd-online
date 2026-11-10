@@ -660,8 +660,14 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through
   `CrashReportingErrorHandler`. In the production build it goes to the
-  `pmd-online` Sentry project, ERRORS ONLY for the free tier. The SDK is
-  `@sentry/browser`, bundled as a lazy chunk (`sentry-sdk.ts`, fetched
+  `pmd-online` Sentry project, ERRORS ONLY for the free tier. The tracker
+  is ngx-utils' `CrashReportService` / `provideCrashReporting` (shared with
+  tt-budget and client-time since LIB-12); the game's `CrashReportService`
+  extends it with the save-closed path and connectivity breadcrumbs, and
+  `pmdCrashReportingOptions` is where its DSN, tunnel, release and
+  `BALANCE` bounds go in. A change to the SDK, the dedupe or feedback is a
+  `libs/ngx-utils` change. The SDK is
+  `@sentry/browser`, bundled as a lazy chunk (ngx-utils' `sentry-sdk.ts`, fetched
   from the game's own origin on the first report). It uploads through
   api-time's `/api/pmd/issues` tunnel (`environment.sentryTunnel`), not
   Sentry's ingest host, so an ad blocker stops neither (cea3cee5, #1569).
