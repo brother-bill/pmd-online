@@ -269,9 +269,11 @@ portrait up its right side, where the bottom-anchored card sat under it.
 The toolbar is one `aria-pressed` toggle, **Face in place**, at the right
 end of the strip above the bar, still a `libRovingToolbar` named "HUD view"
 (HUD focus mode's first group). Beside its word it draws the input that does
-the same thing, `app-input-glyph` (`shared/components/input-glyph/`): a **Z**
+the same thing, ngx-ui's `lib-game-glyph` (it was pmd's own `app-input-glyph`
+until audit LIB-04, 2026-11-10; PMD's look is in `styles.scss`): a **Z**
 key cap on a keyboard (C and R also work; `aria-keyshortcuts="Z C R"`), the
-pad's yellow **Y** once a pad is in use, nothing on touch. No conflicts:
+pad's own top face button once a pad is in use (Xbox's yellow **Y**,
+PlayStation's green △), nothing on touch. No conflicts:
 the floor's `dhud.*` keys are digits, M, P, L, J and F6; Y is the move
 wheel's up spoke only while the wheel is open. The glyph component is
 reusable for any control that wants its key drawn.

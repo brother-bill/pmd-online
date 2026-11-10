@@ -173,6 +173,8 @@ describe('page owners — one rule for PgUp/PgDn and LT/RT', () => {
                 {
                     provide: LibGamepadService,
                     useValue: {
+                        // The pad family a lib-game-glyph prints for.
+                        deviceFamily: signal('xbox'),
                         registerAction: () => undefined,
                         unregisterAction: () => undefined,
                         buttonEvents: () => new Subject(),

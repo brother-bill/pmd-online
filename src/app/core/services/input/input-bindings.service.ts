@@ -1,7 +1,25 @@
-import { Injectable, computed, signal } from '@angular/core';
+import {
+    DOCUMENT,
+    DestroyRef,
+    EnvironmentInjector,
+    Injectable,
+    computed,
+    createEnvironmentInjector,
+    inject,
+} from '@angular/core';
+import {
+    LibGamepadBindingsService,
+    provideLibGamepadBindings,
+    type LibGamepadActionMapping,
+    type LibGamepadBindingOverride,
+    type LibGamepadBindingsStorage,
+} from '@singularity/ngx-ui';
+import { isRecord } from '../../../shared/lib/util/is-record';
 import {
     ALL_INPUT_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
+    GLOBAL_ACTIONS,
+    INPUT_ACTION_GROUPS,
     eventToken,
     keyToken,
     unshiftedToken,
@@ -12,63 +30,165 @@ import type {
     InputBindingMap,
 } from '../../../shared/config/input-bindings.config';
 
-const STORAGE_KEY = 'pmd:input-bindings';
-const BINDINGS_VERSION = 1;
+/**
+ * Where a remap is saved. The key pmd-online always used, kept through the
+ * lib's storage option so bindings saved before the move to
+ * `LibGamepadBindingsService` survive it (`InputBindingsStorage`).
+ */
+export const INPUT_BINDINGS_STORAGE_KEY = 'pmd:input-bindings';
+
+/** Every action's shipped routes, in the lib's shape. */
+const LIB_DEFAULTS: Readonly<Record<string, LibGamepadActionMapping>> = Object.fromEntries(
+    ALL_INPUT_ACTIONS.map(action => [
+        action,
+        {
+            keyboard: [...DEFAULT_INPUT_BINDINGS[action].keys],
+            gamepad: { buttons: [...DEFAULT_INPUT_BINDINGS[action].buttons] },
+        },
+    ]),
+);
+
+/**
+ * The groups as the lib reads them: actions live together. A `global`
+ * action is live beside every surface, which the lib spells by listing it
+ * in each group (`findBindingConflict` reads `INPUT_ACTION_GROUPS` the same
+ * way).
+ */
+const LIB_GROUPS: readonly (readonly string[])[] = INPUT_ACTION_GROUPS.map(group => [
+    ...group.actions,
+    ...GLOBAL_ACTIONS.filter(action => !group.actions.includes(action)),
+]);
 
 function isStringArray(value: unknown): value is string[] {
     return Array.isArray(value) && value.every(v => typeof v === 'string');
 }
 
-function isButtonArray(value: unknown): value is number[] {
-    return Array.isArray(value) && value.every(v => Number.isInteger(v) && (v as number) >= 0);
-}
-
-interface StoredBindings {
-    v?: number;
-    /** Only the actions the player actually changed. */
-    actions?: Record<string, { keys?: string[]; buttons?: number[] }>;
+/**
+ * Upgrade a saved blob to the lib's shape on the way in. Until 2026-11-10
+ * pmd-online saved `{ v: 1, actions: { [id]: { keys, buttons } } }`; the lib
+ * saves `{ v: 1, actions: { [id]: { keyboard, gamepad: { buttons, stick } } } }`
+ * under the same version number, so the shape, not `v`, says which this is.
+ * Keys go through `keyToken` either way, so a hand-edited `'Shift+P'` and a
+ * stored `'shift+p'` are one binding. A field that is not wholly valid is
+ * left for the lib to drop (that side falls back to the shipped binding);
+ * a blob that does not parse is handed over as it is, and the lib keeps the
+ * defaults.
+ */
+export function upgradeStoredBindings(raw: string): string {
+    let stored: unknown;
+    try {
+        stored = JSON.parse(raw);
+    } catch {
+        return raw;
+    }
+    if (!isRecord(stored) || !isRecord(stored['actions'])) return raw;
+    const actions: Record<string, unknown> = {};
+    for (const [action, entry] of Object.entries(stored['actions'])) {
+        if (!isRecord(entry)) continue;
+        const legacy = 'keys' in entry || 'buttons' in entry;
+        const keys = legacy ? entry['keys'] : entry['keyboard'];
+        actions[action] = {
+            ...(keys !== undefined && { keyboard: isStringArray(keys) ? keys.map(keyToken) : keys }),
+            ...(legacy
+                ? entry['buttons'] !== undefined && { gamepad: { buttons: entry['buttons'], stick: [] } }
+                : entry['gamepad'] !== undefined && { gamepad: entry['gamepad'] }),
+        };
+    }
+    return JSON.stringify({ ...stored, actions });
 }
 
 /**
- * The player's key and pad-button bindings, persisted in localStorage and
- * shaped like `UiSettingsService`/`AudioSettingsService`: a versioned blob,
- * validation on read, and a try/catch that keeps defaults rather than a
- * broken game when storage is corrupt or blocked.
+ * `localStorage`, read through `upgradeStoredBindings`. Every call reaches
+ * for the window's storage afresh, and a throw (storage blocked) is the
+ * lib's to swallow: it keeps the defaults on a failed read and the remap
+ * session-only on a failed write.
+ */
+export class InputBindingsStorage implements LibGamepadBindingsStorage {
+    constructor(private readonly win: Window | null) {}
+
+    getItem(key: string): string | null {
+        const raw = this.storage()?.getItem(key) ?? null;
+        return raw === null ? null : upgradeStoredBindings(raw);
+    }
+
+    setItem(key: string, value: string): void {
+        this.storage()?.setItem(key, value);
+    }
+
+    private storage(): Storage | null {
+        return this.win?.localStorage ?? null;
+    }
+}
+
+/**
+ * The player's key and pad-button bindings: pmd-online's face over ngx-ui's
+ * `LibGamepadBindingsService`, which holds them, layers the player's
+ * overrides on the shipped map, validates what it reads back and saves
+ * only what changed (under `pmd:input-bindings`).
  *
  * This is the store call sites read INSTEAD of naming a key. It is a signal,
  * so a surface that registers pad actions re-registers when the player
  * remaps — the editor's `effect` does exactly that, which is why a remap
  * takes effect without reopening the screen.
  *
- * Overlap is allowed (two actions may share a key) and resolved by the ORDER
- * the caller passes to `actionFor`, so a surface decides its own precedence
- * instead of the map having to be globally unique.
+ * What stays here is what is pmd-online's own: key tokens with modifiers
+ * (`keyToken`, `eventToken`), and dispatch. Overlap is allowed (two actions
+ * may share a key) and resolved by the ORDER the caller passes to
+ * `actionFor`, so a surface decides its own precedence instead of the map
+ * having to be globally unique.
+ *
+ * The lib service is this one's own, in a child injector built with its
+ * configuration, so every TestBed and the app get the same store with no
+ * provider to remember. It runs with `syncCore: false`: pmd-online
+ * registers some of these action ids with `LibGamepadService` pad-only and
+ * reads their keys itself, so a remap must never push the whole mapping
+ * there. Read the bindings through this service, never by injecting
+ * `LibGamepadBindingsService` from the root (that one has no actions).
  */
 @Injectable({ providedIn: 'root' })
 export class InputBindingsService {
-    private readonly _bindings = signal<InputBindingMap>(DEFAULT_INPUT_BINDINGS);
-
-    /** Every action's current routes. Read this; never hard-code a key. */
-    readonly bindings = this._bindings.asReadonly();
-
-    /** True while any action differs from the shipped default. */
-    readonly customized = computed(() =>
-        ALL_INPUT_ACTIONS.some(action => {
-            const mine = this._bindings()[action];
-            const stock = DEFAULT_INPUT_BINDINGS[action];
-            return (
-                mine.keys.join('|') !== stock.keys.join('|') ||
-                mine.buttons.join('|') !== stock.buttons.join('|')
-            );
-        }),
-    );
+    private readonly lib: LibGamepadBindingsService;
 
     constructor() {
-        this.restore();
+        const win = inject(DOCUMENT).defaultView;
+        const injector = createEnvironmentInjector(
+            [
+                provideLibGamepadBindings({
+                    defaults: LIB_DEFAULTS,
+                    groups: LIB_GROUPS,
+                    storageKey: INPUT_BINDINGS_STORAGE_KEY,
+                    storage: new InputBindingsStorage(win),
+                    syncCore: false,
+                }),
+                LibGamepadBindingsService,
+            ],
+            inject(EnvironmentInjector),
+        );
+        inject(DestroyRef).onDestroy(() => injector.destroy());
+        this.lib = injector.get(LibGamepadBindingsService);
     }
 
+    /** Every action's current routes. Read this; never hard-code a key. */
+    readonly bindings = computed<InputBindingMap>(() => {
+        const mappings = this.lib.bindings();
+        const overrides = this.lib.overrides();
+        const map = {} as Record<InputAction, InputBinding>;
+        for (const action of ALL_INPUT_ACTIONS) {
+            const mapping = mappings.get(action);
+            // An untouched action keeps the shipped (frozen) object itself.
+            map[action] =
+                !overrides.has(action) || !mapping
+                    ? DEFAULT_INPUT_BINDINGS[action]
+                    : { keys: mapping.keyboard ?? [], buttons: mapping.gamepad?.buttons ?? [] };
+        }
+        return map;
+    });
+
+    /** True while any action differs from the shipped default. */
+    readonly customized = computed(() => this.lib.customized());
+
     binding(action: InputAction): InputBinding {
-        return this._bindings()[action] ?? DEFAULT_INPUT_BINDINGS[action];
+        return this.bindings()[action] ?? DEFAULT_INPUT_BINDINGS[action];
     }
 
     keysFor(action: InputAction): readonly string[] {
@@ -106,79 +226,22 @@ export class InputBindingsService {
     }
 
     /**
-     * Remap one action. Keys are normalized on the way in, so a caller may
-     * hand over `'Shift+P'`, `'shift+p'` or `' '` and the stored map is the
-     * same either way.
+     * Remap one action, replacing its keys, its buttons or both outright.
+     * Keys are normalized on the way in, so a caller may hand over
+     * `'Shift+P'`, `'shift+p'` or `' '` and the stored map is the same
+     * either way. No collision check: the Controls dialog refuses a clash
+     * (`findBindingConflict`) before it gets here.
      */
     setBinding(action: InputAction, patch: { keys?: readonly string[]; buttons?: readonly number[] }): void {
-        const current = this.binding(action);
-        const next: InputBinding = {
-            keys: (patch.keys ?? current.keys).map(keyToken),
-            buttons: [...(patch.buttons ?? current.buttons)],
+        const override: LibGamepadBindingOverride = {
+            ...(patch.keys && { keyboard: patch.keys.map(keyToken) }),
+            ...(patch.buttons && { gamepad: { buttons: [...patch.buttons], stick: [] } }),
         };
-        this._bindings.update(map => ({ ...map, [action]: next }));
-        this.persist();
+        this.lib.set(action, override);
     }
 
     /** Back to the shipped bindings — one action, or all of them. */
     reset(action?: InputAction): void {
-        if (action) {
-            this._bindings.update(map => ({ ...map, [action]: DEFAULT_INPUT_BINDINGS[action] }));
-        } else {
-            this._bindings.set(DEFAULT_INPUT_BINDINGS);
-        }
-        this.persist();
-    }
-
-    private restore(): void {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return;
-            const stored = JSON.parse(raw) as StoredBindings;
-            const next: Record<InputAction, InputBinding> = { ...DEFAULT_INPUT_BINDINGS };
-            for (const action of ALL_INPUT_ACTIONS) {
-                const entry = stored.actions?.[action];
-                if (!entry) continue;
-                // An unknown action id, or a field that is not wholly of the
-                // right type, falls back to the shipped binding rather than
-                // to the half of it that parsed: a hand-edited or
-                // half-written blob must never leave an operation with no
-                // route to it. An EMPTY array is different — that is a
-                // player deliberately unbinding, and it is kept.
-                const keys = isStringArray(entry.keys)
-                    ? entry.keys.map(keyToken)
-                    : DEFAULT_INPUT_BINDINGS[action].keys;
-                const buttons = isButtonArray(entry.buttons)
-                    ? entry.buttons
-                    : DEFAULT_INPUT_BINDINGS[action].buttons;
-                next[action] = { keys: [...keys], buttons: [...buttons] };
-            }
-            this._bindings.set(next);
-        } catch {
-            /* corrupted storage — keep defaults */
-        }
-    }
-
-    private persist(): void {
-        try {
-            const actions: StoredBindings['actions'] = {};
-            for (const action of ALL_INPUT_ACTIONS) {
-                const mine = this.binding(action);
-                const stock = DEFAULT_INPUT_BINDINGS[action];
-                if (
-                    mine.keys.join('|') === stock.keys.join('|') &&
-                    mine.buttons.join('|') === stock.buttons.join('|')
-                ) {
-                    continue;
-                }
-                actions[action] = { keys: [...mine.keys], buttons: [...mine.buttons] };
-            }
-            localStorage.setItem(
-                STORAGE_KEY,
-                JSON.stringify({ v: BINDINGS_VERSION, actions } satisfies StoredBindings),
-            );
-        } catch {
-            /* storage full/blocked — the remap stays session-only */
-        }
+        this.lib.reset(action);
     }
 }

@@ -13,6 +13,7 @@ import {
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
     LibGameButtonDirective,
+    LibGameGlyphComponent,
     LibGameScrollStripComponent,
     LibGamepadService,
     LibSoundFxService,
@@ -27,7 +28,7 @@ import {
 } from '../../../config/input-bindings.config';
 import { UI_SFX_VOLUME } from '../../../config/ui-sfx.config';
 import { acceptsTypedText } from '../../../lib/input/typed-text';
-import { InputGlyphComponent } from '../../input-glyph/input-glyph.component';
+import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 
 /** One tab: the value the dialog switches on, and what the strip prints. */
 export interface PmdTab<K extends string = string> {
@@ -185,7 +186,9 @@ const FOCUSABLE_SELECTOR = [
  * surface.
  */
 @Component({
-    imports: [LibGameButtonDirective, LibGameScrollStripComponent, InputGlyphComponent, NgTemplateOutlet],
+    imports: [LibGameButtonDirective, LibGameScrollStripComponent, LibGameGlyphComponent, NgTemplateOutlet],
+    // The glyph follows InputDeviceService (touch draws none), in a spec too.
+    providers: [provideInputGlyphDevice()],
     selector: 'app-pmd-tab-strip',
     standalone: true,
     exportAs: 'pmdTabStrip',
@@ -197,7 +200,7 @@ const FOCUSABLE_SELECTOR = [
              meaning "the second tab". -->
         <div class="row" [class.vertical]="vertical()">
             @if (cue()) {
-            <app-input-glyph class="cue" [keys]="prevKeys()" [buttons]="prevButtons()" />
+            <lib-game-glyph class="cue" decorative [keys]="prevKeys()" [buttons]="prevButtons()" />
             }
             @if (scrolls()) {
             <lib-game-scroll-strip
@@ -210,7 +213,7 @@ const FOCUSABLE_SELECTOR = [
             <ng-container [ngTemplateOutlet]="tablist" />
             }
             @if (cue()) {
-            <app-input-glyph class="cue" [keys]="nextKeys()" [buttons]="nextButtons()" />
+            <lib-game-glyph class="cue" decorative [keys]="nextKeys()" [buttons]="nextButtons()" />
             }
         </div>
         @if (cue()) {
@@ -441,7 +444,8 @@ const FOCUSABLE_SELECTOR = [
                the sentence AT hears is the sr-only line. */
             .cue {
                 align-self: center;
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                /* 0.85 of the strip's 12px (styles.scss's 0.85em). */
+                --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 12px * var(--ui-font-scale, 1)));
             }
 
             .sr-only {

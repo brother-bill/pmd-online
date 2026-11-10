@@ -1,6 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadHapticsService, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -499,6 +499,22 @@ describe('LakesideViewComponent — fishing feedback', () => {
         expect(el.querySelector('.result')?.textContent).toContain('Oran Berry');
         expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.landedIn.storage');
         expect(soundFx.play).toHaveBeenCalledWith('menuConfirm', expect.anything());
+    });
+
+    it('rumbles the pad through the shared haptics on the bite and the catch, and nowhere else', () => {
+        const { fixture } = render();
+        const rumble = vi.spyOn(TestBed.inject(LibGamepadHapticsService), 'rumble').mockReturnValue(true);
+        fishing.phase.set('bite');
+        fixture.detectChanges();
+        expect(rumble).toHaveBeenLastCalledWith({ strong: 0.6, weak: 0.4, durationMs: 200 });
+        fishing.phase.set('missed');
+        fixture.detectChanges();
+        expect(rumble).toHaveBeenCalledTimes(1);
+        fishing.lastCatch.set({ kind: 'junk', junkKind: 'berry', label: 'Oran Berry', landedIn: 'storage' });
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        expect(rumble).toHaveBeenLastCalledWith({ strong: 0.6, weak: 0.4, durationMs: 80 });
+        expect(rumble).toHaveBeenCalledTimes(2);
     });
 });
 

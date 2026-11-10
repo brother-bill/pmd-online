@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameGlyphComponent, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../../lib/dungeon/turn-system';
 import { FACE_IN_PLACE_BUTTON, FACE_IN_PLACE_KEYS } from '../../../config/dungeon.config';
-import { InputGlyphComponent } from '../../input-glyph/input-glyph.component';
 import { HudIconComponent } from './hud-icon.component';
+import { provideInputGlyphDevice } from '../../../../core/services/input/input-glyph-device';
 
 /**
  * The HUD toolbar's buttons. One since the owner's 2026-11-03 playtest:
@@ -31,7 +31,7 @@ export const FACE_GLYPH_BUTTONS: readonly number[] = [FACE_IN_PLACE_BUTTON];
  * The HUD toolbar (doc 69 §3 [E], ticket H7; trimmed 2026-11-03): the Face
  * in place toggle, on the right end of the strip above the bottom bar, with
  * the input that does the same thing drawn beside its word
- * (`app-input-glyph`: a Z key cap, or the pad's yellow Y, as the player's
+ * (ngx-ui's `lib-game-glyph`: a Z key cap, or the pad's yellow Y, as the player's
  * device changes).
  *
  * Still a `libRovingToolbar` named "HUD view", so HUD focus mode's first
@@ -46,7 +46,9 @@ export const FACE_GLYPH_BUTTONS: readonly number[] = [FACE_IN_PLACE_BUTTON];
     selector: 'app-dungeon-hud-toolbar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, InputGlyphComponent, HudIconComponent],
+    imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, LibGameGlyphComponent, HudIconComponent],
+    // The glyph follows InputDeviceService (touch draws none), in a spec too.
+    providers: [provideInputGlyphDevice()],
     template: `
         <div class="toolbar" libRovingToolbar [attr.aria-label]="t('dungeon.hud.toolbar.aria')">
             <button
@@ -64,7 +66,7 @@ export const FACE_GLYPH_BUTTONS: readonly number[] = [FACE_IN_PLACE_BUTTON];
                 (click)="press('face')">
                 <app-hud-icon class="glyph" name="face" />
                 <span class="label" aria-hidden="true">{{ t('dungeon.hud.toolbar.face_short') }}</span>
-                <app-input-glyph class="key" [keys]="glyphKeys" [buttons]="glyphButtons" />
+                <lib-game-glyph class="key" decorative [keys]="glyphKeys" [buttons]="glyphButtons" />
             </button>
         </div>
     `,
@@ -104,7 +106,8 @@ export const FACE_GLYPH_BUTTONS: readonly number[] = [FACE_IN_PLACE_BUTTON];
             }
 
             .key {
-                font-size: calc(12px * var(--ui-font-scale, 1));
+                /* 0.85 of 12px, the toolbar's word size (styles.scss's 0.85em). */
+                --lib-game-glyph-font-size: max(var(--ui-text-floor, 0px), calc(0.85 * 12px * var(--ui-font-scale, 1)));
             }
         `,
     ],

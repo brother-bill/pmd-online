@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { LibGamepadButton } from '@singularity/ngx-ui';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import {
     CAMP_3D_CAMERA_ACTIONS,
     DEFAULT_INPUT_BINDINGS,
@@ -11,7 +11,7 @@ import {
     WALK_ACTIONS,
     findBindingConflict,
 } from '../../../shared/config/input-bindings.config';
-import { InputBindingsService } from './input-bindings.service';
+import { INPUT_BINDINGS_STORAGE_KEY, InputBindingsService, upgradeStoredBindings } from './input-bindings.service';
 
 const STORAGE_KEY = 'pmd:input-bindings';
 
@@ -212,5 +212,78 @@ describe('InputBindingsService', () => {
         bindings.reset();
         expect(bindings.customized()).toBe(false);
         expect(freshService().customized()).toBe(false);
+    });
+});
+
+describe('InputBindingsService — on LibGamepadBindingsService (audit LIB-04)', () => {
+    beforeEach(() => localStorage.removeItem(STORAGE_KEY));
+    afterEach(() => localStorage.removeItem(STORAGE_KEY));
+
+    it('keeps the key every saved remap is under', () => {
+        expect(INPUT_BINDINGS_STORAGE_KEY).toBe(STORAGE_KEY);
+    });
+
+    it("reads a remap saved in pmd-online's own shape before the move, and saves it back in the lib's", () => {
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+                v: 1,
+                actions: {
+                    'home.confirm': { keys: ['Z'], buttons: [LibGamepadButton.B] },
+                    'home.undo': { keys: [], buttons: [LibGamepadButton.LT] },
+                },
+            }),
+        );
+        const bindings = freshService();
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual(['z']);
+        expect(bindings.buttonsFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual([LibGamepadButton.B]);
+        // A deliberate unbind survives the move.
+        expect(bindings.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual([]);
+        expect(bindings.buttonsFor(INPUT_ACTIONS.HOME_UNDO)).toEqual([LibGamepadButton.LT]);
+
+        bindings.setBinding(INPUT_ACTIONS.HOME_ROTATE, { keys: ['k'] });
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+        expect(stored.v).toBe(1);
+        expect(stored.actions['home.confirm']).toEqual({
+            keyboard: ['z'],
+            gamepad: { buttons: [LibGamepadButton.B], stick: [] },
+        });
+        // Only the side that differs from the shipped binding is kept.
+        expect(stored.actions['home.rotate']).toEqual({ keyboard: ['k'] });
+
+        const reloaded = freshService();
+        expect(reloaded.keysFor(INPUT_ACTIONS.HOME_CONFIRM)).toEqual(['z']);
+        expect(reloaded.keysFor(INPUT_ACTIONS.HOME_UNDO)).toEqual([]);
+        expect(reloaded.keysFor(INPUT_ACTIONS.HOME_ROTATE)).toEqual(['k']);
+    });
+
+    it('upgradeStoredBindings: the old shape to the new, keys normalized, the new shape left as it is', () => {
+        expect(JSON.parse(upgradeStoredBindings(JSON.stringify({ v: 1, actions: { a: { keys: ['Shift+P', ' '], buttons: [3] } } })))).toEqual({
+            v: 1,
+            actions: { a: { keyboard: ['shift+p', 'space'], gamepad: { buttons: [3], stick: [] } } },
+        });
+        expect(JSON.parse(upgradeStoredBindings(JSON.stringify({ v: 1, actions: { a: { buttons: [3] } } })))).toEqual({
+            v: 1,
+            actions: { a: { gamepad: { buttons: [3], stick: [] } } },
+        });
+        const current = { v: 1, actions: { a: { keyboard: ['k'], gamepad: { buttons: [1], stick: [] } } } };
+        expect(JSON.parse(upgradeStoredBindings(JSON.stringify(current)))).toEqual(current);
+        expect(upgradeStoredBindings('{not json')).toBe('{not json');
+    });
+
+    it('a remap never pushes its keys into a same-named LibGamepadService action', () => {
+        const bindings = freshService();
+        const gamepad = TestBed.inject(LibGamepadService);
+        // The Colosseum HUD's registration: pad buttons only, its keys are read in its own listener.
+        gamepad.registerAction(INPUT_ACTIONS.HOME_CONFIRM, { gamepad: { buttons: [LibGamepadButton.A] } });
+        bindings.setBinding(INPUT_ACTIONS.HOME_CONFIRM, { keys: ['k'], buttons: [LibGamepadButton.Y] });
+        bindings.reset();
+        expect(gamepad.bindings().get(INPUT_ACTIONS.HOME_CONFIRM)).toEqual({ gamepad: { buttons: [LibGamepadButton.A] } });
+    });
+
+    it('hands an untouched action the shipped binding itself', () => {
+        const bindings = freshService();
+        bindings.setBinding(INPUT_ACTIONS.HOME_ROTATE, { keys: ['k'] });
+        expect(bindings.binding(INPUT_ACTIONS.HOME_CONFIRM)).toBe(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.HOME_CONFIRM]);
     });
 });

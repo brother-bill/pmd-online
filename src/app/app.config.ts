@@ -24,6 +24,7 @@ import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
+import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
 
 export const appConfig: ApplicationConfig = {
     providers: [
@@ -69,6 +70,8 @@ export const appConfig: ApplicationConfig = {
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
         providePmdSoundFx(),
+        // Input glyphs follow the device the player actually used, touch included.
+        provideInputGlyphDevice(),
         // Fired, not awaited: the promise is deliberately NOT returned, so
         // bootstrap never waits on the build stamp for the LABEL. It reads
         // 'dev' until the file lands, or forever if it does not. (The

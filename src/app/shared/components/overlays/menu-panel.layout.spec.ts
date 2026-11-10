@@ -10,7 +10,7 @@ import { RANK_TIERS } from '../../config/rank.config';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
-import { inputGlyphView } from '../input-glyph/input-glyph.component';
+import { libGameGlyphForButton, libGameGlyphForKey, type LibGamepadDeviceFamily } from '@singularity/ngx-ui';
 import { APP_ROOT, uiFontAdvances } from '../../../../testing/ui-font-metrics';
 
 /**
@@ -37,7 +37,7 @@ const read = (path: string) => readFileSync(join(APP_ROOT, path), 'utf8');
 const PANEL = read('src/app/shared/components/overlays/pmd-menu-panel.scss');
 const RAIL = read('src/app/shared/components/cursor-list/pmd-cursor-rail.component.ts');
 const CUE = read('src/app/shared/components/cursor-list/pmd-page-cue.component.ts');
-const GLYPH = read('src/app/shared/components/input-glyph/input-glyph.component.ts');
+const LIB_GLYPH = read('../../libs/ngx-ui/src/lib/components/game/lib-game-glyph/lib-game-glyph.component.ts');
 const MENU = read(
     'src/app/shared/components/overlays/dungeon-hud-overlay/dungeon-ground-menu.component.ts',
 );
@@ -76,18 +76,25 @@ const rail = {
     // The exact box (not a min-width floor the icon could push past).
     chevron: number(RAIL, /\.chev\s*\{[^}]*[\s;{]width:\s*(?:max\()?calc\((\d+)px/, 'chevron width'),
     counterFont: number(RAIL, /\.counter\s*\{[^}]*font-size:\s*calc\((\d+)px/, 'counter font'),
-    // Through the phone text floor, which is 0 in design space, where this panel is.
-    cueFont: number(CUE, /\.cue\s*\{[^}]*font-size:\s*(?:max\(var\(--ui-text-floor, 0px\), )?calc\((\d+)px/, 'cue font'),
+    // The rail's size the cue's letter is a share of. Through the phone
+    // text floor, which is 0 in design space, where this panel is.
+    cueFont: number(CUE, /\.cue\s*\{[^}]*--lib-game-glyph-font-size:\s*max\(var\(--ui-text-floor, 0px\), calc\([\d.]+ \* (\d+)px/, 'cue font'),
 };
 
-/** The cue is the shared input glyph: its box, in em of the cue's font. */
+/**
+ * The cue is ngx-ui's `lib-game-glyph`: its box, in em of its letter, as
+ * PMD's tokens in styles.scss set it (the lib's own defaults are wider).
+ */
 const glyph = {
-    font: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*font-size:\s*(?:max\(var\(--ui-text-floor, 0px\), )?([\d.]+)em/, 'glyph font'),
-    minWidth: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*min-width:\s*([\d.]+)em/, 'glyph min width'),
-    padX: number(GLYPH, /\n\s*\.glyph\s*\{[^}]*padding:\s*0 ([\d.]+)em/, 'glyph padding'),
-    // The widest border any shape draws (border-box, so it is inside min-width).
-    border: number(GLYPH, /\.glyph\[data-shape='cap'\]\s*\{[^}]*border:\s*(\d+)px solid/, 'glyph border'),
+    font: number(CUE, /\.cue\s*\{[^}]*--lib-game-glyph-font-size:\s*max\(var\(--ui-text-floor, 0px\), calc\(([\d.]+) \*/, 'glyph font'),
+    minWidth: number(STYLES, /\n\.lib-game-glyph\s*\{[^}]*--lib-game-glyph-size:\s*([\d.]+)em/, 'glyph size'),
+    padX: number(STYLES, /\n\.lib-game-glyph\s*\{[^}]*--lib-game-glyph-padding-x:\s*([\d.]+)em/, 'glyph padding'),
+    // Border-box, so it is inside min-width.
+    border: number(STYLES, /\n\.lib-game-glyph\s*\{[^}]*--lib-game-glyph-border-width:\s*(\d+)px/, 'glyph border'),
 };
+
+/** Every family a pad cue may be drawn for: the widest print is the one that must fit. */
+const FAMILIES: readonly LibGamepadDeviceFamily[] = ['xbox', 'playstation', 'nintendo', 'generic'];
 
 /** A glyph the game font lacks, at the fallback face's widest (see header). */
 const FALLBACK_ADVANCE_EM = 1;
@@ -146,6 +153,13 @@ const MAX_BAG = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
 describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
     const fs = UI_DESIGN_FONT_SCALE;
 
+    it('measures the glyph box the lib draws from PMD’s tokens', () => {
+        expect(LIB_GLYPH).toContain('min-width: var(--lib-game-glyph-size, 2em)');
+        expect(LIB_GLYPH).toContain('padding: 0 var(--lib-game-glyph-padding-x, 0.5em)');
+        expect(LIB_GLYPH).toContain('border: var(--lib-game-glyph-border-width, 1px) solid');
+        expect(LIB_GLYPH).toContain('font-size: var(--lib-game-glyph-font-size, 0.875em)');
+    });
+
     it('is the ground menu’s stylesheet, so what is measured here is what ships', () => {
         expect(MENU).toContain("styleUrls: ['../pmd-menu-panel.scss']");
         // The bag's list sits in the panel's full inner width (no padding
@@ -188,11 +202,15 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
                 device.use(kind);
                 const bindings = TestBed.inject(InputBindingsService);
                 const cue = (action: (typeof INPUT_ACTIONS)['DIALOG_PAGE_PREV' | 'DIALOG_PAGE_NEXT']) => {
-                    const { label } = inputGlyphView(kind, bindings.keysFor(action), bindings.buttonsFor(action));
+                    const labels =
+                        kind === 'keyboard'
+                            ? [libGameGlyphForKey(bindings.keysFor(action)[0]).label]
+                            : FAMILIES.map(family => libGameGlyphForButton(bindings.buttonsFor(action)[0], family).label);
                     const em = rail.cueFont * fs * glyph.font;
                     return Math.max(
-                        glyph.minWidth * em,
-                        textWidth(label, em) + 2 * glyph.padX * em + 2 * glyph.border,
+                        ...labels.map(label =>
+                            Math.max(glyph.minWidth * em, textWidth(label, em) + 2 * glyph.padX * em + 2 * glyph.border),
+                        ),
                     );
                 };
                 const row =
