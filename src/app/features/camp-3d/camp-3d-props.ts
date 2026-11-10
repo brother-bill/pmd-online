@@ -212,6 +212,8 @@ export interface Camp3dPropsCounts {
     readonly sign: boolean;
     /** The sign takes the scene's light (and so the night), as every other prop does. */
     readonly signLit: boolean;
+    /** Yard-piece placeholders standing unlit (`MeshBasicMaterial`), which the night cannot darken: always 0. */
+    readonly unlitPieces: number;
     /** The house's placeholder is held out of the scene, waiting for its model. */
     readonly houseHeld: boolean;
     /** Ground pickups standing now. */
@@ -241,6 +243,11 @@ const PIECE_ALPHA_TEST = 0.5;
  * ground under its feet is, and only a little by the sun's side.
  */
 export const CARD_NORMAL_LIFT = 0.6;
+
+/** Is this mesh drawn at its picture's own brightness, whatever the light? */
+function isUnlit(mesh: THREE.Mesh): boolean {
+    return (mesh.material as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial === true;
+}
 
 /** Lean a standing card's normals up by `CARD_NORMAL_LIFT`, keeping them on its facing side. */
 export function liftCardNormals(geometry: THREE.BufferGeometry): void {
@@ -319,9 +326,15 @@ export class Camp3dProps {
                 this.fires.push(fire);
                 this.group.add(fire.group);
             }
-            const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive);
+            // Lit, as the sign, the pickups and the shipped models are: drawn
+            // at its picture's own brightness a placed piece stayed at noon
+            // all night (owner 2026-11-10, the wood stack).
+            const mesh = home3dPieceMesh(piece, home3dFurnitureArt(piece.sheet, piece.animated, options.sheets), textures, alive, { lit: true });
             if (flower) this.dressFlower(mesh, flower);
-            if (piece.kind === 'card' || piece.kind === 'turnaround') this.cards.push(mesh);
+            if (piece.kind === 'card' || piece.kind === 'turnaround') {
+                liftCardNormals(mesh.geometry);
+                this.cards.push(mesh);
+            }
             this.pieces.push(mesh);
             this.group.add(mesh);
             if (model) {
@@ -514,7 +527,8 @@ export class Camp3dProps {
             shadows: this.shadows?.count ?? 0,
             house: this.house !== null,
             sign: this.signMesh !== null,
-            signLit: !!this.signMesh && !(this.signMesh.material as THREE.Material & { isMeshBasicMaterial?: boolean }).isMeshBasicMaterial,
+            signLit: !!this.signMesh && !isUnlit(this.signMesh),
+            unlitPieces: this.pieces.filter(isUnlit).length,
             houseHeld: this.houseHeld(),
             pickups: this.pickups.size,
             models: this.models.size,
@@ -687,7 +701,7 @@ export class Camp3dProps {
      * see-through rule), so a faint flower is not cut away whole.
      */
     private dressFlower(mesh: THREE.Mesh, look: FlowerLook): void {
-        const material = mesh.material as THREE.MeshBasicMaterial;
+        const material = mesh.material as THREE.MeshLambertMaterial;
         material.color.set(look.tint);
         if (look.alpha < 1) {
             material.transparent = true;
