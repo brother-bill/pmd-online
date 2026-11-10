@@ -41,6 +41,20 @@
  * it is not evidence that the bucket carries the art. Default `--art cdn`
  * touches nothing.
  *
+ * Themed houses (#2474): `--art staged` serves the V2 pair as `accepted`
+ * does AND the sixteen hero houses from `docs/art/themed-house-2474/staging/
+ * objects/` with their 32 manifest entries (the same pre-publication preview,
+ * said so in the same places). `--starter <Species>` boots the host on that
+ * starter, so its house is that line's design; `--expect hero:<Species>`
+ * exits 2 unless the plot drew `House_Hero_<Species>_V1` with its night pair.
+ * `--visit <house id>` adds a visitor leg after the host's: the same page
+ * (still on its own starter) walks into a canned async home whose snapshot
+ * names that structure, shot at 12:00 and 23:00 — the visitor draws the
+ * host's design, never its own:
+ *
+ *   node scripts/capture-house-v2.cjs http://localhost:4374 docs/handoffs/hero-house/pikachu \
+ *       --art staged --starter Pikachu --expect hero:Pikachu --visit h1s02 --build-commit <sha>
+ *
  * Isolation: a fresh, non-persistent context (its own IndexedDB and storage),
  * `/api/**` answered 404 in the page so nothing reaches a backend, and the
  * save is written only through `__pmdTestApi` hooks the e2e suite already
@@ -63,6 +77,7 @@ const { PNG } = require(path.resolve(__dirname, '../../../node_modules/.pnpm/png
 const { bootToHub, DEFAULT_STARTER } = require(path.resolve(__dirname, '../../../libs/pmd-capture/dist/automation'));
 
 const ACCEPTED = path.resolve(__dirname, '../docs/art/house-redraw-2015/accepted');
+const HERO_STAGED = path.resolve(__dirname, '../docs/art/themed-house-2474/staging/objects');
 const CDN = 'https://assets.tahatime.com';
 
 function parseArgs(argv) {
@@ -79,14 +94,21 @@ const PREFIX = positional[1] || 'house-v2';
 const ART = flags.art || 'cdn';
 const EXPECT = flags.expect || null;
 const BUILD_COMMIT = flags['build-commit'] || null;
-if (!['cdn', 'accepted'].includes(ART)) throw new Error(`--art ${ART}: cdn or accepted`);
-if (EXPECT && !['v2', 'legacy'].includes(EXPECT)) throw new Error(`--expect ${EXPECT}: v2 or legacy`);
+const STARTER = flags.starter ? { nature: DEFAULT_STARTER.nature, species: flags.starter } : DEFAULT_STARTER;
+const VISIT = flags.visit || null;
+if (!['cdn', 'accepted', 'staged'].includes(ART)) throw new Error(`--art ${ART}: cdn, accepted or staged`);
+if (EXPECT && !['v2', 'legacy'].includes(EXPECT) && !/^hero:[A-Z][a-z]+$/.test(EXPECT)) {
+    throw new Error(`--expect ${EXPECT}: v2, legacy or hero:<Species>`);
+}
+if (VISIT && !/^(house|h1s(0[1-9]|1[0-6]))$/.test(VISIT)) throw new Error(`--visit ${VISIT}: house or h1s01-h1s16`);
+/** The hero house the run expects on its own plot, e.g. `House_Hero_Pikachu_V1`. */
+const EXPECT_HERO = EXPECT?.startsWith('hero:') ? `House_Hero_${EXPECT.slice(5)}_V1` : null;
 /** Every file name carries the art source when it is not the CDN's. */
-const TAG = ART === 'accepted' ? '-preview' : '';
+const TAG = ART === 'cdn' ? '' : '-preview';
 
 /** The save this run stands on — recorded verbatim in the provenance. */
 const FIXTURE = {
-    starter: DEFAULT_STARTER,
+    starter: STARTER,
     terrain: 'spring',
     homeTier: 1,
     yard: [['pot', 1, 1], ['sign', 4, 4], ['hedge', 1, 3]],
@@ -94,8 +116,8 @@ const FIXTURE = {
 };
 const VIEWPORT = { width: 1280, height: 960 };
 const HOURS = { noon: 12, night: 23 };
-/** The house's sprites: the V2 day/night sheets and the legacy painting alike. */
-const HOUSE = 'House_Normal';
+/** The house's sprites: the V2 and hero day/night sheets and the legacy painting alike. */
+const HOUSE = 'House_';
 
 const written = [];
 const sha256 = buf => crypto.createHash('sha256').update(buf).digest('hex');
@@ -373,7 +395,8 @@ async function cdnArt(page) {
             }
         }
         return result;
-    }, { cdn: CDN, keys: ['House_Normal_V2.None', 'House_Normal_V2.Night'] });
+    }, { cdn: CDN, keys: ['House_Normal_V2.None', 'House_Normal_V2.Night',
+        ...(EXPECT_HERO ? [`${EXPECT_HERO}.None`, `${EXPECT_HERO}.Night`] : [])] });
 }
 
 function acceptedHashes() {
@@ -386,24 +409,64 @@ function git(args) {
     try { return execFileSync('git', args, { cwd: path.resolve(__dirname, '..'), encoding: 'utf8' }).trim(); } catch { return null; }
 }
 
-/** `--art accepted`: the four V2 keys from the committed directory, the manifest plus the two entries. */
-async function routeAcceptedArt(context) {
-    const acceptance = JSON.parse(fs.readFileSync(path.join(ACCEPTED, 'acceptance.json'), 'utf8'));
-    await context.route(/\/objects\/House_Normal_V2\.(None|Night)\.(png|json)(\?.*)?$/, route => {
-        const name = /House_Normal_V2\.(None|Night)\.(png|json)/.exec(route.request().url())[0];
+/** Serve `dir/<name>` for every request whose URL matches `pattern` (group 0 is the file name). */
+async function routeFiles(context, pattern, dir) {
+    await context.route(new RegExp(`/objects/(${pattern.source})(\\?.*)?$`), route => {
+        const name = pattern.exec(route.request().url())[0];
         route.fulfill({
-            status: 200, body: fs.readFileSync(path.join(ACCEPTED, name)),
+            status: 200, body: fs.readFileSync(path.join(dir, name)),
             contentType: name.endsWith('.png') ? 'image/png' : 'application/json',
             headers: { 'access-control-allow-origin': '*' },
         });
     });
+}
+
+/**
+ * `--art accepted`: the four V2 keys from the committed directory, the
+ * manifest plus the two entries. `--art staged` adds the hero houses' 64
+ * staged files and 32 entries (#2474).
+ */
+async function routeAcceptedArt(context) {
+    const acceptance = JSON.parse(fs.readFileSync(path.join(ACCEPTED, 'acceptance.json'), 'utf8'));
+    const entries = [...acceptance.manifestEntries];
+    await routeFiles(context, /House_Normal_V2\.(None|Night)\.(png|json)/, ACCEPTED);
+    if (ART === 'staged') {
+        entries.push(...JSON.parse(fs.readFileSync(path.join(HERO_STAGED, 'manifest-entries.json'), 'utf8')));
+        await routeFiles(context, /House_Hero_[A-Za-z]+_V1\.(None|Night)\.(png|json)/, HERO_STAGED);
+    }
     await context.route(/\/objects\/manifest\.json(\?.*)?$/, async route => {
         const response = await route.fetch();
         const manifest = await response.json();
-        const keys = new Set(acceptance.manifestEntries.map(e => e.key));
-        manifest.sheets = [...manifest.sheets.filter(s => !keys.has(s.key)), ...acceptance.manifestEntries];
+        const keys = new Set(entries.map(e => e.key));
+        manifest.sheets = [...manifest.sheets.filter(s => !keys.has(s.key)), ...entries];
         route.fulfill({ response, json: manifest });
     });
+}
+
+/** The canned async home `--visit` walks into: a tier-1 host on the cliff, standing `house`. */
+const VISIT_USER = '4242';
+function visitResponse(house) {
+    const updatedAt = '2026-11-10T00:00:00.000Z';
+    return {
+        owner: { userId: Number(VISIT_USER), teamName: 'Hero Host', alias: 'Host #4242', aliasAvatar: 'Squirtle', leaderSpecies: 'Squirtle', rankTier: 1 },
+        layout: {
+            tier: 1, terrain: 'cliff', house,
+            rooms: [{ id: 'main', w: 8, h: 6, placed: [] }, { id: 'yard', w: 5, h: 5, placed: [] }],
+            residents: [], teamName: 'Hero Host', leaderSpecies: 'Squirtle', rankTier: 1,
+            visibility: 'public', updatedAt,
+        },
+        updatedAt,
+    };
+}
+
+/** Walk into the canned home through the scene, as `visitHome` probes do, and wait for its plot. */
+async function visitCanned(page) {
+    await page.waitForFunction(async user => {
+        const state = await window.__pmdTestApi.visitHome(`async:${user}`);
+        return state.status === 'ready';
+    }, VISIT_USER, { timeout: 60_000, polling: 1000 });
+    await waitForScene(page, 'PlotScene');
+    await page.waitForTimeout(2000); // COMMAND: the host's ground and house landing.
 }
 
 (async () => {
@@ -412,7 +475,10 @@ async function routeAcceptedArt(context) {
     // Non-persistent: its own IndexedDB and storage, gone with the context.
     const context = await browser.newContext({ baseURL: BASE, viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
     await context.route(/\/api\//, route => route.fulfill({ status: 404, body: '' }));
-    if (ART === 'accepted') await routeAcceptedArt(context);
+    if (ART !== 'cdn') await routeAcceptedArt(context);
+    if (VISIT) {
+        await context.route(new RegExp(`/api/pmd/homes/${VISIT_USER}(\\?.*)?$`), route => route.fulfill({ json: visitResponse(VISIT) }));
+    }
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', error => { pageErrors.push(error.message); console.warn('[pageerror]', error.message); });
@@ -426,7 +492,7 @@ async function routeAcceptedArt(context) {
         version: await context.request.get('/version.json').then(r => r.ok() ? r.json() : null).catch(() => null),
     };
 
-    await bootToHub(page);
+    await bootToHub(page, { starter: STARTER });
     const reducedMotion = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
     await page.evaluate(async ({ tier, terrain }) => {
         const api = window.__pmdTestApi;
@@ -510,9 +576,24 @@ async function routeAcceptedArt(context) {
     }
     contactSheet(out('night-phases-contact-sheet.png'), crops);
 
+    // ── Visitor leg (#2474): the host's structure, never this page's own ────
+    const visit = {};
+    if (VISIT) {
+        await setHour(page, HOURS.noon);
+        await visitCanned(page);
+        for (const [label, hour] of Object.entries(HOURS)) {
+            await setHour(page, hour);
+            await shoot(page, `visit-plot-${label}.png`, { hour, visiting: VISIT });
+            visit[label] = (await houseSprites(page)).map(s => s.texture);
+        }
+        await page.evaluate(() => window.__pmdTestApi.leaveHomeVisit());
+        await waitForScene(page, 'PlotScene');
+    }
+
     // ── Verdicts the handoff reads ──────────────────────────────────────────
     const plotHouse = (written.find(w => w.file.endsWith('plot-night.png'))?.house ?? []).map(s => s.texture);
     const drewV2 = plotHouse.includes('House_Normal_V2.None') && plotHouse.includes('House_Normal_V2.Night');
+    const drewHero = !!EXPECT_HERO && plotHouse.includes(`${EXPECT_HERO}.None`) && plotHouse.includes(`${EXPECT_HERO}.Night`);
     const flickerColumns = [...new Set(flickerTrace.flatMap(r => r.sprites.map(s => cellOf(s.frame)?.col)).filter(c => c !== undefined))];
     const nightTwinsMatch = flickerTrace.every(run => {
         const day = run.sprites.map(s => cellOf(s.frame)).find(c => c && !c.key.endsWith('.Night'));
@@ -521,6 +602,9 @@ async function routeAcceptedArt(context) {
     });
     const verdict = {
         drewV2,
+        drewHero,
+        starter: STARTER.species,
+        visit: VISIT ? { house: VISIT, drew: visit } : null,
         doorRows: Object.fromEntries(Object.entries(door).map(([k, v]) => [k, doorRows(v.trace ?? v)])),
         flickerColumnsSeen: flickerColumns.sort(),
         nightTwinsMatch,
@@ -535,9 +619,11 @@ async function routeAcceptedArt(context) {
         scriptTreeDirty: (git(['status', '--porcelain']) ?? '') !== '',
         startedAt, finishedAt: new Date().toISOString(),
         base: BASE, art: ART, expect: EXPECT,
-        artNote: ART === 'accepted'
-            ? 'PRE-PUBLICATION PREVIEW: V2 sheets and manifest entries served from docs/art/house-redraw-2015/accepted/ in this context only — not CDN evidence'
-            : 'CDN as served',
+        artNote: {
+            cdn: 'CDN as served',
+            accepted: 'PRE-PUBLICATION PREVIEW: V2 sheets and manifest entries served from docs/art/house-redraw-2015/accepted/ in this context only — not CDN evidence',
+            staged: 'PRE-PUBLICATION PREVIEW: V2 sheets from docs/art/house-redraw-2015/accepted/ and hero house sheets and entries from docs/art/themed-house-2474/staging/objects/ in this context only — not CDN evidence',
+        }[ART],
         build,
         browser: { name: 'chromium', version: browser.version(), swiftshader: true },
         viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion,
@@ -555,7 +641,7 @@ async function routeAcceptedArt(context) {
     console.log('wrote', provenanceFile);
     console.log('verdict', JSON.stringify(verdict));
     await browser.close();
-    if ((EXPECT === 'v2' && !drewV2) || (EXPECT === 'legacy' && drewV2)) {
+    if ((EXPECT === 'v2' && !drewV2) || (EXPECT === 'legacy' && drewV2) || (EXPECT_HERO && !drewHero)) {
         console.error(`--expect ${EXPECT}, but the plot drew: ${plotHouse.join(', ') || 'nothing'}`);
         process.exit(2);
     }

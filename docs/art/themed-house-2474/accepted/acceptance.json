@@ -1,0 +1,1936 @@
+{
+  "status": "OWNER_ACCEPTED_2026-11-10",
+  "ticket": 2474,
+  "decision": "Owner accepted the sixteen themed tier-1 exteriors (one per starter line) as the day art.",
+  "grid": {
+    "sheet": [
+      448,
+      336
+    ],
+    "frame": [
+      112,
+      112
+    ],
+    "rows": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "columns": 4,
+    "anchor": [
+      56,
+      112
+    ],
+    "origin": [
+      0.5,
+      1
+    ]
+  },
+  "method": {
+    "dayClosed": "the accepted PNG, byte for byte, in all four columns",
+    "dayOpen": "door-box opaque pixels -> interior [7, 24, 0] (as V2 open)",
+    "dayAjar": "door leaf narrowed toward its hinge by nearest-neighbor sampling of its own pixels; latch-side 3/16 interior",
+    "night": "V2 day->night color map exactly where V2 has the color, else the hue-keeping grade below (a * day + b * luma + tint); glass (closed runs of glass-like pixels inside a window box, per design threshold and colors) takes V2 flicker colors by column; revealed interior unchanged",
+    "v2Inputs": {
+      "House_Normal_V2.None.png": "51437ee0a3b721bafe7ea75ec159ffac65d229f90907d43222eb2fb531d9fabb",
+      "House_Normal_V2.Night.png": "789c8eb5967653fd75851b19bb5c7139bcc24297bd9138a03a125906117088b7"
+    },
+    "v2ColorPairs": 25,
+    "glassRamp": [
+      [
+        255,
+        212,
+        123
+      ],
+      [
+        252,
+        208,
+        121
+      ],
+      [
+        248,
+        204,
+        118
+      ],
+      [
+        245,
+        200,
+        116
+      ]
+    ],
+    "nightGrade": {
+      "a": 0.464779,
+      "b": 0.186602,
+      "tint": [
+        4.479556,
+        -0.01534,
+        35.681848
+      ],
+      "fitToV2": {
+        "meanWorstChannelError": 14.96,
+        "worst": 34
+      }
+    }
+  },
+  "cdnKeys": [
+    "objects/House_Hero_Bulbasaur_V1.None.png",
+    "objects/House_Hero_Bulbasaur_V1.None.json",
+    "objects/House_Hero_Bulbasaur_V1.Night.png",
+    "objects/House_Hero_Bulbasaur_V1.Night.json",
+    "objects/House_Hero_Charmander_V1.None.png",
+    "objects/House_Hero_Charmander_V1.None.json",
+    "objects/House_Hero_Charmander_V1.Night.png",
+    "objects/House_Hero_Charmander_V1.Night.json",
+    "objects/House_Hero_Squirtle_V1.None.png",
+    "objects/House_Hero_Squirtle_V1.None.json",
+    "objects/House_Hero_Squirtle_V1.Night.png",
+    "objects/House_Hero_Squirtle_V1.Night.json",
+    "objects/House_Hero_Pikachu_V1.None.png",
+    "objects/House_Hero_Pikachu_V1.None.json",
+    "objects/House_Hero_Pikachu_V1.Night.png",
+    "objects/House_Hero_Pikachu_V1.Night.json",
+    "objects/House_Hero_Chikorita_V1.None.png",
+    "objects/House_Hero_Chikorita_V1.None.json",
+    "objects/House_Hero_Chikorita_V1.Night.png",
+    "objects/House_Hero_Chikorita_V1.Night.json",
+    "objects/House_Hero_Cyndaquil_V1.None.png",
+    "objects/House_Hero_Cyndaquil_V1.None.json",
+    "objects/House_Hero_Cyndaquil_V1.Night.png",
+    "objects/House_Hero_Cyndaquil_V1.Night.json",
+    "objects/House_Hero_Totodile_V1.None.png",
+    "objects/House_Hero_Totodile_V1.None.json",
+    "objects/House_Hero_Totodile_V1.Night.png",
+    "objects/House_Hero_Totodile_V1.Night.json",
+    "objects/House_Hero_Treecko_V1.None.png",
+    "objects/House_Hero_Treecko_V1.None.json",
+    "objects/House_Hero_Treecko_V1.Night.png",
+    "objects/House_Hero_Treecko_V1.Night.json",
+    "objects/House_Hero_Torchic_V1.None.png",
+    "objects/House_Hero_Torchic_V1.None.json",
+    "objects/House_Hero_Torchic_V1.Night.png",
+    "objects/House_Hero_Torchic_V1.Night.json",
+    "objects/House_Hero_Mudkip_V1.None.png",
+    "objects/House_Hero_Mudkip_V1.None.json",
+    "objects/House_Hero_Mudkip_V1.Night.png",
+    "objects/House_Hero_Mudkip_V1.Night.json",
+    "objects/House_Hero_Turtwig_V1.None.png",
+    "objects/House_Hero_Turtwig_V1.None.json",
+    "objects/House_Hero_Turtwig_V1.Night.png",
+    "objects/House_Hero_Turtwig_V1.Night.json",
+    "objects/House_Hero_Chimchar_V1.None.png",
+    "objects/House_Hero_Chimchar_V1.None.json",
+    "objects/House_Hero_Chimchar_V1.Night.png",
+    "objects/House_Hero_Chimchar_V1.Night.json",
+    "objects/House_Hero_Piplup_V1.None.png",
+    "objects/House_Hero_Piplup_V1.None.json",
+    "objects/House_Hero_Piplup_V1.Night.png",
+    "objects/House_Hero_Piplup_V1.Night.json",
+    "objects/House_Hero_Shinx_V1.None.png",
+    "objects/House_Hero_Shinx_V1.None.json",
+    "objects/House_Hero_Shinx_V1.Night.png",
+    "objects/House_Hero_Shinx_V1.Night.json",
+    "objects/House_Hero_Riolu_V1.None.png",
+    "objects/House_Hero_Riolu_V1.None.json",
+    "objects/House_Hero_Riolu_V1.Night.png",
+    "objects/House_Hero_Riolu_V1.Night.json",
+    "objects/House_Hero_Phanpy_V1.None.png",
+    "objects/House_Hero_Phanpy_V1.None.json",
+    "objects/House_Hero_Phanpy_V1.Night.png",
+    "objects/House_Hero_Phanpy_V1.Night.json"
+  ],
+  "manifestEntries": [
+    {
+      "key": "House_Hero_Bulbasaur_V1.None",
+      "name": "House_Hero_Bulbasaur_V1",
+      "suffix": "None",
+      "image": "House_Hero_Bulbasaur_V1.None.png",
+      "json": "House_Hero_Bulbasaur_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Bulbasaur_V1.Night",
+      "name": "House_Hero_Bulbasaur_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Bulbasaur_V1.Night.png",
+      "json": "House_Hero_Bulbasaur_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Charmander_V1.None",
+      "name": "House_Hero_Charmander_V1",
+      "suffix": "None",
+      "image": "House_Hero_Charmander_V1.None.png",
+      "json": "House_Hero_Charmander_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Charmander_V1.Night",
+      "name": "House_Hero_Charmander_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Charmander_V1.Night.png",
+      "json": "House_Hero_Charmander_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Squirtle_V1.None",
+      "name": "House_Hero_Squirtle_V1",
+      "suffix": "None",
+      "image": "House_Hero_Squirtle_V1.None.png",
+      "json": "House_Hero_Squirtle_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Squirtle_V1.Night",
+      "name": "House_Hero_Squirtle_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Squirtle_V1.Night.png",
+      "json": "House_Hero_Squirtle_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Pikachu_V1.None",
+      "name": "House_Hero_Pikachu_V1",
+      "suffix": "None",
+      "image": "House_Hero_Pikachu_V1.None.png",
+      "json": "House_Hero_Pikachu_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Pikachu_V1.Night",
+      "name": "House_Hero_Pikachu_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Pikachu_V1.Night.png",
+      "json": "House_Hero_Pikachu_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Chikorita_V1.None",
+      "name": "House_Hero_Chikorita_V1",
+      "suffix": "None",
+      "image": "House_Hero_Chikorita_V1.None.png",
+      "json": "House_Hero_Chikorita_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Chikorita_V1.Night",
+      "name": "House_Hero_Chikorita_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Chikorita_V1.Night.png",
+      "json": "House_Hero_Chikorita_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Cyndaquil_V1.None",
+      "name": "House_Hero_Cyndaquil_V1",
+      "suffix": "None",
+      "image": "House_Hero_Cyndaquil_V1.None.png",
+      "json": "House_Hero_Cyndaquil_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Cyndaquil_V1.Night",
+      "name": "House_Hero_Cyndaquil_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Cyndaquil_V1.Night.png",
+      "json": "House_Hero_Cyndaquil_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Totodile_V1.None",
+      "name": "House_Hero_Totodile_V1",
+      "suffix": "None",
+      "image": "House_Hero_Totodile_V1.None.png",
+      "json": "House_Hero_Totodile_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Totodile_V1.Night",
+      "name": "House_Hero_Totodile_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Totodile_V1.Night.png",
+      "json": "House_Hero_Totodile_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Treecko_V1.None",
+      "name": "House_Hero_Treecko_V1",
+      "suffix": "None",
+      "image": "House_Hero_Treecko_V1.None.png",
+      "json": "House_Hero_Treecko_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Treecko_V1.Night",
+      "name": "House_Hero_Treecko_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Treecko_V1.Night.png",
+      "json": "House_Hero_Treecko_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Torchic_V1.None",
+      "name": "House_Hero_Torchic_V1",
+      "suffix": "None",
+      "image": "House_Hero_Torchic_V1.None.png",
+      "json": "House_Hero_Torchic_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Torchic_V1.Night",
+      "name": "House_Hero_Torchic_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Torchic_V1.Night.png",
+      "json": "House_Hero_Torchic_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Mudkip_V1.None",
+      "name": "House_Hero_Mudkip_V1",
+      "suffix": "None",
+      "image": "House_Hero_Mudkip_V1.None.png",
+      "json": "House_Hero_Mudkip_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Mudkip_V1.Night",
+      "name": "House_Hero_Mudkip_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Mudkip_V1.Night.png",
+      "json": "House_Hero_Mudkip_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Turtwig_V1.None",
+      "name": "House_Hero_Turtwig_V1",
+      "suffix": "None",
+      "image": "House_Hero_Turtwig_V1.None.png",
+      "json": "House_Hero_Turtwig_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Turtwig_V1.Night",
+      "name": "House_Hero_Turtwig_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Turtwig_V1.Night.png",
+      "json": "House_Hero_Turtwig_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Chimchar_V1.None",
+      "name": "House_Hero_Chimchar_V1",
+      "suffix": "None",
+      "image": "House_Hero_Chimchar_V1.None.png",
+      "json": "House_Hero_Chimchar_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Chimchar_V1.Night",
+      "name": "House_Hero_Chimchar_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Chimchar_V1.Night.png",
+      "json": "House_Hero_Chimchar_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Piplup_V1.None",
+      "name": "House_Hero_Piplup_V1",
+      "suffix": "None",
+      "image": "House_Hero_Piplup_V1.None.png",
+      "json": "House_Hero_Piplup_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Piplup_V1.Night",
+      "name": "House_Hero_Piplup_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Piplup_V1.Night.png",
+      "json": "House_Hero_Piplup_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Shinx_V1.None",
+      "name": "House_Hero_Shinx_V1",
+      "suffix": "None",
+      "image": "House_Hero_Shinx_V1.None.png",
+      "json": "House_Hero_Shinx_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Shinx_V1.Night",
+      "name": "House_Hero_Shinx_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Shinx_V1.Night.png",
+      "json": "House_Hero_Shinx_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Riolu_V1.None",
+      "name": "House_Hero_Riolu_V1",
+      "suffix": "None",
+      "image": "House_Hero_Riolu_V1.None.png",
+      "json": "House_Hero_Riolu_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Riolu_V1.Night",
+      "name": "House_Hero_Riolu_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Riolu_V1.Night.png",
+      "json": "House_Hero_Riolu_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Phanpy_V1.None",
+      "name": "House_Hero_Phanpy_V1",
+      "suffix": "None",
+      "image": "House_Hero_Phanpy_V1.None.png",
+      "json": "House_Hero_Phanpy_V1.None.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    },
+    {
+      "key": "House_Hero_Phanpy_V1.Night",
+      "name": "House_Hero_Phanpy_V1",
+      "suffix": "Night",
+      "image": "House_Hero_Phanpy_V1.Night.png",
+      "json": "House_Hero_Phanpy_V1.Night.json",
+      "width": 448,
+      "height": 336,
+      "rows": 3,
+      "frames_per_row": 4,
+      "frame_width": 112,
+      "frame_height": 112,
+      "row_directions": [
+        "closed",
+        "ajar",
+        "open"
+      ],
+      "flip_hint": false,
+      "notes": [
+        "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+      ]
+    }
+  ],
+  "designs": {
+    "bulbasaur": {
+      "source": "bulbasaur.png",
+      "sourceSha256": "e9a447bfdd179dbe1cf0d22d4580798a1946e06195c9740a46b4caaf4ca233e6",
+      "sourceBytes": 9413,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6285,
+      "opaqueColors": 67,
+      "alphaBounds": [
+        9,
+        9,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 147,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 67,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Bulbasaur_V1.None": {
+          "png": "House_Hero_Bulbasaur_V1.None.png",
+          "pngSha256": "6c3e37744aecf7e400535121fb94c558ffc7745842f5ec903fbf94d62692ff3d",
+          "pngBytes": 29735,
+          "atlas": "House_Hero_Bulbasaur_V1.None.json",
+          "atlasSha256": "34b63695dca30fa933c0b41b5c54de0f51ed6b366fb67d82ed74eebcfc732e25",
+          "atlasBytes": 4620
+        },
+        "House_Hero_Bulbasaur_V1.Night": {
+          "png": "House_Hero_Bulbasaur_V1.Night.png",
+          "pngSha256": "c925a2193c058a54b69553a6389d7ced4b95a5a7502b0b626735ddc76b59af75",
+          "pngBytes": 29812,
+          "atlas": "House_Hero_Bulbasaur_V1.Night.json",
+          "atlasSha256": "1730b630aa50cabb45b89a4bbe5b4448891ce59a8bf27431c5aae36a4403077b",
+          "atlasBytes": 4633
+        }
+      }
+    },
+    "charmander": {
+      "source": "charmander.png",
+      "sourceSha256": "6f995af05d59b6b0cee36e0dbf961a5297787bd95a4cf338058a01ab1d3e0997",
+      "sourceBytes": 8666,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6222,
+      "opaqueColors": 71,
+      "alphaBounds": [
+        9,
+        9,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 147,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 71,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Charmander_V1.None": {
+          "png": "House_Hero_Charmander_V1.None.png",
+          "pngSha256": "6907b0de509b5765c08cf69854f9ebf98154161e5ccda1449355c37cb11842b3",
+          "pngBytes": 27102,
+          "atlas": "House_Hero_Charmander_V1.None.json",
+          "atlasSha256": "0bdc4d194a651f75a18bb00ea61f3a26e2b898e85f04b17b8bec0bb731f1d726",
+          "atlasBytes": 4633
+        },
+        "House_Hero_Charmander_V1.Night": {
+          "png": "House_Hero_Charmander_V1.Night.png",
+          "pngSha256": "4c846ae7dfe3200c3f60165813c04d72de160e9133187154918fb72e6b527f18",
+          "pngBytes": 27059,
+          "atlas": "House_Hero_Charmander_V1.Night.json",
+          "atlasSha256": "8ea68e2e4c419cccdfed5f9214092432d5a2f033e7651caa81b5e451f7cd8ff3",
+          "atlasBytes": 4646
+        }
+      }
+    },
+    "squirtle": {
+      "source": "squirtle.png",
+      "sourceSha256": "e171f12216b85e1dbf29d3d532db26cd286d044014cb88fff9c2291614b369b1",
+      "sourceBytes": 6156,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6021,
+      "opaqueColors": 46,
+      "alphaBounds": [
+        9,
+        30,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ],
+        "glass_max_luma": 45
+      },
+      "glassPixels": 105,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 46,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Squirtle_V1.None": {
+          "png": "House_Hero_Squirtle_V1.None.png",
+          "pngSha256": "ef95108497d09f828e2201df9deae91ff9fcc09275e7715db317489342056b4c",
+          "pngBytes": 19108,
+          "atlas": "House_Hero_Squirtle_V1.None.json",
+          "atlasSha256": "8edd8ad9d665b35598d3720af15df2175a778520c1e8081edc7f2fa1d8138bf5",
+          "atlasBytes": 4607
+        },
+        "House_Hero_Squirtle_V1.Night": {
+          "png": "House_Hero_Squirtle_V1.Night.png",
+          "pngSha256": "aecc19020c2e16e109b67a109558b09806afee403a2ba13b54e0ad337e071385",
+          "pngBytes": 20908,
+          "atlas": "House_Hero_Squirtle_V1.Night.json",
+          "atlasSha256": "b89b5d19deb89c938570a2ed95b2ac6187459875d4961da5b0a8f76991c5fd89",
+          "atlasBytes": 4620
+        }
+      }
+    },
+    "pikachu": {
+      "source": "pikachu.png",
+      "sourceSha256": "a9519bb985490c0a149896705c7caf5d80eda472a1890c9be68b80539e019d39",
+      "sourceBytes": 5835,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6805,
+      "opaqueColors": 27,
+      "alphaBounds": [
+        9,
+        16,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 147,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 27,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Pikachu_V1.None": {
+          "png": "House_Hero_Pikachu_V1.None.png",
+          "pngSha256": "766064bd643d44744e001b19cdb2f9fa56e191b0ab9f174c01790c04e07f26d3",
+          "pngBytes": 18677,
+          "atlas": "House_Hero_Pikachu_V1.None.json",
+          "atlasSha256": "3c19e12bea87c73a70b71478aab7f4d769a2e76bf2191d28e9776eb8bc68b17c",
+          "atlasBytes": 4594
+        },
+        "House_Hero_Pikachu_V1.Night": {
+          "png": "House_Hero_Pikachu_V1.Night.png",
+          "pngSha256": "9d33d0c02802fbc5d9167f94bd462c317a7b0ab07f5864ded6a7a246632e5dea",
+          "pngBytes": 19409,
+          "atlas": "House_Hero_Pikachu_V1.Night.json",
+          "atlasSha256": "621fe6cb35a559e7485c502f4915f2ce242f7da0fbba9c2e9d29dfbe3a8a5467",
+          "atlasBytes": 4607
+        }
+      }
+    },
+    "chikorita": {
+      "source": "chikorita.png",
+      "sourceSha256": "c7bde11f710ffa8e2117560099774cbab8697ff12cfe5026bfda16e4a36357dc",
+      "sourceBytes": 6316,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6283,
+      "opaqueColors": 34,
+      "alphaBounds": [
+        9,
+        9,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 115,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 34,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Chikorita_V1.None": {
+          "png": "House_Hero_Chikorita_V1.None.png",
+          "pngSha256": "9dd51c27556f0db319c4e343b36dc43a84a7851e459f9c2b4e36b03cb71d12cb",
+          "pngBytes": 19338,
+          "atlas": "House_Hero_Chikorita_V1.None.json",
+          "atlasSha256": "9dc997d3fe9d83771558858ddaa96c479e716fecab69d399450b804953892fd1",
+          "atlasBytes": 4620
+        },
+        "House_Hero_Chikorita_V1.Night": {
+          "png": "House_Hero_Chikorita_V1.Night.png",
+          "pngSha256": "69c0a48442b2932f0d5812441721bb3bc587a6b16590ab78cd498e67fd065b40",
+          "pngBytes": 20532,
+          "atlas": "House_Hero_Chikorita_V1.Night.json",
+          "atlasSha256": "5dd4b2a8bc85bee84ca383162a063adb6629131aae007621acb80f776250fa24",
+          "atlasBytes": 4633
+        }
+      }
+    },
+    "cyndaquil": {
+      "source": "cyndaquil.png",
+      "sourceSha256": "8f20212f59ab825268df7b1ad7b5cae11b8e1d483f6fba5f81f8a4d2d43c74d4",
+      "sourceBytes": 6864,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6322,
+      "opaqueColors": 58,
+      "alphaBounds": [
+        9,
+        12,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 147,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 58,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Cyndaquil_V1.None": {
+          "png": "House_Hero_Cyndaquil_V1.None.png",
+          "pngSha256": "a9dc50129a607e08ee6326364b90f19863b8ce2f0bd4c3c30b1ea65d2e0acaa9",
+          "pngBytes": 21068,
+          "atlas": "House_Hero_Cyndaquil_V1.None.json",
+          "atlasSha256": "ed51be11226aa6741dab7214a626d272e05b8f642b8fe37fd81f52428ca77abe",
+          "atlasBytes": 4620
+        },
+        "House_Hero_Cyndaquil_V1.Night": {
+          "png": "House_Hero_Cyndaquil_V1.Night.png",
+          "pngSha256": "6bb8427b4b146b883c153e0b380de06ea3d9327a83edebc43dae919ea49e9d7c",
+          "pngBytes": 21493,
+          "atlas": "House_Hero_Cyndaquil_V1.Night.json",
+          "atlasSha256": "d30a28ed4f60677db819e24ad178f5c8630c155ab3718001a56a97c1578260c8",
+          "atlasBytes": 4633
+        }
+      }
+    },
+    "totodile": {
+      "source": "totodile.png",
+      "sourceSha256": "303be9893a70b5da415efe47801dcbab83ae27fa7a265bc4d69ef4720c3dd820",
+      "sourceBytes": 6076,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6213,
+      "opaqueColors": 43,
+      "alphaBounds": [
+        9,
+        18,
+        103,
+        110
+      ],
+      "transparentRowsBelowContact": 2,
+      "masks": {
+        "door": [
+          48,
+          86,
+          64,
+          109
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            77,
+            35,
+            94
+          ],
+          [
+            77,
+            77,
+            95,
+            94
+          ]
+        ]
+      },
+      "glassPixels": 164,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 43,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Totodile_V1.None": {
+          "png": "House_Hero_Totodile_V1.None.png",
+          "pngSha256": "9f2ead2130ef4ce04f72553da32f3c55104684239868f6c69ff0c94b8bfb9773",
+          "pngBytes": 18819,
+          "atlas": "House_Hero_Totodile_V1.None.json",
+          "atlasSha256": "be52acae6cd65e4536a2e5356bbd04a9bf3940c64f0517cf1c7f0c30f1fdc4a1",
+          "atlasBytes": 4607
+        },
+        "House_Hero_Totodile_V1.Night": {
+          "png": "House_Hero_Totodile_V1.Night.png",
+          "pngSha256": "b4686c469e5a9d9b16c79be816c611e45f8a78ee7b960ba4c57819d17233c9c1",
+          "pngBytes": 19431,
+          "atlas": "House_Hero_Totodile_V1.Night.json",
+          "atlasSha256": "88aa75f1f5221ee6199256ac32c9f31763003e48ab5d5ff540526a25c13db5a8",
+          "atlasBytes": 4620
+        }
+      }
+    },
+    "treecko": {
+      "source": "treecko.png",
+      "sourceSha256": "986cc4e81b9fd2d65d754445b374fedc060f197710646e1eec12b5ed5499631a",
+      "sourceBytes": 5297,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6273,
+      "opaqueColors": 22,
+      "alphaBounds": [
+        9,
+        9,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 147,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 22,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Treecko_V1.None": {
+          "png": "House_Hero_Treecko_V1.None.png",
+          "pngSha256": "4cba8ca6674bdc61651843c2730a42aac8587cd8ce891f0447227ad3d5caeca3",
+          "pngBytes": 17145,
+          "atlas": "House_Hero_Treecko_V1.None.json",
+          "atlasSha256": "53359e5e532713d44767a8bedfbf4996056c24ee1c87b2284416f502060c03af",
+          "atlasBytes": 4594
+        },
+        "House_Hero_Treecko_V1.Night": {
+          "png": "House_Hero_Treecko_V1.Night.png",
+          "pngSha256": "c5445f3d9c12ae8cb97b9974e853727c60b641025e17710ce6a8bfb4cca0f29a",
+          "pngBytes": 17837,
+          "atlas": "House_Hero_Treecko_V1.Night.json",
+          "atlasSha256": "825c66791f59027cd4abe5fc6bfd4425ddcb8605b56219096109e480b77776cb",
+          "atlasBytes": 4607
+        }
+      }
+    },
+    "torchic": {
+      "source": "torchic.png",
+      "sourceSha256": "e4dc0a7e7445d891d205811b6997236f43375643cbe125993a626f9bd206c58a",
+      "sourceBytes": 8984,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6279,
+      "opaqueColors": 77,
+      "alphaBounds": [
+        9,
+        11,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ],
+        "glass_colors": [
+          [
+            46,
+            48,
+            54
+          ],
+          [
+            59,
+            64,
+            65
+          ]
+        ]
+      },
+      "glassPixels": 97,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 77,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Torchic_V1.None": {
+          "png": "House_Hero_Torchic_V1.None.png",
+          "pngSha256": "04a5032d6007088e133cbbec89acf5676453dd1a7a7d1b636e080a97a922e436",
+          "pngBytes": 28178,
+          "atlas": "House_Hero_Torchic_V1.None.json",
+          "atlasSha256": "c1d0e342aa2ca8c0a4dc0068846dad8a02a65ddac22a909774022d46d54effd9",
+          "atlasBytes": 4594
+        },
+        "House_Hero_Torchic_V1.Night": {
+          "png": "House_Hero_Torchic_V1.Night.png",
+          "pngSha256": "cc4923fed8322b8bc0a6d167253688d810bdbfdec2c2fb5f9f8649b0cfadfa14",
+          "pngBytes": 28641,
+          "atlas": "House_Hero_Torchic_V1.Night.json",
+          "atlasSha256": "2a31f64ba05f92f45ebc17b32c5985ed9d2b173a63402a65e92d6843e4e9ea09",
+          "atlasBytes": 4607
+        }
+      }
+    },
+    "mudkip": {
+      "source": "mudkip.png",
+      "sourceSha256": "bed5e24145aa3aa62b2262b5761335a565f4513500e771a03821186196720052",
+      "sourceBytes": 5626,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6113,
+      "opaqueColors": 41,
+      "alphaBounds": [
+        9,
+        20,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 147,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 41,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Mudkip_V1.None": {
+          "png": "House_Hero_Mudkip_V1.None.png",
+          "pngSha256": "d8f7aaaa6746e10651f5eedd19e6b64d16b2eb43026cae37d0516341a7229532",
+          "pngBytes": 17731,
+          "atlas": "House_Hero_Mudkip_V1.None.json",
+          "atlasSha256": "5e03a9f66bebd01652e60aec9e9ef6847ff856aa72e3856f7c6b98f8565fd76e",
+          "atlasBytes": 4581
+        },
+        "House_Hero_Mudkip_V1.Night": {
+          "png": "House_Hero_Mudkip_V1.Night.png",
+          "pngSha256": "90832d64088de44fbe978dd62af0f7730edea5b9088a3203af63e50a80b7515b",
+          "pngBytes": 18190,
+          "atlas": "House_Hero_Mudkip_V1.Night.json",
+          "atlasSha256": "6b6d830bb76dce86a035663855a892af270d00aefed435dd8bd038b823a53fc5",
+          "atlasBytes": 4594
+        }
+      }
+    },
+    "turtwig": {
+      "source": "turtwig.png",
+      "sourceSha256": "62c3e9938dad6c4d818a88470d9dc3beedff28516a33799ac8fe2fcb4c929083",
+      "sourceBytes": 7693,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6286,
+      "opaqueColors": 43,
+      "alphaBounds": [
+        9,
+        9,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 151,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 43,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Turtwig_V1.None": {
+          "png": "House_Hero_Turtwig_V1.None.png",
+          "pngSha256": "1ccaa48309e912ec82240ccf4f49b66730f6bc13f7725bc45c134b3d51950cbe",
+          "pngBytes": 23506,
+          "atlas": "House_Hero_Turtwig_V1.None.json",
+          "atlasSha256": "784e6255f22c90241b6079755dc5d33735048e91d55d959dd72b18ff65cfe928",
+          "atlasBytes": 4594
+        },
+        "House_Hero_Turtwig_V1.Night": {
+          "png": "House_Hero_Turtwig_V1.Night.png",
+          "pngSha256": "c72ef9bdfb22af4a039e31728ffd191e8df7ce1787d0ac4a5b1b250b4b06dff1",
+          "pngBytes": 24122,
+          "atlas": "House_Hero_Turtwig_V1.Night.json",
+          "atlasSha256": "6d3aa9560e4c1b1f2d108fc950fa37d567b275d68b71c5b9af1dc1d32ca8baad",
+          "atlasBytes": 4607
+        }
+      }
+    },
+    "chimchar": {
+      "source": "chimchar.png",
+      "sourceSha256": "af36e9b3e6ff12beecb4aebe23012d9f355ec99cc77a6218259f0bf2e2faca42",
+      "sourceBytes": 4525,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6146,
+      "opaqueColors": 47,
+      "alphaBounds": [
+        9,
+        27,
+        103,
+        108
+      ],
+      "transparentRowsBelowContact": 4,
+      "masks": {
+        "door": [
+          48,
+          84,
+          64,
+          107
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            75,
+            35,
+            92
+          ],
+          [
+            77,
+            75,
+            95,
+            92
+          ]
+        ]
+      },
+      "glassPixels": 146,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 47,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Chimchar_V1.None": {
+          "png": "House_Hero_Chimchar_V1.None.png",
+          "pngSha256": "463c7b136039cbc01fe08759b4a7ddc04b7db5e5743595eff9ccd9277cdcea60",
+          "pngBytes": 14702,
+          "atlas": "House_Hero_Chimchar_V1.None.json",
+          "atlasSha256": "778a19b619f637787b2f11741920dbc41e4872b1c3106712d4561a0c7dd96401",
+          "atlasBytes": 4607
+        },
+        "House_Hero_Chimchar_V1.Night": {
+          "png": "House_Hero_Chimchar_V1.Night.png",
+          "pngSha256": "2b62070634a42ae694fa18b236eaf72fe32472a862186eae27b9d6baf89331c7",
+          "pngBytes": 15170,
+          "atlas": "House_Hero_Chimchar_V1.Night.json",
+          "atlasSha256": "c40f83c37dbe442fdc927005024063f28eaad9a422bbdc7d2ad222688f2db6cf",
+          "atlasBytes": 4620
+        }
+      }
+    },
+    "piplup": {
+      "source": "piplup.png",
+      "sourceSha256": "0dbe07f457da081ca4f805b4b30c5d696c4dee87b08f5d9b1b0bb7bfbbee851a",
+      "sourceBytes": 7244,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6248,
+      "opaqueColors": 93,
+      "alphaBounds": [
+        9,
+        15,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 147,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 93,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Piplup_V1.None": {
+          "png": "House_Hero_Piplup_V1.None.png",
+          "pngSha256": "b6d01798137467f72afece870fd5b2cbb2c9a42bbd41d413ab5b31081d6561ed",
+          "pngBytes": 22715,
+          "atlas": "House_Hero_Piplup_V1.None.json",
+          "atlasSha256": "971b645c797b00185d56183c9d7b510817a5bad69ef91c7db2efcc66ada439ea",
+          "atlasBytes": 4581
+        },
+        "House_Hero_Piplup_V1.Night": {
+          "png": "House_Hero_Piplup_V1.Night.png",
+          "pngSha256": "eb14e84b0720ea538cdcd35d2d8b7fc523db83a628b921103109d11fa691616b",
+          "pngBytes": 23419,
+          "atlas": "House_Hero_Piplup_V1.Night.json",
+          "atlasSha256": "270c96dec322795bde7fb69bcbbd8390b335023071946b738f356b658cfddf78",
+          "atlasBytes": 4594
+        }
+      }
+    },
+    "shinx": {
+      "source": "shinx.png",
+      "sourceSha256": "7abba1a169902141d62a409e976fda34441ed102a8fa3f6312b30aad26f22bc0",
+      "sourceBytes": 7486,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6340,
+      "opaqueColors": 52,
+      "alphaBounds": [
+        9,
+        8,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ],
+        "glass_max_luma": 20
+      },
+      "glassPixels": 47,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 52,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Shinx_V1.None": {
+          "png": "House_Hero_Shinx_V1.None.png",
+          "pngSha256": "172e7d81de7a2e9f5acce8799d3f77b6fb2dadb48c1b339596497c038ff9eb72",
+          "pngBytes": 23101,
+          "atlas": "House_Hero_Shinx_V1.None.json",
+          "atlasSha256": "9f881a41dfe8ec8a0a86f4157de900eee55700db1e355bb9ae444f77a1f3ffe7",
+          "atlasBytes": 4568
+        },
+        "House_Hero_Shinx_V1.Night": {
+          "png": "House_Hero_Shinx_V1.Night.png",
+          "pngSha256": "2c21e53490bbd2b3af96dbe4bcb603ff31ecf8471414e3a584bf67471e8b451e",
+          "pngBytes": 24252,
+          "atlas": "House_Hero_Shinx_V1.Night.json",
+          "atlasSha256": "0dd39b719d35b466b0a0b0affe8b1caf853b375583f097d0e126d1e58c2e8303",
+          "atlasBytes": 4581
+        }
+      }
+    },
+    "riolu": {
+      "source": "riolu.png",
+      "sourceSha256": "5155a3d4dfff880b5fd7ad090af155b3e025bf270a33d1cb027882ca3bf1a355",
+      "sourceBytes": 5142,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6613,
+      "opaqueColors": 24,
+      "alphaBounds": [
+        9,
+        13,
+        103,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ]
+      },
+      "glassPixels": 149,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 24,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Riolu_V1.None": {
+          "png": "House_Hero_Riolu_V1.None.png",
+          "pngSha256": "f91cb7e4e63bdfd954de3e89988a01a66c1d98c0fac700d26810ffb7e3a2829d",
+          "pngBytes": 16795,
+          "atlas": "House_Hero_Riolu_V1.None.json",
+          "atlasSha256": "29faf143e820ec2fb081c5d22d29ef28a653462f839ae7189da9ebfd30559c84",
+          "atlasBytes": 4568
+        },
+        "House_Hero_Riolu_V1.Night": {
+          "png": "House_Hero_Riolu_V1.Night.png",
+          "pngSha256": "4ca17b52630f84c95d5aaebb0cd13d97bdef47ad672ecd9a56aa0f0da04feb22",
+          "pngBytes": 17115,
+          "atlas": "House_Hero_Riolu_V1.Night.json",
+          "atlasSha256": "a5607fa3d54264015c296082edfadad209e8e332655345df346c59f9af5f92f8",
+          "atlasBytes": 4581
+        }
+      }
+    },
+    "phanpy": {
+      "source": "phanpy.png",
+      "sourceSha256": "db37fe40ae90b18ac4200425be7d6305169a8e91a79bcc80947e4a1726f8b813",
+      "sourceBytes": 8093,
+      "sourceMode": "RGBA8",
+      "partialAlpha": false,
+      "opaquePixels": 6824,
+      "opaqueColors": 74,
+      "alphaBounds": [
+        6,
+        30,
+        106,
+        111
+      ],
+      "transparentRowsBelowContact": 1,
+      "masks": {
+        "door": [
+          48,
+          88,
+          64,
+          110
+        ],
+        "hinge": "left",
+        "glass": [
+          [
+            19,
+            78,
+            35,
+            95
+          ],
+          [
+            77,
+            78,
+            95,
+            95
+          ]
+        ],
+        "glass_max_luma": 60
+      },
+      "glassPixels": 105,
+      "colorsSharedWithV2": 0,
+      "colorsGradedByFit": 74,
+      "checks": {
+        "dayColumnsIdenticalWithinEachRow": true,
+        "allCellAlphaIdenticalToClosedDay": true,
+        "dayDoorEditsInsideDoorBox": true,
+        "nightPhaseDifferencesInsideGlass": true,
+        "closedDayIsTheAcceptedPicture": true
+      },
+      "sheets": {
+        "House_Hero_Phanpy_V1.None": {
+          "png": "House_Hero_Phanpy_V1.None.png",
+          "pngSha256": "fb7350d3cf30bdd9f709afc16ec2afad6840493852a9a4b6ded757450850d59d",
+          "pngBytes": 27769,
+          "atlas": "House_Hero_Phanpy_V1.None.json",
+          "atlasSha256": "90c992b56fb280df6390d77d69c0f8e0ae320175d822263eab5259ad6f41add9",
+          "atlasBytes": 4581
+        },
+        "House_Hero_Phanpy_V1.Night": {
+          "png": "House_Hero_Phanpy_V1.Night.png",
+          "pngSha256": "348d382d474a889be1f623ee6c04485ef704551c243a961fb625b5328fe4ce85",
+          "pngBytes": 29612,
+          "atlas": "House_Hero_Phanpy_V1.Night.json",
+          "atlasSha256": "39a9b4c2f2239b9be730d34d528048b22904caa471b7b334599123cbf70f0757",
+          "atlasBytes": 4594
+        }
+      }
+    }
+  }
+}

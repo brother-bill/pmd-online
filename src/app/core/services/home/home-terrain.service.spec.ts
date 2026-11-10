@@ -130,8 +130,35 @@ describe('HomeTerrainService — the starter tent', () => {
         await service.load();
         expect(service.heroTent()).toBe('tent_charmander');
         expect(service.structureFor(0).id).toBe('tent_charmander');
-        // …and the deed still puts up the picked house.
+        // …and the deed puts up the Charmander line's house (#2474).
+        expect(service.structureFor(1).id).toBe('h1s02');
+    });
+
+    it('stands the hero\'s house from the deed on, whoever leads today and on every camp', async () => {
+        await service.load();
+        expect(service.heroTheme()).toBe('charmander');
+        for (const tier of [1, 2, 3, 4]) expect(service.structureFor(tier).id).toBe('h1s02');
+        for (const id of CAMP_IDS) {
+            await service.choose(id);
+            await service.load();
+            expect(service.terrain()).toBe(id);
+            expect(service.structureFor(1).id).toBe('h1s02');
+        }
+        // Choosing ground wrote the ground and nothing else.
+        expect(patches.every(patch => Object.keys(patch).join() === 'terrain')).toBe(true);
+    });
+
+    it('stands the plain house for a hero on no starter line, or no cast', async () => {
+        heroSpecies = 'Eevee';
+        await service.load();
+        expect(service.heroTheme()).toBeUndefined();
         expect(service.structureFor(1).id).toBe('house');
+        heroSpecies = null;
+        await service.load();
+        expect(service.structureFor(2).id).toBe('house');
+        castFails = true;
+        await service.load();
+        expect(service.structureFor(3).id).toBe('house');
     });
 
     it('a hero on no starter line gets the plain tent', async () => {

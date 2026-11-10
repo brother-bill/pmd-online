@@ -60,6 +60,7 @@ import {
     renderArtLedger,
     sortLedger,
     starterTentSheetRows,
+    heroHouseSheetRows,
 } from '../src/app/shared/lib/gallery/placeholder-art.ts';
 import type {
     FurnitureLedgerInput,
@@ -235,6 +236,21 @@ function scanStarterTentSheets(source: string): SheetLedgerInput[] {
     );
 }
 
+/**
+ * The hero houses (#2474), keyed off the same themes as the tents: the
+ * registry builds `House_Hero_<Species>_V1.None` from each, so the scan does
+ * too, and `placeholder-art.spec.ts` holds the two spellings equal.
+ */
+function scanHeroHouseSheets(source: string): SheetLedgerInput[] {
+    const block = source.match(/STARTER_HOME_FAMILIES = \{([\s\S]*?)\n\}/)?.[1];
+    if (!block) stale(`STARTER_HOME_FAMILIES not found in ${STARTER_HOME_SRC}`);
+    const themes = [...block.matchAll(/^\s+([a-z]+):\s*\[/gm)].map(m => m[1]);
+    if (themes.length < 16) stale(`only ${themes.length} starter themes in ${STARTER_HOME_SRC}`);
+    return heroHouseSheetRows(
+        themes.map(theme => `House_Hero_${theme[0].toUpperCase()}${theme.slice(1)}_V1.None`),
+    );
+}
+
 /** Keys the frozen `objects/` manifest lists. */
 function liveSheetKeys(): Set<string> {
     const manifest = JSON.parse(read(MANIFEST_FIXTURE)) as { sheets?: { key: string }[] };
@@ -301,6 +317,7 @@ const sheets = [
     ...scanSwatchSheets(read(SWATCH_SRC)),
     ...scanHomeStyleSheets(read(HOME_STYLE_SRC)),
     ...scanStarterTentSheets(read(STARTER_HOME_SRC)),
+    ...scanHeroHouseSheets(read(STARTER_HOME_SRC)),
     scanShadowSheet(read(DRAW_SRC)),
 ];
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/acceptance.json';
+import HERO_HOUSE_ENTRIES from '../../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';
 import { HOUSES, getHouse, houseForTier } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { sheetFrameName } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
@@ -50,8 +51,11 @@ const methods = PlotScene.prototype as unknown as {
     outdoorLightingReady(): Promise<void>;
 };
 
-/** The committed owner-accepted entries; any other key is a bare held-frame entry. */
-const ACCEPTED_ENTRIES = HOUSE_ACCEPTANCE.manifestEntries as SheetEntry[];
+/**
+ * The committed owner-accepted entries, the plain V2 pair's and the hero
+ * houses' staged ones (#2474); any other key is a bare held-frame entry.
+ */
+const ACCEPTED_ENTRIES = [...HOUSE_ACCEPTANCE.manifestEntries, ...HERO_HOUSE_ENTRIES] as SheetEntry[];
 const manifestEntry = (key: string): SheetEntry =>
     ACCEPTED_ENTRIES.find(entry => entry.key === key) ?? ({ key } as SheetEntry);
 const V2 = getHouse('house')!;
@@ -319,7 +323,7 @@ describe('plot lighting lifecycle', () => {
         const subject = {
             ...WALK_HELPERS,
             visits: { snapshot: vi.fn() }, editor: { rooms: vi.fn(), tier: vi.fn() },
-            terrains: { house: vi.fn(), heroTent: vi.fn(), def: vi.fn() },
+            terrains: { house: vi.fn(), heroTheme: vi.fn(), def: vi.fn() },
             sceneEffect: (callback: () => void) => { refresh = callback; return { destroy: vi.fn() }; },
             restageForTerrain: () => false,
             structure: houseForTier('house', 0), viewStructure: () => houseForTier('house', 1),

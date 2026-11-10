@@ -469,6 +469,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.home.room.*': one(['main', 'ext', EXTERIOR_ID]),
     // house-registry's starter tents, one per starter line.
     'story.home.house.tent_*.name': one(STARTER_HOME_THEMES),
+    // ...and its hero houses (#2474), one per starter line too.
+    'story.home.house.hero_*.name': one(STARTER_HOME_THEMES),
     // terrain-registry's HOME_ZONES build their keys from the zone slug; the
     // Friend Areas (doc 65) and the developer map preview name them.
     'story.home.terrain.*.name': one(HOME_ZONE_IDS),
