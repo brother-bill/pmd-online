@@ -5,9 +5,9 @@ import { AuthService as GeneratedAuthService, AuthProviderName as GeneratedProvi
 import type { AuthIdentity, UserPublic, GoogleSignInResponse } from '@singularity/contracts/angular';
 import { createBrowserPkce, takeBrowserVerifier, clearBrowserVerifier } from './browser-pkce';
 import type { AuthFlowResult, AuthProviderName, PendingLink } from '@singularity/contracts';
-// The shared redirect hook is not yet part of ngx-auth's public barrel.
-// Browser redirects use this local adapter; gameplay retains PMD's bearer session.
-import { AUTH_BROWSER_REDIRECT } from '../../../../../../../libs/ngx-auth/src/lib/auth-redirect.token';
+// Browser redirects leave through ngx-auth's shared hook (specs override it);
+// gameplay retains PMD's bearer session.
+import { AUTH_BROWSER_REDIRECT } from '@singularity/ngx-auth';
 import { environment } from '../../../../environments/environment';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 
