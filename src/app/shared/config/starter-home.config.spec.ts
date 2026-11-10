@@ -6,6 +6,7 @@ import {
     drawableHouse,
     getHouse,
     houseForTier,
+    isHeroHouse,
     isTentFamily,
     sanitizeHouseId,
     starterTentFor,
@@ -281,6 +282,9 @@ describe('house-registry — the accepted V2 house and its legacy painting', () 
             expect(row.visual).toBeUndefined();
             expect(drawableHouse(row, () => false)).toBe(row);
         }
-        for (const row of HOUSES.filter(candidate => candidate.id !== 'house')) expect(row.visual).toBeUndefined();
+        // Only the house and its sixteen hero designs (#2474, `hero-house.spec.ts`) carry authored sheets.
+        for (const row of HOUSES.filter(candidate => candidate.id !== 'house' && !isHeroHouse(candidate.id))) {
+            expect(row.visual).toBeUndefined();
+        }
     });
 });

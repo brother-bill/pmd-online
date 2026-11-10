@@ -12,8 +12,9 @@ import {
 import type { HomeSnapshot, HomeVisibility } from '../../../shared/lib/home/home-snapshot';
 import { EXTERIOR_ID, exteriorSize, roomsForTier, tentRoom } from '../../../shared/lib/home/placement';
 import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
-import { houseForTier, sanitizeHouseId, starterTentFor } from '../../../shared/config/house-registry';
-import type { StarterTentId } from '../../../shared/config/house-registry';
+import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/house-registry';
+import { starterHomeTheme } from '../../../shared/config/starter-home.config';
+import type { StarterHomeTheme } from '../../../shared/config/starter-home.config';
 import type { RoomLayout } from '../../../shared/lib/home/placement';
 import { HomeResidentsService } from './home-residents.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -98,19 +99,20 @@ export function modelHomeEntries(): HomeDirectoryEntry[] {
 }
 
 /**
- * The ORIGINAL hero's starter tent (ticket #1583, part 4) — the quiz
+ * The ORIGINAL hero's starter line (ticket #1583, part 4; #2474) — the quiz
  * starter's roster entry, followed through evolution — not whoever leads the
- * party today: the tent is the body the player woke up in, and a leader swap
- * does not move house. Undefined for a hero on no starter line, and for a
- * cast that cannot be read yet (pre-quiz, a solo roster) or at all: that is
- * the plain tent, never a failed read, because the camp still has to stand.
+ * party today: the tent and the house are the body the player woke up in,
+ * and a leader swap does not move house. Undefined for a hero on no starter
+ * line, and for a cast that cannot be read yet (pre-quiz, a solo roster) or
+ * at all: that is the plain tent and the plain house, never a failed read,
+ * because the camp still has to stand.
  *
  * One reader for the plot (`HomeTerrainService`) and the snapshot builder
- * below, so the tent a visitor walks up to is the one the host stands in.
+ * below, so the structure a visitor walks up to is the one the host stands in.
  */
-export async function heroStarterTent(story: Pick<StoryStateService, 'cast'>): Promise<StarterTentId | undefined> {
+export async function heroStarterTheme(story: Pick<StoryStateService, 'cast'>): Promise<StarterHomeTheme | undefined> {
     try {
-        return starterTentFor((await story.cast())?.original.hero.species);
+        return starterHomeTheme((await story.cast())?.original.hero.species);
     } catch {
         return undefined;
     }
@@ -154,9 +156,9 @@ export class HomeService {
         const tier = home.tier ?? 0;
         const shapes = roomsForTier(tier);
         const campsite = shapes.length === 0;
-        // Only a campsite stands a starter tent; from the deed on a tent of
-        // any kind is the plain house (`houseForTier`), so nothing is read.
-        const heroTent = campsite ? await heroStarterTent(this.story) : undefined;
+        // The hero's line themes the tent at tier 0 and the house from the
+        // deed on (`homeStructureFor`), so it is read at every tier.
+        const heroTheme = await heroStarterTheme(this.story);
 
         const saved = new Map<string, Record<string, unknown>>();
         for (const raw of growHomeRooms(tier, home.rooms)) {
@@ -180,11 +182,12 @@ export class HomeService {
             //
             // The structure is the one STANDING, resolved for the tier, not the
             // raw pick — so a tent-family id (ticket #1583, part 4) is what a
-            // visitor's `houseForTier` reads back as a themed tent at tier 0.
-            // It is the HOST's hero that picks it; the visitor's client only
-            // ever reads this id back.
+            // visitor's `houseForTier` reads back as a themed tent at tier 0,
+            // and a hero house's id (#2474) as that design from tier 1. It is
+            // the HOST's hero that picks it; the visitor's client only ever
+            // reads this id back, and an older one clamps it to the house.
             terrain: sanitizeBaseTerrain(home.terrain),
-            house: houseForTier(sanitizeHouseId(home.house), tier, heroTent).id,
+            house: homeStructureFor(sanitizeHouseId(home.house), tier, heroTheme).id,
             rooms,
             residents: residents.map(entry => ({
                 species: entry.species,

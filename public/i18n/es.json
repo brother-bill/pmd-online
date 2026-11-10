@@ -3642,6 +3642,54 @@
                 },
                 "tent_phanpy": {
                     "name": "Tienda de Phanpy"
+                },
+                "hero_bulbasaur": {
+                    "name": "Casa de Bulbasaur"
+                },
+                "hero_charmander": {
+                    "name": "Casa de Charmander"
+                },
+                "hero_squirtle": {
+                    "name": "Casa de Squirtle"
+                },
+                "hero_pikachu": {
+                    "name": "Casa de Pikachu"
+                },
+                "hero_chikorita": {
+                    "name": "Casa de Chikorita"
+                },
+                "hero_cyndaquil": {
+                    "name": "Casa de Cyndaquil"
+                },
+                "hero_totodile": {
+                    "name": "Casa de Totodile"
+                },
+                "hero_treecko": {
+                    "name": "Casa de Treecko"
+                },
+                "hero_torchic": {
+                    "name": "Casa de Torchic"
+                },
+                "hero_mudkip": {
+                    "name": "Casa de Mudkip"
+                },
+                "hero_turtwig": {
+                    "name": "Casa de Turtwig"
+                },
+                "hero_chimchar": {
+                    "name": "Casa de Chimchar"
+                },
+                "hero_piplup": {
+                    "name": "Casa de Piplup"
+                },
+                "hero_shinx": {
+                    "name": "Casa de Shinx"
+                },
+                "hero_riolu": {
+                    "name": "Casa de Riolu"
+                },
+                "hero_phanpy": {
+                    "name": "Casa de Phanpy"
                 }
             },
             "view3d": {

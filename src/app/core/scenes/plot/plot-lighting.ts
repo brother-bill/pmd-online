@@ -1,4 +1,5 @@
-import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
+import { HERO_HOUSE_CODES } from '../../../shared/config/house-registry';
+import type { HeroHouseId, HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
 import { STARTER_HOME_THEMES } from '../../../shared/config/starter-home.config';
 import { isHomeZone } from '../../../shared/config/terrain-registry';
 import type { HomeZoneId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
@@ -79,6 +80,17 @@ const STARTER_TENT_LIGHTING = Object.fromEntries(
     STARTER_HOME_THEMES.map(theme => [`tent_${theme}`, STARTER_TENT]),
 ) as Record<StarterTentId, StructureLighting>;
 
+/**
+ * The sixteen hero houses (#2474) are authored sheets on the plain V2
+ * house's grid, so `plotStructureTarget` never gives them window seeds (those
+ * address the legacy painting's pixels): a painted night pair carries its own
+ * openings, and day only gets the door pool at the shared door anchor.
+ */
+const HERO_HOUSE: StructureLighting = { width: 112, height: 112, openings: [], doorPool: true };
+const HERO_HOUSE_LIGHTING = Object.fromEntries(
+    STARTER_HOME_THEMES.map(theme => [`h1s${HERO_HOUSE_CODES[theme]}`, HERO_HOUSE]),
+) as Record<HeroHouseId, StructureLighting>;
+
 export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
     // The tent's bright fabric is not a dark window/door. No invented emission.
     tent: { width: 80, height: 80, openings: [], doorPool: false },
@@ -96,6 +108,7 @@ export const HOUSE_LIGHTING: Readonly<Record<HouseId, StructureLighting>> = {
     dome: { width: 112, height: 112, openings: [], doorPool: false },
     hut: { width: 128, height: 144, openings: [], doorPool: false },
     ...STARTER_TENT_LIGHTING,
+    ...HERO_HOUSE_LIGHTING,
 };
 
 /** The caller passes the actual houseForTier selection and the actual sprite.

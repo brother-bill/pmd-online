@@ -432,10 +432,12 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(snapshot.teamName).toBe('Team Test');
         });
 
-        it('reads no story cast above tier 0, where no starter tent stands', async () => {
+        it('stands the original hero\'s house above tier 0, never a stored tent (#2474)', async () => {
             save.home = { ...save.home, house: 'tent_charmander' };
-            expect((await service.buildMine())!.house).toBe('house');
-            expect(story.reads).toBe(0);
+            expect((await service.buildMine())!.house).toBe('h1s02');
+            expect(story.reads).toBe(1);
+            // Building is a read: the pick is still what the save said.
+            expect(save.home['house']).toBe('tent_charmander');
         });
 
         it('drops a piece the registry does not know before it reaches a peer', async () => {
@@ -572,11 +574,78 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(fetchSpy).not.toHaveBeenCalled();
         });
 
-        it('keeps a tier-1 home\'s rooms and plain house exactly as before', async () => {
+        it('keeps a tier-1 home\'s rooms exactly as before, under the hero\'s house', async () => {
             save.home = { ...save.home, terrain: 'cavestop' };
             const snapshot = (await service.buildMine())!;
             expect(snapshot.rooms.map(room => [room.id, room.w, room.h])).toEqual([['main', 8, 6], ['yard', 5, 5]]);
+            expect(snapshot.house).toBe('h1s02');
+        });
+    });
+
+    describe('a hero house (#2474), the host\'s resolved design on the wire', () => {
+        it.each([
+            ['the original hero, not the partner or today\'s slots', 'Pikachu', 'h1s04'],
+            ['an evolved hero on its own line', 'Charizard', 'h1s02'],
+            ['a baby on its line', 'Pichu', 'h1s04'],
+            ['the plain house for a hero on no starter line', 'Bidoof', 'house'],
+        ])('stands %s', async (_label, hero, id) => {
+            story.hero = hero;
+            expect((await service.buildMine())!.house).toBe(id);
+        });
+
+        it.each([
+            ['absent (pre-quiz, a solo roster)', (fake: FakeStory) => { fake.hero = null; }],
+            ['unreadable', (fake: FakeStory) => { fake.fails = true; }],
+        ])('stands the plain house when the cast is %s, and still builds', async (_label, arrange) => {
+            arrange(story);
+            const snapshot = (await service.buildMine())!;
             expect(snapshot.house).toBe('house');
+            expect(snapshot.rooms.map(room => room.id)).toEqual(['main', 'yard']);
+        });
+
+        it('walks tiers 1-4 with the design, and keeps a dome or hut the save picked', async () => {
+            story.hero = 'Turtwig';
+            const at = async (tier: number, house = 'house') => {
+                save.home = { ...save.home, tier, house };
+                return (await service.buildMine())!.house;
+            };
+            expect([await at(1), await at(2), await at(3), await at(4)]).toEqual(['h1s11', 'h1s11', 'h1s11', 'h1s11']);
+            expect([await at(1, 'dome'), await at(2, 'dome'), await at(3, 'hut'), await at(2, 'hut')])
+                .toEqual(['h1s11', 'dome', 'hut', 'h1s11']);
+            // An unknown stored id is the house, so the hero's.
+            expect(await at(2, 'h1s99')).toBe('h1s11');
+        });
+
+        it('does not change design when the party leader changes, nor with the ground', async () => {
+            story.hero = 'Mudkip';
+            const before = (await service.buildMine())!;
+            vi.spyOn(save, 'getLeader').mockResolvedValue({ species: 'Totodile' } as never);
+            for (const terrain of CAMP_IDS) {
+                save.home = { ...save.home, terrain };
+                const after = (await service.buildMine())!;
+                expect(after.terrain).toBe(terrain);
+                expect(after.house).toBe(before.house);
+            }
+            expect(before.house).toBe('h1s10');
+        });
+
+        it('round-trips unchanged through the canonical PUT and visit, and a guest\'s sanitiser keeps it', async () => {
+            story.hero = 'Piplup';
+            save.home = { ...save.home, terrain: 'snow' };
+            auth.token = 'owner-token';
+            fetchSpy.mockResolvedValue(jsonResponse({}));
+            expect(await service.publishNow()).toBe(true);
+            const body = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
+            expect(body.house).toBe('h1s13');
+            const stored = PutHomeRequestSchema.parse(structuredClone(body));
+            expect(stored).toEqual(body);
+
+            fetchSpy.mockResolvedValue(jsonResponse({ owner, layout: stored, updatedAt: stored.updatedAt }));
+            const visit = (await service.fetchVisitHome(String(owner.userId)))!;
+            expect(visit.snapshot).toMatchObject({ tier: 1, terrain: 'snow', house: 'h1s13' });
+            expect(sanitizeHomeSnapshot(JSON.parse(JSON.stringify(visit.snapshot)))!.house).toBe('h1s13');
+            // Building and publishing are reads: nothing about the pick was rewritten.
+            expect(save.home['house']).toBeUndefined();
         });
     });
 

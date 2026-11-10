@@ -286,6 +286,26 @@ export function starterTentSheetRows(sheets: readonly string[]): SheetLedgerInpu
 }
 
 /**
+ * Ledger inputs for the hero houses (#2474) — `House_Hero_<Species>_V1.None`,
+ * one per starter line, named in `house-registry.ts`. Built from the key
+ * alone, like `starterTentSheetRows`, so the audit's scan and the app's own
+ * `heroHouseSheets()` produce identical rows. The night twin is not a row: a
+ * day sheet without one is a drawable daytime house, never a placeholder.
+ */
+export function heroHouseSheetRows(sheets: readonly string[]): SheetLedgerInput[] {
+    return sheets.map(sheet => {
+        const species = /^House_Hero_([A-Za-z]+)_V1\.None$/.exec(sheet)?.[1] ?? sheet;
+        return {
+            id: `house_hero_${species.toLowerCase()}`,
+            label: `${species} hero house`,
+            category: 'chrome',
+            sheet,
+            fallback: 'draws the plain house',
+        };
+    });
+}
+
+/**
  * Ledger rows for the sheet keys the live `objects/` manifest does not list.
  *
  * `liveSheetKeys` is whatever the caller can see: the in-game tab passes

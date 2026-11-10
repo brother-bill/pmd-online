@@ -50,10 +50,19 @@ const methods = PlotScene.prototype as unknown as {
     outdoorLightingReady(): Promise<void>;
 };
 
-/** The committed owner-accepted entries; any other key is a bare held-frame entry. */
+/**
+ * The committed owner-accepted entries; a hero house's sheet (#2474) is the
+ * same grid under its own key; any other key is a bare held-frame entry.
+ */
 const ACCEPTED_ENTRIES = HOUSE_ACCEPTANCE.manifestEntries as SheetEntry[];
-const manifestEntry = (key: string): SheetEntry =>
-    ACCEPTED_ENTRIES.find(entry => entry.key === key) ?? ({ key } as SheetEntry);
+const manifestEntry = (key: string): SheetEntry => {
+    const accepted = ACCEPTED_ENTRIES.find(entry => entry.key === key);
+    if (accepted) return accepted;
+    const hero = /^House_Hero_[A-Za-z]+_V1\.(None|Night)$/.exec(key);
+    if (!hero) return { key } as SheetEntry;
+    const plain = ACCEPTED_ENTRIES.find(entry => entry.suffix === hero[1])!;
+    return { ...plain, key, name: key.split('.')[0], image: `${key}.png`, json: `${key}.json` };
+};
 const V2 = getHouse('house')!;
 const LEGACY = V2.visual!.legacy;
 const V2_VISUAL: ResolvedHouseVisual = {
@@ -319,7 +328,7 @@ describe('plot lighting lifecycle', () => {
         const subject = {
             ...WALK_HELPERS,
             visits: { snapshot: vi.fn() }, editor: { rooms: vi.fn(), tier: vi.fn() },
-            terrains: { house: vi.fn(), heroTent: vi.fn(), def: vi.fn() },
+            terrains: { house: vi.fn(), heroTheme: vi.fn(), def: vi.fn() },
             sceneEffect: (callback: () => void) => { refresh = callback; return { destroy: vi.fn() }; },
             restageForTerrain: () => false,
             structure: houseForTier('house', 0), viewStructure: () => houseForTier('house', 1),

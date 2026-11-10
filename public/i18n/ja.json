@@ -3642,6 +3642,54 @@
                 },
                 "tent_phanpy": {
                     "name": "ゴマゾウのテント"
+                },
+                "hero_bulbasaur": {
+                    "name": "フシギダネの家"
+                },
+                "hero_charmander": {
+                    "name": "ヒトカゲの家"
+                },
+                "hero_squirtle": {
+                    "name": "ゼニガメの家"
+                },
+                "hero_pikachu": {
+                    "name": "ピカチュウの家"
+                },
+                "hero_chikorita": {
+                    "name": "チコリータの家"
+                },
+                "hero_cyndaquil": {
+                    "name": "ヒノアラシの家"
+                },
+                "hero_totodile": {
+                    "name": "ワニノコの家"
+                },
+                "hero_treecko": {
+                    "name": "キモリの家"
+                },
+                "hero_torchic": {
+                    "name": "アチャモの家"
+                },
+                "hero_mudkip": {
+                    "name": "ミズゴロウの家"
+                },
+                "hero_turtwig": {
+                    "name": "ナエトルの家"
+                },
+                "hero_chimchar": {
+                    "name": "ヒコザルの家"
+                },
+                "hero_piplup": {
+                    "name": "ポッチャマの家"
+                },
+                "hero_shinx": {
+                    "name": "コリンクの家"
+                },
+                "hero_riolu": {
+                    "name": "リオルの家"
+                },
+                "hero_phanpy": {
+                    "name": "ゴマゾウの家"
                 }
             },
             "view3d": {

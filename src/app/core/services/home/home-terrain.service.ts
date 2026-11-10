@@ -1,7 +1,7 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
-import { HomeService, heroStarterTent } from './home.service';
+import { HomeService, heroStarterTheme } from './home.service';
 import { StoryStateService } from '../story/story-state.service';
 import { MapPreviewStateService } from '../map-preview/map-preview-state.service';
 import {
@@ -12,8 +12,9 @@ import {
     terrainFor,
 } from '../../../shared/config/terrain-registry';
 import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/config/terrain-registry';
-import { houseForTier, sanitizeHouseId } from '../../../shared/config/house-registry';
+import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/house-registry';
 import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/house-registry';
+import type { StarterHomeTheme } from '../../../shared/config/starter-home.config';
 
 /**
  * Which ground the base stands on (design doc 33 §3, W5a).
@@ -68,12 +69,18 @@ export class HomeTerrainService {
     readonly house = this._house.asReadonly();
 
     /**
-     * The hero's starter tent (ticket #1583, part 4), or undefined for a hero
-     * on no starter line — and until the save has been read, so a cold first
-     * frame is the plain tent rather than a guess.
+     * The original hero's starter line (ticket #1583, part 4; #2474), or
+     * undefined for a hero on no starter line — and until the save has been
+     * read, so a cold first frame is the plain tent or house, not a guess.
      */
-    private readonly _heroTent = signal<StarterTentId | undefined>(undefined);
-    readonly heroTent = this._heroTent.asReadonly();
+    private readonly _heroTheme = signal<StarterHomeTheme | undefined>(undefined);
+    readonly heroTheme = this._heroTheme.asReadonly();
+
+    /** The hero's starter tent, the line's tier-0 structure. */
+    readonly heroTent = computed<StarterTentId | undefined>(() => {
+        const theme = this._heroTheme();
+        return theme ? `tent_${theme}` : undefined;
+    });
 
     /** Has the player actually been asked yet? Drives the deed's question. */
     private readonly _chosen = signal(false);
@@ -88,16 +95,16 @@ export class HomeTerrainService {
     readonly stale = this._stale.asReadonly();
 
     /**
-     * Re-read `pmdHome`, and the hero's tent with it (`heroStarterTent`), so
-     * an evolution shows the next time the plot opens. Cheap, and every
-     * caller may await it.
+     * Re-read `pmdHome`, and the hero's line with it (`heroStarterTheme`),
+     * so a cast that becomes readable shows the next time the plot opens.
+     * Cheap, and every caller may await it.
      */
     async load(): Promise<BaseTerrainId> {
-        const [home, heroTent] = await Promise.all([this.save.getHome(), heroStarterTent(this.story)]);
+        const [home, heroTheme] = await Promise.all([this.save.getHome(), heroStarterTheme(this.story)]);
         this._terrain.set(sanitizeBaseTerrain(home.terrain));
         this._stale.set(isStaleBaseTerrain(home.terrain));
         this._house.set(sanitizeHouseId(home.house));
-        this._heroTent.set(heroTent);
+        this._heroTheme.set(heroTheme);
         this._chosen.set(typeof home.terrain === 'string' && !!home.terrain);
         return this._terrain();
     }
@@ -169,10 +176,12 @@ export class HomeTerrainService {
 
     /**
      * What actually stands on the plot at this tier: at tier 0 the hero's
-     * starter tent (or the plain one), the picked structure from the deed on.
+     * starter tent (or the plain one), the picked structure from the deed
+     * on, and the hero's house wherever that pick is the house. The same
+     * resolver `HomeService.buildMine` publishes (`homeStructureFor`).
      */
     structureFor(tier: number): HouseDef {
-        return houseForTier(this._house(), tier, this._heroTent());
+        return homeStructureFor(this._house(), tier, this._heroTheme());
     }
 
     // ─── the camp's own flower beds (doc 33 §2) ───

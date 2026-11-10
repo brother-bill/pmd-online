@@ -2152,7 +2152,7 @@ export class PlotScene extends DistrictScene {
             this.editor.rooms();
             this.editor.tier();
             this.terrains.house();
-            this.terrains.heroTent();
+            this.terrains.heroTheme();
             this.terrains.def();
             untracked(() => {
                 if (this.restageForTerrain('watcher')) return;
