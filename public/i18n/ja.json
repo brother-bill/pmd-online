@@ -217,10 +217,10 @@
             "member_level": "Lv {{level}}",
             "member_level_capped": "Lv {{level}} → Lv {{cap}}（制限）",
             "bag_summary": "{{used}}/{{cap}}枠使用 ・ 道具{{items}}個",
-            "story_quests_heading": "ここで受けられる物語の依頼",
+            "story_quests_heading": "ここで受けられるサイドクエスト",
             "story_quest_detail": "B{{floor}}F ・ {{money}}P + {{rp}} RP",
-            "story_quests_action": "物語の依頼を受ける（{{count}}件）",
-            "story_quests_action_label": "{{dungeon}}の物語の依頼{{count}}件を受ける",
+            "story_quests_action": "サイドクエストを受ける（{{count}}件）",
+            "story_quests_action_label": "{{dungeon}}のサイドクエスト{{count}}件を受ける",
             "story_quest_accepted": "依頼を受けた：{{title}}",
             "story_quest_expedition": "待機中の探検があります。新しい依頼を受ける前に、完了するか放棄してください。",
             "story_quest_full": "すでに{{max}}件の依頼を受けています。まず一つ完了するか放棄してください。",
@@ -676,7 +676,7 @@
         },
         "hub": {
             "party_missions": {
-                "story_choice": "パーティーはここで異なる物語の依頼を受けています。この遠征で誰の物語を進めますか？"
+                "story_choice": "パーティーはここで異なるサイドクエストを受けています。この遠征で誰のサイドクエストを進めますか？"
             },
             "raid": {
                 "stale": {
