@@ -1,5 +1,14 @@
 import type { DeckRect, StoryInsets, TouchDeckControls } from './touch-deck-band';
-import { STORY_INSET_VARS, TOUCH_DECK_BAND, publishStoryInsets, readStoryInsets, storyBandInsets } from './touch-deck-band';
+import {
+    DOCK_ROOM_VAR,
+    STORY_INSET_VARS,
+    TOUCH_DECK_BAND,
+    dockRoom,
+    publishDockRoom,
+    publishStoryInsets,
+    readStoryInsets,
+    storyBandInsets,
+} from './touch-deck-band';
 
 /**
  * The story box's band beside the touch deck (hub UI audit 2026-11-06: the
@@ -152,5 +161,68 @@ describe('publishStoryInsets / readStoryInsets', () => {
         publishStoryInsets(root, null);
         for (const name of Object.values(STORY_INSET_VARS)) expect(root.style.getPropertyValue(name)).toBe('');
         expect(readStoryInsets(root)).toBeNull();
+    });
+});
+
+/**
+ * The room under the HUD dock (owner 2026-11-10: the chat log taller, and
+ * "check at phone width that it doesn't cover the HUD or controls"). The
+ * dock hangs from the top on a touch screen, so only its top edge is read:
+ * the panel growing to the cap cannot move the cap.
+ */
+describe('dockRoom', () => {
+    const roomOf = (m: Measured) => dockRoom(deckOf(m), rect(m.dock));
+
+    it('stops above the first thumb control upright, and above R sideways', () => {
+        // faces.top - gap - dock.top, from the decks measured above
+        expect(roomOf(MEASURED['360x640'])).toBeCloseTo(442 - 8 - 274.5, 5);
+        expect(roomOf(MEASURED['390x844'])).toBeCloseTo(632.5 - 8 - 252.1, 5);
+        expect(roomOf(MEASURED['430x932'])).toBeCloseTo(702.5 - 8 - 270.5, 5);
+        // Sideways R (top 156) stands over the diamond in the dock's corner.
+        expect(roomOf(MEASURED['844x390'])).toBeCloseTo(156 - 8 - 12, 5);
+    });
+
+    it('gives a panel that fills it a gap clear of every control on every deck', () => {
+        for (const [size, m] of Object.entries(MEASURED)) {
+            const room = roomOf(m)!;
+            const dock = rect(m.dock);
+            const panel = { ...dock, bottom: dock.top + room + TOUCH_DECK_BAND.gap - 0.5 };
+            for (const [name, control] of controlsOf(m)) {
+                expect(intersects(panel, control), `${size}: the panel on ${name}`).toBe(false);
+            }
+        }
+    });
+
+    it('is the case the cap exists for: the old full log ran onto Y on the smallest phone', () => {
+        // The resting panel on a phone with its transcript at the old cap,
+        // min(9.8em, 30dvh) at the 16.56px floor = 162px, plus its 44px
+        // head and footer and ~13px of padding, gaps and frame.
+        const m = MEASURED['360x640'];
+        const old = 162 + 44 + 44 + 13;
+        expect(old).toBeGreaterThan(roomOf(m)!);
+    });
+
+    it('is null with no dock, or nothing under it', () => {
+        const m = MEASURED['390x844'];
+        expect(dockRoom(deckOf(m), null)).toBeNull();
+        expect(dockRoom(deckOf(m), { left: 8, top: 820, right: 382, bottom: 830 })).toBeNull();
+        expect(dockRoom({ ...deckOf(m), stick: null, faces: null }, rect(m.dock))).toBeNull();
+    });
+
+    it('never goes negative when a control is already inside the gap', () => {
+        const m = MEASURED['390x844'];
+        expect(dockRoom(deckOf(m), { left: 8, top: 630, right: 382, bottom: 640 })).toBe(0);
+    });
+});
+
+describe('publishDockRoom', () => {
+    afterEach(() => publishDockRoom(document.documentElement, null));
+
+    it('writes whole px onto :root, rounded down so the panel stays inside it, and clears it', () => {
+        const root = document.documentElement;
+        publishDockRoom(root, 372.4);
+        expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('372px');
+        publishDockRoom(root, null);
+        expect(root.style.getPropertyValue(DOCK_ROOM_VAR)).toBe('');
     });
 });

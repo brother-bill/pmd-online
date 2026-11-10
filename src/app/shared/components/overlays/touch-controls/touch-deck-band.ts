@@ -127,6 +127,39 @@ export function storyBandInsets(deck: TouchDeckControls, above: readonly (DeckRe
     return { top: 0, right: 0, bottom: height - Math.min(rowTop, floor), left: 0 };
 }
 
+/** The custom property `dockRoom` is published as, on `:root`. */
+export const DOCK_ROOM_VAR = '--pmd-touch-dock-room';
+
+/**
+ * How tall the HUD dock may grow from its top edge before it reaches one of
+ * the deck's controls, px; null with no dock, or no control below its top
+ * edge within its width.
+ *
+ * On a touch screen the dock hangs from the top in both orientations (under
+ * the shoulder row upright, the screen's top edge sideways), and its resting
+ * chat log is the one thing in it that grows downward (owner 2026-11-10: the
+ * log taller). Upright the first control under it is the stick or the face
+ * diamond; sideways it is R, which stands over the diamond in the dock's
+ * corner. The chat panel caps itself at this (chat-widget.component.ts,
+ * `--pmd-touch-dock-room`), keeping `TOUCH_DECK_BAND.gap` clear.
+ */
+export function dockRoom(deck: TouchDeckControls, dock: DeckRect | null): number | null {
+    if (!dock || dock.right <= dock.left || dock.bottom <= dock.top) return null;
+    const below = present([deck.shoulderL, deck.report, deck.start, deck.shoulderR, deck.stick, deck.faces]).filter(
+        r => r.top >= dock.top && r.right > dock.left && r.left < dock.right,
+    );
+    if (below.length === 0) return null;
+    return Math.max(0, Math.min(...below.map(r => r.top)) - TOUCH_DECK_BAND.gap - dock.top);
+}
+
+/** Write `room` onto `root` as `DOCK_ROOM_VAR` (null clears it), only when it changed. */
+export function publishDockRoom(root: HTMLElement, room: number | null): void {
+    const value = room === null ? '' : `${Math.floor(room)}px`;
+    if (root.style.getPropertyValue(DOCK_ROOM_VAR) === value) return;
+    if (value) root.style.setProperty(DOCK_ROOM_VAR, value);
+    else root.style.removeProperty(DOCK_ROOM_VAR);
+}
+
 /** Write `insets` onto `root` (null clears them). Only what changed is written. */
 export function publishStoryInsets(root: HTMLElement, insets: StoryInsets | null): void {
     for (const edge of Object.keys(STORY_INSET_VARS) as (keyof StoryInsets)[]) {

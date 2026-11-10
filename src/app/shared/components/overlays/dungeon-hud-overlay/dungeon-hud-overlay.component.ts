@@ -515,8 +515,9 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
             /* The bar: one panel of the family, its cells divided by a
                hairline of the frame's colour (the leader block, the move
                cards, the quick items) */
-            /* One fixed height (chrome.$bar-height), which the battle log in
-               the other corner matches */
+            /* One fixed height (chrome.$bar-height). The battle log in the
+               other corner shares its bottom line and stands taller
+               (owner 2026-11-10). */
             .bottom-bar {
                 @include chrome.panel-frame;
                 display: flex;

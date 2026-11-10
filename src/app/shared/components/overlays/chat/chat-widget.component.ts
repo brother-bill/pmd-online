@@ -217,7 +217,7 @@ const LOG_STICK_EPSILON_PX = 24;
             [attr.aria-label]="panelTitle()">
             <h2 class="panel-title sr-only">{{ panelTitle() }}</h2>
             <!-- The log's name, and the arrow that folds it to the newest
-                 line in the top-right corner. No close button on a floor:
+                 two lines, in the top-right corner. No close button on a floor:
                  Esc, B or sending puts the composer away, and the panel
                  itself stays (owner 2026-11-03). -->
             <div class="log-head">
@@ -540,6 +540,19 @@ const LOG_STICK_EPSILON_PX = 24;
             @function design-em($px) {
                 @return math.div($px, 1px) * math.div(1em, 36);
             }
+
+            /*
+             * The resting log's height on a desktop, in design px (owner
+             * 2026-11-10: "the log chat, both in dungeons and outside,
+             * should be taller"). It matched the bottom bar's
+             * chrome.$bar-height (156) from 2026-11-04, which left room for
+             * three lines; 240 shows five to six, about a fifth of the
+             * canvas box's height at every UI size, since a design px moves
+             * with it. The party column on a floor stops above whatever the
+             * log takes (the HUD overlay reads the dock's published reach),
+             * so the taller log never sits on a teammate's card.
+             */
+            $log-height: 240px;
 
             /*
              * ── One panel, in every scene (owner 2026-11-06) ────────────
@@ -965,8 +978,11 @@ const LOG_STICK_EPSILON_PX = 24;
                 shape-rendering: crispEdges;
             }
 
-            /* Folded (the chevron; L on a floor): the newest line only */
-            .chat-panel.log-folded .chat-log > :not(:last-child) {
+            /* Folded (the chevron; L on a floor): the newest two lines,
+               the last thing said and what led to it (owner 2026-11-10:
+               one line was too short a glance). Expanding scrolls back to
+               the newest line: see the scroll effect in the class. */
+            .chat-panel.log-folded .chat-log > :not(:nth-last-child(-n + 2)) {
                 display: none;
             }
 
@@ -1006,11 +1022,12 @@ const LOG_STICK_EPSILON_PX = 24;
                 /* Several lines, with full history on scroll. 3.8em drew TWO
                    lines at the shipped magnification, which is not enough of
                    a combat log to follow a fight — owner, 2026-09-20: "I can
-                   only see 2 lines at a time". The dvh half is the real cap
-                   on a short window. A desktop dock-start panel overrides
-                   this with the bar's height (below). */
+                   only see 2 lines at a time" — and 8.5em still read as
+                   short (owner 2026-11-10: "should be taller"). The dvh half
+                   is the real cap on a short window. A desktop dock-start
+                   panel overrides this with $log-height (below). */
                 min-height: 0;
-                max-height: min(8.5em, 28dvh);
+                max-height: min(12em, 34dvh);
                 flex-shrink: 0;
                 overflow-y: auto;
                 display: flex;
@@ -1057,11 +1074,14 @@ const LOG_STICK_EPSILON_PX = 24;
              * a row costs 1.60em there against 1.27em on a desktop. The same
              * em cap therefore buys FEWER messages on the small screen, and
              * 8.5em measured out at five where the shipped 10em gave six.
-             * 9.8em restores the sixth message.
+             * 9.8em restored the sixth message, and 14em (owner 2026-11-10:
+             * "should be taller") gives about nine. On a phone that is
+             * rarely the cap that binds: the resting panel stops above the
+             * deck's thumb controls (--pmd-touch-dock-room, below).
              */
             @media (hover: none) and (pointer: coarse) {
                 .chat-log {
-                    max-height: min(9.8em, 30dvh);
+                    max-height: min(14em, 36dvh);
                 }
 
                 /*
@@ -1169,26 +1189,54 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             /*
-             * ── Bottom-left, as tall as the bottom bar (owner 2026-11-04) ─
+             * ── Never on the deck's controls (owner 2026-11-10) ─────────
+             *
+             * On a touch screen the dock hangs from the top (under the
+             * shoulder row upright, the screen's top edge sideways), and the
+             * resting log is the one thing in it that grows downward, onto
+             * the stick and the face buttons upright and onto R sideways.
+             * The deck measures how far the dock may reach before its first
+             * control (dockRoom, touch-deck-band.ts) and publishes it as
+             * --pmd-touch-dock-room. The panel stops there and the
+             * transcript gives way first (flex-shrink 1, against the base
+             * rule's 0), so the footer, the way into chat, always shows and
+             * the transcript scrolls in what is left. Before this, a floor's
+             * log ran a hundred px onto Y on a 360x640 phone, and sideways
+             * onto R at any size. Unpublished (no deck yet): the base cap.
+             */
+            @media (hover: none) and (pointer: coarse) {
+                .chat-panel.in-dock {
+                    max-height: var(--pmd-touch-dock-room, 48dvh);
+                }
+
+                .chat-panel.in-dock .chat-log {
+                    flex-shrink: 1;
+                }
+            }
+
+            /*
+             * ── Bottom-left, at a set height (owner 2026-11-04, 2026-11-10) ─
              *
              * "It should be on the bottom left with a scrollwheel and set
-             * height (should match the height of the bottom right container
-             * row too)." On a desktop (the dock's start lane, in every scene
-             * since 2026-11-06) the panel is exactly chrome.$bar-height tall,
-             * in this widget's em (design-em(), above), so on a floor the
-             * two corners share one line at every UI size, and off a floor
-             * the log is the same size it is there. The transcript takes what
+             * height." On a desktop (the dock's start lane, in every scene
+             * since 2026-11-06) the panel is exactly $log-height tall, in
+             * this widget's em (design-em(), above), so it moves with the UI
+             * size, and off a floor the log is the same size it is there.
+             * It matched the bottom bar's height until the owner asked for
+             * a taller log (2026-11-10); its foot still shares the bar's
+             * bottom line, and 40dvh caps it on a short window at a large
+             * UI size. The transcript takes what
              * the input row leaves and scrolls (wheel, keys while focused,
              * the thin game scrollbar); the log's name rides the top edge as
              * a gold tab and the fold arrow sits in the corner, so neither
              * costs a row. Composing may grow it (Quick Chat, the on-screen
-             * keyboard, the town's help); folded it is the newest line only,
+             * keyboard, the town's help); folded it is the newest two lines,
              * and idle off a floor it is the footer only.
              *
              * Font: the transcript and the input row draw at 0.72em of the
              * widget's one magnified size (never under 12px), the HUD panels'
              * own body size, so the log reads like the rest of the HUD and
-             * fits three to four lines in the bar's height.
+             * fits five to six lines in $log-height.
              */
             .chat-panel.dock-start {
                 position: relative;
@@ -1218,7 +1266,7 @@ const LOG_STICK_EPSILON_PX = 24;
                 /* '.chat-panel.in-dock' caps the panel at its lane; this
                    one is meant to outgrow the lane (the bar bounds it). */
                 max-width: none;
-                height: design-em(chrome.$bar-height);
+                height: min(#{design-em($log-height)}, 40dvh);
                 padding: design-em(10px) design-em(10px) design-em(8px) design-em(12px);
                 gap: design-em(4px);
                 overflow: visible;
@@ -1243,7 +1291,7 @@ const LOG_STICK_EPSILON_PX = 24;
             }
 
             .chat-panel.dock-start:not(.resting) {
-                min-height: design-em(chrome.$bar-height);
+                min-height: min(#{design-em($log-height)}, 40dvh);
             }
 
             .chat-panel.dock-start .log-head {
@@ -1586,6 +1634,8 @@ export class ChatWidgetComponent {
     /** The log element last rendered, and where it was scrolled to. */
     private logShown: HTMLElement | null = null;
     private logScrollTop = 0;
+    /** Whether the log was folded the last time it was rendered. */
+    private logFoldShown = false;
 
     /**
      * True when the panel is shut and nothing new has arrived for
@@ -1697,13 +1747,22 @@ export class ChatWidgetComponent {
             // Coming back from the idle fade re-measures: the box was
             // max-height: 0 while hidden, so its scrollHeight was meaningless.
             this.logIdle();
+            // So does unfolding (owner 2026-11-10: "expanding it scrolls to
+            // the TOP of the log"). Folded, every row but the newest two is
+            // display: none, so the box is short and the browser clamps its
+            // scrollTop to 0. Nothing re-ran here on the fold alone, and the
+            // expanded log was left at that 0: its oldest line.
+            const folded = this.logFolded();
+            const unfolded = this.logFoldShown && !folded;
+            this.logFoldShown = folded;
             const box = this.logBox()?.nativeElement;
             if (!box) return;
             if (this.followLatest) box.scrollTop = box.scrollHeight;
             // Opening or closing swaps the log for a new element (the
-            // resting one renders in the HUD dock, the open one here), so a
-            // read position the player scrolled to is carried across.
-            else if (box !== this.logShown) box.scrollTop = this.logScrollTop;
+            // resting one renders in the HUD dock, the open one here), and
+            // unfolding grows the one box back, so a read position the
+            // player scrolled to in the expanded log is carried across both.
+            else if (box !== this.logShown || unfolded) box.scrollTop = this.logScrollTop;
             this.logShown = box;
         });
 
@@ -1904,6 +1963,10 @@ export class ChatWidgetComponent {
     }
 
     protected onLogScroll(event: Event): void {
+        // Folded, the only scroll this box sees is the browser clamping it
+        // as its rows go: not the player's, so it must not overwrite where
+        // they were reading, or decide whether they were following.
+        if (this.logFolded()) return;
         const box = event.target as HTMLElement;
         this.logScrollTop = box.scrollTop;
         this.followLatest =
@@ -2087,7 +2150,7 @@ export class ChatWidgetComponent {
     );
 
     /**
-     * Folded: the resting log shows its newest line only. One fold for the
+     * Folded: the resting log shows its newest two lines. One fold for the
      * one log, so folding it in the square folds it on the floor too (the
      * floor's L key and the chevron write the same preference).
      */

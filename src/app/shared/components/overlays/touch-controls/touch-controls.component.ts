@@ -12,7 +12,7 @@ import {
 } from '../../../lib/input/virtual-pad';
 import { HudDockService } from '../hud-dock/hud-dock.service';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
-import { publishStoryInsets, storyBandInsets } from './touch-deck-band';
+import { dockRoom, publishDockRoom, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -552,7 +552,10 @@ export class TouchControlsComponent {
                 view?.removeEventListener('resize', measure);
             });
         });
-        this.destroyRef.onDestroy(() => publishStoryInsets(root, null));
+        this.destroyRef.onDestroy(() => {
+            publishStoryInsets(root, null);
+            publishDockRoom(root, null);
+        });
     }
 
     private measureControls(): void {
@@ -587,7 +590,11 @@ export class TouchControlsComponent {
     private publishBand(): void {
         const deck = this.controls();
         const dock = this.hudDock.bounds();
-        publishStoryInsets(this.documentRef.documentElement, deck ? storyBandInsets(deck, [dock]) : null);
+        const root = this.documentRef.documentElement;
+        publishStoryInsets(root, deck ? storyBandInsets(deck, [dock]) : null);
+        // Only the dock's TOP edge is read, so the chat panel growing to
+        // this cap cannot feed back into it.
+        publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
     }
 
     protected press(event: PointerEvent, button: number): void {
