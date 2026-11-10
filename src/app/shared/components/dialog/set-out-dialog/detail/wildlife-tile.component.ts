@@ -4,8 +4,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
  * One face in the gate's Local wildlife section (doc 69 §4.1): the species'
  * portrait, a skeleton while it loads, or a "?" for a tier still hidden.
  *
- * `app-pokemon-icon` draws the same placeholder but needs a level; a wild
- * species in a table has none, so this is the small tile the doc asks for.
+ * `app-pokemon-icon` draws the same placeholder, but no loading skeleton
+ * and no hidden tier; a wild species in a table needs both, so this is the
+ * small tile the doc asks for.
  * Not interactive: the species' NAME is always in the tile's text (hidden
  * visually), so a screen reader hears "Pidgey" whether or not the face has
  * arrived, and a loading tile is never an unnamed hole.

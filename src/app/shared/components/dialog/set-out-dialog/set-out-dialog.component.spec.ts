@@ -666,6 +666,12 @@ describe('SetOutDialogComponent', () => {
             expect(cards[0]).toContain('Piplup');
             expect(cards[0]).toContain(enText('set_out.footer.state.leader'));
             expect(cards[1]).toContain('Turtwig');
+            // The level is said once, under the name; nothing sits over the face.
+            const first = pane().querySelector('app-set-out-footer .member')!;
+            expect(first.querySelector('app-pokemon-icon .level')).toBeNull();
+            expect(first.querySelector('.who .level')!.textContent!.trim()).toBe(
+                enInstant('dungeon_select.info.member_level', { level: partyLevel }),
+            );
             expect(pane().querySelector('app-set-out-footer .invite')).toBeNull();
             expect(pane().querySelector('app-set-out-footer .members')!.getAttribute('aria-label')).toBe(
                 enText('set_out.footer.party_label'),

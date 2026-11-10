@@ -9,6 +9,9 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
  * marker for each fact a mainline box shows on the icon itself (doc 29 §6f).
  *
  * - **Lv** — bottom right, the number that decides between two of a species.
+ *   Only when `level` is given: an adopter that prints the level beside the
+ *   face (the Set Out footer, under the name) leaves it out, so the badge
+ *   never hides the portrait to say the same thing twice (owner 2026-11-10).
  * - **Held item** — bottom left: a gem for a held item, the 🔒 for one a
  *   Sticky Trap glued on (doc 30 §1.4, the bag's marker).
  * - **Guild seal** — top right, the rosette (`app-registered-seal`,
@@ -74,7 +77,9 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
             }
         </span>
         }
+        @if (level() !== null) {
         <span class="level">Lv{{ level() }}</span>
+        }
         @if (selected()) {
         <span class="check">✓</span>
         } @else if (anchored()) {
@@ -198,7 +203,8 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
 export class PokemonIconComponent {
     /** The species portrait; absent (still loading, or no art) draws a "?". */
     readonly portraitUrl = input<string | undefined>(undefined);
-    readonly level = input.required<number>();
+    /** The badge's level; null draws no badge (the adopter states it in words). */
+    readonly level = input<number | null>(null);
     readonly shiny = input(false);
     readonly held = input<PokemonIconHeld>('none');
     readonly registered = input(false);

@@ -60,9 +60,10 @@ import type { SettingOutMember } from './setting-out';
                     <span class="sr-only">{{ member.ariaLabel }}</span>
                     <span class="face">
                         @if (member.species && member.level !== null) {
+                        <!-- No level badge: the level is under the name, and the
+                             badge covered most of a 28px face (owner 2026-11-10). -->
                         <app-pokemon-icon
                             [portraitUrl]="portraits().get(member.species)"
-                            [level]="member.level"
                             [shiny]="member.shiny" />
                         } @else {
                         <span class="invite-face" aria-hidden="true">✉</span>
@@ -70,7 +71,7 @@ import type { SettingOutMember } from './setting-out';
                     </span>
                     <span class="who" aria-hidden="true">
                         <span class="name">{{ member.name || member.species }}</span>
-                        <span class="meta">{{ member.levelText ? member.levelText + ' · ' : '' }}{{ member.stateText }}</span>
+                        <span class="meta">@if (member.levelText) {<span class="level">{{ member.levelText }}</span><span class="state-sep"> · </span>}<span class="state">{{ member.stateText }}</span></span>
                     </span>
                 </li>
                 } @empty {
@@ -293,9 +294,10 @@ import type { SettingOutMember } from './setting-out';
             }
 
             /* Short: one line. The heading (bag, rule) and the faces share
-               it, the heading clipping first; a face is enough to say who
-               sets out (each card's words stay for a screen reader), and the
-               buttons keep a 2.5.8 target. */
+               it, the heading clipping first; a face, a name and a level are
+               enough to say who sets out (each card's words, its state
+               included, stay for a screen reader), and the buttons keep a
+               2.5.8 target. */
             :host([data-compact]) {
                 padding-top: var(--ui-space-1);
             }
@@ -321,7 +323,10 @@ import type { SettingOutMember } from './setting-out';
                 flex-wrap: nowrap;
             }
 
-            :host([data-compact]) .meta {
+            /* The level stays under the name even here: the face carries
+               no badge, so this is the only place it is drawn. */
+            :host([data-compact]) .state-sep,
+            :host([data-compact]) .state {
                 display: none;
             }
 
