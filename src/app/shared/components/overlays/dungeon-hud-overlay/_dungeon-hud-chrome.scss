@@ -146,11 +146,10 @@ $fill-tones: (
 }
 
 // The bottom bar's one height (owner 2026-11-04: "The bottom right container
-// takes up too much height space"), and the battle log's in the other
-// corner, which matches it ("should match the height of the bottom right
-// container row too"). Design px: the bar draws it as is; the log, a canvas
-// sibling, converts it to its em (design-em(), chat-widget.component.ts).
-// Both move with the player's UI size, because a design px does.
+// takes up too much height space"). Design px, so it moves with the player's
+// UI size. The battle log in the other corner matched it until the owner
+// asked for a taller log (2026-11-10); it has its own $log-height now
+// (chat-widget.component.ts) and still shares the bar's bottom line.
 $bar-height: 156px;
 
 // A divider of the family (owner 2026-11-04: "Better looking dividers with

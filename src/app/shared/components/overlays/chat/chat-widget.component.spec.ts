@@ -1736,7 +1736,7 @@ describe('ChatWidgetComponent — one HUD panel, in the square and on a floor', 
         expect(glyph.getAttribute('aria-hidden')).toBe('true');
     });
 
-    it('folds the resting log to its newest line from its own button, with aria-expanded (H8)', async () => {
+    it('folds the resting log to its newest two lines from its own button, with aria-expanded (H8)', async () => {
         const ui = await onAFloor();
         const fold = () => ui.root.querySelector<HTMLButtonElement>('button.log-fold')!;
         expect(fold()).not.toBeNull();
@@ -1748,9 +1748,9 @@ describe('ChatWidgetComponent — one HUD panel, in the square and on a floor', 
         ui.detect();
         expect(fold().getAttribute('aria-expanded')).not.toBe(was);
         expect(ui.panel()!.classList.contains('log-folded')).toBe(was === 'true');
-        // The fold is a CSS rule: only the newest row stays drawn
+        // The fold is a CSS rule: only the newest two rows stay drawn
         const css = Array.from(document.querySelectorAll('style'), s => s.textContent ?? '').join('\n');
-        expect(css).toMatch(/\.chat-panel\.log-folded[^{]*\.chat-log[^{]*>[^{]*:not\(:last-child\)/);
+        expect(css).toMatch(/\.chat-panel\.log-folded[^{]*\.chat-log[^{]*>[^{]*:not\(:nth-last-child\(-n\s*\+\s*2\)\)/);
     });
 
     it('folds in the square too: one fold for the one log', async () => {
@@ -2148,5 +2148,208 @@ describe('ChatWidgetComponent — the café on a touch screen (#1341’s review)
         const town = await setup(Scenes.HubWorld, { touch: true });
         expect(town.root.querySelector('button.chat-icon')).toBeNull();
         expect(town.pill()).not.toBeNull();
+    });
+});
+
+/**
+ * Owner, 2026-11-10: "the log chat, both in dungeons and outside, should be
+ * taller. Expanding it currently scrolls to the TOP of the log." New lines
+ * arrive at the bottom, so expanding (and opening) must land on the newest
+ * line, unless the player had scrolled up in the expanded log to read back.
+ *
+ * jsdom lays nothing out and its scrollTop is a no-op, so every log box is
+ * given a scroll model here: a 100px viewport over 300px of rows that the
+ * fold cuts to 40px, with the browser's clamp of scrollTop into what is left
+ * and the scroll event that clamp fires.
+ */
+describe('ChatWidgetComponent — expanding the log lands on the newest line (owner 2026-11-10)', () => {
+    const FULL = 300;
+    const FOLDED = 40;
+    const VIEW = 100;
+
+    function scrollModel(): void {
+        const tops = new WeakMap<Element, number>();
+        const isLog = (el: Element) => el.getAttribute('role') === 'log';
+        const folded = (el: Element) => !!el.closest('.chat-panel.log-folded');
+        const height = (el: Element) => (folded(el) ? FOLDED : FULL);
+        const clamp = (el: Element, value: number) => Math.max(0, Math.min(value, height(el) - Math.min(VIEW, height(el))));
+        // Own properties of HTMLElement.prototype, shadowing jsdom's on
+        // Element.prototype, so deleting them puts jsdom's back.
+        const proto = HTMLElement.prototype;
+        Object.defineProperty(proto, 'scrollHeight', {
+            configurable: true,
+            get(this: HTMLElement) { return isLog(this) ? height(this) : 0; },
+        });
+        Object.defineProperty(proto, 'clientHeight', {
+            configurable: true,
+            get(this: HTMLElement) { return isLog(this) ? Math.min(VIEW, height(this)) : 0; },
+        });
+        Object.defineProperty(proto, 'scrollTop', {
+            configurable: true,
+            get(this: HTMLElement) { return isLog(this) ? clamp(this, tops.get(this) ?? 0) : 0; },
+            set(this: HTMLElement, value: number) {
+                if (!isLog(this)) return;
+                tops.set(this, clamp(this, value));
+            },
+        });
+        onTestFinished(() => {
+            for (const key of ['scrollTop', 'scrollHeight', 'clientHeight']) {
+                delete (proto as unknown as Record<string, unknown>)[key];
+            }
+        });
+    }
+
+    async function aBusyFloor() {
+        scrollModel();
+        const ui = await onAFloor();
+        for (let i = 0; i < 12; i++) ui.store.addMessage(`line ${i}`);
+        ui.detect();
+        await ui.fixture.whenStable();
+        return ui;
+    }
+
+    const log = (ui: Awaited<ReturnType<typeof setup>>) => ui.root.querySelector<HTMLElement>('[role="log"]')!;
+    const fold = (ui: Awaited<ReturnType<typeof setup>>) => ui.root.querySelector<HTMLButtonElement>('button.log-fold')!;
+
+    /** Press the fold arrow, and let the browser clamp the box and fire its scroll the way it would. */
+    async function pressFold(ui: Awaited<ReturnType<typeof setup>>) {
+        fold(ui).click();
+        ui.detect();
+        const box = log(ui);
+        // The clamp into the new height: the getter clamps, the write keeps it.
+        const clamped = box.scrollTop;
+        box.scrollTop = clamped;
+        box.dispatchEvent(new Event('scroll'));
+        ui.detect();
+        await ui.fixture.whenStable();
+    }
+
+    it('expands at the newest line, not the oldest', async () => {
+        const ui = await aBusyFloor();
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(false);
+        expect(log(ui).scrollTop).toBe(FULL - VIEW);
+
+        await pressFold(ui);
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(true);
+        // Folded, the box is too short to scroll: the browser put it at 0.
+        expect(log(ui).scrollTop).toBe(0);
+
+        await pressFold(ui);
+        expect(ui.panel()!.classList.contains('log-folded')).toBe(false);
+        expect(log(ui).scrollTop).toBe(FULL - VIEW);
+    });
+
+    it('expands at the newest line in the square too, and after lines arrive while folded', async () => {
+        scrollModel();
+        const ui = await setup(Scenes.HubWorld);
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        for (let seq = 0; seq < 6; seq++) {
+            ui.session.onChat?.({ k: 't', p: '', t: `line ${seq}`, ts: 1000 + seq, seq }, 'peer-a');
+        }
+        ui.detect();
+        await pressFold(ui);
+        ui.session.onChat?.({ k: 't', p: '', t: 'said while folded', ts: 2000, seq: 6 }, 'peer-a');
+        ui.detect();
+        await ui.fixture.whenStable();
+
+        await pressFold(ui);
+        expect(log(ui).scrollTop).toBe(FULL - VIEW);
+    });
+
+    it('keeps a read position the player scrolled back to, across a fold and back', async () => {
+        const ui = await aBusyFloor();
+        log(ui).scrollTop = 30;
+        log(ui).dispatchEvent(new Event('scroll'));
+        ui.detect();
+
+        await pressFold(ui);
+        await pressFold(ui);
+        expect(log(ui).scrollTop).toBe(30);
+
+        // ...and a line arriving after does not pull them down either.
+        ui.store.addMessage('a new line');
+        ui.detect();
+        await ui.fixture.whenStable();
+        expect(log(ui).scrollTop).toBe(30);
+    });
+
+    it('opens the composer at the newest line, even from a scrolled-back log', async () => {
+        const ui = await aBusyFloor();
+        log(ui).scrollTop = 30;
+        log(ui).dispatchEvent(new Event('scroll'));
+        ui.detect();
+
+        ui.press('t');
+        await ui.fixture.whenStable();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(log(ui).scrollTop).toBe(FULL - VIEW);
+    });
+
+    it('keeps focus on the fold arrow through a keyboard fold and unfold, where its ring draws', async () => {
+        const ui = await aBusyFloor();
+        fold(ui).focus();
+        expect(document.activeElement).toBe(fold(ui));
+        // Enter or Space on a native button is its click.
+        await pressFold(ui);
+        expect(document.activeElement).toBe(fold(ui));
+        expect(fold(ui).getAttribute('aria-expanded')).toBe('false');
+        await pressFold(ui);
+        expect(document.activeElement).toBe(fold(ui));
+        expect(fold(ui).getAttribute('aria-expanded')).toBe('true');
+        // A libGameBtn: the app's one game focus ring (styles.scss) is what
+        // paints it, so no local focus style can hide it.
+        expect(fold(ui).hasAttribute('libgamebtn')).toBe(true);
+    });
+});
+
+/**
+ * The heights behind "taller" (owner 2026-11-10), pinned on the stylesheet
+ * since jsdom lays nothing out. The phone half, that the panel stops above
+ * the deck's controls, is the published room (touch-deck-band.spec.ts holds
+ * its arithmetic on real measured decks).
+ */
+describe('ChatWidgetComponent — a taller log, within limits (owner 2026-11-10)', () => {
+    const appRoot = (globalThis as { process?: { cwd(): string } }).process?.cwd() ?? '';
+    const source = readFileSync(
+        join(appRoot, 'src/app/shared/components/overlays/chat/chat-widget.component.ts'),
+        'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+
+    /** The body of the first rule written against exactly `selector`, at any indent. */
+    const rule = (selector: string, from = 0): string => {
+        const match = new RegExp(`\\n( *)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{`).exec(source.slice(from));
+        expect(match, `${selector} rule`).not.toBeNull();
+        const start = from + match!.index;
+        // Its own closing brace, at its own indent: a Sass #{} inside closes nothing.
+        return source.slice(start, source.indexOf(`\n${match![1]}}`, start + 1));
+    };
+
+    it('stands the desktop log taller than the bottom bar, capped on a short window', () => {
+        const height = Number(/\$log-height:\s*(\d+)px;/.exec(source)?.[1]);
+        // The bar is 156 design px (_dungeon-hud-chrome.scss); the log
+        // showed three lines at that height.
+        expect(height).toBeGreaterThan(156);
+        expect(height).toBeLessThanOrEqual(300);
+        const panel = rule('.chat-panel.dock-start');
+        expect(panel).toMatch(/height:\s*min\(#\{design-em\(\$log-height\)\}, 40dvh\);/);
+        expect(rule('.chat-panel.dock-start:not(.resting)')).toMatch(
+            /min-height:\s*min\(#\{design-em\(\$log-height\)\}, 40dvh\);/,
+        );
+    });
+
+    it('raises the transcript caps off the desktop dock too', () => {
+        expect(rule('.chat-log')).toMatch(/max-height:\s*min\(12em, 34dvh\);/);
+        const touch = source.indexOf('@media (hover: none) and (pointer: coarse) {');
+        expect(rule('.chat-log', touch)).toMatch(/max-height:\s*min\(14em, 36dvh\);/);
+    });
+
+    it('stops the resting panel on a touch screen at the room the deck publishes, the transcript giving way first', () => {
+        const at = source.indexOf('var(--pmd-touch-dock-room');
+        expect(at).toBeGreaterThan(-1);
+        const block = source.slice(source.lastIndexOf('@media (hover: none) and (pointer: coarse) {', at), at + 400);
+        expect(block).toMatch(/\.chat-panel\.in-dock \{\s*max-height:\s*var\(--pmd-touch-dock-room, 48dvh\);/);
+        expect(block).toMatch(/\.chat-panel\.in-dock \.chat-log \{\s*flex-shrink:\s*1;/);
     });
 });
