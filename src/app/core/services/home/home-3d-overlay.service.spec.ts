@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
-import { getHouse } from '../../../shared/config/house-registry';
+import { drawableHouse, getHouse, heroHouseFor } from '../../../shared/config/house-registry';
 import type { ResolvedHouseVisual } from '../../../shared/lib/home/house-visual';
 import { Home3dOverlayService, home3dYardHouse, type Home3dRoomFrame, type Home3dSceneFacts } from './home-3d-overlay.service';
 import { HomeRendererPreferenceService } from './home-renderer-preference.service';
@@ -62,6 +62,19 @@ describe('the yard house as the 3D view reads it', () => {
         expect(home3dYardHouse(legacy, { x: 0, y: 0 }, visual).visual).toBeUndefined();
         expect(home3dYardHouse(house, { x: 0, y: 0 }, { ...visual, night: null }).visual?.night).toBeNull();
         expect(home3dYardHouse(getHouse('tent')!, { x: 0, y: 0 }, null)).not.toHaveProperty('visual');
+    });
+
+    it('carries the structure the plot stands only when the CDN draws a stand-in for it (#2474)', () => {
+        const hero = heroHouseFor('mudkip');
+        // The hero sheets not up: the plain house is drawn, the hero house is wanted.
+        const drawn = drawableHouse(hero, sheet => sheet === house.sheet);
+        expect(drawn.id).toBe('house');
+        const standIn = home3dYardHouse(drawn, { x: 0, y: 0 }, null, hero);
+        expect(standIn).toMatchObject({ structure: 'house', intended: 'h1s10', sheet: house.sheet });
+        expect(JSON.parse(JSON.stringify(standIn))).toEqual(standIn);
+        // Drawn as itself, nothing extra rides along.
+        expect(home3dYardHouse(hero, { x: 0, y: 0 }, null, hero)).not.toHaveProperty('intended');
+        expect(home3dYardHouse(house, { x: 0, y: 0 }, null)).not.toHaveProperty('intended');
     });
 });
 

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { CAMP_PICKUP_ITEMS } from './camp-pickups.config';
 import { FURNITURE_REGISTRY } from './furniture-registry';
-import { HOUSES } from './house-registry';
+import { heroHouseFor, HOUSES } from './house-registry';
+import { STARTER_HOME_THEMES, type StarterHomeTheme } from './starter-home.config';
 import { CAMPS } from './terrain-registry';
 import {
     CAMP_SCENERY_KINDS,
@@ -123,6 +124,29 @@ describe('MODEL_REGISTRY — the camp\'s prop slots', () => {
     it('no two families share an id: a yard row named like a structure\'s slot would draw one for the other', () => {
         const all = Object.values(families).flat();
         expect(all.length).toBe(new Set(all).size);
+    });
+
+    it('ships every hero house\'s model at the plain house\'s size on its measured base (#2474)', () => {
+        // The operator's measurements (2026-11-10): the plain house's size, each base `-min.y` off the desktop tier.
+        const bases: Record<StarterHomeTheme, number> = {
+            bulbasaur: 0.5, charmander: 0.5, squirtle: 0.371, pikachu: 0.473, chikorita: 0.5, cyndaquil: 0.499,
+            totodile: 0.447, treecko: 0.498, torchic: 0.5, mudkip: 0.434, turtwig: 0.497, chimchar: 0.352,
+            piplup: 0.457, shinx: 0.496, riolu: 0.447, phanpy: 0.377,
+        };
+        expect(Object.keys(bases)).toEqual(STARTER_HOME_THEMES);
+        expect(MODEL_IDS.filter(id => /^house_h1s\d+$/.test(id))).toEqual(STARTER_HOME_THEMES.map(theme => houseModelId(heroHouseFor(theme).id)));
+        for (const theme of STARTER_HOME_THEMES) {
+            const id = houseModelId(heroHouseFor(theme).id);
+            const row: ModelRow = MODEL_REGISTRY[id as keyof typeof MODEL_REGISTRY];
+            expect(row).toEqual({
+                path: `models/${id}.glb`,
+                scale: MODEL_REGISTRY.house_house.scale,
+                yOffset: Math.round(bases[theme] * 3 * 1000) / 1000,
+                status: 'shipped',
+                tiered: true,
+            });
+        }
+        expect(MODEL_REGISTRY.house_h1s02.path).toBe('models/house_h1s02.glb');
     });
 
     it('names a standing yard row\'s slot by its furniture id, as the pilot\'s files are (`models/bench.glb`)', () => {

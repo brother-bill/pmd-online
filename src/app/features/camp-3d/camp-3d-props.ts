@@ -9,10 +9,10 @@ import { PLOT_SIGN_ART } from '../../shared/config/friend-plots';
 import { getFurnitureDef } from '../../shared/config/furniture-registry';
 import { HOME_3D } from '../../shared/config/home-3d.config';
 import { getItemDef } from '../../shared/config/item-registry';
-import { houseModelId, pickupModelId } from '../../shared/config/model-registry';
+import { pickupModelId } from '../../shared/config/model-registry';
 import type { GraphicsSettings } from '../../shared/lib/graphics/graphics-settings';
 import { CELL_PX } from '../../shared/lib/home/furniture-draw';
-import { camp3dPieceModelId } from '../../shared/lib/home/camp-model-ids';
+import { camp3dHouseModelIds, camp3dPieceModelId } from '../../shared/lib/home/camp-model-ids';
 import { flowerLook, type FlowerLook } from '../../shared/lib/home/garden';
 import { footprintSize, poseHeading, type PlacedItem, type RoomLayout } from '../../shared/lib/home/placement';
 import { disposeObject } from '../../shared/lib/three/dispose-object';
@@ -72,9 +72,9 @@ export interface Camp3dModelSlot {
     readonly heading: number;
 }
 
-/** How a standing model was asked for: its slot, where it stands, and whether it is still wanted. */
+/** How a standing model was asked for: its slots in order, where it stands, and whether it is still wanted. */
 interface ModelSlotRequest {
-    readonly id: string;
+    readonly ids: readonly string[];
     readonly place: (model: THREE.Object3D) => void;
     readonly wanted: () => boolean;
 }
@@ -270,7 +270,10 @@ export function liftCardNormals(geometry: THREE.BufferGeometry): void {
  *   material's `item/` picture on a standing card, feet on the node.
  * - The house is the authored facade (one unlit plane for both sheets), or
  *   the sheet's first frame on a plain plane for a structure without one.
- *   It faces the camp's open front and never turns.
+ *   It faces the camp's open front and never turns. Either is only the
+ *   stand-in for the house's model (`camp3dHouseModelIds`: a themed house's
+ *   own, then the one it is drawn as), which is lit by the scene like every
+ *   other model, so the night is the camp's grade and never the night sheet.
  * - The sign is a card, turned to the view plane with the pieces.
  * - Every contact shadow is one instance of ONE mesh: one draw call however
  *   big the yard, shown only while the sun casts no shadow map
@@ -357,7 +360,8 @@ export class Camp3dProps {
                 this.house = houseMesh;
             }
             // A structure with no picture still takes its model: the placeholder is then nothing at all.
-            this.swapIn(houseModelId(facts.house.structure), houseMesh ?? new THREE.Object3D(), standing => {
+            // A themed house asks its own model first (`camp3dHouseModelIds`); the facade is never seen meanwhile.
+            this.swapIn(camp3dHouseModelIds(facts.house), houseMesh ?? new THREE.Object3D(), standing => {
                 standing.position.set(at.x, at.y, at.z);
                 standing.name = 'camp-3d-house';
                 this.house = standing;
@@ -556,15 +560,16 @@ export class Camp3dProps {
     reloadModels(): Promise<void> {
         if (this.disposed) return Promise.resolve();
         const asks = [...this.slots].map(([standing, slot]) =>
-            this.swapIn(slot.id, standing, slot.place, () => this.models.has(standing) && slot.wanted()));
+            this.swapIn(slot.ids, standing, slot.place, () => this.models.has(standing) && slot.wanted()));
         return Promise.all(asks).then(() => undefined);
     }
 
     /**
-     * Ask the library for a slot's model. A model that comes back takes the
-     * placeholder's place in the group, placed by `place`, and the
-     * placeholder is freed. `wanted` says the placeholder still stands (a
-     * pickup taken while its model loaded).
+     * Ask the library for a slot's model, or for each of a list's in turn
+     * until one comes (a themed house, then the house it stands in for). A
+     * model that comes back takes the placeholder's place in the group,
+     * placed by `place`, and the placeholder is freed. `wanted` says the
+     * placeholder still stands (a pickup taken while its model loaded).
      *
      * `hold` (a slot's first ask): the placeholder waits out of the group
      * until the answer, so the 2D-art stand-in is never seen before the
@@ -572,7 +577,7 @@ export class Camp3dProps {
      * (a reload) what stands keeps standing until its replacement lands.
      */
     private swapIn(
-        id: string,
+        slot: string | readonly string[],
         placeholder: THREE.Object3D,
         place: (model: THREE.Object3D) => void,
         wanted: () => boolean = () => true,
@@ -580,6 +585,7 @@ export class Camp3dProps {
     ): Promise<void> {
         const models = this.options.models;
         if (!models) return Promise.resolve();
+        const ids = typeof slot === 'string' ? [slot] : slot;
         const parent = hold ? placeholder.parent : null;
         if (parent) {
             parent.remove(placeholder);
@@ -589,8 +595,8 @@ export class Camp3dProps {
             this.held.delete(placeholder);
             if (parent && !this.disposed && wanted() && !placeholder.parent) parent.add(placeholder);
         };
-        const asked = models.load(id, placeholder).then(
-            model => {
+        const asked = this.loadFirst(models, ids, placeholder).then(
+            ({ id, model }) => {
                 if (this.disposed || !wanted()) return;
                 if (model === placeholder) {
                     standBack();
@@ -614,7 +620,7 @@ export class Camp3dProps {
                 place(model);
                 this.group.add(model);
                 this.models.add(model);
-                this.slots.set(model, { id, place, wanted });
+                this.slots.set(model, { ids, place, wanted });
                 this.held.delete(placeholder);
                 this.takeDown(placeholder);
             },
@@ -623,6 +629,22 @@ export class Camp3dProps {
         if (!hold) return asked;
         this.asking.add(asked);
         return asked.finally(() => this.asking.delete(asked));
+    }
+
+    /**
+     * The first of `ids` whose model comes, or the placeholder once each has
+     * answered with it. A failed download is a miss like any other, so the
+     * next slot is asked; with one slot it rejects as the source did.
+     */
+    private async loadFirst(
+        models: Camp3dModelSource, ids: readonly string[], placeholder: THREE.Object3D,
+    ): Promise<{ readonly id: string; readonly model: THREE.Object3D }> {
+        for (const [index, id] of ids.entries()) {
+            const last = index === ids.length - 1;
+            const model = last ? await models.load(id, placeholder) : await models.load(id, placeholder).catch(() => placeholder);
+            if (model !== placeholder || last || this.disposed) return { id, model };
+        }
+        return { id: ids[0], model: placeholder };
     }
 
     /** Take a placeholder or a model out: a placeholder is freed, a model only taken out. */

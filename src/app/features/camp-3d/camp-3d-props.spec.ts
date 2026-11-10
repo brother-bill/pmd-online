@@ -642,3 +642,126 @@ describe('the camp\'s campfire in 3D (owner 2026-11-04)', () => {
         props.dispose();
     });
 });
+
+/**
+ * A themed owner's house (#2474, owner 2026-11-10: the 3D camp stands it as
+ * a model, not its sheet on a plane). Mudkip's line is `h1s10`, its slot
+ * `house_h1s10`; the order the slots are asked in is `camp3dHouseModelIds`'s spec.
+ */
+describe('a themed owner\'s house in the 3D camp', () => {
+    const HERO_DAY = 'House_Hero_Mudkip_V1.None';
+    const HERO_NIGHT = 'House_Hero_Mudkip_V1.Night';
+    const heroSheets: Home3dSheetLookup = key => (key === HERO_DAY || key === HERO_NIGHT
+        ? { image: `${key}.png`, frame_width: 112, frame_height: 112, rows: 3, frames_per_row: 4 }
+        : sheets(key));
+    /** The hero house drawn: its sheets are on the CDN. */
+    const drawn = {
+        structure: 'h1s10' as const, sheet: HERO_DAY, w: 112, h: 112, door: { x: 144, y: 136 },
+        visual: { day: HERO_DAY, night: HERO_NIGHT, doorRows: ['closed', 'ajar', 'open'] as const, flickerColumns: 4, frame: { w: 112, h: 112 } },
+    };
+    /** The hero house wanted, the plain house drawn: its sheets are not up yet. */
+    const standIn = { structure: 'house' as const, intended: 'h1s10' as const, sheet: 'House_Plain', w: 96, h: 112, door: { x: 144, y: 136 } };
+
+    it('stands house_h1sNN once it ships, the facade never seen meanwhile, and the night sheet gone with it', async () => {
+        let release!: (model: THREE.Object3D) => void;
+        const asked: string[] = [];
+        const models: Camp3dModelSource = {
+            load: (id, placeholder) => {
+                asked.push(id);
+                return id === 'house_h1s10' ? new Promise(resolve => (release = resolve)) : Promise.resolve(placeholder);
+            },
+        };
+        const props = new Camp3dProps(facts({ yard: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
+        await settle();
+        // The authored facade (day and night sheets) is built, and held out of the scene.
+        expect(props.houseLook()).not.toBeNull();
+        expect(props.group.getObjectByName('camp-3d-house')).toBeUndefined();
+        expect(props.houseHeld()).toBe(true);
+        const model = fakeModel(3);
+        release(model);
+        await props.settled();
+        expect(props.group.getObjectByName('camp-3d-house')).toBe(model);
+        expect(model.userData['model']).toBe('house_h1s10');
+        // The model is lit by the scene: no facade, so no night sheet, steps nothing.
+        expect(props.houseLook()).toBeNull();
+        props.stepHouse(1000, false);
+        expect(props.counts()).toMatchObject({ house: true, houseHeld: false, models: 1, modelMeshes: 3 });
+        expect(asked).toEqual(['house_h1s10']);
+        props.dispose();
+    });
+
+    it('a placeholder row stands the hero sheet on its plane, as before the slot had a model', async () => {
+        const models = modelSource();
+        const props = new Camp3dProps(facts({ yard: null, house: drawn }), campTestField(), textures(), { sheets: heroSheets, defs, models });
+        await props.settled();
+        expect(models.asked).toEqual(['house_h1s10']);
+        const house = props.group.getObjectByName('camp-3d-house')!;
+        expect(house.parent).toBe(props.group);
+        expect(props.houseLook()).not.toBeNull();
+        expect(props.counts()).toMatchObject({ house: true, houseHeld: false, models: 0 });
+        props.dispose();
+    });
+
+    it('with the hero sheets not up, asks the hero model first and the plain house\'s after it', async () => {
+        const plainOnly = modelSource({ house_house: () => fakeModel(2) });
+        const plain = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: plainOnly });
+        await plain.settled();
+        expect(plainOnly.asked).toEqual(['house_h1s10', 'house_house']);
+        expect(plain.group.getObjectByName('camp-3d-house')).toBe(plainOnly.made[0]);
+        expect(plainOnly.made[0].userData['model']).toBe('house_house');
+        plain.dispose();
+
+        const both = modelSource({ house_h1s10: () => fakeModel(1), house_house: () => fakeModel(2) });
+        const hero = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: both });
+        await hero.settled();
+        expect(both.asked).toEqual(['house_h1s10']);
+        expect(hero.group.getObjectByName('camp-3d-house')!.userData['model']).toBe('house_h1s10');
+        hero.dispose();
+    });
+
+    it('a failed hero file is a miss: the next slot is asked, and the plane stands when every slot misses', async () => {
+        const failingHero = (fallback: (() => THREE.Object3D) | null): Camp3dModelSource & { asked: string[] } => {
+            const asked: string[] = [];
+            return {
+                asked,
+                load: async (id, placeholder) => {
+                    asked.push(id);
+                    if (id === 'house_h1s10') throw new Error('404');
+                    if (id === 'house_house' && fallback) return fallback();
+                    if (id === 'house_house') throw new Error('timeout');
+                    return placeholder;
+                },
+            };
+        };
+        const plainModel = fakeModel(2);
+        const first = failingHero(() => plainModel);
+        const props = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: first });
+        await props.settled();
+        expect(first.asked).toEqual(['house_h1s10', 'house_house']);
+        expect(props.group.getObjectByName('camp-3d-house')).toBe(plainModel);
+        props.dispose();
+
+        const none = failingHero(null);
+        const bare = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models: none });
+        await bare.settled();
+        const house = bare.group.getObjectByName('camp-3d-house') as THREE.Mesh;
+        expect(house.parent).toBe(bare.group);
+        expect(bare.modelObjects()).toEqual([]);
+        expect(bare.houseHeld()).toBe(false);
+        bare.dispose();
+    });
+
+    it('a reload asks the same chain again and swaps the hero model for its new tier', async () => {
+        const models = modelSource({ house_h1s10: () => fakeModel(1) });
+        const props = new Camp3dProps(facts({ yard: null, house: standIn }), campTestField(), textures(), { sheets, defs, models });
+        await props.settled();
+        const before = props.group.getObjectByName('camp-3d-house')!;
+        await props.reloadModels();
+        const after = props.group.getObjectByName('camp-3d-house')!;
+        expect(after).toBe(models.made[1]);
+        expect(after).not.toBe(before);
+        expect(before.parent).toBeNull();
+        expect(models.asked).toEqual(['house_h1s10', 'house_h1s10']);
+        props.dispose();
+    });
+});

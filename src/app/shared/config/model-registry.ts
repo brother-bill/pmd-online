@@ -89,6 +89,16 @@ function starterTent(id: `house_tent_${string}`, base: number): ModelRow {
 }
 
 /**
+ * A hero house's model (#2474, owner 2026-11-10: the 3D camp stands a
+ * themed house as a model, not its sheet on a plane): the plain house's
+ * size, since every hero house shares its 112 px box and door, and the base
+ * measured off its desktop tier (`-min.y`).
+ */
+function heroHouseModel(id: `house_h1s${string}`, base: number): ModelRow {
+    return shipped(id, 3.0, base);
+}
+
+/**
  * A landscape model's slot (#3519): `scenery_<kind>`, tiered, its size and
  * base measured off its file (`models:tiers` output, desktop tier). All 33
  * are uploaded (2026-11-05), each with its credit row; a camp's scenery
@@ -133,24 +143,25 @@ export const MODEL_REGISTRY = {
     'house_tent_shinx': starterTent('house_tent_shinx', 0.488),
     'house_tent_riolu': starterTent('house_tent_riolu', 0.5),
     'house_tent_phanpy': starterTent('house_tent_phanpy', 0.396),
-    // The hero houses (#2474), one a starter line: no model yet, so the camp
-    // draws the house's own authored sheet on its plane, as the yard does.
-    'house_h1s01': placeholder('house_h1s01'),
-    'house_h1s02': placeholder('house_h1s02'),
-    'house_h1s03': placeholder('house_h1s03'),
-    'house_h1s04': placeholder('house_h1s04'),
-    'house_h1s05': placeholder('house_h1s05'),
-    'house_h1s06': placeholder('house_h1s06'),
-    'house_h1s07': placeholder('house_h1s07'),
-    'house_h1s08': placeholder('house_h1s08'),
-    'house_h1s09': placeholder('house_h1s09'),
-    'house_h1s10': placeholder('house_h1s10'),
-    'house_h1s11': placeholder('house_h1s11'),
-    'house_h1s12': placeholder('house_h1s12'),
-    'house_h1s13': placeholder('house_h1s13'),
-    'house_h1s14': placeholder('house_h1s14'),
-    'house_h1s15': placeholder('house_h1s15'),
-    'house_h1s16': placeholder('house_h1s16'),
+    // The hero houses (#2474), one a starter line, by house id (`h1s02` is
+    // Charmander's): Tripo models, approved by the owner 2026-11-10. A camp
+    // whose hero sheets are not up yet still stands its own (`camp3dHouseModelIds`).
+    'house_h1s01': heroHouseModel('house_h1s01', 0.5), // bulbasaur
+    'house_h1s02': heroHouseModel('house_h1s02', 0.5), // charmander
+    'house_h1s03': heroHouseModel('house_h1s03', 0.371), // squirtle
+    'house_h1s04': heroHouseModel('house_h1s04', 0.473), // pikachu
+    'house_h1s05': heroHouseModel('house_h1s05', 0.5), // chikorita
+    'house_h1s06': heroHouseModel('house_h1s06', 0.499), // cyndaquil
+    'house_h1s07': heroHouseModel('house_h1s07', 0.447), // totodile
+    'house_h1s08': heroHouseModel('house_h1s08', 0.498), // treecko
+    'house_h1s09': heroHouseModel('house_h1s09', 0.5), // torchic
+    'house_h1s10': heroHouseModel('house_h1s10', 0.434), // mudkip
+    'house_h1s11': heroHouseModel('house_h1s11', 0.497), // turtwig
+    'house_h1s12': heroHouseModel('house_h1s12', 0.352), // chimchar
+    'house_h1s13': heroHouseModel('house_h1s13', 0.457), // piplup
+    'house_h1s14': heroHouseModel('house_h1s14', 0.496), // shinx
+    'house_h1s15': heroHouseModel('house_h1s15', 0.447), // riolu
+    'house_h1s16': heroHouseModel('house_h1s16', 0.377), // phanpy
     // The yard's standing pieces, one an outdoor object-layer furniture row, by its id.
     'sign': placeholder('sign'),
     'pot': placeholder('pot'),

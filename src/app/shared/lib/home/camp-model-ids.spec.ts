@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { EXTERIOR_ID, type PlacedItem } from './placement';
 import { plantedFlower } from './garden';
-import { camp3dPrefetchModelIds } from './camp-model-ids';
+import { HERO_HOUSE_CODES } from '../../config/house-registry';
+import { MODEL_REGISTRY, type ModelRow } from '../../config/model-registry';
+import { camp3dHouseModelIds, camp3dPrefetchModelIds } from './camp-model-ids';
 
 /**
  * The camp's model slots worth fetching before its 3D view opens (#3531):
@@ -30,5 +32,50 @@ describe('camp3dPrefetchModelIds', () => {
 
     it('is empty for a camp with no house and no yard', () => {
         expect(camp3dPrefetchModelIds({ house: null, yard: null })).toEqual([]);
+    });
+});
+
+/**
+ * The house's model slots, in the order the camp asks them (#2474, owner
+ * 2026-11-10: a themed house stands as its own model in 3D). The facts are
+ * all it reads, and a visitor's facts carry the host's structure, so host
+ * and visitor ask for the same house.
+ */
+describe('camp3dHouseModelIds', () => {
+    const door = { x: 144, y: 136 };
+
+    it('names a hero house\'s slot by its house id, as every structure\'s is', () => {
+        expect(camp3dHouseModelIds({ structure: `h1s${HERO_HOUSE_CODES.charmander}` })).toEqual(['house_h1s02']);
+        expect(camp3dHouseModelIds({ structure: 'dome' })).toEqual(['house_dome']);
+    });
+
+    it('a plain house asks the plain house\'s model alone', () => {
+        expect(camp3dHouseModelIds({ structure: 'house' })).toEqual(['house_house']);
+    });
+
+    it('a themed house drawn from its own sheets asks its hero model alone: a miss stands that sheet', () => {
+        expect(camp3dHouseModelIds({ structure: 'h1s10' })).toEqual(['house_h1s10']);
+    });
+
+    it('a themed house drawn as the plain one (its sheets not up) asks its hero model, then the plain house\'s', () => {
+        expect(camp3dHouseModelIds({ structure: 'house', intended: 'h1s10' })).toEqual(['house_h1s10', 'house_house']);
+    });
+
+    it('a starter tent drawn as the plain tent asks its own model first too', () => {
+        expect(camp3dHouseModelIds({ structure: 'tent', intended: 'tent_mudkip' })).toEqual(['house_tent_mudkip', 'house_tent']);
+    });
+
+    it('prefetches only the house that will stand: the first shipped slot of its chain', () => {
+        const house = { structure: 'house' as const, intended: 'h1s10' as const, sheet: 'House_V2', w: 112, h: 112, door };
+        // The hero house's model is shipped, so it is the one fetched ahead, never the plain house's too.
+        expect(MODEL_REGISTRY.house_h1s10.status).toBe('shipped');
+        expect(camp3dPrefetchModelIds({ house, yard: null })).toEqual(['house_h1s10']);
+        // A hero slot not shipped (a registry where it is held back) falls to the plain house's.
+        const placeholder: ModelRow = { ...MODEL_REGISTRY.house_h1s10, status: 'placeholder' };
+        const heroHeld = { ...MODEL_REGISTRY, house_h1s10: placeholder };
+        expect(camp3dPrefetchModelIds({ house, yard: null }, undefined, heroHeld)).toEqual(['house_house']);
+        // A chain with nothing shipped names its first slot, which costs nothing to prefetch.
+        const nothing = { ...heroHeld, house_house: { ...MODEL_REGISTRY.house_house, status: 'placeholder' as const } };
+        expect(camp3dPrefetchModelIds({ house, yard: null }, undefined, nothing)).toEqual(['house_h1s10']);
     });
 });

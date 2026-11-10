@@ -759,11 +759,19 @@ export class PlotScene extends DistrictScene {
      * #1583, part 4), asked of the live manifest like every optional sheet.
      */
     private viewStructure(): HouseDef {
+        return drawableOnCdn(this.standingStructure(), this.sheetLoader);
+    }
+
+    /**
+     * The structure the plot stands, before the CDN's stand-in: the host's
+     * while visiting, ours at home. The camp's 3D view asks for its model
+     * even while its sheets are not up (`camp3dHouseModelIds`).
+     */
+    private standingStructure(): HouseDef {
         const snapshot = this.visits.snapshot();
-        const house = snapshot
+        return snapshot
             ? houseForTier(snapshot.house, snapshot.tier)
             : this.terrains.structureFor(this.editor.tier());
-        return drawableOnCdn(house, this.sheetLoader);
     }
 
     /**
@@ -5381,7 +5389,7 @@ export class PlotScene extends DistrictScene {
             yard: this.yardRoom() ?? (this.dressingStanding.length ? { id: EXTERIOR_ID, ...this.yardSize(), placed: [] } : null),
             dressing: this.dressingStanding.map(item => ({ ...item })),
             house: this.sheetLoader.exists('objects', house.sheet)
-                ? home3dYardHouse(house, this.doorPoint(), this.loadedHouseVisual(house))
+                ? home3dYardHouse(house, this.doorPoint(), this.loadedHouseVisual(house), this.standingStructure())
                 : null,
             sign: this.anchors.sign ? { ...this.anchors.sign } : null,
         };
