@@ -197,7 +197,11 @@ export class WeatherOverlayLayer {
         }
         if (this.deps.reducedMotion) return;
 
-        const drift = screenDrift(overlay.spec.velocity, dtMs / 1000, sheetPixelScale(overlay.spec));
+        const drift = screenDrift(
+            overlay.spec.velocity,
+            dtMs / 1000,
+            sheetPixelScale(overlay.spec),
+        );
         overlay.sprite.tilePositionX += drift.x;
         overlay.sprite.tilePositionY += drift.y;
 
@@ -278,7 +282,7 @@ export class WeatherOverlayLayer {
     }
 
     /**
-     * Rain: one `Graphics` pinned to the camera centre (the zoom's fixed
+     * Rain: one `Graphics` pinned to the camera center (the zoom's fixed
      * point) at `1 / zoom`, so it draws in canvas px the field already
      * counts in. One object and one redraw a frame, whatever the drop count.
      */
@@ -318,7 +322,7 @@ export class WeatherOverlayLayer {
     private drawRain({ graphics, field, spec }: RainOverlay): void {
         const camera = this.deps.scene.cameras.main;
         const zoom = camera?.zoom || 1;
-        // Re-pinned every frame: a resize moves the camera centre.
+        // Re-pinned every frame: a resize moves the camera center.
         graphics.setPosition(camera.width / 2, camera.height / 2).setScale(1 / zoom);
         const ox = camera.width / 2;
         const oy = camera.height / 2;
@@ -413,7 +417,8 @@ export class WeatherOverlayLayer {
         if (zoom === this.lastZoom) return;
         this.lastZoom = zoom;
         const scale =
-            (this.active?.kind === 'tiled' ? sheetPixelScale(this.active.spec) : PIXEL_SCALE) / zoom;
+            (this.active?.kind === 'tiled' ? sheetPixelScale(this.active.spec) : PIXEL_SCALE) /
+            zoom;
         if (this.active?.kind === 'tiled') this.active.sprite.setTileScale(scale, scale);
         // The vignette must frame the VISIBLE area exactly, so unlike the
         // oversized tile sheet it shrinks as the camera zooms in.
@@ -430,7 +435,11 @@ export class WeatherOverlayLayer {
 function ensureVignetteTexture(scene: Phaser.Scene): boolean {
     if (scene.textures?.exists?.(VIGNETTE_TEXTURE)) return true;
     try {
-        const canvas = scene.textures?.createCanvas?.(VIGNETTE_TEXTURE, VIGNETTE_SIZE, VIGNETTE_SIZE);
+        const canvas = scene.textures?.createCanvas?.(
+            VIGNETTE_TEXTURE,
+            VIGNETTE_SIZE,
+            VIGNETTE_SIZE,
+        );
         const ctx = canvas?.getContext();
         if (!canvas || !ctx) return false;
         const half = VIGNETTE_SIZE / 2;

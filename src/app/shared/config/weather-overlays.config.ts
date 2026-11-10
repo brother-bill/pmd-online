@@ -131,7 +131,7 @@ export const WEATHER_OVERLAYS: Record<WeatherType, WeatherOverlaySpec> = {
         blend: 'NORMAL',
         velocity: { x: 70, y: 520 },
         rain: {
-            density: 0.5,
+            density: 0.6,
             maxDrops: 140,
             length: [9, 18],
             speed: [0.7, 1.2],

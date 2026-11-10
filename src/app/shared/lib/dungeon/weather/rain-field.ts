@@ -68,7 +68,12 @@ export class RainField {
     constructor(private readonly options: RainFieldOptions) {}
 
     /** How many drops a `width × height` canvas gets: density, capped. */
-    static dropCount(profile: RainProfile, width: number, height: number, reducedMotion = false): number {
+    static dropCount(
+        profile: RainProfile,
+        width: number,
+        height: number,
+        reducedMotion = false,
+    ): number {
         const scale = reducedMotion ? profile.reducedMotion.densityScale : 1;
         const cap = Math.round(profile.maxDrops * scale);
         const wanted = Math.round(((width * height) / 10_000) * profile.density * scale);
@@ -162,7 +167,8 @@ export class RainField {
         // A calm drop falls as far as any other, just slower, so fewer
         // drops appear and vanish each second as well.
         const life =
-            (profile.fallSeconds[0] + (profile.fallSeconds[1] - profile.fallSeconds[0]) * random()) /
+            (profile.fallSeconds[0] +
+                (profile.fallSeconds[1] - profile.fallSeconds[0]) * random()) /
             (calm?.speedScale ?? 1);
         // Anywhere a streak could be seen, a little past each edge so the
         // edges are not bare: a drop that appears off the left and blows in.

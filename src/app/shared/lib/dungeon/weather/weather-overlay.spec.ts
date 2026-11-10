@@ -210,12 +210,10 @@ function fakeScene(): FakeScene {
                     clear: () => ((g.lines = []), (g.rings = []), g),
                     lineStyle: (_w: number, _c: number, a = 1) => ((style = a), g),
                     lineBetween: (x1: number, y1: number, x2: number, y2: number) => (
-                        g.lines.push({ x1, y1, x2, y2, alpha: style }),
-                        g
+                        g.lines.push({ x1, y1, x2, y2, alpha: style }), g
                     ),
                     strokeEllipse: (x: number, y: number, w: number, h: number) => (
-                        g.rings.push({ x, y, w, h, alpha: style }),
-                        g
+                        g.rings.push({ x, y, w, h, alpha: style }), g
                     ),
                     destroy: () => void (g.destroyed = true),
                 });
@@ -507,17 +505,20 @@ describe('direction: a sky moves the way its velocity says, on screen', () => {
         return { x: -sprite.tilePositionX * scale, y: -sprite.tilePositionY * scale };
     }
 
-    it.each(SHEET_WEATHERS)('%s drifts by its velocity per second, the right way round', async w => {
-        const { fake, layer } = makeLayer();
-        await layer.apply(w);
-        fake.settleTweens();
-        const sprite = tiled(fake);
+    it.each(SHEET_WEATHERS)(
+        '%s drifts by its velocity per second, the right way round',
+        async w => {
+            const { fake, layer } = makeLayer();
+            await layer.apply(w);
+            fake.settleTweens();
+            const sprite = tiled(fake);
 
-        layer.update(1000);
-        const moved = onScreen(sprite, w);
-        expect(moved.x).toBeCloseTo(sheetSpec(w).velocity.x);
-        expect(moved.y).toBeCloseTo(sheetSpec(w).velocity.y);
-    });
+            layer.update(1000);
+            const moved = onScreen(sprite, w);
+            expect(moved.x).toBeCloseTo(sheetSpec(w).velocity.x);
+            expect(moved.y).toBeCloseTo(sheetSpec(w).velocity.y);
+        },
+    );
 
     it('falling skies fall: tilePosition DEcreases for a downward velocity', async () => {
         for (const w of ['hail', 'snow'] as const) {
@@ -711,7 +712,7 @@ describe('rain', () => {
     });
 
     describe('the layer draws it', () => {
-        it('one streak per visible drop, head below tail, in canvas px about the camera centre', async () => {
+        it('one streak per visible drop, head below tail, in canvas px about the camera center', async () => {
             const { fake, layer } = makeLayer();
             await layer.apply('rain');
             fake.settleTweens();

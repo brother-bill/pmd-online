@@ -22,13 +22,35 @@ sections below are marked per-part. What shipped:
   `icon/objects/beam`. See "How a backdrop loads" below — A3 shipped a
   second path (load the PNG by filename, slice it at load time) because
   `bg/manifest.json` 404'd; the manifest is live and that path is gone.
-- Rain, which has no `bg/` art at all, uses this doc's own fallback: the
-  `particle/Rain.None` sheet (5 frames, 16×16), tiled the same way.
+- Rain, which has no `bg/` art at all, is **drawn** (2026-11-10). It
+  shipped on this doc's own fallback, the `particle/Rain.None` sheet tiled
+  like a backdrop. But that sheet is ONE drop's landing (a streak, then
+  four frames of splash in a 16×16 cell), so tiled it showed as a
+  wallpaper of synchronized splashes, and it rose (next bullet). The owner
+  reported it from Back Lanes 2F. Now each drop is its own streak in a
+  `RainField` (`weather/rain-field.ts`, pure, stepped by the spec), drawn
+  with one `Graphics`: short slanted streaks falling down and a little to
+  the right, near drops longer, faster and brighter than far ones, and a
+  quarter of landings leaving a flat ring. The count follows the canvas
+  area (`RainProfile.density`), capped at `maxDrops` (140): one object and
+  one redraw a frame. Before/after: `docs/handoffs/weather-rain-*.png`.
+- **A spec's `velocity` is what the player sees** (2026-11-10): canvas px
+  per second, `+y` down. Until then the layer ADDED the drift to
+  `tilePosition`, which names the art under the sprite's corner, so every
+  sky moved opposite to its config: rain, hail and snow rose. It also
+  divided by the tile scale (`2 / zoom`) instead of the art's pixel scale,
+  so every sky ran `zoom` times too fast (5× at the default zoom, 10×
+  zoomed in). `screenDrift()` is the sum now, and
+  `weather-overlay.spec.ts` drives every sky for a second and reads its
+  on-screen shift back.
 - Weather changes crossfade over `BALANCE.weatherCrossfadeMs` (800ms) in
   both directions; a floor's opening sky fades in behind the floor's own
   fade-in, and `resetForNewFloor` nulling the weather fades it out.
-- Reduced motion (`prefers-reduced-motion`): the overlay still shows, the
-  drift and the frame cycling stop.
+- Reduced motion (`prefers-reduced-motion`): a tiled overlay still shows,
+  and its drift and frame cycling stop. Rain falls in a calm variant
+  (`RainProfile.reducedMotion`): 40% of the drops at 35% of the speed,
+  shorter streaks, no splashes. It does not freeze, because a still sheet
+  of streaks reads as scratches on the floor, not weather.
 - Mechanics that came with it: **fog** halves enemy sight
   (`weatherSightRange`) and darkens the screen edges, and weakens Electric
   moves ×0.5; **cloudy** and **snow** joined `WeatherType` — cloudy weakens
@@ -40,6 +62,22 @@ the visibility one. They are kept as separate `WeatherType`s for that
 reason. Snow ships with hail's chip (as specified), which makes the two
 mechanically identical *today*; the visibility half would hang off the same
 `weatherSightRange` seam fog already uses, if it is ever wanted.
+
+## Audit, 2026-11-10
+
+Every sky checked against its art and in a headless Tiny Woods floor
+(1280×720, zoom 5). "Before" is the shipped layer, with the sign and speed
+bugs above applying to every row.
+
+| Sky | Before | After |
+|---|---|---|
+| rain | `Rain.None` tiled: ~1,000 splash cells in step, rising at 5× speed | drawn streaks falling down-right, parallax, a few rings |
+| hail | `Blizzard.1` 24px cell at 2×: a fine wallpaper of `/` streaks, rising up-right across their own slant at 5× | driven down-left ALONG the streaks, tiled at 4× (`pixelScale`) |
+| snow | the strip's own fall (2 art px a frame) canceled by a sheet scrolling UP 5× faster: flakes hung and shimmered | the strip falls, the sheet adds a slight wind |
+| sandstorm | blew right-to-left at 600 px/s | left to right at 120 px/s |
+| sunny | haze slid left at 70 px/s | right at 14 px/s, as configured |
+| cloudy | shadows drifted up-left at 5× | down-right at 10 px/s |
+| fog | crept up-left at 5× | creeps down-right at 6 px/s, vignette unchanged |
 
 ## Why
 
@@ -66,7 +104,7 @@ a screen-sized picture.
 | snow | **`Snow.16` (shipped)** — the 16-frame strip |
 | cloudy | **`Clouds_Overhead.1` (shipped)**, `Cloudy_Sky.1` |
 | sunny | `Dawn.1`, `Sky.1`, **`Heat_Wave.1` (shipped)** |
-| rain | **no bg asset** — shipped on the `particle/Rain.None` sheet |
+| rain | **no bg asset**: drawn (`RainField`). `particle/Rain.None` is one drop's landing, not a tile |
 | room moves (future) | `Magic_Room.1`, `Trick_Room.1`, `Wonder_Room.1`, `Inverse.11`, `Distortion.11`, `Psychic.11` |
 | move backdrops (future) | `Leaf_Storm.1`, `Petal_Blizzard.1`, `Silver_Wind.1`, `Ominous_Wind.1`, `Cosmic_Power.1` |
 | scene dressing (future) | `Clouds_Overhead.1`, `Cloudy_Sky.1`, `Pre_Battle.4`, `Refresh.1`, `White.1` |
@@ -83,8 +121,7 @@ one-frame backdrop is the same call with one frame in the list.
 
 Nothing in the game types a bg filename, frame width or frame count any
 more: the key's own suffix is the count, and the atlas JSON is what states
-it. Rain is the one spec that still declares `frames: 5`, because it comes
-from `particle/` and that loader exposes no per-key lookup.
+it. Rain loads nothing: it is drawn.
 
 _What this replaced._ A3 shipped while `bg/manifest.json` 404'd, so it
 fetched `bg/<Name>.<K>.png` by its documented filename, measured the loaded
@@ -123,8 +160,11 @@ Details worth keeping:
   10), so a 16px raindrop in world space would land 80px tall. The tile
   scale is re-derived from the live zoom, and only when it changes —
   `setTileScale` rebuilds the fill pattern.
-- The drift is divided by that tile scale, so the wind keeps the same speed
-  on screen as the player zooms.
+- The drift is divided by the art's pixel scale (canvas px per art px, the
+  same at every zoom), so the wind keeps the same speed on screen as the
+  player zooms. A sheet whose cell is too small to tile at the shared
+  scale of 2 sets its own `pixelScale`: hail's 24px Blizzard cell
+  repeated every 48 canvas px and read as wallpaper, so it tiles at 4.
 - Fog's vignette is a canvas radial gradient (`weather:vignette`), sized to
   the exact visible area. It is the *only* darkness in this feature:
   per-tile dimming remains the parked darkness work.
@@ -182,7 +222,7 @@ dungeon scene's `preload`.
 - [x] Fog/sandstorm/hail/snow/cloudy/sunny weather visibly overlays the
       dungeon within a frame of `setWeather`, fades on expiry, survives
       floor transition resets (`resetForNewFloor` nulls it; the poll fades).
-- [x] Rain has a visual (particle-based) even without a bg asset.
+- [x] Rain has a visual even without a bg asset (drawn, 2026-11-10).
 - [x] Unit: `weather-overlay.spec.ts` (a layer per weather in a fake scene,
       crossfade, stale-load guard, reduced motion, plus `ensureWeatherTexture`
       against a real `SheetLoaderService` and the real `bg/manifest.json` —
