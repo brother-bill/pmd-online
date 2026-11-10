@@ -74,6 +74,7 @@ describe('BulletinBoardDialogComponent', () => {
                         profileChanges: () => NEVER,
                         getProfile: async () => PROFILE,
                         getMissions: async () => missionDocs,
+                        expireBoardMissions: async () => [],
                         setStoryFlag: async () => undefined,
                         acceptMission: async () => 'accepted',
                     },
@@ -676,7 +677,7 @@ describe('BulletinBoardDialogComponent', () => {
         h.complete.mockResolvedValue({ kind: 'refused', code });
         const abandonMission = vi.fn();
         const setMissionStatus = vi.fn();
-        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs, expireBoardMissions: async () => [],
             abandonMission, setMissionStatus } });
         missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob({ rewardItemId: 'joy_seed' })), progress: {} }];
         const el = await render();

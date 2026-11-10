@@ -15,7 +15,7 @@ import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../core/services/scene/scene.service';
-import { generateDailyBoard } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { getDungeonById, missionFloorFor } from '../../../config/dungeon-registry';
 import { getItemDef } from '../../../config/item-registry';
@@ -68,6 +68,7 @@ import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directiv
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
 import { missionBoardView } from '../../../lib/missions/mission-status';
 import { claimRewardScene } from '../../../lib/missions/claim-reward-scene';
+import { isBoardClaimOpen } from '../../../lib/missions/board-claim-window';
 import { RewardSceneService } from '../../../../core/services/story/reward-scene.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -1479,6 +1480,25 @@ export class BulletinBoardDialogComponent {
     /** One mission turn-in, start to finish. Re-entered only via `claim`. */
     private async settleClaim(doc: PmdMissionDoc): Promise<void> {
         const mission = this.asMission(doc);
+        // A daily board job turns in only inside api-time's window, the
+        // posting's game day and the day after (`board-claim-window.ts`).
+        // Outside it the server refuses the completion and its vault credit,
+        // so nothing pays here either: the job comes off the list.
+        if (doc.boardDate && !isBoardClaimOpen(doc.boardDate, this.serverClock.gameDay())) {
+            await this.expireOnTurnIn(doc);
+            return;
+        }
+        // The server's word comes BEFORE anything is paid, for the same
+        // reason: its clock, not this device's, decides the window. Every
+        // other answer pays locally as a turn-in always has; only a first
+        // completion (`credited`) minted the vault's Post credit.
+        const completion = doc.boardDate
+            ? await this.sync.completeBoardMission(doc.boardDate, doc.id)
+            : null;
+        if (completion?.kind === 'window-closed') {
+            await this.expireOnTurnIn(doc);
+            return;
+        }
         const jobId = rescueJobIdFrom(doc.id);
         if (jobId !== null) {
             const result = await this.rescueService.complete(jobId);
@@ -1529,11 +1549,12 @@ export class BulletinBoardDialogComponent {
         this.notice.set(
             `Claimed ${mission.reward.money}P + ${mission.reward.rp} RP` +
                 (itemNames.length ? ` + ${itemNames.join(' + ')}` : '') +
-                '!',
+                '!' +
+                (completion?.kind === 'recorded' && completion.credited
+                    ? ` ${this.vaultCreditLine(mission)}`
+                    : ''),
         );
-        // Server-side idempotent completion record (RP audit, doc 05 §2);
-        // plus a hub checkpoint for the save snapshot
-        void this.sync.completeBoardMission(doc.boardDate, doc.id);
+        // A hub checkpoint for the save snapshot
         this.sync.markDirty();
 
         // Make-room step BEFORE the reward scene (owner, 2026-09-12): the
@@ -1601,7 +1622,40 @@ export class BulletinBoardDialogComponent {
         }
     }
 
+    /**
+     * The vault half of a first completion, as api-time mints it
+     * (`PostCreditService.creditBoardMission`): the reward's money times
+     * `postCreditRate`, plus one item rolled server-side at a high enough
+     * difficulty. Shown only when the server said it minted one.
+     */
+    private vaultCreditLine(mission: Mission): string {
+        const poke = Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate);
+        return this.t(
+            mission.difficulty >= MARKET_CONFIG.postCreditItemDifficulty
+                ? 'story.board.vault-credit-item'
+                : 'story.board.vault-credit',
+            { poke },
+        );
+    }
+
+    /** A turn-in after the window closed: the job goes, nothing pays. */
+    private async expireOnTurnIn(doc: PmdMissionDoc): Promise<void> {
+        await this.save.abandonMission(doc.id);
+        if (this.closed()) return;
+        this.notice.set(this.t('story.board.expired.turn-in'));
+        await this.refresh();
+    }
+
     private async refresh(): Promise<void> {
+        // Board jobs whose turn-in window closed come off the list before it
+        // is read, and the player is told how many went.
+        const expired = await this.save.expireBoardMissions(this.serverClock.gameDay());
+        if (expired.length > 0) {
+            const line = expired.length === 1
+                ? this.t('story.board.expired.one')
+                : this.t('story.board.expired.many', { count: expired.length });
+            this.notice.update(current => (current ? `${current} ${line}` : line));
+        }
         const missions = await this.save.getMissions();
         const view = missionBoardView(missions);
         this.accepted.set(view.active);

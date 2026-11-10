@@ -5415,6 +5415,12 @@ export const DAILY = {
 export const BOARD = {
     /** Accepted missions a team may carry at once (doc 05 §2). */
     maxAcceptedMissions: 8,
+    /**
+     * How long a turn-in waits for `POST /pmd/board/complete` before it pays
+     * locally as an offline claim. The turn-in waits at all because a job
+     * the server refuses as out of its window must not pay here either.
+     */
+    completeTimeoutMs: 8_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

@@ -16,6 +16,7 @@ import { StoryStateService } from '../../../../core/services/story/story-state.s
 import { ProgressService } from '../../../../core/services/progress/progress.service';
 import { RewardSceneService } from '../../../../core/services/story/reward-scene.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
+import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { getStoryQuest, storyQuestToMission } from '../../../config/story-quests';
 import { claimRewardScene } from '../../../lib/missions/claim-reward-scene';
 
@@ -40,7 +41,9 @@ const PROFILE = {
 function doc(mission: Mission): PmdMissionDoc {
     return {
         id: mission.id,
-        boardDate: '2026-10-13',
+        // As `acceptMission` stamps it: a board date for a daily posting
+        // only, on the game day the stubbed clock says it is.
+        boardDate: mission.id.startsWith('daily-') ? '2026-10-13' : '',
         missionJson: mission,
         status: 'completed',
         progress: {},
@@ -83,6 +86,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
                     useValue: {
                         getProfile: async () => PROFILE,
                         getMissions: async () => [],
+                        expireBoardMissions: async () => [],
                         setStoryFlag: async () => undefined,
                         setMissionStatus: async () => {
                             // The pay-once bound: the first flip wins
@@ -122,6 +126,10 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
                     useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set() },
                 },
                 { provide: RewardSceneService, useValue: { play } },
+                {
+                    provide: ServerClock,
+                    useValue: { gameDay: () => '2026-10-13', now: () => new Date('2026-10-13T16:00:00Z') },
+                },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
             ],
         }).compileComponents();
