@@ -1,0 +1,706 @@
+[
+  {
+    "key": "House_Hero_Bulbasaur_V1.None",
+    "name": "House_Hero_Bulbasaur_V1",
+    "suffix": "None",
+    "image": "House_Hero_Bulbasaur_V1.None.png",
+    "json": "House_Hero_Bulbasaur_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Bulbasaur_V1.Night",
+    "name": "House_Hero_Bulbasaur_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Bulbasaur_V1.Night.png",
+    "json": "House_Hero_Bulbasaur_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Charmander_V1.None",
+    "name": "House_Hero_Charmander_V1",
+    "suffix": "None",
+    "image": "House_Hero_Charmander_V1.None.png",
+    "json": "House_Hero_Charmander_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Charmander_V1.Night",
+    "name": "House_Hero_Charmander_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Charmander_V1.Night.png",
+    "json": "House_Hero_Charmander_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Squirtle_V1.None",
+    "name": "House_Hero_Squirtle_V1",
+    "suffix": "None",
+    "image": "House_Hero_Squirtle_V1.None.png",
+    "json": "House_Hero_Squirtle_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Squirtle_V1.Night",
+    "name": "House_Hero_Squirtle_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Squirtle_V1.Night.png",
+    "json": "House_Hero_Squirtle_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Pikachu_V1.None",
+    "name": "House_Hero_Pikachu_V1",
+    "suffix": "None",
+    "image": "House_Hero_Pikachu_V1.None.png",
+    "json": "House_Hero_Pikachu_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Pikachu_V1.Night",
+    "name": "House_Hero_Pikachu_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Pikachu_V1.Night.png",
+    "json": "House_Hero_Pikachu_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Chikorita_V1.None",
+    "name": "House_Hero_Chikorita_V1",
+    "suffix": "None",
+    "image": "House_Hero_Chikorita_V1.None.png",
+    "json": "House_Hero_Chikorita_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Chikorita_V1.Night",
+    "name": "House_Hero_Chikorita_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Chikorita_V1.Night.png",
+    "json": "House_Hero_Chikorita_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Cyndaquil_V1.None",
+    "name": "House_Hero_Cyndaquil_V1",
+    "suffix": "None",
+    "image": "House_Hero_Cyndaquil_V1.None.png",
+    "json": "House_Hero_Cyndaquil_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Cyndaquil_V1.Night",
+    "name": "House_Hero_Cyndaquil_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Cyndaquil_V1.Night.png",
+    "json": "House_Hero_Cyndaquil_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Totodile_V1.None",
+    "name": "House_Hero_Totodile_V1",
+    "suffix": "None",
+    "image": "House_Hero_Totodile_V1.None.png",
+    "json": "House_Hero_Totodile_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Totodile_V1.Night",
+    "name": "House_Hero_Totodile_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Totodile_V1.Night.png",
+    "json": "House_Hero_Totodile_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Treecko_V1.None",
+    "name": "House_Hero_Treecko_V1",
+    "suffix": "None",
+    "image": "House_Hero_Treecko_V1.None.png",
+    "json": "House_Hero_Treecko_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Treecko_V1.Night",
+    "name": "House_Hero_Treecko_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Treecko_V1.Night.png",
+    "json": "House_Hero_Treecko_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Torchic_V1.None",
+    "name": "House_Hero_Torchic_V1",
+    "suffix": "None",
+    "image": "House_Hero_Torchic_V1.None.png",
+    "json": "House_Hero_Torchic_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Torchic_V1.Night",
+    "name": "House_Hero_Torchic_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Torchic_V1.Night.png",
+    "json": "House_Hero_Torchic_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Mudkip_V1.None",
+    "name": "House_Hero_Mudkip_V1",
+    "suffix": "None",
+    "image": "House_Hero_Mudkip_V1.None.png",
+    "json": "House_Hero_Mudkip_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Mudkip_V1.Night",
+    "name": "House_Hero_Mudkip_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Mudkip_V1.Night.png",
+    "json": "House_Hero_Mudkip_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Turtwig_V1.None",
+    "name": "House_Hero_Turtwig_V1",
+    "suffix": "None",
+    "image": "House_Hero_Turtwig_V1.None.png",
+    "json": "House_Hero_Turtwig_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Turtwig_V1.Night",
+    "name": "House_Hero_Turtwig_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Turtwig_V1.Night.png",
+    "json": "House_Hero_Turtwig_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Chimchar_V1.None",
+    "name": "House_Hero_Chimchar_V1",
+    "suffix": "None",
+    "image": "House_Hero_Chimchar_V1.None.png",
+    "json": "House_Hero_Chimchar_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Chimchar_V1.Night",
+    "name": "House_Hero_Chimchar_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Chimchar_V1.Night.png",
+    "json": "House_Hero_Chimchar_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Piplup_V1.None",
+    "name": "House_Hero_Piplup_V1",
+    "suffix": "None",
+    "image": "House_Hero_Piplup_V1.None.png",
+    "json": "House_Hero_Piplup_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Piplup_V1.Night",
+    "name": "House_Hero_Piplup_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Piplup_V1.Night.png",
+    "json": "House_Hero_Piplup_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Shinx_V1.None",
+    "name": "House_Hero_Shinx_V1",
+    "suffix": "None",
+    "image": "House_Hero_Shinx_V1.None.png",
+    "json": "House_Hero_Shinx_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Shinx_V1.Night",
+    "name": "House_Hero_Shinx_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Shinx_V1.Night.png",
+    "json": "House_Hero_Shinx_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Riolu_V1.None",
+    "name": "House_Hero_Riolu_V1",
+    "suffix": "None",
+    "image": "House_Hero_Riolu_V1.None.png",
+    "json": "House_Hero_Riolu_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Riolu_V1.Night",
+    "name": "House_Hero_Riolu_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Riolu_V1.Night.png",
+    "json": "House_Hero_Riolu_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Phanpy_V1.None",
+    "name": "House_Hero_Phanpy_V1",
+    "suffix": "None",
+    "image": "House_Hero_Phanpy_V1.None.png",
+    "json": "House_Hero_Phanpy_V1.None.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  },
+  {
+    "key": "House_Hero_Phanpy_V1.Night",
+    "name": "House_Hero_Phanpy_V1",
+    "suffix": "Night",
+    "image": "House_Hero_Phanpy_V1.Night.png",
+    "json": "House_Hero_Phanpy_V1.Night.json",
+    "width": 448,
+    "height": 336,
+    "rows": 3,
+    "frames_per_row": 4,
+    "frame_width": 112,
+    "frame_height": 112,
+    "row_directions": [
+      "closed",
+      "ajar",
+      "open"
+    ],
+    "flip_hint": false,
+    "notes": [
+      "Owner-accepted 2026-11-10 (#2474): 3 door rows x 4 night-flicker columns"
+    ]
+  }
+]

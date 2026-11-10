@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HOUSE_ACCEPTANCE from '../../../../../docs/art/house-redraw-2015/accepted/acceptance.json';
+import HERO_HOUSE_ENTRIES from '../../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';
 import { HOUSES, getHouse, houseForTier } from '../../../shared/config/house-registry';
 import type { HouseDef } from '../../../shared/config/house-registry';
 import { sheetFrameName } from '../../../shared/lib/dungeon/sheets/sheet-manifest';
@@ -51,18 +52,12 @@ const methods = PlotScene.prototype as unknown as {
 };
 
 /**
- * The committed owner-accepted entries; a hero house's sheet (#2474) is the
- * same grid under its own key; any other key is a bare held-frame entry.
+ * The committed owner-accepted entries, the plain V2 pair's and the hero
+ * houses' staged ones (#2474); any other key is a bare held-frame entry.
  */
-const ACCEPTED_ENTRIES = HOUSE_ACCEPTANCE.manifestEntries as SheetEntry[];
-const manifestEntry = (key: string): SheetEntry => {
-    const accepted = ACCEPTED_ENTRIES.find(entry => entry.key === key);
-    if (accepted) return accepted;
-    const hero = /^House_Hero_[A-Za-z]+_V1\.(None|Night)$/.exec(key);
-    if (!hero) return { key } as SheetEntry;
-    const plain = ACCEPTED_ENTRIES.find(entry => entry.suffix === hero[1])!;
-    return { ...plain, key, name: key.split('.')[0], image: `${key}.png`, json: `${key}.json` };
-};
+const ACCEPTED_ENTRIES = [...HOUSE_ACCEPTANCE.manifestEntries, ...HERO_HOUSE_ENTRIES] as SheetEntry[];
+const manifestEntry = (key: string): SheetEntry =>
+    ACCEPTED_ENTRIES.find(entry => entry.key === key) ?? ({ key } as SheetEntry);
 const V2 = getHouse('house')!;
 const LEGACY = V2.visual!.legacy;
 const V2_VISUAL: ResolvedHouseVisual = {

@@ -15,10 +15,11 @@ import hero_houses as hh
 import pngio
 
 WALL = (244, 116, 20)      # a V2 day color: V2 maps it to (152, 84, 79)
-ROOF = (10, 200, 250)      # not a V2 color: the affine grade
+ROOF = (10, 200, 250)      # not a V2 color: the fitted grade
 OUTLINE = (7, 24, 0)
 DOOR = (125, 71, 7)
-GLASS_BOX = [26, 60, 36, 70]
+GLASS_BOX = [26, 60, 36, 70]          # the dark pane
+WINDOW_BOX = [24, 58, 38, 72]         # the mask's box: the pane with wall around it
 DOOR_BOX = [48, 88, 64, 112]
 
 
@@ -51,7 +52,7 @@ class HeroHouses(unittest.TestCase):
         for i, theme in enumerate(hh.THEMES):
             pngio.write(os.path.join(self.src, f'{theme}-fixed.png'), design(i))
         self.masks = os.path.join(self.tmp.name, 'masks.json')
-        json.dump({theme: {'door': DOOR_BOX, 'hinge': 'left', 'glass': [GLASS_BOX]} for theme in hh.THEMES},
+        json.dump({theme: {'door': DOOR_BOX, 'hinge': 'left', 'glass': [WINDOW_BOX]} for theme in hh.THEMES},
                   open(self.masks, 'w'))
 
     def tearDown(self):
@@ -115,9 +116,9 @@ class HeroHouses(unittest.TestCase):
                     self.assertEqual(ajar.pixel(x, y), closed.pixel(x, y))
                 else:
                     self.assertEqual(opened.pixel(x, y)[:3], hh.INTERIOR)
-        # Ajar: the hinge third keeps leaf pixels, the latch side opens.
-        self.assertNotEqual(ajar.pixel(DOOR_BOX[0], 100)[:3], hh.INTERIOR)
-        self.assertEqual(ajar.pixel(DOOR_BOX[2] - 1, 100)[:3], hh.INTERIOR)
+        # Ajar: V2's proportion, 13 of the 16 leaf columns kept on the hinge side, 3 open.
+        opened_columns = [x for x in range(DOOR_BOX[0], DOOR_BOX[2]) if ajar.pixel(x, 100)[:3] == hh.INTERIOR]
+        self.assertEqual(opened_columns, [61, 62, 63])
 
     def test_night_grades_by_v2_flickers_only_glass_and_keeps_alpha(self):
         self.build(review=False)
@@ -132,6 +133,16 @@ class HeroHouses(unittest.TestCase):
         self.assertEqual(roof, hh.graded(ROOF, hh.learn_night(pngio.read(hh.V2_DAY), pngio.read(hh.V2_NIGHT))))
         # The open row's revealed interior is the interior at night too.
         self.assertEqual(night.pixel(56, 224 + 100)[:3], hh.INTERIOR)
+
+    def test_the_fitted_night_keeps_every_hue(self):
+        night = hh.learn_night(pngio.read(hh.V2_DAY), pngio.read(hh.V2_NIGHT))
+        self.assertLessEqual(night['grade']['fitToV2']['meanWorstChannelError'], 16)
+        for day in [(60, 170, 220), (200, 40, 40), (80, 180, 60), (250, 220, 120), ROOF]:
+            graded = hh.graded(day, night)
+            # Darker, and the dominant channel (the color's family) unchanged: the cool
+            # tint may reorder the two weaker channels, never which one leads.
+            self.assertLess(sum(graded), sum(day))
+            self.assertEqual(max(range(3), key=lambda c: day[c]), max(range(3), key=lambda c: graded[c]), day)
 
     def test_two_runs_write_the_same_bytes(self):
         first = self.build(review=False)
@@ -151,6 +162,25 @@ class HeroHouses(unittest.TestCase):
         json.dump({}, open(self.masks, 'w'))
         with self.assertRaisesRegex(hh.BuildError, 'no row in masks.json'):
             self.build(review=False)
+
+    def test_glass_is_the_closed_pane_never_the_outline_running_past_the_box(self):
+        src = pngio.read(os.path.join(self.src, 'bulbasaur-fixed.png'))
+        pane = hh.glass_pixels(src, {'glass': [WINDOW_BOX]})
+        self.assertEqual(len(pane), 10 * 10)
+        # A box cutting through the pane: the run touches its edge and is not glass.
+        self.assertEqual(hh.glass_pixels(src, {'glass': [[28, 58, 38, 72]]}), set())
+        # The silhouette outline (x 20) runs out of any box: never glass.
+        self.assertEqual(hh.glass_pixels(src, {'glass': [[18, 50, 23, 80]]}), set())
+        # A closed speck smaller than a pane is frame shading, not glass.
+        speck = pngio.Image(src.width, src.height, bytearray(src.rgba))
+        for x in (50, 51):
+            i = (55 * hh.CELL + x) * 4
+            speck.rgba[i:i + 3] = bytes(OUTLINE)
+        self.assertEqual(hh.glass_pixels(speck, {'glass': [[46, 50, 56, 60]]}), set())
+        # A painted reflection joins the pane only when listed as a glass color.
+        self.assertEqual(len(hh.glass_pixels(src, {'glass': [WINDOW_BOX], 'glass_max_luma': 5})), 0)
+        self.assertEqual(len(hh.glass_pixels(src, {'glass': [WINDOW_BOX], 'glass_max_luma': 5,
+                                                   'glass_colors': [list(OUTLINE)]})), 100)
 
     def test_refuses_a_mask_outside_the_cell(self):
         json.dump({theme: {'door': [48, 88, 64, 113], 'glass': []} for theme in hh.THEMES}, open(self.masks, 'w'))

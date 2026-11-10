@@ -18,8 +18,11 @@ import type { HouseDef, HouseId } from './house-registry';
 import { STARTER_HOME_FAMILIES, STARTER_HOME_THEMES, starterHomeTheme, starterTerrainFor } from './starter-home.config';
 import type { StarterHomeTheme } from './starter-home.config';
 import { CAMP_IDS } from './terrain-registry';
-import { houseSheetUsable, resolveHouseVisual } from '../lib/home/house-visual';
+import { houseSheetGeometryValid, houseSheetUsable, resolveHouseVisual } from '../lib/home/house-visual';
+import { sheetFrameName } from '../lib/dungeon/sheets/sheet-manifest';
 import type { SheetEntry } from '../lib/dungeon/sheets/sheet-manifest';
+import STAGED_ENTRIES from '../../../../docs/art/themed-house-2474/staging/objects/manifest-entries.json';
+import ACCEPTANCE from '../../../../docs/art/themed-house-2474/accepted/acceptance.json';
 
 /**
  * The themed tier-1 houses (ticket #2474): sixteen hero-starter designs, the
@@ -114,6 +117,41 @@ describe('hero houses — the catalog (#2474)', () => {
         expect(getHouse('dome')).toMatchObject({ minTier: 2, style: 'dome', awaitingArt: true });
         expect(getHouse('hut')).toMatchObject({ minTier: 3, style: 'hut', awaitingArt: true });
         for (const id of ['house', 'tent', 'dome', 'hut', 'tent_mudkip'] as const) expect(isHeroHouse(id)).toBe(false);
+    });
+});
+
+describe('hero houses — the staged art (docs/art/themed-house-2474)', () => {
+    const staged = STAGED_ENTRIES as SheetEntry[];
+    const stagedDir = resolve(process.cwd(), 'docs/art/themed-house-2474/staging/objects');
+
+    it('stages exactly the 32 sheets the catalog names, each on the grid the runtime trusts', () => {
+        const named = HOUSES.filter(row => isHeroHouse(row.id)).flatMap(row => [row.visual!.day, row.visual!.night]);
+        expect(staged.map(row => row.key).sort()).toEqual([...named].sort());
+        for (const row of HOUSES.filter(candidate => isHeroHouse(candidate.id))) {
+            for (const key of [row.visual!.day, row.visual!.night]) {
+                expect(houseSheetGeometryValid(staged.find(entry => entry.key === key), row.visual!, key), key).toBe(true);
+            }
+        }
+        expect(ACCEPTANCE.cdnKeys).toHaveLength(64);
+        expect(ACCEPTANCE.manifestEntries).toEqual(staged);
+    });
+
+    it.each(STAGED_ENTRIES.map(row => row.key))('%s: its atlas names every cell the renderer asks for, at 112²', key => {
+        const atlas = JSON.parse(readFileSync(resolve(stagedDir, `${key}.json`), 'utf8')) as {
+            frames: Record<string, { frame: { w: number; h: number } }>; meta: { image: string; size: { w: number; h: number } };
+        };
+        expect(atlas.meta).toMatchObject({ image: `${key}.png`, size: { w: 448, h: 336 } });
+        const names = [0, 1, 2].flatMap(row => [0, 1, 2, 3].map(col => sheetFrameName(key, row, col)));
+        expect(Object.keys(atlas.frames).sort()).toEqual(names.sort());
+        for (const name of names) expect(atlas.frames[name].frame).toMatchObject({ w: 112, h: 112 });
+    });
+
+    it('records all sixteen accepted designs, every one passing the sheet contract', () => {
+        const designs = ACCEPTANCE.designs as Record<string, { checks: Record<string, boolean> }>;
+        expect(Object.keys(designs).sort()).toEqual([...STARTER_HOME_THEMES].sort());
+        for (const [theme, design] of Object.entries(designs)) {
+            expect(Object.values(design.checks).every(Boolean), theme).toBe(true);
+        }
     });
 });
 

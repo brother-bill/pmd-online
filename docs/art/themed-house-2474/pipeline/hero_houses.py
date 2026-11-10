@@ -24,14 +24,25 @@ confined to that design's mask in `masks.json` and never touching alpha:
 - Day, closed: the accepted pixels, byte for byte, in all four columns.
 - Day, open: the door leaf's opaque pixels become the plain house's dark
   interior (7, 24, 0), as the accepted V2 open row does.
-- Day, ajar: the leaf squeezed onto its hinge third (nearest neighbor,
-  sampling the leaf's own pixels), the rest of the leaf the interior color.
-- Night: every opaque pixel through the plain house's accepted night grade.
-  A color the V2 day sheet has takes V2's own night color, exactly; any
-  other color takes the affine grade fitted to those pairs (coefficients
-  recorded in acceptance.json). Glass (dark pixels inside a window box) takes
-  V2's four flicker colors, one a column. A door's revealed interior stays
-  the interior color at night, as in V2.
+- Day, ajar: the leaf narrowed toward its hinge (nearest neighbor, sampling
+  the leaf's own pixels) so the latch-side 3/16 of it opens onto the interior
+  color, the proportion of the accepted V2 ajar row (3 of 16 columns).
+- Night: every opaque pixel through the plain house's accepted night. A
+  color the V2 day sheet has takes V2's own night color, exactly. Any other
+  color takes V2's night as one hue-keeping grade fitted to V2's 25 color
+  pairs: night = a * day + b * luma(day) + tint (a and b shared by the three
+  channels, tint per channel; values in acceptance.json). A free 3x4 affine
+  fits V2 a little closer but rotates hues V2's warm palette never shows
+  (a blue roof went teal), and a design's hue is its identity. Glass takes V2's four flicker colors, one a
+  column. A door's revealed interior stays the interior color at night, as in V2.
+
+Glass is found, never painted: inside each window box, the 4-connected runs
+of glass-like pixels (luma <= the design's `glass_max_luma`, or one of its
+`glass_colors`, the reflections painted on the pane) that touch neither the
+box's edge nor transparency, and are at least GLASS_MIN_RUN pixels (smaller
+runs are shading specks in the frame). Each design frames its panes in its own color, so
+the frame and mullions bound the runs, and the outline outside the frame
+always runs on past the box and is dropped.
 
 The output is a pure function of the inputs: two runs write the same bytes.
 Stdlib only; PNG I/O is `docs/reference/zone-paintings/pipeline/pngio.py`.
@@ -59,8 +70,12 @@ CELL = 112
 ROWS = ('closed', 'ajar', 'open')
 COLUMNS = 4
 INTERIOR = (7, 24, 0)
-# A pixel inside a window box this dark or darker is glass (V2's glass is 7,24,0).
-GLASS_MAX_LUMA = 60
+# Default darkness for glass (V2's glass is 7,24,0, luma 16); a design may set its own.
+GLASS_MAX_LUMA = 35
+# A closed run smaller than this is a shading speck in the frame, not a pane (Shinx's smallest pane is 4).
+GLASS_MIN_RUN = 4
+# The latch-side share of the leaf an ajar door opens: the V2 ajar row's 3 of 16 columns.
+AJAR_OPEN = (3, 16)
 
 V2_DIR = os.path.join(APP, 'docs', 'art', 'house-redraw-2015', 'accepted')
 V2_DAY = os.path.join(V2_DIR, 'House_Normal_V2.None.png')
@@ -120,9 +135,13 @@ def _solve(matrix, vector):
     return [m[i][n] / m[i][i] for i in range(n)]
 
 
+def _luma_f(rgb):
+    return 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+
+
 def learn_night(day, night):
-    """V2's exact day->night color map (glass excluded), its four glass colors, and an
-    affine grade fitted to the map for colors V2 does not have."""
+    """V2's exact day->night color map (glass excluded), its four glass colors, and the
+    hue-keeping grade fitted to the map for colors V2 does not have."""
     pairs, glass = {}, None
     for y in range(CELL):
         for x in range(CELL):
@@ -140,25 +159,30 @@ def learn_night(day, night):
                 raise BuildError(f'V2 maps day color {a[:3]} to two night colors')
     if glass is None:
         raise BuildError('V2 night has no flickering glass')
-    xs = [list(k) + [1] for k in pairs]
-    coefficients = []
-    for ch in range(3):
-        ys = [pairs[k][ch] for k in pairs]
-        xtx = [[sum(r[a] * r[b] for r in xs) for b in range(4)] for a in range(4)]
-        xty = [sum(r[a] * yv for r, yv in zip(xs, ys)) for a in range(4)]
-        coefficients.append([round(v, 6) for v in _solve(xtx, xty)])
-    return {'pairs': pairs, 'glass': glass, 'affine': coefficients}
+    # Least squares for (a, b, tint R, tint G, tint B) over every channel of every pair.
+    rows, ys = [], []
+    for d, n in pairs.items():
+        for ch in range(3):
+            rows.append([d[ch], _luma_f(d)] + [1.0 if c == ch else 0.0 for c in range(3)])
+            ys.append(n[ch])
+    xtx = [[sum(r[i] * r[j] for r in rows) for j in range(5)] for i in range(5)]
+    xty = [sum(r[i] * y for r, y in zip(rows, ys)) for i in range(5)]
+    a, b, *tint = [round(v, 6) for v in _solve(xtx, xty)]
+    grade = {'a': a, 'b': b, 'tint': tint}
+    errors = [max(abs(_grade(d, grade)[c] - n[c]) for c in range(3)) for d, n in pairs.items()]
+    grade['fitToV2'] = {'meanWorstChannelError': round(sum(errors) / len(errors), 2), 'worst': max(errors)}
+    return {'pairs': pairs, 'glass': glass, 'grade': grade}
+
+
+def _grade(rgb, grade):
+    lum = _luma_f(rgb)
+    return tuple(max(0, min(255, int(grade['a'] * rgb[c] + grade['b'] * lum + grade['tint'][c] + 0.5)))
+                 for c in range(3))
 
 
 def graded(rgb, night):
     exact = night['pairs'].get(rgb)
-    if exact is not None:
-        return exact
-    out = []
-    for c in night['affine']:
-        v = c[0] * rgb[0] + c[1] * rgb[1] + c[2] * rgb[2] + c[3]
-        out.append(max(0, min(255, int(v + 0.5))))
-    return tuple(out)
+    return exact if exact is not None else _grade(rgb, night['grade'])
 
 
 # ─── one design ───
@@ -194,6 +218,8 @@ def validate_masks(theme, mask):
         x0, y0, x1, y1 = box
         if not (0 <= x0 < x1 <= CELL and 0 <= y0 < y1 <= CELL):
             raise BuildError(f'{theme}: glass box {box} outside the cell')
+    if not 0 <= mask.get('glass_max_luma', GLASS_MAX_LUMA) <= 255:
+        raise BuildError(f'{theme}: glass_max_luma outside 0-255')
 
 
 def door_cell(src, mask, pose):
@@ -204,7 +230,7 @@ def door_cell(src, mask, pose):
         return out, set()
     x0, y0, x1, y1 = door
     width = x1 - x0
-    leaf = max(1, -(-width // 3))
+    leaf = max(1, width - max(1, round(width * AJAR_OPEN[0] / AJAR_OPEN[1])))
     hinge_left = mask.get('hinge', 'left') == 'left'
     revealed = set()
     for y in range(y0, y1):
@@ -214,7 +240,7 @@ def door_cell(src, mask, pose):
                 continue
             offset = (x - x0) if hinge_left else (x1 - 1 - x)
             if pose == 'ajar' and offset < leaf:
-                # The leaf on its hinge third: sample the closed leaf's own pixels.
+                # The leaf narrowed toward its hinge: sample the closed leaf's own pixels.
                 sample = offset * width // leaf
                 sx = x0 + sample if hinge_left else x1 - 1 - sample
                 s = (y * CELL + sx) * 4
@@ -227,13 +253,33 @@ def door_cell(src, mask, pose):
 
 
 def glass_pixels(src, mask):
+    limit = mask.get('glass_max_luma', GLASS_MAX_LUMA)
+    extra = {tuple(c) for c in mask.get('glass_colors', [])}
+
+    def glassy(x, y):
+        p = src.pixel(x, y)
+        return p[3] and (luma(p[:3]) <= limit or p[:3] in extra)
+
     found = set()
-    for box in mask.get('glass', []):
-        for y in range(box[1], box[3]):
-            for x in range(box[0], box[2]):
-                p = src.pixel(x, y)
-                if p[3] and luma(p[:3]) <= GLASS_MAX_LUMA:
-                    found.add((x, y))
+    for x0, y0, x1, y1 in mask.get('glass', []):
+        seen = set()
+        for sy in range(y0, y1):
+            for sx in range(x0, x1):
+                if (sx, sy) in seen or not glassy(sx, sy):
+                    continue
+                run, stack, open_ = [], [(sx, sy)], False
+                seen.add((sx, sy))
+                while stack:
+                    x, y = stack.pop()
+                    run.append((x, y))
+                    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                        if not (x0 <= nx < x1 and y0 <= ny < y1) or not src.pixel(nx, ny)[3]:
+                            open_ = True
+                        elif (nx, ny) not in seen and glassy(nx, ny):
+                            seen.add((nx, ny))
+                            stack.append((nx, ny))
+                if not open_ and len(run) >= GLASS_MIN_RUN:
+                    found.update(run)
     return found
 
 
@@ -363,13 +409,14 @@ def build(source_dir, out_root=ROOT, masks_path=None, accepted_on='2026-11-10', 
         'method': {
             'dayClosed': 'the accepted PNG, byte for byte, in all four columns',
             'dayOpen': f'door-box opaque pixels -> interior {list(INTERIOR)} (as V2 open)',
-            'dayAjar': 'door leaf squeezed onto its hinge third by nearest-neighbor sampling of its own pixels; rest of leaf interior',
-            'night': 'V2 day->night color map exactly where V2 has the color, else the affine grade below; '
-                     f'glass (luma <= {GLASS_MAX_LUMA} inside a glass box) takes V2 flicker colors by column; revealed interior unchanged',
+            'dayAjar': f'door leaf narrowed toward its hinge by nearest-neighbor sampling of its own pixels; latch-side {AJAR_OPEN[0]}/{AJAR_OPEN[1]} interior',
+            'night': 'V2 day->night color map exactly where V2 has the color, else the hue-keeping grade below '
+                     '(a * day + b * luma + tint); '
+                     'glass (closed runs of glass-like pixels inside a window box, per design threshold and colors) takes V2 flicker colors by column; revealed interior unchanged',
             'v2Inputs': {os.path.basename(p): sha256(read_bytes(p)) for p in (V2_DAY, V2_NIGHT)},
             'v2ColorPairs': len(night['pairs']),
             'glassRamp': [list(c) for c in night['glass']],
-            'affineGrade': night['affine'],
+            'nightGrade': night['grade'],
         },
         'cdnKeys': [], 'manifestEntries': [], 'designs': {},
     }
@@ -394,7 +441,7 @@ def build(source_dir, out_root=ROOT, masks_path=None, accepted_on='2026-11-10', 
         design = {'source': os.path.basename(path), 'sourceSha256': sha256(blob), 'sourceBytes': len(blob),
                   **facts, 'masks': mask, 'glassPixels': len(glass),
                   'colorsSharedWithV2': facts['opaqueColors'] - len(new_colors),
-                  'colorsGradedByAffine': len(new_colors),
+                  'colorsGradedByFit': len(new_colors),
                   'checks': checks(day_cells, night_cells, mask, glass, src), 'sheets': {}}
         for suffix, cells in (('None', day_cells), ('Night', night_cells)):
             key = sheet_key(theme, suffix)
