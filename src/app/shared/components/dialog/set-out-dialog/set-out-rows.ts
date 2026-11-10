@@ -81,6 +81,8 @@ export interface SetOutItem {
     readonly kicker: RowKicker | null;
     /** Story tab only: is this place one the act needs? Null elsewhere. */
     readonly required: boolean | null;
+    /** Story tab only: the act this place is listed under. Null elsewhere. */
+    readonly act: number | null;
     /** A story scene waits here (doc 68 §3.6's lamp). */
     readonly beacon: boolean;
     /** Story quests open here and not yet taken (a request with its own marker). */
@@ -128,6 +130,7 @@ function item(ctx: SetOutListContext, row: SetOutRow, extra: Partial<SetOutItem>
         row,
         kicker: null,
         required: null,
+        act: null,
         beacon: dungeonId !== null && ctx.storyDungeons.has(dungeonId),
         story: counts?.story ?? 0,
         board: counts?.board ?? 0,
@@ -259,7 +262,7 @@ export function storyItems(ctx: SetOutListContext): SetOutItem[] {
                 if (!def) continue;
                 const row = dungeonRow(ctx.rows, def, 1);
                 if (ctx.noticesOnly && !noticed(ctx, row)) continue;
-                children.push(item(ctx, row, { required: isRouteRequired(act, id), depth: 1 }));
+                children.push(item(ctx, row, { required: isRouteRequired(act, id), act: act.act, depth: 1 }));
             }
         }
         if (ctx.noticesOnly && (children.length === 0 || !(header.state === 'current' || header.state === 'done'))) {

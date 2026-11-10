@@ -70,6 +70,12 @@ describe('set out rows', () => {
         const places = items.filter(entry => entry.row.kind === 'dungeon');
         expect(places).toHaveLength(10);
         expect(places.filter(entry => entry.required)).toHaveLength(7);
+        expect(places.every(entry => entry.act === 1)).toBe(true);
+        // Deep Dark Crater (the Growlithe quest's place, doc 05 §3) is one of
+        // Act 1's three side trips, so its row reads "Side trip", never a word
+        // that seems to grade the quest taken there (owner 2026-11-10).
+        const sideTrips = places.filter(entry => entry.required === false).map(entry => entry.id);
+        expect(sideTrips).toEqual(['lightning-field', 'deep-dark-crater', 'northwind-field']);
         // A locked act says why and folds nothing.
         const act2 = acts[1].row as ActRow;
         if (act2.state === 'locked') {

@@ -1286,6 +1286,7 @@
         "set_out.detail.flag.recruit": [null,null],
         "set_out.detail.flag.recruit_boss": [null,null],
         "set_out.detail.flag.recruit_none": [null,null],
+        "set_out.detail.flag.side_trip": [null,null],
         "set_out.detail.flag.story": [null,null],
         "set_out.detail.flags_label": [null,null],
         "set_out.detail.group_hint": [null,null],

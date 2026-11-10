@@ -29,7 +29,7 @@ export interface GateTile {
 
 /** One flag chip, icon + text (doc 69 §4 [P] 4). */
 export interface GateFlag {
-    readonly key: 'recruit' | 'recruit-boss' | 'recruit-none' | 'monster-house' | 'story';
+    readonly key: 'recruit' | 'recruit-boss' | 'recruit-none' | 'monster-house' | 'story' | 'side-trip';
     readonly glyph: string;
     readonly text: string;
 }
@@ -74,6 +74,12 @@ export interface GateDetailInput {
     readonly info: EntryInfo | null;
     /** A campaign beat is homed in this dungeon and not yet played. */
     readonly storyHere: boolean;
+    /**
+     * The Story tab's act when this place is one the act does NOT need
+     * (`isRouteRequired` false), else null: a quest taken there is a side
+     * story, and the pane says the act goes on without it.
+     */
+    readonly sideTripOfAct?: number | null;
     /** The raid's week is already claimed (the raid row's own band says so too). */
     readonly raidClaimed: boolean;
 }
@@ -96,15 +102,17 @@ const FLAG_GLYPH: Readonly<Record<GateFlag['key'], string>> = {
     'recruit-none': '⊘',
     'monster-house': '⌂',
     story: '▤',
+    'side-trip': '⇢',
 };
 
-function flag(t: GateTranslate, key: GateFlag['key']): GateFlag {
+function flag(t: GateTranslate, key: GateFlag['key'], act = 0): GateFlag {
     const text: Record<GateFlag['key'], string> = {
         recruit: t('set_out.detail.flag.recruit'),
         'recruit-boss': t('set_out.detail.flag.recruit_boss'),
         'recruit-none': t('set_out.detail.flag.recruit_none'),
         'monster-house': t('set_out.detail.flag.monster_house'),
         story: t('set_out.detail.flag.story'),
+        'side-trip': t('set_out.detail.flag.side_trip', { n: act }),
     };
     return { key, glyph: FLAG_GLYPH[key], text: text[key] };
 }
@@ -178,6 +186,7 @@ export function gateDetail(input: GateDetailInput): GateDetail {
         );
         const flags = [flag(t, 'recruit'), flag(t, 'monster-house')];
         if (input.storyHere) flags.push(flag(t, 'story'));
+        if (input.sideTripOfAct) flags.push(flag(t, 'side-trip', input.sideTripOfAct));
         return {
             kind: 'dungeon',
             title: info.title,
