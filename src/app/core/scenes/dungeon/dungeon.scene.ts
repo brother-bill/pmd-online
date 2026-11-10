@@ -1149,6 +1149,16 @@ export class DungeonScene extends BaseScene {
     private fillRestedBelly = false;
 
     currentMapName = 'DeepDuskForest1';
+    /**
+     * The tileset this visit wears, decided once by `onPreload` and awaited
+     * by `onCreate` before the first floor builds. Phaser never awaits an
+     * async preload (`BaseScene.preload`), so `onCreate` starts at the
+     * preload's first await. When it read `currentMapName` straight away it
+     * built a story run on its OWN tileset before the CDN check could swap
+     * in the stand-in, and the Back Lanes, whose atlas is not uploaded,
+     * threw "Tileset not found" on every entry (player report 2026-11-10).
+     */
+    private visitTileset?: Promise<string>;
     private dungeonState!: DungeonStateManager;
 
     // Turn system
@@ -1167,10 +1177,8 @@ export class DungeonScene extends BaseScene {
     override async onPreload() {
         // Active main-quest run drives the tileset (doc 02); fallback = debug map
         this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
-        // A story run's own tileset may not be on the CDN yet: wear the one
-        // it names as its stand-in rather than fail the build.
-        const fallback = storyRun(this.run.dungeon()?.id)?.fallbackTileset;
-        if (fallback && !(await this.dungeonLoader.exists(this.currentMapName))) this.currentMapName = fallback;
+        // Started before any await: `onCreate` awaits the same answer.
+        const tileset = (this.visitTileset = this.chooseVisitTileset(this.currentMapName));
 
         this.beginFloorEntry(this.run.peekResumeFloor() ?? 1);
         // A cold join lands on a floor the party is already fighting on:
@@ -1180,6 +1188,8 @@ export class DungeonScene extends BaseScene {
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
         this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
+
+        this.currentMapName = await tileset;
 
         // Latched before the roster read, so a failed read never leaves the
         // previous visit's cap standing.
@@ -1277,6 +1287,17 @@ export class DungeonScene extends BaseScene {
         await this.dungeonLoader.load(this, this.currentMapName);
     }
 
+    /**
+     * A story run's own tileset may not be on the CDN yet: it wears the one
+     * it names as its stand-in (`StoryRunDef.fallbackTileset`) rather than
+     * fail the build. Any other run wears `own` without a request.
+     */
+    private async chooseVisitTileset(own: string): Promise<string> {
+        const fallback = storyRun(this.run.dungeon()?.id)?.fallbackTileset;
+        if (fallback && !(await this.dungeonLoader.exists(own))) return fallback;
+        return own;
+    }
+
     override onInit() {
         this.rescueVisit = {};
         this.pendingRescueCompletions = new Map();
@@ -1306,7 +1327,9 @@ export class DungeonScene extends BaseScene {
         this.dungeonState = new DungeonStateManager();
 
         // Build the initial dungeon with whatever is loaded now (a quicksave
-        // resume seeds the saved floor's layout instead of floor 1)
+        // resume seeds the saved floor's layout instead of floor 1), on the
+        // tileset the preload chose (`visitTileset`)
+        if (this.visitTileset) this.currentMapName = await this.visitTileset;
         await this.buildDungeon(this.currentMapName, this.run.peekResumeFloor());
 
         // The leader's coat (shiny, and mega once evolved this run) has its
