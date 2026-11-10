@@ -21,6 +21,7 @@ import { TownLightingService } from '../../../../core/services/town-lighting/tow
 import { scopePhaserKeyboardCapture } from '../../../lib/input/scope-phaser-keyboard';
 import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.component';
 import { CreditsDialogComponent } from '../credits-dialog/credits-dialog.component';
+import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.component';
 import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
@@ -65,7 +66,7 @@ function configureSettings(
                 master: signal(0.5), music: signal(0.5), sfx: signal(0.5),
             } },
             { provide: ChatService, useValue: { chatEnabled: signal(false) } },
-            { provide: PmdAuthService, useValue: { isSignedIn: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
+            { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), resolving: signal(false), loadAuthProviders: vi.fn(async () => undefined) } },
             { provide: BuildVersionService, useValue: { label: () => 'test', shortRevision: () => null } },
             { provide: DebugToolsService, useValue: { canUseDevSettings: () => devSettingsOpen } },
             // The save slots section reads the save and the run (its own spec covers it).
@@ -614,6 +615,7 @@ describe('Settings private sign-in methods', () => {
         accountVersion: number;
         isSignedIn: ReturnType<typeof signal<boolean>>;
         user: ReturnType<typeof signal<{ id: number; email: string } | null>>;
+        resolving: ReturnType<typeof signal<boolean>>;
         identities: ReturnType<typeof signal<readonly AuthIdentity[] | null>>;
         twitchLink: ReturnType<typeof signal<null>>;
         googleLinkAvailable: ReturnType<typeof signal<boolean>>;
@@ -639,7 +641,7 @@ describe('Settings private sign-in methods', () => {
         configureSettings(vi.fn(), events);
         // CDK's focus trap checks actual box dimensions; jsdom has no layout.
         vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
-        account = { accountVersion: 0, isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }),
+        account = { accountVersion: 0, isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }), resolving: signal(false),
             identities: signal<readonly AuthIdentity[] | null>([google, twitch]), twitchLink: signal(null),
             googleLinkAvailable: signal(true), twitchAvailable: signal(true), loadAuthProviders: vi.fn(async () => undefined),
             unlinkProvider: vi.fn(async () => 'unlinked'), linkGoogle: vi.fn(async () => undefined), flowResult: signal(null) };
@@ -927,5 +929,63 @@ describe('Settings private sign-in methods', () => {
         document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
         await settle();
         expect(account.unlinkProvider).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Owner, 2026-11-10: account state at a glance in Settings, as its first
+ * section and first in focus order. The section's own states are
+ * `account-settings-section.component.spec.ts`; this is its place in the dialog.
+ */
+describe('Settings opens on the account', () => {
+    let events: Subject<{ type: string; action: string }>;
+    let registerAction: ReturnType<typeof vi.fn>;
+    let dialogs: DialogService;
+
+    const pad = (which: number): void => {
+        const registration = registerAction.mock.calls.find(([, binding]) => binding.gamepad.buttons.includes(which));
+        expect(registration).toBeDefined();
+        events.next({ type: 'down', action: registration![0] });
+    };
+
+    beforeEach(async () => {
+        events = new Subject();
+        registerAction = vi.fn();
+        configureSettings(registerAction, events);
+        dialogs = TestBed.inject(DialogService);
+        dialogs.open(AudioSettingsDialogComponent);
+        await TestBed.inject(ApplicationRef).whenStable();
+    });
+
+    afterEach(() => {
+        dialogs.closeAll();
+        events.complete();
+        TestBed.resetTestingModule();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        vi.restoreAllMocks();
+    });
+
+    it('puts the Account heading above Audio, and its action first among the controls', () => {
+        const body = document.querySelector('app-audio-settings-dialog')!;
+        const headings = [...body.querySelectorAll('h2.title')].filter(h => !h.classList.contains('frame-title'));
+        expect(headings[0].id).toBe('account-section-title');
+        expect(headings[1].textContent?.trim()).toBe('Audio');
+        const controls = [...body.querySelectorAll<HTMLElement>('button:not([data-pmd-frame-close]), input')];
+        expect(controls[0].dataset['testid']).toBe('settings-account-action');
+        expect(controls[1].id).toBe('vol-master');
+    });
+
+    it('is in the d-pad walk, and A on it opens the sign-in dialog', async () => {
+        const open = vi.spyOn(dialogs, 'open').mockReturnValue(undefined as never);
+        const action = document.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!;
+        document.querySelector<HTMLInputElement>('#vol-master')!.focus();
+        pad(LibGamepadButton.DPAD_UP);
+        expect(document.activeElement).toBe(action);
+        pad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement?.id).toBe('vol-master');
+        pad(LibGamepadButton.DPAD_UP);
+        pad(LibGamepadButton.A);
+        await TestBed.inject(ApplicationRef).whenStable();
+        expect(open.mock.calls[0]?.[0]).toBe(SignInDialogComponent);
     });
 });

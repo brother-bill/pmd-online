@@ -6127,6 +6127,15 @@
             }
         },
         "settings": {
+            "account": {
+                "title": "Account",
+                "signedOut": "Not signed in. Your progress is saved on this device only.",
+                "checking": "Signed in. Checking your account…",
+                "unreachable": "Signed in, but the account server can't be reached right now. Your progress is still saved on this device.",
+                "signIn": "Sign in",
+                "signOutTitle": "Sign out?",
+                "signOutBody": "Your progress stays on this device, but it won't back up to the cloud until you sign in again."
+            },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
                 "title": "Interface",

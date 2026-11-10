@@ -9,6 +9,7 @@ import { SaveSlotsSectionComponent } from './save-slots-section.component';
 import { SaveSlotsDevRowComponent } from './save-slots-dev-row.component';
 import { UnstuckRowComponent } from '../../overlays/dungeon-hud-overlay/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
+import { AccountSettingsSectionComponent } from './account-settings-section.component';
 import { AudioSettingsService } from '../../../../core/services/audio-settings/audio-settings.service';
 import { RhythmCalibrationService } from '../../../../core/services/rhythm/rhythm-calibration.service';
 import { BALANCE } from '../../../config/balance.config';
@@ -53,7 +54,8 @@ import {
 } from '../../../config/language.config';
 
 /**
- * Main menu → Settings. Every control applies live (music reacts while you
+ * Main menu → Settings. It opens on the account (`AccountSettingsSectionComponent`:
+ * signed in or not, with Sign in / Sign out). Every control applies live (music reacts while you
  * drag, the interface resizes under the dialog itself) and persists to
  * localStorage — audio via AudioSettingsService, UI size via
  * UiSettingsService, Video via GraphicsSettingsService
@@ -83,13 +85,18 @@ import {
         SaveSlotsDevRowComponent,
         UnstuckRowComponent,
         VideoSettingsSectionComponent,
+        AccountSettingsSectionComponent,
     ],
     template: `
         <!-- The accessible name is the menu entry that opens it: the dialog
              has held audio, chat and the control reference for a while, and
              now interface size too — "Audio settings" named one section. -->
         <app-pmd-dialog-frame [title]="t('common_settings')">
-            <h2 class="title">Audio</h2>
+            <!-- Account first (owner, 2026-11-10): signed in or not, at a
+                 glance, and first in focus order. -->
+            <app-account-settings-section />
+
+            <h2 class="title controls-title">Audio</h2>
 
             <div class="row">
                 <label for="vol-master">Master</label>
