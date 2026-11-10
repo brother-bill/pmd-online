@@ -4,7 +4,7 @@ import { computed } from '@angular/core';
 import { AuthProviderName as GeneratedProvider } from '@singularity/contracts/angular';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AUTH_BROWSER_REDIRECT } from '../../../../../../../libs/ngx-auth/src/lib/auth-redirect.token';
+import { AUTH_BROWSER_REDIRECT } from '@singularity/ngx-auth';
 import { PmdAuthService } from './pmd-auth.service';
 
 /**

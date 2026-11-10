@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { webcrypto } from 'node:crypto';
 import { PmdAuthService } from './pmd-auth.service';
 import { createBrowserPkce } from './browser-pkce';
-import { AUTH_BROWSER_REDIRECT } from '../../../../../../../libs/ngx-auth/src/lib/auth-redirect.token';
+import { AUTH_BROWSER_REDIRECT } from '@singularity/ngx-auth';
 
 const pending = { provider: 'twitch', displayName: 'Private name', emailHint: 'b•••@gmail.com',
     existingProviders: ['google'], expiresAt: '2099-01-01T00:00:00Z' };
