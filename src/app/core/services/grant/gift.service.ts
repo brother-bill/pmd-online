@@ -11,7 +11,7 @@ import {
     type RegisteredPokemon,
 } from '@singularity/pmd-contracts';
 import { GIFTS } from '../../../shared/config/balance.config';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest, type PmdRequestOptions } from '../../../shared/lib/http/pmd-request';
 import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -161,7 +161,7 @@ export class GiftService {
     async refresh(): Promise<MailboxState> {
         if (!this.auth.isSignedIn()) return this.settle('signed-out', []);
         this._state.set('loading');
-        const answer = await this.request('/pmd/gifts', {});
+        const answer = await this.request('/pmd/gifts');
         if (!answer) return this.settle('offline', this._gifts());
         if (answer.status === 401) return this.settle('signed-out', []);
         if (answer.status < 200 || answer.status >= 300) return this.settle('unavailable', this._gifts());
@@ -452,11 +452,9 @@ export class GiftService {
     ): Promise<{ ok: true; body: unknown } | { ok: false; reason: GiftRefusal }> {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
         if (opts.record) recordAccept(giftId, this.userId());
-        const json = opts.body !== undefined;
         const answer = await this.request(`/pmd/gifts/${encodeURIComponent(giftId)}/${action}`, {
             method: 'POST',
-            ...(json ? { headers: { 'Content-Type': 'application/json' } } : {}),
-            ...(json ? { body: JSON.stringify(opts.body) } : {}),
+            body: opts.body,
         });
         if (!answer) return { ok: false, reason: 'offline' };
         if (answer.status >= 500) return { ok: false, reason: 'unavailable' };
@@ -469,19 +467,11 @@ export class GiftService {
         return { ok: false, reason };
     }
 
-    /** A fetch that gives up; null is "no answer" (offline, aborted, DNS). */
-    private async request(path: string, init: RequestInit): Promise<Answer | null> {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), GIFTS.requestTimeoutMs);
-        try {
-            const res = await pmdApiFetch(path, { ...init, signal: controller.signal }, this.auth);
-            const body: unknown = await res.json().catch(() => null);
-            return { status: res.status, body };
-        } catch {
-            return null;
-        } finally {
-            clearTimeout(timer);
-        }
+    /** A request that gives up; null is "no answer" (offline, aborted, DNS, too slow). */
+    private async request(path: string, init: Pick<PmdRequestOptions<unknown>, 'method' | 'body'> = {}): Promise<Answer | null> {
+        const answer = await pmdRequest({ path, ...init, timeoutMs: GIFTS.requestTimeoutMs, session: this.auth });
+        if (answer.ok) return { status: answer.status, body: answer.data };
+        return answer.status === null ? null : { status: answer.status, body: answer.body };
     }
 }
 

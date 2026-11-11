@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { WorldTicketRefusal } from '../../../shared/lib/multiplayer/world-room';
 import { WorldConfigService } from './world-config.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest } from '../../../shared/lib/http/pmd-request';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -16,7 +16,7 @@ export class WorldTicketError extends Error {
 /**
  * api-time's 60-second world ticket (doc 50 §8, the `/auth/sse-token`
  * pattern): `POST /pmd/world/ticket` with the player's session cookies
- * (`pmdApiFetch`), answered with
+ * (`pmdRequest`), answered with
  * `{ ticket, expiresIn }`. `WorldRoom` asks for one only when it has no
  * `resume` token, so an api-time outage strands nobody already in a world.
  *
@@ -36,26 +36,18 @@ export class WorldTicketService {
         // A test relay's ticket is the suite's stub, which needs no session
         // (`WorldConfigService.ticketsWithoutSession`).
         if (!this.auth.isSignedIn() && !this.config.ticketsWithoutSession()) throw new WorldTicketRefusal('auth');
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), TICKET_TIMEOUT_MS);
-        try {
-            const res = await pmdApiFetch('/pmd/world/ticket', {
-                method: 'POST',
-                signal: controller.signal,
-            }, this.auth);
-            const body: unknown = await res.json().catch(() => null);
-            if (res.status === 403 && codeOf(body) === 'world_closed') {
-                throw new WorldTicketRefusal('closed');
-            }
-            const ticket = res.ok ? ticketOf(body) : null;
-            if (ticket === null) throw new WorldTicketError('unavailable');
-            return ticket;
-        } catch (error) {
-            if (error instanceof WorldTicketRefusal || error instanceof WorldTicketError) throw error;
-            throw new WorldTicketError('unavailable');
-        } finally {
-            clearTimeout(timer);
+        const answer = await pmdRequest({
+            path: '/pmd/world/ticket',
+            method: 'POST',
+            timeoutMs: TICKET_TIMEOUT_MS,
+            session: this.auth,
+        });
+        if (!answer.ok && answer.status === 403 && codeOf(answer.body) === 'world_closed') {
+            throw new WorldTicketRefusal('closed');
         }
+        const ticket = answer.ok ? ticketOf(answer.data) : null;
+        if (ticket === null) throw new WorldTicketError('unavailable');
+        return ticket;
     }
 }
 

@@ -2,7 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { MARKET } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { parsedBy, pmdRequest, type PmdRequestRefused } from '../../../shared/lib/http/pmd-request';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 export interface PmdReadResult<T> {
     data: T | null;
@@ -125,59 +126,54 @@ export class PmdReadService {
         const current = () => this.account === account && this.entries.get(path) === entry;
         /** Set once the server answers with a status that is not ok. */
         let refusedStatus: number | undefined;
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
-        try {
-            const res = await pmdApiFetch(path, {
-                method: 'GET',
-                signal: controller.signal,
-            }, this.auth);
-            if (res.status === 429 && current()) await this.backOff(res);
-            const data = res.ok ? parse(await res.json()) : null;
-            // Remembered across the early returns below: the server DID answer,
-            // and a caller that reports failures needs to know what it said.
-            refusedStatus = res.ok ? undefined : res.status;
-            if (!current()) return { data: null, source: 'local', status: refusedStatus };
-            if (data !== null) {
-                entry.data = data;
-                entry.freshUntil = Date.now() + MARKET.readCacheMs;
-                entry.retryAt = 0;
-                // Another concurrent endpoint may have just received a 429.
-                if (Date.now() >= this.retryAt) {
-                    this.rateLimited.set(false);
-                    this.backoffMs = MARKET.readBackoffMs;
-                    return { data, source: 'server' };
-                }
-                return { data, source: 'local' };
+        const answer = await pmdRequest({
+            path,
+            schema: parsedBy(parse),
+            timeoutMs: MARKET.requestTimeoutMs,
+            session: this.auth,
+        });
+        if (answer.ok) {
+            const data = answer.data;
+            if (!current()) return { data: null, source: 'local' };
+            entry.data = data;
+            entry.freshUntil = Date.now() + MARKET.readCacheMs;
+            entry.retryAt = 0;
+            // Another concurrent endpoint may have just received a 429.
+            if (Date.now() >= this.retryAt) {
+                this.rateLimited.set(false);
+                this.backoffMs = MARKET.readBackoffMs;
+                return { data, source: 'server' };
             }
-        } catch {
-            // Network, timeout and malformed responses all use the last good answer.
-        } finally {
-            clearTimeout(timer);
+            return { data, source: 'local' };
         }
+        // Network, timeout and malformed responses all use the last good answer.
+        // Remembered across the early returns below: the server DID answer,
+        // and a caller that reports failures needs to know what it said. A
+        // 2xx this build cannot read is not a refusal, so it reports none.
+        if (answer.refusal !== 'malformed') refusedStatus = answer.status ?? undefined;
+        if (answer.refusal === 'rate-limited' && current()) this.backOff(answer);
         if (!current()) return { data: null, source: 'local', status: refusedStatus };
         entry.retryAt = Date.now() + MARKET.readCacheMs;
         return { data: entry.data as T | null, source: 'local', status: refusedStatus };
     }
 
-    private async backOff(res: Response): Promise<void> {
-        const retryAfter = res.headers.get('Retry-After');
-        const cfRay = res.headers.get('cf-ray');
+    private backOff(answer: PmdRequestRefused): void {
+        const retryAfter = answer.retryAfter;
+        const cfRay = answer.headers?.get('cf-ray') ?? null;
         const now = Date.now();
         const delay = retryAfterDelayMs(retryAfter, this.backoffMs, now);
         this.retryAt = Math.max(this.retryAt, now + delay);
         this.backoffMs = Math.min(this.backoffMs * 2, MARKET.readMaxBackoffMs);
         this.rateLimited.set(true);
-        const body = await res.text().catch(() => '');
-        let nest = false;
-        try {
-            const error = JSON.parse(body) as { statusCode?: number; message?: unknown };
-            nest = error?.statusCode === 429 && typeof error.message === 'string';
-        } catch { /* An edge response may be HTML, not Nest JSON. */ }
+        // Nest answers a throttle with its JSON error; an edge (Cloudflare's
+        // rate-limit page) with HTML, which is no JSON at all.
+        const body = answer.body;
+        const nest = isRecord(body) && body['statusCode'] === 429 && typeof body['message'] === 'string';
         this.lastRateLimit.set({
-            origin: nest ? 'nestjs' : cfRay && /cloudflare/i.test(body) ? 'cloudflare' : 'unknown',
+            origin: nest ? 'nestjs' : cfRay && body === null ? 'cloudflare' : 'unknown',
             cfRay,
             retryAfter,
         });
     }
 }
+

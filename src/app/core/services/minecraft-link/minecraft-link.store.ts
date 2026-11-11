@@ -3,7 +3,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } f
 import type { MinecraftAccountLinkState } from '@singularity/contracts';
 import { copyText } from '@singularity/ngx-ui';
 import { MINECRAFT_LINK } from '../../../shared/config/balance.config';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest } from '../../../shared/lib/http/pmd-request';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -266,24 +266,18 @@ export class MinecraftLinkStore {
         const generation = this.generation;
         const disowned = (): boolean => !this.alive || generation !== this.generation;
         if (!this.auth.isSignedIn()) return 'no-session';
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), MINECRAFT_LINK.requestTimeoutMs);
-        try {
-            const res = await pmdApiFetch(path, {
-                method,
-                headers: json ? { 'Content-Type': 'application/json' } : {},
-                body: json ? JSON.stringify(json) : undefined,
-                cache: 'no-store',
-                signal: controller.signal,
-            }, this.auth);
-            const body: unknown = await res.json().catch(() => null);
-            if (disowned()) return 'stale';
-            return { status: res.status, body, retryAfter: res.headers.get('Retry-After') };
-        } catch {
-            return disowned() ? 'stale' : 'offline';
-        } finally {
-            clearTimeout(timer);
-        }
+        const answer = await pmdRequest({
+            path,
+            method,
+            body: json,
+            cache: 'no-store',
+            timeoutMs: MINECRAFT_LINK.requestTimeoutMs,
+            session: this.auth,
+        });
+        if (disowned()) return 'stale';
+        if (answer.ok) return { status: answer.status, body: answer.data, retryAfter: null };
+        if (answer.status === null) return 'offline';
+        return { status: answer.status, body: answer.body, retryAfter: answer.retryAfter };
     }
 
     /**

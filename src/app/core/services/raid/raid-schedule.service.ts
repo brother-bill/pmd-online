@@ -3,7 +3,7 @@ import { RaidResponseSchema, gameWeekKey, raidForWeekKey } from '@singularity/pm
 import type { RaidWeek } from '@singularity/pmd-contracts';
 import { DAILY } from '../../../shared/config/balance.config';
 import { ServerClock } from '../clock/server-clock.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest } from '../../../shared/lib/http/pmd-request';
 
 /** A resolved raid week plus where the answer came from. */
 export interface ResolvedRaidWeek {
@@ -93,33 +93,21 @@ export class RaidScheduleService {
         try {
             // A raid must never be what makes the hub feel broken: if api-time
             // is slow, take the local answer and move on.
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), timeoutMs);
-            let res: Response;
-            try {
-                // No session to renew, deliberately: `GET /pmd/raid` is
-                // `@Public()` in api-time (doc 21 §4.2) — the week is the
-                // same for everyone.
-                res = await pmdApiFetch('/pmd/raid', { signal: controller.signal });
-            } finally {
-                clearTimeout(timer);
-            }
-            if (!res.ok) {
-                this.current.set(fallback);
-                return fallback;
-            }
-            // Validated with the same schema the server serialized with, so a
-            // deployment skew (frontend ahead of api-time) degrades to the
-            // local fallback instead of feeding a half-shaped raid into a run.
-            const parsed = RaidResponseSchema.safeParse(await res.json());
-            if (!parsed.success) {
-                console.warn('[Raid] unexpected /pmd/raid shape — using local clock');
+            // No session to renew, deliberately: `GET /pmd/raid` is
+            // `@Public()` in api-time (doc 21 §4.2) — the week is the same
+            // for everyone. Validated with the same schema the server
+            // serialized with, so a deployment skew (frontend ahead of
+            // api-time) degrades to the local fallback instead of feeding a
+            // half-shaped raid into a run.
+            const answer = await pmdRequest({ path: '/pmd/raid', schema: RaidResponseSchema, timeoutMs });
+            if (!answer.ok) {
+                if (answer.refusal === 'malformed') console.warn('[Raid] unexpected /pmd/raid shape — using local clock');
                 this.current.set(fallback);
                 return fallback;
             }
             const server: ResolvedRaidWeek = {
-                weekKey: parsed.data.weekKey,
-                raid: parsed.data.raid,
+                weekKey: answer.data.weekKey,
+                raid: answer.data.raid,
                 source: 'server',
             };
             let resolved = server;

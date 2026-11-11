@@ -123,6 +123,22 @@ describe('rescue transport boundary', () => {
         expect(settled).toEqual({ kind: 'unavailable' });
     });
 
+    it('bounds a board read too: a stalled list is empty at six seconds, not a hang', async () => {
+        vi.useFakeTimers();
+        try {
+            request.mockImplementation(() => new Promise(() => undefined));
+            let settled: unknown;
+            const read = service.listOpen().then(jobs => { settled = jobs; });
+            await vi.advanceTimersByTimeAsync(5999);
+            expect(settled).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(1);
+            await read;
+            expect(settled).toEqual([]);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('does not accept a late completion response for a replacement session', async () => {
         let account = 1;
         TestBed.resetTestingModule();

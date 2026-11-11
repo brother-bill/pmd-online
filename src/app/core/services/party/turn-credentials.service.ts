@@ -3,7 +3,8 @@ import { TURN_UNCONFIGURED_CODE, TurnCredentialsSchema, type TurnCredentials } f
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { MpEventLogService, type MpTurnFetchOutcome } from './mp-event-log.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest } from '../../../shared/lib/http/pmd-request';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /** One set, and the local clock it is judged by (never the server's `expiresAt`). */
 interface CachedSet {
@@ -140,28 +141,31 @@ export class TurnCredentialsService {
     }
 
     private async fetchOnce(): Promise<TurnCredentials | null> {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), BALANCE.turnCredentialsFetchTimeoutMs);
         const fail = (outcome: MpTurnFetchOutcome): null => {
             this.eventLog.turnCredentials(outcome);
             return null;
         };
         try {
             if (!this.auth.isSignedIn()) return fail('signed-out');
-            const res = await pmdApiFetch('/pmd/turn-credentials', { signal: controller.signal }, this.auth);
-            if (!res.ok) return fail(res.status === 503 && (await isUnconfigured(res)) ? 'unconfigured' : 'error');
-            const parsed = TurnCredentialsSchema.safeParse(await res.json());
-            if (!parsed.success) return fail('error');
-            this.eventLog.turnCredentials(`ok ttl=${parsed.data.ttlSeconds}`);
-            this.store(parsed.data);
-            return parsed.data;
         } catch {
-            // Offline, aborted, a body that is not JSON, or an auth service
-            // that could not be asked: STUN-only, as before TURN existed.
-            return fail(controller.signal.aborted ? 'timeout' : 'error');
-        } finally {
-            clearTimeout(timer);
+            // An auth service that could not be asked: STUN-only too.
+            return fail('error');
         }
+        const answer = await pmdRequest({
+            path: '/pmd/turn-credentials',
+            schema: TurnCredentialsSchema,
+            timeoutMs: BALANCE.turnCredentialsFetchTimeoutMs,
+            session: this.auth,
+        });
+        if (!answer.ok) {
+            // Offline, too slow, or a body that is not JSON: STUN-only, as
+            // before TURN existed.
+            if (answer.refusal === 'timeout') return fail('timeout');
+            return fail(answer.status === 503 && isUnconfigured(answer.body) ? 'unconfigured' : 'error');
+        }
+        this.eventLog.turnCredentials(`ok ttl=${answer.data.ttlSeconds}`);
+        this.store(answer.data);
+        return answer.data;
     }
 
     private store(credentials: TurnCredentials): void {
@@ -207,11 +211,6 @@ export class TurnCredentialsService {
 }
 
 /** api-time's 503 for a deployment with no TURN server, as opposed to any other 503 on the way. */
-async function isUnconfigured(res: Response): Promise<boolean> {
-    try {
-        const body: unknown = await res.json();
-        return typeof body === 'object' && body !== null && (body as { code?: unknown }).code === TURN_UNCONFIGURED_CODE;
-    } catch {
-        return false;
-    }
+function isUnconfigured(body: unknown): boolean {
+    return isRecord(body) && body['code'] === TURN_UNCONFIGURED_CODE;
 }
