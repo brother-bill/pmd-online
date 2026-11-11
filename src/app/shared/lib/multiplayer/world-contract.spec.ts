@@ -313,35 +313,52 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 ...valid.welcome,
                 world: { ...valid.welcome.world, capacity: WORLD_CAPACITY_MAX + 1 },
             },
-            'refuse for an unknown reason': { t: 'refuse', reason: 'nope' },
             'peers into a dungeon': { ...valid.peers, room: 'dungeon' },
             'peers naming more than a world holds': { ...valid.peers, leave: crowd },
-            'tick with a nested payload': { t: 'tick', s: { 'p-2': { pos: { x: 1 } } } },
             'tick naming more than a world holds': {
                 t: 'tick',
                 s: Object.fromEntries(crowd.map(id => [id, { x: 1 }])),
             },
             'msg without a sender': { t: 'msg', a: 'chat', d: QUICK_CHAT },
-            'roster with a party tag that is not three hex digits': {
-                t: 'roster',
-                set: [{ id: 'p-2', alias: 'Brave Charizard #4821', room: 'hub', pt: '3FA0' }],
-                drop: [],
-            },
-            'roster placing a peer in a dungeon room': {
-                t: 'roster',
-                set: [{ id: 'p-2', alias: 'Brave Charizard #4821', room: 'dungeon' }],
-                drop: [],
-            },
-            'roster without an alias': { t: 'roster', set: [{ id: 'p-2', room: 'hub' }], drop: [] },
             'roster dropping more than a world holds': { t: 'roster', set: [], drop: crowd },
-            'bye for an unknown reason': { t: 'bye', reason: 'bored' },
             'a client frame': { t: 'room', key: 'hub' },
+            'a frame type this build does not know': { t: 'brandNew', x: 1 },
         };
 
         for (const [name, frame] of Object.entries(malformed)) {
             it(`rejects ${name}`, () => {
                 expect(WorldServerFrameSchema.safeParse(frame).success).toBe(false);
                 expect(parseWorldServerFrame(JSON.stringify(frame))).toBeNull();
+            });
+        }
+
+        // Audit LIB-32: what a NEWER relay may say. The schema still refuses
+        // each, but the decoder keeps the frame and forgives the one value.
+        const forgiven: Record<string, [frame: unknown, read: unknown]> = {
+            'refuse for an unknown reason': [{ t: 'refuse', reason: 'nope' }, { t: 'refuse', reason: 'version' }],
+            'bye for an unknown reason': [{ t: 'bye', reason: 'bored' }, { t: 'bye', reason: 'moved' }],
+            'tick with a nested payload': [
+                { t: 'tick', s: { 'p-2': { pos: { x: 1 } }, 'p-3': { x: 1 } } },
+                { t: 'tick', s: { 'p-3': { x: 1 } } },
+            ],
+            'roster with a party tag that is not three hex digits': [
+                { t: 'roster', set: [{ id: 'p-2', alias: 'Brave Charizard #4821', room: 'hub', pt: '3FA0' }], drop: [] },
+                { t: 'roster', set: [], drop: ['p-2'] },
+            ],
+            'roster placing a peer in a room this build does not know': [
+                { t: 'roster', set: [{ id: 'p-2', alias: 'Brave Charizard #4821', room: 'dungeon' }], drop: [] },
+                { t: 'roster', set: [], drop: ['p-2'] },
+            ],
+            'roster without an alias': [
+                { t: 'roster', set: [{ id: 'p-2', room: 'hub' }], drop: [] },
+                { t: 'roster', set: [], drop: ['p-2'] },
+            ],
+        };
+
+        for (const [name, [frame, read]] of Object.entries(forgiven)) {
+            it(`forgives ${name}`, () => {
+                expect(WorldServerFrameSchema.safeParse(frame).success).toBe(false);
+                expect(parseWorldServerFrame(JSON.stringify(frame))).toEqual(read);
             });
         }
     });

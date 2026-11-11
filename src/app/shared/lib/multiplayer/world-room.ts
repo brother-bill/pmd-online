@@ -481,6 +481,9 @@ export class WorldRoom implements Room {
     // ── Inbound ──────────────────────────────────────────────────────────────
 
     private receive(text: string): void {
+        // Lenient by contract (audit LIB-32): a newer relay's unknown room,
+        // refuse or bye reason costs one roster/peers entry or reads as a
+        // known reason, never the whole frame. See `parseWorldServerFrame`.
         const frame = parseWorldServerFrame(text);
         if (!frame) return;
         switch (frame.t) {

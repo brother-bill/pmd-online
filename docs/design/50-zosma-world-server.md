@@ -888,7 +888,8 @@ doc 23's promise that nobody stores what a player typed.
 | api-time down | New joins fail with "Zosma is unavailable". Players already in stay, and reconnects work | `resume` needs no api-time |
 | World full | "Zosma is full" plus the next world's row; if all are full, "All worlds are full; start a party instead" | `refuse{full}` |
 | `WORLD_OPEN=false`, or not on the beta list | Row hidden (`world_closed`) or unavailable | §7, §8 |
-| An old client after a protocol bump | "Update to join Zosma" | `refuse{version}` on a `v` mismatch |
+| An old client after a protocol bump | "Update to join Zosma" | `refuse{version}` on a `v` outside the relay's `SUPPORTED_WORLD_PROTOCOL_VERSIONS`; a bump ships a relay accepting both versions first (LIB-32) |
+| A relay newer than the client | Nothing, or "Update to join Zosma" | `parseWorldServerFrame` is lenient (LIB-32): an unreadable roster/peers entry drops that peer until its next readable one, an unknown refuse reason reads as `version`, an unknown bye as `moved` |
 | Abusive client | Disconnected; a banned account is refused | §10.1 |
 | **Party rows (#1114)** | | |
 | World lost while in a party in town | "Lost connection to Zosma". Party-mates stay visible (party presence), and strangers vanish | The two rooms are independent. `leaveWorld` never touches the party |
@@ -911,7 +912,12 @@ Every frame is a JSON text frame, zod-validated on both ends,
 (table below). By the contract's own rule an older peer could ignore them; the
 owner asked for the bump so that every peer in a world draws headings. A
 version-1 tab is refused with `version` ("Update to join Zosma") until it
-reloads, so **pmd-world and pmd-online deploy in the same window**.
+reloads. Since audit LIB-32 the relay accepts a set,
+`SUPPORTED_WORLD_PROTOCOL_VERSIONS` (today `[2]`), and the next bump is two
+relay deploys around one client deploy: a relay accepting `[2, 3]`, then the
+client sending 3, then a relay accepting `[3]`, so neither deploy order
+refuses everyone. The client decodes server frames leniently (§12), so a new
+room, refuse reason or bye reason needs no bump at all.
 
 | Direction | Frame | Fields |
 |---|---|---|
