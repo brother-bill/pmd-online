@@ -15,9 +15,16 @@
                     "/*.svg",
                     "/site.webmanifest",
                     "/*.css",
-                    "/*.js",
                     "/fonts/**"
                 ]
+            }
+        },
+        {
+            "name": "scripts",
+            "installMode": "lazy",
+            "updateMode": "prefetch",
+            "resources": {
+                "files": ["/*.js"]
             }
         },
         {

@@ -44,12 +44,23 @@ describe('ngsw-config.json', () => {
         expect(configurations['development'].serviceWorker).toBeUndefined();
     });
 
-    it('prefetches the shell: index, every script and stylesheet, the fonts and the status page', () => {
+    it('prefetches the shell: index, the stylesheets, the fonts and the status page', () => {
         const shell = config.assetGroups.find(group => group.name === 'shell');
         expect(shell?.installMode).toBe('prefetch');
-        for (const file of ['/index.html', '/status.html', '/*.js', '/*.css', '/fonts/**']) {
+        for (const file of ['/index.html', '/status.html', '/*.css', '/fonts/**']) {
             expect(shell?.resources.files).toContain(file);
         }
+    });
+
+    it('lists every script as lazy, for the build to prefetch only the boot closure (audit PMD-04)', () => {
+        // A glob cannot name the boot closure (every chunk is chunk-<hash>.js),
+        // so scripts/boot-js.mjs moves it into the built ngsw.json's shell
+        // after ng build; the rest is cached the first time the game asks.
+        const scripts = config.assetGroups.find(group => group.name === 'scripts');
+        expect(scripts?.installMode).toBe('lazy');
+        expect(scripts?.resources.files).toEqual(['/*.js']);
+        const shell = config.assetGroups.find(group => group.name === 'shell');
+        for (const file of shell?.resources.files ?? []) expect(file.endsWith('.js')).toBe(false);
     });
 
     it('never caches version.json, which the deploy stamps after the build and the smoke checks read', () => {

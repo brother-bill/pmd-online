@@ -711,7 +711,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     by itself. Kill switch: deploy without `ngsw.json` (a 404) and every
     worker deletes its caches and unregisters. Never put `version.json` (the
     deploy stamps it after the build) or `/api` in a group;
-    `ngsw-config.spec.ts` says why.
+    `ngsw-config.spec.ts` says why. Scripts sit in a LAZY `scripts` group;
+    the shell prefetches only the boot closure, which `build` moves there.
+  - **The boot JS cap** (audit PMD-04, 2026-11-11). Angular's `initial`
+    budget only sees main's static imports and cannot fail, because
+    `main.ts` `import()`s the app. `pnpm run build` therefore runs
+    `scripts/boot-js.mjs` after `ng build`, reading the production build's
+    `stats.json`. It sums main, its static imports, the chunks main.ts
+    awaits and their static imports (212 files, 11.0 MiB raw, 2.8 MiB
+    gzip on 2026-11-11), fails above `BOOT_JS_BUDGET.maxBytes` with the
+    largest chunks and what is in them, and then writes that closure into
+    `ngsw.json`'s prefetched shell. Something new that the title screen
+    does not need goes behind a dynamic import, not into a raised cap.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
