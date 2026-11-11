@@ -703,10 +703,17 @@ describe('skip-owned grants across actual background session rejection', () => {
         const refresh = new Promise<Response>(resolve => { rejectRefresh = resolve; });
         const fetchMock = vi.fn(() => refresh);
         vi.stubGlobal('fetch', fetchMock);
-        localStorage.setItem('pmd-auth-tokens', JSON.stringify({
-            accessToken: 'header.' + btoa(JSON.stringify({ exp: 1 })) + '.signature',
-            refreshToken: 'local-test-refresh',
-        }));
+        // The cookie session, signed in until the server refuses to renew it
+        // in the background: that refusal ends it without an explicit sign-out,
+        // so accountVersion stays where it was.
+        const signedIn = signal(true);
+        const sessionAuth = {
+            isSignedIn: signedIn.asReadonly(),
+            user: () => (signedIn() ? { id: 7 } : null),
+            accountVersion: 0,
+            sessionReady: Promise.resolve(),
+            renewSession: async () => false,
+        };
         const database = await createRxDatabase({
             name: 'skip_session_' + randomToken(10),
             storage: wrappedValidateAjvStorage({ storage: getRxStorageMemory() }),
@@ -722,6 +729,7 @@ describe('skip-owned grants across actual background session rejection', () => {
             TestBed.resetTestingModule();
             TestBed.configureTestingModule({ providers: [
                 { provide: DatabaseService, useValue: db },
+                { provide: PmdAuthService, useValue: sessionAuth },
                 { provide: DialogService, useValue: { open: () => {
                     armed = true;
                     return { closed: from(Promise.resolve({ declined: [id] })) };
@@ -729,7 +737,6 @@ describe('skip-owned grants across actual background session rejection', () => {
             ] });
             const auth = TestBed.inject(PmdAuthService), epoch = auth.accountVersion;
             expect(auth.isSignedIn()).toBe(true);
-            expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/auth\/refresh$/), expect.any(Object));
             const save = TestBed.inject(SaveService), store = TestBed.inject(PendingGrantStore);
             const grants = TestBed.inject(ItemGrantService);
             await save.setStoryFlag(tutorialSkipCompletedFlag('ac32da03-cc66-4d8c-8f93-8820b31bfd64'));
@@ -760,6 +767,7 @@ describe('skip-owned grants across actual background session rejection', () => {
                 : grants.grant({ id, itemId: 'oran_berry', qty: 2 });
             await waiting;
             rejectRefresh(new Response(null, { status: 401 }));
+            signedIn.set(false);
             await auth.sessionReady;
             expect(auth.isSignedIn()).toBe(false);
             expect(auth.accountVersion, 'background rejection does not advance explicit account intent').toBe(epoch);

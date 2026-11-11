@@ -43,7 +43,7 @@ import { ItemGrantService } from '../grant/item-grant.service';
 import { SaveService } from '../save/save.service';
 import { RewardSceneService } from '../story/reward-scene.service';
 import { SyncService } from '../sync/sync.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /** The refusals the thank-you endpoint can answer with. */
 export type RescueThanksRefusal = 'already-thanked' | 'bad-gift' | 'not-rescued' | 'not-your-job';
@@ -475,13 +475,12 @@ export class RescueThanksService {
 
     private async call(path: string, method: 'GET' | 'POST', body?: unknown): Promise<ApiAnswer | null> {
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token) return null;
-            const res = await fetch(pmdApiUrl(path), {
+            if (!this.auth.isSignedIn()) return null;
+            const res = await pmdApiFetch(path, {
                 method,
-                headers: { 'Content-Type': 'application/json', ...bearerHeader(token) },
+                headers: { 'Content-Type': 'application/json' },
                 body: body === undefined ? undefined : JSON.stringify(body),
-            });
+            }, this.auth);
             let parsed: unknown = null;
             try {
                 parsed = await res.json();

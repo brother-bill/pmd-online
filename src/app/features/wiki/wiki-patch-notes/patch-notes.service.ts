@@ -2,13 +2,13 @@ import { Injectable } from '@angular/core';
 import { PATCH_NOTE_LIMITS, PatchNotePageSchema } from '@singularity/pmd-contracts';
 import type { PatchNote, PatchNotePage } from '@singularity/pmd-contracts';
 import { WIKI_COMMENTS } from '../../../shared/config/balance.config';
-import { pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /**
  * The patch notes transport (`GET /pmd/patch-notes`, api-time #90).
  *
  * The notes are a public mirror of the game's GitHub Releases (the contract's
- * file header says why the mirror exists), so there is no token here at all —
+ * file header says why the mirror exists), so there is no session here at all —
  * nothing on this surface is per-viewer. The wiki comments' read rule holds
  * unchanged: a read never throws, and `null` is the one "no answer".
  */
@@ -59,7 +59,7 @@ export class PatchNotesService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
         try {
-            const res = await fetch(pmdApiUrl(`/pmd/patch-notes?${params}`), {
+            const res = await pmdApiFetch(`/pmd/patch-notes?${params}`, {
                 method: 'GET',
                 signal: controller.signal,
             });

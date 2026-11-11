@@ -11,11 +11,12 @@ import { WorldTicketService } from './world-ticket.service';
  * relay's address, and tickets asked for with no account session. What is
  * pinned here is that without the override nothing changes — the address is
  * `environment.worldUrl` and a signed-out player is refused `auth` before any
- * request — and that with it, the request goes out bearer-less for the
- * suite's stub to answer.
+ * request — and that with it, the request goes out session-less for the
+ * suite's stub to answer. Either way it goes with credentials (the cookie
+ * session) and never with an Authorization header.
  */
 
-function build(token: string | null): {
+function build(signedIn: boolean): {
     config: WorldConfigService;
     tickets: WorldTicketService;
     fetch: ReturnType<typeof vi.fn>;
@@ -28,7 +29,7 @@ function build(token: string | null): {
     vi.stubGlobal('fetch', fetchMock);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-        providers: [{ provide: PmdAuthService, useValue: { getValidAccessToken: async () => token } }],
+        providers: [{ provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: async () => false } }],
     });
     return {
         config: TestBed.inject(WorldConfigService),
@@ -45,7 +46,7 @@ describe('WorldConfigService', () => {
     });
 
     it('is the environment until a test relay is set', () => {
-        const { config } = build(null);
+        const { config } = build(false);
         expect(config.url()).toBe('');
         expect(config.configured()).toBe(false);
         expect(config.ticketsWithoutSession()).toBe(false);
@@ -56,7 +57,7 @@ describe('WorldConfigService', () => {
     });
 
     it('a test relay replaces the address and needs no session', () => {
-        const { config } = build(null);
+        const { config } = build(false);
         config.useTestRelay('ws://localhost:44647');
         expect(config.url()).toBe('ws://localhost:44647');
         expect(config.configured()).toBe(true);
@@ -68,27 +69,31 @@ describe('WorldTicketService', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it('refuses a signed-out player with auth, and asks api-time nothing', async () => {
-        const { tickets, fetch } = build(null);
+        const { tickets, fetch } = build(false);
         await expect(tickets.ticket()).rejects.toBeInstanceOf(WorldTicketRefusal);
         expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('asks with the bearer when there is a session', async () => {
-        const { tickets, fetch } = build('access.token.value');
+    it('asks with the cookie session when there is one, and no Authorization header', async () => {
+        const { tickets, fetch } = build(true);
         await expect(tickets.ticket()).resolves.toBe('signed.ticket.here');
         expect(fetch).toHaveBeenCalledWith(
             '/api/pmd/world/ticket',
-            expect.objectContaining({ method: 'POST', headers: { Authorization: 'Bearer access.token.value' } }),
+            expect.objectContaining({ method: 'POST', credentials: 'include' }),
         );
+        const init = fetch.mock.calls[0][1] as RequestInit;
+        expect(new Headers(init.headers).has('Authorization')).toBe(false);
     });
 
-    it('asks a test relay with no bearer at all', async () => {
-        const { config, tickets, fetch } = build(null);
+    it('asks a test relay with credentials too, and no Authorization header', async () => {
+        const { config, tickets, fetch } = build(false);
         config.useTestRelay('ws://localhost:44647');
         await expect(tickets.ticket()).resolves.toBe('signed.ticket.here');
         expect(fetch).toHaveBeenCalledWith(
             '/api/pmd/world/ticket',
-            expect.objectContaining({ method: 'POST', headers: {} }),
+            expect.objectContaining({ method: 'POST', credentials: 'include' }),
         );
+        const init = fetch.mock.calls[0][1] as RequestInit;
+        expect(new Headers(init.headers).has('Authorization')).toBe(false);
     });
 });

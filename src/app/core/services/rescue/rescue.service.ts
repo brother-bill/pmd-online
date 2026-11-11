@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { RescueJobSchema, RescueJobsListResponseSchema, hashString } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
@@ -189,16 +189,12 @@ export class RescueService {
         body?: unknown,
     ): Promise<{ ok: boolean; status: number; body: unknown } | null> {
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token) return null;
-            const res = await fetch(pmdApiUrl(path), {
+            if (!this.auth.isSignedIn()) return null;
+            const res = await pmdApiFetch(path, {
                 method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...bearerHeader(token),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: body === undefined ? undefined : JSON.stringify(body),
-            });
+            }, this.auth);
             let parsed: unknown = null;
             try {
                 parsed = await res.json();
@@ -289,28 +285,14 @@ export class RescueService {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), RESCUE_COMPLETION_TIMEOUT_MS);
         try {
-            // Auth owns a shared refresh; only our wait is cancelled. The
-            // late token can settle this already-rejected promise but cannot
-            // resume an aborted rescue request or issue a subsequent fetch.
-            const token = await new Promise<string | null>((resolve, reject) => {
-                const abort = () => {
-                    controller.signal.removeEventListener('abort', abort);
-                    reject(controller.signal.reason);
-                };
-                controller.signal.addEventListener('abort', abort, { once: true });
-                this.auth.getValidAccessToken().then(value => {
-                    controller.signal.removeEventListener('abort', abort);
-                    resolve(value);
-                }, error => {
-                    controller.signal.removeEventListener('abort', abort);
-                    reject(error);
-                });
-            });
-            if (!token || controller.signal.aborted || this.auth.accountVersion !== account) return { kind: 'unavailable' };
-            const response = await fetch(pmdApiUrl(`/pmd/rescues/${jobId}/complete`), {
+            if (!this.auth.isSignedIn()) return { kind: 'unavailable' };
+            // The abort bounds the whole call, a shared session renewal after
+            // a 401 included (only our wait is cancelled): a late renewal can
+            // only retry with the aborted signal, which sends nothing.
+            const response = await untilAborted(pmdApiFetch(`/pmd/rescues/${jobId}/complete`, {
                 method: 'POST', signal: controller.signal,
-                headers: { 'Content-Type': 'application/json', ...bearerHeader(token) },
-            });
+                headers: { 'Content-Type': 'application/json' },
+            }, this.auth), controller.signal);
             const body: unknown = await response.json();
             if (controller.signal.aborted || this.auth.accountVersion !== account) return { kind: 'unavailable' };
             if (response.ok) {
@@ -330,4 +312,20 @@ export class RescueService {
     async cancel(jobId: number): Promise<RescueJob | null> {
         return RescueJobSchema.safeParse(await this.request<unknown>(`/pmd/rescues/${jobId}/cancel`, 'POST')).data ?? null;
     }
+}
+
+/** `work`, or a rejection the moment `signal` aborts, whichever comes first. */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+    if (signal.aborted) return Promise.reject(signal.reason);
+    return new Promise<T>((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        signal.addEventListener('abort', abort, { once: true });
+        work.then(value => {
+            signal.removeEventListener('abort', abort);
+            resolve(value);
+        }, (error: unknown) => {
+            signal.removeEventListener('abort', abort);
+            reject(error);
+        });
+    });
 }

@@ -11,7 +11,7 @@ import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
 /**
  * TURN credentials into the party room (doc 52 §2.4). The real
  * `TurnCredentialsService` runs behind a stubbed `fetch` and a stubbed
- * bearer, and `JOIN_ROOM` records the config each room was opened with.
+ * session, and `JOIN_ROOM` records the config each room was opened with.
  *
  * What has to hold: a signed-in join carries `turnConfig`; a signed-out
  * one, a 503 and a timeout join STUN-only exactly as before TURN existed;
@@ -66,12 +66,12 @@ function fakeTransport() {
 
 describe('party session — TURN credentials into joinRoom (doc 52 §2.4)', () => {
     const sessions: PartySessionService[] = [];
-    let token: string | null;
+    let signedIn: boolean;
     let fetchMock: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
         vi.useFakeTimers({ now: 5_000_000 });
-        token = 'bearer-1';
+        signedIn = true;
         fetchMock = vi.fn(async () => json(SAMPLE_TURN));
         vi.stubGlobal('fetch', fetchMock);
         TestBed.configureTestingModule({
@@ -84,7 +84,7 @@ describe('party session — TURN credentials into joinRoom (doc 52 §2.4)', () =
                         getLeader: async () => null,
                     },
                 },
-                { provide: PmdAuthService, useValue: { getValidAccessToken: async () => token } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: async () => false } },
             ],
         });
     });
@@ -115,7 +115,7 @@ describe('party session — TURN credentials into joinRoom (doc 52 §2.4)', () =
     });
 
     it('joins STUN-only when signed out, with no request made', async () => {
-        token = null;
+        signedIn = false;
         const transport = fakeTransport();
         expect(await newSession().joinParty('ABCDEF')).toBe(true);
         expect('turnConfig' in transport.configs[0]).toBe(false);

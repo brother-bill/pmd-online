@@ -94,7 +94,7 @@ describe('SyncService save slots', () => {
                         isSignedIn: () => true,
                         user: () => ({ id: 1 }),
                         sessionReady: Promise.resolve(),
-                        getValidAccessToken: () => Promise.resolve('token'),
+                        renewSession: async () => false,
                     },
                 },
             ],

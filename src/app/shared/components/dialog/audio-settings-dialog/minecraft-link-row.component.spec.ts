@@ -66,7 +66,7 @@ describe('MinecraftLinkRowComponent', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: TranslationService, useValue: { instant, getCurrentLang: () => 'en' } },
-                { provide: PmdAuthService, useValue: { isSignedIn: signedIn, accountVersion: 1, getValidAccessToken: async () => 'token' } },
+                { provide: PmdAuthService, useValue: { isSignedIn: signedIn, accountVersion: 1, renewSession: async () => false } },
                 { provide: DialogService, useValue: { confirm } },
             ],
         });

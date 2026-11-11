@@ -2,7 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, Injector, effect, inject } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
-import { pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { HeartbeatScheduler } from '../../../shared/lib/presence/heartbeat-scheduler';
 import { UUID_V4, uuidV4 } from '../../../shared/lib/presence/uuid-v4';
 import { SceneService } from '../scene/scene.service';
@@ -103,7 +103,7 @@ export class PresenceHeartbeatService {
     private async beat(): Promise<void> {
         this.sessionId ??= presenceSessionId(this.sessionStorage());
         try {
-            await fetch(pmdApiUrl('/pmd/presence/heartbeat'), {
+            await pmdApiFetch('/pmd/presence/heartbeat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ sid: this.sessionId }),

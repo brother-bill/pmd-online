@@ -7,8 +7,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { DailyResponse } from '@singularity/pmd-contracts';
 import { DAILY } from '../../../shared/config/balance.config';
-import { PmdAuthService } from '../auth/pmd-auth.service';
-import { optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /** Everything the clock knows, as `__pmdTestApi.serverClockState()` reports it. */
 export interface ServerClockState {
@@ -64,7 +63,6 @@ export interface ServerClockState {
  */
 @Injectable({ providedIn: 'root' })
 export class ServerClock {
-    private readonly auth = inject(PmdAuthService);
 
     private readonly _trusted = signal(false);
     /** False until the first good sync, and whenever the latest one failed. */
@@ -210,8 +208,6 @@ export class ServerClock {
     private async request(timeoutMs: number): Promise<boolean> {
         this.lastAttemptMono = performance.now();
         try {
-            // Before the clock starts: a token refresh is not round trip.
-            const headers = await this.authHeaders();
             const controller = new AbortController();
             const timer = setTimeout(() => controller.abort(), timeoutMs);
             let res: Response;
@@ -220,7 +216,13 @@ export class ServerClock {
             let afterMono: number;
             try {
                 before = Date.now();
-                res = await fetch(pmdApiUrl('/pmd/daily'), { headers, signal: controller.signal });
+                // `@Public()`, so a guest gets the server's clock too. The
+                // session cookies go with it (as with every api-time call),
+                // which lets the route's `clock-read` throttle count a
+                // signed-in player by account, not by IP. No session to
+                // renew on a 401: a renewal inside the measured round trip
+                // would be counted as clock offset.
+                res = await pmdApiFetch('/pmd/daily', { signal: controller.signal });
                 after = Date.now();
                 afterMono = performance.now();
             } finally {
@@ -278,15 +280,5 @@ export class ServerClock {
         // timer can land a millisecond early against `now()`, and then this
         // simply re-arms for the remainder.
         this.rolloverTimer = setTimeout(() => this.refreshDay(), Math.max(1, delay));
-    }
-
-    /**
-     * Bearer header when there is one. `GET /pmd/daily` is `@Public()`, so a
-     * guest gets the server's clock too; the token only lets the route's
-     * `clock-read` throttle count a signed-in player by account, not by IP.
-     */
-    private async authHeaders(): Promise<Record<string, string>> {
-        const token = await this.auth.getValidAccessToken().catch(() => null);
-        return optionalBearerHeader(token);
     }
 }

@@ -5,7 +5,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 interface Owner { version: number; userId: number | null; signedIn: boolean }
 export type FriendsOutcomeCode = FriendErrorCode | 'success' | 'signed-out' | 'offline' | 'invalid-response' | 'unavailable';
@@ -82,8 +82,9 @@ export class FriendsService {
         this.state.update(state => ({ ...state, outcome: null }));
         return notice;
     }
-    private url(path: string): string {
-        return pmdApiUrl(`/pmd/friends${path}`);
+    /** `/pmd/friends${path}` with the cookie session. */
+    private request(path: string, init: RequestInit = {}): Promise<Response> {
+        return pmdApiFetch(`/pmd/friends${path}`, init, this.auth);
     }
     private async refusal(response: Response): Promise<FriendsOutcome> {
         if (response.status === 429) {
@@ -109,14 +110,11 @@ export class FriendsService {
         this.state.update(state => ({ ...state, loading: true }));
         const active = () => this.current(owner) && version === this.listVersion;
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!active()) return;
-            if (!token) {
+            if (!this.auth.isSignedIn()) {
                 this.state.update(state => ({ ...state, failure: this.notice('offline') }));
                 return;
             }
-            const headers = bearerHeader(token);
-            const responses = await Promise.all([fetch(this.url(''), { headers }), fetch(this.url('/requests'), { headers })]);
+            const responses = await Promise.all([this.request(''), this.request('/requests')]);
             if (!active()) return;
             const failed = responses.find(response => !response.ok);
             if (failed) {
@@ -180,12 +178,11 @@ export class FriendsService {
     private async mutate(owner: Owner, path: string, method: string, body?: { toUserId: number }): Promise<FriendsActionResult> {
         let outcome: FriendsOutcome;
         try {
-            const token = await this.auth.getValidAccessToken();
             if (!this.current(owner)) return { code: 'stale' };
-            if (!token) outcome = this.notice('offline');
+            if (!this.auth.isSignedIn()) outcome = this.notice('offline');
             else {
-                const response = await fetch(this.url(path), { method,
-                    headers: { ...bearerHeader(token), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+                const response = await this.request(path, { method,
+                    headers: body ? { 'Content-Type': 'application/json' } : {},
                     ...(body ? { body: JSON.stringify(body) } : {}),
                 });
                 if (!this.current(owner)) return { code: 'stale' };

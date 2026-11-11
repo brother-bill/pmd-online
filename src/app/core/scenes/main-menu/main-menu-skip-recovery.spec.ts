@@ -3,9 +3,11 @@ import { Injector } from '@angular/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestEventEmitter } from '../../../../testing/phaser.mock';
 import { MainMenuScene } from './main-menu.scene';
-import { signal, computed } from '@angular/core';
-import { PmdAuthService } from '../../services/auth/pmd-auth.service';
-import { Subject } from 'rxjs';
+import { signal } from '@angular/core';
+import { AuthService, SessionStore } from '@singularity/ngx-auth';
+import type { SessionStatus } from '@singularity/ngx-auth';
+import { LAST_USER_HINT_KEY, PmdAuthService } from '../../services/auth/pmd-auth.service';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { Scenes } from '../../../shared/enums/scenes';
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -66,22 +68,27 @@ describe('Play recovers admitted tutorial skips before routing', () => {
 
 
 it('retires Play on actual PmdAuth background current-user401 without a version change', async () => {
+    // The real service over a stand-in for ngx-auth's SessionStore: a
+    // returning player (the last-user hint) whose restore has not answered.
+    localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: 1 }));
+    const status = signal<SessionStatus>('restoring');
+    const store = { status, currentUser$: new BehaviorSubject(null), sessionEnded$: new Subject(), init: vi.fn() };
+    TestBed.configureTestingModule({ providers: [
+        { provide: SessionStore, useValue: store },
+        { provide: AuthService, useValue: {} },
+    ] });
     const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
-    const session = signal(true), user = signal<{ id: number } | null>({ id: 1 });
-    const auth = Object.assign(Object.create(PmdAuthService.prototype), {
-        authIntent: 0, authIntentEpoch: signal(0), accountSession: signal(0), tokenVersion: 1,
-        tokens: { accessToken: 'test-access', refreshToken: 'test-refresh' },
-        _session: session, _user: user, _twitchLink: signal(null), _identities: signal(null),
-        isSignedIn: computed(() => session() || user() !== null),
-        getValidAccessToken: async () => 'test-access',
-    });
+    const auth = TestBed.inject(PmdAuthService);
+    auth.start();
+    expect(auth.isSignedIn()).toBe(true);
     f.scene.recoveryAuth = auth;
     const work = f.play(); await Promise.resolve();
     const version = auth.accountVersion;
-    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }));
-    try { await Reflect.get(PmdAuthService.prototype, 'fetchCurrentUser').call(auth); } finally { fetch.mockRestore(); }
+    // The server answers the restore: nobody is signed in (a 401).
+    status.set('signed-out');
     expect(auth.accountVersion).toBe(version); expect(auth.isSignedIn()).toBe(false);
     pending.resolve(true); await work;
+    localStorage.removeItem(LAST_USER_HINT_KEY);
     expect(f.quiz).not.toHaveBeenCalled(); expect(f.scene.transitionToKey).not.toHaveBeenCalled();
 });
 

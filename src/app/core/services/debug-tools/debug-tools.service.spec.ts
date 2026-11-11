@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { computed, signal } from '@angular/core';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import {
     ADMIN_ACCESS_PERMISSION,
@@ -18,15 +19,22 @@ import {
  * on). A non-production build waives the admin half only, so local work
  * needs no sign-in and still plays like production until `?debug`.
  *
- * The service is driven end to end over a stubbed `fetch`: the stored
- * session, `/auth/current-user`, then `/admin/rbac/me`.
+ * The service is driven over a stubbed `fetch` for `/admin/rbac/me`, and a
+ * session that is `PmdAuthService` as the game reads it: a user once the
+ * server has named one, gone on sign-out.
  */
 
-const TOKENS = {
-    // exp far in the future, so nothing here needs the refresh endpoint
-    accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`,
-    refreshToken: 'refresh-token',
-};
+/** `PmdAuthService`'s face: `user`, `isSignedIn`, `signOut`, the API session. */
+function fakeSession(signedIn: boolean) {
+    const user = signal<{ id: number; email: string } | null>(signedIn ? { id: 7, email: 'a@example.com' } : null);
+    return {
+        user,
+        isSignedIn: computed(() => user() !== null),
+        sessionReady: Promise.resolve(),
+        signOut: () => user.set(null),
+        renewSession: async () => false,
+    };
+}
 
 function withUrl(search: string): void {
     window.history.replaceState(null, '', `/${search}`);
@@ -49,10 +57,8 @@ function json(body: unknown, status = 200): Response {
 
 async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
     withUrl(url);
-    if (signedIn) localStorage.setItem('pmd-auth-tokens', JSON.stringify(TOKENS));
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
         const path = String(input);
-        if (path.endsWith('/auth/current-user')) return json({ id: 7, email: 'a@example.com' });
         if (path.endsWith('/admin/rbac/me')) {
             return typeof rbac === 'number'
                 ? json({ message: 'nope' }, rbac)
@@ -64,7 +70,10 @@ async function setup({ url, devBuild, signedIn, rbac = [] }: Setup) {
 
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-        providers: [{ provide: DEBUG_TOOLS_DEV_BUILD, useValue: devBuild }],
+        providers: [
+            { provide: DEBUG_TOOLS_DEV_BUILD, useValue: devBuild },
+            { provide: PmdAuthService, useValue: fakeSession(signedIn) },
+        ],
     });
     const auth = TestBed.inject(PmdAuthService);
     const tools = TestBed.inject(DebugToolsService);
@@ -130,7 +139,7 @@ describe('DebugToolsService in a production build', () => {
         expect(tools.canUseDebugTools()).toBe(false);
     });
 
-    it('admin + ?debug → on, asked with the bearer session', async () => {
+    it('admin + ?debug → on, asked with the cookie session', async () => {
         const { tools, rbacCalls } = await setup({
             url: '?debug',
             devBuild: false,
@@ -140,7 +149,8 @@ describe('DebugToolsService in a production build', () => {
         expect(tools.admin()).toBe(true);
         expect(tools.canUseDebugTools()).toBe(true);
         const [, init] = rbacCalls()[0];
-        expect(init?.headers).toEqual({ Authorization: `Bearer ${TOKENS.accessToken}` });
+        expect(init?.credentials).toBe('include');
+        expect(new Headers(init?.headers).has('Authorization')).toBe(false);
     });
 
     it('…and closes the moment the admin signs out', async () => {

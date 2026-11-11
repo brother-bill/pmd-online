@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { MARKET } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 export interface PmdReadResult<T> {
     data: T | null;
@@ -15,7 +15,7 @@ export interface PmdReadResult<T> {
      * server refused. A caller that needs to TELL THE PLAYER something went
      * wrong — the Guild Register surfaces a 404 rather than failing silently —
      * cannot distinguish the two without it. Absent means no server response to
-     * report: fresh cache, no token, a network error or an abort.
+     * report: fresh cache, no session, a network error or an abort.
      */
     status?: number;
 }
@@ -32,7 +32,12 @@ interface ReadEntry {
 export class PmdReadService {
     private readonly auth = inject(PmdAuthService);
     private readonly entries = new Map<string, ReadEntry>();
-    private token: string | null = null;
+    /**
+     * Whose reads the cache holds: the signed-in account (its version and
+     * id), null when signed out. A change of account empties it, so private
+     * data never crosses a sign-out or an account switch.
+     */
+    private account: string | null = null;
     private retryAt = 0;
     private backoffMs: number = MARKET.readBackoffMs;
     readonly rateLimited = signal(false);
@@ -43,17 +48,22 @@ export class PmdReadService {
         retryAfter: string | null;
     } | null>(null);
 
+    private currentAccount(): string | null {
+        if (!this.auth.isSignedIn()) return null;
+        return `${this.auth.accountVersion}:${this.auth.user()?.id ?? ''}`;
+    }
+
     async read<T>(path: string, parse: (body: unknown) => T | null): Promise<PmdReadResult<T>> {
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (this.token !== token) {
+            const account = this.currentAccount();
+            if (this.account !== account) {
                 this.entries.clear();
-                this.token = token;
+                this.account = account;
                 this.retryAt = 0;
                 this.backoffMs = MARKET.readBackoffMs;
                 this.rateLimited.set(false);
             }
-            if (!token) return { data: null, source: 'local' };
+            if (account === null) return { data: null, source: 'local' };
             let entry = this.entries.get(path);
             if (!entry) {
                 // Bound the cache even when a player visits many different market queries.
@@ -72,7 +82,7 @@ export class PmdReadService {
             if (now < entry.freshUntil) {
                 return { data: entry.data as T, source: 'server' };
             }
-            const pending = this.fetchRead(path, token, parse, entry);
+            const pending = this.fetchRead(path, account, parse, entry);
             entry.pending = pending;
             try {
                 return await pending;
@@ -108,21 +118,20 @@ export class PmdReadService {
 
     private async fetchRead<T>(
         path: string,
-        token: string,
+        account: string,
         parse: (body: unknown) => T | null,
         entry: ReadEntry,
     ): Promise<PmdReadResult<T>> {
-        const current = () => this.token === token && this.entries.get(path) === entry;
+        const current = () => this.account === account && this.entries.get(path) === entry;
         /** Set once the server answers with a status that is not ok. */
         let refusedStatus: number | undefined;
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
         try {
-            const res = await fetch(pmdApiUrl(path), {
+            const res = await pmdApiFetch(path, {
                 method: 'GET',
-                headers: bearerHeader(token),
                 signal: controller.signal,
-            });
+            }, this.auth);
             if (res.status === 429 && current()) await this.backOff(res);
             const data = res.ok ? parse(await res.json()) : null;
             // Remembered across the early returns below: the server DID answer,

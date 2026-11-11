@@ -42,7 +42,7 @@ function setup() {
         providers: [
             { provide: DatabaseService, useValue: fake.service },
             // Signed out: a claimed prize is queued for the register, never sent.
-            { provide: PmdAuthService, useValue: { user: () => null, accountVersion: 0, getValidAccessToken: async () => null } },
+            { provide: PmdAuthService, useValue: { user: () => null, accountVersion: 0, isSignedIn: () => false, renewSession: async () => false } },
         ],
     });
     return {

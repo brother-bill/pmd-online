@@ -28,7 +28,7 @@ it('consumes callback results once, preserving the route, query and fragment', a
     host.installHost();
     events.next(new NavigationEnd(1, '/wiki?auth=linked&keep=yes#part', '/wiki?auth=linked&keep=yes#part'));
     await vi.waitFor(() => expect(open, String(errors[0] ?? "")).toHaveBeenCalledOnce(), { timeout: 10000 });
-    expect(handled).toHaveBeenCalledExactlyOnceWith('linked', undefined);
+    expect(handled).toHaveBeenCalledExactlyOnceWith('linked');
     const tree = navigateByUrl.mock.calls[0][0];
     expect(tree.queryParams).toEqual({ keep: 'yes' });
     expect(tree.fragment).toBe('part');
@@ -36,7 +36,7 @@ it('consumes callback results once, preserving the route, query and fragment', a
     expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true });
 });
 
-it('strips the code before async redemption, joins duplicate navigation, and reconciles after dialog dismissal', async () => {
+it('joins duplicate navigation and reconciles after dialog dismissal once the cookie session is confirmed', async () => {
     const { SyncService } = await import('../sync/sync.service');
     TestBed.resetTestingModule();
     const serializer = new DefaultUrlSerializer();
@@ -55,16 +55,13 @@ it('strips the code before async redemption, joins duplicate navigation, and rec
         { provide: SyncService, useValue: { resolveOnLogin } },
         { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
     ] });
-    window.history.replaceState({}, '', '/wiki?auth=signed_in&authCode=opaque&keep=yes#part');
     const host = TestBed.inject(AuthFlowHostService); host.installHost();
-    const url = '/wiki?auth=signed_in&authCode=opaque&keep=yes#part';
+    const url = '/wiki?auth=signed_in&keep=yes#part';
     events.next(new NavigationEnd(1, url, url));
-    expect(window.location.search).toBe('?keep=yes');
     const tree = navigateByUrl.mock.calls[0][0];
     expect(tree.queryParams).toEqual({ keep: 'yes' });
     events.next(new NavigationEnd(2, url, url));
-    await vi.waitFor(() => expect(handled).toHaveBeenCalledExactlyOnceWith('signed_in', 'opaque'), { timeout: 10000 });
+    await vi.waitFor(() => expect(handled).toHaveBeenCalledExactlyOnceWith('signed_in'), { timeout: 10000 });
     expect(open).toHaveBeenCalledOnce(); expect(resolveOnLogin).not.toHaveBeenCalled();
     finish(); await vi.waitFor(() => expect(resolveOnLogin).toHaveBeenCalledOnce());
-    window.history.replaceState({}, '', '/');
 });

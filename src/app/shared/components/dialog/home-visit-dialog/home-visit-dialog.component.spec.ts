@@ -181,7 +181,7 @@ describe('home-visit dialog Friends tab', () => {
                 { provide: PartySessionService, useValue: { peers, selfId: 'me' } },
                 { provide: PmdAuthService, useValue: {
                     user, isSignedIn: signedIn, get accountVersion() { return version(); },
-                    getValidAccessToken: async () => 'bearer',
+                    renewSession: async () => false,
                 } },
                 { provide: TranslationService, useValue: {
                     instant: (key: string, params?: Record<string, string>) =>
@@ -639,7 +639,7 @@ describe('friend home visit wire', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PmdAuthService, useValue: {
-                    accountVersion: 1, isSignedIn: () => true, getValidAccessToken: async () => 'friend-bearer',
+                    accountVersion: 1, isSignedIn: () => true, renewSession: async () => false,
                 } },
                 { provide: SaveService, useValue: {} },
                 { provide: HomeResidentsService, useValue: {} },
@@ -653,14 +653,16 @@ describe('friend home visit wire', () => {
         TestBed.resetTestingModule();
     });
 
-    it('fetches the friend\'s home by id with the bearer and keeps the canonical owner', async () => {
+    it('fetches the friend\'s home by id with the cookie session and keeps the canonical owner', async () => {
         const fetchMock = vi.fn<typeof fetch>(async () => Response.json({
             owner, layout: MODEL_HOMES[0].snapshot, updatedAt: '2026-10-15T00:00:00.000Z',
         }));
         vi.stubGlobal('fetch', fetchMock);
         const result = await TestBed.inject(HomeService).fetchVisitHome('328');
         expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/pmd\/homes\/328$/);
-        expect(fetchMock.mock.calls[0][1]).toEqual({ headers: { Authorization: 'Bearer friend-bearer' } });
+        const init = fetchMock.mock.calls[0][1];
+        expect(init).toEqual(expect.objectContaining({ credentials: 'include' }));
+        expect(new Headers(init?.headers).has('Authorization')).toBe(false);
         expect(result?.owner).toEqual(owner);
         expect(result?.snapshot).not.toBeNull();
     });

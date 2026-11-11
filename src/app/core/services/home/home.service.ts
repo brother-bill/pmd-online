@@ -22,7 +22,7 @@ import { SaveService } from '../save/save.service';
 import { StoryStateService } from '../story/story-state.service';
 import { HomeDirectoryPageSchema, VisitHomeResponseSchema } from '@singularity/pmd-contracts';
 import type { PlayerCard, HomeDirectoryEntry as CanonicalHomeDirectoryEntry } from '@singularity/pmd-contracts';
-import { bearerHeader, optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Async home visiting — the account layer (design doc 22 §6.2, T2c).
@@ -34,7 +34,7 @@ import { bearerHeader, optionalBearerHeader, pmdApiUrl } from '../../../shared/l
  * absent the directory is the three model homes and a line about a quiet
  * road — never an error dialog, never a spinner.
  *
- * Writes are gated exactly like `RescueService.request`: no token, no call.
+ * Writes are gated exactly like `RescueService.request`: no session, no call.
  * A guest loses nothing they had — live visits (doc 22 §6.1) do not come
  * through here at all.
  */
@@ -256,19 +256,15 @@ export class HomeService {
         const accountVersion = this.auth.accountVersion;
         const signedIn = this.auth.isSignedIn();
         const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
-        const token = await this.auth.getValidAccessToken();
-        if (!token || !ownsSession()) return false;
+        if (!signedIn) return false;
         const snapshot = await this.buildMine();
         if (!snapshot || snapshot.visibility === 'private' || !ownsSession()) return false;
         try {
-            const res = await fetch(pmdApiUrl('/pmd/homes/mine'), {
+            const res = await pmdApiFetch('/pmd/homes/mine', {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...bearerHeader(token),
-                },
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(snapshot),
-            });
+            }, this.auth);
             if (!ownsSession()) return false;
             if (res.ok) this.lastPublishAt = Date.now();
             return res.ok;
@@ -283,13 +279,9 @@ export class HomeService {
         const accountVersion = this.auth.accountVersion;
         const signedIn = this.auth.isSignedIn();
         const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
-        const token = await this.auth.getValidAccessToken();
-        if (!token || !ownsSession()) return false;
+        if (!signedIn) return false;
         try {
-            const res = await fetch(pmdApiUrl('/pmd/homes/mine'), {
-                method: 'DELETE',
-                headers: bearerHeader(token),
-            });
+            const res = await pmdApiFetch('/pmd/homes/mine', { method: 'DELETE' }, this.auth);
             return ownsSession() && res.ok;
         } catch {
             return false;
@@ -319,9 +311,7 @@ export class HomeService {
                 limit: String(BALANCE.homeDirectoryPageSize),
             });
             if (cursor) params.set('cursor', cursor);
-            const res = await fetch(pmdApiUrl(`/pmd/homes?${params}`), {
-                headers: {},
-            });
+            const res = await pmdApiFetch(`/pmd/homes?${params}`);
             if (!res.ok) {
                 this.lastDirectory.set(offline);
                 return offline;
@@ -357,11 +347,12 @@ export class HomeService {
         const signedIn = this.auth.isSignedIn();
         const ownsSession = () => accountVersion === this.auth.accountVersion && signedIn === this.auth.isSignedIn();
         try {
-            const token = await this.auth.getValidAccessToken().catch(() => null);
-            if (!ownsSession()) return null;
-            const res = await fetch(
-                pmdApiUrl(`/pmd/homes/${encodeURIComponent(userId)}`),
-                { headers: optionalBearerHeader(token) },
+            // @Public, but the session (when there is one) is who the server
+            // checks a friends-only home against.
+            const res = await pmdApiFetch(
+                `/pmd/homes/${encodeURIComponent(userId)}`,
+                {},
+                signedIn ? this.auth : undefined,
             );
             if (!res.ok || !ownsSession()) return null;
             const body = await res.json() as { owner?: unknown; layout?: unknown };

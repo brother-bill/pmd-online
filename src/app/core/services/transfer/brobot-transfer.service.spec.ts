@@ -110,6 +110,7 @@ interface Call {
     url: string;
     method: string;
     headers: Record<string, string>;
+    credentials?: RequestCredentials;
 }
 
 function json(status: number, body: unknown): Response {
@@ -127,7 +128,7 @@ describe('BrobotTransferService (doc 46)', () => {
     /** The next answers, in order; a function that throws is "offline". */
     let answers: (() => Response)[];
     let signedIn: boolean;
-    let token: string | null;
+    let renewed: boolean;
     let navigated: string[];
     const sync = { markDirty: vi.fn(), pushSnapshot: vi.fn(async () => true) };
 
@@ -136,7 +137,7 @@ describe('BrobotTransferService (doc 46)', () => {
         calls = [];
         answers = [];
         signedIn = true;
-        token = 'access-token';
+        renewed = false;
         navigated = [];
         sync.markDirty.mockClear();
         sync.pushSnapshot.mockClear();
@@ -149,6 +150,7 @@ describe('BrobotTransferService (doc 46)', () => {
                 url: String(input),
                 method: init?.method ?? 'GET',
                 headers: (init?.headers ?? {}) as Record<string, string>,
+                credentials: init?.credentials,
             });
             const next = answers.shift();
             if (!next) return Promise.reject(new TypeError('no route'));
@@ -168,7 +170,7 @@ describe('BrobotTransferService (doc 46)', () => {
                     provide: PmdAuthService,
                     useValue: {
                         isSignedIn: () => signedIn,
-                        getValidAccessToken: async () => (signedIn ? token : null),
+                        renewSession: async () => renewed,
                     },
                 },
                 { provide: PAGE_NAVIGATOR, useValue: (url: string) => navigated.push(url) },
@@ -191,7 +193,9 @@ describe('BrobotTransferService (doc 46)', () => {
             answers.push(() => json(200, { linked: false, pokemon: [] }));
             expect(await service.list()).toEqual({ kind: 'unlinked' });
             expect(calls[0].url).toBe('/api/pmd/transfer/brobot');
-            expect(calls[0].headers['Authorization']).toBe('Bearer access-token');
+            // The cookie session: credentials, and no Authorization header.
+            expect(calls[0].credentials).toBe('include');
+            expect(new Headers(calls[0].headers).has('Authorization')).toBe(false);
         });
 
         it('is the Pokémon, with their state, once linked', async () => {
@@ -210,10 +214,17 @@ describe('BrobotTransferService (doc 46)', () => {
             expect(await service.list()).toEqual({ kind: 'offline' });
         });
 
-        it('treats a session whose token could not be refreshed as offline', async () => {
-            token = null;
-            expect(await service.list()).toEqual({ kind: 'offline' });
-            expect(calls).toHaveLength(0);
+        it('renews the session once on a 401 and asks again', async () => {
+            renewed = true;
+            answers.push(() => json(401, {}), () => json(200, { linked: false, pokemon: [] }));
+            expect(await service.list()).toEqual({ kind: 'unlinked' });
+            expect(calls).toHaveLength(2);
+        });
+
+        it('is signed out on a 401 the session cannot be renewed past', async () => {
+            answers.push(() => json(401, {}));
+            expect(await service.list()).toEqual({ kind: 'signed-out' });
+            expect(calls).toHaveLength(1);
         });
 
         it('says brobot is unavailable on a 502, and on a body that is not the contract', async () => {

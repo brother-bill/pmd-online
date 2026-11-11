@@ -16,7 +16,7 @@ import type {
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
@@ -131,12 +131,8 @@ export class MinecraftTransferService {
 
     async list(): Promise<MinecraftListState> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
-        const token = await this.auth.getValidAccessToken();
-        if (!token) return this.auth.isSignedIn() ? { kind: 'offline' } : { kind: 'signed-out' };
 
-        const res = await this.fetchWithTimeout('/pmd/transfer/minecraft', {
-            headers: bearerHeader(token),
-        });
+        const res = await this.fetchWithTimeout('/pmd/transfer/minecraft', {});
         if (!res) return { kind: 'offline' };
         if (res.status === 401) return { kind: 'signed-out' };
         const body: unknown = await res.json().catch(() => null);
@@ -264,10 +260,6 @@ export class MinecraftTransferService {
         path: string,
     ): Promise<{ ok: true; response: MinecraftTravelResponse } | { ok: false; reason: MinecraftRefusal }> {
         if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
-        const token = await this.auth.getValidAccessToken();
-        if (!token) {
-            return { ok: false, reason: this.auth.isSignedIn() ? 'offline' : 'signed-out' };
-        }
 
         const attempt = `${action}:${subject}`;
         let key = this.attempts.get(attempt);
@@ -277,7 +269,7 @@ export class MinecraftTransferService {
         }
         const res = await this.fetchWithTimeout(path, {
             method: 'POST',
-            headers: { ...bearerHeader(token), 'Idempotency-Key': key },
+            headers: { 'Idempotency-Key': key },
         });
         // No answer, or a 5xx: the server may have done it. Keep the key, so
         // the retry is a replay rather than a second move.
@@ -305,7 +297,7 @@ export class MinecraftTransferService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), TRANSFER.requestTimeoutMs);
         try {
-            return await fetch(pmdApiUrl(path), { ...init, signal: controller.signal });
+            return await pmdApiFetch(path, { ...init, signal: controller.signal }, this.auth);
         } catch {
             return null;
         } finally {

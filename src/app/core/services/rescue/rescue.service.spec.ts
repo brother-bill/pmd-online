@@ -59,11 +59,14 @@ describe('rescue mission mapping (doc 05 §4)', () => {
 
 describe('rescue transport boundary', () => {
     let service: RescueService;
-    const token = vi.fn();
+    const renew = vi.fn();
+    let signedIn = true;
     const request = vi.fn();
     beforeEach(() => {
-        TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService, useValue: { getValidAccessToken: token } }] });
-        token.mockResolvedValue('token');
+        TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: renew } }] });
+        signedIn = true;
+        renew.mockReset();
+        renew.mockResolvedValue(false);
         request.mockReset();
         vi.stubGlobal('fetch', request);
         service = TestBed.inject(RescueService);
@@ -71,10 +74,11 @@ describe('rescue transport boundary', () => {
     afterEach(() => vi.unstubAllGlobals());
     const response = (body: unknown, ok = true) => ({ ok, json: async () => body });
 
-    it('bounds a shared auth-token wait without starting a late rescue request', async () => {
+    it('bounds a shared session-renewal wait without sending a late rescue request', async () => {
         vi.useFakeTimers();
-        let release!: (token: string) => void;
-        token.mockImplementationOnce(() => new Promise<string>(resolve => { release = resolve; }));
+        let release!: (renewed: boolean) => void;
+        renew.mockImplementationOnce(() => new Promise<boolean>(resolve => { release = resolve; }));
+        request.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
         let settled: unknown;
         const completion = service.complete(42).then(result => { settled = result; return result; });
         try {
@@ -82,12 +86,13 @@ describe('rescue transport boundary', () => {
             expect(settled).toBeUndefined();
             await vi.advanceTimersByTimeAsync(1);
             expect(settled).toEqual({ kind: 'unavailable' });
-            expect(request).not.toHaveBeenCalled();
+            expect(request).toHaveBeenCalledOnce();
         } finally {
-            release('late-shared-token'); await completion; vi.useRealTimers();
+            release(true); await completion; vi.useRealTimers();
         }
-        await Promise.resolve();
-        expect(request).not.toHaveBeenCalled();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        // A late renewal may retry, but only under the aborted signal, which sends nothing.
+        for (const [, init] of request.mock.calls.slice(1) as [string, RequestInit][]) expect(init.signal?.aborted).toBe(true);
         expect(settled).toEqual({ kind: 'unavailable' });
     });
 
@@ -122,7 +127,7 @@ describe('rescue transport boundary', () => {
         let account = 1;
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({ providers: [{ provide: PmdAuthService,
-            useValue: { getValidAccessToken: token, get accountVersion() { return account; } } }] });
+            useValue: { isSignedIn: () => true, renewSession: renew, get accountVersion() { return account; } } }] });
         service = TestBed.inject(RescueService);
         let release!: (body: unknown) => void;
         request.mockResolvedValue({ ok: true, json: () => new Promise(resolve => { release = resolve; }) });
@@ -146,7 +151,9 @@ describe('rescue transport boundary', () => {
         request.mockResolvedValue(response(job({ status: 'cancelled' })));
         expect((await service.cancel(42))?.status).toBe('cancelled');
         expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/pmd\/rescues\/42\/cancel$/),
-            expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer token' }) }));
+            expect.objectContaining({ method: 'POST', credentials: 'include' }));
+        const init = request.mock.calls[0][1] as RequestInit;
+        expect(new Headers(init.headers).has('Authorization')).toBe(false);
     });
     it('parses old absent and new nullable claim fields', async () => {
         request.mockResolvedValue(response({ jobs: [job(), job({ claimedAt: null, claimExpiresAt: null, claimedByName: null, postedByMe: false })] }));
@@ -169,7 +176,7 @@ describe('rescue transport boundary', () => {
         expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
     });
     it('never fetches signed out and keeps degraded reads empty', async () => {
-        token.mockResolvedValue(null);
+        signedIn = false;
         expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
         expect(await service.listMine()).toEqual([]);
         expect(await service.cancel(42)).toBeNull();

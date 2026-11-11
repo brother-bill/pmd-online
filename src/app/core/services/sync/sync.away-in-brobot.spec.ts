@@ -66,6 +66,8 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
         return dropped;
     });
 
+    let signedIn = false;
+
     function makeService(): SyncService {
         TestBed.configureTestingModule({
             providers: [
@@ -89,16 +91,19 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
                     provide: PmdAuthService,
                     useValue: {
                         // Signed out at construction, so no boot reconciliation
-                        // runs; the token is what the push itself asks for.
-                        isSignedIn: () => false,
+                        // runs; signed in by the time the push itself asks.
+                        isSignedIn: () => signedIn,
                         user: () => ({ id: 1, email: 'p@x.io' }),
                         sessionReady: Promise.resolve(),
-                        getValidAccessToken: async () => 'access-token',
+                        renewSession: async () => false,
                     },
                 },
             ],
         });
-        return TestBed.inject(SyncService);
+        signedIn = false;
+        const sync = TestBed.inject(SyncService);
+        signedIn = true;
+        return sync;
     }
 
     beforeEach(() => {

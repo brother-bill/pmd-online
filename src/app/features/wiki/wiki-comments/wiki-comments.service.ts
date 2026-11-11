@@ -15,7 +15,7 @@ import {
     BuildVersionService,
     DEV_BUILD_VERSION,
 } from '../../../core/services/build-version/build-version.service';
-import { bearerHeader, optionalBearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /**
  * Why a write did not happen, in ONE union the UI switches on.
@@ -52,8 +52,9 @@ export type WikiCommentWrite =
  * it does:
  *
  * 1. **Reading is public, writing is not.** Both `GET`s are `@Public()` on
- *    the server, so a signed-out visitor reads the whole thread list. A token
- *    is still ATTACHED to a read when there is one, because `isMine` — which
+ *    the server, so a signed-out visitor reads the whole thread list. The
+ *    session cookies still go with a read (as with every api-time call),
+ *    because `isMine` — which
  *    is what the Edit/Delete affordances render from — is computed per viewer
  *    and is false without it.
  * 2. **A read never throws and never blocks the page.** `null` is the single
@@ -150,20 +151,6 @@ export class WikiCommentsService {
 
     // ─── transport ───
 
-    /**
-     * The bearer token, or null — and null is NOT a signed-out player (see
-     * `PmdAuthService.getValidAccessToken`). A read sends what it has; a write
-     * without one is refused here rather than at the server, because the
-     * player needs to be told to sign in again.
-     */
-    private async token(): Promise<string | null> {
-        try {
-            return await this.auth.getValidAccessToken();
-        } catch {
-            return null;
-        }
-    }
-
     private async readPage(
         path: string,
         cursor: string | null,
@@ -177,12 +164,10 @@ export class WikiCommentsService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
         try {
-            const token = await this.token();
-            const res = await fetch(pmdApiUrl(`${path}?${params}`), {
+            const res = await pmdApiFetch(`${path}?${params}`, {
                 method: 'GET',
-                headers: optionalBearerHeader(token),
                 signal: controller.signal,
-            });
+            }, this.auth.isSignedIn() ? this.auth : undefined);
             if (!res.ok) return null;
             const parsed = WikiCommentPageSchema.safeParse(await res.json());
             return parsed.success ? parsed.data : null;
@@ -201,17 +186,15 @@ export class WikiCommentsService {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), WIKI_COMMENTS.requestTimeoutMs);
         try {
-            const token = await this.token();
-            if (!token) return { ok: false, reason: 'signed_out' };
-            const res = await fetch(pmdApiUrl(path), {
+            // Refused here rather than at the server, because the player
+            // needs to be told to sign in again.
+            if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed_out' };
+            const res = await pmdApiFetch(path, {
                 method,
-                headers: {
-                    ...bearerHeader(token),
-                    ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-                },
+                headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
                 body: body === undefined ? undefined : JSON.stringify(body),
                 signal: controller.signal,
-            });
+            }, this.auth);
             if (!res.ok) return { ok: false, reason: await refusalFor(res) };
             const parsed = WikiCommentSchema.safeParse(await res.json());
             // A 2xx whose body this build cannot read is still a comment the

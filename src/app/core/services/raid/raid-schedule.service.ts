@@ -3,7 +3,7 @@ import { RaidResponseSchema, gameWeekKey, raidForWeekKey } from '@singularity/pm
 import type { RaidWeek } from '@singularity/pmd-contracts';
 import { DAILY } from '../../../shared/config/balance.config';
 import { ServerClock } from '../clock/server-clock.service';
-import { pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /** A resolved raid week plus where the answer came from. */
 export interface ResolvedRaidWeek {
@@ -97,9 +97,10 @@ export class RaidScheduleService {
             const timer = setTimeout(() => controller.abort(), timeoutMs);
             let res: Response;
             try {
-                // No token, deliberately: `GET /pmd/raid` is `@Public()` in
-                // api-time (doc 21 §4.2) — the week is the same for everyone.
-                res = await fetch(pmdApiUrl('/pmd/raid'), { signal: controller.signal });
+                // No session to renew, deliberately: `GET /pmd/raid` is
+                // `@Public()` in api-time (doc 21 §4.2) — the week is the
+                // same for everyone.
+                res = await pmdApiFetch('/pmd/raid', { signal: controller.signal });
             } finally {
                 clearTimeout(timer);
             }

@@ -9,7 +9,7 @@ import { SAMPLE_TURN } from '../../../../testing/turn-credentials.fixture';
 
 /**
  * The client half of doc 52 §2.4: `GET /pmd/turn-credentials` with the
- * bearer, parsed with the contract, cached, and re-fetched at
+ * cookie session, parsed with the contract, cached, and re-fetched at
  * `turnCredentialsRefreshFraction` of the TTL while somebody watches. Every
  * failure is `null`, never a rejection: TURN is an extra, not a gate.
  */
@@ -19,7 +19,7 @@ function json(body: unknown, status = 200): Response {
 }
 
 describe('TurnCredentialsService (doc 52 §2.4)', () => {
-    let token: string | null;
+    let signedIn: boolean;
     let fetchMock: ReturnType<typeof vi.fn>;
     let service: TurnCredentialsService;
     /** Every `turn-creds` outcome the event log was handed. */
@@ -27,13 +27,13 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
 
     beforeEach(() => {
         vi.useFakeTimers({ now: 5_000_000 });
-        token = 'bearer-1';
+        signedIn = true;
         fetchMock = vi.fn(async () => json(SAMPLE_TURN));
         vi.stubGlobal('fetch', fetchMock);
         logged = [];
         TestBed.configureTestingModule({
             providers: [
-                { provide: PmdAuthService, useValue: { getValidAccessToken: async () => token } },
+                { provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: async () => false } },
                 { provide: MpEventLogService, useValue: { turnCredentials: (outcome: string) => logged.push(outcome) } },
             ],
         });
@@ -46,17 +46,18 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         vi.useRealTimers();
     });
 
-    it('asks api-time with the bearer and hands back the contract’s fields', async () => {
+    it('asks api-time with the cookie session and hands back the contract’s fields', async () => {
         expect(await service.current()).toEqual(SAMPLE_TURN);
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
         expect(url).toBe('/api/pmd/turn-credentials');
         expect(init.method ?? 'GET').toBe('GET');
-        expect(init.headers).toEqual({ Authorization: 'Bearer bearer-1' });
+        expect(init.credentials).toBe('include');
+        expect(new Headers(init.headers).has('Authorization')).toBe(false);
     });
 
     it('is null, with no request at all, when signed out', async () => {
-        token = null;
+        signedIn = false;
         expect(await service.current()).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
     });
@@ -130,9 +131,9 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         });
 
         it('signed-out, unconfigured and error', async () => {
-            token = null;
+            signedIn = false;
             await service.current();
-            token = 'bearer-1';
+            signedIn = true;
             fetchMock.mockImplementation(async () => json({ code: TURN_UNCONFIGURED_CODE }, 503));
             await service.current();
             // A 503 that is not api-time's (a proxy in the way) is an error, not an unconfigured relay.
@@ -206,7 +207,7 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         });
 
         it('makes no request, and logs nothing, while signed out', async () => {
-            token = null;
+            signedIn = false;
             service.prefetch();
             await vi.advanceTimersByTimeAsync(0);
             expect(fetchMock).not.toHaveBeenCalled();

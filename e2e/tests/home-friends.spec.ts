@@ -21,8 +21,10 @@ import EN from '../../public/i18n/en.json';
  * claimed: the coordinated release runs the same flow against a real
  * api-time with two real accounts.
  *
- * COLD BOOT: an account session is read from storage when the app boots,
- * and the shared `{ game }` page booted as a guest.
+ * COLD BOOT: an account session is read when the app boots (the cookie
+ * session's restore, answered by the stub below, and the last-known-user
+ * hint that makes the player signed in before it answers), and the shared
+ * `{ game }` page booted as a guest.
  */
 
 interface Api {
@@ -34,11 +36,8 @@ interface Api {
 const ME: PlayerCard = { userId: 1, teamName: 'Team Me', alias: 'Calm Eevee #1', aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 2 };
 const FRIEND: PlayerCard = { userId: 328, teamName: 'Team Bidoof', alias: 'Brave Bidoof #328', aliasAvatar: 'Bidoof', leaderSpecies: null, rankTier: 3 };
 
-/** A bearer the client believes is fresh for an hour: header.payload.signature. */
-function fakeJwt(): string {
-    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-    return `${part({ alg: 'none', typ: 'JWT' })}.${part({ sub: '1', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
-}
+/** A returning player's last-known-user hint: an id, never a credential. */
+const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
 
 const json = (route: Route, status: number, body?: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: body === undefined ? '' : JSON.stringify(body) });
@@ -47,12 +46,15 @@ const json = (route: Route, status: number, body?: unknown) =>
 async function stubServer(page: Page) {
     const state = { friends: false, pending: true };
     const calls: string[] = [];
+    /** Any Authorization header the app sent. The session is cookies: none. */
+    const authorization: string[] = [];
     await page.route('**/api/**', route => json(route, 503, {}));
     await page.route('**/api/auth/current-user', route => json(route, 200, { id: ME.userId, email: 'me@example.test' }));
     await page.route('**/api/pmd/friends**', async route => {
         const request = route.request();
         const path = new URL(request.url()).pathname.replace(/^.*\/pmd\/friends/, '');
-        calls.push(`${request.method()} ${path || '/'} ${request.headers()['authorization'] ?? ''}`);
+        calls.push(`${request.method()} ${path || '/'}`);
+        if (request.headers()['authorization']) authorization.push(request.headers()['authorization']);
         if (request.method() === 'GET' && path === '') {
             return json(route, 200, FriendsResponseSchema.parse({
                 friends: state.friends ? [{ ...FRIEND, since: '2026-10-15T00:00:00Z' }] : [],
@@ -76,7 +78,8 @@ async function stubServer(page: Page) {
         return json(route, 404, { code: 'request-gone' });
     });
     await page.route(`**/api/pmd/homes/${FRIEND.userId}`, route => {
-        calls.push(`GET /homes/${FRIEND.userId} ${route.request().headers()['authorization'] ?? ''}`);
+        calls.push(`GET /homes/${FRIEND.userId}`);
+        if (route.request().headers()['authorization']) authorization.push(route.request().headers()['authorization']);
         // A friends-only door: open to a friend, and the same plain 404 to
         // anyone else — the server never says WHY a door is shut.
         if (!state.friends) return json(route, 404, {});
@@ -91,15 +94,14 @@ async function stubServer(page: Page) {
             updatedAt: '2026-10-15T00:00:00Z',
         }));
     });
-    return { state, calls };
+    return { state, calls, authorization };
 }
 
 test('accept a friend, visit their friends-only home, remove them, and the door shuts', async ({ page }) => {
-    const token = fakeJwt();
-    await page.addInitScript(tokens => {
-        localStorage.setItem('pmd-auth-tokens', JSON.stringify(tokens));
-    }, { accessToken: token, refreshToken: 'refresh' });
-    const { calls } = await stubServer(page);
+    await page.addInitScript(([key, id]) => {
+        localStorage.setItem(key, JSON.stringify({ id }));
+    }, [LAST_USER_HINT_KEY, ME.userId] as const);
+    const { calls, authorization } = await stubServer(page);
     await openApp(page);
     // page.evaluate callbacks cannot close over Node functions.
     await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.openVisitDialog());
@@ -115,10 +117,10 @@ test('accept a friend, visit their friends-only home, remove them, and the door 
     await expect(dialog.getByRole('status')).toHaveText(EN.story.friends.outcome.success);
     await expect(list.getByRole('button', { name: new RegExp(EN.story.home.visit.friends['no-leader']) })).toBeVisible();
 
-    // A friends-only home, reached by account id with my bearer.
+    // A friends-only home, reached by account id with my session cookies.
     expect(await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.visitHome('async:328')))
         .toMatchObject({ status: 'ready', source: 'server' });
-    expect(calls).toContain(`GET /homes/328 Bearer ${token}`);
+    expect(calls).toContain('GET /homes/328');
     await page.evaluate(() => (window as unknown as { __pmdTestApi: Api }).__pmdTestApi.leaveHomeVisit());
 
     // Remove asks first, with Keep focused; Keep sends nothing.
@@ -133,7 +135,8 @@ test('accept a friend, visit their friends-only home, remove them, and the door 
     await remove.click();
     await page.getByRole('alertdialog').getByRole('button', { name: EN.story.home.visit.friends.remove.confirm }).click();
     await expect(dialog.getByRole('status')).toHaveText(EN.story.friends.outcome.success);
-    expect(calls.filter(call => call.startsWith('DELETE'))).toEqual([`DELETE /328 Bearer ${token}`]);
+    expect(calls.filter(call => call.startsWith('DELETE'))).toEqual(['DELETE /328']);
+    expect(authorization, 'no request carries an Authorization header').toEqual([]);
     await expect(list.getByText(EN.story.home.visit.friends.none)).toBeVisible();
 
     // The same door, no longer a friend's: the generic "nobody home".

@@ -156,7 +156,7 @@ describe('GiftService (#2662)', () => {
                             return accountVersion;
                         },
                         sessionReady: Promise.resolve(),
-                        getValidAccessToken: async () => (signedIn ? 'access-token' : null),
+                        renewSession: async () => false,
                     },
                 },
             ],

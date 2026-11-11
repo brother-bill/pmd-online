@@ -67,7 +67,7 @@ describe('FriendActionComponent', () => {
             providers: [
                 { provide: PmdAuthService, useValue: {
                     user, isSignedIn: signedIn, get accountVersion() { return version(); },
-                    getValidAccessToken: async () => 'bearer',
+                    renewSession: async () => false,
                 } },
                 { provide: TranslationService, useValue: {
                     instant: (key: string, params?: Record<string, string>) =>

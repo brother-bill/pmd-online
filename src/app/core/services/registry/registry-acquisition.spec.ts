@@ -182,7 +182,8 @@ function setup(roster: PmdRosterEntry[] = [], opts: { signedIn?: boolean } = {})
     const auth = {
         user,
         accountVersion: 0,
-        getValidAccessToken: async () => (user() ? 'access-token' : null),
+        isSignedIn: () => user() !== null,
+        renewSession: async () => false,
     };
     TestBed.configureTestingModule({
         providers: [

@@ -44,7 +44,7 @@ describe('RaidScheduleService on the game week (#1453)', () => {
         vi.stubGlobal('fetch', fetchMock);
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
-            providers: [{ provide: PmdAuthService, useValue: { getValidAccessToken: async () => null } }],
+            providers: [{ provide: PmdAuthService, useValue: { isSignedIn: () => false, renewSession: async () => false } }],
         });
         raids = TestBed.inject(RaidScheduleService);
     });

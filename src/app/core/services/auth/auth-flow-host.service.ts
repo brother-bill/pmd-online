@@ -7,6 +7,9 @@ import { PmdAuthService } from './pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { takeBrowserAuthCallback } from './browser-auth-callback';
 
+/** The results a redirect flow returns with when it set the session cookies. */
+const SIGNED_IN_RESULTS: ReadonlySet<string> = new Set(['signed_in', 'linked', 'link_mismatch']);
+
 /** OAuth results must reach the player even when the account panel is closed. */
 @Injectable({ providedIn: 'root' })
 export class AuthFlowHostService {
@@ -33,28 +36,19 @@ export class AuthFlowHostService {
     }
 
     private consume(callback: string): void {
-        const url = new URL(callback, window.location.origin);
-        const code = url.searchParams.get('authCode') ?? undefined;
-        url.searchParams.delete('authCode');
-        const clean = url.pathname + url.search + url.hash;
-        if (code) {
-            const address = new URL(window.location.href);
-            address.searchParams.delete('authCode'); address.searchParams.delete('auth');
-            window.history.replaceState(window.history.state, '', address.pathname + address.search + address.hash);
-        }
-        const result = readAuthFlowResult(this.router, clean);
+        const result = readAuthFlowResult(this.router, callback);
         if (!result || this.lastCallback === callback) return;
         this.lastCallback = callback;
-        void this.show(result, code).catch(this.crashes.reportRejection('auth flow dialog'));
+        void this.show(result).catch(this.crashes.reportRejection('auth flow dialog'));
     }
 
-    private async show(result: Parameters<PmdAuthService['handleAuthFlowResult']>[0], code?: string): Promise<void> {
+    private async show(result: Parameters<PmdAuthService['handleAuthFlowResult']>[0]): Promise<void> {
         const { SignInDialogComponent } = await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
         // The dialog installs the existing interactive save-resolution callback.
         this.dialogs.open(SignInDialogComponent, { autoFocus: 'first-tabbable', restoreFocus: true });
-        await this.auth.handleAuthFlowResult(result, code);
-        if (code && this.auth.flowResult() === result && this.auth.isSignedIn() && !this.auth.onSignedIn) {
-            // Closing the dialog during redemption must not skip save reconciliation.
+        await this.auth.handleAuthFlowResult(result);
+        if (SIGNED_IN_RESULTS.has(result) && this.auth.flowResult() === result && this.auth.isSignedIn() && !this.auth.onSignedIn) {
+            // Closing the dialog while the session was confirmed must not skip save reconciliation.
             const { SyncService } = await import('../sync/sync.service');
             await this.injector.get(SyncService).resolveOnLogin();
         }

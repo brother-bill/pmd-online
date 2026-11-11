@@ -1,7 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { AUTH_CONFIG, authInterceptor, provideSessionEndpoints } from '@singularity/ngx-auth';
+import { PMD_AUTH_CONFIG } from '../../../../core/services/auth/pmd-auth.providers';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { readFileSync } from 'node:fs';
-import { ApplicationRef, Component, signal } from '@angular/core';
+import { ApplicationRef, Component, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -644,7 +646,7 @@ describe('Settings private sign-in methods', () => {
         account = { accountVersion: 0, isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }), resolving: signal(false),
             identities: signal<readonly AuthIdentity[] | null>([google, twitch]), twitchLink: signal(null),
             googleLinkAvailable: signal(true), twitchAvailable: signal(true), loadAuthProviders: vi.fn(async () => undefined),
-            unlinkProvider: vi.fn(async () => 'unlinked'), linkGoogle: vi.fn(async () => undefined), flowResult: signal(null) };
+            unlinkProvider: vi.fn(async () => 'unlinked'), linkGoogle: vi.fn(() => undefined), flowResult: signal(null) };
         transfer = { startTwitchLink: vi.fn(async () => 'offline') };
         TestBed.overrideProvider(PmdAuthService, { useValue: account });
         TestBed.overrideProvider(BrobotTransferService, { useValue: transfer });
@@ -840,27 +842,31 @@ describe('Settings private sign-in methods', () => {
         dialogs.closeAll();
         TestBed.resetTestingModule();
         configureSettings(vi.fn(), events);
-        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+        // The real cookie session: ngx-auth's SessionStore and interceptor
+        // over the generated client, answered by HttpTestingController.
+        TestBed.configureTestingModule({ providers: [
+            provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+            { provide: AUTH_CONFIG, useValue: PMD_AUTH_CONFIG },
+            provideSessionEndpoints(() => inject(PmdAuthService).sessionEndpoints()),
+        ] });
         TestBed.overrideProvider(PmdAuthService, { useFactory: () => new PmdAuthService() });
-        const oldTokens = { accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`, refreshToken: 'old-refresh' };
         const oldAccount = { id: 7, email: 'old@example.com', identities: [google, twitch] };
-        localStorage.setItem('pmd-auth-tokens', JSON.stringify(oldTokens));
-        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => oldAccount })));
         const actual = TestBed.inject(PmdAuthService);
         const http = TestBed.inject(HttpTestingController);
+        actual.start();
+        http.expectOne('/api/auth/current-user').flush(oldAccount);
         await actual.sessionReady;
         dialogs = TestBed.inject(DialogService);
         dialogs.open(AudioSettingsDialogComponent);
         http.expectOne('/api/auth/providers').flush({ google: true, twitch: true });
         await settle();
-        expect(actual.twitchAvailable()).toBe(false);
+        // Cookie flows need no bearer-redemption readiness flag.
+        expect(actual.twitchAvailable()).toBe(true);
         expect(linkButton('Twitch')).toBeDefined();
-        const nextTokens = { ...oldTokens, accessToken: oldTokens.accessToken + '-new' };
         const nextAccount = { ...oldAccount, id: userId, email: 'new@example.com' };
-        let acceptSignin!: (response: unknown) => void;
-        vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(new Promise(resolve => { acceptSignin = resolve; }))
-            .mockResolvedValueOnce({ ok: true, json: async () => nextAccount }));
         const signin = (actual as unknown as { exchangeCredential(token: string): Promise<void> }).exchangeCredential('new-login');
+        const idToken = http.expectOne('/api/auth/google/id-token');
+        expect(idToken.request.body).toEqual({ idToken: 'new-login', includeAuthResult: true });
         // Old account remains visible while the new interactive request waits.
         unlinkButtons()[1].click();
         await settle();
@@ -868,7 +874,9 @@ describe('Settings private sign-in methods', () => {
         const oldRequest = await vi.waitFor(() => http.expectOne('/api/auth/identities/twitch'));
         let oldSettled = false;
         try {
-            acceptSignin({ ok: true, json: async () => nextTokens });
+            // api-time sets the cookies; the session is restored from them.
+            idToken.flush({ accessToken: 'discarded', refreshToken: 'discarded' });
+            await vi.waitFor(() => http.expectOne('/api/auth/current-user').flush(nextAccount));
             await signin;
             await settle();
             const newButton = unlinkButtons()[0];
@@ -878,7 +886,8 @@ describe('Settings private sign-in methods', () => {
             expect(document.querySelector('app-confirm-dialog')).not.toBeNull();
             document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
             const currentRequest = await vi.waitFor(() => http.expectOne('/api/auth/identities/google'));
-            expect(currentRequest.request.headers.get('Authorization')).toBe(`Bearer ${nextTokens.accessToken}`);
+            expect(currentRequest.request.headers.has('Authorization')).toBe(false);
+            expect(currentRequest.request.withCredentials).toBe(true);
             oldRequest.flush({ ...oldAccount, identities: [google] });
             oldSettled = true;
             await settle();
@@ -894,20 +903,16 @@ describe('Settings private sign-in methods', () => {
         } finally {
             if (!oldSettled) oldRequest.flush(oldAccount);
             localStorage.clear();
-            vi.unstubAllGlobals();
         }
     });
-    it.each(['transfer', 'google', 'unlink'] as const)('does not announce an old %s action after explicit account replacement', async action => {
+    // Linking Google no longer waits on anything (a cookie-session navigation
+    // leaves the page or says why at once), so it has no old reply to drop.
+    it.each(['transfer', 'unlink'] as const)('does not announce an old %s action after explicit account replacement', async action => {
         let release!: (value?: string) => void;
         const pending = new Promise<string | undefined>(resolve => { release = resolve; });
         if (action === 'transfer') {
             transfer.startTwitchLink.mockImplementation(() => pending);
             linkButton('Twitch')!.click();
-        } else if (action === 'google') {
-            account.identities.set([twitch]);
-            account.linkGoogle.mockImplementation(async () => { await pending; account.flowResult.set('provider_unavailable'); });
-            await settle();
-            linkButton('Google')!.click();
         } else {
             account.unlinkProvider.mockImplementation(() => pending);
             unlinkButtons()[1].click();

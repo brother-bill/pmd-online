@@ -14,7 +14,7 @@ import { MinecraftLinkStore } from './minecraft-link.store';
  *  - a 429 parks every request until its Retry-After;
  *  - a 401/403 is "signed out";
  *  - the code is never in a URL or a log, and goes when the challenge moves on;
- *  - Start carries a token with the challenge's whole life on it.
+ *  - every request goes with the cookie session, never an Authorization header.
  */
 
 const NOW = Date.parse('2026-10-19T12:00:00.000Z');
@@ -49,6 +49,7 @@ interface Call {
     method: string;
     headers: Record<string, string>;
     body: unknown;
+    credentials?: RequestCredentials;
 }
 
 /** Just the parts of a `Response` the store reads — no stream, so no real clock. */
@@ -60,7 +61,7 @@ const offline = () => {
     throw new TypeError('Failed to fetch');
 };
 
-/** Let the token → fetch → json chain run out. */
+/** Let the fetch → json chain run out. */
 async function settle(): Promise<void> {
     for (let i = 0; i < 20; i++) await Promise.resolve();
 }
@@ -70,7 +71,6 @@ describe('MinecraftLinkStore', () => {
     let answers: (() => Response)[];
     let signedIn: ReturnType<typeof signal<boolean>>;
     let accountVersion: ReturnType<typeof signal<number>>;
-    let getValidAccessToken: ReturnType<typeof vi.fn>;
     let hidden: boolean;
 
     beforeEach(() => {
@@ -80,13 +80,13 @@ describe('MinecraftLinkStore', () => {
         hidden = false;
         signedIn = signal(true);
         accountVersion = signal(1);
-        getValidAccessToken = vi.fn(async () => (signedIn() ? 'token-1' : null));
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
         vi.spyOn(globalThis, 'fetch').mockImplementation(((input: RequestInfo | URL, init?: RequestInit) => {
             calls.push({
                 url: String(input),
                 method: init?.method ?? 'GET',
                 headers: { ...(init?.headers as Record<string, string>) },
+                credentials: init?.credentials,
                 body: typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body,
             });
             const next = answers.shift();
@@ -107,7 +107,7 @@ describe('MinecraftLinkStore', () => {
                         get accountVersion() {
                             return accountVersion();
                         },
-                        getValidAccessToken,
+                        renewSession: async () => false,
                     },
                 },
             ],
@@ -142,10 +142,10 @@ describe('MinecraftLinkStore', () => {
         expect(store.phase()).toBe('signedOut');
     });
 
-    it('reads the state with the bearer session on the same-origin api', async () => {
+    it('reads the state with the cookie session on the same-origin api', async () => {
         const store = await open();
         expect(calls).toEqual([
-            expect.objectContaining({ url: '/api/minecraft/account-link', method: 'GET', headers: { Authorization: 'Bearer token-1' } }),
+            expect.objectContaining({ url: '/api/minecraft/account-link', method: 'GET', headers: {}, credentials: 'include' }),
         ]);
         expect(store.phase()).toBe('unlinked');
     });
@@ -166,14 +166,15 @@ describe('MinecraftLinkStore', () => {
         expect(store.phase()).toBe('linked');
     });
 
-    it('starts with a fresh idempotency key and a token that outlives the code, and holds the code', async () => {
+    it('starts with a fresh idempotency key over the cookie session, and holds the code', async () => {
         const store = await openWithCode();
         const start = calls[1];
         expect(start.url).toBe('/api/minecraft/account-link/challenge');
         expect(start.method).toBe('POST');
         expect(start.headers['Content-Type']).toBe('application/json');
         expect(start.body).toEqual({ idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) });
-        expect(getValidAccessToken).toHaveBeenLastCalledWith(MINECRAFT_LINK.startTokenValidityMs);
+        expect(start.credentials).toBe('include');
+        expect(new Headers(start.headers).has('Authorization')).toBe(false);
         expect(store.phase()).toBe('awaitingProof');
         expect(store.code()).toBe(CODE);
     });

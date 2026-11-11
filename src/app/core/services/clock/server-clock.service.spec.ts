@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { coinPrizeForDayKey, hubVisitorForDayKey } from '@singularity/pmd-contracts';
 import { DAILY } from '../../../shared/config/balance.config';
-import { PmdAuthService } from '../auth/pmd-auth.service';
 import { ServerClock } from './server-clock.service';
 
 /**
@@ -58,9 +57,7 @@ describe('ServerClock (#1453)', () => {
         fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
         TestBed.resetTestingModule();
-        TestBed.configureTestingModule({
-            providers: [{ provide: PmdAuthService, useValue: { getValidAccessToken: async () => null } }],
-        });
+        TestBed.configureTestingModule({});
     });
 
     afterEach(() => {

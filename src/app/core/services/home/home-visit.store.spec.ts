@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { MODEL_HOMES } from '../../../shared/config/model-homes';
 import { HomeVisitStore } from './home-visit.store';
 import { HomeService } from './home.service';
@@ -88,27 +89,29 @@ describe('HomeVisitStore account metadata', () => {
 });
 
 
-it('the real HomeService cannot install a held authenticated visit after current-user401', async () => {
+it('the real HomeService cannot install a held authenticated visit after the session ends', async () => {
     localStorage.clear();
-    localStorage.setItem('pmd-auth-tokens', JSON.stringify({
-        accessToken: `x.${btoa(JSON.stringify({ exp: 4102444800 }))}.y`, refreshToken: 'fixture-refresh',
-    }));
-    let releaseAuth!: (value: Response) => void, releaseHome!: (value: Response) => void;
-    const authReply = new Promise<Response>(done => { releaseAuth = done; });
+    // PmdAuthService as the store presents it: signed in until the session
+    // store publishes signed out (here, mid-request), which leaves
+    // accountVersion where it was.
+    const signedIn = signal(true);
+    const auth = { accountVersion: 0, isSignedIn: () => signedIn(), renewSession: async () => false };
+    let releaseHome!: (value: Response) => void;
     const homeReply = new Promise<Response>(done => { releaseHome = done; });
-    const fetchSpy = vi.fn((input: string) => input.endsWith('/auth/current-user') ? authReply : homeReply);
+    const fetchSpy = vi.fn((_input: string) => homeReply);
     vi.stubGlobal('fetch', fetchSpy);
-    TestBed.configureTestingModule({ providers: [HomeVisitStore, HomeService, PmdAuthService,
+    TestBed.configureTestingModule({ providers: [HomeVisitStore, HomeService,
+        { provide: PmdAuthService, useValue: auth },
         { provide: SaveService, useValue: {} }, { provide: HomeResidentsService, useValue: {} },
         { provide: StoryStateService, useValue: {} },
         { provide: PartySessionService, useValue: { selfId: 'self', updateLocalStatus: vi.fn() } },
     ] });
-    const store = TestBed.inject(HomeVisitStore), auth = TestBed.inject(PmdAuthService);
+    const store = TestBed.inject(HomeVisitStore);
     const version = auth.accountVersion;
     try {
         const visiting = store.begin({ kind: 'async', userId: '42', teamName: 'Friend' });
         await vi.waitFor(() => expect(fetchSpy.mock.calls.some(([url]) => url.includes('/pmd/homes/42'))).toBe(true));
-        releaseAuth({ ok: false, status: 401, json: async () => ({}) } as Response); await auth.sessionReady;
+        signedIn.set(false);
         expect(auth.accountVersion).toBe(version); expect(auth.isSignedIn()).toBe(false);
         releaseHome({ ok: true, status: 200, json: async () => ({ owner, layout: { ...snapshot, visibility: 'friends' } }) } as Response);
         const state = await visiting;

@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, inject, signal, untracked } from '@angular/core';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { HeartbeatScheduler } from '../../../shared/lib/presence/heartbeat-scheduler';
 import { parsePopulation } from '../../../shared/lib/presence/population';
 import type { Population } from '../../../shared/lib/presence/population';
@@ -72,7 +72,7 @@ export class PopulationService {
         if (this.inFlight) return;
         this.inFlight = true;
         try {
-            const res = await fetch(pmdApiUrl('/pmd/population'), {
+            const res = await pmdApiFetch('/pmd/population', {
                 signal: AbortSignal.timeout(BALANCE.presence.requestTimeoutMs),
             });
             if (!res.ok) return;

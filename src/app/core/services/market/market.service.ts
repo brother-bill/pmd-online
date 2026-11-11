@@ -31,7 +31,7 @@ import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import type { PmdReadResult } from '../pmd-read/pmd-read.service';
-import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
+import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 
 /** Where an answer came from — carried through exactly like RaidScheduleService. */
 export type MarketSource = 'server' | 'local';
@@ -138,7 +138,7 @@ function emptyVault(): VaultResponse {
  *    (vault item ids, register uuids, quantities, prices) and there is no
  *    deposit route to send a save payload to. Withdrawal is the one-way door
  *    back into the save, and VaultWithdrawalService owns that side.
- * 2. **Sign-in gated**, the same shape as `RescueService.request`: no token,
+ * 2. **Sign-in gated**, the same shape as `RescueService.request`: no session,
  *    no request. Guests get the read-only face.
  * 3. **Never throws, never blocks the hub.** Server-preferred with a hard
  *    timeout; any failure degrades to the last cached page plus Pelipper's
@@ -203,23 +203,21 @@ export class MarketService {
         const payload = body === undefined ? undefined : JSON.stringify(body);
         const attempt = `${path}\n${payload ?? ''}`;
         try {
-            const token = await this.auth.getValidAccessToken();
-            if (!token) return null;
+            if (!this.auth.isSignedIn()) return null;
             let key = this.attempts.get(attempt);
             if (!key) {
                 key = newIdempotencyKey();
                 this.attempts.set(attempt, key);
             }
-            const res = await fetch(pmdApiUrl(path), {
+            const res = await pmdApiFetch(path, {
                 method,
                 headers: {
                     'Content-Type': 'application/json',
-                    ...bearerHeader(token),
                     'Idempotency-Key': key,
                 },
                 body: payload,
                 signal: controller.signal,
-            });
+            }, this.auth);
             if (!res.ok) {
                 const refusal = parseRefusal(res.status, await res.json().catch(() => null));
                 console.warn(`[Market] ${path} refused: ${res.status} ${refusal.raw}`);
