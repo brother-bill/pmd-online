@@ -1,8 +1,22 @@
-import { Injectable, InjectionToken, effect, inject, signal, untracked } from '@angular/core';
+import {
+    DestroyRef,
+    Injectable,
+    InjectionToken,
+    Injector,
+    type ProviderToken,
+    effect,
+    inject,
+    isDevMode,
+    signal,
+    untracked,
+} from '@angular/core';
 import { environment } from '../../../../environments/environment';
 import { debugQuery, devQuery } from '../../../shared/lib/debug/debug-query';
+import { spriteLoadMeter } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 import { PmdAuthService } from '../auth/pmd-auth.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { TestApiHooks, type TestApiHookSink } from '../test-api/test-api-hooks.service';
 
 /**
  * The permission that makes an account an admin, as api-time's catalogue
@@ -22,6 +36,41 @@ export const DEBUG_TOOLS_DEV_BUILD = new InjectionToken<boolean>('DEBUG_TOOLS_DE
     providedIn: 'root',
     factory: () => !environment.production,
 });
+
+/**
+ * Whether `__pmdTestApi` goes up at boot with no `?debug`: a dev build, or the
+ * e2e build (`environment.debugHooks`), which is optimised and so is not
+ * `isDevMode()`. Any other build opens it only behind
+ * {@link debugToolsAllowed}. A token so a spec can stand in either build.
+ */
+export const TEST_API_BUILD = new InjectionToken<boolean>('TEST_API_BUILD', {
+    providedIn: 'root',
+    factory: () => isDevMode() || environment.debugHooks,
+});
+
+/** The loaded test API: what `TestApiHooks` reports to, and its installer. */
+export interface LoadableTestApi extends TestApiHookSink {
+    install(): void;
+}
+
+/**
+ * Fetches the test API's chunk and resolves its service (audit PMD-06).
+ *
+ * The ONE reference to `test-api.service.ts` outside its own folder, and a
+ * dynamic `import()`, so the ~4,800-line file is a lazy chunk that only a dev
+ * build, the e2e build or an admin under `?debug` ever downloads.
+ * `test-api-chunk.spec.ts` holds that. It resolves the service's TOKEN, not
+ * an instance: the chunk lands a moment later, and only the caller knows
+ * whether its injector is still alive by then. A token so a spec can count
+ * loads.
+ */
+export const TEST_API_LOADER = new InjectionToken<() => Promise<ProviderToken<LoadableTestApi>>>(
+    'TEST_API_LOADER',
+    {
+        providedIn: 'root',
+        factory: () => async () => (await import('../test-api/test-api.service')).TestApiService,
+    },
+);
 
 /** What the gate is decided on. */
 export interface DebugToolsGate {
@@ -72,7 +121,9 @@ interface RbacMe {
  * The single gate for every developer tool: the dungeon's debug hotkeys
  * (ESC generator, P species swap, N/G floor skips), the tile-grid overlay,
  * the O offset-point overlay, district placeholder markers and click logger,
- * the F3 debug menu, and `__pmdTestApi` in a production build.
+ * the F3 debug menu, and `__pmdTestApi` in a production build — which is
+ * loaded from here, as its own chunk, once the gate opens
+ * ({@link DebugToolsService.installTestApi}).
  *
  * ## Where "admin" comes from
  *
@@ -94,12 +145,21 @@ interface RbacMe {
 export class DebugToolsService {
     private readonly auth = inject(PmdAuthService);
     private readonly devBuild = inject(DEBUG_TOOLS_DEV_BUILD);
+    private readonly testApiBuild = inject(TEST_API_BUILD);
+    private readonly loadTestApiChunk = inject(TEST_API_LOADER);
+    private readonly testApiHooks = inject(TestApiHooks);
+    private readonly injector = inject(Injector);
+    /** The injector went down (an app or a spec torn down) while a load was in flight. */
+    private destroyed = false;
+    /** The test API's load, once started (a failed one clears it for a retry). */
+    private testApiLoad: Promise<void> | null = null;
 
     private readonly _admin = signal(false);
     /** The signed-in account is an admin, as `/admin/rbac/me` answered. */
     readonly admin = this._admin.asReadonly();
 
     constructor() {
+        inject(DestroyRef).onDestroy(() => (this.destroyed = true));
         effect(() => {
             const userId = this.auth.user()?.id ?? null;
             untracked(() => {
@@ -134,6 +194,56 @@ export class DebugToolsService {
             devMode: devQuery(),
             devBuild: this.devBuild,
             admin: this._admin(),
+        });
+    }
+
+    /**
+     * Put `window.__pmdTestApi` up when its gate is open (called once, from
+     * `AppComponent`'s constructor).
+     *
+     * - A dev or e2e build ({@link TEST_API_BUILD}) loads it at once. The
+     *   sprite meter is switched on synchronously first, so the first scene
+     *   entry is measured even though the chunk lands a moment later.
+     * - Any other build loads it only behind {@link canUseDebugTools}: an
+     *   admin under `?debug`, whose grant lands a round trip after boot, so
+     *   this waits for it. Without `?debug` there is nothing to wait for, and
+     *   the chunk is never fetched.
+     *
+     * Either way the API is attached to `TestApiHooks` once installed, and
+     * the hooks replay the floor that is already playing.
+     */
+    installTestApi(): void {
+        if (this.testApiBuild) {
+            spriteLoadMeter.install(true);
+            this.loadTestApi();
+            return;
+        }
+        if (!debugQuery()) return;
+        const gate = effect(
+            () => {
+                if (!this.canUseDebugTools()) return;
+                untracked(() => this.loadTestApi(() => gate.destroy()));
+            },
+            { injector: this.injector },
+        );
+    }
+
+    private loadTestApi(onLoaded?: () => void): void {
+        if (this.testApiLoad) return;
+        const load = this.loadTestApiChunk().then(token => {
+            if (this.destroyed) return;
+            const api = this.injector.get(token);
+            api.install();
+            this.testApiHooks.attach(api);
+            onLoaded?.();
+        });
+        this.testApiLoad = load;
+        load.catch((error: unknown) => {
+            // A chunk that failed to load (a deploy mid-session) may be asked
+            // for again the next time the gate re-opens.
+            if (this.testApiLoad === load) this.testApiLoad = null;
+            if (this.destroyed) return;
+            this.injector.get(CrashReportService).reportRejection('debug-tools/test-api')(error);
         });
     }
 

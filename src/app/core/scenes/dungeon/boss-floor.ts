@@ -105,7 +105,7 @@ import type { RegistryService } from '../../services/registry/registry.service';
 import type { SaveService } from '../../services/save/save.service';
 import type { StoryDirectorService } from '../../services/story/story-director.service';
 import type { StoryStateService } from '../../services/story/story-state.service';
-import type { TestApiService } from '../../services/test-api/test-api.service';
+import type { TestApiHooks } from '../../services/test-api/test-api-hooks.service';
 import type { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import type {
     BossCutsceneContext,
@@ -156,7 +156,7 @@ export interface BossFloorHost {
     readonly pokemonLoader: PokemonLoaderService;
     readonly dungeonLoader: DungeonLoaderService;
     readonly sheetLoader: SheetLoaderService;
-    readonly testApi: TestApiService;
+    readonly testApi: TestApiHooks;
     readonly crashReports: CrashReportService;
     readonly logger: LoggerService;
 

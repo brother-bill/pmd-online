@@ -404,7 +404,7 @@ import { offerRescueReclaim } from '../../services/rescue/rescue-reclaim';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { RescueCodeDialogComponent } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type { RescueCodeDialogData } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
-import { TestApiService } from '../../services/test-api/test-api.service';
+import { TestApiHooks } from '../../services/test-api/test-api-hooks.service';
 import { firstValueFrom } from 'rxjs';
 import type { DialogRef } from '@angular/cdk/dialog';
 import type { DojoMatchResult } from '../../../shared/lib/multiplayer/dojo-match';
@@ -586,7 +586,7 @@ export class DungeonScene extends BaseScene {
     private readonly auth = inject(PmdAuthService);
     private readonly rescue = inject(RescueService);
     private readonly rescueCodes = inject(RescueCodeService);
-    private readonly testApi = inject(TestApiService);
+    private readonly testApi = inject(TestApiHooks);
     private readonly debugTools = inject(DebugToolsService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly musicService = inject(MusicService);
