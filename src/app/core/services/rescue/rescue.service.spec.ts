@@ -135,7 +135,7 @@ describe('rescue transport boundary', () => {
     it('posts a whitelisted body without a stale attached reward', async () => {
         request.mockResolvedValue(response(job()));
         const staleCaller = { ...job(), rewardItemId: 'joy_seed' };
-        await service.post(staleCaller);
+        expect(await service.post(staleCaller)).toEqual({ kind: 'posted', job: job() });
         const [url, init] = request.mock.calls[0] as [string, RequestInit];
         expect(url).toMatch(/\/pmd\/rescues$/);
         expect(init.method).toBe('POST');
@@ -153,7 +153,7 @@ describe('rescue transport boundary', () => {
         expect(await service.listMine()).toEqual([job(), job({ claimedAt: null, claimExpiresAt: null, claimedByName: null, postedByMe: false })]);
     });
     it.each(['code', 'message'])('reads exact Nest refusal from %s only', async field => {
-        for (const code of ['rescue-withdrawn', 'claim-expired']) {
+        for (const code of ['rescue-withdrawn', 'claim-expired', 'rescue-too-soon']) {
             request.mockResolvedValue(response({ [field]: code }, false));
             expect(await service.complete(42)).toEqual({ kind: 'refused', code });
         }
@@ -173,7 +173,62 @@ describe('rescue transport boundary', () => {
         expect(await service.complete(42)).toEqual({ kind: 'unavailable' });
         expect(await service.listMine()).toEqual([]);
         expect(await service.cancel(42)).toBeNull();
+        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
+        expect(await service.claimOutcome(42)).toEqual({ kind: 'unavailable' });
+        expect(await service.lapsedClaimState(42)).toBe('unreachable');
         expect(request).not.toHaveBeenCalled();
+    });
+
+    // api-time #552 (APISEC-11): a poster with 3 live calls or 10 in a day.
+    it('tells the SOS post limit (409 rescue-post-limit) from a board that is down', async () => {
+        const refusal = (status: number, body: unknown) => ({ ok: false, status, json: async () => body });
+        request.mockResolvedValue(refusal(409, { code: 'rescue-post-limit', message: 'you already have 3 rescue calls open' }));
+        expect(await service.post(job())).toEqual({ kind: 'post-limit' });
+        request.mockResolvedValue(refusal(409, { statusCode: 409, message: 'rescue-post-limit' }));
+        expect(await service.post(job())).toEqual({ kind: 'post-limit' });
+        request.mockResolvedValue(refusal(429, { message: 'ThrottlerException: Too Many Requests' }));
+        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
+        request.mockResolvedValue({ ok: false, status: 502, json: async () => { throw new SyntaxError('html'); } });
+        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
+        request.mockResolvedValue(response({ not: 'a job' }));
+        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
+        request.mockRejectedValue(new Error('offline'));
+        expect(await service.post(job())).toEqual({ kind: 'unavailable' });
+    });
+
+    it("reads a claim's refusal as final and a throttle or fault as worth retrying", async () => {
+        const answer = (status: number) => ({ ok: false, status, json: async () => ({ statusCode: status, message: 'no' }) });
+        request.mockResolvedValue(response(job({ status: 'claimed' })));
+        expect(await service.claimOutcome(42)).toEqual({ kind: 'claimed', job: job({ status: 'claimed' }) });
+        expect(await service.claim(42)).toEqual(job({ status: 'claimed' }));
+        expect(request).toHaveBeenCalledWith(expect.stringMatching(/\/pmd\/rescues\/42\/claim$/), expect.objectContaining({ method: 'POST' }));
+        for (const status of [400, 403, 404]) {
+            request.mockResolvedValue(answer(status));
+            expect(await service.claimOutcome(42)).toEqual({ kind: 'gone' });
+            expect(await service.claim(42)).toBeNull();
+        }
+        for (const status of [401, 429, 500, 503]) {
+            request.mockResolvedValue(answer(status));
+            expect(await service.claimOutcome(42)).toEqual({ kind: 'unavailable' });
+        }
+        request.mockRejectedValue(new Error('offline'));
+        expect(await service.claimOutcome(42)).toEqual({ kind: 'unavailable' });
+    });
+
+    it('finds a lapsed claim still open on the board, and proves it gone only from a short page', async () => {
+        const board = (jobs: RescueJob[]) => response({ jobs });
+        request.mockResolvedValue(board([job({ id: 7 }), job({ id: 42 })]));
+        expect(await service.lapsedClaimState(42)).toBe('claimable');
+        request.mockResolvedValue(board([job({ id: 7 })]));
+        expect(await service.lapsedClaimState(42)).toBe('gone');
+        // The server answers its 50 newest open jobs: one missing from a full
+        // page may be further down, so the claim decides.
+        request.mockResolvedValue(board(Array.from({ length: 50 }, (_, i) => job({ id: 100 + i }))));
+        expect(await service.lapsedClaimState(42)).toBe('claimable');
+        request.mockResolvedValue(response(null, false));
+        expect(await service.lapsedClaimState(42)).toBe('unreachable');
+        request.mockRejectedValue(new Error('offline'));
+        expect(await service.lapsedClaimState(42)).toBe('unreachable');
     });
     it('retains legacy attached reward conversion', () => {
         expect(rescueJobToMission(job({ rewardItemId: 'joy_seed' })).reward.bonusItem).toBe('joy_seed');

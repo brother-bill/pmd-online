@@ -7,10 +7,74 @@ import { BALANCE } from '../../../shared/config/balance.config';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
 export type PostRescueInput = Omit<PostRescueRequest, 'rewardItemId'>;
+
+/**
+ * Why api-time refused a completion (`completeRescue`, pmd.service.ts):
+ *
+ * - `rescue-withdrawn`: the poster cancelled the SOS. Final.
+ * - `claim-expired`: the caller holds no live claim. That is an open job
+ *   nobody claimed, a claim held by someone else, or the caller's own claim
+ *   past its 6 hours (`RESCUE_CLAIM_LIFETIME_MS`), which the server turns back
+ *   into an OPEN job as it refuses. So it is not final: the job may still be
+ *   there to claim again (`lapsedClaimState`, `claimOutcome`).
+ * - `rescue-too-soon`: the claim is under a minute old
+ *   (`RESCUE_MIN_CLAIM_TO_COMPLETE_MS`). The server KEEPS the claim, so the
+ *   same completion succeeds a little later.
+ */
+export const RESCUE_COMPLETION_REFUSALS = ['rescue-withdrawn', 'claim-expired', 'rescue-too-soon'] as const;
+export type RescueCompletionRefusal = (typeof RESCUE_COMPLETION_REFUSALS)[number];
+
 export type RescueCompletionResult =
     | { kind: 'success'; job: RescueJob }
-    | { kind: 'refused'; code: 'rescue-withdrawn' | 'claim-expired' }
+    | { kind: 'refused'; code: RescueCompletionRefusal }
     | { kind: 'unavailable' };
+
+/**
+ * Posting an SOS. `post-limit` is api-time's 409 `rescue-post-limit`: the
+ * poster already has 3 calls open, or posted 10 in the last 24 hours
+ * (`RESCUE_LIVE_POSTS_MAX`, `RESCUE_POSTS_PER_DAY`). The server does not say
+ * how many a player has left before they post, so the client cannot show the
+ * count up front; it explains the refusal instead.
+ */
+export type RescuePostResult =
+    | { kind: 'posted'; job: RescueJob }
+    | { kind: 'post-limit' }
+    | { kind: 'unavailable' };
+
+/**
+ * Claiming a job. `gone` is the server's word that this caller cannot have
+ * it (not open any more, beyond their unlocks, no such job); `unavailable`
+ * is offline, signed out, throttled or a server fault, worth trying again.
+ */
+export type RescueClaimResult =
+    | { kind: 'claimed'; job: RescueJob }
+    | { kind: 'gone' }
+    | { kind: 'unavailable' };
+
+/**
+ * After `claim-expired`: can the rescuer claim the job again?
+ * `claimable` offers it (the claim itself is the final word), `gone` means
+ * the board no longer has it open, `unreachable` that the board could not be
+ * read.
+ */
+export type LapsedClaimState = 'claimable' | 'gone' | 'unreachable';
+
+/**
+ * api-time's `OPEN_RESCUE_LIST_LIMIT`: GET /pmd/rescues answers at most this
+ * many open jobs, newest first. A job missing from a FULL page may still be
+ * open further down, so only a short page proves it gone.
+ */
+const OPEN_RESCUE_PAGE = 50;
+
+/** A Nest refusal's code, read from `code` (an object body) or `message` (a string one). */
+function refusalCode<T extends string>(body: unknown, codes: readonly T[]): T | null {
+    if (!body || typeof body !== 'object') return null;
+    const error = body as { code?: unknown; message?: unknown };
+    for (const value of [error.code, error.message]) {
+        if (codes.includes(value as T)) return value as T;
+    }
+    return null;
+}
 
 /** A completion must not hold ordinary run loot behind a stalled API. */
 const RESCUE_COMPLETION_TIMEOUT_MS = 6_000;
@@ -118,11 +182,12 @@ export function rescueJobToMission(job: RescueJob): Mission {
 export class RescueService {
     private readonly auth = inject(PmdAuthService);
 
-    private async request<T>(
+    /** One authenticated call; null when signed out or the request never got an answer. */
+    private async send(
         path: string,
         method: 'GET' | 'POST',
         body?: unknown,
-    ): Promise<T | null> {
+    ): Promise<{ ok: boolean; status: number; body: unknown } | null> {
         try {
             const token = await this.auth.getValidAccessToken();
             if (!token) return null;
@@ -134,11 +199,25 @@ export class RescueService {
                 },
                 body: body === undefined ? undefined : JSON.stringify(body),
             });
-            if (!res.ok) return null;
-            return (await res.json()) as T;
+            let parsed: unknown = null;
+            try {
+                parsed = await res.json();
+            } catch {
+                if (res.ok) return null;
+            }
+            return { ok: res.ok, status: res.status, body: parsed };
         } catch {
             return null;
         }
+    }
+
+    private async request<T>(
+        path: string,
+        method: 'GET' | 'POST',
+        body?: unknown,
+    ): Promise<T | null> {
+        const res = await this.send(path, method, body);
+        return res?.ok ? (res.body as T) : null;
     }
 
     /** Open jobs on the board (server caps the list). */
@@ -153,18 +232,55 @@ export class RescueService {
         return RescueJobsListResponseSchema.safeParse(res).data?.jobs ?? [];
     }
 
-    /** Post an SOS for a collapsed run. Null → offline/signed out (caller falls back). */
-    async post(input: PostRescueInput): Promise<RescueJob | null> {
+    /** Post an SOS for a collapsed run. Anything but `posted` → the caller falls back to a code. */
+    async post(input: PostRescueInput): Promise<RescuePostResult> {
         const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies } = input;
-        const result = await this.request<unknown>('/pmd/rescues', 'POST', {
+        const res = await this.send('/pmd/rescues', 'POST', {
             dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies,
         });
-        return RescueJobSchema.safeParse(result).data ?? null;
+        if (res?.ok) {
+            const job = RescueJobSchema.safeParse(res.body).data;
+            return job ? { kind: 'posted', job } : { kind: 'unavailable' };
+        }
+        if (res && refusalCode(res.body, ['rescue-post-limit'] as const)) return { kind: 'post-limit' };
+        return { kind: 'unavailable' };
     }
 
     /** Claim an open job (locks it to me). */
     async claim(jobId: number): Promise<RescueJob | null> {
-        return RescueJobSchema.safeParse(await this.request<unknown>(`/pmd/rescues/${jobId}/claim`, 'POST')).data ?? null;
+        const result = await this.claimOutcome(jobId);
+        return result.kind === 'claimed' ? result.job : null;
+    }
+
+    /**
+     * Claim, telling a refusal from a dropped request. 400 (not open), 403
+     * (beyond the caller's unlocks) and 404 are the server's final word;
+     * 429 (the `rescue-write` throttle), 5xx and no answer at all are not.
+     */
+    async claimOutcome(jobId: number): Promise<RescueClaimResult> {
+        const res = await this.send(`/pmd/rescues/${jobId}/claim`, 'POST');
+        if (res?.ok) {
+            const job = RescueJobSchema.safeParse(res.body).data;
+            return job?.status === 'claimed' ? { kind: 'claimed', job } : { kind: 'unavailable' };
+        }
+        if (res && (res.status === 400 || res.status === 403 || res.status === 404)) return { kind: 'gone' };
+        return { kind: 'unavailable' };
+    }
+
+    /**
+     * Whether a job whose completion answered `claim-expired` is still open
+     * on the board. The refusal itself reopened a lapsed claim server-side
+     * (`normalizeLockedRescue` is committed even when the action is refused),
+     * so a rescuer who claimed yesterday finds their job here unless someone
+     * else has taken it, it expired, or it was withdrawn.
+     */
+    async lapsedClaimState(jobId: number): Promise<LapsedClaimState> {
+        const res = await this.request<unknown>('/pmd/rescues', 'GET');
+        const jobs = RescueJobsListResponseSchema.safeParse(res).data?.jobs;
+        if (!jobs) return 'unreachable';
+        const job = jobs.find(candidate => candidate.id === jobId);
+        if (job) return job.status === 'open' ? 'claimable' : 'gone';
+        return jobs.length >= OPEN_RESCUE_PAGE ? 'claimable' : 'gone';
     }
 
     /** Mark a claimed job rescued — called when the marker is touched in-dungeon. */
@@ -201,15 +317,8 @@ export class RescueService {
                 const job = RescueJobSchema.safeParse(body).data;
                 return job?.status === 'rescued' ? { kind: 'success', job } : { kind: 'unavailable' };
             }
-            if (body && typeof body === 'object') {
-                const error = body as { code?: unknown; message?: unknown };
-                for (const code of [error.code, error.message]) {
-                    if (code === 'rescue-withdrawn' || code === 'claim-expired') {
-                        return { kind: 'refused', code };
-                    }
-                }
-            }
-            return { kind: 'unavailable' };
+            const code = refusalCode(body, RESCUE_COMPLETION_REFUSALS);
+            return code ? { kind: 'refused', code } : { kind: 'unavailable' };
         } catch {
             return { kind: 'unavailable' };
         } finally {
