@@ -1,4 +1,4 @@
-import { Injectable, Injector, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Subject, firstValueFrom } from 'rxjs';
 import type { Observable } from 'rxjs';
@@ -220,6 +220,21 @@ export class PmdAuthService implements PmdApiSession {
      */
     readonly sessionStarted$: Observable<void> = this.sessionStarts.asObservable();
 
+    /**
+     * Emits when ANOTHER TAB of this browser changed whose session the cookies
+     * hold: it signed out, or signed in to a different account (the last-user
+     * hint, `LAST_USER_HINT_KEY`, now names someone this page is not
+     * holding). The cookies are shared, so from that moment every request this
+     * page sends goes out under the other tab's session, while `user()` still
+     * names the old account. Emitted synchronously, before the restore this
+     * page then starts (status `restoring` until it answers); the account that
+     * restore finds is announced on `sessionStarted$` as usual. `SyncService`
+     * treats it as a new, unreconciled session at once (review of #1388,
+     * item 2), and waits for `whenSettled()` before it asks the server again.
+     */
+    readonly sessionChangedElsewhere$: Observable<void>;
+    private readonly sessionChanges = new Subject<void>();
+
     /** The signed-in player's profile, or null until the server has named them. */
     readonly user = this._user.asReadonly();
     /**
@@ -292,6 +307,10 @@ export class PmdAuthService implements PmdApiSession {
         this.sessionReady = new Promise<void>(resolve => {
             this.resolveReady = resolve;
         });
+        this.sessionChangedElsewhere$ = this.sessionChanges.asObservable();
+        inject(DestroyRef).onDestroy(() => {
+            if (typeof window !== 'undefined') window.removeEventListener('storage', this.onStorage);
+        });
     }
 
     /**
@@ -305,6 +324,7 @@ export class PmdAuthService implements PmdApiSession {
         this.store.set(store);
         store.currentUser$.subscribe(user => this.publish(user));
         store.sessionEnded$.subscribe(() => this.forgetAccount());
+        if (typeof window !== 'undefined') window.addEventListener('storage', this.onStorage);
         if (!this.legacySignOut) {
             store.init();
             return;
@@ -346,6 +366,16 @@ export class PmdAuthService implements PmdApiSession {
             refresh: () => api.refreshToken({}, 'body', false, { context: new HttpContext().set(SKIP_SESSION_REFRESH, true) }),
             logout: () => api.logout(),
         };
+    }
+
+    /**
+     * Resolves once no restore is running: now, unless one is (a sign-in, a
+     * cross-tab change, a retry), and then when it answers or finds the
+     * server unreachable. Like `sessionReady`, it never resolves in a spec
+     * that never calls `start()`.
+     */
+    async whenSettled(): Promise<void> {
+        await this.settled();
     }
 
     get signInAvailable(): boolean {
@@ -631,6 +661,25 @@ export class PmdAuthService implements PmdApiSession {
         this.authIntentEpoch.set(intent);
         return intent;
     }
+
+    /**
+     * Another tab wrote the last-user hint (the `storage` event never fires
+     * in the tab that wrote). A hint naming the account this page holds is
+     * that tab restoring the same session, and changes nothing. Anything
+     * else (signed out there, another account, storage cleared) means the
+     * shared cookies are no longer this page's session: say so, then ask
+     * the server whose they are.
+     */
+    private readonly onStorage = (event: StorageEvent): void => {
+        if (event.key !== LAST_USER_HINT_KEY && event.key !== null) return;
+        const store = this.store();
+        if (!store) return;
+        const now = readHint()?.id ?? null;
+        const held = this.lastUserId ?? this._hint()?.id ?? null;
+        if (now === held) return;
+        this.sessionChanges.next();
+        store.restore();
+    };
 
     /** The store published a user (or nobody: the seed, an answer, an end). */
     private publish(user: CurrentUser | null): void {

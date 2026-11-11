@@ -209,6 +209,8 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
                         // One account session, the one the hint names: these
                         // tests are about what its reconcile decides.
                         sessionStarted$: NEVER,
+                        sessionChangedElsewhere$: NEVER,
+                        whenSettled: () => sessionReady,
                         renewSession: async () => false,
                     },
                 },

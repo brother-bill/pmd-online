@@ -680,7 +680,19 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     pushes nothing (api-time refuses only an OLDER `savedAt`, and a push
     stamps now, so a blind PUT wins). `sync.cookie-session.spec.ts` pins it
     over the real `SessionStore`. A stand-in `PmdAuthService` given to the
-    real `SyncService` needs `sessionStarted$` (`NEVER` will do).
+    real `SyncService` needs `sessionStarted$` and `sessionChangedElsewhere$`
+    (`NEVER` will do) and `whenSettled()`.
+  - **The local save has an owner** (`sync/save-owner.ts`, review of
+    #1388): recorded at the first answered reconcile, read off the sync
+    stamp on a device from before. Another account's save is never pushed:
+    that account's cloud save is restored and the owner's save parked under
+    its id (it comes back when that account signs in here again), and an
+    account with no cloud save is asked (`SyncService.foreignSave`,
+    `ForeignSaveDialogComponent`). A guest's save is adopted as before.
+    Another tab switching accounts is a new session here
+    (`sessionChangedElsewhere$`, the last-user hint's `storage` event), and a
+    PUT whose session moved while it was built is dropped before it is sent.
+    `sync.account-switch.spec.ts` pins all of it over the real session.
   - **Sign out is api-time's to confirm** (review of #1386): the player
     stays signed in until it answers, and a failed one is
     `logoutState() === 'failed'`, which Settings → Account says out loud

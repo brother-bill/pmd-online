@@ -328,6 +328,42 @@ describe('PmdAuthService — what "signed in" means', () => {
         expect(started).toHaveBeenCalledTimes(2);
     });
 
+    it('another tab changing the account is announced at once, and the session is asked again', async () => {
+        current = await signedIn();
+        const elsewhere = vi.fn();
+        const started = vi.fn();
+        current.auth.sessionChangedElsewhere$.subscribe(elsewhere);
+        current.auth.sessionStarted$.subscribe(started);
+        const otherTab = (id: number | null) => {
+            if (id === null) localStorage.removeItem(LAST_USER_HINT_KEY);
+            else localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id }));
+            window.dispatchEvent(new StorageEvent('storage', { key: LAST_USER_HINT_KEY, storageArea: localStorage }));
+        };
+
+        // The same account restored there: nothing to do here.
+        otherTab(7);
+        expect(elsewhere).not.toHaveBeenCalled();
+        current.http.expectNone(CURRENT_USER_URL);
+
+        // Signed in to another account there: announced before the answer.
+        otherTab(8);
+        expect(elsewhere).toHaveBeenCalledTimes(1);
+        expect(current.auth.status()).toBe('restoring');
+        let settled = false;
+        void current.auth.whenSettled().then(() => (settled = true));
+        (await current.take(CURRENT_USER_URL)).flush({ ...CURRENT_USER, id: 8, email: 'other@example.com' });
+        await vi.waitFor(() => expect(settled).toBe(true));
+        expect(current.auth.user()?.id).toBe(8);
+        expect(started).toHaveBeenCalledTimes(1);
+
+        // Signed out there: this page asks (its refresh refused too, the
+        // cookies being gone), and is signed out as well.
+        otherTab(null);
+        expect(elsewhere).toHaveBeenCalledTimes(2);
+        await nobody(current, true);
+        await vi.waitFor(() => expect(current?.auth.isSignedIn()).toBe(false));
+    });
+
     it('never builds the session in a spec that does not start it', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({ providers: [PmdAuthService] });

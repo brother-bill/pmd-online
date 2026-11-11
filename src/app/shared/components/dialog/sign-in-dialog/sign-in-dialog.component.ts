@@ -335,6 +335,11 @@ export class SignInDialogComponent {
                 // be mis-read as a conflict and asked about on every refresh.
                 this.notice.set('authSignIn.saveUpToDate');
                 break;
+            case 'offer-adopt':
+                // This device's save is another account's, and this one has
+                // no cloud save: the app-wide prompt asks what to do with it.
+                this.notice.set('authSignIn.saveOtherAccount');
+                break;
             case 'offer-restore':
                 // The choice itself belongs to the app-wide prompt, which is
                 // already opening over this dialog: it shows both saves' team,
