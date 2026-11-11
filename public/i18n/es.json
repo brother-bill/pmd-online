@@ -10036,7 +10036,8 @@
             "adopted": "El equipo de soporte del Gremio ha actualizado tu partida, así que este dispositivo usa ahora la copia en la nube.",
             "startedOver": "El equipo de soporte del Gremio ha reiniciado tu partida, así que este dispositivo ha empezado de nuevo.",
             "minecraftDroppedOne": "{{species}} se fue a Minecraft desde otro dispositivo, así que ha salido de este equipo.",
-            "minecraftDroppedMany": "{{count}} Pokémon se fueron a Minecraft desde otro dispositivo, así que han salido de este equipo."
+            "minecraftDroppedMany": "{{count}} Pokémon se fueron a Minecraft desde otro dispositivo, así que han salido de este equipo.",
+            "tooLarge": "Tu partida ha crecido demasiado para guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe para hacerle sitio."
         }
     },
     "minecraftLink": {
