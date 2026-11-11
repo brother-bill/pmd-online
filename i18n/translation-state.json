@@ -9380,6 +9380,7 @@
         "transfer.sync.minecraftDroppedMany": ["51f7c82539e1c6f9","51f7c82539e1c6f9"],
         "transfer.sync.minecraftDroppedOne": ["2ea768a967bc0709","2ea768a967bc0709"],
         "transfer.sync.startedOver": ["07e37026295c78bd","07e37026295c78bd"],
+        "transfer.sync.tooLarge": ["5cf5dd9047e7a9fa","5cf5dd9047e7a9fa"],
         "world_map.list": ["6581c12766172f8e","6581c12766172f8e"],
         "world_map.loading": ["5e7f3ac48ca4df8a","5e7f3ac48ca4df8a"],
         "world_map.node_name": ["d4342e7bbf6731c9","d4342e7bbf6731c9"],

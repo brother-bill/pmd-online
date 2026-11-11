@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import { SAVE_ERRORS, SAVE_LIMITS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
 import { SaveService } from '../save/save.service';
@@ -11,6 +11,7 @@ import { writeLastSynced } from './last-synced';
 import { SAVE_REVISION_KEY, readAdoptedRevision, writeAdoptedRevision } from './save-revision';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
 
 /**
  * The reconciliation guard, on the path it is actually reached by (#458
@@ -814,6 +815,112 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
             expect(localStorage.getItem(SAVE_REVISION_KEY)).toContain('"revision":0');
         });
     });
+    describe('a save too big for the cloud (audit LIB-33)', () => {
+        function puts(): Call[] {
+            return saveCalls().filter(call => call.method === 'PUT');
+        }
+
+        /** Every report the service files, by where; `reportRejection` is curried. */
+        function spyReports(): string[] {
+            const where: string[] = [];
+            vi.spyOn(TestBed.inject(CrashReportService), 'reportRejection').mockImplementation(at => {
+                where.push(at);
+                return () => undefined;
+            });
+            return where;
+        }
+
+        /** Boot with a working server, so each test starts from a landed push. */
+        async function booted(): Promise<{ sync: SyncService; notices: TransferNoticeService; shows: string[]; reports: string[] }> {
+            serveCloud(null);
+            const sync = makeService();
+            const notices = TestBed.inject(TransferNoticeService);
+            const shows: string[] = [];
+            const show = notices.show.bind(notices);
+            vi.spyOn(notices, 'show').mockImplementation((key, params) => {
+                shows.push(key);
+                show(key, params);
+            });
+            const reports = spyReports();
+            releaseSession();
+            await settle();
+            expect(puts()).toHaveLength(1);
+            return { sync, notices, shows, reports };
+        }
+
+        it('tells the player once when api-time answers 413, and reports it with the size', async () => {
+            const { sync, notices, shows, reports } = await booted();
+            routes.set('PUT /api/pmd/save', () =>
+                json(413, { statusCode: 413, code: SAVE_ERRORS.tooLarge, message: SAVE_ERRORS.tooLarge }),
+            );
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(notices.notice()?.key).toBe('transfer.sync.tooLarge');
+            expect(reports).toEqual(['sync/save-too-large']);
+
+            // The next checkpoint is the same refusal: said once a session, not at every one.
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toHaveLength(3);
+            expect(shows).toEqual(['transfer.sync.tooLarge']);
+            expect(reports).toEqual(['sync/save-too-large']);
+        });
+
+        it('reads a proxy’s unkeyed 413 the same way', async () => {
+            const { sync, notices } = await booted();
+            routes.set('PUT /api/pmd/save', () => new Response('<html>413 Request Entity Too Large</html>', { status: 413 }));
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(notices.notice()?.key).toBe('transfer.sync.tooLarge');
+        });
+
+        it('says it again after a push lands and the save outgrows the cloud a second time', async () => {
+            const { sync, shows } = await booted();
+            routes.set('PUT /api/pmd/save', () => json(413, { code: SAVE_ERRORS.tooLarge }));
+            await sync.pushSnapshot();
+            serveCloud(null);
+            expect(await sync.pushSnapshot()).toBe(true);
+            routes.set('PUT /api/pmd/save', () => json(413, { code: SAVE_ERRORS.tooLarge }));
+            await sync.pushSnapshot();
+
+            expect(shows).toEqual(['transfer.sync.tooLarge', 'transfer.sync.tooLarge']);
+        });
+
+        it('does not send a body over the contract ceiling, and says so', async () => {
+            const { sync, notices } = await booted();
+            // Valid field by field (each setting is under its bound), but the
+            // whole PUT is past `SAVE_LIMITS.maxBodyBytes`.
+            const value = 'x'.repeat(SAVE_LIMITS.settingValueMax);
+            const entries = Math.ceil(SAVE_LIMITS.maxBodyBytes / value.length) + 1;
+            save.state.profile = {
+                ...save.state.profile,
+                settings: Object.fromEntries(Array.from({ length: entries }, (_, i) => [`s${i}`, value])),
+            };
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toHaveLength(1);
+            expect(notices.notice()?.key).toBe('transfer.sync.tooLarge');
+        });
+
+        it('does not send a save its own parse refuses on a size bound alone, and says so', async () => {
+            const { sync, notices, reports } = await booted();
+            save.state.profile = { ...save.state.profile, teamName: 'T'.repeat(SAVE_LIMITS.teamNameMax + 1) };
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toHaveLength(1);
+            expect(notices.notice()?.key).toBe('transfer.sync.tooLarge');
+            expect(reports).toEqual(['sync/save-too-large']);
+        });
+
+        it('keeps a malformed save a plain failed push, not a size notice', async () => {
+            const { sync, notices } = await booted();
+            save.state.profile = { ...save.state.profile, money: -1 };
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toHaveLength(1);
+            expect(notices.notice()).toBeNull();
+        });
+    });
+
     describe('completeBoardMission — the turn-in waits for the server (api-time #549)', () => {
         const URL = 'POST /api/pmd/board/complete';
 

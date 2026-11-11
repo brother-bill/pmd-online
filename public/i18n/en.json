@@ -15018,7 +15018,8 @@
             "adopted": "The Guild's support team updated your save, so this device now uses the cloud copy.",
             "startedOver": "The Guild's support team reset your save, so this device has started over.",
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
-            "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster."
+            "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
+            "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room."
         }
     },
     "minecraftLink": {
