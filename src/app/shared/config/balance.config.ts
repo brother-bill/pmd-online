@@ -862,6 +862,16 @@ export const BALANCE = {
     issueReportSendTimeoutMs: 20_000,
 
     /**
+     * How long the one-time logout of the bearer build's session
+     * (`PmdAuthService.start`) may take before the cookie restore starts
+     * without it. The restore, and with it `sessionReady`, waits on that
+     * logout, so an api-time that never answers (a hung edge) must not hold
+     * the session, or the save sync behind it, past this. A give-up bound,
+     * not balance.
+     */
+    legacyLogoutTimeoutMs: 8_000,
+
+    /**
      * How long a cutscene awaits one piece of staged theater (a pan, a walk,
      * an emote) before carrying on without it — `bounded()` in
      * `core/scenes/base/camera-fade.ts`. Phaser tweens only advance when the

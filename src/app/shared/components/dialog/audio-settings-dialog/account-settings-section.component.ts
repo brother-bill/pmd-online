@@ -17,8 +17,15 @@ import { SignInDialogComponent } from '../sign-in-dialog/sign-in-dialog.componen
  *   keeps a session it could not validate (an unreachable api-time is not
  *   evidence against it), so the player is still signed in. The account
  *   details are what is missing.
+ * - `signing-out`: Sign out was pressed and api-time has not answered yet.
+ *   Still signed in: the session cookies are cleared by that answer.
+ * - `sign-out-failed`: api-time could not be reached, so the cookies are
+ *   still set and a reload would sign the player straight back in. Said
+ *   plainly, with the one button turned into the retry (review of #1386: a
+ *   screen saying "signed out" over a live session is the failure that
+ *   matters on a shared computer).
  */
-export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unreachable';
+export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unreachable' | 'signing-out' | 'sign-out-failed';
 
 /**
  * Settings → Account (owner, 2026-11-10), the dialog's FIRST section, so a
@@ -39,7 +46,10 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
  * the line it is described by is a polite live region, so the change is
  * spoken. Being first in the dialog, it is also where the dialog's initial
  * focus lands, so Sign out asks first: an A or Enter carried in from the
- * menu that opened Settings must not sign anybody out.
+ * menu that opened Settings must not sign anybody out. A sign-out api-time
+ * never confirmed turns it into Try again, which does not ask again (the
+ * player already said yes); while one is in flight it is `aria-disabled`,
+ * never `disabled`, so it keeps focus.
  *
  * Screen space inside a CDK pane, so real px, like the dialog's own rows.
  */
@@ -68,8 +78,9 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                     class="account-action"
                     data-testid="settings-account-action"
                     aria-describedby="account-section-state"
+                    [attr.aria-disabled]="state() === 'signing-out' ? 'true' : null"
                     (click)="onAction()">
-                    {{ signedIn() ? t('authSignIn.signOut') : t('story.settings.account.signIn') }}
+                    {{ actionLabel() }}
                 </button>
             </div>
         </section>
@@ -119,6 +130,9 @@ export class AccountSettingsSectionComponent {
 
     readonly state = computed<AccountSectionState>(() => {
         if (!this.auth.isSignedIn()) return 'signed-out';
+        const logout = this.auth.logoutState();
+        if (logout === 'signing-out') return 'signing-out';
+        if (logout === 'failed') return 'sign-out-failed';
         if (this.auth.user()) return 'signed-in';
         return this.auth.resolving() ? 'checking' : 'unreachable';
     });
@@ -134,6 +148,21 @@ export class AccountSettingsSectionComponent {
                 return this.t('story.settings.account.unreachable');
             case 'signed-out':
                 return this.t('story.settings.account.signedOut');
+            case 'signing-out':
+                return this.t('story.settings.account.signingOut');
+            case 'sign-out-failed':
+                return this.t('story.settings.account.signOutFailed');
+        }
+    }
+
+    protected actionLabel(): string {
+        switch (this.state()) {
+            case 'signed-out':
+                return this.t('story.settings.account.signIn');
+            case 'sign-out-failed':
+                return this.t('story.settings.account.retrySignOut');
+            default:
+                return this.t('authSignIn.signOut');
         }
     }
 
@@ -142,8 +171,19 @@ export class AccountSettingsSectionComponent {
     }
 
     protected onAction(): void {
-        if (this.auth.isSignedIn()) void this.signOut();
-        else this.signIn();
+        switch (this.state()) {
+            case 'signed-out':
+                this.signIn();
+                return;
+            case 'signing-out':
+                return; // api-time has not answered the press yet
+            case 'sign-out-failed':
+                // Already confirmed once: this is the same sign-out, again.
+                this.auth.signOut();
+                return;
+            default:
+                void this.signOut();
+        }
     }
 
     /** The existing sign-in dialog, over Settings, so closing it lands back here. */
