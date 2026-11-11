@@ -76,6 +76,10 @@ describe('SyncService: the local save belongs to an account', () => {
     let getBody: (() => unknown) | null;
     /** When set, `importBlob` runs this instead of replacing `local` whole. */
     let importImpl: ((next: PmdSaveBlob) => Promise<void>) | null;
+    /** What `isFreshInstall` answers (a wiped profile reads as a fresh install). */
+    let fresh: boolean;
+    /** When set, every `getRoster` (a read only a whole blob makes, `buildSaveBlob`) awaits it first. */
+    let onRoster: (() => Promise<void>) | null;
 
     const json = (status: number, body: unknown) =>
         new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -97,15 +101,19 @@ describe('SyncService: the local save belongs to an account', () => {
                             if (profileGate) await profileGate;
                             return local.profile;
                         },
-                        getRoster: async () => local.roster,
+                        getRoster: async () => {
+                            if (onRoster) await onRoster();
+                            return local.roster;
+                        },
                         getBag: async () => local.bag,
                         getStorage: async () => local.storage ?? [],
                         getMissions: async () => local.missions ?? [],
                         getSyncExtra: async () => undefined,
-                        isFreshInstall: async () => false,
+                        isFreshInstall: async () => fresh,
                         importBlob: async (next: PmdSaveBlob) => {
                             if (importImpl) return importImpl(next);
                             local = structuredClone(next);
+                            fresh = false;
                         },
                     },
                 },
@@ -174,6 +182,8 @@ describe('SyncService: the local save belongs to an account', () => {
         putStatus = 200;
         getBody = null;
         importImpl = null;
+        fresh = false;
+        onRoster = null;
         vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
             const method = init?.method ?? 'GET';
             const url = String(input);
@@ -417,6 +427,38 @@ describe('SyncService: the local save belongs to an account', () => {
             expect(puts().filter(call => call.team !== 'Team A')).toEqual([]);
         });
 
+        it('a session that moves BEFORE the import (while A’s save is parked) restores nothing, as nobody', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            const C = { id: 9, email: 'c@example.com' };
+            clouds.set(C.id, null);
+            let open!: () => void;
+            const released = new Promise<void>(resolve => (open = resolve));
+            let parking = false;
+            // Gate the park's read: the first blob built after B's GET.
+            onRoster = async () => {
+                if (parking || !calls.some(call => call.method === 'GET' && call.as === B.id)) return;
+                parking = true;
+                await released;
+            };
+            await switchTo(auth, B);
+            await vi.waitFor(() => expect(parking).toBe(true));
+
+            // Another tab signs in as C while B's pass is parking A's save.
+            otherTabSignsIn(C);
+            await vi.waitFor(() => expect(auth.user()?.id).toBe(C.id));
+            onRoster = null;
+            open();
+            await sync.settled();
+
+            expect(local.profile.teamName, 'B’s save never went in').toBe('Team A');
+            expect(readSaveOwner(), 'never stamped C over B’s data').toBe(A.id);
+            expect(readPendingRestore()).toBeNull();
+            expect(sync.foreignSave()?.local.profile.teamName, 'C is asked about A’s save').toBe('Team A');
+            expect(parkedTeam(A.id)).toBe('Team A');
+            expect(puts()).toEqual([]);
+        });
+
         it('B’s unpark dies midway: the next load as B redoes it from B’s parked copy, and A’s parked copy stays A’s', async () => {
             const { auth, sync } = await bootAsA();
             clouds.set(B.id, blob('Team B', OLD_AT));
@@ -477,9 +519,46 @@ describe('SyncService: the local save belongs to an account', () => {
             const again = reloadAs(C);
             expect(await again.sync.settled()).toBe(false);
             expect(again.sync.foreignSave()?.kept, 'A’s save from before is still parked').toBe(true);
+            expect(again.sync.foreignSave()?.interrupted, 'only a new save is offered').toBe(true);
             expect(puts()).toEqual([]);
             expect(parkedTeam(A.id)).toBe('Team A');
             expect(readParkedSave(B.id)).toBeNull();
+
+            // "Carry it over" is refused even if asked for: the mixture is never pushed as C's.
+            expect(await again.sync.adoptForeignSave()).toBe(false);
+            expect(again.sync.foreignSave(), 'still asking').not.toBeNull();
+            expect(puts()).toEqual([]);
+            expect(readSaveOwner()).not.toBe(C.id);
+
+            expect(await again.sync.startNewSave()).toBe(true);
+            expect(recreated).toBe(true);
+            expect(readSaveOwner()).toBe(C.id);
+            expect(readPendingRestore()).toBeNull();
+            expect(puts()).toEqual([]);
+        });
+
+        it('a restore that died after wiping the profile (the database reads as a fresh install) is still finished, not adopted', async () => {
+            const { auth, sync } = await bootAsA();
+            // A plays on after the push: only the parked copy has this.
+            local = { ...local, profile: { ...local.profile, teamName: 'Team A played' } };
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            importImpl = async () => {
+                fresh = true;
+                throw new Error('import died after the wipe');
+            };
+            await switchTo(auth, B);
+            await sync.settled();
+            expect(readPendingRestore()).toEqual({ userId: B.id, from: A.id });
+
+            // A signs in next: the "fresh" database is not A's to adopt, and
+            // A's cloud save is older than what A parked here.
+            const again = reloadAs(A);
+            expect(await again.sync.settled()).toBe(true);
+            expect(local.profile.teamName).toBe('Team A played');
+            expect(readSaveOwner()).toBe(A.id);
+            expect(readPendingRestore()).toBeNull();
+            expect(readParkedSave(A.id)).toBeNull();
+            expect(puts().filter(call => call.team !== 'Team A played')).toEqual([]);
         });
     });
 

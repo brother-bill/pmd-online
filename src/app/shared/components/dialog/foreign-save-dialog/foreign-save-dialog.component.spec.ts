@@ -66,4 +66,17 @@ describe('ForeignSaveDialogComponent', () => {
         named('Start a new save')?.click();
         expect(close).toHaveBeenLastCalledWith('new');
     });
+
+    it('a save a restore was cut short in offers a new save only, and shows no facts', async () => {
+        const { el, close } = await render({ local: local(), kept: true, interrupted: true });
+        const text = el.textContent ?? '';
+        expect(text).toContain('did not finish loading');
+        expect(text).toContain('keeps its copy on this device');
+        expect(text).not.toContain('Team Elsewhere');
+        expect(el.querySelector('table')).toBeNull();
+        const buttons = [...el.querySelectorAll('button')].filter(button => !button.closest('[aria-label="Close"]'));
+        expect(buttons.map(button => button.textContent?.trim())).toEqual(['Start a new save']);
+        buttons[0].click();
+        expect(close).toHaveBeenLastCalledWith('new');
+    });
 });

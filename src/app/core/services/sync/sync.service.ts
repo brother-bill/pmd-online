@@ -103,6 +103,14 @@ export interface ForeignSaveOffer {
      * then starting over loses whatever that account had not pushed.
      */
     readonly kept: boolean;
+    /**
+     * A restore into this device's save was cut short (`PendingRestore`)
+     * and nothing is left to finish it from: what the device holds is part
+     * of one save and part of another. It is never carried over to an
+     * account, so the only answer offered is a new save
+     * (`ForeignSaveDialogComponent`, and `adoptForeignSave` refuses it).
+     */
+    readonly interrupted?: boolean;
 }
 
 /** The banner line when another account's save is put aside and this account's cloud save loaded. */
@@ -836,10 +844,14 @@ export class SyncService {
      * to be said after the reload. A device with nothing local to throw away
      * just records the revision.
      */
-    private async adoptServerSave(server: ServerSave, localIsFresh = false): Promise<void> {
+    private async adoptServerSave(
+        server: ServerSave,
+        localIsFresh = false,
+        userId: number | null = this.userId(),
+    ): Promise<void> {
         if (server.blob) {
-            await this.restoreFromServer(server.blob);
-            writeAdoptedRevision(server.revision, this.userId());
+            await this.restoreFromServer(server.blob, userId);
+            writeAdoptedRevision(server.revision, userId);
             this.notices.show('transfer.sync.adopted');
             return;
         }
@@ -847,11 +859,11 @@ export class SyncService {
         // is not the reset this branch is for: an admin reset empties every
         // slot, and slot 1 carries it out. Never wipe a slot on that silence.
         if (localIsFresh || this.slot !== DEFAULT_SAVE_SLOT) {
-            writeAdoptedRevision(server.revision, this.userId());
+            writeAdoptedRevision(server.revision, userId);
             return;
         }
         if (await this.db.recreate()) {
-            writeAdoptedRevision(server.revision, this.userId());
+            writeAdoptedRevision(server.revision, userId);
             parkRevisionNotice('transfer.sync.startedOver');
         }
         this.reloadPage();
@@ -953,25 +965,26 @@ export class SyncService {
         // closed, the import threw): it is nobody's yet, whatever it reads as,
         // a fresh install included. Finish it before anything else.
         const pending = readPendingRestore();
+        // The account `pulled` is for: the session has not moved since the
+        // GET (checked just above). Everything restored below is restored as
+        // THIS account's, never as whoever is signed in by the time an
+        // import ends (review of #1399).
+        const userId = this.userId();
         // Whose save is this? A fresh install is nobody's. Another account's
         // is never weighed against this account's cloud save by the clocks
         // below: that comparison is how it used to be pushed as this one's.
         const owner = pending || localIsFresh ? null : this.localOwner();
-        if (pending) {
-            const userId = this.userId();
+        if (pending || owner !== null) {
             if (userId === null) return null;
-            const resumed = await this.resumeRestore(pulled, pending, userId);
-            if (resumed !== 'unparked') return resumed;
-            [profile, localIsFresh] = await this.readLocalState();
-        } else if (owner !== null) {
-            const userId = this.userId();
-            if (userId === null) return null;
-            if (owner !== userId) {
-                const foreign = await this.resolveForeign(pulled, owner, userId);
-                if (foreign !== 'unparked') return foreign;
+            if (pending || owner !== userId) {
+                const resolved = pending
+                    ? await this.resumeRestore(pulled, pending, userId, session)
+                    : await this.resolveForeign(pulled, owner as number, userId, session);
+                if (resolved !== 'unparked') return resolved;
                 // This account's own save is back on the device: decide
                 // against it exactly as if it had never left.
                 [profile, localIsFresh] = await this.readLocalState();
+                if (session !== this.session) return null;
             }
         }
         const stamp = this.acceptedStamp();
@@ -981,13 +994,13 @@ export class SyncService {
         // content comparison — pushing ours would be the overwrite the
         // handshake exists to stop, and the server would refuse it anyway.
         if (this.replacedSince(pulled, stamp)) {
-            await this.adoptServerSave(pulled, localIsFresh);
+            await this.adoptServerSave(pulled, localIsFresh, userId);
             return { action: 'restore-silent', done: true };
         }
         // Every branch below ends agreeing with THIS revision — in sync,
         // pushed over it, restored from it, or put to the player with it
         // on screen — so it is the base of the next PUT.
-        writeAdoptedRevision(pulled.revision, this.userId());
+        writeAdoptedRevision(pulled.revision, userId);
 
         const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
@@ -1012,7 +1025,7 @@ export class SyncService {
             return this.pushDuringResolve(session);
         }
         if (action === 'restore-silent' && serverBlob) {
-            await this.restoreFromServer(serverBlob);
+            await this.restoreFromServer(serverBlob, userId);
             return { action: 'restore-silent', done: true };
         }
         if (serverBlob) {
@@ -1025,7 +1038,7 @@ export class SyncService {
             // can legitimately alter what the server stores — but it costs
             // one comparison and it removes a prompt nobody could answer.
             if (sameSaveContent(local, serverBlob)) {
-                this.rememberSynced(serverBlob.savedAt, local);
+                this.rememberSynced(serverBlob.savedAt, local, userId);
                 return { action: 'in-sync', done: true };
             }
             this._conflict.set({ server: serverBlob, local });
@@ -1072,14 +1085,21 @@ export class SyncService {
         pulled: ServerSave,
         owner: number,
         userId: number,
-    ): Promise<SyncOutcome | 'unparked'> {
+        session: number,
+    ): Promise<SyncOutcome | 'unparked' | null> {
         const mine = readParkedSave(userId);
         const kept = await this.parkLocalSave(owner);
+        // The park awaited the save's reads. A session that moved meanwhile
+        // is another account's, and this one's save must not be put into
+        // the device under it: decide nothing (the owner's save, parked or
+        // not, is still on the device and still the owner's).
+        if (session !== this.session) return null;
         if (mine && kept && (await this.unpark(mine))) return 'unparked';
         // From here this account starts from the server's revision, whatever
         // happens next. (The owner's was kept with its save.)
         writeAdoptedRevision(pulled.revision, userId);
         const local = await this.buildSaveBlob();
+        if (session !== this.session) return null;
         if (pulled.blob) {
             // The pending marker goes down right after the park and before
             // the import (`PendingRestore`). A browser that refuses it is as
@@ -1088,7 +1108,7 @@ export class SyncService {
                 this._conflict.set({ server: pulled.blob, local });
                 return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
             }
-            await this.restoreFromServer(pulled.blob);
+            await this.restoreFromServer(pulled.blob, userId);
             this.notices.show(OTHER_ACCOUNT_NOTICE);
             return { action: 'restore-silent', done: true };
         }
@@ -1108,24 +1128,29 @@ export class SyncService {
      *   that was parked before the restore began): `'unparked'`, decided
      *   against by the caller as usual;
      * - its cloud save;
-     * - neither: the player is asked, as for another account's save, and
-     *   `kept` says whether the save from before is still parked.
+     * - neither: the player is told, and the only answer is a new save
+     *   (`ForeignSaveOffer.interrupted`): the half-written database is never
+     *   carried over to an account. `kept` says whether the save from before
+     *   is still parked.
      */
     private async resumeRestore(
         pulled: ServerSave,
         pending: PendingRestore,
         userId: number,
-    ): Promise<SyncOutcome | 'unparked'> {
+        session: number,
+    ): Promise<SyncOutcome | 'unparked' | null> {
         const mine = readParkedSave(userId);
         if (mine && (await this.unpark(mine))) return 'unparked';
         writeAdoptedRevision(pulled.revision, userId);
         const previous = pending.from !== null && pending.from !== userId ? readParkedSave(pending.from) : null;
         if (pulled.blob) {
-            await this.restoreFromServer(pulled.blob);
+            await this.restoreFromServer(pulled.blob, userId);
             if (previous) this.notices.show(OTHER_ACCOUNT_NOTICE);
             return { action: 'restore-silent', done: true };
         }
-        this._foreign.set({ local: await this.buildSaveBlob(), kept: previous !== null });
+        const local = await this.buildSaveBlob();
+        if (session !== this.session) return null;
+        this._foreign.set({ local, kept: previous !== null, interrupted: true });
         return { action: 'offer-adopt', done: false };
     }
 
@@ -1189,7 +1214,10 @@ export class SyncService {
      * for the account it came from, when one could be kept.)
      */
     async adoptForeignSave(): Promise<boolean> {
-        if (!this._foreign()) return false;
+        const offer = this._foreign();
+        // A half-written save is never carried over (`interrupted`): the
+        // offer stays open, and the only answer is `startNewSave`.
+        if (!offer || offer.interrupted) return false;
         this._foreign.set(null);
         try {
             if (this.userId() === null) return false;
@@ -1282,16 +1310,22 @@ export class SyncService {
     }
 
     /**
-     * Replace the local save with the signed-in account's cloud save, and
-     * make it that account's. The restore is marked pending before the
-     * import and the owner written after it (`PendingRestore`), here rather
-     * than when the reconcile ends: a pass that dies or moves sessions in
-     * between must not leave the old owner's name on the new owner's data.
-     * The marker is best-effort here; a caller replacing ANOTHER account's
-     * save checks it first (`resolveForeign`).
+     * Replace the local save with `userId`'s cloud save, and make it that
+     * account's. `userId` is the account the blob was PULLED for, passed
+     * by the reconcile that pulled it: who is signed in when the import
+     * ends may be someone else (another tab's sign-in), and stamping them
+     * would push this save as theirs (review of #1399). The default is for
+     * a caller with no pull of its own in flight (an answered prompt, the
+     * recovery screen), whose blob is the signed-in account's.
+     *
+     * The restore is marked pending before the import and the owner written
+     * after it (`PendingRestore`), here rather than when the reconcile ends:
+     * a pass that dies or moves sessions in between must not leave the old
+     * owner's name on the new owner's data. The marker is best-effort here;
+     * a caller replacing ANOTHER account's save checks it first
+     * (`resolveForeign`).
      */
-    async restoreFromServer(blob: PmdSaveBlob): Promise<void> {
-        const userId = this.userId();
+    async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
         if (userId !== null) this.beginRestore(userId);
         await this.save.importBlob(blob);
         if (userId !== null) writeSaveOwner(userId);
@@ -1302,7 +1336,7 @@ export class SyncService {
         // next boot see a local save that "differs" and spend a PUT saying
         // nothing. `savedAt` is still the server's — it is the server's
         // snapshot we are recognising.
-        this.rememberSynced(blob.savedAt, await this.localBlobOr(blob));
+        this.rememberSynced(blob.savedAt, await this.localBlobOr(blob), userId);
     }
 
     /** The local save as a blob, or `fallback` if it cannot be assembled. */
@@ -1321,11 +1355,12 @@ export class SyncService {
         return stampForUser(readLastSynced(), this.auth.user?.()?.id ?? null);
     }
 
-    private rememberSynced(savedAt: string, content: PmdSaveBlob): void {
+    /** `userId`: the account whose snapshot it is; by default the one signed in. */
+    private rememberSynced(savedAt: string, content: PmdSaveBlob, userId: number | null = this.userId()): void {
         writeLastSynced({
             savedAt,
             contentHash: saveContentHash(content),
-            userId: this.auth.user?.()?.id ?? null,
+            userId,
         });
     }
 
