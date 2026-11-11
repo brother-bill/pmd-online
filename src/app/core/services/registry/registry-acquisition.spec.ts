@@ -8,7 +8,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY } from './registry.service';
+import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY, type AcquisitionAnswer } from './registry.service';
 import { SaveService } from '../save/save.service';
 import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
@@ -338,19 +338,47 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             expect(slot).toEqual({ ok: false, reason: 'invalid', code: null });
         });
 
-        it('stops waiting at the offer deadline and drops a grant that lands after it', async () => {
-            const server = fakeServer();
-            server.state.slotDelayMs = 200;
-            const { registry } = setup();
-            const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' });
-            if (!run.ok) throw new Error('no run');
+        describe('the offer deadline (on a fake clock)', () => {
+            beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+            afterEach(() => vi.useRealTimers());
 
-            const slot = await registry.requestSlot(
-                { run: run.grant, floor: 1, species: SPECIES, requestKey: 's' },
-                20,
-            );
+            /** Ask for a slot with a 20ms deadline; `answer()` is undefined until the client has replied. */
+            async function askWithDeadline(serverDelayMs: number) {
+                const server = fakeServer();
+                server.state.slotDelayMs = serverDelayMs;
+                const { registry } = setup();
+                const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' });
+                if (!run.ok) throw new Error('no run');
+                let answered: AcquisitionAnswer<AcquisitionSlotGrant> | undefined;
+                void registry
+                    .requestSlot({ run: run.grant, floor: 1, species: SPECIES, requestKey: 's' }, 20)
+                    .then(a => void (answered = a));
+                return { server, answer: () => answered };
+            }
 
-            expect(slot).toEqual({ ok: false, reason: 'timeout', code: null });
+            it('stops waiting at the offer deadline and drops a grant that lands after it', async () => {
+                const { server, answer } = await askWithDeadline(200);
+
+                await vi.advanceTimersByTimeAsync(19);
+                expect(answer()).toBeUndefined();
+                await vi.advanceTimersByTimeAsync(1);
+                expect(answer()).toEqual({ ok: false, reason: 'timeout', code: null });
+
+                // The server's grant lands later; the caller's answer stays the timeout.
+                await vi.advanceTimersByTimeAsync(200);
+                expect(server.calls.filter(c => c.path.endsWith('/slots'))).toHaveLength(1);
+                expect(answer()).toEqual({ ok: false, reason: 'timeout', code: null });
+            });
+
+            it('takes a grant that lands inside the deadline', async () => {
+                const { answer } = await askWithDeadline(10);
+
+                await vi.advanceTimersByTimeAsync(10);
+                expect(answer()).toMatchObject({ ok: true, grant: { species: SPECIES, floor: 1 } });
+                // The deadline passing afterwards changes nothing.
+                await vi.advanceTimersByTimeAsync(20);
+                expect(answer()).toMatchObject({ ok: true });
+            });
         });
     });
 

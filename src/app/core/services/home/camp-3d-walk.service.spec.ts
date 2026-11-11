@@ -391,37 +391,51 @@ describe('Camp3dWalkService (ticket #3303)', () => {
         expect(walk.isOpen()).toBe(false);
     });
 
-    it("holds the first frame's report on what the view asked (its house's model), then reports it drawn", async () => {
-        const { walk, flush } = setup();
-        walk.attachSource(source());
-        flush();
-        expect(walk.isOpen()).toBe(true);
-        let land!: () => void;
-        walk.holdFirstFrame(new Promise<void>(resolve => { land = resolve; }), 60_000);
-        const drawn = vi.fn();
-        void walk.whenDrawn().then(drawn);
-        const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
-        const park = new PhaserLoopPark();
-        park.simulate(game);
-        await new Promise(resolve => setTimeout(resolve, 50));
-        expect(drawn).not.toHaveBeenCalled();
-        land();
-        await vi.waitFor(() => expect(drawn).toHaveBeenCalledOnce());
-        park.wake();
-    });
+    describe('the first frame (on a fake clock: the hold, its limit and the two frames after)', () => {
+        /** Two animation frames on the fake clock, with room to spare: the "drawn" report's own wait. */
+        const TWO_FRAMES_MS = 50;
 
-    it('a first-frame hold never outlasts its time limit', async () => {
-        const { walk, flush } = setup();
-        walk.attachSource(source());
-        flush();
-        walk.holdFirstFrame(new Promise<void>(() => undefined), 20);
-        const drawn = vi.fn();
-        void walk.whenDrawn().then(drawn);
-        const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
-        const park = new PhaserLoopPark();
-        park.simulate(game);
-        await vi.waitFor(() => expect(drawn).toHaveBeenCalledOnce());
-        park.wake();
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it("holds the first frame's report on what the view asked (its house's model), then reports it drawn", async () => {
+            const { walk, flush } = setup();
+            walk.attachSource(source());
+            flush();
+            expect(walk.isOpen()).toBe(true);
+            let land!: () => void;
+            walk.holdFirstFrame(new Promise<void>(resolve => { land = resolve; }), 60_000);
+            const drawn = vi.fn();
+            void walk.whenDrawn().then(drawn);
+            const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
+            const park = new PhaserLoopPark();
+            park.simulate(game);
+            // Most of the limit goes by with the model still out: nothing is drawn.
+            await vi.advanceTimersByTimeAsync(59_000);
+            expect(drawn).not.toHaveBeenCalled();
+            land();
+            await vi.advanceTimersByTimeAsync(TWO_FRAMES_MS);
+            expect(drawn).toHaveBeenCalledOnce();
+            park.wake();
+        });
+
+        it('a first-frame hold never outlasts its time limit', async () => {
+            const { walk, flush } = setup();
+            walk.attachSource(source());
+            flush();
+            walk.holdFirstFrame(new Promise<void>(() => undefined), 20);
+            const drawn = vi.fn();
+            void walk.whenDrawn().then(drawn);
+            const game = { loop: { callback: () => undefined, sleep: vi.fn(), wake: vi.fn() }, headlessStep: vi.fn() };
+            const park = new PhaserLoopPark();
+            park.simulate(game);
+            await vi.advanceTimersByTimeAsync(19);
+            expect(drawn).not.toHaveBeenCalled();
+            // The limit, then the view's two frames: drawn, with the model never landing.
+            await vi.advanceTimersByTimeAsync(1 + TWO_FRAMES_MS);
+            expect(drawn).toHaveBeenCalledOnce();
+            park.wake();
+        });
     });
 
     it("stops answering a 3D view's simulate once its injector is destroyed, even left open", async () => {
