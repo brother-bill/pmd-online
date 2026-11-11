@@ -16,7 +16,7 @@ import type {
 import { TRANSFER } from '../../../shared/config/balance.config';
 import { arrivalMoves } from '../../../shared/lib/transfer/arrival-moves';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest, type PmdRequestOptions, type PmdRequestResult } from '../../../shared/lib/http/pmd-request';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
@@ -132,21 +132,19 @@ export class MinecraftTransferService {
     async list(): Promise<MinecraftListState> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
 
-        const res = await this.fetchWithTimeout('/pmd/transfer/minecraft', {});
-        if (!res) return { kind: 'offline' };
-        if (res.status === 401) return { kind: 'signed-out' };
-        const body: unknown = await res.json().catch(() => null);
-        if (!res.ok) {
-            return errorCode(body) === MINECRAFT_TRAVEL_ERRORS.notConfigured
+        const answer = await this.request({ path: '/pmd/transfer/minecraft', schema: MinecraftTravelListResponseSchema });
+        if (!answer.ok) {
+            if (answer.status === null) return { kind: 'offline' };
+            if (answer.refusal === 'signed-out') return { kind: 'signed-out' };
+            if (answer.refusal === 'malformed') {
+                console.warn('[MinecraftTransfer] unexpected list shape', answer.parseError);
+                return { kind: 'unavailable' };
+            }
+            return errorCode(answer.body) === MINECRAFT_TRAVEL_ERRORS.notConfigured
                 ? { kind: 'not-available' }
                 : { kind: 'unavailable' };
         }
-        const parsed = MinecraftTravelListResponseSchema.safeParse(body);
-        if (!parsed.success) {
-            console.warn('[MinecraftTransfer] unexpected list shape', parsed.error);
-            return { kind: 'unavailable' };
-        }
-        const { available, linked, minecraftName, travellers } = parsed.data;
+        const { available, linked, minecraftName, travellers } = answer.data;
         if (!available) return { kind: 'not-available' };
         return linked ? { kind: 'linked', minecraftName, travellers } : { kind: 'unlinked' };
     }
@@ -267,42 +265,32 @@ export class MinecraftTransferService {
             key = newIdempotencyKey();
             this.attempts.set(attempt, key);
         }
-        const res = await this.fetchWithTimeout(path, {
+        const answer = await this.request({
+            path,
             method: 'POST',
             headers: { 'Idempotency-Key': key },
+            schema: MinecraftTravelResponseSchema,
         });
         // No answer, or a 5xx: the server may have done it. Keep the key, so
         // the retry is a replay rather than a second move.
-        if (!res) return { ok: false, reason: 'offline' };
-        const body: unknown = await res.json().catch(() => null);
-        if (res.status >= 500) return { ok: false, reason: 'unavailable' };
+        if (!answer.ok && answer.status === null) return { ok: false, reason: 'offline' };
+        if (!answer.ok && answer.refusal === 'unavailable') return { ok: false, reason: 'unavailable' };
         this.attempts.delete(attempt);
 
-        if (!res.ok) {
-            if (res.status === 401) return { ok: false, reason: 'signed-out' };
-            return { ok: false, reason: minecraftRefusalFromBody(body) };
-        }
-        const parsed = MinecraftTravelResponseSchema.safeParse(body);
-        if (!parsed.success) {
+        if (answer.ok) return { ok: true, response: answer.data };
+        if (answer.refusal === 'malformed') {
             // It moved (200), but not in a shape this build can place. Nothing
             // local changes; the list will show where it really is.
-            console.warn('[MinecraftTransfer] unexpected travel shape', parsed.error);
+            console.warn('[MinecraftTransfer] unexpected travel shape', answer.parseError);
             return { ok: false, reason: 'failed' };
         }
-        return { ok: true, response: parsed.data };
+        if (answer.refusal === 'signed-out') return { ok: false, reason: 'signed-out' };
+        return { ok: false, reason: minecraftRefusalFromBody(answer.body) };
     }
 
-    /** A fetch that gives up; null is "no answer" (offline, aborted, DNS). */
-    private async fetchWithTimeout(path: string, init: RequestInit): Promise<Response | null> {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), TRANSFER.requestTimeoutMs);
-        try {
-            return await pmdApiFetch(path, { ...init, signal: controller.signal }, this.auth);
-        } catch {
-            return null;
-        } finally {
-            clearTimeout(timer);
-        }
+    /** One api-time call, bounded by `TRANSFER.requestTimeoutMs`, on the player's session. */
+    private request<T>(options: Omit<PmdRequestOptions<T>, 'timeoutMs' | 'session'>): Promise<PmdRequestResult<T>> {
+        return pmdRequest({ ...options, timeoutMs: TRANSFER.requestTimeoutMs, session: this.auth });
     }
 }
 

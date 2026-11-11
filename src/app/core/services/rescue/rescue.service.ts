@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { RescueJobSchema, RescueJobsListResponseSchema, hashString } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest } from '../../../shared/lib/http/pmd-request';
 import { BALANCE } from '../../../shared/config/balance.config';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
@@ -76,8 +76,12 @@ function refusalCode<T extends string>(body: unknown, codes: readonly T[]): T | 
     return null;
 }
 
-/** A completion must not hold ordinary run loot behind a stalled API. */
-const RESCUE_COMPLETION_TIMEOUT_MS = 6_000;
+/**
+ * Every rescue call gives up after this long. A completion must not hold
+ * ordinary run loot behind a stalled API, and a board read must not hold the
+ * rescue counter.
+ */
+const RESCUE_REQUEST_TIMEOUT_MS = 6_000;
 
 export const RESCUE_MISSION_PREFIX = 'player-rescue-';
 export const RESCUE_REWARD_RP = 30;
@@ -182,29 +186,19 @@ export function rescueJobToMission(job: RescueJob): Mission {
 export class RescueService {
     private readonly auth = inject(PmdAuthService);
 
-    /** One authenticated call; null when signed out or the request never got an answer. */
+    /**
+     * One authenticated call; null when signed out, when the request never
+     * got an answer, or when a 2xx was not JSON.
+     */
     private async send(
         path: string,
         method: 'GET' | 'POST',
         body?: unknown,
-    ): Promise<{ ok: boolean; status: number; body: unknown } | null> {
-        try {
-            if (!this.auth.isSignedIn()) return null;
-            const res = await pmdApiFetch(path, {
-                method,
-                headers: { 'Content-Type': 'application/json' },
-                body: body === undefined ? undefined : JSON.stringify(body),
-            }, this.auth);
-            let parsed: unknown = null;
-            try {
-                parsed = await res.json();
-            } catch {
-                if (res.ok) return null;
-            }
-            return { ok: res.ok, status: res.status, body: parsed };
-        } catch {
-            return null;
-        }
+    ): Promise<{ ok: boolean; status: number | null; body: unknown } | null> {
+        if (!this.auth.isSignedIn()) return null;
+        const answer = await pmdRequest({ path, method, body, timeoutMs: RESCUE_REQUEST_TIMEOUT_MS, session: this.auth });
+        if (answer.ok) return { ok: true, status: answer.status, body: answer.data };
+        return answer.status === null ? null : { ok: false, status: answer.status, body: answer.body };
     }
 
     private async request<T>(
@@ -282,50 +276,25 @@ export class RescueService {
     /** Mark a claimed job rescued — called when the marker is touched in-dungeon. */
     async complete(jobId: number): Promise<RescueCompletionResult> {
         const account = this.auth.accountVersion;
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), RESCUE_COMPLETION_TIMEOUT_MS);
-        try {
-            if (!this.auth.isSignedIn()) return { kind: 'unavailable' };
-            // The abort bounds the whole call, a shared session renewal after
-            // a 401 included (only our wait is cancelled): a late renewal can
-            // only retry with the aborted signal, which sends nothing.
-            const response = await untilAborted(pmdApiFetch(`/pmd/rescues/${jobId}/complete`, {
-                method: 'POST', signal: controller.signal,
-                headers: { 'Content-Type': 'application/json' },
-            }, this.auth), controller.signal);
-            const body: unknown = await response.json();
-            if (controller.signal.aborted || this.auth.accountVersion !== account) return { kind: 'unavailable' };
-            if (response.ok) {
-                const job = RescueJobSchema.safeParse(body).data;
-                return job?.status === 'rescued' ? { kind: 'success', job } : { kind: 'unavailable' };
-            }
-            const code = refusalCode(body, RESCUE_COMPLETION_REFUSALS);
-            return code ? { kind: 'refused', code } : { kind: 'unavailable' };
-        } catch {
-            return { kind: 'unavailable' };
-        } finally {
-            clearTimeout(timeout);
-        }
+        if (!this.auth.isSignedIn()) return { kind: 'unavailable' };
+        // The timeout bounds the whole call, a shared session renewal after
+        // a 401 and the body included (`pmdRequest`).
+        const answer = await pmdRequest({
+            path: `/pmd/rescues/${jobId}/complete`,
+            method: 'POST',
+            schema: RescueJobSchema,
+            timeoutMs: RESCUE_REQUEST_TIMEOUT_MS,
+            session: this.auth,
+        });
+        if (this.auth.accountVersion !== account) return { kind: 'unavailable' };
+        if (answer.ok) return answer.data.status === 'rescued' ? { kind: 'success', job: answer.data } : { kind: 'unavailable' };
+        // A refusal's code is the server's no; a 2xx it could not read is not one.
+        const code = answer.refusal === 'malformed' ? null : refusalCode(answer.body, RESCUE_COMPLETION_REFUSALS);
+        return code ? { kind: 'refused', code } : { kind: 'unavailable' };
     }
 
     /** Withdraw my own SOS; null leaves the frozen run available for retry. */
     async cancel(jobId: number): Promise<RescueJob | null> {
         return RescueJobSchema.safeParse(await this.request<unknown>(`/pmd/rescues/${jobId}/cancel`, 'POST')).data ?? null;
     }
-}
-
-/** `work`, or a rejection the moment `signal` aborts, whichever comes first. */
-function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-    if (signal.aborted) return Promise.reject(signal.reason);
-    return new Promise<T>((resolve, reject) => {
-        const abort = () => reject(signal.reason);
-        signal.addEventListener('abort', abort, { once: true });
-        work.then(value => {
-            signal.removeEventListener('abort', abort);
-            resolve(value);
-        }, (error: unknown) => {
-            signal.removeEventListener('abort', abort);
-            reject(error);
-        });
-    });
 }

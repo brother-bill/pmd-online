@@ -31,7 +31,7 @@ import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
 import type { PmdReadResult } from '../pmd-read/pmd-read.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { parsedBy, pmdRequest } from '../../../shared/lib/http/pmd-request';
 
 /** Where an answer came from — carried through exactly like RaidScheduleService. */
 export type MarketSource = 'server' | 'local';
@@ -197,55 +197,47 @@ export class MarketService {
         body?: unknown,
     ): Promise<T | null> {
         this.refusal.set(null);
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), MARKET.requestTimeoutMs);
-        // Serialised once: the same string is the wire body and the attempt's name.
-        const payload = body === undefined ? undefined : JSON.stringify(body);
-        const attempt = `${path}\n${payload ?? ''}`;
-        try {
-            if (!this.auth.isSignedIn()) return null;
-            let key = this.attempts.get(attempt);
-            if (!key) {
-                key = newIdempotencyKey();
-                this.attempts.set(attempt, key);
-            }
-            const res = await pmdApiFetch(path, {
-                method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Idempotency-Key': key,
-                },
-                body: payload,
-                signal: controller.signal,
-            }, this.auth);
-            if (!res.ok) {
-                const refusal = parseRefusal(res.status, await res.json().catch(() => null));
-                console.warn(`[Market] ${path} refused: ${res.status} ${refusal.raw}`);
-                if (res.status >= 500) {
-                    // Unknown outcome: keep the key for the retry. A 503 can
-                    // still name why (`market-paused`), so say it if it did.
-                    this.degraded.set(true);
-                    if (refusal.code) this.refusal.set(refusal);
-                } else {
-                    this.attempts.delete(attempt);
-                    this.refusal.set(refusal);
-                }
-                return null;
-            }
+        if (!this.auth.isSignedIn()) return null;
+        // The attempt's name is the wire body: `pmdRequest` serialises it the same way.
+        const attempt = `${path}\n${body === undefined ? '' : JSON.stringify(body)}`;
+        let key = this.attempts.get(attempt);
+        if (!key) {
+            key = newIdempotencyKey();
+            this.attempts.set(attempt, key);
+        }
+        const answer = await pmdRequest({
+            path,
+            method,
+            body,
+            headers: { 'Idempotency-Key': key },
+            schema: parsedBy(parse),
+            timeoutMs: MARKET.requestTimeoutMs,
+            session: this.auth,
+        });
+        if (answer.ok || answer.refusal === 'malformed') {
             this.attempts.delete(attempt);
             this.reads.invalidate();
-            const parsed = parse(await res.json());
-            if (parsed === null) {
-                console.warn(`[Market] unexpected ${path} shape — showing the cached Post`);
-                this.degraded.set(true);
-            }
-            return parsed;
-        } catch {
+            if (answer.ok) return answer.data;
+            console.warn(`[Market] unexpected ${path} shape — showing the cached Post`);
             this.degraded.set(true);
             return null;
-        } finally {
-            clearTimeout(timer);
         }
+        if (answer.status === null) {
+            this.degraded.set(true);
+            return null;
+        }
+        const refusal = parseRefusal(answer.status, answer.body);
+        console.warn(`[Market] ${path} refused: ${answer.status} ${refusal.raw}`);
+        if (answer.refusal === 'unavailable') {
+            // Unknown outcome: keep the key for the retry. A 503 can
+            // still name why (`market-paused`), so say it if it did.
+            this.degraded.set(true);
+            if (refusal.code) this.refusal.set(refusal);
+        } else {
+            this.attempts.delete(attempt);
+            this.refusal.set(refusal);
+        }
+        return null;
     }
 
     /** A read: GET, parsed by the contract schema, null on any failure. */

@@ -18,7 +18,8 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import type { PmdRosterEntry } from '../database/database.service';
 import { TransferNoticeService } from './transfer-notice.service';
-import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
+import { pmdRequest, type PmdRequestOptions, type PmdRequestResult } from '../../../shared/lib/http/pmd-request';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * Where the page goes to link Twitch. A token rather than a bare
@@ -130,17 +131,15 @@ export class BrobotTransferService {
     async list(): Promise<TravellingListState> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
 
-        const res = await this.fetchWithTimeout('/pmd/transfer/brobot', {});
-        if (!res) return { kind: 'offline' };
-        if (res.status === 401) return { kind: 'signed-out' };
-        if (!res.ok) return { kind: 'unavailable' };
-        const parsed = TravellingListResponseSchema.safeParse(await res.json().catch(() => null));
-        if (!parsed.success) {
-            console.warn('[Transfer] unexpected list shape', parsed.error);
+        const answer = await this.request({ path: '/pmd/transfer/brobot', schema: TravellingListResponseSchema });
+        if (!answer.ok) {
+            if (answer.status === null) return { kind: 'offline' };
+            if (answer.refusal === 'signed-out') return { kind: 'signed-out' };
+            if (answer.refusal === 'malformed') console.warn('[Transfer] unexpected list shape', answer.parseError);
             return { kind: 'unavailable' };
         }
-        return parsed.data.linked
-            ? { kind: 'linked', pokemon: parsed.data.pokemon }
+        return answer.data.linked
+            ? { kind: 'linked', pokemon: answer.data.pokemon }
             : { kind: 'unlinked' };
     }
 
@@ -213,7 +212,7 @@ export class BrobotTransferService {
     /**
      * Start linking a Twitch account (brobot migration plan §3). The game
      * asks api-time for the authorize URL as JSON, with the session cookies
-     * (`pmdApiFetch`), so a refused session is a 401 here rather than a
+     * (`pmdRequest`), so a refused session is a 401 here rather than a
      * page of api-time's, and navigates itself — in
      * this window, not a popup, and api-time's callback brings the player
      * back to `TWITCH_LINK_RETURN_PATH` with the outcome on the query.
@@ -225,15 +224,17 @@ export class BrobotTransferService {
             origin: window.location.origin,
             returnUrl: TWITCH_LINK_RETURN_PATH,
         });
-        const res = await this.fetchWithTimeout(`/auth/twitch/link?${query.toString()}`, {
+        const answer = await this.request({
+            path: `/auth/twitch/link?${query.toString()}`,
             headers: { Accept: 'application/json' },
         });
-        if (!res) return 'offline';
-        if (res.status === 401) return 'signed-out';
-        if (!res.ok) return 'unavailable';
-        const body = (await res.json().catch(() => null)) as { url?: unknown } | null;
-        if (typeof body?.url !== 'string') return 'unavailable';
-        this.navigate(body.url);
+        if (!answer.ok) {
+            if (answer.status === null) return 'offline';
+            return answer.refusal === 'signed-out' ? 'signed-out' : 'unavailable';
+        }
+        const url = isRecord(answer.data) ? answer.data['url'] : undefined;
+        if (typeof url !== 'string') return 'unavailable';
+        this.navigate(url);
         return 'navigating';
     }
 
@@ -265,45 +266,32 @@ export class BrobotTransferService {
             key = newIdempotencyKey();
             this.attempts.set(attempt, key);
         }
-        const res = await this.fetchWithTimeout(
-            `/pmd/transfer/brobot/${encodeURIComponent(brobotId)}/${direction}`,
-            {
-                method: 'POST',
-                headers: { 'Idempotency-Key': key },
-            },
-        );
+        const answer = await this.request({
+            path: `/pmd/transfer/brobot/${encodeURIComponent(brobotId)}/${direction}`,
+            method: 'POST',
+            headers: { 'Idempotency-Key': key },
+            schema: TransferResponseSchema,
+        });
         // No answer, or a 5xx: the server may have done it. Keep the key, so
         // the retry is a replay rather than a second move.
-        if (!res) return { ok: false, reason: 'offline' };
-        const body: unknown = await res.json().catch(() => null);
-        if (res.status >= 500) return { ok: false, reason: 'unavailable' };
+        if (!answer.ok && answer.status === null) return { ok: false, reason: 'offline' };
+        if (!answer.ok && answer.refusal === 'unavailable') return { ok: false, reason: 'unavailable' };
         this.attempts.delete(attempt);
 
-        if (!res.ok) {
-            if (res.status === 401) return { ok: false, reason: 'signed-out' };
-            return { ok: false, reason: refusalFromBody(body) };
-        }
-        const parsed = TransferResponseSchema.safeParse(body);
-        if (!parsed.success) {
+        if (answer.ok) return { ok: true, response: answer.data };
+        if (answer.refusal === 'malformed') {
             // It moved (200), but not in a shape this build can place. Nothing
             // local changes; the list will show where it really is.
-            console.warn('[Transfer] unexpected transfer shape', parsed.error);
+            console.warn('[Transfer] unexpected transfer shape', answer.parseError);
             return { ok: false, reason: 'failed' };
         }
-        return { ok: true, response: parsed.data };
+        if (answer.refusal === 'signed-out') return { ok: false, reason: 'signed-out' };
+        return { ok: false, reason: refusalFromBody(answer.body) };
     }
 
-    /** A fetch that gives up; null is "no answer" (offline, aborted, DNS). */
-    private async fetchWithTimeout(path: string, init: RequestInit): Promise<Response | null> {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), TRANSFER.requestTimeoutMs);
-        try {
-            return await pmdApiFetch(path, { ...init, signal: controller.signal }, this.auth);
-        } catch {
-            return null;
-        } finally {
-            clearTimeout(timer);
-        }
+    /** One api-time call, bounded by `TRANSFER.requestTimeoutMs`, on the player's session. */
+    private request<T>(options: Omit<PmdRequestOptions<T>, 'timeoutMs' | 'session'>): Promise<PmdRequestResult<T>> {
+        return pmdRequest({ ...options, timeoutMs: TRANSFER.requestTimeoutMs, session: this.auth });
     }
 }
 
