@@ -665,6 +665,23 @@ export class PmdAuthService implements PmdApiSession {
     }
 
     /**
+     * An api-time answer said the shared cookies are signed in to an account
+     * other than `user()` (a save answer's `accountId`, or a PUT refused
+     * `save.accountMismatch`: ticket #4061). Another tab moved them, and this
+     * page has not heard yet (its `storage` event is a round trip behind), or
+     * never will (a sign-in that wrote no hint). Treated exactly like that
+     * event: announced on `sessionChangedElsewhere$` at once, so `SyncService`
+     * stops pushing and owes a reconcile, then a restore asks whose they are;
+     * the account it finds is announced on `sessionStarted$` as usual.
+     */
+    recheckSession(): void {
+        const store = this.store();
+        if (!store) return;
+        this.sessionChanges.next();
+        store.restore();
+    }
+
+    /**
      * Another tab wrote the last-user hint (the `storage` event never fires
      * in the tab that wrote). A hint naming the account this page holds is
      * that tab restoring the same session, and changes nothing. Anything
