@@ -59,7 +59,9 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
  *   *Ready*. Every host action is one host input — the machine re-checks it,
  *   and a greyed-out row here is that same rule read ahead of time, with
  *   the reason printed beside it (never colour alone, 1.4.1).
- * - **Two input worlds, one surface.** Native buttons in a `DialogService`
+ * - **Two input worlds, one surface.** ngx-ui buttons (`libGameBtn`; the
+ *   rows are its `card` variant, so the focus ring, the picked row and the
+ *   greyed-out row are the lib's, never this file's) in a `DialogService`
  *   dialog: the service's focus walk and A/B serve the pad, the tab strip's
  *   LB/RB (Q/E) cycle the tabs. The layout editor adds what a list cannot:
  *   a cursor pane that owns the arrows (`data-pmd-arrow-owner`, so the pad's
@@ -193,7 +195,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                 <li>
                                     <button
                                         type="button"
-                                        class="pick"
+                                        libGameBtn variant="card" class="pick"
                                         [attr.aria-disabled]="!planning.isHost() || row.status !== 'buy' || null"
                                         (click)="buy(row)">
                                         <span class="pick-body">
@@ -232,7 +234,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                         <li>
                                             <button
                                                 type="button"
-                                                class="pick"
+                                                libGameBtn variant="card" class="pick"
                                                 [attr.aria-disabled]="entry.count === 0 || !!draft.held || null"
                                                 (click)="take(entry.kind)">
                                                 <span class="pick-name">{{ t(pieceKey(entry.kind)) }}</span>
@@ -248,7 +250,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                             <button
                                 #cursorPane
                                 type="button"
-                                class="cursor-pane"
+                                libGameBtn variant="card" class="cursor-pane"
                                 data-pmd-arrow-owner
                                 [attr.aria-label]="cursorLabel()"
                                 (keydown)="onCursorKey($event)"
@@ -338,7 +340,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     <li>
                                         <button
                                             type="button"
-                                            class="pick"
+                                            libGameBtn variant="card" class="pick"
                                             [attr.aria-pressed]="drop() === dish.id"
                                             [attr.aria-disabled]="!planning.isHost() || menu.spent || null"
                                             (click)="toggleDrop(dish.id)">
@@ -374,7 +376,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                     <li>
                                         <button
                                             type="button"
-                                            class="pick"
+                                            libGameBtn variant="card" class="pick"
                                             [attr.aria-disabled]="!planning.isHost() || !!menuWhy(dish.id, drop()) || null"
                                             (click)="changeMenu(dish.id, drop())">
                                             <span class="pick-mark" aria-hidden="true">+</span>
@@ -404,7 +406,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                                 <li>
                                     <button
                                         type="button"
-                                        class="pick"
+                                        libGameBtn variant="card" class="pick"
                                         [attr.aria-pressed]="planning.radioAt() === row.at"
                                         [attr.aria-disabled]="!planning.isHost() || null"
                                         (click)="tune(row.at)">
@@ -551,26 +553,20 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 opacity: 0.85;
             }
 
+            /* The rows are ngx-ui's card buttons (libGameBtn variant="card"):
+               rest, hover, focus ring, selected (aria-pressed) and disabled
+               (aria-disabled) are the lib's. Only the layout is ours: a dense
+               row, mark | name and description | reason, not the card's
+               default column. */
             .pick,
             .cursor-pane {
-                display: flex;
+                flex-direction: row;
                 align-items: center;
                 gap: 8px;
-                width: 100%;
                 min-height: 32px;
                 padding: 6px 8px;
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                background: transparent;
-                color: inherit;
-                font: inherit;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
-                text-align: left;
-                cursor: pointer;
-            }
-
-            .pick[aria-pressed='true'] {
-                border-color: var(--pmd-gold);
             }
 
             .pick-body {
@@ -594,6 +590,7 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
                 white-space: nowrap;
             }
 
+            /* The room's cursor, told apart from the rows by its gold edge at rest. */
             .cursor-pane {
                 flex-direction: column;
                 align-items: flex-start;
@@ -613,11 +610,6 @@ const SHOP_STATUS_KEYS: Readonly<Record<ShopRow['status'], string>> = {
             .lib-game-btn.small {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
-            }
-
-            [aria-disabled='true'] {
-                opacity: 0.5;
-                cursor: default;
             }
 
             .sr-only {

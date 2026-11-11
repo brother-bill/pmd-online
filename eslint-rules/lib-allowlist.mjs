@@ -112,10 +112,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
         },
-        'src/app/shared/components/overlays/restaurant/planning/restaurant-planning.component.ts': {
-            count: 6,
-            reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
-        },
         'src/app/shared/components/overlays/touch-controls/touch-controls.component.ts': {
             count: 5,
             reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
@@ -225,10 +221,6 @@ export const LIB_ALLOWLIST = {
         'src/app/shared/components/overlays/pmd-menu-panel.scss': {
             count: 1,
             reason: 'The town Tab menu\'s rows and the ground menu\'s bag rows still draw their own .selected cursor; the ground menu\'s list pages moved onto lib-game-menu (2026-11-01). Goes when the hub menu does.',
-        },
-        'src/app/shared/components/overlays/restaurant/planning/restaurant-planning.component.ts': {
-            count: 1,
-            reason: 'Café overlays with custom-styled controls; migrate to libGameBtn (card/primary) when the café is next touched.',
         },
         'src/app/shared/components/restaurant-lobby/restaurant-lobby-dialog.component.ts': {
             count: 1,
