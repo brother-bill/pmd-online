@@ -3,8 +3,11 @@ import {
     DEFAULT_SAVE_SLOT,
     SAVE_SCHEMA_VERSION,
     PmdSaveBlobSchema,
+    SAVE_LIMITS,
     SaveResponseSchema,
+    isSaveSizeRefusal,
     parseSaveSlot,
+    serializedSaveBytes,
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
@@ -38,6 +41,12 @@ import {
     writeAdoptedRevision,
     type ServerSave,
 } from './save-revision';
+import {
+    SAVE_TOO_LARGE_NOTICE,
+    SaveTooLargeError,
+    isTooLargeStatus,
+    type SaveTooLargeSource,
+} from './save-too-large';
 
 /** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
 const PUSH_THROTTLE_MS = 5 * 60 * 1000;
@@ -67,8 +76,12 @@ export interface SaveConflict {
     readonly local: PmdSaveBlob;
 }
 
-/** How one PUT ended: stored, not stored, or refused as superseded and the server copy adopted. */
-type PutOutcome = 'pushed' | 'failed' | 'adopted';
+/**
+ * How one PUT ended: stored, not stored, refused as superseded and the server
+ * copy adopted, or refused for size (`save-too-large.ts`), which the player
+ * is told about rather than left to retry in silence.
+ */
+type PutOutcome = 'pushed' | 'failed' | 'adopted' | 'too-large';
 
 export type SyncOutcome =
     | { action: 'push' | 'restore-silent' | 'in-sync'; done: true }
@@ -122,6 +135,13 @@ export class SyncService {
      * `slot` and would store this save OVER slot 1's.
      */
     private serverKeepsSlots = false;
+
+    /**
+     * Has this session already told the player their save is too big for the
+     * cloud? Said once, not at every checkpoint; a push that lands clears it,
+     * so a save that grows past the ceiling again is announced again.
+     */
+    private tooLargeAnnounced = false;
 
     /** Reconciliation in flight; every push waits on it. See `pushSnapshot`. */
     private reconciling: Promise<unknown> | null = null;
@@ -351,15 +371,27 @@ export class SyncService {
         const token = await this.auth.getValidAccessToken();
         if (!token) return 'failed';
         try {
-            const blob = await this.buildSaveBlob();
+            let blob: PmdSaveBlob;
+            try {
+                blob = await this.buildSaveBlob();
+            } catch (error) {
+                // The server's own schema, refusing only on size: sending it
+                // would be the same refusal, so say so instead.
+                if (isSaveSizeRefusal(error)) return this.refusedTooLarge('schema', null);
+                throw error;
+            }
+            const payload = { ...blob, basedOnRevision: this.adoptedRevision() ?? 0 };
+            const bytes = serializedSaveBytes(payload);
+            if (bytes > SAVE_LIMITS.maxBodyBytes) return this.refusedTooLarge('body', bytes);
             const res = await fetch(pmdApiUrl(`/pmd/save${options.fork ? '?fork=true' : ''}`), {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',
                     ...bearerHeader(token),
                 },
-                body: JSON.stringify({ ...blob, basedOnRevision: this.adoptedRevision() ?? 0 }),
+                body: JSON.stringify(payload),
             });
+            if (isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
             if (res.status === 409) {
                 const refusal = await responseBody(res);
                 if (isSuperseded(refusal)) return (await this.adoptSuperseded()) ? 'adopted' : 'failed';
@@ -368,6 +400,7 @@ export class SyncService {
             }
             if (res.ok) {
                 this.lastPushAt = Date.now();
+                this.tooLargeAnnounced = false;
                 // Read ONCE: a Response body is a stream, and both the echo
                 // and the away reports below live in it.
                 const body = await responseBody(res);
@@ -402,6 +435,21 @@ export class SyncService {
         } catch {
             return 'failed';
         }
+    }
+
+    /**
+     * A push refused for size (`save-too-large.ts`): nothing was stored, and
+     * the save stays whole on this device. The player hears it once a
+     * session, through the notice banner, and it is reported once too, with
+     * the size, because the fix is ours (raise `SAVE_LIMITS`), not theirs.
+     */
+    private refusedTooLarge(source: SaveTooLargeSource, bytes: number | null): 'too-large' {
+        if (!this.tooLargeAnnounced) {
+            this.tooLargeAnnounced = true;
+            this.notices.show(SAVE_TOO_LARGE_NOTICE);
+            this.crashReports.reportRejection('sync/save-too-large')(new SaveTooLargeError(source, bytes));
+        }
+        return 'too-large';
     }
 
     /**
