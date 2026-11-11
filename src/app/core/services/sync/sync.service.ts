@@ -26,11 +26,14 @@ import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
 import {
     readParkedSave,
+    readPendingRestore,
     readSaveOwner,
     removeParkedSave,
     writeParkedSave,
+    writeRestorePending,
     writeSaveOwner,
     type ParkedSave,
+    type PendingRestore,
 } from './save-owner';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
 import { sameSaveContent, saveContentHash } from './save-content';
@@ -101,6 +104,14 @@ export interface ForeignSaveOffer {
      * then starting over loses whatever that account had not pushed.
      */
     readonly kept: boolean;
+    /**
+     * A restore into this device's save was cut short (`PendingRestore`)
+     * and nothing is left to finish it from: what the device holds is part
+     * of one save and part of another. It is never carried over to an
+     * account, so the only answer offered is a new save
+     * (`ForeignSaveDialogComponent`, and `adoptForeignSave` refuses it).
+     */
+    readonly interrupted?: boolean;
 }
 
 /** The banner line when another account's save is put aside and this account's cloud save loaded. */
@@ -821,8 +832,20 @@ export class SyncService {
      * owner's, and never while the account is unknown.
      */
     private mayPushAs(userId: number | null): boolean {
+        // A restore that never finished: the save is nobody's yet.
+        if (readPendingRestore()) return false;
         const owner = this.localOwner();
         return owner === null || owner === userId;
+    }
+
+    /**
+     * Mark a restore into the local database for `userId` as begun
+     * (`PendingRestore`), before its import. A marker already down keeps
+     * the owner it recorded: the database stopped being theirs back then.
+     */
+    private beginRestore(userId: number): boolean {
+        const pending = readPendingRestore();
+        return writeRestorePending(userId, pending ? pending.from : this.localOwner());
     }
 
     /** The local save is now the signed-in account's, when that account is known. */
@@ -875,10 +898,14 @@ export class SyncService {
      * to be said after the reload. A device with nothing local to throw away
      * just records the revision.
      */
-    private async adoptServerSave(server: ServerSave, localIsFresh = false): Promise<void> {
+    private async adoptServerSave(
+        server: ServerSave,
+        localIsFresh = false,
+        userId: number | null = this.userId(),
+    ): Promise<void> {
         if (server.blob) {
-            await this.restoreFromServer(server.blob);
-            writeAdoptedRevision(server.revision, this.userId());
+            await this.restoreFromServer(server.blob, userId);
+            writeAdoptedRevision(server.revision, userId);
             this.notices.show('transfer.sync.adopted');
             return;
         }
@@ -886,11 +913,11 @@ export class SyncService {
         // is not the reset this branch is for: an admin reset empties every
         // slot, and slot 1 carries it out. Never wipe a slot on that silence.
         if (localIsFresh || this.slot !== DEFAULT_SAVE_SLOT) {
-            writeAdoptedRevision(server.revision, this.userId());
+            writeAdoptedRevision(server.revision, userId);
             return;
         }
         if (await this.db.recreate()) {
-            writeAdoptedRevision(server.revision, this.userId());
+            writeAdoptedRevision(server.revision, userId);
             parkRevisionNotice('transfer.sync.startedOver');
         }
         this.reloadPage();
@@ -988,19 +1015,30 @@ export class SyncService {
         if (this.db.recreated()) return { action: 'offline', done: true };
         if (session !== this.session) return null;
 
+        // A restore into this database began and never finished (the tab
+        // closed, the import threw): it is nobody's yet, whatever it reads as,
+        // a fresh install included. Finish it before anything else.
+        const pending = readPendingRestore();
+        // The account `pulled` is for: the session has not moved since the
+        // GET (checked just above). Everything restored below is restored as
+        // THIS account's, never as whoever is signed in by the time an
+        // import ends (review of #1399).
+        const userId = this.userId();
         // Whose save is this? A fresh install is nobody's. Another account's
         // is never weighed against this account's cloud save by the clocks
         // below: that comparison is how it used to be pushed as this one's.
-        const owner = localIsFresh ? null : this.localOwner();
-        if (owner !== null) {
-            const userId = this.userId();
+        const owner = pending || localIsFresh ? null : this.localOwner();
+        if (pending || owner !== null) {
             if (userId === null) return null;
-            if (owner !== userId) {
-                const foreign = await this.resolveForeign(pulled, owner, userId);
-                if (foreign !== 'unparked') return foreign;
+            if (pending || owner !== userId) {
+                const resolved = pending
+                    ? await this.resumeRestore(pulled, pending, userId, session)
+                    : await this.resolveForeign(pulled, owner as number, userId, session);
+                if (resolved !== 'unparked') return resolved;
                 // This account's own save is back on the device: decide
                 // against it exactly as if it had never left.
                 [profile, localIsFresh] = await this.readLocalState();
+                if (session !== this.session) return null;
             }
         }
         const stamp = this.acceptedStamp();
@@ -1010,13 +1048,13 @@ export class SyncService {
         // content comparison — pushing ours would be the overwrite the
         // handshake exists to stop, and the server would refuse it anyway.
         if (this.replacedSince(pulled, stamp)) {
-            await this.adoptServerSave(pulled, localIsFresh);
+            await this.adoptServerSave(pulled, localIsFresh, userId);
             return { action: 'restore-silent', done: true };
         }
         // Every branch below ends agreeing with THIS revision — in sync,
         // pushed over it, restored from it, or put to the player with it
         // on screen — so it is the base of the next PUT.
-        writeAdoptedRevision(pulled.revision, this.userId());
+        writeAdoptedRevision(pulled.revision, userId);
 
         const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
@@ -1041,7 +1079,7 @@ export class SyncService {
             return this.pushDuringResolve(session);
         }
         if (action === 'restore-silent' && serverBlob) {
-            await this.restoreFromServer(serverBlob);
+            await this.restoreFromServer(serverBlob, userId);
             return { action: 'restore-silent', done: true };
         }
         if (serverBlob) {
@@ -1054,7 +1092,7 @@ export class SyncService {
             // can legitimately alter what the server stores — but it costs
             // one comparison and it removes a prompt nobody could answer.
             if (sameSaveContent(local, serverBlob)) {
-                this.rememberSynced(serverBlob.savedAt, local);
+                this.rememberSynced(serverBlob.savedAt, local, userId);
                 return { action: 'in-sync', done: true };
             }
             this._conflict.set({ server: serverBlob, local });
@@ -1101,20 +1139,30 @@ export class SyncService {
         pulled: ServerSave,
         owner: number,
         userId: number,
-    ): Promise<SyncOutcome | 'unparked'> {
+        session: number,
+    ): Promise<SyncOutcome | 'unparked' | null> {
         const mine = readParkedSave(userId);
         const kept = await this.parkLocalSave(owner);
+        // The park awaited the save's reads. A session that moved meanwhile
+        // is another account's, and this one's save must not be put into
+        // the device under it: decide nothing (the owner's save, parked or
+        // not, is still on the device and still the owner's).
+        if (session !== this.session) return null;
         if (mine && kept && (await this.unpark(mine))) return 'unparked';
         // From here this account starts from the server's revision, whatever
         // happens next. (The owner's was kept with its save.)
         writeAdoptedRevision(pulled.revision, userId);
         const local = await this.buildSaveBlob();
+        if (session !== this.session) return null;
         if (pulled.blob) {
-            if (!kept) {
+            // The pending marker goes down right after the park and before
+            // the import (`PendingRestore`). A browser that refuses it is as
+            // full as one that refused the park: ask, never replace.
+            if (!kept || !this.beginRestore(userId)) {
                 this._conflict.set({ server: pulled.blob, local });
                 return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
             }
-            await this.restoreFromServer(pulled.blob);
+            await this.restoreFromServer(pulled.blob, userId);
             this.notices.show(OTHER_ACCOUNT_NOTICE);
             return { action: 'restore-silent', done: true };
         }
@@ -1122,8 +1170,55 @@ export class SyncService {
         return { action: 'offer-adopt', done: false };
     }
 
-    /** Put the local save aside under `owner`. False when it could not be kept. */
+    /**
+     * A restore into the local database began and never finished
+     * (`PendingRestore`), and `userId` is signed in now. The database is
+     * nobody's: what it held before was parked (or given up by the player,
+     * who was told), and what was being written is still where it came from.
+     * So nothing is parked from it, ever, and the restore is done again for
+     * the account signed in, from wherever that account's save is:
+     *
+     * - its parked copy here (it was coming back, or this is the account
+     *   that was parked before the restore began): `'unparked'`, decided
+     *   against by the caller as usual;
+     * - its cloud save;
+     * - neither: the player is told, and the only answer is a new save
+     *   (`ForeignSaveOffer.interrupted`): the half-written database is never
+     *   carried over to an account. `kept` says whether the save from before
+     *   is still parked.
+     */
+    private async resumeRestore(
+        pulled: ServerSave,
+        pending: PendingRestore,
+        userId: number,
+        session: number,
+    ): Promise<SyncOutcome | 'unparked' | null> {
+        const mine = readParkedSave(userId);
+        if (mine && (await this.unpark(mine))) return 'unparked';
+        writeAdoptedRevision(pulled.revision, userId);
+        const previous = pending.from !== null && pending.from !== userId ? readParkedSave(pending.from) : null;
+        if (pulled.blob) {
+            await this.restoreFromServer(pulled.blob, userId);
+            if (previous) this.notices.show(OTHER_ACCOUNT_NOTICE);
+            return { action: 'restore-silent', done: true };
+        }
+        const local = await this.buildSaveBlob();
+        if (session !== this.session) return null;
+        this._foreign.set({ local, kept: previous !== null, interrupted: true });
+        return { action: 'offer-adopt', done: false };
+    }
+
+    /**
+     * Put the local save aside under `owner`. False when it could not be kept.
+     *
+     * Never over a copy already parked for `owner` unless the local database
+     * is known to be `owner`'s (the owner key says so, and no restore is
+     * pending): one read off a sync stamp, or a database a restore was
+     * interrupted in, may be another account's data, and the parked copy may
+     * be the only real save `owner` has left on this device.
+     */
     private async parkLocalSave(owner: number): Promise<boolean> {
+        if (readParkedSave(owner) && (readSaveOwner() !== owner || readPendingRestore())) return false;
         let blob: PmdSaveBlob;
         try {
             blob = await this.buildSaveBlob();
@@ -1142,7 +1237,14 @@ export class SyncService {
     /**
      * Bring `parked` back as the local save, with the sync stamp and revision
      * it had, so the reconcile that follows recognises it. False (and the
-     * parked copy kept) when it no longer reads as a save.
+     * parked copy kept) when it no longer reads as a save, or the browser
+     * will not take the pending marker.
+     *
+     * The order is the point (review of #1392): the marker before the
+     * import, the owner after it (which clears the marker in the same
+     * write), and the parked copy removed last. A reload anywhere in between
+     * finds the restore pending with the parked copy still there to redo it
+     * from (`resumeRestore`).
      */
     private async unpark(parked: ParkedSave): Promise<boolean> {
         const parsed = PmdSaveBlobSchema.safeParse(parked.blob);
@@ -1150,6 +1252,7 @@ export class SyncService {
             this.crashReports.reportRejection('sync/unpark')(new CloudSaveUnreadableError(parsed.error, 'parked save'));
             return false;
         }
+        if (!this.beginRestore(parked.userId)) return false;
         await this.save.importBlob(parsed.data);
         if (parked.stamp) writeLastSynced(parked.stamp);
         if (parked.revision !== null) writeAdoptedRevision(parked.revision, parked.userId);
@@ -1165,7 +1268,10 @@ export class SyncService {
      * for the account it came from, when one could be kept.)
      */
     async adoptForeignSave(): Promise<boolean> {
-        if (!this._foreign()) return false;
+        const offer = this._foreign();
+        // A half-written save is never carried over (`interrupted`): the
+        // offer stays open, and the only answer is `startNewSave`.
+        if (!offer || offer.interrupted) return false;
         this._foreign.set(null);
         try {
             if (this.userId() === null) return false;
@@ -1257,8 +1363,26 @@ export class SyncService {
         );
     }
 
-    async restoreFromServer(blob: PmdSaveBlob): Promise<void> {
+    /**
+     * Replace the local save with `userId`'s cloud save, and make it that
+     * account's. `userId` is the account the blob was PULLED for, passed
+     * by the reconcile that pulled it: who is signed in when the import
+     * ends may be someone else (another tab's sign-in), and stamping them
+     * would push this save as theirs (review of #1399). The default is for
+     * a caller with no pull of its own in flight (an answered prompt, the
+     * recovery screen), whose blob is the signed-in account's.
+     *
+     * The restore is marked pending before the import and the owner written
+     * after it (`PendingRestore`), here rather than when the reconcile ends:
+     * a pass that dies or moves sessions in between must not leave the old
+     * owner's name on the new owner's data. The marker is best-effort here;
+     * a caller replacing ANOTHER account's save checks it first
+     * (`resolveForeign`).
+     */
+    async restoreFromServer(blob: PmdSaveBlob, userId: number | null = this.userId()): Promise<void> {
+        if (userId !== null) this.beginRestore(userId);
         await this.save.importBlob(blob);
+        if (userId !== null) writeSaveOwner(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally
         // rather than the blob as it arrived: `importBlob` normalises a few
         // fields on the way in (a missing `heldItem` becomes null, `progress`
@@ -1266,7 +1390,7 @@ export class SyncService {
         // next boot see a local save that "differs" and spend a PUT saying
         // nothing. `savedAt` is still the server's — it is the server's
         // snapshot we are recognising.
-        this.rememberSynced(blob.savedAt, await this.localBlobOr(blob));
+        this.rememberSynced(blob.savedAt, await this.localBlobOr(blob), userId);
     }
 
     /** The local save as a blob, or `fallback` if it cannot be assembled. */
@@ -1285,11 +1409,12 @@ export class SyncService {
         return stampForUser(readLastSynced(), this.auth.user?.()?.id ?? null);
     }
 
-    private rememberSynced(savedAt: string, content: PmdSaveBlob): void {
+    /** `userId`: the account whose snapshot it is; by default the one signed in. */
+    private rememberSynced(savedAt: string, content: PmdSaveBlob, userId: number | null = this.userId()): void {
         writeLastSynced({
             savedAt,
             contentHash: saveContentHash(content),
-            userId: this.auth.user?.()?.id ?? null,
+            userId,
         });
     }
 

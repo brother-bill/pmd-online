@@ -21,6 +21,11 @@ export type ForeignSaveChoice = 'adopt' | 'new';
  * answered nothing is pushed (`SyncService.pushSnapshot`), and a silent
  * half-state is worse than a question. A sign-out or another account's
  * session withdraws it (`SaveConflictHostService`).
+ *
+ * An `interrupted` offer (review of #1399) is the same question about a
+ * save a restore was cut short in: part of one save and part of another.
+ * That is never carried over to an account, so it offers a new save only,
+ * and shows no facts, because they would describe neither save.
  */
 @Component({
     selector: 'app-foreign-save-dialog',
@@ -28,46 +33,68 @@ export type ForeignSaveChoice = 'adopt' | 'new';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
-        <app-pmd-dialog-frame label="A save from another account">
-            <h2 class="title">This save is from another account</h2>
-            <p class="body">
-                The account you signed in to has no cloud save yet. The save on this device was
-                played while signed in to a different account.
-                @if (data.kept) {
-                    That account keeps its copy on this device, and gets it back when it signs in
-                    here again.
-                } @else {
-                    This device could not keep a copy for that account, so starting a new save
-                    loses anything that account has not backed up yet.
-                }
-            </p>
-
-            <table class="facts">
-                <caption>The save on this device</caption>
-                <tbody>
-                    @for (row of rows; track row.key) {
-                        <tr>
-                            <th scope="row">{{ row.label }}</th>
-                            <td>{{ local()[row.key] }}</td>
-                        </tr>
+        <app-pmd-dialog-frame [label]="data.interrupted ? 'A save that did not finish loading' : 'A save from another account'">
+            @if (data.interrupted) {
+                <h2 class="title">This save did not finish loading</h2>
+                <p class="body">
+                    A save was still being loaded onto this device when the game stopped, so what is
+                    here now is incomplete. The account you signed in to has no cloud save yet, so it
+                    starts a new save on this device.
+                    @if (data.kept) {
+                        The account that played here before keeps its copy on this device, and gets it
+                        back when it signs in here again.
                     }
-                </tbody>
-            </table>
+                </p>
 
-            <div class="choices">
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="action"
-                    (click)="dialogRef.close('adopt')">
-                    Use this save on this account
-                </button>
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="action"
-                    (click)="dialogRef.close('new')">
-                    Start a new save
-                </button>
-            </div>
+                <div class="choices single">
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="dialogRef.close('new')">
+                        Start a new save
+                    </button>
+                </div>
+            } @else {
+                <h2 class="title">This save is from another account</h2>
+                <p class="body">
+                    The account you signed in to has no cloud save yet. The save on this device was
+                    played while signed in to a different account.
+                    @if (data.kept) {
+                        That account keeps its copy on this device, and gets it back when it signs in
+                        here again.
+                    } @else {
+                        This device could not keep a copy for that account, so starting a new save
+                        loses anything that account has not backed up yet.
+                    }
+                </p>
+
+                <table class="facts">
+                    <caption>The save on this device</caption>
+                    <tbody>
+                        @for (row of rows; track row.key) {
+                            <tr>
+                                <th scope="row">{{ row.label }}</th>
+                                <td>{{ local()[row.key] }}</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                <div class="choices">
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="dialogRef.close('adopt')">
+                        Use this save on this account
+                    </button>
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="dialogRef.close('new')">
+                        Start a new save
+                    </button>
+                </div>
+            }
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -126,6 +153,10 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                 display: grid;
                 grid-template-columns: 1fr 1fr;
                 padding-top: var(--ui-space-4, 8px);
+            }
+
+            .choices.single {
+                grid-template-columns: 1fr;
             }
 
             /* A finger's 44 CSS px at every zoom (2.5.5). */

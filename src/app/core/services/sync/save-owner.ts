@@ -1,3 +1,4 @@
+import { SAVE_LIMITS } from '@singularity/pmd-contracts';
 import { slotScopedKey } from '../save-slots/save-slot-pointer';
 import type { LastSyncedStamp } from './last-synced';
 
@@ -59,23 +60,91 @@ function isAccountId(value: unknown): value is number {
     return typeof value === 'number' && Number.isSafeInteger(value);
 }
 
-/** The recorded owner, or null (never recorded, unreadable). */
-export function readSaveOwner(): number | null {
+/**
+ * The owner record as stored: `{ userId }`, and while a restore into the
+ * local database is under way, `restoringFor` beside it (`PendingRestore`).
+ * One key, so the owner moving to the restored account and the marker going
+ * away are one write (`writeSaveOwner`) and cannot come apart.
+ */
+interface OwnerRecord {
+    readonly userId: number | null;
+    readonly restoringFor?: number;
+}
+
+function readOwnerRecord(): OwnerRecord | null {
     try {
         const raw = storage()?.getItem(slotScopedKey(SAVE_OWNER_KEY));
         if (!raw) return null;
-        const parsed = JSON.parse(raw) as { userId?: unknown };
-        return isAccountId(parsed?.userId) ? parsed.userId : null;
+        const parsed = JSON.parse(raw) as { userId?: unknown; restoringFor?: unknown };
+        if (typeof parsed !== 'object' || parsed === null) return null;
+        return {
+            userId: isAccountId(parsed.userId) ? parsed.userId : null,
+            ...(isAccountId(parsed.restoringFor) ? { restoringFor: parsed.restoringFor } : {}),
+        };
     } catch {
         return null;
     }
 }
 
+/**
+ * The recorded owner, or null (never recorded, unreadable). While a restore
+ * is pending (`readPendingRestore`) this is the owner from BEFORE it began,
+ * and the local database is no longer known to be theirs: read the pending
+ * marker first.
+ */
+export function readSaveOwner(): number | null {
+    return readOwnerRecord()?.userId ?? null;
+}
+
+/** The save is `userId`'s. Also ends a pending restore: the same write. */
 export function writeSaveOwner(userId: number): void {
     try {
         storage()?.setItem(slotScopedKey(SAVE_OWNER_KEY), JSON.stringify({ userId }));
     } catch {
         /* storage full or disabled: the next reconcile records it again */
+    }
+}
+
+/**
+ * A restore into the local database began for `userId` and has not finished
+ * (review of #1392). `SaveService.importBlob` is not rollback-atomic, and the
+ * tab can close, crash or switch sessions while it runs, so until the owner
+ * moves to `userId` the database holds the old owner's save, the new one, or
+ * a mixture of both, and nobody can say which. `from` is the owner before it
+ * began (null for a save nobody had claimed), whose save was parked first.
+ *
+ * In that state the local database is never parked (it would overwrite the
+ * old owner's real parked copy with what may be another account's data) and
+ * never pushed: the next reconcile finishes the restore instead
+ * (`SyncService.resumeRestore`).
+ */
+export interface PendingRestore {
+    readonly userId: number;
+    readonly from: number | null;
+}
+
+export function readPendingRestore(): PendingRestore | null {
+    const record = readOwnerRecord();
+    if (record?.restoringFor === undefined) return null;
+    return { userId: record.restoringFor, from: record.userId };
+}
+
+/**
+ * Mark a restore for `userId` as begun, BEFORE its import, keeping `from` as
+ * the recorded owner beside it. True only when the marker reads back: the
+ * caller must not overwrite the database on the strength of a marker the
+ * browser refused (storage full).
+ */
+export function writeRestorePending(userId: number, from: number | null): boolean {
+    const store = storage();
+    if (!store) return false;
+    const key = slotScopedKey(SAVE_OWNER_KEY);
+    const raw = JSON.stringify({ userId: from, restoringFor: userId } satisfies OwnerRecord);
+    try {
+        store.setItem(key, raw);
+        return store.getItem(key) === raw;
+    } catch {
+        return false;
     }
 }
 
@@ -104,25 +173,42 @@ export function readParkedSave(userId: number): ParkedSave | null {
 }
 
 /**
+ * The longest parked save written, in characters of its stored JSON: what
+ * the cloud accepts as a whole save body (`SAVE_LIMITS.maxBodyBytes`). A
+ * save past it could never be pushed to its account anyway, and localStorage
+ * holds about 5M characters an origin, so one runaway save must not take the
+ * room every other parked save, the owner marker and the sync stamps need.
+ */
+export const PARKED_SAVE_MAX_CHARS = SAVE_LIMITS.maxBodyBytes;
+
+/**
  * Park a save. True only when it was written AND reads back identical (the
  * story browser's backup rule): a quota error must never be mistaken for a
- * save kept safe, because the caller is about to replace the original.
+ * save kept safe, because the caller is about to replace the original. A
+ * save over `PARKED_SAVE_MAX_CHARS` is refused before anything is written.
+ *
+ * A refused write leaves the copy that was there before (if any) as it was:
+ * it may be the only one of that account's save left on this device.
  */
 export function writeParkedSave(parked: ParkedSave): boolean {
     const store = storage();
     if (!store) return false;
     const key = parkedKey(parked.userId);
     const raw = JSON.stringify(parked);
+    if (raw.length > PARKED_SAVE_MAX_CHARS) return false;
+    let before: string | null = null;
     try {
+        before = store.getItem(key);
         store.setItem(key, raw);
         if (store.getItem(key) === raw) return true;
     } catch {
         /* fall through: nothing usable was written */
     }
     try {
-        store.removeItem(key);
+        if (before === null) store.removeItem(key);
+        else if (store.getItem(key) !== before) store.setItem(key, before);
     } catch {
-        /* nothing was written */
+        /* a failed setItem leaves the old value in place */
     }
     return false;
 }

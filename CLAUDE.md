@@ -699,6 +699,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     Another tab switching accounts is a new session here
     (`sessionChangedElsewhere$`, the last-user hint's `storage` event), and a
     PUT whose session moved while it was built is dropped before it is sent.
+    A restore into the local save (another account's cloud save, a parked
+    one coming back) is marked pending in the owner record BEFORE its
+    import, and the owner write after it clears the mark (review of #1392):
+    `importBlob` is not rollback-atomic, so a pending save is nobody's. It
+    is never parked or pushed, and the next reconcile redoes the restore.
+    A parked copy is never overwritten unless the owner key says the local
+    save is that account's.
     `sync.account-switch.spec.ts` pins all of it over the real session.
   - **Sign out is api-time's to confirm** (review of #1386): the player
     stays signed in until it answers, and a failed one is
