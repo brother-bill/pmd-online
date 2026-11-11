@@ -1417,7 +1417,7 @@ export class DungeonScene extends BaseScene {
         // menu, carried off by a leader switch) and a view that stayed pulled
         // out after the item went is the gate leaking.
         let pinchPrevDist = 0;
-        this.events.on('update', () => {
+        this.onFrame('update', () => {
             // …and the pin-back below would undo its framing every frame.
             if (this.bossFloor.bossScene) {
                 pinchPrevDist = 0;
@@ -1460,7 +1460,7 @@ export class DungeonScene extends BaseScene {
         this.setupEventHandlers();
 
         // Party presence sync + ghost reconciliation (throttled)
-        this.events.on('update', () => this.syncPartyPresence());
+        this.onFrame('update', () => this.syncPartyPresence());
 
         // Chat bubbles (doc 23 §2): over our own sprite and same-floor
         // ghosts. postupdate glue keeps them on the 160ms glide tweens;
@@ -1527,7 +1527,7 @@ export class DungeonScene extends BaseScene {
             else this.chatBubbles.show(speakerId, text);
             this.chatBubbles.updatePositions(bubbleAnchor);
         });
-        this.events.on('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
+        this.onFrame('postupdate', () => this.chatBubbles?.updatePositions(bubbleAnchor));
 
         // Co-op turn clock (owner report 2026-09-30): over whoever the round
         // is waiting on, once their turn has run past the grace. The same
@@ -1542,10 +1542,10 @@ export class DungeonScene extends BaseScene {
                 reducedMotion: true,
             }),
         );
-        this.events.on('postupdate', () => this.updateTurnClocks(bubbleAnchor));
+        this.onFrame('postupdate', () => this.updateTurnClocks(bubbleAnchor));
 
         // A1-5 graypatch room: cheap per-frame room-transition poll
-        this.events.on('update', () => {
+        this.onFrame('update', () => {
             if (this.graypatch && this.player) {
                 this.graypatch.update(this.player.currentGridPosition);
             }
@@ -1579,7 +1579,7 @@ export class DungeonScene extends BaseScene {
             reducedMotion,
             ensureTexture: spec => ensureWeatherTexture(this, spec, { sheets: this.sheetLoader }),
         });
-        this.events.on('update', (_time: number, delta: number) => {
+        this.onFrame('update', (_time: number, delta: number) => {
             const overlay = this.weatherOverlay;
             if (!overlay) return;
             const weather = this.dungeonTurnStore.currentWeather();
@@ -1591,10 +1591,10 @@ export class DungeonScene extends BaseScene {
         // scene is not an injection context. The mask redraws only when the
         // visible SET changed, so an undarkened floor pays two signal reads a
         // frame and a dark one pays one render-texture pass per step.
-        this.events.on('update', () => this.syncDarknessLayer());
+        this.onFrame('update', () => this.syncDarknessLayer());
 
         // A detour room's framing follows the zoom and the viewport.
-        this.events.on('update', () => {
+        this.onFrame('update', () => {
             this.frameDetourRoom();
             this.frameHudBar();
         });
@@ -6270,7 +6270,7 @@ export class DungeonScene extends BaseScene {
                 freeze();
                 return new Promise<boolean>(resolve => {
                     const finish = (result: boolean) => {
-                        this.events.off('update', check); signal.removeEventListener('abort', abort); resolve(result);
+                        stopChecking(); signal.removeEventListener('abort', abort); resolve(result);
                     };
                     const abort = () => finish(false);
                     const check = () => {
@@ -6282,7 +6282,7 @@ export class DungeonScene extends BaseScene {
                             if (releasePrompt) finish(true);
                         }
                     };
-                    this.events.on('update', check); signal.addEventListener('abort', abort, { once: true }); check();
+                    const stopChecking = this.onFrame('update', check); signal.addEventListener('abort', abort, { once: true }); check();
                 });
             },
             admit: () => {

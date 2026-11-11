@@ -1,6 +1,7 @@
 import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
 import a11yConfig from '../../eslint.angular-a11y.config.mjs';
 import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
+import noRawFrameListener from './eslint-rules/no-raw-frame-listener.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
 import noRawInteractive from './eslint-rules/no-raw-interactive.mjs';
@@ -10,6 +11,7 @@ import { allowance } from './eslint-rules/lib-allowlist.mjs';
 const pmd = {
     rules: {
         'no-global-phaser': noGlobalPhaser,
+        'no-raw-frame-listener': noRawFrameListener,
         'no-component-interaction-styles': interactionStyles,
         'focusable-has-ring': focusableHasRing,
         'no-raw-interactive': noRawInteractive,
@@ -53,6 +55,15 @@ config.push({
     files: ['**/*.ts'],
     plugins: { pmd },
     rules: { 'pmd/no-global-phaser': 'error' },
+});
+
+// A scene is reused across visits, so its frame listeners go through
+// `BaseScene.onFrame`, which removes them at shutdown (audit PMD-03).
+config.push({
+    files: ['src/app/core/scenes/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    plugins: { pmd },
+    rules: { 'pmd/no-raw-frame-listener': 'error' },
 });
 
 // The shared UI lib owns every control's focus, hover and selected state, so

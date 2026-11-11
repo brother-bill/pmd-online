@@ -251,8 +251,8 @@ export class GuildGroundsScene extends DistrictScene {
         if (this.worldArt.below) {
             const openings = new GuildOpeningLight(this, this.worldArt.below, GUILD_GROUNDS_OPENINGS, DISTRICT_DEPTHS.prop + 1);
             const tick = (): void => openings.update(this.facadeFrame().emissiveStrength);
-            this.events.on('postupdate', tick);
-            this.events.once('shutdown', () => { this.events.off('postupdate', tick); openings.destroy(); });
+            this.onFrame('postupdate', tick);
+            this.events.once('shutdown', () => openings.destroy());
             await openings.ready;
             if (!visit() || !this.scene.isActive()) return;
         }
@@ -499,8 +499,7 @@ export class GuildGroundsScene extends DistrictScene {
             this.cafe?.update(time);
             this.cafeStreet?.update(delta);
         };
-        this.events.on('update', tick);
-        this.events.once('shutdown', () => this.events.off('update', tick));
+        this.onFrame('update', tick);
     }
 
     /**
@@ -559,8 +558,7 @@ export class GuildGroundsScene extends DistrictScene {
         this.arena = arena;
         for (const rect of arena.layout.solids) this.addSolidRect(rect);
         const tick = (): void => this.arena?.update();
-        this.events.on('update', tick);
-        this.events.once('shutdown', () => this.events.off('update', tick));
+        this.onFrame('update', tick);
     }
 
     /**
@@ -625,8 +623,7 @@ export class GuildGroundsScene extends DistrictScene {
         // Same cadence and the same teardown as the walker's own y-sort: one
         // listener, released on shutdown rather than left on a dead scene.
         const sweep = (time: number): void => this.marquee?.update(time);
-        this.events.on('update', sweep);
-        this.events.once('shutdown', () => this.events.off('update', sweep));
+        this.onFrame('update', sweep);
     }
 
     // ─── set dressing: the map's own NPCs and decorations (doc 32 §2) ───

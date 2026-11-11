@@ -89,10 +89,10 @@ function stubScene(initial: ChatterConditions) {
         storyState: { revision: () => revision },
         townsfolkLooks: new Map<string, TownsfolkLook>(),
         interactables,
-        events: {
-            on: (_: string, fn: () => void) => handlers.push(fn),
-            once: () => undefined,
-            off: () => undefined,
+        // BaseScene's frame listener, reduced to the frames a test steps.
+        onFrame: (_: string, fn: () => void) => {
+            handlers.push(fn);
+            return () => undefined;
         },
         addInteractable(def: never, body: object) {
             interactables.add(def, body);
