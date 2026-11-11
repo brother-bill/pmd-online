@@ -345,8 +345,20 @@
                 <div class="toolbar">
                     <button type="button" libGameBtn variant="secondary" data-testid="story-dev-export-json" (click)="exportAs('json')">Export JSON</button>
                     <button type="button" libGameBtn variant="secondary" data-testid="story-dev-export-md" (click)="exportAs('md')">Export markdown</button>
-                    @if (exportText()) {
-                        <button type="button" libGameBtn variant="secondary" (click)="copyExport()">Copy</button>
+                    @if (exportText(); as text) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            data-testid="story-dev-export-copy"
+                            [libCopy]="text"
+                            libCopyMessage="Copied."
+                            libCopyFailedMessage="The clipboard refused; select the text below and copy it."
+                            #copy="libCopy">
+                            Copy
+                        </button>
+                        <!-- Not a live region: libCopy has already announced it. -->
+                        <span class="hint" data-testid="story-dev-export-copied">{{ copy.message() }}</span>
                     }
                 </div>
                 @if (exportText(); as text) {

@@ -23,6 +23,7 @@ import {
     STORY_BGM,
     THEME_BGM,
 } from '../../../config/music-registry';
+import { copyText } from '@singularity/ngx-ui';
 
 interface ManifestTrack {
     file: string;
@@ -391,7 +392,7 @@ export class DebugAssetMapComponent {
     }
 
     /** The whole mapping as one JSON doc — download + clipboard for the LLM. */
-    protected exportJson(): void {
+    protected async exportJson(): Promise<void> {
         const doc = {
             generatedAt: new Date().toISOString(),
             cdnBase: this.assets.getAssetUrl(''),
@@ -433,8 +434,11 @@ export class DebugAssetMapComponent {
         a.download = 'pmd-asset-map.json';
         a.click();
         URL.revokeObjectURL(a.href);
-        void navigator.clipboard?.writeText(json).catch(() => undefined);
-        this.status.set(`✔ exported ${this.items.length} items, ${this.tracks().length} tracks (downloaded + clipboard)`);
+        const copied = await copyText(json, document);
+        this.status.set(
+            `✔ exported ${this.items.length} items, ${this.tracks().length} tracks ` +
+                (copied ? '(downloaded + clipboard)' : '(downloaded; the clipboard refused)'),
+        );
     }
 
     private async loadManifest(): Promise<void> {

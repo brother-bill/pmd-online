@@ -19,7 +19,7 @@ import {
 } from '../../../../core/services/issue-report/issue-report.service';
 import { BALANCE } from '../../../config/balance.config';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 
 type Phase = 'editing' | 'sending' | FeedbackOutcome;
 
@@ -45,7 +45,7 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
     selector: 'app-issue-report-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent],
+    imports: [LibCopyDirective, LibGameButtonDirective, PmdDialogFrameComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.issueReport.title')" [title]="t('story.issueReport.title')">
             <div class="content">
@@ -72,10 +72,11 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
                     {{ t(key) }}
                 </p>
                 }
-                @if (copyState() === 'copied') {
-                <p class="status" role="status">{{ t('story.issueReport.copied') }}</p>
+                <!-- Not a live region: libCopy has already announced it. -->
+                @if (copier()?.message(); as copyMessage) {
+                <p class="status copy-status">{{ copyMessage }}</p>
                 }
-                @if (copyState() === 'manual' && reportText()) {
+                @if (manualCopy() && reportText()) {
                 <div class="fallback">
                     <label for="issue-report-text">{{ t('story.issueReport.fallbackLabel') }}</label>
                     <textarea
@@ -93,8 +94,18 @@ type Phase = 'editing' | 'sending' | FeedbackOutcome;
             </div>
 
             <div class="actions" pmdDialogFooter>
-                @if (failed()) {
-                <button #copyButton type="button" libGameBtn variant="secondary" class="copy-report" (click)="copyReport()">
+                <!-- No report text means prepare() failed: nothing to copy. -->
+                @if (failed() && reportText()) {
+                <button
+                    #copyButton
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="copy-report"
+                    [libCopy]="reportText()"
+                    [libCopyMessage]="t('story.issueReport.copied')"
+                    [libCopyFailedMessage]="t('story.issueReport.copyFailed')"
+                    (copyFailed)="manualCopy.set(true)">
                     {{ t('story.issueReport.copy') }}
                 </button>
                 }
@@ -201,7 +212,10 @@ export class IssueReportDialogComponent {
     protected readonly phase = signal<Phase>('editing');
     /** The report as it was sent (or tried), so a copy is the same one. */
     protected readonly report = signal<IssueReport | null>(null);
-    protected readonly copyState = signal<'idle' | 'copied' | 'manual'>('idle');
+    /** The clipboard refused: show the report in a box to select from. */
+    protected readonly manualCopy = signal(false);
+    /** Copy report, while a failed send offers it; it keeps what the last copy did. */
+    protected readonly copier = viewChild(LibCopyDirective);
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly copyButton = viewChild<ElementRef<HTMLButtonElement>>('copyButton');
@@ -240,7 +254,8 @@ export class IssueReportDialogComponent {
     protected async send(): Promise<void> {
         if (!this.canSend() || this.phase() === 'sending') return;
         this.phase.set('sending');
-        this.copyState.set('idle');
+        this.copier()?.reset();
+        this.manualCopy.set(false);
         let outcome: FeedbackOutcome = 'blocked';
         try {
             const report = await this.reports.prepare(this.message());
@@ -254,20 +269,6 @@ export class IssueReportDialogComponent {
         // Sent leaves no action of its own, so focus goes to the frame's X.
         if (outcome === 'sent') this.focusAfterRender(() => this.host.querySelector<HTMLElement>('[data-pmd-frame-close]'));
         else if (outcome === 'unavailable') this.focusAfterRender(() => this.copyButton()?.nativeElement);
-    }
-
-    /** The clipboard first; a box to select from when it refuses. */
-    protected async copyReport(): Promise<void> {
-        const report = this.report() ?? (await this.reports.prepare(this.message()));
-        this.report.set(report);
-        try {
-            const clipboard = globalThis.navigator?.clipboard;
-            if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable');
-            await clipboard.writeText(this.reports.text(report));
-            this.copyState.set('copied');
-        } catch {
-            this.copyState.set('manual');
-        }
     }
 
     private focusAfterRender(target: () => HTMLElement | null | undefined): void {

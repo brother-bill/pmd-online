@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
+import { DOCUMENT } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
@@ -23,7 +24,7 @@ import {
 import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
 import { PartyDiagnosticsPanelComponent } from './party-diagnostics-panel.component';
 import { openIssueReport } from '../issue-report-dialog/issue-report-dialog.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
 
 /**
  * Each connection state's full sentence and its glyph. Static keys so
@@ -449,6 +450,7 @@ export class PartyStatusDialogComponent {
     private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
     private readonly portraits = inject(PortraitLoaderService);
     private readonly eventLog = inject(MpEventLogService);
+    private readonly document = inject(DOCUMENT);
     /** Prefix for the row heading ids each `<li>` is labelled by. */
     protected readonly idBase = `party-status-${nextDialogId++}`;
     /** species → portrait URL; a missing one keeps the "?" placeholder. */
@@ -578,13 +580,12 @@ export class PartyStatusDialogComponent {
             const report = formatConnectionReport(diagnostics, members, (key, params) => this.t(key, params));
             this.reportText.set(report);
 
-            try {
-                const clipboard = globalThis.navigator?.clipboard;
-                if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable');
-                await clipboard.writeText(report);
+            // copyText, not libCopy: the text exists only once the press has
+            // collected it, and the directive copies what it holds AT the press.
+            if (await copyText(report, this.document)) {
                 this.reportText.set('');
                 this.reportStatus.set('copied');
-            } catch {
+            } else {
                 this.reportStatus.set('fallback');
             }
         } catch {

@@ -40,6 +40,7 @@ import {
     renderGraphNodeCount,
 } from '../../../lib/rendering/render-graph';
 import { DebugToolsService } from '../../../../core/services/debug-tools/debug-tools.service';
+import { copyText } from '@singularity/ngx-ui';
 
 /**
  * F3 debug menu (user request): one-click resets for story progression,
@@ -186,7 +187,7 @@ const GARDEN_KIT_CANS = 3;
                      capture as __pmdTestApi.renderGraph(), with repeated
                      siblings folded. Too long for a 240px panel, so it goes
                      to the console and the clipboard and the status line
-                     says how big it was. -->
+                     says how big it was, and whether the clipboard took it. -->
                 <div class="debug-section">Renderer</div>
                 <button type="button" class="debug-btn" (click)="dumpRenderGraph()">
                     Render graph (next frame → console)
@@ -442,10 +443,11 @@ export class DebugMenuComponent {
             const graph = await captureRenderGraph(game);
             const compact = compactRenderGraph(graph);
             console.info(`[Debug menu] render graph, one frame:\n${compact}`);
-            void navigator.clipboard?.writeText(compact).catch(() => undefined);
+            const copied = await copyText(compact, document);
             this.status.set(
                 `✔ Render graph: ${renderGraphNodeCount(graph)} nodes in ` +
-                    `${renderGraphNodeCount(compact)} lines — in the console (and clipboard)`,
+                    `${renderGraphNodeCount(compact)} lines — in the console` +
+                    (copied ? ' and on the clipboard' : ' (the clipboard refused)'),
             );
         } catch (error) {
             this.status.set(`✖ Render graph: ${error instanceof Error ? error.message : String(error)}`);

@@ -4525,6 +4525,7 @@
             "copy": "Copiar informe",
             "close": "Cerrar",
             "copied": "Informe copiado al portapapeles.",
+            "copyFailed": "No se pudo copiar automáticamente. Tu informe está abajo: selecciónalo y cópialo.",
             "fallbackLabel": "Tu informe (selecciónalo y cópialo)",
             "select": "Seleccionar todo",
             "status": {
@@ -6823,6 +6824,8 @@
             }
         },
         "rescue_code": {
+            "copied": "Copiado: pégalo a quien lo necesite.",
+            "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
                 "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú.",

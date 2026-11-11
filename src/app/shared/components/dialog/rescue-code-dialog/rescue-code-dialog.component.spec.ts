@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -126,6 +127,15 @@ const field = (host: HTMLElement) =>
     host.querySelector<HTMLInputElement>('#pmd-rescue-in')!;
 
 const status = (host: HTMLElement) => host.querySelector('#pmd-rescue-status')!.textContent ?? '';
+
+function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    return () => {
+        if (previous) Object.defineProperty(navigator, 'clipboard', previous);
+        else Reflect.deleteProperty(navigator, 'clipboard');
+    };
+}
 
 describe('typing a code', () => {
     it('offers every glyph of the alphabet on the pad, and nothing else', async () => {
@@ -389,6 +399,53 @@ describe('handing a code out', () => {
         // A label element, not a placeholder — the field has to have a name
         expect(host.querySelector('label[for="pmd-rescue-out"]')?.textContent).toBeTruthy();
         expect(host.querySelector('.handout button')?.textContent).toContain('Copy');
+    });
+
+    it('copies the grouped code, says so once, and shows it beside the field', async () => {
+        const written: string[] = [];
+        const restore = stubClipboard(async text => {
+            written.push(text);
+        });
+        try {
+            const { fixture, host } = await mount({
+                show: { code: SOS, title: 'Your team’s SOS code', body: 'Give this to anyone.' },
+            });
+            const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+            const line = host.querySelector('.handout .copy-status')!;
+            expect(line.textContent).toBe('');
+
+            host.querySelector<HTMLButtonElement>('.copy-handout')!.click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+
+            expect(written).toEqual([formatRescueCode(SOS)]);
+            expect(line.textContent).toBe(en('story.rescue_code.copied'));
+            // Announced through LiveAnnouncer, so the line is no live region of its own.
+            expect(line.hasAttribute('role')).toBe(false);
+            expect(line.hasAttribute('aria-live')).toBe(false);
+            expect(announce).toHaveBeenCalledExactlyOnceWith(en('story.rescue_code.copied'), 'polite');
+            // The entry status is the typed code's, not the copy's.
+            expect(status(host)).not.toContain(en('story.rescue_code.copied'));
+        } finally {
+            restore();
+        }
+    });
+
+    it('prints the code to copy by hand when the clipboard refuses', async () => {
+        const restore = stubClipboard(() => Promise.reject(new Error('denied')));
+        try {
+            const { fixture, host } = await mount({
+                show: { code: SOS, title: 'Your team’s SOS code', body: 'Give this to anyone.' },
+            });
+            host.querySelector<HTMLButtonElement>('.copy-handout')!.click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(host.querySelector('.handout .copy-status')!.textContent).toBe(
+                en('story.rescue_code.copy_failed', { code: formatRescueCode(SOS) }),
+            );
+        } finally {
+            restore();
+        }
     });
 
     it('shows nothing to hand out when there is nothing', async () => {

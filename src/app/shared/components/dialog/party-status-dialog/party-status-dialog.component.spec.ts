@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     PartySessionService,
@@ -804,13 +805,14 @@ describe('party status dialog — connection diagnostics', () => {
         expect(root.querySelector<HTMLButtonElement>('.copy-diagnostics')!.disabled).toBe(true);
     });
 
-    it('copies the exported attempts without the room identifier', async () => {
+    it('copies the exported attempts without the room identifier, and says so once', async () => {
         const session = new FakeSession();
         session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt(), currentAttempt()]));
         const writeText = vi.fn(async (_text: string) => undefined);
         const restoreClipboard = stubClipboard(writeText);
         try {
             const { fixture, root } = await openDiagnostics(session);
+            const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
             root.querySelector<HTMLButtonElement>('.copy-diagnostics')!.click();
             await flushCopyTasks();
             fixture.detectChanges();
@@ -819,7 +821,12 @@ describe('party status dialog — connection diagnostics', () => {
             for (const secret of [ROOM_ID, 'QK7PW3', 'relay.example.test', 'SECRET', 'Ash']) {
                 expect(copied).not.toContain(secret);
             }
-            expect(root.querySelector('[role="status"].copy-status')?.textContent).toContain('Diagnostics copied');
+            const line = root.querySelector('.copy-status')!;
+            expect(line.textContent).toContain('Diagnostics copied');
+            // Announced through LiveAnnouncer, so the line is not a live region of its own.
+            expect(line.hasAttribute('role')).toBe(false);
+            expect(line.hasAttribute('aria-live')).toBe(false);
+            expect(announce).toHaveBeenCalledExactlyOnceWith(line.textContent!.trim(), 'polite');
             expect(root.querySelector('#party-diagnostics-text')).toBeNull();
         } finally {
             restoreClipboard();
@@ -842,7 +849,9 @@ describe('party status dialog — connection diagnostics', () => {
             expect(root.querySelector('label[for="party-diagnostics-text"]')?.textContent).toContain(
                 'Diagnostics text (no room identifier)',
             );
-            expect(root.querySelector('[role="alert"].copy-status')?.textContent).toContain('Clipboard access failed');
+            const line = root.querySelector('.copy-status')!;
+            expect(line.textContent).toContain('Clipboard access failed');
+            expect(line.hasAttribute('role')).toBe(false);
             expect(JSON.parse(field.value).attempts[0].failure).toBe('pairing');
             expect(field.value).not.toContain(ROOM_ID);
             expect(root.querySelector('.select-diagnostics')).not.toBeNull();

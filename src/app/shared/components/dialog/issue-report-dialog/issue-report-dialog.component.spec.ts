@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { FeedbackOutcome } from '../../../../core/services/crash-report/crash-report.service';
 import {
@@ -159,13 +160,18 @@ describe('issue report dialog', () => {
             expect(root.textContent).not.toContain('Report sent');
             expect(button('send-report')!.textContent).toContain('Try again');
 
+            const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
             button('copy-report')!.click();
             await settle();
             fixture.detectChanges();
             // The same report that was tried, not a fresh one.
             expect(reports.prepare).toHaveBeenCalledOnce();
             expect(writeText).toHaveBeenCalledWith('REPORT:Desync on B2F');
-            expect(root.textContent).toContain('Report copied');
+            const line = root.querySelector('.copy-status')!;
+            expect(line.textContent).toContain('Report copied');
+            // Announced through LiveAnnouncer, so the line is no live region of its own.
+            expect(line.hasAttribute('role')).toBe(false);
+            expect(announce).toHaveBeenCalledExactlyOnceWith(line.textContent!.trim(), 'polite');
         } finally {
             restore();
         }
@@ -189,6 +195,7 @@ describe('issue report dialog', () => {
             fixture.detectChanges();
             const fallback = root.querySelector<HTMLTextAreaElement>('textarea#issue-report-text')!;
             expect(fallback.readOnly).toBe(true);
+            expect(root.querySelector('.copy-status')?.textContent).toContain("Couldn't copy automatically");
             expect(fallback.value).toBe('REPORT:');
             expect(root.querySelector('label[for="issue-report-text"]')).not.toBeNull();
 
