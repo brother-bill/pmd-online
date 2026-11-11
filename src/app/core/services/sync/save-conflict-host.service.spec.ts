@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 import { DialogService } from '../dialog/dialog.service';
 import { SyncService } from './sync.service';
-import type { SaveConflict } from './sync.service';
+import type { ForeignSaveOffer, SaveConflict } from './sync.service';
 import { SaveConflictHostService } from './save-conflict-host.service';
 
 /**
@@ -13,16 +13,29 @@ import { SaveConflictHostService } from './save-conflict-host.service';
  */
 
 const CONFLICT = { server: {}, local: {} } as unknown as SaveConflict;
+const FOREIGN = { local: {}, kept: true } as unknown as ForeignSaveOffer;
 
 describe('SaveConflictHostService', () => {
     let conflict: ReturnType<typeof signal<SaveConflict | null>>;
+    let foreign: ReturnType<typeof signal<ForeignSaveOffer | null>>;
     let closed: Subject<unknown>;
     let opened: number;
     let keptServer: number;
     let keptLocal: number;
+    let adopted: number;
+    let startedNew: number;
+    /** The data each dialog was opened with, in order. */
+    let shown: unknown[];
+    /** Dialogs the host closed itself, without an answer. */
+    let withdrawn: number;
 
     function make(): SaveConflictHostService {
         conflict = signal<SaveConflict | null>(null);
+        foreign = signal<ForeignSaveOffer | null>(null);
+        adopted = 0;
+        startedNew = 0;
+        shown = [];
+        withdrawn = 0;
         closed = new Subject<unknown>();
         opened = 0;
         keptServer = 0;
@@ -44,14 +57,34 @@ describe('SaveConflictHostService', () => {
                             conflict.set(null);
                             return Promise.resolve(true);
                         },
+                        foreignSave: foreign,
+                        adoptForeignSave: () => {
+                            adopted += 1;
+                            foreign.set(null);
+                            return Promise.resolve(true);
+                        },
+                        startNewSave: () => {
+                            startedNew += 1;
+                            foreign.set(null);
+                            return Promise.resolve(true);
+                        },
                     },
                 },
                 {
                     provide: DialogService,
                     useValue: {
-                        open: () => {
+                        open: (_component: unknown, config: { data: unknown }) => {
                             opened += 1;
-                            return { closed };
+                            shown.push(config.data);
+                            const mine = closed;
+                            return {
+                                closed: mine,
+                                close: (value?: unknown) => {
+                                    withdrawn += 1;
+                                    mine.next(value);
+                                    mine.complete();
+                                },
+                            };
                         },
                     },
                 },
@@ -81,8 +114,7 @@ describe('SaveConflictHostService', () => {
         TestBed.tick();
 
         closed.next('local');
-        await Promise.resolve();
-        expect(keptLocal).toBe(1);
+        await vi.waitFor(() => expect(keptLocal).toBe(1));
         expect(keptServer).toBe(0);
     });
 
@@ -93,8 +125,7 @@ describe('SaveConflictHostService', () => {
         TestBed.tick();
 
         closed.next('server');
-        await Promise.resolve();
-        expect(keptServer).toBe(1);
+        await vi.waitFor(() => expect(keptServer).toBe(1));
     });
 
     it('never stacks a second prompt on the same unanswered offer', async () => {
@@ -108,5 +139,44 @@ describe('SaveConflictHostService', () => {
         TestBed.tick();
 
         expect(opened).toBe(1);
+    });
+
+    it('asks about another account\'s save, and routes each answer to its action', async () => {
+        const host = make();
+        host.installHost();
+        foreign.set(FOREIGN);
+        TestBed.tick();
+        expect(shown).toEqual([FOREIGN]);
+
+        closed.next('adopt');
+        await vi.waitFor(() => expect(adopted).toBe(1));
+        expect(startedNew).toBe(0);
+
+        closed = new Subject<unknown>();
+        foreign.set({ ...FOREIGN });
+        TestBed.tick();
+        closed.next('new');
+        await vi.waitFor(() => expect(startedNew).toBe(1));
+    });
+
+    it('closes an offer the service withdrew, unanswered, and asks the one raised after it', async () => {
+        const host = make();
+        host.installHost();
+        conflict.set(CONFLICT);
+        TestBed.tick();
+        expect(opened).toBe(1);
+
+        // Another tab signed in to a different account: the offer was about
+        // the previous account's saves, and the new session's pass raised
+        // its own question.
+        closed = new Subject<unknown>();
+        conflict.set(null);
+        foreign.set(FOREIGN);
+        TestBed.tick();
+
+        await vi.waitFor(() => expect(opened).toBe(2));
+        expect(withdrawn, 'the withdrawn dialog was closed').toBe(1);
+        expect(keptServer + keptLocal, 'nothing answered the withdrawn offer').toBe(0);
+        expect(shown[1]).toBe(FOREIGN);
     });
 });

@@ -42,7 +42,10 @@
         "saveRestored": "¡Partida de la nube restaurada en este dispositivo!",
         "saveUpToDate": "La partida en la nube ya está actualizada.",
         "saveConflict": "Hay dos partidas entre las que elegir; consulta el aviso.",
-        "syncOffline": "Sesión iniciada; la sincronización se reintentará cuando haya conexión."
+        "syncOffline": "Sesión iniciada; la sincronización se reintentará cuando haya conexión.",
+        "signingOut": "Cerrando sesión…",
+        "signOutFailed": "No se pudo cerrar la sesión: no se puede contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Pulsa Cerrar sesión para volver a intentarlo.",
+        "saveOtherAccount": "La partida de este dispositivo es de otra cuenta; consulta el aviso."
     },
     "service_availability": {
         "offline_title": "No tienes conexión",
@@ -4453,7 +4456,10 @@
                 "unreachable": "Sesión iniciada, pero ahora mismo no se puede contactar con el servidor de cuentas. Tu progreso sigue guardado en este dispositivo.",
                 "signIn": "Iniciar sesión",
                 "signOutTitle": "¿Cerrar sesión?",
-                "signOutBody": "Tu progreso se queda en este dispositivo, pero no se guardará en la nube hasta que vuelvas a iniciar sesión."
+                "signOutBody": "Tu progreso se queda en este dispositivo, pero no se guardará en la nube hasta que vuelvas a iniciar sesión.",
+                "signingOut": "Cerrando sesión…",
+                "signOutFailed": "No se pudo contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Vuelve a intentarlo para cerrar la sesión.",
+                "retrySignOut": "Reintentar"
             },
             "interface": {
                 "title": "Interfaz",
@@ -10040,7 +10046,10 @@
             "startedOver": "El equipo de soporte del Gremio ha reiniciado tu partida, así que este dispositivo ha empezado de nuevo.",
             "minecraftDroppedOne": "{{species}} se fue a Minecraft desde otro dispositivo, así que ha salido de este equipo.",
             "minecraftDroppedMany": "{{count}} Pokémon se fueron a Minecraft desde otro dispositivo, así que han salido de este equipo.",
-            "tooLarge": "Tu partida ha crecido demasiado para guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe para hacerle sitio."
+            "tooLarge": "Tu partida ha crecido demasiado para guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe para hacerle sitio.",
+            "unreadable": "Esta versión del juego no puede leer tu partida en la nube, así que este dispositivo ha dejado de guardarla en la nube. Tu progreso está a salvo en este dispositivo y el Gremio ya lo sabe.",
+            "otherAccount": "Has iniciado sesión con otra cuenta, así que este dispositivo usa ahora la partida en la nube de esa cuenta. La partida de la otra cuenta se guarda en este dispositivo para cuando vuelva a iniciar sesión.",
+            "unparked": "¡Bienvenido de nuevo! Este dispositivo guardó tu partida mientras otra cuenta lo usaba, y ya la tienes de vuelta."
         }
     },
     "minecraftLink": {

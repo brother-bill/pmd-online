@@ -42,7 +42,10 @@
         "saveRestored": "Cloud save restored to this device!",
         "saveUpToDate": "Cloud save is already up to date.",
         "saveConflict": "Two saves to choose between: see the prompt.",
-        "syncOffline": "Signed in. Cloud sync will retry when reachable."
+        "syncOffline": "Signed in. Cloud sync will retry when reachable.",
+        "signingOut": "Signing out…",
+        "signOutFailed": "Couldn't sign out: the account server can't be reached, so this device is still signed in. Press Sign out to try again.",
+        "saveOtherAccount": "This device's save is from another account: see the prompt."
     },
     "service_availability": {
         "offline_title": "You are offline",
@@ -6142,7 +6145,10 @@
                 "unreachable": "Signed in, but the account server can't be reached right now. Your progress is still saved on this device.",
                 "signIn": "Sign in",
                 "signOutTitle": "Sign out?",
-                "signOutBody": "Your progress stays on this device, but it won't back up to the cloud until you sign in again."
+                "signOutBody": "Your progress stays on this device, but it won't back up to the cloud until you sign in again.",
+                "signingOut": "Signing out…",
+                "signOutFailed": "Couldn't reach the account server, so this device is still signed in. Try again to sign out.",
+                "retrySignOut": "Try again"
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
@@ -15019,7 +15025,10 @@
             "startedOver": "The Guild's support team reset your save, so this device has started over.",
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
             "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
-            "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room."
+            "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
+            "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
+            "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
+            "unparked": "Welcome back! This device kept your save while another account used it, and it is back now."
         }
     },
     "minecraftLink": {

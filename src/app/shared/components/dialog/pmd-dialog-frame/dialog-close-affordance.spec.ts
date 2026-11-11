@@ -68,6 +68,10 @@ const NO_X_FRAMES: Record<string, { component: string; openedIn: string }> = {
         component: 'SaveConflictDialogComponent',
         openedIn: 'src/app/core/services/sync/save-conflict-host.service.ts',
     },
+    'src/app/shared/components/dialog/foreign-save-dialog/foreign-save-dialog.component.ts': {
+        component: 'ForeignSaveDialogComponent',
+        openedIn: 'src/app/core/services/sync/save-conflict-host.service.ts',
+    },
 };
 
 /** Every non-spec component source (and template file) under src/app. */

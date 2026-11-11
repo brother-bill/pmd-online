@@ -93,11 +93,36 @@ describe('Settings → Account section over the cookie session', () => {
 
         action().focus();
         action().click();
-        await vi.waitFor(() => expect(text(status())).toBe(english('story.settings.account.signedOut')));
+        // Signed in until api-time has cleared the cookies.
+        await vi.waitFor(() => expect(text(status())).toBe(english('story.settings.account.signingOut')));
         expect(dialogs.confirm).toHaveBeenCalledOnce();
+        (await take('/api/auth/logout')).flush(null);
+        await vi.waitFor(() => expect(text(status())).toBe(english('story.settings.account.signedOut')));
         expect(text(action())).toBe(english('story.settings.account.signIn'));
         expect(document.activeElement, 'focus stays on the one button').toBe(action());
+    });
+
+    it('a sign-out api-time never heard: still signed in, said out loud, and Try again finishes it', async () => {
+        localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: 7 }));
+        render();
+        (await take('/api/auth/current-user')).flush(CURRENT_USER);
+        await vi.waitFor(() => expect(text(status())).toBe(english('authSignIn.signedInAs', { email: 'owner@example.com' })));
+
+        action().focus();
+        action().click();
+        (await take('/api/auth/logout')).error(new ProgressEvent('error'));
+        await vi.waitFor(() => expect(text(status())).toBe(english('story.settings.account.signOutFailed')));
+        expect(status().getAttribute('role')).toBe('status');
+        expect(text(action())).toBe(english('story.settings.account.retrySignOut'));
+        expect(document.activeElement, 'focus stays on the one button').toBe(action());
+        // The session is still the cookies' and the hint is still there: a reload signs back in.
+        expect(localStorage.getItem(LAST_USER_HINT_KEY)).toBe('{"id":7}');
+
+        action().click();
+        expect(dialogs.confirm, 'the retry does not ask again').toHaveBeenCalledOnce();
         (await take('/api/auth/logout')).flush(null);
+        await vi.waitFor(() => expect(text(status())).toBe(english('story.settings.account.signedOut')));
+        expect(localStorage.getItem(LAST_USER_HINT_KEY)).toBeNull();
     });
 
     it('offline at boot: still signed in, the account unreachable, Sign out still offered', async () => {
@@ -114,8 +139,9 @@ describe('Settings → Account section over the cookie session', () => {
         await vi.waitFor(() => expect(text(status())).toBe(english('story.settings.account.signedOut')));
         expect(text(action())).toBe(english('story.settings.account.signIn'));
         (await take('/api/auth/logout')).flush(null);
+        // No hint, so the one 401 is the answer: no refresh behind it.
         refused(await take('/api/auth/current-user'));
-        refused(await take('/api/auth/refresh'));
+        http.expectNone('/api/auth/refresh');
         await vi.waitFor(() => expect(text(status())).toBe(english('story.settings.account.signedOut')));
         action().click();
         expect(dialogs.open).toHaveBeenCalledOnce();

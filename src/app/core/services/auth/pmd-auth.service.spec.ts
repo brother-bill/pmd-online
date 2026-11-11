@@ -7,8 +7,10 @@ import type { TestRequest } from '@angular/common/http/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthProviderName as GeneratedProvider } from '@singularity/contracts/angular';
 import { AUTH_BROWSER_REDIRECT, authInterceptor } from '@singularity/ngx-auth';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from './pmd-auth.service';
 import { providePmdAuth } from './pmd-auth.providers';
+import { GOOGLE_REDIRECT_PENDING_KEY } from './browser-auth-callback';
 
 /**
  * pmd-online's account session is ngx-auth's cookie session (owner,
@@ -22,7 +24,11 @@ import { providePmdAuth } from './pmd-auth.providers';
  *   returning player stays signed in on the last-known-user hint, and no
  *   account-bound local state is touched.
  * - A Google id-token sign-in is confirmed by restoring the session from
- *   the cookies it set.
+ *   the cookies it set, and one that set none says so.
+ * - Sign out is api-time's to confirm: until it has, the player is still
+ *   signed in, and a failed one says so (`logoutState`) and can be retried.
+ * - `sessionReady` waits for the first restore's answer, hint or no hint,
+ *   and a sign-out landing mid-restore still settles it.
  *
  * And from before the port, still true (playtest 2026-09-12): a returning
  * player is signed in BEFORE the profile resolves, not only after. A spec
@@ -98,12 +104,15 @@ const unreachable = (req: TestRequest) => req.error(new ProgressEvent('error'));
 const refused = (req: TestRequest) => req.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
 /**
- * The server saying nobody is signed in: current-user refused, and so is
- * the one refresh `authInterceptor` answers that with.
+ * The server saying nobody is signed in: current-user refused, and, for a
+ * device with a last-user hint, so is the one refresh `authInterceptor`
+ * answers that with. A device with no hint asks once (no refresh: a guest's
+ * boot is one 401, not two).
  */
-async function nobody(booted: Booted): Promise<void> {
+async function nobody(booted: Booted, hinted = false): Promise<void> {
     refused(await booted.take(CURRENT_USER_URL));
-    refused(await booted.take('/api/auth/refresh'));
+    if (hinted) refused(await booted.take('/api/auth/refresh'));
+    else booted.http.expectNone('/api/auth/refresh');
 }
 
 /** A signed-in session: a returning player whose restore the server answered. */
@@ -180,6 +189,22 @@ describe('PmdAuthService — the one-time sign-out of the bearer build', () => {
         expect(localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY)).toBeNull();
     });
 
+    it('bounds that logout: an api-time that never answers it does not hold the restore', async () => {
+        vi.useFakeTimers();
+        try {
+            current = boot({ legacy: true });
+            const logout = await current.take('/api/auth/logout');
+            current.http.expectNone(CURRENT_USER_URL);
+            vi.advanceTimersByTime(BALANCE.legacyLogoutTimeoutMs);
+            await vi.waitFor(() => expect(logout.cancelled).toBe(true));
+            await nobody(current);
+            await current.auth.sessionReady;
+            expect(current.auth.status()).toBe('signed-out');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('happens once: the next load restores the cookie session as usual', async () => {
         current = boot({ legacy: true });
         (await current.take('/api/auth/logout')).flush(null);
@@ -247,25 +272,96 @@ describe('PmdAuthService — what "signed in" means', () => {
     it('signs out when the server says nobody is signed in — the "until" is real', async () => {
         current = boot({ hint: 7 });
         expect(current.auth.isSignedIn()).toBe(true);
-        await nobody(current);
+        await nobody(current, true);
         await current.auth.sessionReady;
         expect(current.auth.isSignedIn()).toBe(false);
         expect(localStorage.getItem(LAST_USER_HINT_KEY)).toBeNull();
     });
 
-    it('a device that remembers no account is signed out, and sessionReady does not wait', async () => {
+    it('a device that remembers no account is signed out, asks once, and sessionReady waits for the answer', async () => {
         current = boot();
         expect(current.auth.isSignedIn()).toBe(false);
+        let ready = false;
+        void current.auth.sessionReady.then(() => (ready = true));
+        const restore = await current.take(CURRENT_USER_URL);
+        await Promise.resolve();
+        expect(ready, 'a cookie session may still be behind it').toBe(false);
+        refused(restore);
         await current.auth.sessionReady;
-        await nobody(current);
+        // One 401 and nothing else: no refresh to prove what the 401 said.
+        current.http.expectNone('/api/auth/refresh');
         expect(current.auth.isSignedIn()).toBe(false);
     });
 
-    it('a cookie session the device had no hint for is still found', async () => {
+    it('a cookie session the device had no hint for is found BEFORE sessionReady resolves', async () => {
         current = boot();
+        const started = vi.fn();
+        current.auth.sessionStarted$.subscribe(started);
+        let signedInWhenReady: boolean | undefined;
+        void current.auth.sessionReady.then(() => (signedInWhenReady = current?.auth.isSignedIn()));
         (await current.take(CURRENT_USER_URL)).flush(CURRENT_USER);
-        await vi.waitFor(() => expect(current?.auth.isSignedIn()).toBe(true));
+        await current.auth.sessionReady;
+        expect(signedInWhenReady, 'what save sync reads when it decides to reconcile').toBe(true);
         expect(current.auth.user()).toEqual(USER);
+        expect(started).toHaveBeenCalledOnce();
+    });
+
+    it('announces each new account session, and not a renewal of the same one', async () => {
+        current = boot({ hint: 7 });
+        const started = vi.fn();
+        current.auth.sessionStarted$.subscribe(started);
+        (await current.take(CURRENT_USER_URL)).flush(CURRENT_USER);
+        await current.auth.sessionReady;
+        expect(started).toHaveBeenCalledTimes(1);
+
+        const renewing = current.auth.renewSession();
+        (await current.take('/api/auth/refresh')).flush({});
+        await renewing;
+        expect(started).toHaveBeenCalledTimes(1);
+
+        // Signed out, then the same account again: a new session.
+        current.auth.signOut();
+        (await current.take('/api/auth/logout')).flush(null);
+        const handling = current.auth.handleAuthFlowResult('signed_in');
+        (await current.take(CURRENT_USER_URL)).flush(CURRENT_USER);
+        await handling;
+        expect(started).toHaveBeenCalledTimes(2);
+    });
+
+    it('another tab changing the account is announced at once, and the session is asked again', async () => {
+        current = await signedIn();
+        const elsewhere = vi.fn();
+        const started = vi.fn();
+        current.auth.sessionChangedElsewhere$.subscribe(elsewhere);
+        current.auth.sessionStarted$.subscribe(started);
+        const otherTab = (id: number | null) => {
+            if (id === null) localStorage.removeItem(LAST_USER_HINT_KEY);
+            else localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id }));
+            window.dispatchEvent(new StorageEvent('storage', { key: LAST_USER_HINT_KEY, storageArea: localStorage }));
+        };
+
+        // The same account restored there: nothing to do here.
+        otherTab(7);
+        expect(elsewhere).not.toHaveBeenCalled();
+        current.http.expectNone(CURRENT_USER_URL);
+
+        // Signed in to another account there: announced before the answer.
+        otherTab(8);
+        expect(elsewhere).toHaveBeenCalledTimes(1);
+        expect(current.auth.status()).toBe('restoring');
+        let settled = false;
+        void current.auth.whenSettled().then(() => (settled = true));
+        (await current.take(CURRENT_USER_URL)).flush({ ...CURRENT_USER, id: 8, email: 'other@example.com' });
+        await vi.waitFor(() => expect(settled).toBe(true));
+        expect(current.auth.user()?.id).toBe(8);
+        expect(started).toHaveBeenCalledTimes(1);
+
+        // Signed out there: this page asks (its refresh refused too, the
+        // cookies being gone), and is signed out as well.
+        otherTab(null);
+        expect(elsewhere).toHaveBeenCalledTimes(2);
+        await nobody(current, true);
+        await vi.waitFor(() => expect(current?.auth.isSignedIn()).toBe(false));
     });
 
     it('never builds the session in a spec that does not start it', () => {
@@ -315,28 +411,65 @@ describe('PmdAuthService — renewing and ending the session', () => {
         expect(await unlinking).toBe('unlinked');
     });
 
-    it('signOut takes effect at once, clears the hint and the cookies, and moves accountVersion', async () => {
+    it('signOut moves accountVersion at once, and signs out, clearing the hint, when api-time confirms', async () => {
         current = await signedIn();
         const { auth } = current;
         const observed = computed(() => auth.accountVersion);
         const before = observed();
         auth.signOut();
+        expect(observed()).toBe(before + 1);
+        expect(auth.logoutState()).toBe('signing-out');
+        // The cookies are still set until api-time answers.
+        expect(auth.isSignedIn()).toBe(true);
+
+        (await current.take('/api/auth/logout')).flush(null);
+        expect(auth.logoutState()).toBe('idle');
+        expect(auth.status()).toBe('signed-out');
         expect(auth.isSignedIn()).toBe(false);
         expect(auth.user()).toBeNull();
         expect(auth.identities()).toBeNull();
         expect(auth.twitchLink()).toBeNull();
-        expect(observed()).toBe(before + 1);
         expect(localStorage.getItem(LAST_USER_HINT_KEY)).toBeNull();
-        (await current.take('/api/auth/logout')).flush(null);
-        expect(auth.status()).toBe('signed-out');
     });
 
-    it('signOut offline still signs out on this page', async () => {
-        current = await signedIn();
-        current.auth.signOut();
-        unreachable(await current.take('/api/auth/logout'));
-        expect(current.auth.isSignedIn()).toBe(false);
-        expect(current.auth.status()).toBe('signed-out');
+    for (const [what, fail] of [
+        ['offline', unreachable],
+        ['a 503', (req: TestRequest) => req.flush('down', { status: 503, statusText: 'Service Unavailable' })],
+    ] as const) {
+        it(`a sign-out api-time never confirmed (${what}) leaves the player signed in, says so, and can be retried`, async () => {
+            current = await signedIn();
+            const { auth } = current;
+            auth.signOut();
+            fail(await current.take('/api/auth/logout'));
+            // A reload would sign them straight back in, so the screen must not say otherwise.
+            expect(auth.logoutState()).toBe('failed');
+            expect(auth.isSignedIn()).toBe(true);
+            expect(auth.user()).toEqual(USER);
+            expect(localStorage.getItem(LAST_USER_HINT_KEY)).toBe('{"id":7}');
+
+            auth.signOut();
+            expect(auth.logoutState()).toBe('signing-out');
+            (await current.take('/api/auth/logout')).flush(null);
+            expect(auth.logoutState()).toBe('idle');
+            expect(auth.isSignedIn()).toBe(false);
+        });
+    }
+
+    it('a sign-out that lands while a restore is in flight settles sessionReady and every waiter', async () => {
+        current = boot({ hint: 7 });
+        const { auth } = current;
+        let ready = false;
+        void auth.sessionReady.then(() => (ready = true));
+        const restore = await current.take(CURRENT_USER_URL);
+        const handling = auth.handleAuthFlowResult('signed_in');
+        expect(auth.flowBusy()).toBe(true);
+        auth.signOut();
+        (await current.take('/api/auth/logout')).flush(null);
+        await handling;
+        expect(restore.cancelled, 'the boot restore was superseded').toBe(true);
+        expect(ready, 'sessionReady').toBe(true);
+        expect(auth.flowBusy(), 'flowBusy is released').toBe(false);
+        expect(auth.isSignedIn()).toBe(false);
     });
 });
 
@@ -381,13 +514,31 @@ describe('PmdAuthService — Google id-token sign-in', () => {
         const signIn = await current.take('/api/auth/google/id-token');
         auth.signOut();
         expect(observed()).toBe(original + 2);
+        (await current.take('/api/auth/logout')).flush(null);
         signIn.flush({ authResult: 'linked' });
-        (await current.take(CURRENT_USER_URL)).flush(CURRENT_USER);
-        // A sign-out after the credential owns the session: nobody is announced.
-        await vi.waitFor(() => expect(auth.flowResult()).toBeNull());
+        // A sign-out after the credential owns the session: nobody is
+        // announced, and the restore the store no longer owns is not run.
+        await Promise.resolve();
+        current.http.expectNone(CURRENT_USER_URL);
+        expect(auth.flowResult()).toBeNull();
         expect(auth.isSignedIn()).toBe(false);
         expect(auth.user()).toBeNull();
-        (await current.take('/api/auth/logout')).flush(null);
+    });
+
+    it('says so when api-time answered yes and set no session cookie', async () => {
+        current = boot();
+        await nobody(current);
+        const { auth } = current;
+        const onSignedIn = vi.fn();
+        auth.onSignedIn = onSignedIn;
+        const credential = await renderGsi(auth);
+        credential('gis-id-token');
+        (await current.take('/api/auth/google/id-token')).flush({ accessToken: 'x', refreshToken: 'y' });
+        // The restore finds no cookie behind the 200.
+        await nobody(current);
+        await vi.waitFor(() => expect(auth.flowResult()).toBe('provider_unavailable'));
+        expect(auth.isSignedIn()).toBe(false);
+        expect(onSignedIn).not.toHaveBeenCalled();
     });
 
     it('hands a refused email collision to the pending-confirmation flow', async () => {
@@ -482,6 +633,9 @@ describe('PmdAuthService — browser-redirect flows through the cookie session',
         expect(current.redirect).not.toHaveBeenCalled();
         current.auth.continuePendingLink('google');
         expect(new URL(current.redirect.mock.calls[0][0] as string, window.location.origin).pathname).toBe('/api/auth/google');
+        // Google's plain success comes back with no ?auth=: the tab remembers it left.
+        expect(sessionStorage.getItem(GOOGLE_REDIRECT_PENDING_KEY)).toBe('1');
+        sessionStorage.clear();
 
         const cancelling = current.auth.cancelPendingLink();
         const cancel = await current.take(r => r.url === '/api/auth/link/pending' && r.method === 'DELETE');
@@ -535,10 +689,10 @@ describe('PmdAuthService — identities', () => {
         const action = current.auth.unlinkProvider('twitch');
         const request = await current.take('/api/auth/identities/twitch');
         current.auth.signOut();
+        (await current.take('/api/auth/logout')).flush(null);
         request.flush({ ...CURRENT_USER, identities: [GOOGLE_IDENTITY] });
         expect(await action).toBe('stale');
         expect(current.auth.identities()).toBeNull();
         expect(current.auth.user()).toBeNull();
-        (await current.take('/api/auth/logout')).flush(null);
     });
 });

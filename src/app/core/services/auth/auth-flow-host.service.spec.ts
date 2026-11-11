@@ -65,3 +65,47 @@ it('joins duplicate navigation and reconciles after dialog dismissal once the co
     expect(open).toHaveBeenCalledOnce(); expect(resolveOnLogin).not.toHaveBeenCalled();
     finish(); await vi.waitFor(() => expect(resolveOnLogin).toHaveBeenCalledOnce());
 });
+
+it('a bare return from Google sign-in checks the session, and treats a signed-in one as signed_in', async () => {
+    const callbacks = await import('./browser-auth-callback');
+    TestBed.resetTestingModule();
+    const serializer = new DefaultUrlSerializer();
+    const handled = vi.fn(async () => undefined);
+    const open = vi.fn();
+    let signedIn = true;
+    const auth = { handleAuthFlowResult: handled, flowResult: () => 'signed_in', isSignedIn: () => signedIn,
+        onSignedIn: () => undefined, sessionReady: Promise.resolve() };
+    const configure = () => TestBed.configureTestingModule({ providers: [
+        { provide: Router, useValue: { events: new Subject(), parseUrl: serializer.parse.bind(serializer), navigateByUrl: vi.fn() } },
+        { provide: PmdAuthService, useValue: auth },
+        { provide: DialogService, useValue: { open } },
+        { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+    ] });
+
+    // The page left for Google, and api-time's plain success came back bare.
+    callbacks.markGoogleRedirect();
+    window.history.replaceState({}, '', '/wiki?keep=yes');
+    callbacks.captureBrowserAuthCallback();
+    expect(sessionStorage.getItem(callbacks.GOOGLE_REDIRECT_PENDING_KEY), 'the mark is spent').toBeNull();
+    configure();
+    TestBed.inject(AuthFlowHostService).installHost();
+    await vi.waitFor(() => expect(handled).toHaveBeenCalledExactlyOnceWith('signed_in'), { timeout: 10000 });
+    expect(open).toHaveBeenCalledOnce();
+
+    // Backed out of Google's page: no session, nothing said.
+    TestBed.resetTestingModule();
+    handled.mockClear();
+    open.mockClear();
+    signedIn = false;
+    callbacks.markGoogleRedirect();
+    callbacks.captureBrowserAuthCallback();
+    configure();
+    TestBed.inject(AuthFlowHostService).installHost();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(handled).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+
+    // A plain load with no mark is not a return at all.
+    expect(callbacks.takeBareGoogleReturn()).toBe(false);
+    window.history.replaceState({}, '', '/');
+});

@@ -24,6 +24,7 @@ describe('Settings → Account section', () => {
         isSignedIn: ReturnType<typeof signal<boolean>>;
         user: ReturnType<typeof signal<{ id: number; email: string } | null>>;
         resolving: ReturnType<typeof signal<boolean>>;
+        logoutState: ReturnType<typeof signal<'idle' | 'signing-out' | 'failed'>>;
         signOut: ReturnType<typeof vi.fn>;
     };
     let dialogs: { open: ReturnType<typeof vi.fn>; confirm: ReturnType<typeof vi.fn> };
@@ -39,7 +40,9 @@ describe('Settings → Account section', () => {
             isSignedIn: signal(state.signedIn),
             user: signal(state.user ?? null),
             resolving: signal(state.resolving ?? false),
-            // The real service drops the session in one go: the profile goes with it.
+            logoutState: signal<'idle' | 'signing-out' | 'failed'>('idle'),
+            // The real service drops the session in one go once api-time
+            // confirms: the profile goes with it.
             signOut: vi.fn(() => {
                 auth.isSignedIn.set(false);
                 auth.user.set(null);
@@ -156,6 +159,46 @@ describe('Settings → Account section', () => {
             await Promise.resolve();
             await Promise.resolve();
             expect(auth.signOut).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('a sign-out api-time has not confirmed', () => {
+        beforeEach(() => render({ signedIn: true, user: { id: 7, email: 'player@example.com' } }));
+
+        it('says it is signing out, keeps focus on the button, and ignores a second press meanwhile', () => {
+            const button = action();
+            button.focus();
+            auth.logoutState.set('signing-out');
+            TestBed.tick();
+            expect(status().dataset['state']).toBe('signing-out');
+            expect(text(status())).toBe(english('story.settings.account.signingOut'));
+            // aria-disabled, never disabled: a disabled button drops focus to the page.
+            expect(button.disabled).toBe(false);
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            expect(document.activeElement).toBe(button);
+            button.click();
+            expect(dialogs.confirm).not.toHaveBeenCalled();
+            expect(auth.signOut).not.toHaveBeenCalled();
+        });
+
+        it('a failed one says the device is still signed in, and the one button is the retry, with no second prompt', () => {
+            const button = action();
+            auth.logoutState.set('failed');
+            TestBed.tick();
+            expect(status().dataset['state']).toBe('sign-out-failed');
+            expect(status().getAttribute('role')).toBe('status');
+            expect(text(status())).toBe(english('story.settings.account.signOutFailed'));
+            expect(text(status())).toContain('still signed in');
+            expect(action()).toBe(button);
+            expect(text(button)).toBe(english('story.settings.account.retrySignOut'));
+            expect(button.hasAttribute('aria-disabled')).toBe(false);
+            // Native and in the tab order, so a keyboard or pad player reaches and presses it.
+            expect(button.tabIndex).toBe(0);
+            button.focus();
+            expect(document.activeElement).toBe(button);
+            button.click();
+            expect(dialogs.confirm).not.toHaveBeenCalled();
+            expect(auth.signOut).toHaveBeenCalledOnce();
         });
     });
 
