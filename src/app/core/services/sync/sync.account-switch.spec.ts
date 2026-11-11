@@ -10,8 +10,9 @@ import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { LAST_SYNCED_KEY } from './last-synced';
-import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
+import { PARKED_SAVE_KEY_PREFIX, readParkedSave, readPendingRestore, readSaveOwner, writeSaveOwner } from './save-owner';
 import { CLOUD_SAVE_UNREADABLE_NOTICE } from './cloud-save-unreadable';
+import { RECONCILE_LEASE_KEY } from './reconcile-lease';
 import { OTHER_ACCOUNT_NOTICE, SyncService, UNPARKED_NOTICE } from './sync.service';
 
 /**
@@ -73,6 +74,8 @@ describe('SyncService: the local save belongs to an account', () => {
     let putStatus: number;
     /** Overrides the GET's body. */
     let getBody: (() => unknown) | null;
+    /** When set, `importBlob` runs this instead of replacing `local` whole. */
+    let importImpl: ((next: PmdSaveBlob) => Promise<void>) | null;
 
     const json = (status: number, body: unknown) =>
         new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -101,6 +104,7 @@ describe('SyncService: the local save belongs to an account', () => {
                         getSyncExtra: async () => undefined,
                         isFreshInstall: async () => false,
                         importBlob: async (next: PmdSaveBlob) => {
+                            if (importImpl) return importImpl(next);
                             local = structuredClone(next);
                         },
                     },
@@ -169,6 +173,7 @@ describe('SyncService: the local save belongs to an account', () => {
         getGate = null;
         putStatus = 200;
         getBody = null;
+        importImpl = null;
         vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
             const method = init?.method ?? 'GET';
             const url = String(input);
@@ -289,6 +294,249 @@ describe('SyncService: the local save belongs to an account', () => {
             expect(await sync.settled()).toBe(false);
             expect(sync.foreignSave()).not.toBeNull();
             expect(puts()).toEqual([]);
+        });
+    });
+
+    describe('a restore interrupted between the park and the owner flip (review of #1392)', () => {
+        /** An import that writes the profile and dies: `importBlob` is not rollback-atomic. */
+        const dieMidway = async (next: PmdSaveBlob) => {
+            local = { ...local, profile: structuredClone(next.profile) };
+            throw new Error('import died midway');
+        };
+
+        /** The tab closed and opened again, signed in as `who`: a new app over the same storage. */
+        function reloadAs(who: typeof A) {
+            TestBed.resetTestingModule();
+            // A closed tab's reconcile lease runs out (`LEASE_TTL_MS`).
+            localStorage.removeItem(RECONCILE_LEASE_KEY);
+            server.user = who;
+            importImpl = null;
+            calls = [];
+            return boot({ hint: who.id });
+        }
+
+        const parkedTeam = (userId: number) =>
+            (readParkedSave(userId)?.blob as PmdSaveBlob | undefined)?.profile.teamName;
+
+        it('B’s cloud restore dies midway: the next load as B finishes it and never parks the half-imported save over A’s', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            importImpl = dieMidway;
+
+            await switchTo(auth, B);
+            await sync.settled();
+            expect(local.profile.teamName, 'half of B’s save is in').toBe('Team B');
+            expect(readPendingRestore()).toEqual({ userId: B.id, from: A.id });
+            expect(parkedTeam(A.id)).toBe('Team A');
+            // A checkpoint now tries the restore again (and it dies again): nothing is pushed.
+            expect(await sync.pushSnapshot().catch(() => false)).toBe(false);
+            expect(puts()).toEqual([]);
+
+            const again = reloadAs(B);
+            expect(await again.sync.settled()).toBe(true);
+            expect(parkedTeam(A.id), 'A’s real save is still the one parked').toBe('Team A');
+            expect(local.profile.teamName).toBe('Team B');
+            expect(readSaveOwner()).toBe(B.id);
+            expect(readPendingRestore()).toBeNull();
+            expect(puts()).toEqual([]);
+
+            // …and A gets A's own save back, not B's.
+            calls = [];
+            await switchTo(again.auth, A);
+            expect(await again.sync.settled()).toBe(true);
+            expect(local.profile.teamName).toBe('Team A');
+            expect(readSaveOwner()).toBe(A.id);
+            expect(puts().filter(call => call.team !== 'Team A')).toEqual([]);
+        });
+
+        it('…and if A signs in next instead, A’s parked save comes back and the half-imported one is never parked', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            importImpl = dieMidway;
+            await switchTo(auth, B);
+            await sync.settled();
+
+            const again = reloadAs(A);
+            expect(await again.sync.settled()).toBe(true);
+            expect(local.profile.teamName).toBe('Team A');
+            expect(readSaveOwner()).toBe(A.id);
+            expect(readPendingRestore()).toBeNull();
+            expect(readParkedSave(A.id), 'taken back out').toBeNull();
+            expect(readParkedSave(B.id), 'nothing parked from the mixture').toBeNull();
+            expect(puts().filter(call => call.team !== 'Team A')).toEqual([]);
+        });
+
+        it('a tab closed mid-import (the import never ends) is finished on the next load', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            let started = false;
+            importImpl = next => {
+                local = { ...local, profile: structuredClone(next.profile) };
+                started = true;
+                return new Promise<void>(() => undefined);
+            };
+            await switchTo(auth, B);
+            await vi.waitFor(() => expect(started).toBe(true));
+            expect(readSaveOwner(), 'the flip never happened').toBe(A.id);
+            void sync;
+
+            const again = reloadAs(B);
+            expect(await again.sync.settled()).toBe(true);
+            expect(readSaveOwner()).toBe(B.id);
+            expect(readPendingRestore()).toBeNull();
+            expect(parkedTeam(A.id)).toBe('Team A');
+            expect(puts()).toEqual([]);
+        });
+
+        it('a session that moves during the import still leaves the restored save with its owner', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            let finish!: () => void;
+            let started = false;
+            importImpl = next =>
+                new Promise<void>(resolve => {
+                    started = true;
+                    finish = () => {
+                        local = structuredClone(next);
+                        resolve();
+                    };
+                });
+            await switchTo(auth, B);
+            await vi.waitFor(() => expect(started).toBe(true));
+
+            importImpl = null;
+            otherTabSignsIn(A);
+            finish();
+            await vi.waitFor(() => expect(auth.user()?.id).toBe(A.id));
+            await sync.settled();
+            // B's save was restored, so it is B's (parked for B when A took
+            // the device back), and A's own came back.
+            expect(local.profile.teamName).toBe('Team A');
+            expect(readSaveOwner()).toBe(A.id);
+            expect(parkedTeam(B.id)).toBe('Team B');
+            expect(puts().filter(call => call.team !== 'Team A')).toEqual([]);
+        });
+
+        it('B’s unpark dies midway: the next load as B redoes it from B’s parked copy, and A’s parked copy stays A’s', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            await switchTo(auth, B);
+            await sync.settled();
+            local = { ...local, profile: { ...local.profile, teamName: 'Team B played' } };
+            await switchTo(auth, A);
+            await sync.settled();
+            expect(parkedTeam(B.id)).toBe('Team B played');
+
+            // B again: A's save is parked, B's comes back, and the import dies.
+            importImpl = dieMidway;
+            await switchTo(auth, B);
+            await sync.settled();
+            expect(readPendingRestore()).toEqual({ userId: B.id, from: A.id });
+            expect(parkedTeam(A.id)).toBe('Team A');
+            expect(parkedTeam(B.id), 'kept until the owner moves').toBe('Team B played');
+
+            const again = reloadAs(B);
+            expect(await again.sync.settled()).toBe(true);
+            expect(local.profile.teamName).toBe('Team B played');
+            expect(readSaveOwner()).toBe(B.id);
+            expect(readParkedSave(B.id)).toBeNull();
+            expect(parkedTeam(A.id), 'never overwritten by the mixture').toBe('Team A');
+        });
+
+        it('…and if A signs in next instead, A’s parked copy comes back and B’s stays parked', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            await switchTo(auth, B);
+            await sync.settled();
+            await switchTo(auth, A);
+            await sync.settled();
+
+            importImpl = dieMidway;
+            await switchTo(auth, B);
+            await sync.settled();
+
+            const again = reloadAs(A);
+            expect(await again.sync.settled()).toBe(true);
+            expect(local.profile.teamName).toBe('Team A');
+            expect(readSaveOwner()).toBe(A.id);
+            expect(parkedTeam(B.id)).toBe('Team B');
+            expect(readParkedSave(A.id)).toBeNull();
+            expect(puts().filter(call => call.team !== 'Team A')).toEqual([]);
+        });
+
+        it('a restore left pending with nothing to finish it from asks the player rather than adopting the mixture', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            importImpl = dieMidway;
+            await switchTo(auth, B);
+            await sync.settled();
+
+            // C has no cloud save and nothing parked here.
+            const C = { id: 9, email: 'c@example.com' };
+            clouds.set(C.id, null);
+            const again = reloadAs(C);
+            expect(await again.sync.settled()).toBe(false);
+            expect(again.sync.foreignSave()?.kept, 'A’s save from before is still parked').toBe(true);
+            expect(puts()).toEqual([]);
+            expect(parkedTeam(A.id)).toBe('Team A');
+            expect(readParkedSave(B.id)).toBeNull();
+        });
+    });
+
+    describe('the cases #1392 left out', () => {
+        it('a device from before owners were recorded, signed in again as the stamp’s account, is not asked and records the owner', async () => {
+            local = blob('Team A', OLD_AT);
+            localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: OLD_AT, contentHash: null, userId: A.id }));
+            clouds.set(A.id, blob('Team A', OLD_AT));
+            const { sync } = boot({ hint: A.id });
+            expect(await sync.settled()).toBe(true);
+            expect(sync.foreignSave()).toBeNull();
+            expect(sync.conflict()).toBeNull();
+            expect(readSaveOwner()).toBe(A.id);
+            expect(readParkedSave(A.id)).toBeNull();
+        });
+
+        it('…and an older parked copy for the stamp’s account is never overwritten from a save only the stamp names', async () => {
+            const parked = { userId: A.id, parkedAt: OLD_AT, blob: blob('Team A parked', OLD_AT), stamp: null, revision: null };
+            localStorage.setItem(`${PARKED_SAVE_KEY_PREFIX}${A.id}`, JSON.stringify(parked));
+            localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: OLD_AT, contentHash: null, userId: A.id }));
+            server.user = B;
+            clouds.set(B.id, blob('Team B', OLD_AT));
+            const { sync } = boot({ hint: B.id });
+            expect(await sync.settled(), 'asked, never replaced').toBe(false);
+            expect(sync.conflict()?.server.profile.teamName).toBe('Team B');
+            expect((readParkedSave(A.id)?.blob as PmdSaveBlob).profile.teamName).toBe('Team A parked');
+            expect(local.profile.teamName).toBe('Team A');
+        });
+
+        describe('the browser refuses the park (storage full)', () => {
+            beforeEach(() => {
+                const setItem = Storage.prototype.setItem;
+                vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+                    if (key.startsWith(PARKED_SAVE_KEY_PREFIX)) throw new DOMException('full', 'QuotaExceededError');
+                    setItem.call(this, key, value);
+                });
+            });
+
+            it('B with a cloud save is asked restore-or-keep, and A’s save is not replaced', async () => {
+                const { auth, sync } = await bootAsA();
+                clouds.set(B.id, blob('Team B', OLD_AT));
+                await switchTo(auth, B);
+                expect(await sync.settled()).toBe(false);
+                expect(sync.conflict()?.server.profile.teamName).toBe('Team B');
+                expect(local.profile.teamName).toBe('Team A');
+                expect(readParkedSave(A.id)).toBeNull();
+                expect(puts()).toEqual([]);
+            });
+
+            it('B with no cloud save is told no copy was kept', async () => {
+                const { auth, sync } = await bootAsA();
+                clouds.set(B.id, null);
+                await switchTo(auth, B);
+                expect(await sync.settled()).toBe(false);
+                expect(sync.foreignSave()?.kept).toBe(false);
+                expect(puts()).toEqual([]);
+            });
         });
     });
 

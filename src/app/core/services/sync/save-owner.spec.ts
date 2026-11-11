@@ -1,11 +1,14 @@
 import { writeSaveSlotPointer } from '../save-slots/save-slot-pointer';
 import {
     PARKED_SAVE_KEY_PREFIX,
+    PARKED_SAVE_MAX_CHARS,
     SAVE_OWNER_KEY,
     readParkedSave,
+    readPendingRestore,
     readSaveOwner,
     removeParkedSave,
     writeParkedSave,
+    writeRestorePending,
     writeSaveOwner,
     type ParkedSave,
 } from './save-owner';
@@ -64,6 +67,51 @@ describe('save-owner', () => {
         expect(writeParkedSave(PARKED)).toBe(false);
         vi.restoreAllMocks();
         expect(readParkedSave(7)).toBeNull();
+    });
+
+    it('a refused overwrite leaves the copy that was parked before', () => {
+        expect(writeParkedSave(PARKED)).toBe(true);
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new DOMException('full', 'QuotaExceededError');
+        });
+        expect(writeParkedSave({ ...PARKED, blob: { profile: { teamName: 'Team A later' } } })).toBe(false);
+        vi.restoreAllMocks();
+        expect(readParkedSave(7)).toEqual(PARKED);
+    });
+
+    it('refuses a save past the cap before writing anything', () => {
+        expect(writeParkedSave(PARKED)).toBe(true);
+        const huge = { ...PARKED, blob: { profile: { teamName: 'x'.repeat(PARKED_SAVE_MAX_CHARS) } } };
+        const setItem = vi.spyOn(Storage.prototype, 'setItem');
+        expect(writeParkedSave(huge)).toBe(false);
+        expect(setItem).not.toHaveBeenCalled();
+        expect(readParkedSave(7)).toEqual(PARKED);
+    });
+
+    it('marks a restore pending beside the owner from before, and the owner write ends it in one step', () => {
+        writeSaveOwner(7);
+        expect(readPendingRestore()).toBeNull();
+        expect(writeRestorePending(8, 7)).toBe(true);
+        expect(readPendingRestore()).toEqual({ userId: 8, from: 7 });
+        expect(readSaveOwner(), 'still the owner from before').toBe(7);
+        expect(localStorage.getItem(SAVE_OWNER_KEY)).toBe('{"userId":7,"restoringFor":8}');
+
+        writeSaveOwner(8);
+        expect(readPendingRestore()).toBeNull();
+        expect(readSaveOwner()).toBe(8);
+
+        expect(writeRestorePending(9, null)).toBe(true);
+        expect(readPendingRestore()).toEqual({ userId: 9, from: null });
+        expect(readSaveOwner()).toBeNull();
+    });
+
+    it('reports a pending marker the browser would not keep', () => {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+            throw new DOMException('full', 'QuotaExceededError');
+        });
+        expect(writeRestorePending(8, 7)).toBe(false);
+        vi.restoreAllMocks();
+        expect(readPendingRestore()).toBeNull();
     });
 
     it('is per save slot, like the save it describes', () => {
