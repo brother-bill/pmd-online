@@ -4158,11 +4158,12 @@ export class TestApiService {
 
             /** Visible '…' wait markers ('self' | peerId) — round HUD asserts. */
             waitMarkers: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    waitMarkers?: Map<string, { visible: boolean }>;
-                };
-                if (!scene?.waitMarkers) return [];
-                return [...scene.waitMarkers.entries()]
+                // DungeonScene's `partyPresence` (party-presence.ts)
+                const presence = (this.scenes.getCurrentScene() as unknown as {
+                    partyPresence?: { waitMarkers: Map<string, { visible: boolean }> };
+                } | null)?.partyPresence;
+                if (!presence) return [];
+                return [...presence.waitMarkers.entries()]
                     .filter(([, marker]) => marker.visible)
                     .map(([key]) => key);
             },
@@ -4197,14 +4198,13 @@ export class TestApiService {
              * of one thing. Empty outside a dungeon or with no ghosts.
              */
             peerStatusBadges: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    ghostStatusRigs?: Map<
-                        string,
-                        { row: string[]; statStageRow: string[] }
-                    >;
-                } | null;
-                if (!scene?.ghostStatusRigs) return [];
-                return [...scene.ghostStatusRigs.entries()].map(([peerId, rig]) => ({
+                const presence = (this.scenes.getCurrentScene() as unknown as {
+                    partyPresence?: {
+                        statusRigs: Map<string, { row: string[]; statStageRow: string[] }>;
+                    };
+                } | null)?.partyPresence;
+                if (!presence) return [];
+                return [...presence.statusRigs.entries()].map(([peerId, rig]) => ({
                     peerId,
                     statuses: [...rig.row],
                     statStages: [...rig.statStageRow],
@@ -4218,11 +4218,13 @@ export class TestApiService {
              */
             forceWaitMarker: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
-                    syncWaitMarker?: (key: string, sprite: unknown, show: boolean) => void;
+                    partyPresence?: {
+                        syncWaitMarker(key: string, sprite: unknown, show: boolean): void;
+                    };
                     player?: { sprite: unknown };
-                };
-                if (!scene?.syncWaitMarker || !scene.player) return false;
-                scene.syncWaitMarker('self', scene.player.sprite, true);
+                } | null;
+                if (!scene?.partyPresence || !scene.player) return false;
+                scene.partyPresence.syncWaitMarker('self', scene.player.sprite, true);
                 return true;
             },
 
@@ -4612,8 +4614,8 @@ export class TestApiService {
 
             /** Remote dungeon ghosts (facing/anim/motion) — MP replay asserts. */
             dungeonGhosts: () => {
-                const scene = this.scenes.getCurrentScene() as unknown as {
-                    ghostSprites?: Map<
+                const presence = (this.scenes.getCurrentScene() as unknown as {
+                    partyPresence?: { ghosts: Map<
                         string,
                         {
                             sprite: {
@@ -4629,10 +4631,10 @@ export class TestApiService {
                                 behind: number;
                             };
                         }
-                    >;
-                };
-                if (!scene?.ghostSprites) return [];
-                return [...scene.ghostSprites.entries()].map(([peerId, g]) => {
+                    > };
+                } | null)?.partyPresence;
+                if (!presence) return [];
+                return [...presence.ghosts.entries()].map(([peerId, g]) => {
                     const pose = g.steps.pose();
                     return {
                         peerId,

@@ -121,7 +121,7 @@ function screen(opts: { strikesViaHost?: boolean; catchingUp?: boolean; confused
             { now: () => clock.now, after: (ms, run) => clock.delayedCall(ms, run) },
             2000,
         ),
-        ghostSprites: new Map(),
+        partyPresenceController: { ghosts: new Map() },
         faintingEnemies: new Map(),
         strikeFaints: new Map<string, number>(),
         ownStrikes: new Map(),

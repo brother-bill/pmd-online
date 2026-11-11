@@ -27,7 +27,6 @@ import {
 import type { SealDeclaration } from '../../../shared/lib/multiplayer/dojo-seal';
 import { overheadStackFor } from '../../../shared/lib/chat/overhead-stack';
 import { AppearanceService } from '../../services/appearance/appearance.service';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DungeonFloorEntryService } from '../../services/scene/dungeon-floor-entry.service';
 import { CutsceneLoadingCueService } from '../../services/scene/cutscene-loading-cue.service';
 import { warmPortraitsBounded } from './cutscene-assets';
@@ -72,8 +71,6 @@ import { ParticleLoaderService } from '../../../shared/lib/dungeon/particle/part
 import { playParticleEvent } from '../../../shared/lib/dungeon/particle/play-particle-event';
 import { SheetLoaderService } from '../../../shared/lib/dungeon/sheets/sheet-loader.service';
 import { provideBadgeSheets } from '../../../shared/lib/dungeon/badges/badge-sheets';
-import type { StatusBadgeRig } from '../../../shared/lib/dungeon/badges/status-badge-rig';
-import { reconcilePeerStatusRigs } from '../../../shared/lib/dungeon/badges/peer-status-rigs';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import { hudBarFollowOffsetY } from '../../../shared/lib/rendering/hud-bar-framing';
 import { followDungeonLeader } from '../../../shared/lib/rendering/camera-pixel-grid';
@@ -221,7 +218,6 @@ import {
     aoeHitStaggerMs,
     type ScheduledStrike,
 } from '../../../shared/lib/dungeon/turn-system/attack-timeline';
-import { MAX_MOVES } from '../../../shared/types/pokemon';
 import type { MoveVfxHit } from '../../../shared/lib/dungeon/turn-system/combat-vfx';
 import {
     assignArenaSlots,
@@ -246,7 +242,6 @@ import {
 } from '../../../shared/lib/dungeon/screen-flash';
 import { UiSettingsService } from '../../services/ui-settings/ui-settings.service';
 import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent, manhattan } from '../../../shared/lib/dungeon/grid-util';
-import { GhostStepQueue } from '../../../shared/lib/dungeon/ghost-step-queue';
 import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../../../shared/lib/dungeon/item-throw-animation';
 import type { ItemThrowVisual } from '../../../shared/lib/dungeon/item-throw-animation';
 import { itemThrowPath } from '../../../shared/lib/dungeon/turn-system/item-throw-path';
@@ -321,7 +316,6 @@ import { ExpeditionResultsDialogComponent } from '../../../shared/components/dia
 import type { ExpeditionResultsData } from '../../../shared/components/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { PmdPitPartyMember } from '../../services/database/database.service';
 import { createSpeechBubble } from '../../../shared/lib/canvas-text/speech-bubble';
-import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
 import { createDamageNumber, floatDamageNumber } from '../../../shared/lib/dungeon/damage-number';
 import { ChatBubbleManager } from '../../../shared/lib/chat/chat-bubbles';
 import { chatBubbleAnchor } from '../../../shared/lib/chat/bubble-anchor';
@@ -377,8 +371,6 @@ import {
 } from '../../../shared/lib/pokemon-data';
 import {
     megaFormeFor,
-    peerSpriteIdentity,
-    peerSpriteVariant,
     spriteVariantFor,
     spriteVariantKey,
 } from '../../../shared/lib/dungeon/dungeon-player/sprite-variant';
@@ -417,6 +409,7 @@ import { debugQuery } from '../../../shared/lib/debug/debug-query';
 import { DebugToolsService } from '../../services/debug-tools/debug-tools.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { BossFloor, type BossFloorHost } from './boss-floor';
+import { PartyPresence, dungeonPresenceStatus, isKnownSpecies, type PartyPresenceHost } from './party-presence';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 
 /**
@@ -715,53 +708,16 @@ export class DungeonScene extends BaseScene {
      * that lands with it finds its body here.
      */
     private readonly faintingEnemies = new Map<string, DungeonEntity>();
-    /** Peer id → the moveset whose particle sheets we already fetched. */
-    private readonly peerMovesPreloaded = new Map<string, string>();
 
     /** Last published leader level, including levels gained from items. */
     private lastCueLevel?: number;
 
-    /** Same-floor party ghosts (doc 10 §2 presence), keyed by peer id. */
-    private ghostSprites = new Map<
-        string,
-        {
-            sprite: Phaser.GameObjects.Sprite;
-            shadow: Phaser.GameObjects.Sprite;
-            species: string;
-            /** Species + coat the SPRITE was built in (`peerSpriteIdentity`). */
-            identity: string;
-            driver: PMDAnimationDriver;
-            direction: Direction8;
-            walking: boolean;
-            /** Peer's last reported mid-step flag — holds the walk cycle across a drained queue. */
-            lastMv?: number;
-            /** Their ordered steps, walked tile by tile (doc 55 §4.9) — a swing waits for it to drain. */
-            steps: GhostStepQueue;
-            /** The tile-space pose last written to the sprite, so an unchanged one is never rewritten. */
-            drawn?: { x: number; y: number };
-            /** A replayed swing owns the animation until its idle cue. */
-            swinging?: boolean;
-            fainting?: boolean;
-            blinking?: boolean;
-        }
-    >();
-    private ghostsLoading = new Map<string, string>();
-    /** Latest render identity, so a late old-species/forme load is discarded. */
-    private ghostWanted = new Map<
-        string,
-        { species: string; x: number; y: number; mega: string; shiny: number }
-    >();
     /** Chat bubbles over the local player + same-floor ghosts (doc 23 §2). */
     private chatBubbles?: ChatBubbleManager;
     /** Co-op turn countdowns over waited-on players ('self' | peerId). */
     private turnClocks?: TurnClockLayer;
     /** Performs the three emote kinds over the same speakers (doc 23 §11). */
     private emoteStage?: EmoteStage;
-    /** '…' markers over players who spent their round allowance ('self' | peerId). */
-    private waitMarkers = new Map<string, Phaser.GameObjects.Text>();
-    /** Status badge rows floated over teammate ghosts (presence-fed). */
-    private ghostStatusRigs = new Map<string, StatusBadgeRig>();
-    private lastPresenceSync = 0;
     /** Lazy shared stage for cutscene-only sprites (one spawn ritual). */
     private cutsceneStage?: CutsceneStage;
     /** True while OUR boss intro plays — live ghosts hide behind stand-ins. */
@@ -913,6 +869,32 @@ export class DungeonScene extends BaseScene {
         return (this.floorEncounterController ??= new FloorEncounter(DungeonScene.floorEncounterHost(this)));
     }
 
+    /** Built on first use — see `partyPresence`. */
+    private partyPresenceController?: PartyPresence;
+
+    /**
+     * Teammates' ghosts, wait markers and badge rows (`party-presence.ts`,
+     * doc 10 §2): lazy for the same reason as `bossFloor`.
+     */
+    private get partyPresence(): PartyPresence {
+        return (this.partyPresenceController ??= new PartyPresence(DungeonScene.partyPresenceHost(this)));
+    }
+
+    /** What party presence borrows: live reads, as `bossFloorHost`. */
+    private static partyPresenceHost(scene: DungeonScene): PartyPresenceHost {
+        return {
+            get stage() { return scene; },
+            get pokemonLoader() { return scene.pokemonLoader; },
+            get particleLoader() { return scene.particleLoader; },
+            get session() { return scene.session; },
+            get floorSync() { return scene.floorSync; },
+            get selfSprite() { return scene.player?.sprite; },
+            get dungeonActive() { return scene.dungeonTurnStore.dungeonActive(); },
+            get bossIntroActive() { return scene.bossIntroActive; },
+            peerSampledAt: (tileX, tileY) => scene.checkPeerMonsterHouse(tileX, tileY),
+        };
+    }
+
     /** What a floor encounter borrows: live reads, as `bossFloorHost`. */
     private static floorEncounterHost(scene: DungeonScene): FloorEncounterHost {
         return {
@@ -1017,7 +999,7 @@ export class DungeonScene extends BaseScene {
             get dungeonState() { return scene.dungeonState; },
             get itemManager() { return scene.itemManager; },
             get objectManager() { return scene.objectManager; },
-            get ghostSprites() { return scene.ghostSprites; },
+            get ghostSprites() { return scene.partyPresence.ghosts; },
             get cutsceneStage() { return scene.cutsceneStage; },
             get enemies() { return scene.enemies; },
             set enemies(value) { scene.enemies = value; },
@@ -1482,14 +1464,14 @@ export class DungeonScene extends BaseScene {
                     : {}),
             }),
             key => {
-                const sprite = key === 'self' ? this.player?.sprite : this.ghostSprites.get(key)?.sprite;
+                const sprite = key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
                 return sprite?.visible ? overheadStackFor(sprite) : null;
             },
         );
         // Just over the speaker's own drawn head (bubble-anchor.ts), which
         // also keeps it still when Idle's taller frame swaps in for Walk's.
         const bubbleAnchor = (key: string): { x: number; y: number } | null => {
-            const sprite = key === 'self' ? this.player?.sprite : this.ghostSprites.get(key)?.sprite;
+            const sprite = key === 'self' ? this.player?.sprite : this.partyPresence.ghosts.get(key)?.sprite;
             return sprite?.visible ? chatBubbleAnchor(sprite) : null;
         };
         // Emotes (doc 23 §11.3) ride the same speakers and the same bubbles.
@@ -1504,7 +1486,7 @@ export class DungeonScene extends BaseScene {
                 // ghost. A peer's emote can only ever reach THEIR ghost —
                 // MP-1 and §11.5's 2.2.2 in one line.
                 const driver =
-                    key === 'self' ? this.player?.driver : this.ghostSprites.get(key)?.driver;
+                    key === 'self' ? this.player?.driver : this.partyPresence.ghosts.get(key)?.driver;
                 return {
                     driver: driver ?? null,
                     head: bubbleAnchor(key),
@@ -1728,7 +1710,7 @@ export class DungeonScene extends BaseScene {
             for (const line of item.log) this.dungeonTurnStore.addMessage(line);
         }
         const def = getItemDef(item.itemKey);
-        const ghost = this.ghostSprites.get(item.peerId);
+        const ghost = this.partyPresence.ghosts.get(item.peerId);
         if (!own && ghost && def) {
             ghost.driver.playNamed(['food', 'berry', 'seed', 'drink'].includes(def.category) ? 'Eat' : 'Special0', ghost.direction);
         }
@@ -1968,12 +1950,8 @@ export class DungeonScene extends BaseScene {
     private syncPartyPresence(): void {
         if (!this.session.isActive()) return;
         // Per-frame (not throttled): markers must track sprites smoothly
-        this.driveGhosts();
-        this.updateWaitMarkers();
-        this.updateGhostStatusMarkers();
-        const now = Date.now();
-        if (now - this.lastPresenceSync < 100) return;
-        this.lastPresenceSync = now;
+        this.partyPresence.frame();
+        if (!this.partyPresence.tickDue(Date.now())) return;
 
         const adapter = this.playerAdapter;
         if (adapter) {
@@ -1981,42 +1959,13 @@ export class DungeonScene extends BaseScene {
                 this.floorSync.submitIntent({ kind: 'peerCue', cue: 'levelUp', level: adapter.stats.level });
             }
             this.lastCueLevel = adapter.stats.level;
-            this.session.updateLocalStatus({
-                location: 'dungeon',
-                // Teammates' location lines name the dungeon (doc 69 §8.1).
-                dungeonId: this.run.describeForParty(1)?.dungeonId ?? this.run.dungeon()?.id ?? '',
-                floor: this.dungeonTurnStore.floorNumber(),
-                hp: adapter.stats.hp,
-                maxHp: adapter.stats.maxHp,
-                x: adapter.position.x,
-                y: adapter.position.y,
-                dir: adapter.direction,
-                mv: this.player?.isMidStep ? 1 : 0,
-                level: adapter.stats.level,
-                // Owner-authoritative status/stage broadcast (doc 10 §2.1):
-                // teammates' screens show our burn, the host resolves enemy
-                // hits against our real stages
-                st: (adapter.statuses ?? []).map(s => s.type).join(','),
-                stg: Object.entries(adapter.stats.statStages)
-                    .filter(([, stage]) => stage !== 10)
-                    .map(([key, stage]) => `${key}:${stage}`)
-                    .join(','),
-                // REAL combat stats (2026-07-27). The host resolves every
-                // enemy hit on us against its RemotePeerEntity mirror, and
-                // that mirror used to be a plain species-at-level clone — so
-                // vitamins, held bands, IQ and mega forme were all invisible
-                // to the damage that actually lands on us.
-                atk: adapter.stats.atk,
-                def: adapter.stats.def,
-                spa: adapter.stats.spAtk,
-                spd: adapter.stats.spDef,
-                /** Mega forme suffix ('' = not mega) — stats above already
-                 *  reflect it; this drives the teammate's sprite + badge. */
-                mega: adapter.megaForme ?? '',
-                // Teammates fetch these moves' particles before our first
-                // cast reaches them (doc 51 §2)
-                mvs: adapter.moves.join(','),
-            });
+            this.session.updateLocalStatus(
+                dungeonPresenceStatus(adapter, {
+                    dungeonId: this.run.describeForParty(1)?.dungeonId ?? this.run.dungeon()?.id ?? '',
+                    floor: this.dungeonTurnStore.floorNumber(),
+                    midStep: !!this.player?.isMidStep,
+                }),
+            );
             if (this.floorSync.isCatchingUp()) return;
             this.syncFloorProtocol(adapter.position);
             if (adapter.stats.hp > 0) {
@@ -2456,98 +2405,18 @@ export class DungeonScene extends BaseScene {
         // No `spd`: this is a position announcement like the drift repair's,
         // not a step — standing back up is not the revived player's turn.
         this.floorSync.reportMove({ ...adapter.position }, this.roomIndexAt(adapter.position));
-        this.lastPresenceSync = 0;
+        this.partyPresence.publishSoon();
     }
 
     private roomIndexAt(pos: GridPosition): number {
         return this.dungeonRenderer?.getDataManager().getTileAt(pos.x, pos.y)?.roomIndex ?? 0xff;
     }
 
+    /** Ghosts first, then the grid mirrors, from one read of who is on the floor. */
     private reconcileGhosts(): void {
-        const floor = this.dungeonTurnStore.floorNumber();
-        const onFloor = this.session.peersOnFloor(floor);
-        const present = new Set(onFloor.map(p => p.peerId));
-        for (const peer of onFloor) {
-            this.ghostWanted.set(peer.peerId, {
-                species: peer.species,
-                x: peer.x,
-                y: peer.y,
-                mega: peer.mega ?? '',
-                shiny: peer.shiny ?? 0,
-            });
-            this.preloadPeerMoves(peer.peerId, peer.mvs);
-        }
-        for (const peerId of this.ghostWanted.keys()) {
-            if (!present.has(peerId)) this.ghostWanted.delete(peerId);
-        }
-
-        // Remove ghosts that left the floor/party
-        for (const [peerId, ghost] of this.ghostSprites) {
-            if (!present.has(peerId)) {
-                ghost.sprite.destroy();
-                ghost.shadow.destroy();
-                this.ghostSprites.delete(peerId);
-            }
-        }
-
-        for (const peer of onFloor) {
-            const existing = this.ghostSprites.get(peer.peerId);
-            const identity = peerSpriteIdentity(peer, 'dungeon');
-            if (
-                existing &&
-                this.knownSpecies(peer.species) &&
-                existing.identity !== identity
-            ) {
-                // Presence caught up with the peer's real species (a ghost
-                // spawned off an early 'Unknown' payload renders as the
-                // 0000/Substitute fallback forever), they mega-evolved, or
-                // their coat arrived — rebuild so the party sees the real body
-                existing.sprite.destroy();
-                existing.shadow.destroy();
-                this.ghostSprites.delete(peer.peerId);
-            } else if (existing) {
-                existing.driver.setAccessories(parseAccessoryIds(peer.accessories));
-                // During boss intros the party is staged as cutscene
-                // stand-ins — hide the live ghost so nobody appears twice
-                const hidden = this.bossIntroActive || peer.inCutscene === 1;
-                existing.sprite.setVisible(!hidden);
-                existing.shadow.setVisible(!hidden);
-                // Downed teammates read as knocked out; stairs-waiters read
-                // as "parked" (both dimmed from the active 0.55)
-                if (!existing.blinking && !existing.fainting) {
-                    existing.sprite.setAlpha(peer.hp <= 0 ? 0.25 : peer.atStairs === 1 ? 0.4 : 0.55);
-                }
-                this.updateGhost(existing, peer.x, peer.y, peer.dir as Direction8, peer.mv);
-                continue;
-            }
-            // Never spawn off a placeholder identity — wait for the peer's
-            // presence to carry their real species instead of substituting
-            if (!this.knownSpecies(peer.species)) continue;
-            if (this.ghostsLoading.get(peer.peerId) === identity) continue;
-            this.ghostsLoading.set(peer.peerId, identity);
-            void this.spawnGhost(peer.peerId, peer);
-        }
-
-        this.reconcilePeerMirrors(onFloor, present);
-    }
-
-    /**
-     * Fetch a teammate's moves' particle sheets as their ghost arrives (doc
-     * 51 §2), once per moveset. A sheet fetched on first play landed after
-     * the damage number it belonged to.
-     */
-    private preloadPeerMoves(peerId: string, mvs: string | undefined): void {
-        if (!mvs || this.peerMovesPreloaded.get(peerId) === mvs) return;
-        this.peerMovesPreloaded.set(peerId, mvs);
-        // A leader's moveset — anything longer is not one, and the rest
-        // would be a stranger choosing what we download
-        const moves = mvs.split(',').slice(0, MAX_MOVES).map(name => getPMDMove(name));
-        void this.particleLoader.preloadMoves(this, moves);
-    }
-
-    /** A presence species we can actually render (identity has loaded). */
-    private knownSpecies(species: string | undefined): boolean {
-        return !!species && species !== 'Unknown';
+        const onFloor = this.session.peersOnFloor(this.dungeonTurnStore.floorNumber());
+        this.partyPresence.reconcile(onFloor);
+        this.reconcilePeerMirrors(onFloor, new Set(onFloor.map(p => p.peerId)));
     }
 
     /**
@@ -2633,7 +2502,7 @@ export class DungeonScene extends BaseScene {
                 mirror &&
                 !sealed &&
                 mirror.speciesName !== peer.species &&
-                this.knownSpecies(peer.species)
+                isKnownSpecies(peer.species)
             ) {
                 // Identity arrived after the mirror spawned — rebuild it so
                 // host-side combat resolves against the peer's real stats
@@ -2869,187 +2738,16 @@ export class DungeonScene extends BaseScene {
         this.closeSparResult();
         // Publish restored vitals/statuses on the next frame, without the
         // normal presence throttle delaying the other clients' mirrors.
-        this.lastPresenceSync = 0;
+        this.partyPresence.publishSoon();
     }
 
-    /**
-     * The presence half of a teammate's ghost (doc 55 §4.9). Its walking is
-     * the ordered step stream's (`onPeerStepped` → `GhostStepQueue`, drawn by
-     * `driveGhosts`); presence is the back-stop — the facing and the idle
-     * while no step is queued, and a snap when its tile and the queue's tail
-     * have disagreed past `BALANCE.ghostStepDriftMs`.
-     */
-    private updateGhost(
-        ghost: NonNullable<ReturnType<DungeonScene['ghostSprites']['get']>>,
-        tileX: number,
-        tileY: number,
-        reportedDir: Direction8 | undefined,
-        reportedMv?: number,
-    ): void {
-        // Backstop only: the authoritative trigger is the per-step peerMoved
-        // event (checkPeerMonsterHouse). Presence is a 100ms SAMPLE of the
-        // latest position, so a peer who crossed the house between two
-        // samples would never spring it here — this just catches a teammate
-        // standing on it when we arrive.
-        this.checkPeerMonsterHouse(tileX, tileY);
-        ghost.lastMv = reportedMv;
-        ghost.steps.reconcile({ x: tileX, y: tileY });
-        if (ghost.steps.behind > 0 || ghost.swinging) return;
-        // Nothing queued: presence owns the facing and the idle. The swing's
-        // own idle cue settles a swinging ghost (AttackTimeline).
-        const idleDir = reportedDir ?? ghost.direction;
-        if (ghost.walking && reportedMv !== 1) {
-            ghost.walking = false;
-            ghost.direction = idleDir;
-            ghost.driver.setIdle(idleDir);
-        } else if (!ghost.walking && idleDir !== ghost.direction) {
-            ghost.direction = idleDir;
-            ghost.driver.setIdle(idleDir);
-        }
-    }
-
-    /**
-     * Per frame: draw every ghost where its step queue says it is, and hold
-     * the walk cycle while a step is in flight. A drained queue keeps the
-     * cycle while presence still reports the peer mid-step (mv=1), so a step
-     * that arrives a frame late continues the walk instead of flickering to
-     * idle between tiles.
-     */
-    private driveGhosts(): void {
-        for (const ghost of this.ghostSprites.values()) {
-            const pose = ghost.steps.pose();
-            if (!ghost.drawn || ghost.drawn.x !== pose.x || ghost.drawn.y !== pose.y) {
-                ghost.drawn = { x: pose.x, y: pose.y };
-                const x = tileToWorld(pose.x);
-                const y = tileToWorld(pose.y);
-                ghost.sprite.setPosition(x, y);
-                ghost.shadow.setPosition(x, y);
-            }
-            // A replayed swing keeps its animation; the queue still moves
-            // the body, so a step arriving mid-swing cannot cut the attack
-            if (ghost.swinging) continue;
-            if (pose.walking) {
-                const dir = pose.facing ?? ghost.direction;
-                if (!ghost.walking || dir !== ghost.direction) {
-                    ghost.driver.playWalk(dir);
-                    ghost.walking = true;
-                    ghost.direction = dir;
-                }
-            } else if (ghost.walking && ghost.lastMv !== 1) {
-                ghost.walking = false;
-                ghost.driver.setIdle(ghost.direction);
-            }
-        }
-    }
-
-    private async spawnGhost(
-        peerId: string,
-        peer: { species: string; mega?: string; shiny?: number },
-    ): Promise<void> {
-        const { species } = peer;
-        const identity = peerSpriteIdentity(peer, 'dungeon');
-        try {
-            const spriteInfo = getPMDSpriteInfo(species);
-            // A teammate renders in their own coat — shiny, and their mega
-            // art once evolved; the loader falls back to base art when the
-            // CDN lacks the variant.
-            // A ghost mirrors a peer, whose moveset we do not have, so it
-            // takes the WIDE combatant set rather than a guessed narrow one
-            // — anything else their emote names is repaired on demand.
-            const manager = await this.pokemonLoader.loadPokemon(
-                this,
-                spriteInfo.spriteId,
-                species,
-                { ...peerSpriteVariant(peer, 'dungeon'), animations: DUNGEON_ACTOR_ANIMATIONS },
-            );
-            const latest = this.ghostWanted.get(peerId);
-            if (!manager) return;
-            if (
-                !latest ||
-                peerSpriteIdentity(latest, 'dungeon') !== identity ||
-                this.ghostSprites.has(peerId)
-            ) {
-                manager.destroy();
-                return;
-            }
-            const driver = new PMDAnimationDriver(this, manager);
-            const sprites = driver.initSprites(tileToWorld(latest.x), tileToWorld(latest.y));
-            driver.ensureAnimations();
-            driver.setIdle('down');
-            // Translucent so teammates never read as targetable entities
-            sprites.sprite.setAlpha(0.55);
-            sprites.shadow.setAlpha(0.3);
-            this.ghostSprites.set(peerId, {
-                sprite: sprites.sprite,
-                shadow: sprites.shadow,
-                species,
-                identity,
-                driver,
-                direction: 'down',
-                walking: false,
-                // Starts where presence last put them; the stream walks it on
-                steps: new GhostStepQueue({ now: () => this.time.now }, { x: latest.x, y: latest.y }),
-            });
-        } finally {
-            if (this.ghostsLoading.get(peerId) === identity) {
-                this.ghostsLoading.delete(peerId);
-            }
-        }
-    }
-
+    /** The floor's party presence and its grid mirrors, torn down together. */
     private destroyGhosts(): void {
-        for (const ghost of this.ghostSprites.values()) {
-            ghost.sprite.destroy();
-            ghost.shadow.destroy();
-        }
-        this.ghostSprites.clear();
-        this.ghostsLoading.clear();
-        this.ghostWanted?.clear();
+        this.partyPresence.destroy();
         for (const mirror of this.peerMirrors.values()) {
             this.entityGrid?.remove(mirror);
         }
         this.peerMirrors.clear();
-        for (const marker of this.waitMarkers.values()) marker.destroy();
-        this.waitMarkers.clear();
-        for (const rig of this.ghostStatusRigs.values()) rig.destroy();
-        this.ghostStatusRigs.clear();
-    }
-
-    /**
-     * Round lockstep (doc 10 §3): a floating '…' over anyone — self
-     * included — who has spent their round allowance and is waiting for
-     * the rest of the party. Runs per frame so markers track sprites.
-     */
-    private updateWaitMarkers(): void {
-        if (!this.floorSync.isSyncing()) {
-            if (this.waitMarkers.size > 0) {
-                for (const marker of this.waitMarkers.values()) marker.destroy();
-                this.waitMarkers.clear();
-            }
-            return;
-        }
-        const done = new Map(
-            this.floorSync.roundPeers().map(p => [p.peerId, p.spent >= p.allowance]),
-        );
-
-        this.syncWaitMarker(
-            'self',
-            this.player?.sprite,
-            done.get(this.session.selfId) === true && this.dungeonTurnStore.dungeonActive(),
-        );
-        for (const [peerId, ghost] of this.ghostSprites) {
-            this.syncWaitMarker(
-                peerId,
-                ghost.sprite,
-                done.get(peerId) === true && ghost.sprite.visible,
-            );
-        }
-        for (const key of [...this.waitMarkers.keys()]) {
-            if (key !== 'self' && !this.ghostSprites.has(key)) {
-                this.waitMarkers.get(key)?.destroy();
-                this.waitMarkers.delete(key);
-            }
-        }
     }
 
     /**
@@ -3077,60 +2775,6 @@ export class DungeonScene extends BaseScene {
                 return chat ? { x: at.x, y: at.y - chat.height - 1 } : at;
             },
         );
-    }
-
-    /**
-     * Teammate status badges (doc 10 §2.1): presence carries each player's
-     * active statuses and stat stages, so a burned or sleeping teammate reads
-     * the same on every screen.
-     *
-     * The same `StatusBadgeRig` art the leader and every enemy use — the rule
-     * and the reasoning live in `peer-status-rigs.ts`; this is the per-frame
-     * call site.
-     */
-    private updateGhostStatusMarkers(): void {
-        reconcilePeerStatusRigs(
-            this,
-            this.ghostSprites,
-            this.session.peers(),
-            this.ghostStatusRigs,
-        );
-    }
-
-    private syncWaitMarker(
-        key: string,
-        sprite: Phaser.GameObjects.Sprite | undefined,
-        show: boolean,
-    ): void {
-        let marker = this.waitMarkers.get(key);
-        if (!show || !sprite) {
-            marker?.setVisible(false);
-            return;
-        }
-        if (!marker) {
-            marker = addReadableWorldText(this, this.cameras.main.zoom, sprite.x, sprite.y, '…', 10, {
-                color: '#e6f2ff',
-                stroke: '#20242c',
-                // 3px at the old 10px font, in the 16px raster grid.
-                strokeThickness: 5,
-            })
-                .setOrigin(0.5, 1)
-                .setDepth(20)
-                .setAlpha(0.9);
-            // Gentle pulse so it reads as "waiting", not a stuck label
-            this.tweens.add({
-                targets: marker,
-                alpha: 0.45,
-                duration: 800,
-                yoyo: true,
-                repeat: -1,
-                ease: 'Sine.easeInOut',
-            });
-            this.waitMarkers.set(key, marker);
-        }
-        marker
-            .setVisible(true)
-            .setPosition(sprite.x, sprite.y - sprite.displayHeight * 0.45);
     }
 
     private async initTurnSystem(
@@ -3933,7 +3577,7 @@ export class DungeonScene extends BaseScene {
                 const sent = intent.sheet ?? (source ? combatSheetOf(source) : undefined);
                 const sheet = sent && this.foldablePeerSheet(from, sent);
                 const species = sheet?.species ?? source?.speciesName;
-                if (!sheet || !this.knownSpecies(species)) return 'sheet';
+                if (!sheet || !isKnownSpecies(species)) return 'sheet';
                 // A detached body prevents a host's self effect being applied
                 // once by resolution and again when its itemUsed comes back.
                 const mirror = this.detachedPeerBody(from, species!, sheet, at);
@@ -4035,7 +3679,7 @@ export class DungeonScene extends BaseScene {
                 this.reconcileCommittedPeerPosition(peerId, to);
                 this.checkPeerMonsterHouse(to.x, to.y);
                 // …and the ghost walks it, one tile per step (doc 55 §4.9)
-                this.ghostSprites.get(peerId)?.steps.push(to);
+                this.partyPresence.ghosts.get(peerId)?.steps.push(to);
             };
             // A teammate's item hit the floor — materialize it here too.
             //
@@ -4574,7 +4218,7 @@ export class DungeonScene extends BaseScene {
         // A teammate's KO takes the body off the board before its strike
         // lands here; the number that lands with it still has somewhere to go
         const entity = this.turnEngine.getEntitiesById(entityId) ?? this.faintingEnemies.get(entityId);
-        const ghost = entityId.startsWith('peer-') ? this.ghostSprites.get(entityId.slice(5)) : undefined;
+        const ghost = entityId.startsWith('peer-') ? this.partyPresence.ghosts.get(entityId.slice(5)) : undefined;
         if (!entity && !ghost) return;
         const tile = DungeonConfig.TILE.TILE_SIZE;
         // Stack concurrent numbers upward — overlapping copies at random
@@ -8398,7 +8042,7 @@ export class DungeonScene extends BaseScene {
             grid.remove(mirror);
             this.peerMirrors.delete(peerId);
         }
-        if (!this.knownSpecies(sheet.species) || grid.getAt(at)) return undefined;
+        if (!isKnownSpecies(sheet.species) || grid.getAt(at)) return undefined;
         const built = this.detachedPeerBody(peerId, sheet.species!, sheet, at);
         grid.add(built);
         this.peerMirrors.set(peerId, built);
@@ -8873,7 +8517,7 @@ export class DungeonScene extends BaseScene {
         if (!engine || !sheet || !at || !this.floorSync.hostResolvesCombat()) return 'sheet';
         const source = from === this.session.selfId ? this.playerAdapter : this.peerMirrors.get(from);
         const species = sheet.species ?? source?.speciesName;
-        if (!this.knownSpecies(species) || !getPMDSpecies(species!)) return 'sheet';
+        if (!isKnownSpecies(species) || !getPMDSpecies(species!)) return 'sheet';
         const mirror = this.detachedPeerBody(from, species!, sheet, at);
         const fold = applyCombatSheet(mirror, sheet, this.runLevelCap());
         if (fold.clamped) {
@@ -9056,7 +8700,7 @@ export class DungeonScene extends BaseScene {
 
     private renderGhostHit(peerId: string, hit: ReplicatedHit): void {
         if (peerId === this.session.selfId || hit.miss) return;
-        const ghost = this.ghostSprites.get(peerId);
+        const ghost = this.partyPresence.ghosts.get(peerId);
         if (!ghost) return;
         if (hit.damage > 0) {
             this.showDamageNumber(`peer-${peerId}`, hit.damage);
@@ -9072,14 +8716,14 @@ export class DungeonScene extends BaseScene {
                 },
             });
         }
-        const rig = this.ghostStatusRigs.get(peerId);
+        const rig = this.partyPresence.statusRigs.get(peerId);
         for (const status of hit.status ?? []) rig?.showStatusApplied(status);
         if (hit.boosts) rig?.showStatStageChange(hit.boosts);
     }
 
     private playGhostPose(peerId: string, pose: string, faint = false): void {
         if (peerId === this.session.selfId) return;
-        const ghost = this.ghostSprites.get(peerId);
+        const ghost = this.partyPresence.ghosts.get(peerId);
         if (!ghost) return;
         ghost.swinging = true;
         ghost.fainting = faint;
@@ -9096,7 +8740,7 @@ export class DungeonScene extends BaseScene {
                 scaleY: prefersReducedMotion() ? scaleY : scaleY / 2,
                 duration: BALANCE.statStageArrowMs,
                 onComplete: () => {
-                    if (this.ghostSprites.get(peerId) !== ghost) return;
+                    if (this.partyPresence.ghosts.get(peerId) !== ghost) return;
                     ghost.swinging = false;
                     ghost.fainting = false;
                     ghost.sprite.setScale(scaleX, scaleY).setAlpha(0.25);
@@ -9106,7 +8750,7 @@ export class DungeonScene extends BaseScene {
         }
         ghost.driver.playNamed(pose, ghost.direction);
         this.afterMs(ghost.driver.getAnimDurationMs(pose) || BALANCE.statStageArrowMs, () => {
-            if (this.ghostSprites.get(peerId) !== ghost) return;
+            if (this.partyPresence.ghosts.get(peerId) !== ghost) return;
             ghost.swinging = false;
             ghost.fainting = false;
             ghost.driver.setIdle(ghost.direction);
@@ -9142,7 +8786,7 @@ export class DungeonScene extends BaseScene {
         if (cue.cue !== 'give' || !cue.targetPeerId) {
             this.playGhostPose(cue.peerId, cue.cue === 'eat' ? 'Eat' : 'Special0');
         }
-        const ghost = this.ghostSprites.get(cue.peerId);
+        const ghost = this.partyPresence.ghosts.get(cue.peerId);
         if (ghost && cue.cue !== 'eat' && cue.cue !== 'give') {
             this.tweens.add({
                 targets: ghost.sprite, alpha: 1, yoyo: true,
@@ -9198,7 +8842,7 @@ export class DungeonScene extends BaseScene {
      * holds the item for `launchMs` — the thrower's whirl.
      */
     private swingThrowingGhost(peerId: string, direction: string | undefined, launchMs: number): void {
-        const ghost = this.ghostSprites.get(peerId);
+        const ghost = this.partyPresence.ghosts.get(peerId);
         const dir = (direction || ghost?.direction || 'down') as Direction8;
         this.attackTimeline.strike(
             peerId,
@@ -9324,7 +8968,7 @@ export class DungeonScene extends BaseScene {
         // Weather moves change the floor for EVERYONE — apply the flip even
         // when the caster's ghost isn't visible on this screen
         if (act.moveName) this.turnEngine?.applyWeatherMove(act.moveName);
-        const ghost = this.ghostSprites.get(act.peerId);
+        const ghost = this.partyPresence.ghosts.get(act.peerId);
         const dir = (act.direction || ghost?.direction || 'down') as Direction8;
         // A ghost still walking its queued steps swings when it gets there,
         // rather than never (the old walking gate dropped the swing)
@@ -9349,7 +8993,7 @@ export class DungeonScene extends BaseScene {
 
     /** The swing beat of a teammate's strike, on whichever ghost is up now. */
     private swingGhost(peerId: string, dir: Direction8, moveName?: string): void {
-        const ghost = this.ghostSprites.get(peerId);
+        const ghost = this.partyPresence.ghosts.get(peerId);
         if (!ghost) return;
         const move = moveName ? getPMDMove(moveName) : undefined;
         const anim = move ? ghost.driver.resolveAttackAnim(move.animationType, moveName, dir) : 'Attack';
@@ -9362,7 +9006,7 @@ export class DungeonScene extends BaseScene {
 
     /** The swing is over: back to idle unless presence has them walking. */
     private settleGhost(peerId: string): void {
-        const ghost = this.ghostSprites.get(peerId);
+        const ghost = this.partyPresence.ghosts.get(peerId);
         if (!ghost) return;
         ghost.swinging = false;
         if (!ghost.walking) ghost.driver.setIdle(ghost.direction);

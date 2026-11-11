@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { DungeonScene } from './dungeon.scene';
+import { PartyPresence, type PartyGhost, type PartyPresenceHost } from './party-presence';
 import { EntityGrid } from '../../../shared/lib/dungeon/turn-system/entity-grid';
 import type { PmdRosterEntry } from '../../services/database/database.service';
 
@@ -9,7 +10,7 @@ import type { PmdRosterEntry } from '../../services/database/database.service';
  * 2026-09-30: a shiny Brobot transfer, made leader, fought normal — with the
  * ✨ beside it in the guild list). Every roster-owned body in a dungeon asks
  * the loader for `spriteVariantFor(entry)`: the leader, a party ally and a
- * teammate's ghost.
+ * teammate's ghost (whose coat comes off presence, `peerSpriteVariant`).
  *
  * Private methods are driven through `DungeonScene.prototype[...].call` over
  * a hand-built stand-in, as `teammate-swap.spec.ts` does. The loader resolves
@@ -123,17 +124,29 @@ describe('a party ally wears its roster coat', () => {
 });
 
 describe("a teammate's ghost wears their coat", () => {
-    it('loads shiny off presence', async () => {
-        const { scene, loadPokemon } = makeScene({
-            ghostWanted: new Map(),
-            ghostSprites: new Map(),
-            ghostsLoading: new Map(),
-        });
+    /** The ghosts live in `PartyPresence` (party-presence.ts) since PMD-05. */
+    function presence(loadPokemon = vi.fn(async () => undefined)) {
+        const host: PartyPresenceHost = {
+            stage: {} as PartyPresenceHost['stage'],
+            pokemonLoader: { loadPokemon } as unknown as PartyPresenceHost['pokemonLoader'],
+            particleLoader: { preloadMoves: vi.fn(async () => undefined) },
+            session: { selfId: 'self', peers: () => [] } as unknown as PartyPresenceHost['session'],
+            floorSync: { isSyncing: () => false, roundPeers: () => [] } as unknown as PartyPresenceHost['floorSync'],
+            selfSprite: undefined,
+            dungeonActive: true,
+            bossIntroActive: false,
+            peerSampledAt: vi.fn(),
+        };
+        return { presence: new PartyPresence(host), loadPokemon };
+    }
 
-        await method('spawnGhost').call(scene, 'peer-a', { species: 'Eevee', shiny: 1, mega: '' });
+    it('loads shiny off presence', () => {
+        const { presence: ghosts, loadPokemon } = presence();
+
+        ghosts.reconcile([{ peerId: 'peer-a', species: 'Eevee', shiny: 1, mega: '', x: 2, y: 2, hp: 10 }]);
 
         expect(loadPokemon).toHaveBeenCalledWith(
-            scene,
+            expect.anything(),
             expect.any(String),
             'Eevee',
             expect.objectContaining({ shiny: true }),
@@ -142,22 +155,20 @@ describe("a teammate's ghost wears their coat", () => {
 
     it('rebuilds a standing ghost whose coat arrived after its species', () => {
         const destroy = vi.fn();
-        const spawnGhost = vi.fn(async () => undefined);
-        const peer = { peerId: 'peer-a', species: 'Eevee', shiny: 1, x: 2, y: 2, hp: 10, maxHp: 10 };
-        const { scene } = makeScene({
-            dungeonTurnStore: { floorNumber: () => 3 },
-            session: { peersOnFloor: () => [peer] },
-            ghostWanted: new Map(),
-            ghostsLoading: new Map(),
-            ghostSprites: new Map([
-                ['peer-a', { species: 'Eevee', identity: 'Eevee', sprite: { destroy }, shadow: { destroy } }],
-            ]),
-            spawnGhost,
-        });
+        const { presence: ghosts, loadPokemon } = presence();
+        ghosts.ghosts.set('peer-a', {
+            species: 'Eevee', identity: 'Eevee', sprite: { destroy }, shadow: { destroy },
+        } as unknown as PartyGhost);
 
-        method('reconcileGhosts').call(scene);
+        ghosts.reconcile([{ peerId: 'peer-a', species: 'Eevee', shiny: 1, x: 2, y: 2, hp: 10 }]);
 
         expect(destroy).toHaveBeenCalledTimes(2);
-        expect(spawnGhost).toHaveBeenCalledWith('peer-a', peer);
+        expect(ghosts.ghosts.has('peer-a')).toBe(false);
+        expect(loadPokemon).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.any(String),
+            'Eevee',
+            expect.objectContaining({ shiny: true }),
+        );
     });
 });

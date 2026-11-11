@@ -100,11 +100,7 @@ function sceneAround(engine: TurnEngine, grid: EntityGrid, leader: object) {
         floorSync: { stopFloor: vi.fn(), reportStairsWait: vi.fn() },
         stairsVote: null,
         waitingAtStairs: false,
-        ghostSprites: new Map(),
-        ghostsLoading: new Set(),
         peerMirrors: new Map(),
-        waitMarkers: new Map(),
-        ghostStatusRigs: new Map(),
         shopCarpetSprites: [],
         bazaarStallSprites: [],
     });

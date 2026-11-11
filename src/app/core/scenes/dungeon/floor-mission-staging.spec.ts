@@ -91,11 +91,7 @@ describe('mission staging is torn down with its floor', () => {
             stairsVote: null,
             waitingAtStairs: false,
             enemies: [],
-            ghostSprites: new Map(),
-            ghostsLoading: new Set(),
             peerMirrors: new Map(),
-            waitMarkers: new Map(),
-            ghostStatusRigs: new Map(),
             shopCarpetSprites: [],
             bazaarStallSprites: [],
         });

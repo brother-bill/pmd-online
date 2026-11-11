@@ -181,7 +181,7 @@ function screen(
             { now: () => clock.now, after: (ms, run) => clock.delayedCall(ms, run) },
             2000,
         ),
-        ghostSprites: new Map(selfId === THROWER ? [] : [[THROWER, ghost]]),
+        partyPresenceController: { ghosts: new Map(selfId === THROWER ? [] : [[THROWER, ghost]]) },
         faintingEnemies: new Map(),
         strikeFaints: new Map<string, number>(),
         ownThrows: new Map(),

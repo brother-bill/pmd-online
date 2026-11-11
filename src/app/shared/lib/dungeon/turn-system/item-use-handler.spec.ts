@@ -929,7 +929,7 @@ describe('host item outcomes', () => {
         const addMessage = vi.fn();
         const scene = {
             session: { selfId: 'observer' },
-            ghostSprites: new Map([['user', { driver: { playNamed }, direction: 'down' }]]),
+            partyPresence: { ghosts: new Map([['user', { driver: { playNamed }, direction: 'down' }]]) },
             dungeonTurnStore: { addMessage },
         } as unknown as DungeonScene;
         await DungeonScene.prototype['renderUsedItem'].call(scene, {
