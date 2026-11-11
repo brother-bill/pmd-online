@@ -85,7 +85,7 @@ function harness() {
             { now: () => clock.now, after: (ms, run) => clock.delayedCall(ms, run) },
             2000,
         ),
-        ghostSprites: new Map([['peer-a', ghost]]),
+        partyPresenceController: { ghosts: new Map([['peer-a', ghost]]) },
         faintingEnemies: new Map(),
         strikeFaints: new Map<string, number>(),
         enemies: live,

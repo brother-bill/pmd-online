@@ -98,7 +98,7 @@ describe('ordered teammate ghost cues', () => {
         const log = vi.fn();
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             session: { selfId: OWNER, peers: () => [{ peerId: OBSERVER, name: 'Pikachu' }] },
-            ghostSprites: new Map([[OBSERVER, { sprite: {} }]]),
+            partyPresenceController: { ghosts: new Map([[OBSERVER, { sprite: {} }]]) },
             playGhostPose: pose, tweens: { add: effect }, dungeonTurnStore: { addMessage: log },
         }) as DungeonScene;
         DungeonScene.prototype['renderPeerCue'].call(scene, { kind: 'peerCue', peerId: OWNER, cue });
@@ -119,8 +119,9 @@ describe('ordered teammate ghost cues', () => {
         const number = vi.fn();
         const tween = vi.fn();
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            session: { selfId: OWNER }, ghostSprites: new Map([[OBSERVER, ghost]]),
-            ghostStatusRigs: new Map([[OBSERVER, rig]]), showDamageNumber: number,
+            session: { selfId: OWNER },
+            partyPresenceController: { ghosts: new Map([[OBSERVER, ghost]]), statusRigs: new Map([[OBSERVER, rig]]) },
+            showDamageNumber: number,
             tweens: { add: tween },
         }) as DungeonScene;
         DungeonScene.prototype['renderGhostHit'].call(scene, OWNER, hit);
@@ -142,7 +143,7 @@ describe('ordered teammate ghost cues', () => {
         const ghost = { sprite: { setAlpha: vi.fn(), setScale: vi.fn().mockReturnThis(), scaleX: 1, scaleY: 1 }, direction: 'down',
             driver: { playNamed: vi.fn(), getAnimDurationMs: () => 100, setIdle: vi.fn() } };
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
-            session: { selfId: OWNER }, ghostSprites: new Map([[OBSERVER, ghost]]),
+            session: { selfId: OWNER }, partyPresenceController: { ghosts: new Map([[OBSERVER, ghost]]) },
             tweens: { add: (config: { onComplete: () => void }) => finish.push(config.onComplete) },
         }) as DungeonScene;
         DungeonScene.prototype['playGhostPose'].call(scene, OWNER, 'Faint', true);
