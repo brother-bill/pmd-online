@@ -1,0 +1,444 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
+import { DatabaseService } from '../database/database.service';
+import { SaveService } from '../save/save.service';
+import { LAST_USER_HINT_KEY, PmdAuthService } from '../auth/pmd-auth.service';
+import { CrashReportService } from '../crash-report/crash-report.service';
+import { TransferNoticeService } from '../transfer/transfer-notice.service';
+import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
+import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
+import { LAST_SYNCED_KEY } from './last-synced';
+import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
+import { CLOUD_SAVE_UNREADABLE_NOTICE } from './cloud-save-unreadable';
+import { OTHER_ACCOUNT_NOTICE, SyncService, UNPARKED_NOTICE } from './sync.service';
+
+/**
+ * Whose save goes to whose cloud, over the REAL cookie session (ngx-auth's
+ * `SessionStore` driving `PmdAuthService`, the real `SyncService`), the way
+ * `sync.cookie-session.spec.ts` drives it. Review of #1388:
+ *
+ * 1. The local save carries its owner. Account A's save is never PUT as
+ *    account B's: B's cloud save is restored (A's is parked and comes back),
+ *    and a B with no cloud save is asked.
+ * 2. Another tab switching accounts is a new, unreconciled session here.
+ * 3. A write whose session moved while it was being prepared is dropped.
+ * 4. A cloud save that does not parse is reported and the player told.
+ *
+ * Plus a 401 mid-play and the re-auth after it. Every assertion is about
+ * which requests the gate lets out, and as which account.
+ */
+
+const A = { id: 7, email: 'a@example.com' };
+const B = { id: 8, email: 'b@example.com' };
+const LOCAL_AT = '2026-09-19T10:00:00.000Z';
+/** Older than anything this device played: the clocks alone would push over it. */
+const OLD_AT = '2026-09-01T10:00:00.000Z';
+const NEWER_AT = '2026-09-25T10:00:00.000Z';
+
+function blob(teamName: string, at: string): PmdSaveBlob {
+    return {
+        profile: { id: 'profile', teamName, money: 1, rankPoints: 0, storyFlags: {}, updatedAt: at },
+        roster: [],
+        bag: [],
+        storage: [],
+        progress: { id: 'main', highestUnlockedIndex: 1, clearedIds: [], updatedAt: at },
+        missions: [],
+        savedAt: at,
+        schemaVersion: SAVE_SCHEMA_VERSION,
+    } as PmdSaveBlob;
+}
+
+/** One request to `/pmd/save`: what, under whose cookies, and for PUT whose team. */
+interface SaveCall {
+    method: string;
+    as: number | null;
+    team?: string;
+}
+
+describe('SyncService: the local save belongs to an account', () => {
+    let server: FakeAuthServer;
+    let clouds: Map<number, PmdSaveBlob | null>;
+    let calls: SaveCall[];
+    let local: PmdSaveBlob;
+    let reload: ReturnType<typeof vi.fn>;
+    let recreated: boolean;
+    /** When set, `getProfile` waits on it (a blob being built). */
+    let profileGate: Promise<void> | null;
+    let profileReads: number;
+    /** When set, the next GET waits on it before answering. */
+    let getGate: Promise<void> | null;
+    /** Overrides the PUT's answer. */
+    let putStatus: number;
+    /** Overrides the GET's body. */
+    let getBody: (() => unknown) | null;
+
+    const json = (status: number, body: unknown) =>
+        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    const puts = () => calls.filter(call => call.method === 'PUT');
+    const methods = () => calls.map(call => call.method);
+
+    function boot(options: { hint?: number } = {}) {
+        if (options.hint !== undefined) localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: options.hint }));
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                ...provideFakeAuthSession(server),
+                { provide: PAGE_RELOAD, useValue: reload },
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getProfile: async () => {
+                            profileReads++;
+                            if (profileGate) await profileGate;
+                            return local.profile;
+                        },
+                        getRoster: async () => local.roster,
+                        getBag: async () => local.bag,
+                        getStorage: async () => local.storage ?? [],
+                        getMissions: async () => local.missions ?? [],
+                        getSyncExtra: async () => undefined,
+                        isFreshInstall: async () => false,
+                        importBlob: async (next: PmdSaveBlob) => {
+                            local = structuredClone(next);
+                        },
+                    },
+                },
+                {
+                    provide: DatabaseService,
+                    useValue: {
+                        getProgress: async () => local.progress,
+                        recreated: () => recreated,
+                        recreate: async () => {
+                            recreated = true;
+                            return true;
+                        },
+                    },
+                },
+            ],
+        });
+        const auth = TestBed.inject(PmdAuthService);
+        auth.start();
+        const sync = TestBed.inject(SyncService);
+        return { auth, sync };
+    }
+
+    /** Sign out here, then in as `who` (the redirect flow's return). */
+    async function switchTo(auth: PmdAuthService, who: typeof A): Promise<void> {
+        auth.signOut();
+        await vi.waitFor(() => expect(auth.isSignedIn()).toBe(false));
+        server.user = who;
+        await auth.handleAuthFlowResult('signed_in');
+        expect(auth.user()?.id).toBe(who.id);
+    }
+
+    /** Another tab of this browser signed in as `who` (or out, for null). */
+    function otherTabSignsIn(who: typeof A | null): void {
+        server.user = who;
+        if (who) localStorage.setItem(LAST_USER_HINT_KEY, JSON.stringify({ id: who.id }));
+        else localStorage.removeItem(LAST_USER_HINT_KEY);
+        window.dispatchEvent(new StorageEvent('storage', { key: LAST_USER_HINT_KEY, storageArea: localStorage }));
+    }
+
+    /** Boot signed in as A with no cloud save: the reconcile pushes, and the save becomes A's. */
+    async function bootAsA() {
+        clouds.set(A.id, null);
+        const booted = boot({ hint: A.id });
+        expect(await booted.sync.settled()).toBe(true);
+        expect(calls).toEqual([
+            { method: 'GET', as: A.id },
+            { method: 'PUT', as: A.id, team: 'Team A' },
+        ]);
+        expect(readSaveOwner()).toBe(A.id);
+        calls = [];
+        return booted;
+    }
+
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+        server = { user: A, refreshStatus: 401 };
+        clouds = new Map();
+        calls = [];
+        local = blob('Team A', LOCAL_AT);
+        reload = vi.fn();
+        recreated = false;
+        profileGate = null;
+        profileReads = 0;
+        getGate = null;
+        putStatus = 200;
+        getBody = null;
+        vi.spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL, init?: RequestInit) => {
+            const method = init?.method ?? 'GET';
+            const url = String(input);
+            if (!url.includes('/pmd/save')) return json(200, {});
+            const as = server.user?.id ?? null;
+            if (method === 'GET') {
+                calls.push({ method, as });
+                if (getGate) {
+                    const gate = getGate;
+                    getGate = null;
+                    await gate;
+                }
+                if (as === null) return json(401, {});
+                return json(200, getBody ? getBody() : { blob: clouds.get(as) ?? null });
+            }
+            const body = JSON.parse(String(init?.body)) as PmdSaveBlob;
+            calls.push({ method, as, team: body.profile.teamName });
+            if (putStatus !== 200) return json(putStatus, {});
+            if (as === null) return json(401, {});
+            clouds.set(as, body);
+            return json(200, { savedAt: body.savedAt });
+        }) as typeof fetch);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        TestBed.resetTestingModule();
+        localStorage.clear();
+        sessionStorage.clear();
+    });
+
+    describe('one tab, A then B', () => {
+        it('B with a cloud save gets it restored; A’s save is never PUT as B’s, and comes back when A signs in again', async () => {
+            const { auth, sync } = await bootAsA();
+            // B's cloud save is OLDER than A's local save: on the clocks alone
+            // (A's stamp ignored for B) this used to push A's save over it.
+            clouds.set(B.id, blob('Team B', OLD_AT));
+
+            await switchTo(auth, B);
+            expect(await sync.settled()).toBe(true);
+            expect(puts(), 'nothing is pushed into B').toEqual([]);
+            expect(local.profile.teamName).toBe('Team B');
+            expect(clouds.get(B.id)?.profile.teamName).toBe('Team B');
+            expect(readSaveOwner()).toBe(B.id);
+            expect(readParkedSave(A.id)?.userId, 'A’s save is kept on this device').toBe(A.id);
+            expect(TestBed.inject(TransferNoticeService).notice()?.key).toBe(OTHER_ACCOUNT_NOTICE);
+
+            // B plays, and B's checkpoints go to B as B's save.
+            calls = [];
+            expect(await sync.pushSnapshot()).toBe(true);
+            expect(puts()).toEqual([{ method: 'PUT', as: B.id, team: 'Team B' }]);
+
+            // A comes back: A's own save is put back and recognised, and B's
+            // save is never sent as A's.
+            calls = [];
+            await switchTo(auth, A);
+            expect(await sync.settled()).toBe(true);
+            expect(local.profile.teamName).toBe('Team A');
+            expect(readSaveOwner()).toBe(A.id);
+            expect(readParkedSave(A.id), 'taken back out').toBeNull();
+            expect(readParkedSave(B.id)?.userId).toBe(B.id);
+            expect(puts().filter(call => call.team === 'Team B')).toEqual([]);
+            expect(TestBed.inject(TransferNoticeService).notice()?.key).toBe(UNPARKED_NOTICE);
+        });
+
+        it('B with no cloud save is asked, never pushed silently; carrying the save over pushes it as B’s', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, null);
+
+            await switchTo(auth, B);
+            expect(await sync.settled(), 'a question is open').toBe(false);
+            expect(sync.foreignSave()?.kept).toBe(true);
+            expect(sync.foreignSave()?.local.profile.teamName).toBe('Team A');
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toEqual([]);
+            expect(readSaveOwner(), 'still A’s until answered').toBe(A.id);
+
+            expect(await sync.adoptForeignSave()).toBe(true);
+            expect(puts()).toEqual([{ method: 'PUT', as: B.id, team: 'Team A' }]);
+            expect(readSaveOwner()).toBe(B.id);
+            expect(readParkedSave(A.id)?.userId, 'A keeps a copy').toBe(A.id);
+        });
+
+        it('…and starting a new save throws the local database away and reloads, pushing nothing', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, null);
+            await switchTo(auth, B);
+            await sync.settled();
+
+            expect(await sync.startNewSave()).toBe(true);
+            expect(recreated).toBe(true);
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(readSaveOwner()).toBe(B.id);
+            expect(puts()).toEqual([]);
+        });
+
+        it('a guest save is adopted by the first account that signs in, as before', async () => {
+            server.user = null;
+            local = blob('Team Guest', LOCAL_AT);
+            const { auth, sync } = boot();
+            await auth.sessionReady;
+            expect(auth.isSignedIn()).toBe(false);
+            expect(readSaveOwner()).toBeNull();
+
+            clouds.set(B.id, null);
+            server.user = B;
+            await auth.handleAuthFlowResult('signed_in');
+            await sync.settled();
+            expect(puts()).toEqual([{ method: 'PUT', as: B.id, team: 'Team Guest' }]);
+            expect(readSaveOwner()).toBe(B.id);
+        });
+
+        it('a device from before owners were recorded reads its owner off its sync stamp', async () => {
+            localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: OLD_AT, contentHash: null, userId: A.id }));
+            server.user = B;
+            clouds.set(B.id, null);
+            const { sync } = boot({ hint: B.id });
+            expect(await sync.settled()).toBe(false);
+            expect(sync.foreignSave()).not.toBeNull();
+            expect(puts()).toEqual([]);
+        });
+    });
+
+    describe('two tabs', () => {
+        it('another tab signing in as B makes this tab reconcile before it pushes, and A’s save is never pushed as B’s', async () => {
+            const { auth, sync } = await bootAsA();
+            clouds.set(B.id, blob('Team B', OLD_AT));
+
+            // Tab 1 signed out and in as B. This tab made no request since.
+            otherTabSignsIn(B);
+            // Its next checkpoint, at once: it waits for a reconcile of the
+            // new session, which restores B's cloud save, and only then sends
+            // (B's own save, as B's).
+            await sync.pushSnapshot();
+            await sync.settled();
+            expect(auth.user()?.id).toBe(B.id);
+            expect(calls[0], 'a GET first, under B’s cookies').toEqual({ method: 'GET', as: B.id });
+            expect(puts().filter(call => call.team === 'Team A'), 'A’s save is never sent as B’s').toEqual([]);
+            expect(local.profile.teamName).toBe('Team B');
+            expect(readParkedSave(A.id)?.userId).toBe(A.id);
+        });
+
+        it('another tab signing out signs this one out, and nothing is pushed', async () => {
+            const { auth, sync } = await bootAsA();
+            otherTabSignsIn(null);
+            await vi.waitFor(() => expect(auth.isSignedIn()).toBe(false));
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(calls).toEqual([]);
+        });
+
+        it('another tab restoring the same account changes nothing', async () => {
+            const { sync } = await bootAsA();
+            otherTabSignsIn(A);
+            expect(await sync.pushSnapshot()).toBe(true);
+            expect(methods(), 'still reconciled: a plain push').toEqual(['PUT']);
+        });
+
+        it('an open question about A’s saves is withdrawn when another tab switches to B', async () => {
+            const { sync } = await bootAsA();
+            // Another device pushed a newer save for A: the next pass asks.
+            clouds.set(A.id, blob('Team A elsewhere', NEWER_AT));
+            await switchTo(TestBed.inject(PmdAuthService), A);
+            await sync.settled();
+            expect(sync.conflict()).not.toBeNull();
+
+            clouds.set(B.id, null);
+            otherTabSignsIn(B);
+            expect(sync.conflict(), 'not B’s question').toBeNull();
+            await vi.waitFor(() => expect(sync.foreignSave()).not.toBeNull());
+            expect(puts()).toEqual([]);
+        });
+    });
+
+    describe('a session that moves under a write', () => {
+        it('a checkpoint whose session moves while its blob is built is dropped before it is sent', async () => {
+            const { sync } = await bootAsA();
+            let open!: () => void;
+            profileGate = new Promise<void>(resolve => (open = resolve));
+            const reads = profileReads;
+            const push = sync.pushSnapshot();
+            await vi.waitFor(() => expect(profileReads).toBeGreaterThan(reads));
+
+            clouds.set(B.id, null);
+            otherTabSignsIn(B);
+            profileGate = null;
+            open();
+            expect(await push).toBe(false);
+            await sync.settled();
+            expect(puts(), 'neither the old checkpoint nor the new session pushed').toEqual([]);
+        });
+
+        it('a reconcile whose session moves before the server answers decides nothing for it', async () => {
+            writeSaveOwner(A.id);
+            clouds.set(A.id, null);
+            let answer!: () => void;
+            getGate = new Promise<void>(resolve => (answer = resolve));
+            const { auth, sync } = boot({ hint: A.id });
+            await vi.waitFor(() => expect(calls).toEqual([{ method: 'GET', as: A.id }]));
+
+            // The GET left under A's cookies, and its "no cloud save" would
+            // be a push. The session moves before it lands.
+            clouds.set(B.id, null);
+            otherTabSignsIn(B);
+            answer();
+            await vi.waitFor(() => expect(auth.user()?.id).toBe(B.id));
+            await sync.settled();
+            expect(puts()).toEqual([]);
+            expect(sync.foreignSave(), 'B is asked instead').not.toBeNull();
+        });
+    });
+
+    describe('a 401 mid-play, then signing in again', () => {
+        it('a checkpoint refused 401 with a refused renewal signs out; signing back in reconciles before any push', async () => {
+            const { auth, sync } = await bootAsA();
+            putStatus = 401;
+            expect(await sync.pushSnapshot()).toBe(false);
+            await vi.waitFor(() => expect(auth.isSignedIn()).toBe(false));
+            putStatus = 200;
+
+            // Another device pushed for A meanwhile.
+            clouds.set(A.id, blob('Team A elsewhere', NEWER_AT));
+            calls = [];
+            server.user = A;
+            await auth.handleAuthFlowResult('signed_in');
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(methods()).toEqual(['GET']);
+            expect(sync.conflict()?.server.profile.teamName).toBe('Team A elsewhere');
+        });
+
+        it('…and signing back in as another account never pushes A’s save', async () => {
+            const { auth, sync } = await bootAsA();
+            putStatus = 401;
+            expect(await sync.pushSnapshot()).toBe(false);
+            await vi.waitFor(() => expect(auth.isSignedIn()).toBe(false));
+            putStatus = 200;
+
+            clouds.set(B.id, null);
+            calls = [];
+            server.user = B;
+            await auth.handleAuthFlowResult('signed_in');
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toEqual([]);
+            expect(sync.foreignSave()).not.toBeNull();
+        });
+    });
+
+    describe('a cloud save this build cannot read', () => {
+        it('is reported and the player told, once a page, and nothing is pushed over it', async () => {
+            getBody = () => ({ blob: { profile: 'not a profile' } });
+            const reports: unknown[] = [];
+            const { sync } = boot({ hint: A.id });
+            vi.spyOn(TestBed.inject(CrashReportService), 'reportRejection').mockImplementation(
+                where => error => reports.push({ where, error }),
+            );
+            const notices = TestBed.inject(TransferNoticeService);
+
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toEqual([]);
+            expect(notices.notice()?.key).toBe(CLOUD_SAVE_UNREADABLE_NOTICE);
+            expect(reports).toHaveLength(1);
+            expect(reports[0]).toMatchObject({ where: 'sync/unreadable-cloud-save' });
+            expect(String((reports[0] as { error: Error }).error.message)).toContain('profile');
+            expect(String((reports[0] as { error: Error }).error.message)).not.toContain('not a profile');
+
+            // The next checkpoint asks again, still pushes nothing, and says nothing new.
+            notices.dismiss();
+            expect(await sync.pushSnapshot()).toBe(false);
+            expect(puts()).toEqual([]);
+            expect(notices.notice()).toBeNull();
+            expect(reports).toHaveLength(1);
+        });
+    });
+});

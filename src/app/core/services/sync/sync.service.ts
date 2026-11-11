@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
     DEFAULT_SAVE_SLOT,
     SAVE_SCHEMA_VERSION,
@@ -24,6 +24,15 @@ import { BOARD } from '../../../shared/config/balance.config';
 import type { SyncAction } from './sync-decision';
 import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
+import {
+    readParkedSave,
+    readSaveOwner,
+    removeParkedSave,
+    writeParkedSave,
+    writeSaveOwner,
+    type ParkedSave,
+} from './save-owner';
+import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
 import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
@@ -77,6 +86,28 @@ export interface SaveConflict {
 }
 
 /**
+ * Another account's save, found on this device by an account that has no
+ * cloud save of its own (`SyncService.resolveForeign`). Never pushed
+ * silently: the player is asked whether to carry it over to the account now
+ * signed in, or to start a new save there.
+ */
+export interface ForeignSaveOffer {
+    /** The save on this device, as it stood when the offer was raised. */
+    readonly local: PmdSaveBlob;
+    /**
+     * Whether a copy was put aside for the account it belongs to
+     * (`save-owner.ts`). False when the browser refused it (storage full):
+     * then starting over loses whatever that account had not pushed.
+     */
+    readonly kept: boolean;
+}
+
+/** The banner line when another account's save is put aside and this account's cloud save loaded. */
+export const OTHER_ACCOUNT_NOTICE = 'transfer.sync.otherAccount';
+/** The banner line when this account's own save, put aside here earlier, comes back. */
+export const UNPARKED_NOTICE = 'transfer.sync.unparked';
+
+/**
  * How one PUT ended: stored, not stored, refused as superseded and the server
  * copy adopted, or refused for size (`save-too-large.ts`), which the player
  * is told about rather than left to retry in silence.
@@ -86,6 +117,7 @@ type PutOutcome = 'pushed' | 'failed' | 'adopted' | 'too-large';
 export type SyncOutcome =
     | { action: 'push' | 'restore-silent' | 'in-sync'; done: true }
     | { action: 'offer-restore'; done: false; serverBlob: PmdSaveBlob }
+    | { action: 'offer-adopt'; done: false }
     | { action: 'offline'; done: true };
 
 /**
@@ -105,6 +137,30 @@ export type SyncOutcome =
  * reconciliation itself the moment it is constructed with a session in
  * hand, and **blocks every push until it has resolved** — a guard that runs
  * alongside the pushes it is guarding only narrows the race.
+ *
+ * ## …and on EVERY account session, not just the one boot found
+ *
+ * A cookie session can turn up with nothing on the device saying so: no
+ * last-user hint (storage cleared, a legacy logout that failed, a sign-out
+ * api-time never heard, a Google return with no `?auth=`), or an offline
+ * start whose retry gets through later. #1386 reconciled only what the
+ * constructor saw, so those sessions pushed without a GET, and the server
+ * (which refuses only an OLDER `savedAt`, while a push stamps now) took the
+ * PUT over another device's save. So the rule is per account session
+ * (`PmdAuthService.sessionStarted$`): each one owes a reconcile, and **no
+ * push leaves before that reconcile has had an answer from the server**. A
+ * pull that gets none (offline, a 5xx) reconciles nothing, and the next
+ * checkpoint asks again instead of pushing.
+ *
+ * ## …and never into an account the save does not belong to
+ *
+ * The local save carries its owner (`save-owner.ts`). A session for another
+ * account never pushes it: that account's cloud save is restored (the other
+ * account's local save is parked under its id and comes back when it signs
+ * in here again), and an account with no cloud save is asked
+ * (`foreignSave`). Another tab switching accounts is a new session too
+ * (`PmdAuthService.sessionChangedElsewhere$`), and a PUT whose session moved
+ * while it was being built is dropped before it is sent.
  */
 @Injectable({ providedIn: 'root' })
 export class SyncService {
@@ -152,6 +208,20 @@ export class SyncService {
     /** This tab's claim on being THE reconciler for the device. */
     private readonly lease = new ReconcileLease();
 
+    /**
+     * The account session this page is in, counted: one more each time
+     * `sessionStarted$` names an account this page was not holding.
+     */
+    private session = 0;
+    /** The session a reconcile last got the server's answer for; null before any. */
+    private reconciledSession: number | null = null;
+    /** The pass reconciling the current session (`reconcileSession`). */
+    private sessionPass: Promise<void> | null = null;
+    /** A session started, or a push asked, while `sessionPass` ran: look again after it. */
+    private sessionPassAgain = false;
+    /** What the last resolution decided, for the checkpoint that waited on it. */
+    private lastOutcome: SyncOutcome | null = null;
+
     private readonly _conflict = signal<SaveConflict | null>(null);
     /**
      * The unanswered restore/keep-local offer, if there is one. The host
@@ -160,19 +230,60 @@ export class SyncService {
      */
     readonly conflict = this._conflict.asReadonly();
 
+    private readonly _foreign = signal<ForeignSaveOffer | null>(null);
+    /**
+     * The unanswered "this save belongs to another account" offer, if there
+     * is one (`ForeignSaveOffer`). Hosted beside `conflict` by
+     * `SaveConflictHostService`, and it blocks every push the same way.
+     */
+    readonly foreignSave = this._foreign.asReadonly();
+
+    /** Has this page already told the player its cloud save cannot be read? */
+    private unreadableAnnounced = false;
+
     constructor() {
-        // A stored session means reconciliation is OWED, and it is owed
+        // Every account session owes a reconcile before any push, and the
+        // gate closes in the same tick the session is announced, so no
+        // checkpoint can slip between the two. Another tab changing the
+        // shared cookies' session is the same: announced before this page
+        // knows whose they are now, which is the point.
+        const sessions = this.auth.sessionStarted$.subscribe(() => this.sessionChanged());
+        const elsewhere = this.auth.sessionChangedElsewhere$.subscribe(() => this.sessionChanged());
+        inject(DestroyRef).onDestroy(() => {
+            sessions.unsubscribe();
+            elsewhere.unsubscribe();
+        });
+        // A remembered session means reconciliation is OWED, and it is owed
         // before any push. Starting it here rather than from a caller is what
         // makes that ordering a property of the service: there is no window
         // in which something can inject SyncService, call markDirty() and
         // push past a guard that has not been kicked off yet.
-        if (this.auth.isSignedIn()) {
-            void this.hold(this.reconcileRestoredSession());
-        }
+        if (this.auth.isSignedIn()) void this.reconcileSession();
         // A reset adopted from the server reloads the page (`adoptServerSave`),
         // and the line saying so was parked to survive that reload.
         const parked = takeRevisionNotice();
         if (parked) this.notices.show(parked);
+    }
+
+    /**
+     * A new account session (or another tab's): it owes a reconcile, and an
+     * offer still open was about the previous one's saves, so it is
+     * withdrawn rather than answered into the wrong account. The host closes
+     * its dialog (`SaveConflictHostService`).
+     */
+    private sessionChanged(): void {
+        this.session++;
+        if (this.offerOpen()) {
+            this._conflict.set(null);
+            this._foreign.set(null);
+            this.lease.release();
+        }
+        void this.reconcileSession();
+    }
+
+    /** Is a question about the save on screen, unanswered? Every push waits for the answer. */
+    private offerOpen(): boolean {
+        return this._conflict() !== null || this._foreign() !== null;
     }
 
     /**
@@ -201,9 +312,53 @@ export class SyncService {
      */
     async settled(): Promise<boolean> {
         // A failed pass still ends the wait; whether it left an offer is
-        // what the answer is about.
-        while (this.reconciling) await this.reconciling.catch(() => undefined);
-        return !this._conflict();
+        // what the answer is about. The session pass too, not just the hold:
+        // between two of its reconciles (a session that moved under the
+        // first) the inner hold has let go while the pass is still running.
+        for (;;) {
+            const pending = this.reconciling ?? this.sessionPass;
+            if (!pending) break;
+            await pending.catch(() => undefined);
+        }
+        return !this.offerOpen();
+    }
+
+    /** Has the current account session's reconcile had the server's answer? */
+    private reconcileOwed(): boolean {
+        return this.reconciledSession !== this.session;
+    }
+
+    /**
+     * Reconciles the current account session, holding the push gate until
+     * it has. One pass at a time: a call while one runs joins it, and makes
+     * it look again when it ends, since a newer session may have started
+     * behind it. A pass ends without reconciling when the pull gets no
+     * answer; the next checkpoint (`pushSnapshot`) starts another.
+     */
+    private reconcileSession(): Promise<void> {
+        if (this.sessionPass) {
+            this.sessionPassAgain = true;
+            return this.sessionPass;
+        }
+        const pass: Promise<void> = (this.sessionPass = this.hold(this.reconcileUntilCurrent()).finally(() => {
+            if (this.sessionPass !== pass) return;
+            this.sessionPass = null;
+            if (this.sessionPassAgain) {
+                this.sessionPassAgain = false;
+                void this.reconcileSession();
+            }
+        }));
+        return pass;
+    }
+
+    private async reconcileUntilCurrent(): Promise<void> {
+        await this.auth.sessionReady;
+        while (this.auth.isSignedIn() && this.reconcileOwed()) {
+            const session = this.session;
+            await this.reconcileRestoredSession();
+            // Still owed for the same session: the server gave no answer.
+            if (this.reconcileOwed() && this.session === session) return;
+        }
     }
 
     /**
@@ -224,6 +379,10 @@ export class SyncService {
      */
     private async reconcileRestoredSession(): Promise<void> {
         await this.auth.sessionReady;
+        // A restore in flight (another tab switched accounts, a sign-in) has
+        // not said whose the cookies are yet; a pull now would read one
+        // account's save while `user()` still names another.
+        await this.auth.whenSettled();
         if (!this.auth.isSignedIn()) return;
         if (!this.lease.acquire()) {
             await this.lease.waitForRelease();
@@ -238,7 +397,7 @@ export class SyncService {
             // An unanswered offer keeps the lease — the question is still
             // open, and it is the question no second tab may duplicate.
             // `keepServerSave`/`keepLocalSave` release it with the answer.
-            if (!this._conflict()) this.lease.release();
+            if (!this.offerOpen()) this.lease.release();
         }
     }
 
@@ -315,7 +474,7 @@ export class SyncService {
      * pushes (fork) or restores immediately.
      */
     async pushSnapshot(): Promise<boolean> {
-        if (this._conflict()) return false;
+        if (this.offerOpen()) return false;
         // Never mid-preview (Settings → Developer → Map browser): the save
         // on disk may be a previewed map's, and it is put back on Return.
         // The checkpoint is held, not dropped: it runs as the preview ends.
@@ -332,7 +491,17 @@ export class SyncService {
         if (this.reconciling) await this.reconciling;
         // Re-read: the resolution we just waited on may itself have ended in
         // an offer, which is the commonest way to arrive here blocked.
-        if (this._conflict()) return false;
+        if (this.offerOpen()) return false;
+        if (this.auth.isSignedIn() && this.reconcileOwed()) {
+            // This session has not been reconciled (the last pull got no
+            // answer, or the session is new): reconcile it now, instead of
+            // pushing blind. That pass pushes itself when pushing is its
+            // answer, so a second PUT here would only spend a history slot.
+            await this.reconcileSession();
+            if (this.reconcileOwed() || this.offerOpen()) return false;
+            const outcome = this.lastOutcome?.action;
+            return outcome === 'push' || outcome === 'in-sync' || outcome === 'restore-silent';
+        }
         return this.putSnapshot();
     }
 
@@ -346,7 +515,7 @@ export class SyncService {
      * keep-local branch and by nothing else. A 409 anywhere else raises the
      * offer instead of being swallowed as a failed push.
      */
-    private async putSnapshot(options: { fork?: boolean } = {}): Promise<boolean> {
+    private async putSnapshot(options: PutOptions = {}): Promise<boolean> {
         return (await this.put(options)) === 'pushed';
     }
 
@@ -356,8 +525,16 @@ export class SyncService {
      * blob's keys; an api-time from before the handshake strips it unread.
      * A 409 `save.superseded` means an admin replaced the save since: the
      * push is NOT retried, the server copy is adopted (`adoptSuperseded`).
+     *
+     * `session` is the account session the PUT is for: a resolution pass
+     * passes the one it started in, and anything else is the session current
+     * when this was called. Building the blob awaits, and a session that
+     * moved in the meantime (a sign-in, another tab's) is not the one the
+     * write was decided for, so it is dropped just before it would be sent
+     * (review of #1388, item 3).
      */
-    private async put(options: { fork?: boolean } = {}): Promise<PutOutcome> {
+    private async put(options: PutOptions = {}): Promise<PutOutcome> {
+        const session = options.session ?? this.session;
         // A session that threw its local save away (the recovery screen) holds
         // an empty database until the restore lands, and reloads straight
         // after it. Nothing it could send is a save anybody played.
@@ -382,6 +559,9 @@ export class SyncService {
             const payload = { ...blob, basedOnRevision: this.adoptedRevision() ?? 0 };
             const bytes = serializedSaveBytes(payload);
             if (bytes > SAVE_LIMITS.maxBodyBytes) return this.refusedTooLarge('body', bytes);
+            // The last look before the request leaves: still the session this
+            // write was decided in, and still a save this account owns.
+            if (session !== this.session || !this.mayPushAs(this.userId())) return 'failed';
             const res = await pmdApiFetch(`/pmd/save${options.fork ? '?fork=true' : ''}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -527,11 +707,29 @@ export class SyncService {
             // save, which is not this slot's: as good as unreachable, so this
             // slot neither restores it nor (`put`) pushes over it.
             if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return null;
-            const blob = body?.blob ? oneSlot(PmdSaveBlobSchema.parse(body.blob)) : null;
+            let blob: PmdSaveBlob | null = null;
+            if (body?.blob) {
+                const parsed = PmdSaveBlobSchema.safeParse(body.blob);
+                if (!parsed.success) return this.cloudSaveUnreadable(new CloudSaveUnreadableError(parsed.error));
+                blob = oneSlot(parsed.data);
+            }
             return { blob, revision: responseRevision(body) };
         } catch {
             return null;
         }
+    }
+
+    /**
+     * A blob this build cannot read: no answer (nothing is pushed over it),
+     * said to the player and reported, once a page.
+     */
+    private cloudSaveUnreadable(error: CloudSaveUnreadableError): null {
+        if (!this.unreadableAnnounced) {
+            this.unreadableAnnounced = true;
+            this.notices.show(CLOUD_SAVE_UNREADABLE_NOTICE);
+            this.crashReports.reportRejection('sync/unreadable-cloud-save')(error);
+        }
+        return null;
     }
 
     /** Remember an answer that names this page's slot: that api-time keeps slots. */
@@ -549,6 +747,34 @@ export class SyncService {
 
     private userId(): number | null {
         return this.auth.user?.()?.id ?? null;
+    }
+
+    // ─── whose save is this? (`save-owner.ts`) ───
+
+    /**
+     * The account the local save belongs to, or null for a save no account
+     * has claimed (a guest's). A device from before the owner was recorded
+     * falls back on its sync stamp's account: a save last synced under A is
+     * A's, even if A signed out and played on as a guest.
+     */
+    private localOwner(): number | null {
+        return readSaveOwner() ?? readLastSynced()?.userId ?? null;
+    }
+
+    /**
+     * May the local save go to the cloud as `userId`'s? An unowned save may
+     * (the first account to sign in adopts it); an owned one only as its
+     * owner's, and never while the account is unknown.
+     */
+    private mayPushAs(userId: number | null): boolean {
+        const owner = this.localOwner();
+        return owner === null || owner === userId;
+    }
+
+    /** The local save is now the signed-in account's, when that account is known. */
+    private claimOwnership(): void {
+        const userId = this.userId();
+        if (userId !== null) writeSaveOwner(userId);
     }
 
     /**
@@ -644,21 +870,61 @@ export class SyncService {
      */
     private runResolve(): Promise<SyncOutcome> {
         if (this.resolvePass) return this.resolvePass;
-        const pass: Promise<SyncOutcome> = (this.resolvePass = this.hold(this.resolveNow()).finally(
-            () => {
-                if (this.resolvePass === pass) this.resolvePass = null;
-            },
-        ));
+        const session = this.session;
+        const work = this.resolveNow(session).then(({ outcome, answered }) => {
+            // Recorded before the gate opens, so a checkpoint waiting on it
+            // finds the session reconciled. A session that started during
+            // the pass is not the one it answered for.
+            if (answered && session === this.session) {
+                this.reconciledSession = session;
+                // The first answered reconcile makes the save this account's
+                // (a guest's is adopted here). Not while a question is open:
+                // the answer decides whose it is, and a reload before then
+                // must ask again rather than find it already claimed.
+                if (!this.offerOpen()) this.claimOwnership();
+            }
+            this.lastOutcome = outcome;
+            return outcome;
+        });
+        const pass: Promise<SyncOutcome> = (this.resolvePass = this.hold(work).finally(() => {
+            if (this.resolvePass === pass) this.resolvePass = null;
+        }));
         return pass;
     }
 
-    private async resolveNow(): Promise<SyncOutcome> {
+    /**
+     * The resolution, and whether the server answered it: `answered` is
+     * false when the pull got no answer (signed out, offline, a 5xx, an
+     * api-time that does not keep this slot) or the database was thrown
+     * away under it, and then nothing was pushed either.
+     */
+    private async resolveNow(session: number): Promise<{ outcome: SyncOutcome; answered: boolean }> {
+        const unanswered = { outcome: { action: 'offline', done: true } as SyncOutcome, answered: false };
         const pulled = await this.pullServerSave();
-        const serverBlob = pulled?.blob ?? null;
-        const [profile, localIsFresh] = await Promise.all([
-            this.save.getProfile(),
-            this.save.isFreshInstall(),
-        ]);
+        // No answer is not "no server save": deciding from it would push
+        // this device's save blind, and a PUT stamped now beats whatever the
+        // server holds. Nothing is lost by waiting; the checkpoints repeat.
+        // An answer for a session that has since moved is no answer either:
+        // it may be another account's save.
+        if (!pulled || session !== this.session) return unanswered;
+        const outcome = await this.resolveAgainst(pulled, session);
+        if (!outcome) return unanswered;
+        return { outcome, answered: !this.db.recreated() };
+    }
+
+    /** The local save's profile, and whether it is a fresh install. */
+    private readLocalState() {
+        return Promise.all([this.save.getProfile(), this.save.isFreshInstall()]);
+    }
+
+    /**
+     * Decide, and act, against the server's answer. Null when nothing could
+     * be decided for this session: the save has an owner and the account
+     * signed in is not known yet, or the session moved during the reads.
+     */
+    private async resolveAgainst(pulled: ServerSave, session: number): Promise<SyncOutcome | null> {
+        const serverBlob = pulled.blob;
+        let [profile, localIsFresh] = await this.readLocalState();
         // Those reads wait on `DatabaseService.ready`. If the database failed
         // to open, the boot pass sat here until the recovery screen recreated
         // it — and what it would now read as "a fresh install" is the empty
@@ -666,22 +932,37 @@ export class SyncService {
         // anything from it (a push, from a pull that failed at boot) could
         // overwrite the cloud save being restored.
         if (this.db.recreated()) return { action: 'offline', done: true };
+        if (session !== this.session) return null;
+
+        // Whose save is this? A fresh install is nobody's. Another account's
+        // is never weighed against this account's cloud save by the clocks
+        // below: that comparison is how it used to be pushed as this one's.
+        const owner = localIsFresh ? null : this.localOwner();
+        if (owner !== null) {
+            const userId = this.userId();
+            if (userId === null) return null;
+            if (owner !== userId) {
+                const foreign = await this.resolveForeign(pulled, owner, userId);
+                if (foreign !== 'unparked') return foreign;
+                // This account's own save is back on the device: decide
+                // against it exactly as if it had never left.
+                [profile, localIsFresh] = await this.readLocalState();
+            }
+        }
         const stamp = this.acceptedStamp();
 
-        if (pulled) {
-            // Replaced behind this device's back (an admin restore, a fix, a
-            // reset): the server's copy wins outright, before any clock or
-            // content comparison — pushing ours would be the overwrite the
-            // handshake exists to stop, and the server would refuse it anyway.
-            if (this.replacedSince(pulled, stamp)) {
-                await this.adoptServerSave(pulled, localIsFresh);
-                return { action: 'restore-silent', done: true };
-            }
-            // Every branch below ends agreeing with THIS revision — in sync,
-            // pushed over it, restored from it, or put to the player with it
-            // on screen — so it is the base of the next PUT.
-            writeAdoptedRevision(pulled.revision, this.userId());
+        // Replaced behind this device's back (an admin restore, a fix, a
+        // reset): the server's copy wins outright, before any clock or
+        // content comparison — pushing ours would be the overwrite the
+        // handshake exists to stop, and the server would refuse it anyway.
+        if (this.replacedSince(pulled, stamp)) {
+            await this.adoptServerSave(pulled, localIsFresh);
+            return { action: 'restore-silent', done: true };
         }
+        // Every branch below ends agreeing with THIS revision — in sync,
+        // pushed over it, restored from it, or put to the player with it
+        // on screen — so it is the base of the next PUT.
+        writeAdoptedRevision(pulled.revision, this.userId());
 
         const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
@@ -700,10 +981,10 @@ export class SyncService {
             }
             // Played since: push, and do not spend a history slot otherwise
             // (api-time rotates its history on every `savedAt` change).
-            return this.pushDuringResolve();
+            return this.pushDuringResolve(session);
         }
         if (action === 'push') {
-            return this.pushDuringResolve();
+            return this.pushDuringResolve(session);
         }
         if (action === 'restore-silent' && serverBlob) {
             await this.restoreFromServer(serverBlob);
@@ -731,17 +1012,133 @@ export class SyncService {
     /**
      * The push half of a resolution, and the 409 it can come back with.
      *
-     * A 409 here means the pull lied to us — an unreachable GET reads as "no
-     * server save", and a stale tab or a slow clock gets past
-     * decideSyncAction on its own. The server caught what we did not, so ask
-     * rather than report a flat failure.
+     * A 409 here means the pull is already out of date: another device
+     * pushed between our GET and this PUT, or a stale tab or a slow clock got
+     * past decideSyncAction on its own. (An unreachable GET never gets here:
+     * it reconciles nothing and pushes nothing.) The server caught what we
+     * did not, so ask rather than report a flat failure.
      */
-    private async pushDuringResolve(): Promise<SyncOutcome> {
-        const outcome = await this.put();
+    private async pushDuringResolve(session: number): Promise<SyncOutcome> {
+        const outcome = await this.put({ session });
         const raised = this._conflict();
         if (raised) return { action: 'offer-restore', done: false, serverBlob: raised.server };
         if (outcome === 'adopted') return { action: 'restore-silent', done: true };
         return outcome === 'pushed' ? { action: 'push', done: true } : { action: 'offline', done: true };
+    }
+
+    /**
+     * Another account's save is on this device (`localOwner`), and the
+     * account signed in now is `userId`.
+     *
+     * - This account has a save of its own parked here (it was put aside
+     *   when the other account took the device): the other account's save
+     *   is parked in turn and this one's comes back, and the caller decides
+     *   against it as usual (`'unparked'`).
+     * - This account has a cloud save: the local save is parked under its
+     *   owner, and the cloud save restored.
+     * - It has none: the player is asked (`foreignSave`) whether to carry
+     *   this save over or to start a new one. Never pushed silently.
+     *
+     * When the browser will not park the local save (storage full), nothing
+     * is replaced without asking: a cloud save is put to the player as the
+     * ordinary restore-or-keep choice, and the offer says no copy was kept.
+     */
+    private async resolveForeign(
+        pulled: ServerSave,
+        owner: number,
+        userId: number,
+    ): Promise<SyncOutcome | 'unparked'> {
+        const mine = readParkedSave(userId);
+        const kept = await this.parkLocalSave(owner);
+        if (mine && kept && (await this.unpark(mine))) return 'unparked';
+        // From here this account starts from the server's revision, whatever
+        // happens next. (The owner's was kept with its save.)
+        writeAdoptedRevision(pulled.revision, userId);
+        const local = await this.buildSaveBlob();
+        if (pulled.blob) {
+            if (!kept) {
+                this._conflict.set({ server: pulled.blob, local });
+                return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
+            }
+            await this.restoreFromServer(pulled.blob);
+            this.notices.show(OTHER_ACCOUNT_NOTICE);
+            return { action: 'restore-silent', done: true };
+        }
+        this._foreign.set({ local, kept });
+        return { action: 'offer-adopt', done: false };
+    }
+
+    /** Put the local save aside under `owner`. False when it could not be kept. */
+    private async parkLocalSave(owner: number): Promise<boolean> {
+        let blob: PmdSaveBlob;
+        try {
+            blob = await this.buildSaveBlob();
+        } catch {
+            return false;
+        }
+        return writeParkedSave({
+            userId: owner,
+            parkedAt: new Date().toISOString(),
+            blob,
+            stamp: stampForUser(readLastSynced(), owner),
+            revision: readAdoptedRevision(owner),
+        });
+    }
+
+    /**
+     * Bring `parked` back as the local save, with the sync stamp and revision
+     * it had, so the reconcile that follows recognises it. False (and the
+     * parked copy kept) when it no longer reads as a save.
+     */
+    private async unpark(parked: ParkedSave): Promise<boolean> {
+        const parsed = PmdSaveBlobSchema.safeParse(parked.blob);
+        if (!parsed.success) {
+            this.crashReports.reportRejection('sync/unpark')(new CloudSaveUnreadableError(parsed.error, 'parked save'));
+            return false;
+        }
+        await this.save.importBlob(parsed.data);
+        if (parked.stamp) writeLastSynced(parked.stamp);
+        if (parked.revision !== null) writeAdoptedRevision(parked.revision, parked.userId);
+        writeSaveOwner(parked.userId);
+        removeParkedSave(parked.userId);
+        this.notices.show(UNPARKED_NOTICE);
+        return true;
+    }
+
+    /**
+     * The foreign-save offer's "carry it over" branch: the save becomes this
+     * account's, and is pushed as its first cloud save. (A copy stays parked
+     * for the account it came from, when one could be kept.)
+     */
+    async adoptForeignSave(): Promise<boolean> {
+        if (!this._foreign()) return false;
+        this._foreign.set(null);
+        try {
+            if (this.userId() === null) return false;
+            this.claimOwnership();
+            return await this.putSnapshot();
+        } finally {
+            this.lease.release();
+        }
+    }
+
+    /**
+     * The foreign-save offer's "start a new save" branch: the local database
+     * is thrown away (the other account's save is parked, when it could be)
+     * and the page reloads into a new save that is this account's.
+     */
+    async startNewSave(): Promise<boolean> {
+        if (!this._foreign()) return false;
+        this._foreign.set(null);
+        try {
+            if (this.userId() === null) return false;
+            const recreated = await this.db.recreate();
+            if (recreated) this.claimOwnership();
+            this.reloadPage();
+            return recreated;
+        } finally {
+            this.lease.release();
+        }
     }
 
     /** The prompt's "use the cloud save" branch. */
@@ -750,6 +1147,8 @@ export class SyncService {
         if (!pending) return;
         try {
             await this.restoreFromServer(pending.server);
+            // The account's own cloud save is what this device holds now.
+            this.claimOwnership();
             // Cleared only after the import lands: a push racing in between
             // would be pushing a half-replaced save.
             this._conflict.set(null);
@@ -772,6 +1171,9 @@ export class SyncService {
         if (!this._conflict()) return false;
         this._conflict.set(null);
         try {
+            // The player chose this save for the account signed in: it is
+            // that account's from here, whoever it belonged to before.
+            this.claimOwnership();
             // The fork's own `savedAt` is what the server will hold from here,
             // and `putSnapshot` records it — so the next boot recognises this
             // device's save instead of offering the same fork again.
@@ -882,6 +1284,12 @@ export class SyncService {
             return { kind: 'unsent' };
         }
     }
+}
+
+/** How a PUT is sent: a fork (`keepLocalSave`), and for which account session. */
+interface PutOptions {
+    readonly fork?: boolean;
+    readonly session?: number;
 }
 
 /**

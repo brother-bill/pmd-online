@@ -10,7 +10,7 @@ import { rankForRp } from '../../../lib/dungeon/progression/rank-engine';
 export type SaveConflictChoice = 'server' | 'local';
 
 /** One save, reduced to the handful of facts that identify it on sight. */
-interface SaveSummary {
+export interface SaveSummary {
     teamName: string;
     lastPlayed: string;
     team: string;
@@ -20,7 +20,7 @@ interface SaveSummary {
 }
 
 /** The comparison's rows, in reading order: who, when, how far along. */
-const FACT_ROWS: readonly { label: string; key: keyof SaveSummary }[] = [
+export const FACT_ROWS: readonly { label: string; key: keyof SaveSummary }[] = [
     { label: 'Team', key: 'teamName' },
     { label: 'Last played', key: 'lastPlayed' },
     { label: 'Rank', key: 'rank' },
@@ -34,7 +34,7 @@ export function formatLastPlayed(iso: string): string {
     return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
+export function summarise(blob: PmdSaveBlob, savedAt: string): SaveSummary {
     const party = blob.roster.filter(entry => entry.partySlot >= 0).length;
     const bank = blob.profile.bankMoney ?? 0;
     return {

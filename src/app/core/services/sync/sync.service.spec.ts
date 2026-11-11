@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import { SAVE_ERRORS, SAVE_LIMITS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
@@ -205,6 +206,11 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
                         get sessionReady() {
                             return sessionReady;
                         },
+                        // One account session, the one the hint names: these
+                        // tests are about what its reconcile decides.
+                        sessionStarted$: NEVER,
+                        sessionChangedElsewhere$: NEVER,
+                        whenSettled: () => sessionReady,
                         renewSession: async () => false,
                     },
                 },
@@ -412,9 +418,9 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
     });
 
     it('turns a 409 into the same offer instead of a silent failure', async () => {
-        // The pull says "no server save" (an unreachable GET reads the same
-        // way), so the client decides to push — and the server refuses it.
-        routes.set('GET /api/pmd/save', () => json(500, {}));
+        // The pull says "no server save", so the client decides to push — and
+        // another device's push has landed in between: the server refuses it.
+        routes.set('GET /api/pmd/save', () => json(200, { blob: null }));
         routes.set('PUT /api/pmd/save', () =>
             json(409, { code: 'save-stale', savedAt: '2026-09-20T10:00:00.000Z', blob: serverBlob() }),
         );
@@ -426,6 +432,22 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         // And the device does not simply retry its way through the refusal.
         expect(await sync.pushSnapshot()).toBe(false);
         expect(saveCalls().filter(call => call.method === 'PUT')).toHaveLength(1);
+    });
+
+    it('never pushes on a pull that got no answer: an outage is not "no server save"', async () => {
+        routes.set('GET /api/pmd/save', () => json(500, {}));
+        const sync = makeService();
+        releaseSession();
+        await settle();
+        expect(saveCalls().map(call => call.method)).toEqual(['GET']);
+
+        // A checkpoint asks again rather than pushing blind.
+        expect(await sync.pushSnapshot()).toBe(false);
+        expect(saveCalls().map(call => call.method)).toEqual(['GET', 'GET']);
+
+        routes.set('GET /api/pmd/save', () => json(200, { blob: null }));
+        expect(await sync.pushSnapshot()).toBe(true);
+        expect(saveCalls().map(call => call.method)).toEqual(['GET', 'GET', 'GET', 'PUT']);
     });
 
     it('falls back to a fresh pull when the 409 body is unreadable', async () => {

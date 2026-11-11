@@ -667,8 +667,37 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `isSignedIn()`: offline or in an outage it stays true on the
   last-known-user hint (`pmd-auth-last-user`, an id only), because an
   unreachable api-time is never a sign-out. A spec that only injects the
-  service gets it un-started and signed out; a spec that needs an account
-  mocks it.
+  service gets it un-started and signed out (and its `sessionReady` never
+  resolves); a spec that needs an account mocks it, or takes the real
+  session from `src/testing/fake-auth-session.ts`.
+  - **A cookie session can turn up with no hint** (storage cleared, a
+    legacy logout that failed, a sign-out api-time never heard, Google's
+    bare return, an offline start whose retry gets through), so
+    `sessionReady` waits for the first restore's answer either way, and
+    every new account session is announced on `sessionStarted$`.
+    `SyncService` reconciles on each one, and **no push leaves before that
+    session's reconcile got an answer from the server**: a failed GET
+    pushes nothing (api-time refuses only an OLDER `savedAt`, and a push
+    stamps now, so a blind PUT wins). `sync.cookie-session.spec.ts` pins it
+    over the real `SessionStore`. A stand-in `PmdAuthService` given to the
+    real `SyncService` needs `sessionStarted$` and `sessionChangedElsewhere$`
+    (`NEVER` will do) and `whenSettled()`.
+  - **The local save has an owner** (`sync/save-owner.ts`, review of
+    #1388): recorded at the first answered reconcile, read off the sync
+    stamp on a device from before. Another account's save is never pushed:
+    that account's cloud save is restored and the owner's save parked under
+    its id (it comes back when that account signs in here again), and an
+    account with no cloud save is asked (`SyncService.foreignSave`,
+    `ForeignSaveDialogComponent`). A guest's save is adopted as before.
+    Another tab switching accounts is a new session here
+    (`sessionChangedElsewhere$`, the last-user hint's `storage` event), and a
+    PUT whose session moved while it was built is dropped before it is sent.
+    `sync.account-switch.spec.ts` pins all of it over the real session.
+  - **Sign out is api-time's to confirm** (review of #1386): the player
+    stays signed in until it answers, and a failed one is
+    `logoutState() === 'failed'`, which Settings → Account says out loud
+    with the one button turned into Try again. Never publish signed out
+    locally over live cookies: a reload signs the player straight back in.
 - Errors: a write nobody awaits ends in
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through

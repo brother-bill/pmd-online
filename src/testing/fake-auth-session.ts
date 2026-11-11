@@ -19,6 +19,8 @@ export interface FakeAuthServer {
     currentUser?: () => Observable<unknown>;
     /** The Google id-token sign-in; unset, it never answers. */
     idToken?: () => Observable<unknown>;
+    /** `/auth/logout`; unset, it answers 200 at once. */
+    logout?: () => Observable<unknown>;
 }
 
 function refused(status: number): Observable<never> {
@@ -38,7 +40,7 @@ export function provideFakeAuthSession(server: FakeAuthServer): Provider[] {
             ?? (server.user ? of({ created_at: '', name: '', ...server.user }) : refused(401)),
         authenticateWithGoogleIdToken: () => server.idToken?.() ?? NEVER,
         refreshToken: () => (server.refreshStatus === 200 ? of({}) : refused(server.refreshStatus)),
-        logout: () => of(null),
+        logout: () => server.logout?.() ?? of(null),
     };
     return [
         { provide: AUTH_CONFIG, useValue: { apiBaseUrl: '/api', onLogout: () => undefined } },
