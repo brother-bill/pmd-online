@@ -304,7 +304,7 @@ describe('WorldRoom (doc 50 §7)', () => {
             h.socket().frame({ t: 'tick', s: { alice: { mv: true } } });
             h.socket().frame({ t: 'peers', room: 'dungeon', join: [], leave: ['alice'] });
             h.socket().frame({ t: 'msg', a: 'chat', d: { k: 'q' } });
-            h.socket().frame({ t: 'bye', reason: 'bored' });
+            h.socket().frame({ t: 'brandNew', anything: 1 });
             expect(h.received).toEqual([]);
             expect(h.events).toEqual([]);
             expect(h.room.status()).toEqual({ state: 'open' });
@@ -464,6 +464,61 @@ describe('WorldRoom (doc 50 §7)', () => {
             await vi.advanceTimersByTimeAsync(longestWait * 4);
             expect(full.sockets).toHaveLength(1);
             expect(moved.sockets).toHaveLength(1);
+        });
+    });
+
+    describe('a relay newer than this build (audit LIB-32)', () => {
+        it('keeps a roster whose one entry names a room this build does not know', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            const alice = { id: 'alice', alias: 'Brave Charizard #4821', room: 'hub' };
+            const bob = { id: 'bob', alias: 'Calm Squirtle #0007', room: 'north' };
+            h.socket().frame({ t: 'roster', full: 1, set: [alice, bob], drop: [] });
+            // Bob walks into a room added after this build: he is dropped, not left stale in north.
+            h.socket().frame({ t: 'roster', set: [{ ...bob, room: 'beach' }, { ...alice, pt: '3fa' }], drop: [] });
+            expect(h.room.roster()).toEqual([{ ...alice, pt: '3fa' }]);
+            // And comes back with his next entry this build can read.
+            h.socket().frame({ t: 'roster', set: [bob], drop: [] });
+            expect(h.room.roster()).toEqual([{ ...alice, pt: '3fa' }, bob]);
+        });
+
+        it('keeps the readable peers and tick deltas, and treats an unreadable joiner as gone', async () => {
+            const h = harness();
+            await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
+            h.events.length = 0;
+            h.received.length = 0;
+            h.socket().frame({
+                t: 'peers',
+                room: 'hub',
+                join: [
+                    { id: 'bob', d: BOB },
+                    { id: 'alice', d: { ...ALICE, gear: { nested: 1 } } },
+                ],
+                leave: [],
+            });
+            expect(h.events).toEqual(['leave alice', 'join bob']);
+            h.received.length = 0;
+            h.socket().frame({ t: 'tick', s: { bob: { x: 5 }, carol: { pos: [1] } } });
+            expect(h.received).toEqual([{ action: 'presence', data: { ...BOB, x: 5 }, peerId: 'bob' }]);
+        });
+
+        it('reads an unknown refusal as version, "Update to join Zosma"', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.socket().frame({ t: 'refuse', reason: 'maintenance' });
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'version' });
+            await vi.advanceTimersByTimeAsync(longestWait * 4);
+            expect(h.sockets).toHaveLength(1);
+        });
+
+        it('ends on an unknown bye without reconnecting into it', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            h.socket().frame({ t: 'bye', reason: 'bored' });
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'moved' });
+            await vi.advanceTimersByTimeAsync(longestWait * 4);
+            expect(h.sockets).toHaveLength(1);
         });
     });
 
