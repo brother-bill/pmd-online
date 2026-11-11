@@ -42,7 +42,9 @@
         "saveRestored": "Cloud save restored to this device!",
         "saveUpToDate": "Cloud save is already up to date.",
         "saveConflict": "Two saves to choose between: see the prompt.",
-        "syncOffline": "Signed in. Cloud sync will retry when reachable."
+        "syncOffline": "Signed in. Cloud sync will retry when reachable.",
+        "signingOut": "Signing out…",
+        "signOutFailed": "Couldn't sign out: the account server can't be reached, so this device is still signed in. Press Sign out to try again."
     },
     "service_availability": {
         "offline_title": "You are offline",
@@ -6142,7 +6144,10 @@
                 "unreachable": "Signed in, but the account server can't be reached right now. Your progress is still saved on this device.",
                 "signIn": "Sign in",
                 "signOutTitle": "Sign out?",
-                "signOutBody": "Your progress stays on this device, but it won't back up to the cloud until you sign in again."
+                "signOutBody": "Your progress stays on this device, but it won't back up to the cloud until you sign in again.",
+                "signingOut": "Signing out…",
+                "signOutFailed": "Couldn't reach the account server, so this device is still signed in. Try again to sign out.",
+                "retrySignOut": "Try again"
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {

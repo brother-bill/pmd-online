@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
@@ -16,6 +17,11 @@ import { saveContentHash } from './save-content';
  * and says so ONCE for the batch. What the rule removes is
  * `save.away-in-brobot.spec.ts`; this is that the push calls it, and what it
  * does with the answer.
+ *
+ * The push in each case is the first one of an account session, so it is
+ * the reconcile's own (a GET that finds no cloud save, then the PUT): a
+ * session never pushes before it has been reconciled
+ * (`sync.cookie-session.spec.ts`).
  */
 
 const roster = (id: string, species: string): PmdSaveBlob['roster'][number] => ({
@@ -60,6 +66,7 @@ function localBlob(): PmdSaveBlob {
 describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () => {
     let state: PmdSaveBlob;
     let putAnswer: Record<string, unknown>;
+    let methods: string[];
     const dropAwayElsewhere = vi.fn(async (ids: readonly string[]) => {
         const dropped = state.roster.filter(entry => ids.includes(entry.id));
         state = { ...state, roster: state.roster.filter(entry => !ids.includes(entry.id)) };
@@ -67,8 +74,10 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
     });
 
     let signedIn = false;
+    const sessionStarted = new Subject<void>();
 
-    function makeService(): SyncService {
+    /** The session is found after the service is built, and reconciled. */
+    async function signedInService(): Promise<SyncService> {
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -80,6 +89,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
                         getStorage: async () => state.storage ?? [],
                         getMissions: async () => state.missions ?? [],
                         getSyncExtra: async () => undefined,
+                        isFreshInstall: async () => false,
                         dropAwayElsewhere,
                     },
                 },
@@ -90,11 +100,10 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
                 {
                     provide: PmdAuthService,
                     useValue: {
-                        // Signed out at construction, so no boot reconciliation
-                        // runs; signed in by the time the push itself asks.
                         isSignedIn: () => signedIn,
                         user: () => ({ id: 1, email: 'p@x.io' }),
                         sessionReady: Promise.resolve(),
+                        sessionStarted$: sessionStarted,
                         renewSession: async () => false,
                     },
                 },
@@ -103,6 +112,10 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
         signedIn = false;
         const sync = TestBed.inject(SyncService);
         signedIn = true;
+        sessionStarted.next();
+        expect(await sync.settled()).toBe(true);
+        // The reconcile asked first, then pushed: there is nothing on the cloud.
+        expect(methods).toEqual(['GET', 'PUT']);
         return sync;
     }
 
@@ -110,11 +123,15 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
         state = localBlob();
         dropAwayElsewhere.mockClear();
         putAnswer = { savedAt: '2026-09-24T12:00:00.000Z' };
-        vi.spyOn(globalThis, 'fetch').mockImplementation((async () =>
-            new Response(JSON.stringify(putAnswer), {
+        methods = [];
+        vi.spyOn(globalThis, 'fetch').mockImplementation((async (_input: RequestInfo | URL, init?: RequestInit) => {
+            const method = init?.method ?? 'GET';
+            methods.push(method);
+            return new Response(JSON.stringify(method === 'GET' ? { blob: null } : putAnswer), {
                 status: 200,
                 headers: { 'Content-Type': 'application/json' },
-            })) as typeof fetch);
+            });
+        }) as typeof fetch);
     });
 
     afterEach(() => {
@@ -123,9 +140,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
 
     it('drops the entries the server reports, and says so once for the batch', async () => {
         putAnswer = { ...putAnswer, awayInBrobot: ['gone-1', 'gone-2'] };
-        const sync = makeService();
-
-        expect(await sync.pushSnapshot()).toBe(true);
+        await signedInService();
 
         expect(dropAwayElsewhere).toHaveBeenCalledTimes(1);
         expect(dropAwayElsewhere).toHaveBeenCalledWith(['gone-1', 'gone-2']);
@@ -138,8 +153,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
 
     it('names the Pokémon when there is only one', async () => {
         putAnswer = { ...putAnswer, awayInBrobot: ['gone-1'] };
-        const sync = makeService();
-        await sync.pushSnapshot();
+        await signedInService();
         expect(TestBed.inject(TransferNoticeService).notice()).toEqual({
             key: 'transfer.sync.droppedOne',
             params: { species: 'Gible' },
@@ -148,8 +162,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
 
     it('stamps the save as the server stored it — without the dropped entries', async () => {
         putAnswer = { ...putAnswer, awayInBrobot: ['gone-1', 'gone-2'] };
-        const sync = makeService();
-        await sync.pushSnapshot();
+        const sync = await signedInService();
 
         const stamp = readLastSynced();
         expect(stamp?.savedAt).toBe('2026-09-24T12:00:00.000Z');
@@ -160,8 +173,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
 
     it('drops the entries now in Minecraft the same way, with its own line', async () => {
         putAnswer = { ...putAnswer, awayInMinecraft: ['gone-1'] };
-        const sync = makeService();
-        await sync.pushSnapshot();
+        await signedInService();
 
         expect(dropAwayElsewhere).toHaveBeenCalledWith(['gone-1']);
         expect(state.roster.map(r => r.id)).toEqual(['keep', 'gone-2']);
@@ -173,8 +185,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
 
     it('stamps the save without the entries either game took', async () => {
         putAnswer = { ...putAnswer, awayInBrobot: ['gone-1'], awayInMinecraft: ['gone-2'] };
-        const sync = makeService();
-        await sync.pushSnapshot();
+        const sync = await signedInService();
 
         expect(dropAwayElsewhere).toHaveBeenCalledTimes(2);
         expect(state.roster.map(r => r.id)).toEqual(['keep']);
@@ -182,8 +193,7 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
     });
 
     it('does nothing, and says nothing, when the answer reports none', async () => {
-        const sync = makeService();
-        await sync.pushSnapshot();
+        await signedInService();
         expect(dropAwayElsewhere).not.toHaveBeenCalled();
         expect(state.roster).toHaveLength(3);
         expect(TestBed.inject(TransferNoticeService).notice()).toBeNull();

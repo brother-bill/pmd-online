@@ -1,7 +1,7 @@
 import { onTestFinished } from 'vitest';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -49,7 +49,7 @@ describe('home-visit dialog accessible name', () => {
                 },
                 { provide: HomeVisitStore, useValue: { visit: signal(null) } },
                 { provide: PartySessionService, useValue: { peers: signal([]), selfId: 'me' } },
-                { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), accountVersion: 0 } },
+                { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), accountVersion: 0, sessionStarted$: NEVER } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 {
                     provide: LibGamepadService,
@@ -181,7 +181,7 @@ describe('home-visit dialog Friends tab', () => {
                 { provide: PartySessionService, useValue: { peers, selfId: 'me' } },
                 { provide: PmdAuthService, useValue: {
                     user, isSignedIn: signedIn, get accountVersion() { return version(); },
-                    renewSession: async () => false,
+                    renewSession: async () => false, sessionStarted$: NEVER,
                 } },
                 { provide: TranslationService, useValue: {
                     instant: (key: string, params?: Record<string, string>) =>
@@ -639,7 +639,7 @@ describe('friend home visit wire', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PmdAuthService, useValue: {
-                    accountVersion: 1, isSignedIn: () => true, renewSession: async () => false,
+                    accountVersion: 1, isSignedIn: () => true, renewSession: async () => false, sessionStarted$: NEVER,
                 } },
                 { provide: SaveService, useValue: {} },
                 { provide: HomeResidentsService, useValue: {} },
