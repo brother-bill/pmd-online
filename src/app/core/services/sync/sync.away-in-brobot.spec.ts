@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
@@ -104,6 +104,8 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
                         user: () => ({ id: 1, email: 'p@x.io' }),
                         sessionReady: Promise.resolve(),
                         sessionStarted$: sessionStarted,
+                        sessionChangedElsewhere$: NEVER,
+                        whenSettled: async () => undefined,
                         renewSession: async () => false,
                     },
                 },

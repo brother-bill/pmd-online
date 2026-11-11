@@ -96,6 +96,8 @@ describe('SyncService save slots', () => {
                         user: () => ({ id: 1 }),
                         sessionReady: Promise.resolve(),
                         sessionStarted$: NEVER,
+                        sessionChangedElsewhere$: NEVER,
+                        whenSettled: async () => undefined,
                         renewSession: async () => false,
                     },
                 },
