@@ -839,10 +839,24 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         });
 
         it('reads the out-of-window 400 as a handled outcome, not a throw', async () => {
-            routes.set(URL, () => json(400, { message: "boardDate must be today's game day" }));
+            // Nest's body for api-time's BadRequestException, word for word.
+            routes.set(URL, () =>
+                json(400, {
+                    statusCode: 400,
+                    message: "boardDate must be today's game day (2026-11-10) or yesterday's (2026-11-09)",
+                    error: 'Bad Request',
+                }),
+            );
             await expect(makeService().completeBoardMission('2026-11-08', 'daily-2026-11-08-0')).resolves.toEqual({
                 kind: 'window-closed',
             });
+        });
+
+        it('reads any other 400 as a failed send, which keeps the job', async () => {
+            routes.set(URL, () =>
+                json(400, { statusCode: 400, message: 'Validation failed', errors: [{ path: ['missionId'] }] }),
+            );
+            expect(await makeService().completeBoardMission('2026-11-10', 'daily-2026-11-10-0')).toEqual({ kind: 'unsent' });
         });
 
         it('is unsent offline or signed out, and never rejects', async () => {

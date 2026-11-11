@@ -821,8 +821,9 @@ export class SyncService {
      * §2.3). The board AWAITS this before paying, and acts on the answer
      * (`BoardCompletionOutcome`): api-time refuses a board outside today's
      * and yesterday's game day with 400, and a job it refuses must not pay
-     * locally either. Never rejects; signed out or offline is `unsent`, and
-     * an offline claim stays local-only.
+     * locally either. Only that 400 is `window-closed`; any other is
+     * `unsent`. Never rejects; signed out or offline is `unsent`, and an
+     * offline claim stays local-only.
      */
     async completeBoardMission(boardDate: string, missionId: string): Promise<BoardCompletionOutcome> {
         const token = await this.auth.getValidAccessToken();
@@ -837,7 +838,9 @@ export class SyncService {
                 body: JSON.stringify({ boardDate, missionId }),
                 signal: AbortSignal.timeout(BOARD.completeTimeoutMs),
             });
-            return boardCompletionOutcome(res.status, res.ok ? await responseBody(res) : null);
+            // The body is read for a refusal too: only the 400 whose message is the
+            // out-of-window refusal abandons the job (`board-completion.ts`).
+            return boardCompletionOutcome(res.status, await responseBody(res));
         } catch {
             return { kind: 'unsent' };
         }
