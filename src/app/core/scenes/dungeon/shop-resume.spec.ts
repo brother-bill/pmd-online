@@ -38,7 +38,7 @@ describe('shop state across save/resume', () => {
             dialogService: { confirm: async () => true },
             pickRescueReward: async () => null,
             saveService: { getProfile: async () => ({ teamName: 'Rescuers' }) },
-            rescue: { post: async () => ({ id: 1 }) },
+            rescue: { post: async () => ({ kind: 'posted', job: { id: 1 } }) },
         } as unknown as DungeonScene;
         if (rescue) {
             expect(await DungeonScene.prototype['maybePostRescue'].call(scene, dungeon)).toBe(true);

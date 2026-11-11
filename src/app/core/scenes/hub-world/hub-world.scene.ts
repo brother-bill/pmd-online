@@ -4348,15 +4348,20 @@ export class HubWorldScene extends DistrictScene {
             const reading = this.rescueCodes.read(code);
             if (reading.ok && reading.dungeon.id === dungeonId) return reading.seed;
         }
-        const carriesRescueHere = missions.some(
-            m =>
+        const carried = new Set(missions
+            .filter(m =>
                 m.status === 'accepted' &&
-                rescueJobIdFrom(m.id) !== null &&
-                (m.missionJson as unknown as Mission).dungeonId === dungeonId,
-        );
-        if (!carriesRescueHere) return null;
+                (m.missionJson as unknown as Mission).dungeonId === dungeonId)
+            .map(m => rescueJobIdFrom(m.id))
+            .filter((id): id is number => id !== null));
+        if (carried.size === 0) return null;
         const mine = await this.rescue.listMine();
-        const job = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
+        // A claim past its 6 hours drops out of `mine` (api-time clears the
+        // claimer as it reopens the job), but the job is usually still on the
+        // board, and its seed is the fallen run's all the same. Reaching the
+        // marker then offers the claim again (`offerRescueReclaim`).
+        const job = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId) ??
+            (await this.rescue.listOpen()).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
         return Number.isFinite(seed) ? seed | 0 : null;

@@ -474,11 +474,13 @@ describe('BulletinBoardDialogComponent', () => {
         TestBed.overrideProvider(ProgressionService, { useValue: { refresh: async () => ({ dungeons: new Set(['tiny-woods']) }) } });
         const cancel = vi.fn().mockResolvedValue(null);
         const complete = vi.fn().mockResolvedValue({ kind: 'unavailable' });
+        const lapsedClaimState = vi.fn().mockResolvedValue('gone');
+        const claimOutcome = vi.fn().mockResolvedValue({ kind: 'gone' });
         const confirm = vi.fn().mockResolvedValue(true);
         const closed = new Subject<void>();
         TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn(), closed } });
         TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
-        TestBed.overrideProvider(RescueService, { useValue: { listOpen: async () => [], listMine: async () => jobs, cancel, complete } });
+        TestBed.overrideProvider(RescueService, { useValue: { listOpen: async () => [], listMine: async () => jobs, cancel, complete, lapsedClaimState, claimOutcome } });
         TestBed.overrideProvider(DialogService, { useValue: { confirm, open: vi.fn() } });
         TestBed.overrideProvider(TranslationService, { useValue: { instant: (key: string, params?: { name?: string; time?: string }) =>
             key === 'story.rescue.claimed-by' ? `Claimed by ${params?.name}` :
@@ -486,7 +488,7 @@ describe('BulletinBoardDialogComponent', () => {
         const clearRunState = vi.fn();
         TestBed.overrideProvider(DatabaseService, { useValue: { listRunStates: async () => states, clearRunState,
             getProgress: async () => ({ clearedIds: [], highestUnlockedIndex: 1 }) } });
-        return { cancel, complete, confirm, closed, clearRunState };
+        return { cancel, complete, confirm, closed, clearRunState, lapsedClaimState, claimOutcome };
     }
 
     it.each([
@@ -690,4 +692,61 @@ describe('BulletinBoardDialogComponent', () => {
         expect(setMissionStatus).not.toHaveBeenCalled();
     });
 
+    /** A completed board rescue turned in, the server refusing it; what the board then did. */
+    async function turnInRefused(setup: (h: ReturnType<typeof rescueProviders>) => void) {
+        const h = rescueProviders([]);
+        setup(h);
+        const abandonMission = vi.fn();
+        const setMissionStatus = vi.fn();
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs, expireBoardMissions: async () => [],
+            abandonMission, setMissionStatus } });
+        missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob()), progress: {} }];
+        const el = await render();
+        clickTab(el, 'Accepted');
+        el.querySelector<HTMLButtonElement>('.missions button')!.click();
+        for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0));
+        fixture.detectChanges();
+        const notice = (fixture.componentInstance as unknown as { notice: () => string }).notice();
+        return { ...h, abandonMission, setMissionStatus, notice };
+    }
+
+    // api-time #552: a completion under a minute after its claim keeps the
+    // claim, so the job stays completed here and turns in a little later.
+    it('keeps a too-soon turn-in and pays nothing yet', async () => {
+        const h = await turnInRefused(h => h.complete.mockResolvedValue({ kind: 'refused', code: 'rescue-too-soon' }));
+        expect(h.notice).toBe('story.rescue.too-soon');
+        expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.setMissionStatus).not.toHaveBeenCalled();
+        expect(h.lapsedClaimState).not.toHaveBeenCalled();
+        expect(TestBed.inject(ItemGrantService).grant).not.toHaveBeenCalled();
+    });
+
+    it('offers a lapsed claim again at the turn-in and keeps the job when it is claimed', async () => {
+        const h = await turnInRefused(h => {
+            h.complete.mockResolvedValue({ kind: 'refused', code: 'claim-expired' });
+            h.lapsedClaimState.mockResolvedValue('claimable');
+            h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob() });
+        });
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'story.rescue.reclaim-title' }), undefined);
+        expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(42);
+        expect(h.notice).toBe('story.rescue.reclaimed');
+        expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.setMissionStatus).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['declined', 'claimable', false, 'story.rescue.claim-expired', true],
+        ['no longer open', 'gone', true, 'story.rescue.claim-taken', true],
+        ['unreachable', 'unreachable', true, 'story.rescue.unavailable', false],
+    ] as const)('settles a lapsed claim that is %s', async (_case, state, agree, notice, abandons) => {
+        const h = await turnInRefused(h => {
+            h.complete.mockResolvedValue({ kind: 'refused', code: 'claim-expired' });
+            h.lapsedClaimState.mockResolvedValue(state);
+            h.confirm.mockResolvedValue(agree);
+        });
+        expect(h.notice).toBe(notice);
+        expect(h.abandonMission).toHaveBeenCalledTimes(abandons ? 1 : 0);
+        expect(h.claimOutcome).not.toHaveBeenCalled();
+        expect(h.setMissionStatus).not.toHaveBeenCalled();
+    });
 });

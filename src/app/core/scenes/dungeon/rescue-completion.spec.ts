@@ -27,16 +27,22 @@ describe('real rescue marker acknowledgment boundary', () => {
         const doc = { id: mission.id, status: 'accepted', missionJson: mission };
         const entry = { mission, doc };
         const clearMissionClient = vi.fn();
+        // After claim-expired: the board no longer lists the job, unless a test says otherwise.
+        const lapsedClaimState = vi.fn<RescueService['lapsedClaimState']>().mockResolvedValue('gone');
+        const claimOutcome = vi.fn<RescueService['claimOutcome']>().mockResolvedValue({ kind: 'gone' });
+        const confirm = vi.fn().mockResolvedValue(true);
         const scene = Object.assign(Object.create(DungeonScene.prototype), {
             activeMissions: [entry], sharedMissionsDone: new Set(), rescueVisit: {},
             pendingRescueCompletions: new Map(),
             missionClientTiles: new Map([[mission.id, { x: 2, y: 3 }]]), missionClientSprites: new Map(),
             dungeonState: { clearMissionClient }, dungeonTurnStore: store,
             run: { runSeed: () => 123, isActive: () => true, isTutorial: () => false, sparring: () => false, dojoBout: () => null },
-            rescue: { complete }, saveService: { completeMission, abandonMission },
+            rescue: { complete, lapsedClaimState, claimOutcome }, saveService: { completeMission, abandonMission },
+            dialogService: { confirm }, trans: { instant: (key: string) => key },
             crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         }) as DungeonScene;
         return { scene, store, entry, complete, completeMission, abandonMission, clearMissionClient,
+            lapsedClaimState, claimOutcome, confirm,
             resolve: (result: RescueCompletionResult) => resolve(result),
             pending: () => Promise.all((scene as unknown as { pendingRescueCompletions: Map<string, Promise<void>> }).pendingRescueCompletions.values()) };
     }
@@ -66,6 +72,92 @@ describe('real rescue marker acknowledgment boundary', () => {
         expect(h.store.inventory()).toEqual(inventory);
         expect(h.store.missionObjectives()).toEqual([]);
     });
+    // api-time #552: `rescue-too-soon` keeps the claim server-side. The team
+    // WAS reached, so the mission completes here and the board's turn-in,
+    // which asks the server again, is what pays.
+    it('completes a too-soon rescue locally and says the board will confirm it', async () => {
+        const h = setup();
+        const log = vi.spyOn(h.store, 'addMessage');
+        invoke(h.scene, 'settleMissionCompletion', mission.id);
+        h.resolve({ kind: 'refused', code: 'rescue-too-soon' });
+        await h.pending();
+        expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
+        expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.lapsedClaimState).not.toHaveBeenCalled();
+        expect(h.entry.doc.status).toBe('completed');
+        expect(log.mock.calls.map(([key]) => key)).toEqual([
+            'dungeon.log.mission.rescue-complete', 'dungeon.log.rescue.too-soon',
+        ]);
+    });
+
+    // A rescuer who claimed yesterday and reached the team today: the claim
+    // lapsed (6 hours), the server reopened the job as it refused, and the
+    // rescuer is asked to claim it again rather than losing it.
+    it('claims a lapsed rescue again when the job is still open and the rescuer agrees', async () => {
+        const h = setup();
+        h.lapsedClaimState.mockResolvedValue('claimable');
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: { ...job, status: 'claimed' } });
+        const log = vi.spyOn(h.store, 'addMessage');
+        invoke(h.scene, 'settleMissionCompletion', mission.id);
+        h.resolve({ kind: 'refused', code: 'claim-expired' });
+        await h.pending();
+        expect(h.confirm).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'story.rescue.reclaim-title', confirmLabel: 'story.rescue.reclaim-confirm',
+        }), expect.anything());
+        expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(42);
+        expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.completeMission).toHaveBeenCalledExactlyOnceWith(mission.id, { reached: true });
+        expect(log.mock.calls.map(([key]) => key)).toEqual([
+            'dungeon.log.mission.rescue-complete', 'dungeon.log.rescue.reclaimed',
+        ]);
+    });
+
+    it.each([
+        ['declines', 'claimable', false, { kind: 'claimed', job }, 'dungeon.log.rescue.claim-expired'],
+        ['finds the job taken', 'gone', true, { kind: 'claimed', job }, 'dungeon.log.rescue.claim-taken'],
+        ['loses the claim race', 'claimable', true, { kind: 'gone' }, 'dungeon.log.rescue.claim-taken'],
+    ] as const)('abandons a lapsed claim when the rescuer %s', async (_case, state, agree, claim, line) => {
+        const h = setup();
+        h.lapsedClaimState.mockResolvedValue(state);
+        h.claimOutcome.mockResolvedValue(claim);
+        h.confirm.mockResolvedValue(agree);
+        const log = vi.spyOn(h.store, 'addMessage');
+        invoke(h.scene, 'settleMissionCompletion', mission.id);
+        h.resolve({ kind: 'refused', code: 'claim-expired' });
+        await h.pending();
+        expect(h.confirm).toHaveBeenCalledTimes(state === 'gone' ? 0 : 1);
+        expect(h.completeMission).not.toHaveBeenCalled();
+        expect(h.abandonMission).toHaveBeenCalledExactlyOnceWith(mission.id);
+        expect(log.mock.calls.map(([key]) => key)).toEqual([line]);
+    });
+
+    it.each([
+        ['the board cannot be read', 'unreachable', { kind: 'gone' }],
+        ['the claim cannot be sent', 'claimable', { kind: 'unavailable' }],
+    ] as const)('keeps a lapsed claim accepted when %s', async (_case, state, claim) => {
+        const h = setup();
+        h.lapsedClaimState.mockResolvedValue(state);
+        h.claimOutcome.mockResolvedValue(claim);
+        const log = vi.spyOn(h.store, 'addMessage');
+        invoke(h.scene, 'settleMissionCompletion', mission.id);
+        h.resolve({ kind: 'refused', code: 'claim-expired' });
+        await h.pending();
+        expect(h.abandonMission).not.toHaveBeenCalled();
+        expect(h.completeMission).not.toHaveBeenCalled();
+        expect(h.entry.doc.status).toBe('accepted');
+        expect(log.mock.calls.map(([key]) => key)).toEqual(['dungeon.log.rescue.reclaim-unavailable']);
+    });
+
+    it('never asks about a withdrawn SOS', async () => {
+        const h = setup();
+        invoke(h.scene, 'settleMissionCompletion', mission.id);
+        h.resolve({ kind: 'refused', code: 'rescue-withdrawn' });
+        await h.pending();
+        expect(h.lapsedClaimState).not.toHaveBeenCalled();
+        expect(h.confirm).not.toHaveBeenCalled();
+        expect(h.abandonMission).toHaveBeenCalledOnce();
+    });
+
     it('retains an unrewarded accepted mission for retry when unavailable', async () => {
         const h = setup();
         invoke(h.scene, 'settleMissionCompletion', mission.id);

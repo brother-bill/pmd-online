@@ -400,6 +400,7 @@ import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../services/rescue/rescue.service';
+import { offerRescueReclaim } from '../../services/rescue/rescue-reclaim';
 import { RescueCodeService } from '../../services/rescue/rescue-code.service';
 import { RescueCodeDialogComponent } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type { RescueCodeDialogData } from '../../../shared/components/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -9994,7 +9995,7 @@ export class DungeonScene extends BaseScene {
         });
         if (!wantsRescue) return false;
 
-        const job = online
+        const posted = online
             ? await this.rescue.post({
                   dungeonId: def.id,
                   dungeonIndex: def.index,
@@ -10004,9 +10005,12 @@ export class DungeonScene extends BaseScene {
                   leaderSpecies: this.leaderEntry?.species ?? 'Unknown',
               })
             : null;
-        if (!job) {
-            return this.freezeWithRescueCode(def, floor, online);
+        if (posted?.kind !== 'posted') {
+            // A 409 `rescue-post-limit` is the board saying no, not the board
+            // being down, so the code dialog says which (`postLimit`).
+            return this.freezeWithRescueCode(def, floor, online, posted?.kind === 'post-limit');
         }
+        const job = posted.job;
 
         const inventory = this.dungeonTurnStore.inventory()
             .map(i => ({ itemKey: i.itemKey, count: i.count }));
@@ -10072,6 +10076,7 @@ export class DungeonScene extends BaseScene {
         def: DungeonDef,
         floor: number,
         triedBoard: boolean,
+        postLimit = false,
     ): Promise<boolean> {
         const code = this.rescueCodes.sosCodeFor(
             { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
@@ -10114,7 +10119,13 @@ export class DungeonScene extends BaseScene {
                     show: {
                         code,
                         title: 'Your team’s SOS code',
-                        body: triedBoard
+                        // The Rescue Post's cap (api-time's 409
+                        // `rescue-post-limit`: 3 calls open at once, 10 a
+                        // day). The server does not tell a poster how many
+                        // they have left, so this is said when it refuses.
+                        body: postLimit
+                            ? String(this.trans.instant('story.rescue.post-limit'))
+                            : triedBoard
                             ? "The board couldn't be reached, so your SOS went out as a code. Give it to anyone with the game — they can reach you offline, and send back an all-clear code when they do."
                             : 'Give this to anyone with the game. They can reach you without signing in — and send back an all-clear code when they do. It is on the bulletin board any time you need it again.',
                     },
@@ -10477,16 +10488,52 @@ export class DungeonScene extends BaseScene {
             !!entry && this.activeMissions.includes(entry) && this.ownsMission(missionId);
         const result = await this.rescue.complete(jobId);
         if (!live() || !entry) return;
-        if (result.kind !== 'success') {
-            this.dungeonTurnStore.addMessage(result.kind === 'refused'
-                ? (result.code === 'rescue-withdrawn' ? 'dungeon.log.rescue.rescue-withdrawn' : 'dungeon.log.rescue.claim-expired') : 'dungeon.log.rescue.unavailable');
-            if (result.kind === 'refused') {
-                await this.saveService.abandonMission(missionId);
-                if (!live()) return;
-                this.activeMissions = this.activeMissions.filter(candidate => candidate !== entry);
-                this.publishMissionObjectives();
-            }
+        if (result.kind === 'unavailable') {
+            this.dungeonTurnStore.addMessage('dungeon.log.rescue.unavailable');
             return;
+        }
+        // The line said after "Rescue complete!" when the server has not
+        // confirmed it yet: the board's turn-in asks it again.
+        let pendingNote: string | null = null;
+        if (result.kind === 'refused') {
+            // Under a minute after the claim (`rescue-too-soon`): the server
+            // keeps the claim, so the team is reached and the board's turn-in
+            // confirms it, a minute or more from now.
+            if (result.code === 'rescue-too-soon') {
+                pendingNote = 'dungeon.log.rescue.too-soon';
+            } else {
+                // A lapsed claim on a job still open is claimed again rather
+                // than abandoned: the rescuer who claimed yesterday did reach
+                // the team.
+                const outcome = result.code === 'claim-expired'
+                    ? await offerRescueReclaim({
+                        rescue: this.rescue,
+                        dialogs: this.dialogService,
+                        jobId,
+                        teamName: entry.mission.client,
+                        t: (key, params) => String(this.trans.instant(key, params)),
+                        alive: live,
+                        dialogConfig: STORY_DIALOG_BACKDROP,
+                    })
+                    : 'gone';
+                if (outcome === 'stale' || !live()) return;
+                if (outcome === 'unavailable') {
+                    this.dungeonTurnStore.addMessage('dungeon.log.rescue.reclaim-unavailable');
+                    return;
+                }
+                if (outcome === 'reclaimed') {
+                    pendingNote = 'dungeon.log.rescue.reclaimed';
+                } else {
+                    this.dungeonTurnStore.addMessage(result.code === 'rescue-withdrawn'
+                        ? 'dungeon.log.rescue.rescue-withdrawn'
+                        : outcome === 'gone' ? 'dungeon.log.rescue.claim-taken' : 'dungeon.log.rescue.claim-expired');
+                    await this.saveService.abandonMission(missionId);
+                    if (!live()) return;
+                    this.activeMissions = this.activeMissions.filter(candidate => candidate !== entry);
+                    this.publishMissionObjectives();
+                    return;
+                }
+            }
         }
         const completed = await this.saveService.completeMission(missionId, { reached: true });
         if (!live()) return;
@@ -10495,8 +10542,9 @@ export class DungeonScene extends BaseScene {
             if (!live() || saved?.status !== 'completed') return;
         }
         this.markMissionObjectiveDone(missionId);
-        this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
+        if (!pendingNote) this.dungeonTurnStore.addMessage('dungeon.log.mission.complete');
         this.dungeonTurnStore.addMessage('dungeon.log.mission.rescue-complete');
+        if (pendingNote) this.dungeonTurnStore.addMessage(pendingNote);
         const at = this.player?.currentGridPosition;
         if (at) emitColumn('rescue-arrival', { at });
     }

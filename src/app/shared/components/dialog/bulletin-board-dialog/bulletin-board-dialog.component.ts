@@ -45,7 +45,8 @@ import {
     rescueJobToMission,
     rescueJobIdFrom,
 } from '../../../../core/services/rescue/rescue.service';
-import type { RescueJob } from '../../../../core/services/rescue/rescue.service';
+import type { RescueCompletionResult, RescueJob } from '../../../../core/services/rescue/rescue.service';
+import { offerRescueReclaim } from '../../../../core/services/rescue/rescue-reclaim';
 import { rescueClaimTime, hasLiveRescueDeadline } from '../../../../core/services/rescue/rescue-claim-time';
 import { RescueCodeDialogComponent } from '../rescue-code-dialog/rescue-code-dialog.component';
 import type {
@@ -1503,6 +1504,41 @@ export class BulletinBoardDialogComponent {
         }
     }
 
+    /**
+     * A rescue turn-in the server refused. Only a rescue lost for good is
+     * abandoned: a withdrawn SOS, a lapsed claim on a job no longer open, or
+     * one the rescuer chose to let go. `rescue-too-soon` keeps the claim, and
+     * a lapsed claim on a job still open is offered again (`offerRescueReclaim`);
+     * both leave the job completed here, to turn in again in a minute.
+     */
+    private async settleRescueRefusal(
+        doc: PmdMissionDoc,
+        jobId: number,
+        result: Exclude<RescueCompletionResult, { kind: 'success' }>,
+    ): Promise<void> {
+        const say = (key: string): void => { this.notice.set(String(this.trans.instant(key))); };
+        if (result.kind === 'unavailable') { say('story.rescue.unavailable'); return; }
+        if (result.code === 'rescue-too-soon') { say('story.rescue.too-soon'); return; }
+        const outcome = result.code === 'claim-expired'
+            ? await offerRescueReclaim({
+                rescue: this.rescueService,
+                dialogs: this.dialogService,
+                jobId,
+                teamName: this.asMission(doc).client,
+                t: (key, params) => String(this.trans.instant(key, params)),
+                alive: () => !this.closed(),
+            })
+            : 'gone';
+        if (outcome === 'stale') return;
+        if (outcome === 'reclaimed' || outcome === 'unavailable') {
+            say(outcome === 'reclaimed' ? 'story.rescue.reclaimed' : 'story.rescue.unavailable');
+            return;
+        }
+        say(result.code === 'rescue-withdrawn' ? 'story.rescue.rescue-withdrawn'
+            : outcome === 'gone' ? 'story.rescue.claim-taken' : 'story.rescue.claim-expired');
+        await this.save.abandonMission(doc.id);
+    }
+
     /** One mission turn-in, start to finish. Re-entered only via `claim`. */
     private async settleClaim(doc: PmdMissionDoc): Promise<void> {
         const mission = this.asMission(doc);
@@ -1534,9 +1570,8 @@ export class BulletinBoardDialogComponent {
             const result = await this.rescueService.complete(jobId);
             if (this.closed()) return;
             if (result.kind !== 'success') {
-                this.notice.set(String(this.trans.instant(result.kind === 'refused'
-                    ? (result.code === 'rescue-withdrawn' ? 'story.rescue.rescue-withdrawn' : 'story.rescue.claim-expired') : 'story.rescue.unavailable')));
-                if (result.kind === 'refused') await this.save.abandonMission(doc.id);
+                await this.settleRescueRefusal(doc, jobId, result);
+                if (this.closed()) return;
                 await this.refresh();
                 return;
             }
