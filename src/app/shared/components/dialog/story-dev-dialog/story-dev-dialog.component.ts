@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -16,7 +16,7 @@ import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-d
 import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
 import { pointForBeat, pointForFlag } from '../../../lib/story-dev/story-dev-arrival';
 import { beatChain, writtenBeatIds } from '../../../lib/story-dev/story-timeline';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import { StoryScriptReaderComponent } from './story-script-reader.component';
 import { JIRACHI_WEEK_LENGTH } from '../../../lib/story/jirachi-week';
 import type { JirachiWait, JirachiWeekState } from '../../../lib/story/jirachi-week';
@@ -108,7 +108,7 @@ const REOPEN_ON: ReadonlySet<StoryDevRefusal> = new Set<StoryDevRefusal>(['gate'
     selector: 'app-story-dev-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, StoryScriptReaderComponent],
+    imports: [LibCopyDirective, LibGameButtonDirective, PmdDialogFrameComponent, StoryScriptReaderComponent],
     templateUrl: './story-dev-dialog.component.html',
     styleUrl: './story-dev-dialog.component.scss',
 })
@@ -369,11 +369,14 @@ export class StoryDevDialogComponent {
     });
 
     protected readonly exportText = signal<string | null>(null);
+    private readonly exportCopy = viewChild(LibCopyDirective);
 
     protected exportAs(kind: 'json' | 'md'): void {
         const data = coverageExport(this.coverageItems, this.coverage.marks(), new Date());
         const text = kind === 'json' ? JSON.stringify(data, null, 2) : coverageMarkdown(data);
         this.exportText.set(text);
+        // A "Copied." from the last export does not describe this one.
+        this.exportCopy()?.reset();
         try {
             const blob = new Blob([text], { type: kind === 'json' ? 'application/json' : 'text/markdown' });
             const url = URL.createObjectURL(blob);
@@ -384,17 +387,6 @@ export class StoryDevDialogComponent {
             setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch {
             /* the text stays in the box below to copy */
-        }
-    }
-
-    protected async copyExport(): Promise<void> {
-        const text = this.exportText();
-        if (!text) return;
-        try {
-            await navigator.clipboard.writeText(text);
-            this.status.set('Copied.');
-        } catch {
-            this.status.set('The clipboard refused; select the text and copy it.');
         }
     }
 

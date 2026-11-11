@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import type { MinecraftAccountLinkState } from '@singularity/contracts';
+import { copyText } from '@singularity/ngx-ui';
 import { MINECRAFT_LINK } from '../../../shared/config/balance.config';
 import { bearerHeader, pmdApiUrl } from '../../../shared/lib/http/pmd-api';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
@@ -224,15 +225,8 @@ export class MinecraftLinkStore {
         const code = this.code();
         if (!code) return;
         const generation = this.generation;
-        const current = (): boolean => generation === this.generation && this.code() === code;
-        try {
-            const clipboard = this.document.defaultView?.navigator.clipboard;
-            if (!clipboard) throw new Error('clipboard unavailable');
-            await clipboard.writeText(code);
-            if (current()) this.copyStatus.set('copied');
-        } catch {
-            if (current()) this.copyStatus.set('failed');
-        }
+        const ok = await copyText(code, this.document);
+        if (generation === this.generation && this.code() === code) this.copyStatus.set(ok ? 'copied' : 'failed');
     }
 
     // ─── internals ───

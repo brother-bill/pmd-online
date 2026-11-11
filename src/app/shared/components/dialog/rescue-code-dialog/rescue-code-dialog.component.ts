@@ -27,7 +27,7 @@ import {
     formatRescueCode,
     normalizeRescueCode,
 } from '../../../lib/rescue-code/rescue-code';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /** What the dialog was opened to show, if anything. */
 export interface RescueCodeDialogData {
@@ -87,7 +87,7 @@ const KEYS_PER_ROW = 8;
     selector: 'app-rescue-code-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, Grid, GridRow, GridCell, GridCellWidget],
+    imports: [LibCopyDirective, LibGameButtonDirective, PmdDialogFrameComponent, Grid, GridRow, GridCell, GridCellWidget],
     template: `
         <app-pmd-dialog-frame label="Rescue codes">
             <h2 class="title" pmdDialogHeader>Rescue codes</h2>
@@ -106,10 +106,20 @@ const KEYS_PER_ROW = 8;
                         spellcheck="false"
                         [value]="prettyHandout()"
                         (focus)="selectAll($event)" />
-                    <button type="button" libGameBtn variant="secondary" (click)="copy(handout.code)">
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="copy-handout"
+                        [libCopy]="prettyHandout()"
+                        [libCopyMessage]="t('story.rescue_code.copied')"
+                        [libCopyFailedMessage]="t('story.rescue_code.copy_failed', { code: prettyHandout() })"
+                        #handoutCopy="libCopy">
                         Copy
                     </button>
                 </div>
+                <!-- Not a live region: libCopy has already announced it. -->
+                <p class="status copy-status">{{ handoutCopy.message() }}</p>
             </section>
             }
 
@@ -256,11 +266,17 @@ const KEYS_PER_ROW = 8;
                     <button
                         type="button"
                         libGameBtn variant="secondary"
+                        class="copy-share"
                         [attr.aria-label]="t('story.rescue_code.mission.copy_aria')"
-                        (click)="copyShare()">
+                        [libCopy]="prettyShare()"
+                        [libCopyMessage]="t('story.rescue_code.copied')"
+                        [libCopyFailedMessage]="t('story.rescue_code.copy_failed', { code: prettyShare() })"
+                        #shareCopy="libCopy">
                         {{ t('story.rescue_code.mission.copy') }}
                     </button>
                 </div>
+                <!-- Not a live region: libCopy has already announced it. -->
+                <p class="status copy-status">{{ shareCopy.message() }}</p>
                 <div class="field-row actions-row">
                     <button type="button" libGameBtn variant="secondary" (click)="rerollShare()">
                         {{ t('story.rescue_code.mission.reroll') }}
@@ -298,8 +314,13 @@ const KEYS_PER_ROW = 8;
                         <button
                             type="button"
                             libGameBtn variant="secondary"
+                            class="copy-outbox"
                             [attr.aria-label]="'Copy the code for ' + (entry.rescued ?? 'a team')"
-                            (click)="copy(entry.code)">
+                            [libCopy]="pretty(entry.code)"
+                            [libCopyMessage]="t('story.rescue_code.copied')"
+                            [libCopyFailedMessage]="t('story.rescue_code.copy_failed', { code: pretty(entry.code) })"
+                            #outboxCopy="libCopy"
+                            (click)="lastOutboxCopy.set(outboxCopy)">
                             Copy
                         </button>
                         <button
@@ -312,6 +333,8 @@ const KEYS_PER_ROW = 8;
                     </li>
                     }
                 </ul>
+                <!-- Not a live region: libCopy has already announced it. -->
+                <p class="status copy-status">{{ lastOutboxCopy()?.message() }}</p>
             </section>
             }
         </app-pmd-dialog-frame>
@@ -376,6 +399,14 @@ const KEYS_PER_ROW = 8;
                 min-height: 2.8em;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.4;
+            }
+
+            /* A copy outcome takes room only while it has something to say. */
+            .copy-status {
+                min-height: 0;
+            }
+            .copy-status:empty {
+                display: none;
             }
 
             .keypad {
@@ -507,6 +538,10 @@ export class RescueCodeDialogComponent {
         return dungeon ? this.codes.missionCodeFor(dungeon.id, this.shareSeed()) : null;
     });
     protected readonly shareNotice = signal('');
+    /** Mission Copy; a new dungeon or seed is a new code, so its message goes. */
+    private readonly shareCopier = viewChild<LibCopyDirective>('shareCopy');
+    /** The outbox Copy pressed last; the line under the list shows what it did. */
+    protected readonly lastOutboxCopy = signal<LibCopyDirective | null>(null);
 
     protected readonly keyRows: string[][] = Array.from(
         { length: Math.ceil(RESCUE_CODE_ALPHABET.length / KEYS_PER_ROW) },
@@ -599,10 +634,6 @@ export class RescueCodeDialogComponent {
         (event.target as HTMLInputElement).select();
     }
 
-    protected async copy(code: string): Promise<void> {
-        this.notice.set(await copyCode(code));
-    }
-
     protected prettyShare(): string {
         const code = this.shareCode();
         return code ? formatRescueCode(code) : '';
@@ -614,21 +645,18 @@ export class RescueCodeDialogComponent {
         if (!count) return;
         this.shareIndex.set((this.shareIndex() + direction + count) % count);
         this.shareNotice.set('');
+        this.shareCopier()?.reset();
     }
 
     protected rerollShare(): void {
         this.shareSeed.set(this.codes.freshMissionSeed());
+        this.shareCopier()?.reset();
         const dungeon = this.shareDungeon();
         this.shareNotice.set(
             dungeon
                 ? this.t('story.rescue_code.mission.rerolled', { dungeon: dungeon.displayName })
                 : '',
         );
-    }
-
-    protected async copyShare(): Promise<void> {
-        const code = this.shareCode();
-        if (code) this.shareNotice.set(await copyCode(code));
     }
 
     /** The issuer walks their own code's floors — the same start a friend's does. */
@@ -640,6 +668,8 @@ export class RescueCodeDialogComponent {
     }
 
     protected sent(entry: RescueCodeOutboxEntry): void {
+        // Its row (and the Copy that spoke last, if it was this one) goes.
+        this.lastOutboxCopy.set(null);
         this.codes.forgetAok(entry.code);
         this.outbox.set(this.codes.outbox());
     }
@@ -731,22 +761,6 @@ export class RescueCodeDialogComponent {
     private syncField(): void {
         const field = this.entry()?.nativeElement;
         if (field) field.value = this.pretty();
-    }
-}
-
-/**
- * Copy a code in its grouped form, and say what happened. No clipboard
- * permission (or no clipboard at all) still leaves the code on screen and
- * selectable, which is the fallback that always works — so say that rather
- * than failing silently.
- */
-async function copyCode(code: string): Promise<string> {
-    const text = formatRescueCode(code);
-    try {
-        await navigator.clipboard.writeText(text);
-        return 'Copied — paste it to whoever needs it.';
-    } catch {
-        return `Couldn't reach the clipboard — the code is ${text}.`;
     }
 }
 

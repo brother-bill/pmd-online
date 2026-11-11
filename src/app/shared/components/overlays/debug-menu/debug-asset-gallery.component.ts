@@ -27,7 +27,7 @@ import type {
     GalleryVerdict,
 } from '../../../lib/gallery/asset-gallery';
 import { AutoScrollOverflowDirective } from '../../../directives/auto-scroll-overflow.directive';
-import { LibGameRangeDirective } from '@singularity/ngx-ui';
+import { LibGameRangeDirective, copyText } from '@singularity/ngx-ui';
 
 /** Tab captions. Debug-only copy stays English, like the rest of F3. */
 const KIND_LABELS: Record<GalleryKind, string> = {
@@ -588,7 +588,7 @@ export class DebugAssetGalleryComponent {
      * two-channel hand-off the Asset map's export uses, because the file is
      * for pasting into an LLM as often as for keeping.
      */
-    protected exportJson(): void {
+    protected async exportJson(): Promise<void> {
         const kinds: Record<string, unknown> = {};
         for (const kind of GALLERY_KINDS) {
             kinds[kind] = this.gallery.rows(kind).map(row => ({
@@ -610,8 +610,8 @@ export class DebugAssetGalleryComponent {
         a.download = 'pmd-asset-gallery.json';
         a.click();
         URL.revokeObjectURL(a.href);
-        void navigator.clipboard?.writeText(json).catch(() => undefined);
-        this.exportStatus.set('✔ exported (downloaded + clipboard)');
+        const copied = await copyText(json, document);
+        this.exportStatus.set(copied ? '✔ exported (downloaded + clipboard)' : '✔ exported (downloaded; the clipboard refused)');
     }
 
     /**

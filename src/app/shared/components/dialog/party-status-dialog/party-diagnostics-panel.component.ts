@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from '../../../../core/services/party/party-session.service';
 import { formatAttemptExport } from '../../../lib/multiplayer/issue-report';
 import { buildDiagnosticsView, type DiagnosticsView } from './party-diagnostics-view';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 
 type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed';
 
@@ -14,8 +14,8 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
  *
  * It reads once when opened and again only when the player presses Refresh.
  * Nothing here updates on its own, and the only live region is the line
- * saying how a refresh or a copy went — a transport changing state never
- * speaks.
+ * saying how a refresh went — a transport changing state never speaks. Copy
+ * (`libCopy`) announces its own outcome and shows it in a plain line.
  *
  * The room identifier is shown in a labelled read-only field, because it
  * contains the private party code; the copy is the exported attempts alone
@@ -23,7 +23,7 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
  * never leaves through either.
  */
 @Component({
-    imports: [LibGameButtonDirective],
+    imports: [LibCopyDirective, LibGameButtonDirective],
     selector: 'app-party-diagnostics-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,18 +43,22 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
                     type="button"
                     libGameBtn variant="secondary" class="copy-diagnostics"
                     [disabled]="!view()"
-                    (click)="copy()">
+                    [libCopy]="exportText()"
+                    [libCopyMessage]="t('story.party.status.diag.copied')"
+                    [libCopyFailedMessage]="t('story.party.status.diag.copy-fallback')"
+                    #copy="libCopy"
+                    (copyFailed)="manualCopy.set(true)">
                     {{ t('story.party.status.diag.copy') }}
                 </button>
             </div>
             @if (statusText(); as text) {
             <p class="diag-status" [attr.role]="status() === 'failed' ? 'alert' : 'status'">{{ text }}</p>
             }
-            @if (copyState() === 'copied') {
-            <p class="diag-status copy-status" role="status">{{ t('story.party.status.diag.copied') }}</p>
+            <!-- Not a live region: libCopy has already announced it. -->
+            @if (copy.message(); as copyMessage) {
+            <p class="diag-status copy-status">{{ copyMessage }}</p>
             }
-            @if (copyState() === 'fallback' && copyText()) {
-            <p class="diag-status copy-status" role="alert">{{ t('story.party.status.diag.copy-fallback') }}</p>
+            @if (manualCopy() && exportText()) {
             <div class="fallback">
                 <label for="party-diagnostics-text">{{ t('story.party.status.diag.copy-label') }}</label>
                 <textarea
@@ -63,7 +67,7 @@ type RefreshStatus = 'loading' | 'ready' | 'refreshing' | 'refreshed' | 'failed'
                     rows="8"
                     readonly
                     spellcheck="false"
-                    [value]="copyText()"></textarea>
+                    [value]="exportText()"></textarea>
                 <button type="button" libGameBtn variant="secondary" class="select-diagnostics" (click)="diagnosticsField.select()">
                     {{ t('story.party.status.diag.select') }}
                 </button>
@@ -255,8 +259,15 @@ export class PartyDiagnosticsPanelComponent {
     private readonly session = inject(PartySessionService);
     protected readonly view = signal<DiagnosticsView | null>(null);
     protected readonly status = signal<RefreshStatus>('loading');
-    protected readonly copyState = signal<'idle' | 'copied' | 'fallback'>('idle');
-    protected readonly copyText = signal('');
+    /** What Copy puts on the clipboard: the exported attempts, never the room. */
+    protected readonly exportText = computed(() => {
+        const view = this.view();
+        return view ? formatAttemptExport(view.exported) : '';
+    });
+    /** The clipboard refused: show the same text in a box to select from. */
+    protected readonly manualCopy = signal(false);
+    /** Optional: the first reading can land before the panel has rendered. */
+    private readonly copier = viewChild(LibCopyDirective);
     protected readonly busy = computed(() => this.status() === 'loading' || this.status() === 'refreshing');
     /** A refresh answered after a newer one started is dropped. */
     private request = 0;
@@ -293,23 +304,6 @@ export class PartyDiagnosticsPanelComponent {
         return this.collect('refreshing');
     }
 
-    /** The clipboard first; a box to select from when it refuses. */
-    protected async copy(): Promise<void> {
-        const view = this.view();
-        if (!view) return;
-        const text = formatAttemptExport(view.exported);
-        this.copyText.set(text);
-        try {
-            const clipboard = globalThis.navigator?.clipboard;
-            if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable');
-            await clipboard.writeText(text);
-            this.copyText.set('');
-            this.copyState.set('copied');
-        } catch {
-            this.copyState.set('fallback');
-        }
-    }
-
     private async collect(kind: 'loading' | 'refreshing'): Promise<void> {
         const request = ++this.request;
         this.status.set(kind);
@@ -319,8 +313,8 @@ export class PartyDiagnosticsPanelComponent {
             const members = this.session.peers().map(({ peerId, name, species }) => ({ peerId, name, species }));
             this.view.set(buildDiagnosticsView(diagnostics, members, (key, params) => this.t(key, params)));
             // A copy taken from the previous snapshot no longer describes this one.
-            this.copyState.set('idle');
-            this.copyText.set('');
+            this.copier()?.reset();
+            this.manualCopy.set(false);
             this.status.set(kind === 'loading' ? 'ready' : 'refreshed');
         } catch {
             if (request === this.request) this.status.set('failed');
