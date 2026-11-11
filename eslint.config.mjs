@@ -90,7 +90,12 @@ config.push({
     rules: { 'pmd/no-component-interaction-styles': interactionStylesRule },
 });
 
-// Override specific rules for pmd-online
+// Override specific rules for pmd-online. Each 'off' below is a backlog, not
+// a rule: they come back one rule per ticket, existing violations into
+// eslint-suppressions.json (ESLint's bulk suppressions, a COUNTED file that
+// only shrinks: a fixed violation leaves an unused suppression, and lint
+// fails until `--prune-suppressions` lowers it). no-floating-promises came
+// back first (audit LIB-41).
 const overridden = config.map(conf => {
     if (conf.rules) {
         return {
@@ -101,7 +106,6 @@ const overridden = config.map(conf => {
                 '@typescript-eslint/no-misused-promises': 'off',
                 '@typescript-eslint/no-explicit-any': 'off',
                 '@typescript-eslint/no-empty-function': 'off',
-                '@typescript-eslint/no-floating-promises': 'off',
                 '@typescript-eslint/prefer-nullish-coalescing': 'off',
                 '@typescript-eslint/prefer-for-of': 'off',
                 '@typescript-eslint/no-empty-object-type': 'off',
@@ -114,15 +118,15 @@ const overridden = config.map(conf => {
     return conf;
 });
 
-// Unawaited work in pure logic is either awaited, returned, or detached with a
-// `void` and a comment saying why — the app-wide 'off' above is the backlog,
-// not the rule (the per-folder counts are in the PR that added this block).
-// Must come AFTER the map, or the map's 'off' wins. dungeon-mystery stays out
-// through the ignores above.
+// Unawaited work is either awaited, returned, or detached with a `void` and a
+// comment saying why. no-floating-promises is the shared base's 'error'
+// app-wide (the map above no longer turns it off); pure logic also gets
+// no-misused-promises, which is still off everywhere else. Must come AFTER
+// the map, or the map's 'off' wins. dungeon-mystery stays out through the
+// ignores above.
 overridden.push({
     files: ['src/app/shared/lib/**/*.ts'],
     rules: {
-        '@typescript-eslint/no-floating-promises': 'error',
         '@typescript-eslint/no-misused-promises': 'error',
     },
 });
