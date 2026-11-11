@@ -8167,6 +8167,11 @@
                 "many": "Se cerró el plazo de entrega de {{count}} trabajos, así que salieron de tu lista. Un trabajo se entrega el día en que se publica o el día siguiente.",
                 "turn-in": "Ya es tarde para entregar ese trabajo: se entrega el día en que se publica o el día siguiente. Salió de tu lista y no pagó nada."
             },
+            "turn-in": {
+                "pending": "Entregando tu trabajo… esperando la respuesta del gremio.",
+                "pending-action": "Entregando…",
+                "pending-aria": "Entregando {{title}}, espera un momento"
+            },
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque."
         }

@@ -37,12 +37,23 @@ export function previousDayKey(dayKey: string): string | null {
  * `today`? True for a job that is not a board job at all (`boardDate` empty:
  * a side quest or a rescue, which have windows of their own) and, so that a
  * clock we cannot read never takes a job away, for a malformed `today`.
+ *
+ * Only a job OLDER than the window is closed. A board dated after `today`
+ * stays open: `today` is this device's word for the game day, and while
+ * `ServerClock` has not synced a device clock a day behind reads a job taken
+ * from the server's board today as tomorrow's. That job is one the server
+ * still pays, so it must not come off the list or be refused here; the
+ * server's own out-of-window answer (`board-completion.ts`) is what refuses
+ * a date that really is outside the window. A malformed `boardDate` is
+ * closed: no window could ever take it.
  */
 export function isBoardClaimOpen(boardDate: string, today: string): boolean {
     if (!boardDate) return true;
     const yesterday = previousDayKey(today);
     if (yesterday === null) return true;
-    return boardDate === today || boardDate === yesterday;
+    if (parseDayKey(boardDate) === null) return false;
+    // `YYYY-MM-DD` labels order as strings do.
+    return boardDate >= yesterday;
 }
 
 /** The fields of a mission doc the window reads. */
