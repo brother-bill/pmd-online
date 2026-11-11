@@ -846,7 +846,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `__pmdTestApi.spriteLoadStats()` behind `?debug`; `sprite-load-meter.spec.ts`
   locks the per-set numbers against a committed real-byte fixture.
 - Scenes: `BaseScene.onBus()` for EventBus listeners (auto-cleaned;
-  raw `EventBus.on` in a scene is a leak) and
+  raw `EventBus.on` in a scene is a leak), `BaseScene.onFrame()` for an
+  `update` / `postupdate` / `preupdate` listener (removed at shutdown, and
+  its return value removes it early; a scene is reused across visits, so a
+  raw `this.events.on('update', …)` ran once more per visit, audit PMD-03 —
+  `pmd/no-raw-frame-listener` fails one in `core/scenes/**`) and
   `BaseScene.transitionTo()/transitionToKey()` for scene handoffs.
 - Outdoor maps: `DistrictScene` (core/scenes/district, doc 32 §6). A new
   map is a `DistrictDescriptor` plus the hooks — never a new copy of

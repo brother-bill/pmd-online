@@ -639,10 +639,7 @@ export class RestaurantScene extends DistrictScene {
             this.ambience?.update(delta, this.roomMode());
             this.cafeCamera?.update();
         };
-        this.events.on('update', tick);
-        this.events.once('shutdown', () => {
-            this.events.off('update', tick);
-        });
+        this.onFrame('update', tick);
         const pending = this.pendingStart;
         const watch = this.pendingWatch;
         this.pendingStart = undefined;

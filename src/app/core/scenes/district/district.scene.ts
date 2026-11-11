@@ -832,24 +832,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.mountChatLayer();
             // Presence: peers see us HERE, never as a ghost on another map.
             const syncPresence = () => this.syncPresence();
-            this.events.on('update', syncPresence);
+            this.onFrame('update', syncPresence);
             // …and the leader's own row, every frame: the one thing on the map
             // that moves under its own power (W8). A ghost is re-sorted where it
             // is re-positioned, and a keeper stands still except for the ~180ms
             // of a place-swap, which re-sorts it from its own tween — so this
             // handler is the whole of the continuously-moving half.
             const sortWalker = () => this.updateWalkerDepth();
-            this.events.on('update', sortWalker);
+            this.onFrame('update', sortWalker);
             // …and whether this frame's walk is a walk INTO somebody (owner
             // 2026-09-20). Same cadence, same reason: it is a question about the
             // walker, and only the walker moves under its own power.
             const swapKeeper = () => this.updateKeeperSwap();
-            this.events.on('update', swapKeeper);
-            this.events.once('shutdown', () => {
-                this.events.off('update', syncPresence);
-                this.events.off('update', sortWalker);
-                this.events.off('update', swapKeeper);
-            });
+            this.onFrame('update', swapKeeper);
 
             // A party run start is honoured on every town map (doc 50 §7a.5).
             // Taken before the subclass's ready hook, so it holds the slot by
@@ -1837,9 +1832,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             },
         });
         const follow = () => bubbles.updatePositions(key => this.interactableAnchor(key));
-        this.events.on('postupdate', follow);
+        this.onFrame('postupdate', follow);
         this.events.once('shutdown', () => {
-            this.events.off('postupdate', follow);
             bubbles.destroyAll();
             if (this.interactableBubbles === bubbles) {
                 this.interactableBubbles = undefined;
@@ -1887,12 +1881,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             }
             uiWasCaptured = captured;
         };
-        this.events.on('update', updatePadInteract);
-        this.events.on('update', updateUiCapture);
-        this.events.once('shutdown', () => {
-            this.events.off('update', updatePadInteract);
-            this.events.off('update', updateUiCapture);
-        });
+        this.onFrame('update', updatePadInteract);
+        this.onFrame('update', updateUiCapture);
     }
 
     /** Any dialog just closed — re-read whatever it might have changed. */
@@ -2314,12 +2304,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         // lags a physics step and the text shakes against the sprite.
         const followChatter = () => this.chatterLayer?.follow();
         const updateChatter = () => this.chatterLayer?.update();
-        this.events.on('postupdate', followChatter);
-        this.events.on('update', updateChatter);
-        this.events.once('shutdown', () => {
-            this.events.off('postupdate', followChatter);
-            this.events.off('update', updateChatter);
-        });
+        this.onFrame('postupdate', followChatter);
+        this.onFrame('update', updateChatter);
         // One cooldown of quiet on arrival: the map fades in, story beats get
         // first refusal, and nobody bickers over a cutscene.
         this.chatterLayer.quietForOneCooldown();

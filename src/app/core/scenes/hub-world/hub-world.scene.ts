@@ -1518,8 +1518,7 @@ export class HubWorldScene extends DistrictScene {
             seen = revision;
             void this.refreshTownsfolkLines();
         };
-        this.events.on('update', onUpdate);
-        this.events.once('shutdown', () => this.events.off('update', onUpdate));
+        this.onFrame('update', onUpdate);
     }
 
     /** A dialog can change the rank or the party a line set asks about. */
@@ -1924,7 +1923,7 @@ export class HubWorldScene extends DistrictScene {
         }
 
         // Re-arm a closed line once the player walks away from the mouth
-        this.events.on('update', () => {
+        this.onFrame('update', () => {
             const sprite = this.player?.sprite;
             if (!sprite || this.dialogService.hasOpenDialogs()) return;
             for (const state of this.roads.values()) {
@@ -1957,7 +1956,7 @@ export class HubWorldScene extends DistrictScene {
             return !!body && gateTriggerHolds(rect, body);
         };
         this.gateArmed = !inside();
-        this.events.on('update', () => {
+        this.onFrame('update', () => {
             if (!inside()) {
                 this.gateArmed = true;
                 return;
@@ -2623,7 +2622,7 @@ export class HubWorldScene extends DistrictScene {
         const zoomOutKey = this.input.keyboard?.addKey(
             Phaser.Input.Keyboard.KeyCodes.OPEN_BRACKET,
         );
-        this.events.on('update', () => {
+        this.onFrame('update', () => {
             const camera = this.cameras.main;
             if (zoomInKey && Phaser.Input.Keyboard.JustDown(zoomInKey)) {
                 camera.zoom = Phaser.Math.Clamp(camera.zoom + 0.1, 0.5, 5);
@@ -4026,8 +4025,7 @@ export class HubWorldScene extends DistrictScene {
                 void this.openStation('gate');
             }
         };
-        this.events.on('update', onUpdate);
-        this.events.once('shutdown', () => this.events.off('update', onUpdate));
+        this.onFrame('update', onUpdate);
     }
 
     private async openDungeonSelect(): Promise<void> {

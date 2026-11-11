@@ -569,9 +569,8 @@ export class LandingScene extends DistrictScene {
                 void new CutsceneDirector(this).emote(sprite, '♪');
             }
         };
-        this.events.on('update', updateFishingFeedback);
+        this.onFrame('update', updateFishingFeedback);
         this.events.once('shutdown', () => {
-            this.events.off('update', updateFishingFeedback);
             this.fishing.end();
         });
     }

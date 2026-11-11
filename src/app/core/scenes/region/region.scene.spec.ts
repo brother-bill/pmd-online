@@ -51,7 +51,14 @@ function region(ctor: (typeof REGIONS)[number][1]) {
         hubMenu: { open: () => false },
         worldMap: { isOpen: () => false },
         interactWithNearestStation: interact,
-    }) as unknown as { onDistrictCreate(): Promise<void> };
+        // The end of a visit is BaseScene's own shutdown, which takes off the
+        // frame listeners (`onFrame`); the rest of the teardown is not the
+        // subject here.
+        busSubscriptions: [],
+        logger: { info: () => {} },
+        onShutdown: () => {},
+        cleanupScene: () => {},
+    }) as unknown as { onDistrictCreate(): Promise<void>; handleShutdown(): void };
     return { scene, keyboard, events, interact };
 }
 
@@ -84,7 +91,7 @@ describe('region maps: the interact press reaches the walk-up', () => {
     it('stops listening when the visit ends', async () => {
         const { scene, events, interact } = region(ObservatoryScene);
         await scene.onDistrictCreate();
-        events.emit('shutdown');
+        scene.handleShutdown();
         pad.padX = false;
         events.emit('update');
         pad.padX = true;

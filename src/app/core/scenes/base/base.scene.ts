@@ -20,6 +20,11 @@ import {
     spriteLoadMeter,
 } from '../../../shared/lib/dungeon/dungeon-player/sprite-load-meter';
 
+/** The scene's per-frame events: Phaser's `Scenes.Events.PRE_UPDATE`, `UPDATE`, `POST_UPDATE`. */
+export type SceneFrameEvent = 'preupdate' | 'update' | 'postupdate';
+/** A frame listener: Phaser passes the game time and the frame's delta, in ms. */
+export type SceneFrameListener = (time: number, delta: number) => void;
+
 export class BaseScene extends Scene {
     protected readonly destroy$ = new Subject<void>();
     protected readonly sceneService = inject(SceneService);
@@ -45,6 +50,12 @@ export class BaseScene extends Scene {
         event: keyof EventMap;
         fn: (args: EventMap[keyof EventMap]) => void;
     }[] = [];
+
+    /**
+     * This visit's frame listeners, made via `onFrame` (removed at shutdown).
+     * Lazy: some specs build scenes without running field initialisers.
+     */
+    private frameListeners?: { event: SceneFrameEvent; fn: SceneFrameListener }[];
 
     constructor(config: string | Phaser.Types.Scenes.SettingsConfig) {
         super(config);
@@ -259,6 +270,13 @@ export class BaseScene extends Scene {
         }
         this.restartingVisit = false;
         this.awaitingArrival = false;
+        // This visit's frame listeners go before anything else of the
+        // teardown can throw. A scene is created ONCE and every later visit
+        // re-runs `onCreate` on the same emitter (transitions keep it with
+        // `remove: false`, and Phaser's own shutdown takes off only its
+        // transition events), so a listener left here ran once per visit
+        // ever made, every frame (audit PMD-03).
+        for (const { event, fn } of this.frameListeners?.splice(0) ?? []) this.events.off(event, fn);
         this.onShutdown();
         this.cleanupScene();
         // Hand-maintained cleanup lists drift as listeners get added (the
@@ -290,6 +308,7 @@ export class BaseScene extends Scene {
         this.onDestroy();
         this.cleanupScene();
         this.destroy$.complete();
+        this.frameListeners = undefined;
         this.events.removeAllListeners();
     }
 
@@ -298,6 +317,26 @@ export class BaseScene extends Scene {
     protected onBus<K extends keyof EventMap>(event: K, fn: (args: EventMap[K]) => void): void {
         this.busSubscriptions.push({ event, fn: fn as (args: EventMap[keyof EventMap]) => void });
         EventBus.on(event, fn);
+    }
+
+    /**
+     * `this.events.on('update' | 'postupdate' | 'preupdate', fn)` for THIS
+     * visit: removed at shutdown, so a scene entered again does not run it
+     * twice. ALWAYS use this instead of a raw frame listener inside a scene
+     * (`pmd/no-raw-frame-listener`). The returned function takes it off
+     * early, for a poll that ends before the visit does; calling it after
+     * shutdown, or twice, does nothing.
+     */
+    protected onFrame(event: SceneFrameEvent, fn: SceneFrameListener): () => void {
+        const entry = { event, fn };
+        (this.frameListeners ??= []).push(entry);
+        this.events.on(event, fn);
+        return () => {
+            const index = this.frameListeners?.indexOf(entry) ?? -1;
+            if (index < 0) return;
+            this.frameListeners!.splice(index, 1);
+            this.events.off(event, fn);
+        };
     }
 
     /**

@@ -11,7 +11,7 @@ vi.mock('phaser', async () =>
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { BaseScene } from './base.scene';
+import { BaseScene, type SceneFrameEvent } from './base.scene';
 import { SceneService } from '../../services/scene/scene.service';
 import { InjectableService } from '../../services/injectable/injectable.service';
 import { LoggerService } from '../../services/logger/logger.service';
@@ -31,6 +31,13 @@ class TestScene extends BaseScene {
         this.onBus(event, fn);
     }
 
+    frame(event: SceneFrameEvent, fn: () => void): () => void {
+        return this.onFrame(event, fn);
+    }
+
+    /** Set to make this scene's own teardown throw. */
+    shutdownThrows = false;
+
     shutdownNow(): void {
         (this as unknown as { handleShutdown(): void }).handleShutdown();
     }
@@ -41,6 +48,7 @@ class TestScene extends BaseScene {
 
     protected override onShutdown(): void {
         this.teardown.push('onShutdown');
+        if (this.shutdownThrows) throw new Error('teardown failed');
     }
 
     protected override onDestroy(): void {
@@ -141,6 +149,86 @@ describe('BaseScene onBus cleanup', () => {
 
         expect(first).not.toHaveBeenCalled();
         expect(second).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A scene is reused across visits (`addInjectableSceneIfNotExists`, and
+ * transitions with `remove: false`), so a frame listener a visit adds has to
+ * go when that visit does, or the next visit runs it twice (audit PMD-03).
+ * These give the scene a real emitter, since the subject is what is left on it.
+ */
+describe('BaseScene onFrame cleanup', () => {
+    afterEach(() => {
+        while (liveScenes.length > 0) liveScenes.pop()?.shutdownNow();
+    });
+
+    function withEmitter(): { scene: TestScene; events: Phaser.Events.EventEmitter } {
+        const scene = createScene();
+        const events = new Phaser.Events.EventEmitter();
+        (scene as unknown as { events: Phaser.Events.EventEmitter }).events = events;
+        return { scene, events };
+    }
+
+    it('removes every frame listener of the visit on its shutdown, and only those', () => {
+        const { scene, events } = withEmitter();
+        const tick = vi.fn();
+        const follow = vi.fn();
+        const pre = vi.fn();
+        // Somebody else's listener on the same emitter (a layer that owns it).
+        const layer = vi.fn();
+        events.on('update', layer);
+        scene.frame('update', tick);
+        scene.frame('postupdate', follow);
+        scene.frame('preupdate', pre);
+
+        scene.shutdownNow();
+        for (const event of ['preupdate', 'update', 'postupdate']) events.emit(event, 0, 16);
+
+        expect(tick).not.toHaveBeenCalled();
+        expect(follow).not.toHaveBeenCalled();
+        expect(pre).not.toHaveBeenCalled();
+        expect(layer).toHaveBeenCalledTimes(1);
+    });
+
+    it('a second visit adding the same listeners runs each once a frame', () => {
+        const { scene, events } = withEmitter();
+        const tick = vi.fn();
+        scene.frame('update', tick);
+        scene.shutdownNow();
+        scene.frame('update', tick);
+
+        events.emit('update', 0, 16);
+
+        expect(tick).toHaveBeenCalledTimes(1);
+        expect(events.listenerCount('update')).toBe(1);
+    });
+
+    it('takes them off even when the scene\'s own teardown throws', () => {
+        const { scene, events } = withEmitter();
+        scene.frame('update', vi.fn());
+        scene.shutdownThrows = true;
+
+        expect(() => scene.shutdownNow()).toThrow('teardown failed');
+        expect(events.listenerCount('update')).toBe(0);
+        scene.shutdownThrows = false;
+    });
+
+    it('the handle removes one listener early, once, and never a later visit\'s', () => {
+        const { scene, events } = withEmitter();
+        const tick = vi.fn();
+        const stop = scene.frame('update', tick);
+        stop();
+        stop();
+        expect(events.listenerCount('update')).toBe(0);
+
+        const stale = scene.frame('update', tick);
+        scene.shutdownNow();
+        scene.frame('update', tick);
+        stale();
+
+        events.emit('update', 0, 16);
+        expect(tick).toHaveBeenCalledTimes(1);
     });
 });
 

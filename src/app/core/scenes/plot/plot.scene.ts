@@ -1545,8 +1545,7 @@ export class PlotScene extends DistrictScene {
             if (pressed && !prevPadInteract) this.interact();
             prevPadInteract = pressed;
         };
-        this.events.on('update', updatePadInteract);
-        this.events.once('shutdown', () => this.events.off('update', updatePadInteract));
+        this.onFrame('update', updatePadInteract);
         // Touch and mouse: a tap on a cell inside the house aims the cursor
         // there — every drag has a tap equivalent (WCAG 2.5.7) — and with a
         // piece in hand it PUTS IT DOWN, on the first click.
@@ -1601,25 +1600,19 @@ export class PlotScene extends DistrictScene {
         });
         const updateRoomWalker = () => this.updateRoomWalker();
         const updateCursorVisual = () => this.updateCursorVisual();
-        this.events.on('update', updateRoomWalker);
-        this.events.on('update', updateCursorVisual);
+        this.onFrame('update', updateRoomWalker);
+        this.onFrame('update', updateCursorVisual);
         // Y-sort the walker against the yard. The prompt, the postupdate glue
         // that keeps it on the sprite, and the presence tick are the base
         // class's — there is exactly one of each pipeline on this map.
         const updateYardWalkerDepth = () => this.updateYardWalkerDepth();
-        this.events.on('update', updateYardWalkerDepth);
+        this.onFrame('update', updateYardWalkerDepth);
         // A live visit ends when its host does (doc 22 §6.1)
         const watchVisitHost = () => this.watchVisitHost();
-        this.events.on('update', watchVisitHost);
+        this.onFrame('update', watchVisitHost);
         // The authored house's door and night flicker (the camp's structure,
         // or the yard pane's facade), before the lighting's postupdate.
         this.houseVisuals?.listen(this.events);
-        this.events.once('shutdown', () => {
-            this.events.off('update', updateRoomWalker);
-            this.events.off('update', updateCursorVisual);
-            this.events.off('update', updateYardWalkerDepth);
-            this.events.off('update', watchVisitHost);
-        });
         this.stagingSettled = true;
     }
 
