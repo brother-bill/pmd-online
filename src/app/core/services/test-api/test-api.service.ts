@@ -6,12 +6,11 @@ import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
 import type { WaterProposalOptions } from '../../scenes/district/ambience/authoring/water-proposal';
 import type { BaseScene } from '../../scenes/base/base.scene';
-import { Injectable, Injector, effect, inject, isDevMode, untracked } from '@angular/core';
+import { Injectable, Injector, inject, isDevMode } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { environment } from '../../../../environments/environment';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { Scene } from 'phaser';
-import type { BossArenaBackdropObservation } from '../../../shared/lib/dungeon/boss/boss-arena-backdrop';
 import type { BossEncounterState } from '../../scenes/dungeon/boss-cutscene';
 import { observeResetLifecycle } from './reset-lifecycle-diagnostics';
 import { StadiumSpriteDiagnostics, evictStadiumTestSprites, stadiumSpeciesLoads } from './stadium-sprite-diagnostics';
@@ -152,8 +151,7 @@ import {
     signFlips,
 } from '../../../shared/lib/rendering/camera-jitter-model';
 import { TEAM_NAMED_FLAG } from '../../../shared/lib/team/team-name';
-import { debugQuery } from '../../../shared/lib/debug/debug-query';
-import { DebugToolsService } from '../debug-tools/debug-tools.service';
+import type { BossArenaAmbienceReader, TestApiHookSink } from './test-api-hooks.service';
 
 /** One damage number a screen drew (`CombatTrace.labels`). */
 export interface CombatTraceLabel {
@@ -311,13 +309,18 @@ const HUB_STATION_DIALOGS: Record<
  * Dev-only e2e hook (design doc 11 §1): `window.__pmdTestApi` exposes game
  * state so Playwright asserts real state instead of pixel-guessing, plus a
  * few setup shortcuts (e.g. completing the quiz without 16 clicks).
- * Installed in dev builds always; in production only with the ?debug URL
- * param (same opt-in as the floor-skip hotkeys). Saves are client-
- * authoritative, so this exposes nothing a console user couldn't already
- * edit in IndexedDB by hand.
+ * Installed in dev and e2e builds always; in production only behind the
+ * debug-tools gate (an admin under `?debug`, the same gate as the floor-skip
+ * hotkeys). Saves are client-authoritative, so this exposes nothing a
+ * console user couldn't already edit in IndexedDB by hand.
+ *
+ * **A lazy chunk (audit PMD-06).** Nothing on the boot path imports this
+ * file: `DebugToolsService.installTestApi` decides the gate and `import()`s
+ * it, then attaches it to `TestApiHooks`, which is what the scenes report
+ * to. `test-api-chunk.spec.ts` fails a static import from anywhere else.
  */
 @Injectable({ providedIn: 'root' })
-export class TestApiService {
+export class TestApiService implements TestApiHookSink {
     private readonly store = inject(DungeonTurnStore);
     /**
      * The store keeps log lines as `dungeon.log.*` key + params (doc 30
@@ -390,9 +393,12 @@ export class TestApiService {
     private readonly tradeDropKinds = new Set<TradeMessageKind>();
     private tradeDropInstalled = false;
 
-    /** Live turn engine, registered by the dungeon scene while a run plays. */
+    /**
+     * Live turn engine, registered by the dungeon scene while a run plays
+     * (through `TestApiHooks`, which replays it when this attaches).
+     */
     private turnEngine?: TurnEngine;
-    private bossArenaAmbienceReader?: () => BossArenaBackdropObservation | null;
+    private bossArenaAmbienceReader?: BossArenaAmbienceReader;
 
     /** Rolling VFX/damage event logs (probe instrumentation; capped). */
     private readonly particleEvents: object[] = [];
@@ -426,7 +432,7 @@ export class TestApiService {
         }
     }
 
-    registerBossArenaAmbienceReader(reader: (() => BossArenaBackdropObservation | null) | undefined): void {
+    registerBossArenaAmbienceReader(reader: BossArenaAmbienceReader | undefined): void {
         this.bossArenaAmbienceReader = reader;
     }
 
@@ -832,31 +838,15 @@ export class TestApiService {
         });
     }
 
+    /**
+     * Put `window.__pmdTestApi` up. The GATE is not decided here: this file
+     * is loaded at all only once `DebugToolsService.installTestApi` has
+     * decided it (a dev or e2e build, or an admin under `?debug`), so by the
+     * time this runs the answer is yes. Installs once.
+     */
     install(): void {
-        // Dev builds always install, at once.
-        //
-        // `environment.debugHooks` is the second key, and only the `e2e` build
-        // configuration turns it: that build is optimised, so `isDevMode()` is
-        // false there, and putting `?debug` on every spec URL would have
-        // changed how the app plays (see `environment.ts`).
-        if (isDevMode() || environment.debugHooks) {
-            this.installHooks();
-            return;
-        }
-        // A production build opts in only behind the debug-tools gate — an
-        // admin under ?debug, the same gate as the dungeon's floor-skip
-        // hotkeys. The admin grant lands a round trip after boot, so this
-        // waits for it; without ?debug there is nothing to wait for.
-        if (!debugQuery()) return;
-        const debugTools = this.injector.get(DebugToolsService);
-        effect(
-            () => {
-                if (debugTools.canUseDebugTools() && !this.hooksInstalled) {
-                    untracked(() => this.installHooks());
-                }
-            },
-            { injector: this.injector },
-        );
+        if (this.hooksInstalled) return;
+        this.installHooks();
     }
 
     private installHooks(): void {
@@ -868,10 +858,10 @@ export class TestApiService {
         this.turnEngine?.enableShopCheckoutDiagnostics?.();
         // The sprite meter rides the same gate — it is instrumentation, and
         // it costs a Map insert per queued file, so production without
-        // ?debug does not pay for it. Installed HERE (app construction,
-        // before the first scene create; in production, when the admin
-        // grant lands) so the first scene entry is measured rather than
-        // being the one that gets missed.
+        // ?debug does not pay for it. A dev or e2e build has already switched
+        // it on synchronously at app construction, before this chunk loaded
+        // (`DebugToolsService.installTestApi`), so the first scene entry is
+        // measured; in production this is where the admin's grant turns it on.
         spriteLoadMeter.install(true);
         void this.installEventLogs();
 

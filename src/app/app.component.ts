@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular
 import { DOCUMENT } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { AssetService } from './core/services/asset.service';
-import { TestApiService } from './core/services/test-api/test-api.service';
+import { DebugToolsService } from './core/services/debug-tools/debug-tools.service';
 import { HomeVisitStore } from './core/services/home/home-visit.store';
 import { SaveConflictHostService } from './core/services/sync/save-conflict-host.service';
 import { SaveDatabaseFailureHostService } from './core/services/database/save-database-failure-host.service';
@@ -31,7 +31,6 @@ import { PresenceHeartbeatService } from './core/services/presence/presence-hear
 })
 export class AppComponent {
     private assetService = inject(AssetService);
-    private testApi = inject(TestApiService);
     private homeVisits = inject(HomeVisitStore);
     private saveConflicts = inject(SaveConflictHostService);
     private saveDatabaseFailures = inject(SaveDatabaseFailureHostService);
@@ -54,8 +53,9 @@ export class AppComponent {
         // provideGameLanguage (app.config.ts), so the first frame is
         // already in the player's language.
         inject(AuthFlowHostService).installHost();
-        // Dev-only e2e hook (doc 11 §1); no-op in production builds
-        this.testApi.install();
+        // The e2e hook `__pmdTestApi` (doc 11 §1): a lazy chunk, loaded only
+        // in a dev or e2e build or for an admin under ?debug (audit PMD-06).
+        inject(DebugToolsService).installTestApi();
         // Live home visits (doc 22 §6.1) are hosted app-wide, not by the
         // plot scene: a teammate can walk onto my plot while I am standing
         // in the square, and they should still get the door opened.
