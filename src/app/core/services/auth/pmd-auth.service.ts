@@ -1,13 +1,16 @@
 import { Injectable, Injector, computed, inject, signal } from '@angular/core';
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { EMPTY, firstValueFrom } from 'rxjs';
-import { catchError, finalize, map } from 'rxjs/operators';
+import { Subject, firstValueFrom } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { finalize, map, timeout } from 'rxjs/operators';
 import { AuthService as GeneratedAuthService } from '@singularity/contracts/angular';
 import type { AuthFlowResult, AuthIdentity, AuthProviderName, PendingLink } from '@singularity/contracts';
 import { AuthService, SessionStore, SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
-import type { CurrentUser, GoogleSignInAuthResult, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
+import type { CurrentUser, GoogleSignInAuthResult, LogoutState, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
 import { environment } from '../../../../environments/environment';
+import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
+import { clearGoogleRedirect, markGoogleRedirect } from './browser-auth-callback';
 
 /**
  * pmd-online's account session (design doc 09 §3), the cookie session every
@@ -81,7 +84,14 @@ export const LEGACY_TOKEN_STORAGE_KEY = 'pmd-auth-tokens';
  * player signed in while the restore has no answer yet (`restoring`) or
  * cannot get one (`unreachable`: offline, an outage), as the stored bearer
  * session used to. Written when the server names a user, removed when it
- * says nobody is signed in, on a refused refresh and on sign-out.
+ * says nobody is signed in, on a refused refresh and on a sign-out the
+ * server confirmed.
+ *
+ * Its absence also says "probably a guest": the restore's `current-user`
+ * goes without the interceptor's refresh-and-retry then, so a guest's boot
+ * costs one 401, not two. The cost is a device whose storage was cleared
+ * while the cookies lived on AND whose 15-minute access cookie has lapsed:
+ * it reads as signed out until the player signs in again.
  */
 export const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
 
@@ -184,15 +194,31 @@ export class PmdAuthService implements PmdApiSession {
     private readonly _user = signal<PmdUser | null>(null);
     private readonly _twitchLink = signal<PmdTwitchLink | null>(null);
     private readonly _hint = signal<LastUserHint | null>(null);
-    /**
-     * Signed out on this page by the player, whatever the server has yet to
-     * confirm: Sign out takes effect at once, offline too, as it always has.
-     * Cleared by the next interactive sign-in.
-     */
-    private readonly signedOutHere = signal(false);
+    private readonly sessionStarts = new Subject<void>();
 
     /** The session's status (ngx-auth's `SessionStatus`); `restoring` until `start()`. */
     readonly status = computed<SessionStatus>(() => this.store()?.status() ?? 'restoring');
+
+    /**
+     * Where the player's last Sign out is (ngx-auth's `LogoutState`):
+     * `signing-out` until api-time answers, `failed` when it could not be
+     * reached. A failed sign-out leaves the cookies set, so the player is
+     * still signed in — on screen too, because a reload would sign them
+     * straight back in (Settings → Account says so and offers a retry).
+     */
+    readonly logoutState = computed<LogoutState>(() => this.store()?.logoutState() ?? 'idle');
+
+    /**
+     * Emits each time the server names an account this page was not already
+     * holding a session for: the first answer after boot, an interactive
+     * sign-in, a switch of account, and a session found again after one
+     * ended or after an offline start. Never for a renewal, a retry through
+     * an outage or a re-restore of the same account. Fired after the user is
+     * published, so a listener reads `isSignedIn()` and `user()` already
+     * answered. It is what `SyncService` reconciles the cloud save on: every
+     * new account session owes one before any push.
+     */
+    readonly sessionStarted$: Observable<void> = this.sessionStarts.asObservable();
 
     /** The signed-in player's profile, or null until the server has named them. */
     readonly user = this._user.asReadonly();
@@ -221,11 +247,11 @@ export class PmdAuthService implements PmdApiSession {
      * So: the server's answer when it has given one, and until then (the
      * restore still running, or `unreachable`) the account this device was
      * last signed in to. Only the server saying nobody is signed in, a
-     * refused refresh or the player's own sign-out turns it off — an outage
-     * never does.
+     * refused refresh or a sign-out the server confirmed turns it off — an
+     * outage never does, and neither does a Sign out api-time never heard
+     * (`logoutState`).
      */
     readonly isSignedIn = computed(() => {
-        if (this.signedOutHere()) return false;
         switch (this.status()) {
             case 'signed-in':
                 return true;
@@ -240,14 +266,20 @@ export class PmdAuthService implements PmdApiSession {
     onSignedIn?: () => void;
 
     /**
-     * Resolves once the restore has settled — immediately when this device
-     * remembers no account.
+     * Resolves once the first restore after `start()` has settled, hint or
+     * no hint: a device that remembers no account can still hold a cookie
+     * session (storage cleared, a legacy logout that failed, a sign-out
+     * api-time never heard, a Google return with no result in the URL), and
+     * only the server's answer says so.
      *
      * The awaitable twin of `resolving`, and it exists for save sync:
      * reconciliation has to run on a SILENT restore too, and it must not run
      * before we know whether the server still accepts this session. Settled
      * includes `unreachable`: an outage resolves it with the player still
-     * signed in, because it is not evidence of anything. It never rejects.
+     * signed in on the hint, because it is not evidence of anything, and a
+     * session found by a later retry is announced on `sessionStarted$`. It
+     * never rejects, and in a spec that never calls `start()` it never
+     * resolves.
      */
     readonly sessionReady: Promise<void>;
 
@@ -260,7 +292,6 @@ export class PmdAuthService implements PmdApiSession {
         this.sessionReady = new Promise<void>(resolve => {
             this.resolveReady = resolve;
         });
-        if (!this._hint()) this.resolveReady();
     }
 
     /**
@@ -281,8 +312,11 @@ export class PmdAuthService implements PmdApiSession {
         // The one-time sign-out: a cookie session the bearer build's sign-in
         // may also have left is cleared before the first restore, so this
         // load starts signed out whatever the browser holds. Offline, the
-        // logout fails and the restore that follows answers for itself.
-        void firstValueFrom(this.injector.get(GeneratedAuthService).logout(), { defaultValue: null })
+        // logout fails and the restore that follows answers for itself (a
+        // session it finds is reconciled like any other). Bounded, because
+        // the restore and `sessionReady` wait on it.
+        const logout = this.injector.get(GeneratedAuthService).logout().pipe(timeout(BALANCE.legacyLogoutTimeoutMs));
+        void firstValueFrom(logout, { defaultValue: null })
             .catch(() => null)
             .finally(() => store.init());
     }
@@ -293,27 +327,24 @@ export class PmdAuthService implements PmdApiSession {
      *
      * - Each restore tells this service when it has settled (`finalize` runs
      *   after the store has published the answer, or `unreachable`).
-     * - A logout never errors (below).
+     * - With no last-user hint, `current-user` goes without the
+     *   interceptor's refresh-and-retry (`LAST_USER_HINT_KEY` says why).
      *
      * The refresh is ngx-auth's own and errors as it does: `authInterceptor`
-     * answers a restore's 401 with it, and needs its 401 (signed out) or its
-     * outage (`unreachable`) to reach the store.
+     * answers a hinted restore's 401 with it, and needs its 401 (signed out)
+     * or its outage (`unreachable`) to reach the store. So does the logout:
+     * a failed one is the store's `logoutState` `failed`, with the session
+     * still standing, never a local sign-out over live cookies.
      */
     sessionEndpoints(): SessionEndpoints<CurrentUser> {
         const api = this.injector.get(GeneratedAuthService);
         return {
-            currentUser: () => api.getCurrentUser().pipe(finalize(() => this.afterRestoreAttempt())),
+            currentUser: () => {
+                const options = this._hint() ? undefined : { context: new HttpContext().set(SKIP_SESSION_REFRESH, true) };
+                return api.getCurrentUser('body', false, options).pipe(finalize(() => this.settleIfAnswered()));
+            },
             refresh: () => api.refreshToken({}, 'body', false, { context: new HttpContext().set(SKIP_SESSION_REFRESH, true) }),
-            // A logout that cannot reach api-time still ends the session on
-            // this page (published signed out, no more renewals); the store
-            // would otherwise leave it standing and report the error unhandled.
-            logout: () =>
-                api.logout().pipe(
-                    catchError(() => {
-                        this.store()?.expireSession();
-                        return EMPTY;
-                    }),
-                ),
+            logout: () => api.logout(),
         };
     }
 
@@ -345,7 +376,22 @@ export class PmdAuthService implements PmdApiSession {
             this.flowResult.set('not_configured');
             return;
         }
-        this.leaveFor(flows => (provider === 'google' ? flows.signInWithGoogle(this.returnUrl()) : flows.signInWithTwitch()));
+        this.leaveFor(flows => {
+            if (provider !== 'google') {
+                flows.signInWithTwitch();
+                return;
+            }
+            // A plain success comes back with no `?auth=` (see
+            // `GOOGLE_REDIRECT_PENDING_KEY`); the mark is how the next load
+            // knows to check the session and say so.
+            markGoogleRedirect();
+            try {
+                flows.signInWithGoogle(this.returnUrl());
+            } catch (error) {
+                clearGoogleRedirect();
+                throw error;
+            }
+        });
     }
 
     /**
@@ -514,7 +560,14 @@ export class PmdAuthService implements PmdApiSession {
             // Anything else: sign-in failed; the established session stands for a retry.
             return;
         }
-        if (this.authIntent !== intent || !signedIn) return;
+        if (this.authIntent !== intent) return;
+        if (!signedIn) {
+            // api-time said yes, and the cookies it should have set are not
+            // there (a cross-origin answer, a proxy that dropped them): the
+            // player pressed the button and is still signed out, so say so.
+            this.flowResult.set('provider_unavailable');
+            return;
+        }
         this.pendingLink.set(null);
         if (authResult === 'linked' || authResult === 'link_mismatch') this.flowResult.set(authResult);
     }
@@ -526,7 +579,6 @@ export class PmdAuthService implements PmdApiSession {
      * session; `onSignedIn` fires for it.
      */
     private async acceptInteractive(intent: number, begin: () => Promise<void>): Promise<boolean> {
-        this.signedOutHere.set(false);
         await begin();
         const status = await this.settled();
         if (this.authIntent !== intent) return false;
@@ -557,12 +609,17 @@ export class PmdAuthService implements PmdApiSession {
         return this.renewing;
     }
 
+    /**
+     * Signs out through api-time, which clears the session cookies. The
+     * player is signed out once it answers (the store publishes it, and
+     * `forgetAccount` drops the hint). Until then `logoutState` is
+     * `signing-out`; when api-time cannot be reached it is `failed` and the
+     * player is still signed in, because the cookies are, and calling this
+     * again is the retry. `accountVersion` moves at once all the same: a
+     * reply begun before the press is stale whichever way it ends.
+     */
     signOut(): void {
         this.advanceAuthIntent();
-        this.signedOutHere.set(true);
-        this.forgetAccount();
-        // Clears the cookies. A logout that cannot reach api-time leaves
-        // them, and the player signed out on this page all the same.
         this.store()?.logout();
     }
 
@@ -578,12 +635,14 @@ export class PmdAuthService implements PmdApiSession {
     /** The store published a user (or nobody: the seed, an answer, an end). */
     private publish(user: CurrentUser | null): void {
         if (!user) {
+            this.lastUserId = null;
             this._user.set(null);
             this._twitchLink.set(null);
             this._identities.set(null);
+            this.settleIfAnswered();
             return;
         }
-        if (this.signedOutHere()) return;
+        const started = this.lastUserId !== user.id;
         if (this.lastUserId !== null && this.lastUserId !== user.id) this.accountSession.update(version => version + 1);
         const hinted = this._hint();
         if (hinted && hinted.id !== user.id && this.lastUserId === null) this.accountSession.update(version => version + 1);
@@ -595,6 +654,8 @@ export class PmdAuthService implements PmdApiSession {
         const hint = { id: user.id };
         this._hint.set(hint);
         writeHint(hint);
+        this.settleIfAnswered();
+        if (started) this.sessionStarts.next();
     }
 
     /** The session ended (sign-out, a refused refresh) or the server named nobody. */
@@ -607,10 +668,17 @@ export class PmdAuthService implements PmdApiSession {
         writeHint(null);
     }
 
-    /** A restore's request finished; the store has published what it learned. */
-    private afterRestoreAttempt(): void {
+    /**
+     * Settles `sessionReady` and every `settled()` waiter once the session
+     * has an answer. Called when a restore's request finishes (`finalize`)
+     * and whenever the store publishes, because those are not the same
+     * moments: a sign-out that lands while a restore is in flight cancels
+     * that restore (its `finalize` runs with the status still `restoring`)
+     * and then publishes signed-out, with no request left to finish.
+     */
+    private settleIfAnswered(): void {
         const status = this.store()?.status() ?? 'restoring';
-        if (status === 'restoring') return; // superseded by a newer restore
+        if (status === 'restoring') return; // a newer restore owns the answer
         if (status === 'signed-out') this.forgetAccount();
         this.resolveReady();
         const waiters = this.settleWaiters;

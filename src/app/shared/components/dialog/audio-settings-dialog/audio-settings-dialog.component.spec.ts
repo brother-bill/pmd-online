@@ -618,6 +618,7 @@ describe('Settings private sign-in methods', () => {
         isSignedIn: ReturnType<typeof signal<boolean>>;
         user: ReturnType<typeof signal<{ id: number; email: string } | null>>;
         resolving: ReturnType<typeof signal<boolean>>;
+        logoutState: ReturnType<typeof signal<'idle' | 'signing-out' | 'failed'>>;
         identities: ReturnType<typeof signal<readonly AuthIdentity[] | null>>;
         twitchLink: ReturnType<typeof signal<null>>;
         googleLinkAvailable: ReturnType<typeof signal<boolean>>;
@@ -643,7 +644,7 @@ describe('Settings private sign-in methods', () => {
         configureSettings(vi.fn(), events);
         // CDK's focus trap checks actual box dimensions; jsdom has no layout.
         vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
-        account = { accountVersion: 0, isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }), resolving: signal(false),
+        account = { accountVersion: 0, isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }), resolving: signal(false), logoutState: signal<'idle' | 'signing-out' | 'failed'>('idle'),
             identities: signal<readonly AuthIdentity[] | null>([google, twitch]), twitchLink: signal(null),
             googleLinkAvailable: signal(true), twitchAvailable: signal(true), loadAuthProviders: vi.fn(async () => undefined),
             unlinkProvider: vi.fn(async () => 'unlinked'), linkGoogle: vi.fn(() => undefined), flowResult: signal(null) };

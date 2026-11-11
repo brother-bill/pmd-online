@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import {
     DEFAULT_SAVE_SLOT,
     SAVE_SCHEMA_VERSION,
@@ -105,6 +105,20 @@ export type SyncOutcome =
  * reconciliation itself the moment it is constructed with a session in
  * hand, and **blocks every push until it has resolved** — a guard that runs
  * alongside the pushes it is guarding only narrows the race.
+ *
+ * ## …and on EVERY account session, not just the one boot found
+ *
+ * A cookie session can turn up with nothing on the device saying so: no
+ * last-user hint (storage cleared, a legacy logout that failed, a sign-out
+ * api-time never heard, a Google return with no `?auth=`), or an offline
+ * start whose retry gets through later. #1386 reconciled only what the
+ * constructor saw, so those sessions pushed without a GET, and the server
+ * (which refuses only an OLDER `savedAt`, while a push stamps now) took the
+ * PUT over another device's save. So the rule is per account session
+ * (`PmdAuthService.sessionStarted$`): each one owes a reconcile, and **no
+ * push leaves before that reconcile has had an answer from the server**. A
+ * pull that gets none (offline, a 5xx) reconciles nothing, and the next
+ * checkpoint asks again instead of pushing.
  */
 @Injectable({ providedIn: 'root' })
 export class SyncService {
@@ -152,6 +166,20 @@ export class SyncService {
     /** This tab's claim on being THE reconciler for the device. */
     private readonly lease = new ReconcileLease();
 
+    /**
+     * The account session this page is in, counted: one more each time
+     * `sessionStarted$` names an account this page was not holding.
+     */
+    private session = 0;
+    /** The session a reconcile last got the server's answer for; null before any. */
+    private reconciledSession: number | null = null;
+    /** The pass reconciling the current session (`reconcileSession`). */
+    private sessionPass: Promise<void> | null = null;
+    /** A session started, or a push asked, while `sessionPass` ran: look again after it. */
+    private sessionPassAgain = false;
+    /** What the last resolution decided, for the checkpoint that waited on it. */
+    private lastOutcome: SyncOutcome | null = null;
+
     private readonly _conflict = signal<SaveConflict | null>(null);
     /**
      * The unanswered restore/keep-local offer, if there is one. The host
@@ -161,14 +189,20 @@ export class SyncService {
     readonly conflict = this._conflict.asReadonly();
 
     constructor() {
-        // A stored session means reconciliation is OWED, and it is owed
+        // Every account session owes a reconcile before any push, and the
+        // gate closes in the same tick the session is announced, so no
+        // checkpoint can slip between the two.
+        const sessions = this.auth.sessionStarted$.subscribe(() => {
+            this.session++;
+            void this.reconcileSession();
+        });
+        inject(DestroyRef).onDestroy(() => sessions.unsubscribe());
+        // A remembered session means reconciliation is OWED, and it is owed
         // before any push. Starting it here rather than from a caller is what
         // makes that ordering a property of the service: there is no window
         // in which something can inject SyncService, call markDirty() and
         // push past a guard that has not been kicked off yet.
-        if (this.auth.isSignedIn()) {
-            void this.hold(this.reconcileRestoredSession());
-        }
+        if (this.auth.isSignedIn()) void this.reconcileSession();
         // A reset adopted from the server reloads the page (`adoptServerSave`),
         // and the line saying so was parked to survive that reload.
         const parked = takeRevisionNotice();
@@ -204,6 +238,44 @@ export class SyncService {
         // what the answer is about.
         while (this.reconciling) await this.reconciling.catch(() => undefined);
         return !this._conflict();
+    }
+
+    /** Has the current account session's reconcile had the server's answer? */
+    private reconcileOwed(): boolean {
+        return this.reconciledSession !== this.session;
+    }
+
+    /**
+     * Reconciles the current account session, holding the push gate until
+     * it has. One pass at a time: a call while one runs joins it, and makes
+     * it look again when it ends, since a newer session may have started
+     * behind it. A pass ends without reconciling when the pull gets no
+     * answer; the next checkpoint (`pushSnapshot`) starts another.
+     */
+    private reconcileSession(): Promise<void> {
+        if (this.sessionPass) {
+            this.sessionPassAgain = true;
+            return this.sessionPass;
+        }
+        const pass: Promise<void> = (this.sessionPass = this.hold(this.reconcileUntilCurrent()).finally(() => {
+            if (this.sessionPass !== pass) return;
+            this.sessionPass = null;
+            if (this.sessionPassAgain) {
+                this.sessionPassAgain = false;
+                void this.reconcileSession();
+            }
+        }));
+        return pass;
+    }
+
+    private async reconcileUntilCurrent(): Promise<void> {
+        await this.auth.sessionReady;
+        while (this.auth.isSignedIn() && this.reconcileOwed()) {
+            const session = this.session;
+            await this.reconcileRestoredSession();
+            // Still owed for the same session: the server gave no answer.
+            if (this.reconcileOwed() && this.session === session) return;
+        }
     }
 
     /**
@@ -333,6 +405,16 @@ export class SyncService {
         // Re-read: the resolution we just waited on may itself have ended in
         // an offer, which is the commonest way to arrive here blocked.
         if (this._conflict()) return false;
+        if (this.auth.isSignedIn() && this.reconcileOwed()) {
+            // This session has not been reconciled (the last pull got no
+            // answer, or the session is new): reconcile it now, instead of
+            // pushing blind. That pass pushes itself when pushing is its
+            // answer, so a second PUT here would only spend a history slot.
+            await this.reconcileSession();
+            if (this.reconcileOwed() || this._conflict()) return false;
+            const outcome = this.lastOutcome?.action;
+            return outcome === 'push' || outcome === 'in-sync' || outcome === 'restore-silent';
+        }
         return this.putSnapshot();
     }
 
@@ -644,17 +726,39 @@ export class SyncService {
      */
     private runResolve(): Promise<SyncOutcome> {
         if (this.resolvePass) return this.resolvePass;
-        const pass: Promise<SyncOutcome> = (this.resolvePass = this.hold(this.resolveNow()).finally(
-            () => {
-                if (this.resolvePass === pass) this.resolvePass = null;
-            },
-        ));
+        const session = this.session;
+        const work = this.resolveNow().then(({ outcome, answered }) => {
+            // Recorded before the gate opens, so a checkpoint waiting on it
+            // finds the session reconciled. A session that started during
+            // the pass is not the one it answered for.
+            if (answered && session === this.session) this.reconciledSession = session;
+            this.lastOutcome = outcome;
+            return outcome;
+        });
+        const pass: Promise<SyncOutcome> = (this.resolvePass = this.hold(work).finally(() => {
+            if (this.resolvePass === pass) this.resolvePass = null;
+        }));
         return pass;
     }
 
-    private async resolveNow(): Promise<SyncOutcome> {
+    /**
+     * The resolution, and whether the server answered it: `answered` is
+     * false when the pull got no answer (signed out, offline, a 5xx, an
+     * api-time that does not keep this slot) or the database was thrown
+     * away under it, and then nothing was pushed either.
+     */
+    private async resolveNow(): Promise<{ outcome: SyncOutcome; answered: boolean }> {
         const pulled = await this.pullServerSave();
-        const serverBlob = pulled?.blob ?? null;
+        // No answer is not "no server save": deciding from it would push
+        // this device's save blind, and a PUT stamped now beats whatever the
+        // server holds. Nothing is lost by waiting; the checkpoints repeat.
+        if (!pulled) return { outcome: { action: 'offline', done: true }, answered: false };
+        const outcome = await this.resolveAgainst(pulled);
+        return { outcome, answered: !this.db.recreated() };
+    }
+
+    private async resolveAgainst(pulled: ServerSave): Promise<SyncOutcome> {
+        const serverBlob = pulled.blob;
         const [profile, localIsFresh] = await Promise.all([
             this.save.getProfile(),
             this.save.isFreshInstall(),
@@ -668,20 +772,18 @@ export class SyncService {
         if (this.db.recreated()) return { action: 'offline', done: true };
         const stamp = this.acceptedStamp();
 
-        if (pulled) {
-            // Replaced behind this device's back (an admin restore, a fix, a
-            // reset): the server's copy wins outright, before any clock or
-            // content comparison — pushing ours would be the overwrite the
-            // handshake exists to stop, and the server would refuse it anyway.
-            if (this.replacedSince(pulled, stamp)) {
-                await this.adoptServerSave(pulled, localIsFresh);
-                return { action: 'restore-silent', done: true };
-            }
-            // Every branch below ends agreeing with THIS revision — in sync,
-            // pushed over it, restored from it, or put to the player with it
-            // on screen — so it is the base of the next PUT.
-            writeAdoptedRevision(pulled.revision, this.userId());
+        // Replaced behind this device's back (an admin restore, a fix, a
+        // reset): the server's copy wins outright, before any clock or
+        // content comparison — pushing ours would be the overwrite the
+        // handshake exists to stop, and the server would refuse it anyway.
+        if (this.replacedSince(pulled, stamp)) {
+            await this.adoptServerSave(pulled, localIsFresh);
+            return { action: 'restore-silent', done: true };
         }
+        // Every branch below ends agreeing with THIS revision — in sync,
+        // pushed over it, restored from it, or put to the player with it
+        // on screen — so it is the base of the next PUT.
+        writeAdoptedRevision(pulled.revision, this.userId());
 
         const action: SyncAction = decideSyncAction({
             serverSavedAt: serverBlob?.savedAt ?? null,
@@ -731,10 +833,11 @@ export class SyncService {
     /**
      * The push half of a resolution, and the 409 it can come back with.
      *
-     * A 409 here means the pull lied to us — an unreachable GET reads as "no
-     * server save", and a stale tab or a slow clock gets past
-     * decideSyncAction on its own. The server caught what we did not, so ask
-     * rather than report a flat failure.
+     * A 409 here means the pull is already out of date: another device
+     * pushed between our GET and this PUT, or a stale tab or a slow clock got
+     * past decideSyncAction on its own. (An unreachable GET never gets here:
+     * it reconciles nothing and pushes nothing.) The server caught what we
+     * did not, so ask rather than report a flat failure.
      */
     private async pushDuringResolve(): Promise<SyncOutcome> {
         const outcome = await this.put();

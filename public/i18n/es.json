@@ -42,7 +42,9 @@
         "saveRestored": "¡Partida de la nube restaurada en este dispositivo!",
         "saveUpToDate": "La partida en la nube ya está actualizada.",
         "saveConflict": "Hay dos partidas entre las que elegir; consulta el aviso.",
-        "syncOffline": "Sesión iniciada; la sincronización se reintentará cuando haya conexión."
+        "syncOffline": "Sesión iniciada; la sincronización se reintentará cuando haya conexión.",
+        "signingOut": "Cerrando sesión…",
+        "signOutFailed": "No se pudo cerrar la sesión: no se puede contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Pulsa Cerrar sesión para volver a intentarlo."
     },
     "service_availability": {
         "offline_title": "No tienes conexión",
@@ -4453,7 +4455,10 @@
                 "unreachable": "Sesión iniciada, pero ahora mismo no se puede contactar con el servidor de cuentas. Tu progreso sigue guardado en este dispositivo.",
                 "signIn": "Iniciar sesión",
                 "signOutTitle": "¿Cerrar sesión?",
-                "signOutBody": "Tu progreso se queda en este dispositivo, pero no se guardará en la nube hasta que vuelvas a iniciar sesión."
+                "signOutBody": "Tu progreso se queda en este dispositivo, pero no se guardará en la nube hasta que vuelvas a iniciar sesión.",
+                "signingOut": "Cerrando sesión…",
+                "signOutFailed": "No se pudo contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Vuelve a intentarlo para cerrar la sesión.",
+                "retrySignOut": "Reintentar"
             },
             "interface": {
                 "title": "Interfaz",

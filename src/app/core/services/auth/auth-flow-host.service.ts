@@ -5,7 +5,7 @@ import { readAuthFlowResult } from '@singularity/ngx-auth';
 import { DialogService } from '../dialog/dialog.service';
 import { PmdAuthService } from './pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
-import { takeBrowserAuthCallback } from './browser-auth-callback';
+import { takeBareGoogleReturn, takeBrowserAuthCallback } from './browser-auth-callback';
 
 /** The results a redirect flow returns with when it set the session cookies. */
 const SIGNED_IN_RESULTS: ReadonlySet<string> = new Set(['signed_in', 'linked', 'link_mismatch']);
@@ -27,6 +27,7 @@ export class AuthFlowHostService {
         this.installed = true;
         const initial = takeBrowserAuthCallback();
         if (initial) this.consume(initial);
+        else if (takeBareGoogleReturn()) void this.confirmBareReturn().catch(this.crashes.reportRejection('auth flow bare return'));
         const subscription = this.router.events.pipe(
             filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         ).subscribe(event => {
@@ -40,6 +41,19 @@ export class AuthFlowHostService {
         if (!result || this.lastCallback === callback) return;
         this.lastCallback = callback;
         void this.show(result).catch(this.crashes.reportRejection('auth flow dialog'));
+    }
+
+    /**
+     * Back from Google sign-in with nothing in the URL (`takeBareGoogleReturn`):
+     * api-time's plain success looks exactly like the player backing out of
+     * Google's page, so the session decides. Signed in: the same dialog and
+     * save reconcile as a `?auth=signed_in` return. Not signed in: they backed
+     * out (every failure carries `?auth=`), and there is nothing to say.
+     */
+    private async confirmBareReturn(): Promise<void> {
+        await this.auth.sessionReady;
+        if (!this.auth.isSignedIn()) return;
+        await this.show('signed_in');
     }
 
     private async show(result: Parameters<PmdAuthService['handleAuthFlowResult']>[0]): Promise<void> {

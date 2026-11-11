@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { NEVER } from 'rxjs';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
@@ -94,6 +95,7 @@ describe('SyncService save slots', () => {
                         isSignedIn: () => true,
                         user: () => ({ id: 1 }),
                         sessionReady: Promise.resolve(),
+                        sessionStarted$: NEVER,
                         renewSession: async () => false,
                     },
                 },

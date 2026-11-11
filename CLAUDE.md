@@ -667,8 +667,25 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `isSignedIn()`: offline or in an outage it stays true on the
   last-known-user hint (`pmd-auth-last-user`, an id only), because an
   unreachable api-time is never a sign-out. A spec that only injects the
-  service gets it un-started and signed out; a spec that needs an account
-  mocks it.
+  service gets it un-started and signed out (and its `sessionReady` never
+  resolves); a spec that needs an account mocks it, or takes the real
+  session from `src/testing/fake-auth-session.ts`.
+  - **A cookie session can turn up with no hint** (storage cleared, a
+    legacy logout that failed, a sign-out api-time never heard, Google's
+    bare return, an offline start whose retry gets through), so
+    `sessionReady` waits for the first restore's answer either way, and
+    every new account session is announced on `sessionStarted$`.
+    `SyncService` reconciles on each one, and **no push leaves before that
+    session's reconcile got an answer from the server**: a failed GET
+    pushes nothing (api-time refuses only an OLDER `savedAt`, and a push
+    stamps now, so a blind PUT wins). `sync.cookie-session.spec.ts` pins it
+    over the real `SessionStore`. A stand-in `PmdAuthService` given to the
+    real `SyncService` needs `sessionStarted$` (`NEVER` will do).
+  - **Sign out is api-time's to confirm** (review of #1386): the player
+    stays signed in until it answers, and a failed one is
+    `logoutState() === 'failed'`, which Settings → Account says out loud
+    with the one button turned into Try again. Never publish signed out
+    locally over live cookies: a reload signs the player straight back in.
 - Errors: a write nobody awaits ends in
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through

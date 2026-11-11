@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    computed,
     effect,
     DestroyRef,
     inject,
@@ -25,8 +26,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * cases are narrated in the notice line.
  *
  * It is no longer the only trigger, and it no longer owns the fork choice.
- * A restored session reconciles at boot without this dialog ever opening
- * (`SyncService`'s constructor), and the two-save choice is a shared,
+ * Every account session reconciles without this dialog ever opening
+ * (`SyncService`, on `PmdAuthService.sessionStarted$`; this dialog's call
+ * joins that pass), and the two-save choice is a shared,
  * app-wide prompt (`save-conflict-dialog`) so that a conflict raised where
  * no dialog is open — boot, or a 409 on a checkpoint push — still reaches
  * the player.
@@ -105,8 +107,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                     {{ 'authSignIn.twitch' | translate }}
                 </button>
                 }
-                } } @if (notice()) {
-                <p class="notice" role="status">{{ notice() | translate }}</p>
+                } } @if (shownNotice(); as key) {
+                <p class="notice" role="status">{{ key | translate }}</p>
                 }
             </div>
         </app-pmd-dialog-frame>
@@ -244,6 +246,22 @@ export class SignInDialogComponent {
 
     protected readonly buttonReady = signal(false);
     protected readonly notice = signal('');
+    /** Sign out was pressed here; the line below follows it until api-time answers. */
+    private readonly signingOut = signal(false);
+    /**
+     * The sign-out's own line while one pressed here is open: "Signing out…",
+     * then "Signed out", or, when api-time could not be reached, that this
+     * device is still signed in (the Sign out button above is the retry).
+     */
+    protected readonly shownNotice = computed(() => {
+        if (this.signingOut()) {
+            const logout = this.auth.logoutState();
+            if (logout === 'failed') return 'authSignIn.signOutFailed';
+            if (logout === 'signing-out') return 'authSignIn.signingOut';
+            if (!this.auth.isSignedIn()) return 'authSignIn.signedOut';
+        }
+        return this.notice();
+    });
     /** The pseudonym's portrait; null while loading, and if the art is missing. */
     protected readonly portraitUrl = signal<string | null>(null);
 
@@ -276,6 +294,7 @@ export class SignInDialogComponent {
     }
 
     protected signOut(): void {
+        if (this.auth.logoutState() === 'signing-out') return;
         this.auth.signOut();
         // The next account to sign in on this device is a different player
         // with a different pseudonym; a stale one on the account line would
@@ -283,7 +302,8 @@ export class SignInDialogComponent {
         this.alias.reset();
         this.portraitUrl.set(null);
         this.buttonReady.set(false);
-        this.notice.set('authSignIn.signedOut');
+        this.notice.set('');
+        this.signingOut.set(true);
         // No re-render here: the signed-out branch brings a fresh host with
         // it, and the effect above renders into whatever host it is handed.
     }
@@ -299,6 +319,7 @@ export class SignInDialogComponent {
     }
 
     private async resolveSaves(): Promise<void> {
+        this.signingOut.set(false);
         this.notice.set('authSignIn.checkingSaves');
         const result = await this.sync.resolveOnLogin();
         switch (result.action) {
