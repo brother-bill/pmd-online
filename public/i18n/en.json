@@ -13911,6 +13911,11 @@
                 "many": "{{count}} jobs' turn-in windows closed, so they came off your list. A job turns in on the day it was posted or the day after.",
                 "turn-in": "Too late to turn that one in: a job turns in on the day it was posted or the day after. It came off your list and paid nothing."
             },
+            "turn-in": {
+                "pending": "Turning in your job… waiting to hear back from the guild.",
+                "pending-action": "Turning in…",
+                "pending-aria": "Turning in {{title}}, please wait"
+            },
             "vault-credit": "{{poke}} Poké also went to your vault wallet at the Trade Post.",
             "vault-credit-item": "{{poke}} Poké and an item also went to your vault at the Trade Post."
         }

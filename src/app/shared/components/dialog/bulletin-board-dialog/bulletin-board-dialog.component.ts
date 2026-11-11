@@ -328,9 +328,12 @@ interface BoardRow {
                 <app-pmd-cursor-rail [list]="list" />
             </div>
             </div>
-            @if (notice()) {
-            <p class="notice" role="status">{{ notice() }}</p>
-            }
+            <!-- Mounted for the whole visit and only emptied, never
+                 inserted with its text already in it: a status region a
+                 screen reader has not seen before it speaks is one it may
+                 not announce, and the turn-in's pending line is usually the
+                 visit's first notice. -->
+            <p class="notice" role="status" [class.idle]="!notice()">{{ notice() }}</p>
         </app-pmd-dialog-frame>
         <!-- The notes, in the panel or inside the short screen's
              disclosure: one copy of the markup either way. -->
@@ -698,6 +701,11 @@ interface BoardRow {
                 color: var(--pmd-info);
             }
 
+            /* Empty: no line box and no margin, so it takes no room. */
+            .notice.idle {
+                margin: 0;
+            }
+
             .mission.empty {
                 justify-content: flex-start;
                 opacity: 0.75;
@@ -715,8 +723,12 @@ export class BulletinBoardDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
     private readonly serverClock = inject(ServerClock);
-    /** Mission ids being turned in right now — the double-press guard. */
-    private readonly claiming = new Set<string>();
+    /**
+     * Mission ids being turned in right now: the double-press guard, and what
+     * paints a row's pending state while its turn-in waits on the network
+     * (up to `BOARD.completeTimeoutMs` for the server's word on a board job).
+     */
+    private readonly claiming = signal<ReadonlySet<string>>(new Set());
     protected readonly tabs = [
         { key: 'daily' as const, label: 'Daily' },
         { key: 'story' as const, label: 'Story' },
@@ -876,6 +888,9 @@ export class BulletinBoardDialogComponent {
                     const mission = this.asMission(doc);
                     const title = this.missionTitle(mission);
                     const done = doc.status === 'completed';
+                    // A turn-in in flight keeps its row and its focus, says
+                    // so on the button, and refuses a second press.
+                    const pending = done && this.claiming().has(doc.id);
                     return {
                         id: doc.id,
                         title,
@@ -884,10 +899,14 @@ export class BulletinBoardDialogComponent {
                             `${mission.reward.money}P + ${mission.reward.rp} RP` +
                             this.claimDetail(this.mineJobs().find(job => job.id === rescueJobIdFrom(doc.id))),
                         bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem),
-                        action: done ? 'Claim' : 'Abandon',
-                        actionAria: done ? `Claim reward for ${title}` : `Abandon ${title}`,
+                        action: pending
+                            ? this.t('story.board.turn-in.pending-action')
+                            : done ? 'Claim' : 'Abandon',
+                        actionAria: pending
+                            ? this.t('story.board.turn-in.pending-aria', { title })
+                            : done ? `Claim reward for ${title}` : `Abandon ${title}`,
                         claim: done,
-                        disabled: false,
+                        disabled: pending,
                         run: () => (done ? this.claim(doc) : this.abandon(doc)),
                     };
                 });
@@ -1468,12 +1487,19 @@ export class BulletinBoardDialogComponent {
         // is (2026-09-12): the reward item is protected by its grant id, but
         // the money and the RP are not, and the owner has been explicit that
         // spamming confirm must not pay twice.
-        if (this.claiming.has(doc.id)) return;
-        this.claiming.add(doc.id);
+        if (this.claiming().has(doc.id)) return;
+        this.claiming.update(ids => new Set(ids).add(doc.id));
         try {
             await this.settleClaim(doc);
         } finally {
-            this.claiming.delete(doc.id);
+            this.claiming.update(ids => {
+                const next = new Set(ids);
+                next.delete(doc.id);
+                return next;
+            });
+            // Every outcome writes its own notice; one that ended without a
+            // word (the board closed under it) must not leave "waiting" up.
+            if (this.notice() === this.t('story.board.turn-in.pending')) this.notice.set('');
         }
     }
 
@@ -1491,7 +1517,12 @@ export class BulletinBoardDialogComponent {
         // The server's word comes BEFORE anything is paid, for the same
         // reason: its clock, not this device's, decides the window. Every
         // other answer pays locally as a turn-in always has; only a first
-        // completion (`credited`) minted the vault's Post credit.
+        // completion (`credited`) minted the vault's Post credit. On a
+        // hanging network that word can take `BOARD.completeTimeoutMs`, so
+        // the player is told it is on its way (the status region speaks it)
+        // and the row's button says so until the outcome replaces it.
+        const jobId = rescueJobIdFrom(doc.id);
+        if (doc.boardDate || jobId !== null) this.notice.set(this.t('story.board.turn-in.pending'));
         const completion = doc.boardDate
             ? await this.sync.completeBoardMission(doc.boardDate, doc.id)
             : null;
@@ -1499,7 +1530,6 @@ export class BulletinBoardDialogComponent {
             await this.expireOnTurnIn(doc);
             return;
         }
-        const jobId = rescueJobIdFrom(doc.id);
         if (jobId !== null) {
             const result = await this.rescueService.complete(jobId);
             if (this.closed()) return;

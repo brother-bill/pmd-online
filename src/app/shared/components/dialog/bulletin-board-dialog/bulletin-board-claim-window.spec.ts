@@ -46,6 +46,7 @@ const PROFILE = {
 const TODAY = '2026-11-10';
 const YESTERDAY = '2026-11-09';
 const TWO_DAYS_AGO = '2026-11-08';
+const TOMORROW = '2026-11-11';
 
 /** A real posting from `boardDate`'s board, accepted and finished. */
 function job(boardDate: string, pick: (board: Mission[]) => Mission = board => board[0]): PmdMissionDoc {
@@ -193,6 +194,97 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
 
             expect(earnMoney).toHaveBeenCalledTimes(1);
             expect(notice).not.toContain('vault-credit');
+        });
+    });
+
+    describe('a device clock a day behind', () => {
+        it("a job dated after this device's today is not expired: the server is asked and it pays", async () => {
+            // Unsynced, a device a day behind reads the server's today as
+            // tomorrow; the server still takes that job.
+            const target = job(TOMORROW);
+            const notice = await turnIn(target);
+
+            expect(completeBoardMission).toHaveBeenCalledWith(TOMORROW, target.id);
+            expect(abandonMission).not.toHaveBeenCalled();
+            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(notice).toMatch(/^Claimed /);
+        });
+    });
+
+    describe('while the server is asked', () => {
+        /** A completion that answers only when the test says so. */
+        function hangingCompletion(): (outcome: BoardCompletionOutcome) => void {
+            let answer!: (outcome: BoardCompletionOutcome) => void;
+            completeBoardMission.mockImplementation(
+                () => new Promise<BoardCompletionOutcome>(resolve => (answer = resolve)),
+            );
+            return outcome => answer(outcome);
+        }
+
+        it('says the turn-in is pending, in the status region and on the row, until the answer replaces it', async () => {
+            const answer = hangingCompletion();
+            const target = job(TODAY);
+            const fixture = TestBed.createComponent(BulletinBoardDialogComponent);
+            const instance = fixture.componentInstance;
+            await new Promise(resolve => setTimeout(resolve, 0));
+            instance['tab'].set('accepted');
+            instance['accepted'].set([target]);
+
+            const claim = instance['claim'](target);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+
+            expect(completeBoardMission).toHaveBeenCalledTimes(1);
+            expect(earnMoney).not.toHaveBeenCalled();
+            const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]')!;
+            expect(status.textContent?.trim()).toBe('story.board.turn-in.pending');
+            const row = instance['rows']().find(r => r.id === target.id)!;
+            expect(row.action).toBe('story.board.turn-in.pending-action');
+            expect(row.actionAria).toContain('story.board.turn-in.pending-aria');
+            expect(row.disabled).toBe(true);
+            const button = (fixture.nativeElement as HTMLElement).querySelector('li.mission button')!;
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            expect(button.textContent?.trim()).toBe('story.board.turn-in.pending-action');
+
+            // A second press, by the row or straight at claim(), asks nothing more.
+            instance['press'](row);
+            await instance['claim'](target);
+            expect(completeBoardMission).toHaveBeenCalledTimes(1);
+
+            answer({ kind: 'recorded', credited: false });
+            await claim;
+            fixture.detectChanges();
+
+            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(instance['notice']()).toMatch(/^Claimed /);
+            expect(status.textContent?.trim()).toMatch(/^Claimed /);
+            expect(instance['claiming']().has(target.id)).toBe(false);
+        });
+
+        it('the status region is in the page before the pending line, so a screen reader hears it', async () => {
+            const fixture = TestBed.createComponent(BulletinBoardDialogComponent);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            fixture.detectChanges();
+
+            const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
+            expect(status).not.toBeNull();
+            expect(status!.textContent?.trim()).toBe('');
+            expect(status!.classList).toContain('idle');
+        });
+
+        it('a turn-in that pays nothing on the server\'s word still clears its pending state', async () => {
+            const answer = hangingCompletion();
+            const target = job(YESTERDAY);
+            const instance = await board();
+
+            const claim = instance['claim'](target);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(instance['notice']()).toBe('story.board.turn-in.pending');
+
+            answer({ kind: 'window-closed' });
+            await claim;
+            expect(instance['notice']()).toBe('story.board.expired.turn-in');
+            expect(instance['claiming']().has(target.id)).toBe(false);
         });
     });
 
