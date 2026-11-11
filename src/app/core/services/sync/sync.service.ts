@@ -39,6 +39,7 @@ import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-
 import { sameSaveContent, saveContentHash } from './save-content';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
+import { isAccountMismatch, isOtherAccount } from './save-account';
 import { pmdApiFetch } from '../../../shared/lib/http/pmd-api';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { CrashReportService } from '../crash-report/crash-report.service';
@@ -172,6 +173,17 @@ export type SyncOutcome =
  * (`foreignSave`). Another tab switching accounts is a new session too
  * (`PmdAuthService.sessionChangedElsewhere$`), and a PUT whose session moved
  * while it was being built is dropped before it is sent.
+ *
+ * ## …and never across a switch this page has not heard of yet
+ *
+ * The cookies are shared, and this page hears of another tab's sign-in one
+ * `storage` event later. In that gap a request leaves under the other
+ * account's cookies while `user()` still names this one (ticket #4061). So
+ * every PUT names the account it is for (`expectedAccountId`), which api-time
+ * refuses 409 `save.accountMismatch` when its session is another's, and every
+ * answer names the account it is about (`accountId`): a GET answered for
+ * another account is no answer. Either way this page stops pushing, owes a
+ * reconcile, and asks whose session it holds (`sessionNotOurs`).
  */
 @Injectable({ providedIn: 'root' })
 export class SyncService {
@@ -251,6 +263,13 @@ export class SyncService {
 
     /** Has this page already told the player its cloud save cannot be read? */
     private unreadableAnnounced = false;
+
+    /**
+     * The session a save answer last said was not ours (`sessionNotOurs`):
+     * it has already asked whose the cookies are, so a second such answer
+     * before the session moves asks nothing more.
+     */
+    private recheckedSession: number | null = null;
 
     constructor() {
         // Every account session owes a reconcile before any push, and the
@@ -567,7 +586,13 @@ export class SyncService {
                 if (isSaveSizeRefusal(error)) return this.refusedTooLarge('schema', null);
                 throw error;
             }
-            const payload = { ...blob, basedOnRevision: this.adoptedRevision() ?? 0 };
+            // The account this push is for, named in it (ticket #4061):
+            // api-time refuses it if its cookies are another account's by
+            // the time it lands. An account this page cannot name is not one
+            // it pushes for.
+            const account = this.userId();
+            if (account === null) return 'failed';
+            const payload = { ...blob, basedOnRevision: this.adoptedRevision() ?? 0, expectedAccountId: account };
             const bytes = serializedSaveBytes(payload);
             if (bytes > SAVE_LIMITS.maxBodyBytes) return this.refusedTooLarge('body', bytes);
             // The last look before the request leaves: still the session this
@@ -581,6 +606,12 @@ export class SyncService {
             if (isTooLargeStatus(res.status)) return this.refusedTooLarge('server', bytes);
             if (res.status === 409) {
                 const refusal = await responseBody(res);
+                // Sent under another account's cookies: nothing was stored,
+                // and nothing is retried or offered. Stop and reconcile.
+                if (isAccountMismatch(refusal)) {
+                    this.sessionNotOurs();
+                    return 'failed';
+                }
                 if (isSuperseded(refusal)) return (await this.adoptSuperseded()) ? 'adopted' : 'failed';
                 await this.raiseConflictFrom(refusal, blob);
                 return 'failed';
@@ -710,9 +741,17 @@ export class SyncService {
         try {
             // Slot 1 asks as it always has; api-time answers slot 1 by default.
             const path = this.slot === DEFAULT_SAVE_SLOT ? '/pmd/save' : `/pmd/save?slot=${this.slot}`;
+            // Asked as this account; an answer about another is not ours.
+            const askedAs = this.userId();
             const res = await pmdApiFetch(path, {}, this.auth);
             if (!res.ok) return null;
             const body = (await res.json()) as { blob?: unknown } | null;
+            // Another account's save (ticket #4061): the cookies moved under
+            // this request. No answer, never a save to weigh or adopt.
+            if (isOtherAccount(body, askedAs)) {
+                this.sessionNotOurs();
+                return null;
+            }
             this.noteSlotEcho(body);
             // An api-time that does not keep slots answered with slot 1's
             // save, which is not this slot's: as good as unreachable, so this
@@ -741,6 +780,21 @@ export class SyncService {
             this.crashReports.reportRejection('sync/unreadable-cloud-save')(error);
         }
         return null;
+    }
+
+    /**
+     * api-time answered for an account other than `user()` (ticket #4061):
+     * the shared cookies moved and this page has not caught up. Ask whose
+     * they are (`PmdAuthService.recheckSession`), which is a new session here
+     * at once (`sessionChanged`: no push until it is reconciled, and the
+     * reconcile runs again once the restore answers). Once per session, so an
+     * answer that keeps disagreeing with a restore that keeps naming the same
+     * account cannot spin; the next checkpoint asks again.
+     */
+    private sessionNotOurs(): void {
+        if (this.recheckedSession === this.session) return;
+        this.auth.recheckSession();
+        this.recheckedSession = this.session;
     }
 
     /** Remember an answer that names this page's slot: that api-time keeps slots. */

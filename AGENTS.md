@@ -1123,6 +1123,48 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   channel's payload goes through a `parse*` validator in
   `shared/lib/multiplayer/parse.ts` before it touches state; a new channel
   without one is a bug.
+- Account session: ngx-auth's COOKIE session (owner 2026-11-10, LIB-05;
+  doc 09 §3). `PmdAuthService` is the game's view of it (`isSignedIn`,
+  `user`, `sessionReady`, `accountVersion`), started by `providePmdAuth()`;
+  HttpClient goes through `authInterceptor`, and a `fetch` to api-time is
+  `pmdApiFetch(path, init, this.auth)` (`shared/lib/http/pmd-api.ts`:
+  `credentials: 'include'`, one renewal and retry on a 401). The app holds
+  no token, so nothing attaches an `Authorization` header
+  (`cookie-session.spec.ts` fails one). Gate a signed-in call on
+  `isSignedIn()`: offline or in an outage it stays true on the
+  last-known-user hint (`pmd-auth-last-user`, an id only), because an
+  unreachable api-time is never a sign-out. A spec that only injects the
+  service gets it un-started and signed out (and its `sessionReady` never
+  resolves); a spec that needs an account mocks it, or takes the real
+  session from `src/testing/fake-auth-session.ts`.
+  - **A cookie session can turn up with no hint** (storage cleared, a
+    legacy logout that failed, a sign-out api-time never heard, Google's
+    bare return, an offline start whose retry gets through), so
+    `sessionReady` waits for the first restore's answer either way, and
+    every new account session is announced on `sessionStarted$`.
+    `SyncService` reconciles on each one, and **no push leaves before that
+    session's reconcile got an answer from the server**: a failed GET
+    pushes nothing (api-time refuses only an OLDER `savedAt`, and a push
+    stamps now, so a blind PUT wins). `sync.cookie-session.spec.ts` pins it
+    over the real `SessionStore`. A stand-in `PmdAuthService` given to the
+    real `SyncService` needs `sessionStarted$` and `sessionChangedElsewhere$`
+    (`NEVER` will do) and `whenSettled()`.
+  - **The local save has an owner** (`sync/save-owner.ts`, review of
+    #1388): recorded at the first answered reconcile, read off the sync
+    stamp on a device from before. Another account's save is never pushed:
+    that account's cloud save is restored and the owner's save parked under
+    its id (it comes back when that account signs in here again), and an
+    account with no cloud save is asked (`SyncService.foreignSave`,
+    `ForeignSaveDialogComponent`). A guest's save is adopted as before.
+    Another tab switching accounts is a new session here
+    (`sessionChangedElsewhere$`, the last-user hint's `storage` event), and a
+    PUT whose session moved while it was built is dropped before it is sent.
+    `sync.account-switch.spec.ts` pins all of it over the real session.
+  - **Sign out is api-time's to confirm** (review of #1386): the player
+    stays signed in until it answers, and a failed one is
+    `logoutState() === 'failed'`, which Settings → Account says out loud
+    with the one button turned into Try again. Never publish signed out
+    locally over live cookies: a reload signs the player straight back in.
 - Errors: a write nobody awaits ends in
   `.catch(crashReports.reportRejection('<where>'))`
   (`CrashReportService`); anything else uncaught already reaches it through
@@ -1165,7 +1207,18 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
     by itself. Kill switch: deploy without `ngsw.json` (a 404) and every
     worker deletes its caches and unregisters. Never put `version.json` (the
     deploy stamps it after the build) or `/api` in a group;
-    `ngsw-config.spec.ts` says why.
+    `ngsw-config.spec.ts` says why. Scripts sit in a LAZY `scripts` group;
+    the shell prefetches only the boot closure, which `build` moves there.
+  - **The boot JS cap** (audit PMD-04, 2026-11-11). Angular's `initial`
+    budget only sees main's static imports and cannot fail, because
+    `main.ts` `import()`s the app. `pnpm run build` therefore runs
+    `scripts/boot-js.mjs` after `ng build`, reading the production build's
+    `stats.json`. It sums main, its static imports, the chunks main.ts
+    awaits and their static imports (212 files, 11.0 MiB raw, 2.8 MiB
+    gzip on 2026-11-11), fails above `BOOT_JS_BUDGET.maxBytes` with the
+    largest chunks and what is in them, and then writes that closure into
+    `ngsw.json`'s prefetched shell. Something new that the title screen
+    does not need goes behind a dynamic import, not into a raised cap.
 - Town features: `FeatureGateService.isRemembered(id)` is THE door read for a
   Charter feature (`TOWN_FEATURES`: chat, pond, yard, dojo, restaurant …),
   so a door and its Charter row cannot disagree. Story beats in a scene are
@@ -1260,7 +1313,11 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   `__pmdTestApi.spriteLoadStats()` behind `?debug`; `sprite-load-meter.spec.ts`
   locks the per-set numbers against a committed real-byte fixture.
 - Scenes: `BaseScene.onBus()` for EventBus listeners (auto-cleaned;
-  raw `EventBus.on` in a scene is a leak) and
+  raw `EventBus.on` in a scene is a leak), `BaseScene.onFrame()` for an
+  `update` / `postupdate` / `preupdate` listener (removed at shutdown, and
+  its return value removes it early; a scene is reused across visits, so a
+  raw `this.events.on('update', …)` ran once more per visit, audit PMD-03 —
+  `pmd/no-raw-frame-listener` fails one in `core/scenes/**`) and
   `BaseScene.transitionTo()/transitionToKey()` for scene handoffs.
 - Outdoor maps: `DistrictScene` (core/scenes/district, doc 32 §6). A new
   map is a `DistrictDescriptor` plus the hooks — never a new copy of

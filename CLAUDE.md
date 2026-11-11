@@ -670,6 +670,13 @@ pnpm run validate:story-keys              # whenever story content / i18n keys c
   service gets it un-started and signed out (and its `sessionReady` never
   resolves); a spec that needs an account mocks it, or takes the real
   session from `src/testing/fake-auth-session.ts`.
+  - **Refreshes are serialized across tabs** (api-time #620 rotates the
+    refresh token on use, and a spent one presented later ends the whole
+    session). The token is an httpOnly cookie, so tabs already share the
+    rotated one; ngx-auth's `SessionStore.refresh` takes one Web Lock per
+    origin so two tabs never send the same cookie at once, and a tab that
+    waited while another refreshed sends nothing. Never refresh around it
+    (always `store.refresh()` / `renewSession()`).
   - **A cookie session can turn up with no hint** (storage cleared, a
     legacy logout that failed, a sign-out api-time never heard, Google's
     bare return, an offline start whose retry gets through), so

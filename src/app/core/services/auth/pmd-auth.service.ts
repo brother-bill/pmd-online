@@ -622,7 +622,9 @@ export class PmdAuthService implements PmdApiSession {
      * Renews the session cookies after a request was refused with a 401
      * (`pmdApiFetch`). True when they were renewed and the request is worth
      * one retry. A refused renewal ends the session; an unreachable one
-     * changes nothing. Concurrent callers share one renewal.
+     * changes nothing. Concurrent callers share one renewal, and so do
+     * other tabs: `SessionStore.refresh` holds a Web Lock across tabs, so a
+     * rotated refresh cookie (api-time #620) is never presented twice.
      */
     renewSession(): Promise<boolean> {
         const store = this.store();
@@ -660,6 +662,23 @@ export class PmdAuthService implements PmdApiSession {
         const intent = ++this.authIntent;
         this.authIntentEpoch.set(intent);
         return intent;
+    }
+
+    /**
+     * An api-time answer said the shared cookies are signed in to an account
+     * other than `user()` (a save answer's `accountId`, or a PUT refused
+     * `save.accountMismatch`: ticket #4061). Another tab moved them, and this
+     * page has not heard yet (its `storage` event is a round trip behind), or
+     * never will (a sign-in that wrote no hint). Treated exactly like that
+     * event: announced on `sessionChangedElsewhere$` at once, so `SyncService`
+     * stops pushing and owes a reconcile, then a restore asks whose they are;
+     * the account it finds is announced on `sessionStarted$` as usual.
+     */
+    recheckSession(): void {
+        const store = this.store();
+        if (!store) return;
+        this.sessionChanges.next();
+        store.restore();
     }
 
     /**
