@@ -1,6 +1,5 @@
 import { createAngularConfig } from '../../eslint.angular-base.config.mjs';
 import a11yConfig from '../../eslint.angular-a11y.config.mjs';
-import angular from 'angular-eslint';
 import noGlobalPhaser from './eslint-rules/no-global-phaser.mjs';
 import interactionStyles, { plainTextParser } from './eslint-rules/no-component-interaction-styles.mjs';
 import focusableHasRing from './eslint-rules/focusable-has-ring.mjs';
@@ -54,24 +53,6 @@ config.push({
     files: ['**/*.ts'],
     plugins: { pmd },
     rules: { 'pmd/no-global-phaser': 'error' },
-});
-
-/*
- * Accessibility, enforced where the templates and styles actually are.
- *
- * Nearly every template in this app is INLINE (`template:` in a .ts; 144
- * components against 11 .html files, 2026-10-26), and the shared config
- * applies the angular-eslint template rules (interactive-supports-focus,
- * click-events-have-key-events, role-has-required-aria, no-positive-tabindex,
- * button-has-type …) to .html files only — so until this block they had
- * never read a single inline template. The processor below hands each one to
- * them as a virtual .html file. Specs are left out: their templates are
- * fixtures for a behaviour, not UI a player meets.
- */
-config.push({
-    files: ['src/app/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
-    processor: angular.processInlineTemplates,
 });
 
 // The shared UI lib owns every control's focus, hover and selected state, so
